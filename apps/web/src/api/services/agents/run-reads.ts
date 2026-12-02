@@ -44,6 +44,7 @@ import {
 export type RunRealtime = Realtime
 
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { roleMatrixOf } from '../../../permissions/abilities'
 import type { Defer } from '../../../platform/types'
 import type { Realtime } from '../realtime'
 import type { AgentsConfig } from './config'
@@ -124,10 +125,15 @@ export async function settleOnRead(
   options?: { lastEventAt?: Date | null }
 ): Promise<AgentRunRow> {
   const { db, runs, agents, realtime } = deps
+  // The app's matrix, from the units the settle is announced to: who hears the subject change.
+  const roles = roleMatrixOf(deps.settled.units)
   const reconciled = await reconcileRun(db, runs, row, options)
   // Settled here, from the engine's answer: the people on the run's subject hear of it too.
-  if (reconciled.status !== row.status) nudgeSubject(db, realtime, reconciled)
-  const settled = await expireParkedRun(db, reconciled, realtime, new Date(), { runs, agents })
+  if (reconciled.status !== row.status) nudgeSubject(db, realtime, reconciled, roles)
+  const settled = await expireParkedRun(db, reconciled, roles, realtime, new Date(), {
+    runs,
+    agents,
+  })
   // Settled by this read: announced once (`run:<id>`) after the response, never its failure.
   if (isRunActive(row.status) && !isRunActive(settled.status)) {
     const params = { runId: settled.id, tenantId: settled.tenantId }

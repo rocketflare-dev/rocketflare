@@ -18,6 +18,7 @@ import type { AgentToolContext } from '@/api/services/ai/tools'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { agentRunStarter } from '@/plugins/api/agent-runs'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '../../helpers/ai'
@@ -131,7 +132,9 @@ describe('chat: the requester URLs are the person’s own turns', () => {
 
 describe('agent runs: only input a person submitted counts', () => {
   const runAndCapture = async (env: TestEnv, runId: string, tenantId: string) => {
-    expect(await claimStep(db, testPlatform(env), logger(), { runId, tenantId })).toBe(true)
+    expect(
+      await claimStep(db, testPlatform(env), logger(), { runId, tenantId }, { roles: kitRoles })
+    ).toBe(true)
     await executeRun(
       db,
       loadConfig(env),

@@ -10,11 +10,13 @@ import { Link } from 'react-router'
 import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
 import { useArrivals } from '@/ui/hooks/useArrivals'
 import { useHomeSummary } from '@/ui/hooks/useHome'
-import { activityGroupSentence, groupActivity } from '@/ui/lib/activity-words'
+import { activityGroupSentenceIn, groupActivity } from '@/ui/lib/activity-words'
 import { timeAgoShort } from '@/ui/lib/format'
+import { useContracts } from '@/ui/lib/kit-ui'
 
 export function HomeActivity() {
   const { data, isLoading } = useHomeSummary()
+  const { roles } = useContracts()
   const items = data?.activity ?? []
   // "Marcus started 4 conversations" rather than the same line four times.
   const groups = groupActivity(items)
@@ -44,7 +46,7 @@ export function HomeActivity() {
               data-arrived={arrived.has(event.id) || undefined}
               className={`flex items-baseline justify-between gap-3 py-1.5 ${arrived.has(event.id) ? 'activity-arrive' : ''}`}
             >
-              <span className="min-w-0">{activityGroupSentence({ event, count })}</span>
+              <span className="min-w-0">{activityGroupSentenceIn({ event, count }, roles)}</span>
               <time
                 dateTime={event.createdAt.toISOString()}
                 title={event.createdAt.toLocaleString()}

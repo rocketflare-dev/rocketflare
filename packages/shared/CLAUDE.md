@@ -312,5 +312,5 @@ unit's `visibilityResources` (documents: `api/services/ai/document-visibility.ts
   under one app's units) is not exhaustive under another app's, and package source is re-checked
   under each app's registry; `{ [T in JobType]: Handler<T> }` asks the app that ASSEMBLES the table
   for every member instead (`JobHandlers` in `apps/web/src/api/queues/jobs.ts`)
-- `tenantRoleSchema` (assignable) on every input; `membershipRoleSchema` (+`support`) on outputs only
+- A role on an INPUT is the app's `contracts.roles.assignableRoleSchema` (the `…SchemaFor(assignable)` request builders in `tenants.ts` / `access-requests.ts`; `tenantRoleSchema` is the kit's four); on an OUTPUT `heldRoleSchema` (`kit/roles.ts`), which passes a role the app no longer declares
 - Server code imports via `@rocketflare/shared/*`; UI too. Re-export every file from `index.ts`

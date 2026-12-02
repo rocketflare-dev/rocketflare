@@ -43,6 +43,7 @@ import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { isUniqueViolation } from '@/db/client'
 import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -144,7 +145,9 @@ async function enqueueAndClaim(
     userId,
   })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
   return params
 }
 
@@ -848,7 +851,8 @@ describe('policy and per-turn usage', () => {
         maxTurns: 10,
         onStep: async () => {
           turns += 1
-          if (turns === 2) await requestCancel(db, tenant.id, ctx.runId, undefined, null, null)
+          if (turns === 2)
+            await requestCancel(db, tenant.id, ctx.runId, undefined, null, null, kitRoles)
           await ctx.checkCancelled()
         },
       })

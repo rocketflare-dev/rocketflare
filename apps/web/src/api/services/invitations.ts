@@ -4,6 +4,7 @@
  * "resend" mints a new token (the old link dies). Accept never demotes an existing higher role.
  */
 
+import { roleIn, roleRankIn } from '@rocketflare/shared/kit/roles'
 import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import type {
   Invitation,
@@ -15,7 +16,6 @@ import type {
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import {
-  INVITATION_ROLES,
   type InvitationRole,
   invitationSendCounters,
   type TeamInvitation,
@@ -31,6 +31,7 @@ import type { Actor } from '../../permissions/actor'
 import {
   organisationAdmins,
   type RoleMatrix,
+  roleContractsOf,
   roleHolds,
   roleProperties,
 } from '../../permissions/roles'
@@ -57,8 +58,6 @@ export const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 
 /** How long after an invitation email another can be sent for the same invitation. */
 export const INVITATION_RESEND_COOLDOWN_SECONDS = 300
-
-const ROLE_RANK: Record<string, number> = { member: 1, support: 2, admin: 2, owner: 3 }
 
 export function invitationStatus(
   row: Pick<TeamInvitation, 'acceptedAt' | 'revokedAt' | 'expiresAt'>
@@ -150,13 +149,25 @@ export function roleMayIssue(
   role: InvitationRole
 ): boolean {
   if (!issuerRole || roleProperties(roles, issuerRole).platform) return false
+  if (!isAssignable(roles, role)) return false
   if (!roleHolds(roles, issuerRole, 'manage', 'Invitation')) return false
   return role !== 'owner' || issuerRole === 'owner'
 }
 
+/**
+ * Whether `role` may be given at all: a role the app declares with `invite` (the kit's owner,
+ * admin and member; an added role unless it says otherwise), never the platform's.
+ */
+export function isAssignable(roles: RoleMatrix<string>, role: string): boolean {
+  const contract = roleIn(roleContractsOf(roles), role)
+  return !!contract && contract.invite && !contract.platform
+}
+
 /** The invitation roles a member holding `role` could no longer issue — what a demotion ends. */
 export function rolesNotIssuableBy(roles: RoleMatrix<string>, role: string): InvitationRole[] {
-  return INVITATION_ROLES.filter(r => !roleMayIssue(roles, role, r))
+  return roleContractsOf(roles).keys.filter(
+    r => isAssignable(roles, r) && !roleMayIssue(roles, role, r as InvitationRole)
+  ) as InvitationRole[]
 }
 
 /** Seconds until the next UTC day, when the send counters start again. */
@@ -647,7 +658,12 @@ export async function acceptInvitation(
   const result = await db.transaction(async tx => {
     // The invitation is only as good as its issuer's authority NOW: a role change, a block or a
     // lost global-admin flag since it was sent ends it here, and the row says so once committed.
-    if (!(await issuerMayStillIssue(tx, input.roles, inv))) {
+    // So does a role the app no longer declares: nobody joins holding a role with no meaning.
+    const ranks = roleContractsOf(input.roles)
+    if (
+      !Object.hasOwn(ranks.definitions, inv.role) ||
+      !(await issuerMayStillIssue(tx, input.roles, inv))
+    ) {
       await tx
         .update(teamInvitations)
         .set({ revokedAt: new Date() })
@@ -674,7 +690,9 @@ export async function acceptInvitation(
       joined = true
     } else if (
       existing.source !== 'idp' &&
-      (ROLE_RANK[inv.role] ?? 0) > (ROLE_RANK[existing.role] ?? 0)
+      // Accepting never lowers a membership: rank is the app's (`contracts.roles`); a role the
+      // app no longer declares ranks below every real one, so an invitation repairs it.
+      roleRankIn(ranks, inv.role) > roleRankIn(ranks, existing.role)
     ) {
       await tx
         .update(tenantUsers)

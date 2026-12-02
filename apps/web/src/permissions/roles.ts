@@ -41,6 +41,12 @@ import {
 } from '@rocketflare/shared/kit/permissions'
 import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
 import {
+  type BuiltInRole,
+  buildRoleContracts,
+  type RoleContract,
+  type RoleContracts,
+} from '@rocketflare/shared/kit/roles'
+import {
   type ShapedSubjectType,
   SUBJECT_FIELDS,
   TENANT_MEMBER_ALWAYS,
@@ -118,11 +124,22 @@ export interface RoleProperties {
 
 export interface RoleDefinition extends RoleProperties {
   readonly cells: RoleCells
+  /**
+   * An added role only: the built-in role whose unit grants it receives on each plugin's and
+   * domain's own subjects (a unit that names the role itself is read first); `null`, none. Absent
+   * on a built-in role, which receives its own.
+   */
+  readonly unitGrantsAs?: BuiltInRole | null
 }
 
-/** The tenant roles and what each holds. Keyed by the app's roles; the kit's four unless it registers more. */
+/**
+ * The tenant roles and what each holds. Keyed by the app's roles; the kit's four unless it
+ * registers more. `contracts` is the app's role contracts (`contracts.roles`: labels, ranks, who
+ * may be given each), set by {@link withAppRoles}; absent, the kit's four.
+ */
 export interface RoleMatrix<R extends string = RegisteredRole> {
   readonly roles: Readonly<Record<R, RoleDefinition>>
+  readonly contracts?: RoleContracts<R>
 }
 
 /** The roles every matrix holds: `owner` and `support` have fixed meanings, the other two are policy. */
@@ -189,6 +206,11 @@ function deepFreeze<T>(value: T): T {
   return value
 }
 
+/** A matrix frozen: its roles deeply, its contracts (zod schemas, which cache on themselves) not. */
+function freezeMatrix<R extends string>(matrix: RoleMatrix<R>): RoleMatrix<R> {
+  return Object.freeze({ ...matrix, roles: deepFreeze(matrix.roles) })
+}
+
 /**
  * The kit's default matrix. `AccessRequest`, `User` and `FeatureFlag` are platform subjects: no
  * role holds them, only the global admin's `manage all` reaches them.
@@ -214,7 +236,7 @@ function deepFreeze<T>(value: T): T {
  * | KnowledgeFact  | manage | manage | manage  | read+update (own review items — the service's check) |
  * | McpSettings    | manage | manage | –       | –      (a member's own connections are a service predicate) |
  */
-export const kitRoles: RoleMatrix<MembershipRole> = deepFreeze({
+export const kitRoles: RoleMatrix<BuiltInRole> = deepFreeze({
   roles: {
     owner: {
       ...ORGANISATION_ADMIN,
@@ -269,6 +291,50 @@ export const kitRoles: RoleMatrix<MembershipRole> = deepFreeze({
   },
 })
 
+/** The kit's four roles' contracts: what a matrix with none of its own reads. */
+export const KIT_ROLE_CONTRACTS: RoleContracts<BuiltInRole> = buildRoleContracts({})
+
+/**
+ * The role contracts `matrix` was given ({@link withAppRoles}): the app's labels, ranks and
+ * assignable roles; the kit's four for a matrix that was given none.
+ */
+export function roleContractsOf(matrix: RoleMatrix<string> | undefined): RoleContracts<string> {
+  return (matrix?.contracts ?? KIT_ROLE_CONTRACTS) as RoleContracts<string>
+}
+
+/**
+ * `matrix` with every role the app declares (`contracts.roles`, built from its `APP_ROLES`) that
+ * it does not hold yet, each a copy of the built-in role it is `like` in `matrix` — its cells,
+ * and `seesAllRows` and `countsAsMember` unless the declaration says otherwise, never `platform` —
+ * and the contracts recorded, so labels, ranks and the assignable roles travel with the matrix.
+ * How an app's `src/kit.ts` adds its roles:
+ *
+ *     const roles = withCells(withAppRoles(kitRoles, contracts.roles), 'reviewer', { … })
+ *
+ * The copy is taken now: change a built-in role's cells BEFORE this call for the added role to
+ * start from them, after it for the added role to keep the kit's.
+ */
+export function withAppRoles<R extends string>(
+  matrix: RoleMatrix<string>,
+  contracts: RoleContracts<R>
+): RoleMatrix<R> {
+  const roles: Record<string, RoleDefinition> = { ...matrix.roles }
+  for (const key of contracts.keys) {
+    if (Object.hasOwn(roles, key)) continue
+    const declared = contracts.definitions[key]
+    const base = declared.like ? definitionOf(matrix, declared.like) : undefined
+    if (!base) throw new RoleMatrixInvariantError([`role "${key}" is like no role of the matrix`])
+    roles[key] = {
+      cells: base.cells,
+      seesAllRows: declared.seesAllRows,
+      platform: false,
+      countsAsMember: declared.countsAsMember,
+      unitGrantsAs: declared.unitGrantsAs,
+    }
+  }
+  return freezeMatrix({ roles, contracts } as unknown as RoleMatrix<R>)
+}
+
 /**
  * `matrix` with `role`'s named cells replaced — `[]` takes the subject away, a list of actions
  * replaces what the role held there — and every other cell, and every other role, as it was. How an
@@ -283,7 +349,8 @@ export function withCells<R extends string>(
 ): RoleMatrix<R> {
   const current = matrix.roles[role]
   if (!current) throw new RoleMatrixInvariantError([`role "${role}" is not in the matrix`])
-  return deepFreeze({
+  return freezeMatrix({
+    ...matrix,
     roles: { ...matrix.roles, [role]: { ...current, cells: { ...current.cells, ...cells } } },
   })
 }
@@ -303,7 +370,10 @@ export function withProperties<R extends string>(
 ): RoleMatrix<R> {
   const current = matrix.roles[role]
   if (!current) throw new RoleMatrixInvariantError([`role "${role}" is not in the matrix`])
-  return deepFreeze({ roles: { ...matrix.roles, [role]: { ...current, ...properties } } })
+  return freezeMatrix({
+    ...matrix,
+    roles: { ...matrix.roles, [role]: { ...current, ...properties } },
+  })
 }
 
 /** What an unknown role, or no role, has: no property at all (fails closed). */
@@ -315,6 +385,18 @@ const NO_PROPERTIES: RoleProperties = Object.freeze({
 
 const definitionOf = (matrix: RoleMatrix<string>, role: string | null | undefined) =>
   role && Object.hasOwn(matrix.roles, role) ? matrix.roles[role] : undefined
+
+/**
+ * `role` when `matrix` holds it, else null: a stored role the app no longer declares opens no unit
+ * and is raised by no domain grant (its ability is empty). No matrix: the role as stored.
+ */
+export function declaredRole<R extends string>(
+  matrix: RoleMatrix<string> | undefined,
+  role: R | null | undefined
+): R | null {
+  if (!role) return null
+  return !matrix || Object.hasOwn(matrix.roles, role) ? role : null
+}
 
 /** `role`'s properties in `matrix`; none for a role the matrix lacks, or for no role. */
 export function roleProperties(
@@ -575,13 +657,64 @@ function propertyProblems(roles: Readonly<Record<string, RoleDefinition | undefi
       }
     }
     const kit = Object.hasOwn(kitRoles.roles, role)
-      ? kitRoles.roles[role as MembershipRole]
+      ? kitRoles.roles[role as BuiltInRole]
       : undefined
     if (!kit) continue
     for (const name of ['platform', 'countsAsMember'] as const) {
       if (typeof definition[name] === 'boolean' && definition[name] !== kit[name]) {
         v.push(`${role}: "${name}" is fixed for a built-in role (the kit's is ${kit[name]})`)
       }
+    }
+  }
+  return v
+}
+
+/** What an added role may hold on `Tenant`: reading it. The organisation itself is the owner's. */
+const ADDED_ROLE_TENANT: readonly Actions[] = ['read']
+
+/**
+ * Why the roles beyond the kit's four are refused. Every role of the matrix is a role the app
+ * declared (`contracts.roles`, through {@link withAppRoles}) and every declared role is in the
+ * matrix. An added role is never the platform's (only `support` is); holds no more than `read`
+ * on `Tenant` (governing the organisation is the owner's, whatever else an added role is given);
+ * ranks below `owner`; and receives the unit grants of a built-in role or none.
+ */
+function addedRoleProblems(matrix: RoleMatrix<string>): string[] {
+  const v: string[] = []
+  const contracts = roleContractsOf(matrix)
+  const declared = contracts.definitions as Readonly<Record<string, RoleContract | undefined>>
+  const builtIn = (role: string) => (BUILT_IN_ROLES as readonly string[]).includes(role)
+  for (const role of contracts.keys) {
+    // A missing built-in has its own refusal (`built-in role … is missing`).
+    if (!builtIn(role) && !Object.hasOwn(matrix.roles, role)) {
+      v.push(`role "${role}" is declared (APP_ROLES) but not in the matrix (withAppRoles)`)
+    }
+  }
+  for (const [role, definition] of Object.entries(matrix.roles)) {
+    if (builtIn(role) || role === 'globalAdmin') continue
+    const contract = Object.hasOwn(declared, role) ? declared[role] : undefined
+    if (!contract) {
+      v.push(
+        `role "${role}" is not a built-in role and the app does not declare it (APP_ROLES, ` +
+          'added to the matrix by withAppRoles)'
+      )
+      continue
+    }
+    if (definition.platform !== false || contract.platform) {
+      v.push(`${role}: only the kit's support is the platform's role ("platform" is false)`)
+    }
+    if (!(contract.rank < KIT_ROLE_CONTRACTS.definitions.owner.rank)) {
+      v.push(`${role}: rank ${contract.rank} is not below owner's`)
+    }
+    const tenant = cellRules(definition.cells.Tenant as RoleCell | undefined)
+    if (tenant.some(r => r.actions.some(a => !ADDED_ROLE_TENANT.includes(a)))) {
+      v.push(
+        `${role} on Tenant: an added role reads the organisation at most (governing it is the owner's)`
+      )
+    }
+    const grantsAs = definition.unitGrantsAs
+    if (grantsAs !== undefined && grantsAs !== null && !builtIn(grantsAs)) {
+      v.push(`${role}: unitGrantsAs "${String(grantsAs)}" is not a built-in role`)
     }
   }
   return v
@@ -597,13 +730,10 @@ export function checkMatrix<R extends string>(matrix: RoleMatrix<R>): RoleMatrix
   for (const role of BUILT_IN_ROLES) {
     if (!roles[role]) v.push(`built-in role "${role}" is missing`)
   }
+  v.push(...addedRoleProblems(matrix))
   for (const [role, definition] of Object.entries(roles)) {
-    if (!(BUILT_IN_ROLES as readonly string[]).includes(role)) {
-      v.push(
-        role === 'globalAdmin'
-          ? '"globalAdmin" is the platform flag, never a role of the matrix'
-          : `role "${role}" is not a built-in role (adding roles is not supported yet)`
-      )
+    if (role === 'globalAdmin') {
+      v.push('"globalAdmin" is the platform flag, never a role of the matrix')
       continue
     }
     for (const [subject, cell] of Object.entries(definition?.cells ?? {})) {

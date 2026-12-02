@@ -28,6 +28,7 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import {
   createTestSession,
   createTestTenant,
@@ -191,7 +192,9 @@ describe('a unit turned off', () => {
       userId: member.userId,
     })
     const params = { runId: run.id, tenantId: o.tenantId }
-    expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
+    expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+      true
+    )
     await o.set({ enabled: false })
     const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
       units: testHost.units,

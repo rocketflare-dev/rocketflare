@@ -38,11 +38,10 @@ import { createTestEnv } from '../mocks/bindings'
 const db = setupTestDatabase()
 
 const manage = ['manage'] as const
-const GRANTING = withCells<MembershipRole>(
-  withCells<MembershipRole>(kitRoles, 'admin', { Tenant: [...manage] }),
-  'member',
-  { TenantMember: [...manage], Invitation: [...manage] }
-)
+const GRANTING = withCells(withCells(kitRoles, 'admin', { Tenant: [...manage] }), 'member', {
+  TenantMember: [...manage],
+  Invitation: [...manage],
+})
 const app = createApp(
   kit.units.map(u => (u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(GRANTING) : u)) as never
 )
@@ -201,7 +200,7 @@ describe('who may issue an invitation is the matrix’s, and accept re-reads it'
   const narrowed = createApp(
     kit.units.map(u =>
       u.id === KIT_UNIT_IDS.core
-        ? createKitCoreUnit(withCells<MembershipRole>(kitRoles, 'admin', { Invitation: ['read'] }))
+        ? createKitCoreUnit(withCells(kitRoles, 'admin', { Invitation: ['read'] }))
         : u
     ) as never
   )

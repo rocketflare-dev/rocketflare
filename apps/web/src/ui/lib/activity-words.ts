@@ -5,9 +5,17 @@
  * from its type. Pure, so the wording is tested without rendering anything.
  */
 import type { ActivityEvent } from '@rocketflare/shared/activity'
-import { roleLabel, tenantRoleSchema } from '@rocketflare/shared/tenants'
+import { BUILT_IN_ROLE_CONTRACTS, type RoleContracts, roleIn } from '@rocketflare/shared/kit/roles'
 
-type Words = (actor: string, meta: Record<string, unknown>) => string
+/** A role in the event's metadata, as a lower-case word; null when it carries none. */
+type RoleWord = (value: unknown) => string | null
+type Words = (actor: string, meta: Record<string, unknown>, role: RoleWord) => string
+
+/** The roles whose labels an event's words use: the app's (`useContracts().roles`). */
+export type RoleWords = Pick<RoleContracts, 'definitions'>
+
+/** The kit's own four, for a caller that hands none. */
+const KIT_ROLE_WORDS: RoleWords = { definitions: BUILT_IN_ROLE_CONTRACTS }
 
 const str = (value: unknown): string | null =>
   typeof value === 'string' && value.trim() ? value.trim() : null
@@ -27,10 +35,15 @@ export function agentKeyWords(key: unknown): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-function asRole(value: unknown): string | null {
-  const parsed = tenantRoleSchema.safeParse(value)
-  return parsed.success ? roleLabel(parsed.data).toLowerCase() : null
-}
+const asRole =
+  (labels: RoleWords): RoleWord =>
+  value => {
+    // A role the app does not declare is no word at all: the sentence leaves it out.
+    return roleIn(labels, str(value))?.label.toLowerCase() ?? null
+  }
+
+/** "a member", "an admin": the article the role's word takes. */
+const withArticle = (role: string) => `${/^[aeiou]/.test(role) ? 'an' : 'a'} ${role}`
 
 const SCOPE_WORDS: Record<string, string> = {
   chat: 'chat',
@@ -48,7 +61,7 @@ const WORDS: Record<string, Words> = {
   'tenant.idp_linked': a => `${a} linked the organisation to its identity provider`,
   'tenant.idp_unlinked': a => `${a} unlinked the organisation from its identity provider`,
 
-  'member.invited': (a, m) => {
+  'member.invited': (a, m, asRole) => {
     const role = asRole(m.role)
     const who = str(m.email) ?? 'someone'
     return role && role !== 'member' ? `${a} invited ${who} as ${role}` : `${a} invited ${who}`
@@ -57,11 +70,9 @@ const WORDS: Record<string, Words> = {
     `${a} invited ${plural(num(m.invited) ?? 0, 'person', 'people')}`,
   'member.joined': (a, m) =>
     m.via === 'access_request' ? `${a} joined after their request was approved` : `${a} joined`,
-  'member.role_changed': (a, m) => {
+  'member.role_changed': (a, m, asRole) => {
     const role = asRole(m.to)
-    return role
-      ? `${a} is now ${role === 'admin' ? 'an admin' : `a ${role}`}`
-      : `${a}’s role changed`
+    return role ? `${a} is now ${withArticle(role)}` : `${a}’s role changed`
   },
   'member.removed': a => `${a} removed someone from the organisation`,
   'invitation.resent': a => `${a} resent an invitation`,
@@ -173,6 +184,8 @@ const PASSIVE: Record<string, (meta: Record<string, unknown>) => string> = {
   'member.invited': m => `${str(m.email) ?? 'Someone'} was invited`,
   'member.bulk_invited': m => `${plural(num(m.invited) ?? 0, 'person was', 'people were')} invited`,
   'member.removed': () => 'Someone was removed from the organisation',
+  'member.role_unknown': m =>
+    `Someone holds a role this app no longer has${str(m.role) ? ` (${quoted(m.role, '')})` : ''}: give them one in People`,
   'invitation.resent': () => 'An invitation was resent',
   'invitation.revoked': () => 'An invitation was cancelled',
   'api_key.created': m => `The API key ${quoted(m.name, '')} was created`.replace('  ', ' '),
@@ -217,7 +230,8 @@ export function actorWords(event: Pick<ActivityEvent, 'actor'>): string | null {
 
 /** The event as one sentence: the person who did it, else what happened. */
 export function activitySentence(
-  event: Pick<ActivityEvent, 'type' | 'metadata' | 'actor' | 'userId'>
+  event: Pick<ActivityEvent, 'type' | 'metadata' | 'actor' | 'userId'>,
+  roles: RoleWords = KIT_ROLE_WORDS
 ): string {
   const actor = actorWords(event)
   const meta = event.metadata ?? {}
@@ -227,7 +241,7 @@ export function activitySentence(
     if (passive) return passive(meta)
   }
   const subject = actor ?? (event.userId ? 'Someone' : 'The system')
-  if (words) return words(subject, meta)
+  if (words) return words(subject, meta, asRole(roles))
   const what = typeWords(event.type)
   return actor === null ? what.charAt(0).toUpperCase() + what.slice(1) : `${actor}: ${what}`
 }
@@ -274,10 +288,18 @@ export function groupActivity<E extends GroupKeyed>(events: readonly E[]): Activ
 
 /** One group as a sentence: "Marcus started 4 conversations". */
 export function activityGroupSentence(group: ActivityGroup<GroupKeyed>): string {
+  return activityGroupSentenceIn(group, KIT_ROLE_WORDS)
+}
+
+/** `activityGroupSentence`, its roles in the app's words (`useContracts().roles`). */
+export function activityGroupSentenceIn(
+  group: ActivityGroup<GroupKeyed>,
+  roles: RoleWords
+): string {
   const { event, count } = group
-  if (count === 1) return activitySentence(event)
+  if (count === 1) return activitySentence(event, roles)
   const actor = actorWords(event)
   const many = MANY[event.type]
   if (actor !== null && many) return many(actor, count, event.metadata ?? {})
-  return `${activitySentence(event)}, ${count} times`
+  return `${activitySentence(event, roles)}, ${count} times`
 }

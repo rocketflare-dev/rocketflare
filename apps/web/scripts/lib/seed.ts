@@ -129,7 +129,7 @@ async function ensureMembership(
   db: KitDatabase,
   tenantId: string,
   userId: string,
-  role: 'owner' | 'admin' | 'member'
+  role: TenantRole
 ) {
   await db.insert(tenantUsers).values({ tenantId, userId, role }).onConflictDoNothing()
 }

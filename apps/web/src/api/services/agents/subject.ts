@@ -21,9 +21,10 @@ import type { RunSubject } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../../db/client'
 import { domainGrants, groupMembers, tenantUsers } from '../../../db/schema/pkg/core'
-import { kitRoles, type RoleMatrix } from '../../../permissions/roles'
+import { type RoleMatrix, rolesThatCan } from '../../../permissions/roles'
 import { nudgeAudience, type Realtime, realtimeEvent } from '../realtime'
-import { runAdmins } from './hitl'
+import { runAdmins, tenantAdmins } from './hitl'
+import { runAdminRoles } from './visibility'
 
 /** The row's columns a subject is read from. */
 export interface SubjectColumns {
@@ -53,14 +54,23 @@ export interface AudienceRun {
  * Who may see the run, as user ids: its admins (the tenant's owners and admins, and the members
  * of groups holding `admin` of the run's unit) and its requester — while they are a member and,
  * for a `groups` run, while one of their groups holds a grant in the run's unit. The same people
- * `canSeeRun` admits, read from the database because no session is at hand.
+ * `canSeeRun` admits, read from the database because no session is at hand. A role the matrix lets
+ * read EVERY run without administering it (an app's added role) hears a tenant-wide run too; a
+ * `groups` run would also need their grant, which a role list does not carry, so it is left out.
  */
 export async function runAudience(
   db: KitDatabase,
   run: AudienceRun,
   matrix: RoleMatrix<string>
 ): Promise<string[]> {
-  const admins = await runAdmins(db, run, matrix)
+  const admins = [...(await runAdmins(db, run, matrix))]
+  if (run.visibility !== 'groups' || run.domain === CORE_UNIT_ID) {
+    const adminRoles = runAdminRoles(matrix)
+    const readers = rolesThatCan(matrix, 'read', 'AgentRun').filter(r => !adminRoles.includes(r))
+    for (const id of await tenantAdmins(db, run.tenantId, readers)) {
+      if (!admins.includes(id)) admins.push(id)
+    }
+  }
   const requester = run.requestedByUserId
   if (!requester || admins.includes(requester)) return admins
   const [member] = await db
@@ -95,20 +105,21 @@ export async function runAudience(
 /**
  * `entity.changed { entity: subject type, id: subject id }` to the run's audience, after the
  * caller's write. A no-op for a run without a subject, or without a hub. Never throws: the audience
- * is read inside the deferred send, whose failure the realtime handle logs or swallows.
+ * is read inside the deferred send, whose failure the realtime handle logs or swallows. `matrix` is
+ * the app's (`roleMatrixOf(units)` from the caller's unit list), so a role the app added that
+ * reads every run hears it as `canSeeRun` admits it.
  */
 export function nudgeSubject(
   db: KitDatabase,
   realtime: Realtime | undefined,
-  run: AudienceRun & SubjectColumns
+  run: AudienceRun & SubjectColumns,
+  matrix: RoleMatrix<string>
 ): void {
   const subject = subjectOf(run)
   if (!subject) return
   nudgeAudience(
     realtime,
-    // The kit's matrix, not the app's: no caller of a nudge holds the unit list yet (a known gap;
-    // under the kit's own matrix the audience is exactly `canSeeRun`'s).
-    () => runAudience(db, run, kitRoles),
+    () => runAudience(db, run, matrix),
     realtimeEvent('entity.changed', run.tenantId, { entity: subject.type, id: subject.id })
   )
 }

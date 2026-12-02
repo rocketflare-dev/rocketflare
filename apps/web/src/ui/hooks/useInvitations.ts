@@ -50,8 +50,10 @@ export function useInvitations(filters: InvitationsFilters = {}) {
 
 export function useBulkInvite() {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
-    mutationFn: (body: BulkInviteRequest): Promise<unknown> => callRoute(bulkInviteRoute, { body }),
+    mutationFn: (body: BulkInviteRequest): Promise<unknown> =>
+      callRoute(bulkInviteRoute, { body, contracts }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.invitations.all }),
   })
 }
@@ -105,5 +107,8 @@ export {
   useInviteMember,
   usePendingInvitations,
 } from './usePendingInvitations'
+
+import { useContracts } from '@/ui/lib/kit-ui'
+
 /** Moved to `@rocketflare/shared/tenants`; re-exported where it always was. */
 export { type PendingInvitation, pendingInvitationSchema }

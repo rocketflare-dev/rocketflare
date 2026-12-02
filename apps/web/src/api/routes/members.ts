@@ -13,14 +13,15 @@
 import { setMemberGroupsRequestSchema } from '@rocketflare/shared/groups'
 import type { RouteResponse } from '@rocketflare/shared/routes/contract'
 import { listMembersRoute } from '@rocketflare/shared/routes/members'
-import { updateMemberRoleRequestSchema } from '@rocketflare/shared/tenants'
-import { unitsOf } from '../middleware/units'
+import { type TenantRole, updateMemberRoleRequestSchemaFor } from '@rocketflare/shared/tenants'
+import type { z } from 'zod'
+import { requestRoleContracts, unitsOf } from '../middleware/units'
 import { setMemberGroupsAs } from '../services/group-admin'
 import { changeMemberRole, listMembers, removeMember } from '../services/members'
 import { paginated } from '../utils/routes/pagination'
 import { withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { validate, validateFor } from '../utils/routes/validate'
 
 export const membersRouter = createRouter()
 
@@ -33,18 +34,26 @@ membersRouter.get('/', validate('query', listMembersRoute.query), async c => {
   return c.json(paginated(items, total, query) satisfies RouteResponse<typeof listMembersRoute>)
 })
 
-membersRouter.patch('/:userId', validate('json', updateMemberRoleRequestSchema), async c => {
-  const { db, cfg, tenantId, auth, realtime } = withAuthAndDb(c)
-  const membership = await changeMemberRole(db, {
-    tenantId,
-    targetUserId: c.req.param('userId'),
-    role: c.req.valid('json').role,
-    actor: auth,
-    realtime,
-    maxOwnedTenants: cfg.MAX_OWNED_TENANTS_PER_USER,
-  })
-  return c.json({ userId: membership.userId, role: membership.role })
-})
+membersRouter.patch(
+  '/:userId',
+  validateFor('json', c =>
+    updateMemberRoleRequestSchemaFor(
+      requestRoleContracts(c).assignableRoleSchema as z.ZodType<TenantRole>
+    )
+  ),
+  async c => {
+    const { db, cfg, tenantId, auth, realtime } = withAuthAndDb(c)
+    const membership = await changeMemberRole(db, {
+      tenantId,
+      targetUserId: c.req.param('userId'),
+      role: c.req.valid('json').role,
+      actor: auth,
+      realtime,
+      maxOwnedTenants: cfg.MAX_OWNED_TENANTS_PER_USER,
+    })
+    return c.json({ userId: membership.userId, role: membership.role })
+  }
+)
 
 membersRouter.delete('/:userId', async c => {
   const { db, tenantId, auth, realtime } = withAuthAndDb(c)

@@ -6,6 +6,7 @@ import type { Member, TenantRole } from '@rocketflare/shared/tenants'
 import { useMemo } from 'react'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { usePermissions } from '@/ui/hooks/usePermissions'
+import { useContracts } from '@/ui/lib/kit-ui'
 import {
   assignableRolesFor,
   canDeleteTenant,
@@ -14,6 +15,7 @@ import {
   canRemoveMember,
   type MemberActor,
   memberRoleLocked,
+  offeredRoles,
 } from '@/ui/lib/member-access'
 
 type Row = Pick<Member, 'userId' | 'role' | 'source'>
@@ -26,8 +28,10 @@ export interface MemberAccess {
   canManageGroups: boolean
   /** Touch owner rows and give the owner role. */
   canManageOwners: boolean
-  /** The roles this person may give. */
+  /** The roles this person may give: the app's, highest first. */
   assignableRoles: TenantRole[]
+  /** Every role the app lets anyone give (a global admin's approval offers these). */
+  offeredRoles: TenantRole[]
   roleLocked: (m: Row) => boolean
   canRemove: (m: Row) => boolean
   /** The organisation's slug is editable. */
@@ -41,6 +45,7 @@ export function useMemberAccess(): MemberAccess {
   const { can } = usePermissions()
   const canManageMembers = can('manage', 'TenantMember')
   const canManageGroups = can('manage', 'Group')
+  const { roles } = useContracts()
   return useMemo(() => {
     const actor: MemberActor = {
       userId: user?.id ?? null,
@@ -53,11 +58,12 @@ export function useMemberAccess(): MemberAccess {
       canManageMembers,
       canManageGroups,
       canManageOwners: canManageOwners(actor),
-      assignableRoles: assignableRolesFor(actor),
-      roleLocked: m => memberRoleLocked(actor, m),
-      canRemove: m => canRemoveMember(actor, m),
+      assignableRoles: assignableRolesFor(actor, roles),
+      offeredRoles: offeredRoles(roles),
+      roleLocked: m => memberRoleLocked(actor, m, roles),
+      canRemove: m => canRemoveMember(actor, m, roles),
       canEditSlug: canEditTenantSlug(actor, tenancyMode),
       canDeleteTenant: canDeleteTenant(actor, tenancyMode),
     }
-  }, [user?.id, tenant?.role, isGlobalAdmin, canManageMembers, canManageGroups, tenancyMode])
+  }, [user?.id, tenant?.role, isGlobalAdmin, canManageMembers, canManageGroups, tenancyMode, roles])
 }

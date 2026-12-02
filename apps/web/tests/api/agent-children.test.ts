@@ -23,6 +23,7 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -80,7 +81,9 @@ async function startParent(env: TestEnv) {
     userId: user.id,
   })
   const params = { runId: run.id, tenantId: tenant.id }
-  expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
   return { user, tenant, params }
 }
 
@@ -95,9 +98,11 @@ const attempt = (env: TestEnv, params: { runId: string; tenantId: string }) =>
 /** What the child's Workflow does: claim, execute, finish. */
 async function runChildToEnd(env: TestEnv, tenantId: string, runId: string) {
   const params = { runId, tenantId }
-  expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
   const outcome = await attempt(env, params)
-  return finishStep(db, testPlatform(env), fakeLogger(), params, outcome)
+  return finishStep(db, testPlatform(env), fakeLogger(), params, outcome, { roles: kitRoles })
 }
 
 const childrenOf = (tenantId: string, parentRunId: string) =>
@@ -191,13 +196,20 @@ describe('ctx.spawn', () => {
     const [child] = await childrenOf(tenant.id, params.runId)
     // Not retryable inside the test: settle it the way finish does after retries.
     const childParams = { runId: child?.id as string, tenantId: tenant.id }
-    await claimStep(db, testPlatform(env), fakeLogger(), childParams)
+    await claimStep(db, testPlatform(env), fakeLogger(), childParams, { roles: kitRoles })
     await attempt(env, childParams)
-    await finishStep(db, testPlatform(env), fakeLogger(), childParams, {
-      ...childParams,
-      status: 'failed',
-      error: 'child broke',
-    })
+    await finishStep(
+      db,
+      testPlatform(env),
+      fakeLogger(),
+      childParams,
+      {
+        ...childParams,
+        status: 'failed',
+        error: 'child broke',
+      },
+      { roles: kitRoles }
+    )
     expect((await getRun(db, tenant.id, childParams.runId))?.status).toBe('failed')
     expect((await getRun(db, tenant.id, params.runId))?.status).toBe('running')
     expect(await attempt(env, params)).toMatchObject({ status: 'succeeded' })
@@ -225,7 +237,7 @@ describe('ctx.spawn', () => {
     )) as { items: { id: string }[] }
     expect(under.items).toHaveLength(2)
 
-    await requestCancel(db, tenant.id, params.runId, undefined, testRuns(env), null)
+    await requestCancel(db, tenant.id, params.runId, undefined, testRuns(env), null, kitRoles)
     expect((await getRun(db, tenant.id, params.runId))?.status).toBe('cancelled')
     expect((await childrenOf(tenant.id, params.runId)).map(c => c.status)).toEqual([
       'cancelled',

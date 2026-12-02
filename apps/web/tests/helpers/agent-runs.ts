@@ -13,6 +13,7 @@ import { claimStep, executeRun } from '@/api/services/agents/runtime'
 import { announceRunSettled } from '@/api/services/agents/settled'
 import { loggerFor } from '@/api/utils/core/logger'
 import type { AgentsDatabase } from '@/db/schema/pkg/agents-database'
+import { kitRoles } from '@/permissions/roles'
 import { testPlatform } from '../helpers/platform'
 import type { TestEnv } from '../mocks/bindings'
 import { testRuns } from '../mocks/bindings'
@@ -51,7 +52,7 @@ export async function runAgent(env: TestEnv, db: AgentsDatabase, options: RunAge
     subject: options.subject ?? null,
   })
   const params = { runId: run.id, tenantId: options.tenantId }
-  await claimStep(db, testPlatform(env), logger, params)
+  await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })
   const outcome = await executeRun(db, cfg, env, logger, params, {
     platform: testPlatform(env),
     agents,

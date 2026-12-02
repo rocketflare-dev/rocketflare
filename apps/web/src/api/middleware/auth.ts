@@ -25,12 +25,16 @@ import type { User } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
 import {
   buildAbility,
+  declaredRole,
   type HeldDomainGrant,
   personActor,
   resolveDomainRoles,
   resolveFeatures,
+  roleContractsOf,
+  roleMatrixIfAny,
   roleMatrixOf,
   type StoredDomainSetting,
+  unknownRoleOf,
 } from '../../permissions'
 import { API_KEY_SESSION_PREFIX, isApiKeySession } from '../auth/api-key-session'
 import { touchApiKeyUsage, validateApiKey } from '../auth/api-keys'
@@ -42,6 +46,7 @@ import {
   touchTenantAccess,
   updateSelectedTenant,
 } from '../auth/sessions'
+import { recordActivityAs } from '../services/activity'
 import { listUserDomainGrants } from '../services/domain-grants'
 import {
   DomainUnavailableError,
@@ -154,9 +159,13 @@ async function resolveCookie(
     tenantId: membership?.tenantId ?? null,
     userId: user.id,
   })
-  const domainRoles = resolveDomainRoles(membership?.role ?? null, membership?.domainGrants ?? [])
+  const domainRoles = resolveDomainRoles(
+    membership?.role ?? null,
+    membership?.domainGrants ?? [],
+    roleContractsOf(roleMatrixIfAny(units))
+  )
   const open = openDomainsFor(units, {
-    tenantRole: membership?.role ?? null,
+    tenantRole: declaredRole(roleMatrixIfAny(units), membership?.role),
     bypass: seesAllRows({
       isGlobalAdmin: user.isGlobalAdmin,
       tenantUser: membership ? { role: membership.role } : null,
@@ -279,9 +288,13 @@ export async function tenantAuthContext(
     tenantId: input.tenant.id,
     userId: input.user.id,
   })
-  const domainRoles = resolveDomainRoles(input.role, input.domainGrants)
+  const domainRoles = resolveDomainRoles(
+    input.role,
+    input.domainGrants,
+    roleContractsOf(roleMatrixOf(input.units))
+  )
   const open = openDomainsFor(input.units, {
-    tenantRole: input.role,
+    tenantRole: declaredRole(roleMatrixOf(input.units), input.role),
     bypass: seesAllRows({
       isGlobalAdmin: input.isGlobalAdmin,
       tenantUser: { role: input.role },
@@ -347,8 +360,50 @@ function bearerToken(c: AppContext): string | undefined {
  */
 function setAuth(c: AppContext, auth: AuthContext): void {
   c.set('auth', auth)
+  reportUnknownRole(c, auth)
   const platform = c.get('platform')
   if (platform && auth.actor) c.set('platform', platformActingAs(platform, auth.actor))
+}
+
+/** Members already reported by this isolate, as `tenant:user:role`: one report each, not one a request. */
+const reportedUnknownRoles = new Set<string>()
+
+/**
+ * A membership whose stored role the app does not declare (a role it removed, or a hand-edited
+ * row) was given an EMPTY ability: it may do nothing in the organisation, so it fails closed. Say
+ * so once per isolate and member: a warning in the log, and a `member.role_unknown` row in the
+ * activity log, where an owner sees it — and repairs it in People, which offers the row a role.
+ */
+function reportUnknownRole(c: AppContext, auth: AuthContext): void {
+  const role = unknownRoleOf(auth.ability)
+  if (!role || !auth.tenantId) return
+  const key = `${auth.tenantId}:${auth.user.id}:${role}`
+  if (reportedUnknownRoles.has(key)) return
+  if (reportedUnknownRoles.size >= 1000) reportedUnknownRoles.clear()
+  reportedUnknownRoles.add(key)
+  const tenantId = auth.tenantId
+  c.get('logger').warn(
+    { tenantId, userId: auth.user.id, role },
+    'auth: the membership holds a role the app does not declare; it grants nothing'
+  )
+  fireAndForget(
+    c,
+    () =>
+      recordActivityAs(
+        c.get('db'),
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'member.role_unknown',
+          subjectType: 'user',
+          subjectId: auth.user.id,
+          metadata: { role },
+        },
+        // Nobody acted: the kit noticed a stored role it cannot honour.
+        null
+      ),
+    'record an unknown role'
+  )
 }
 
 export const authMiddleware = createMiddleware<AppEnv>(async (c, next) => {

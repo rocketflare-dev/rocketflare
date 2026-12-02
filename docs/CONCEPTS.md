@@ -90,6 +90,25 @@ suites on vitest 4, §9 — never part of the gate).
   is logged (`[roles] …`, once per app built), not yet refused.
   Inside one unit a domain grant may raise a member to admin ("Domain grants" below); the tenant
   role, and every core check, is unchanged by it.
+- **An app adds roles.** Beside the kit's four, an app declares its own tenant roles once,
+  `APP_ROLES = defineRoles({ reviewer: { label: 'Reviewer', rank: 150, like: 'member' } })` in
+  `packages/shared/src/units.ts` (key, label, rank, the built-in role it starts as, and optional
+  `tone`, `invite`, `idp`, `countsAsMember`, `seesAllRows`, `unitGrantsAs`). `contracts.roles`
+  carries it to every surface: the matrix (`withAppRoles(kitRoles, contracts.roles)` in
+  `src/kit.ts`, then `withCells` like any role), invitations, role changes, access-request
+  approvals, `OIDC_ROLE_MAP` (refused at config load when it names a role the app has not
+  declared, or `owner`), the single-tenant join role, API keys, MCP, a run's requester and its
+  subject nudges, the session, the roster, badges, labels, pickers, Home's counts and the activity
+  words. A request is validated against the app's roles; a response reads a held role leniently.
+  `rank` is order, never authority: an accepted invitation never lowers a membership by rank, and
+  `checkMatrix` refuses an added role governing the organisation (`Tenant` beyond `read`), marked
+  as the platform's, or a rank at or above owner's; the owner backstops stay code. A unit's grants
+  reach an added role through its `unitGrantsAs` (its base by default) unless the unit names the
+  role itself. No migration: roles are stored as text. **A stored role the app no longer
+  declares** grants nothing (an empty ability, never another role's rules), is logged once per
+  isolate and recorded as a `member.role_unknown` activity row, and stays in the roster for an
+  owner to give a role that exists. Known gaps: a plugin cannot offer a role (only the app
+  declares one); the CLI prints the raw key.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
   surface, and every service it calls (`services/admin-console.ts`) asserts the flag again. A global admin with no membership can still reach it, so there is always someone to
   approve the first request. Entering a tenant creates a real `support` membership; it lasts only
@@ -390,7 +409,7 @@ can starve them, never widen a check; the activity feed, the audit export and Ho
 read `read ActivityEvent` / `manage AiConfig` of the core matrix (`holdsIn`), invitation
 authority reads `manage Invitation`, a run's admin `update AgentRun` and `seesAllRows`, so a cell
 an app replaces in `kit.roles` governs them too; what stays service code is the owner backstops
-and the platform's `support` row; the matrix cannot add a role,
+and the platform's `support` row (an app adds a role through `APP_ROLES`, not the matrix alone); the matrix cannot
 condition a cell or write a cell on a unit's subject yet; a unit granting outside its own subjects
 is only logged; no IdP group sync (SCIM/SAML claims); no group hierarchy; per-group roles exist only
 inside a unit (domain grants) — core subjects (Documents, members, settings) and row visibility

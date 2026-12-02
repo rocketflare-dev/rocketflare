@@ -50,6 +50,8 @@ export interface TenantSuspendedContext {
   /** Where a cancelled run's nudge goes; `undefined` nudges nobody. */
   readonly realtime: Realtime | undefined
   readonly logger: Pick<Logger, 'warn'>
+  /** The app's units, the list the hooks run over (its role matrix, `roleMatrixOf(units)`). */
+  readonly units: readonly CoreUnit[]
 }
 
 /** A person's membership ended (`tenantId`), or they were blocked everywhere (no `tenantId`). */

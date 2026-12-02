@@ -4,6 +4,7 @@
  * danger zone — for an owner, an admin, a member, support, and a global admin whose own role in the
  * organisation is only `member`. All cosmetic (the server enforces); this pins what each role SEES.
  */
+import { BUILT_IN_ROLE_KEYS } from '@rocketflare/shared/kit/roles'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import General from '@/ui/pages/settings/General'
@@ -64,14 +65,16 @@ function renderPeople(actor: Actor) {
 }
 
 /** One row as the person sees it: the role control, and which actions it offers. */
+/** The kit's roles a select offers: a role the app adds is the app's tests' to pin. */
+const builtIn = (select: Element) =>
+  Array.from(select.querySelectorAll('option'))
+    .map(o => o.getAttribute('value') ?? '')
+    .filter(v => (BUILT_IN_ROLE_KEYS as readonly string[]).includes(v))
+
 function seen(name: string) {
   const tr = screen.getByText(name).closest('tr') as HTMLTableRowElement
   const select = within(tr).queryByRole('combobox')
-  const roles = select
-    ? Array.from(select.querySelectorAll('option'))
-        .map(o => o.getAttribute('value'))
-        .join('|')
-    : 'badge'
+  const roles = select ? builtIn(select).join('|') : 'badge'
   const flags = [
     within(tr).queryByRole('button', { name: 'Remove' }) ? 'remove' : '',
     within(tr).queryByRole('button', { name: 'Edit groups' }) ? 'groups' : '',
@@ -159,10 +162,7 @@ describe('Invite: the roles each inviter may give', () => {
       renderPeople(actor)
       fireEvent.click(await screen.findByRole('button', { name: /Invite/ }))
       const select = screen.getByLabelText('Role')
-      const roles = Array.from(select.querySelectorAll('option'))
-        .map(o => o.getAttribute('value'))
-        .join('|')
-      expect(roles).toBe(INVITE_ROLES[actor])
+      expect(builtIn(select).join('|')).toBe(INVITE_ROLES[actor])
     })
   }
 })

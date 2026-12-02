@@ -275,7 +275,7 @@ export function useBrand(): KitBrand {
  * open, which the kit cannot know. The app hands its whole contracts object; a reader takes the
  * slice it needs (`KitContractsSlice<'agents'>`), `units` always included.
  */
-export type UiContracts = KitContractsSlice<'agents' | 'features' | 'realtime'>
+export type UiContracts = KitContractsSlice<'agents' | 'features' | 'realtime' | 'roles'>
 
 /**
  * The app's contracts. Throws `KitUiMissingError` with no provider, as `useKitUi` does: parsing

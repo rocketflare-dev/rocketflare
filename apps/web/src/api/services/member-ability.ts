@@ -23,10 +23,12 @@ import {
   type ActorVia,
   buildAbility,
   type DomainRoles,
+  declaredRole,
   type PersonActor,
   personActor,
   resolveDomainRoles,
   resolveFeatures,
+  roleContractsOf,
   roleMatrixOf,
 } from '../../permissions'
 import type { HostSlice } from '../../platform/host'
@@ -118,9 +120,9 @@ async function memberGrant(
   ])
   const features = await resolveFeatures(cfg, host, flagRows, { tenantId, userId })
   const { units } = host
-  const domainRoles = resolveDomainRoles(row.role, grants)
+  const domainRoles = resolveDomainRoles(row.role, grants, roleContractsOf(roleMatrixOf(units)))
   const { domains } = openDomainsFor(units, {
-    tenantRole: row.role,
+    tenantRole: declaredRole(roleMatrixOf(units), row.role),
     bypass: seesAllRows({
       isGlobalAdmin: row.isGlobalAdmin,
       tenantUser: { role: row.role },

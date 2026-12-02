@@ -6,8 +6,8 @@
 import { z } from 'zod'
 import { sessionAccessRequestSchema } from './access-requests'
 import { packedRulesSchema } from './kit/permissions'
+import { heldRoleSchema } from './kit/roles'
 import { isSameOriginPath } from './paths'
-import { membershipRoleSchema } from './tenants'
 
 export const userSchema = z.object({
   id: z.string().uuid(),
@@ -25,7 +25,7 @@ export const tenantSummarySchema = z.object({
   id: z.string().uuid(),
   name: z.string(),
   slug: z.string(),
-  role: membershipRoleSchema,
+  role: heldRoleSchema,
 })
 export type TenantSummary = z.infer<typeof tenantSummarySchema>
 

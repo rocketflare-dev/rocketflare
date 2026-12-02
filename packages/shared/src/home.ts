@@ -10,7 +10,8 @@
  */
 import { z } from 'zod'
 import { activityEventSchema } from './activity'
-import { tenantRoleSchema } from './tenants'
+import { heldRoleSchema } from './kit/roles'
+import type { TenantRole } from './tenants'
 
 /** The window the runs chart covers, in UTC days, today included. */
 export const HOME_RUN_DAYS = 14
@@ -132,7 +133,7 @@ export const homeMemberSchema = z.object({
   userId: z.string().uuid(),
   name: z.string(),
   avatarUrl: z.string().nullable(),
-  role: tenantRoleSchema,
+  role: heldRoleSchema as z.ZodType<TenantRole>,
 })
 export type HomeMember = z.infer<typeof homeMemberSchema>
 
@@ -146,11 +147,14 @@ export const homeTeamSchema = z.object({
   /** The people who joined first, up to a handful — the faces, not the directory. */
   members: z.array(homeMemberSchema),
   total: z.number().int().nonnegative(),
-  roles: z.object({
-    owner: z.number().int().nonnegative(),
-    admin: z.number().int().nonnegative(),
-    member: z.number().int().nonnegative(),
-  }),
+  /** People per role, every role counted among them (`countsAsMember`): an app's added roles too. */
+  roles: z
+    .object({
+      owner: z.number().int().nonnegative(),
+      admin: z.number().int().nonnegative(),
+      member: z.number().int().nonnegative(),
+    })
+    .catchall(z.number().int().nonnegative()),
   /**
    * Support memberships (a platform admin visiting to help): listed in Settings → People, but
    * not part of `total` — the team card names them apart so the two counts reconcile.

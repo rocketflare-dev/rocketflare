@@ -39,8 +39,8 @@ import {
   roleProperties,
   rolesThatCan,
   rolesWith,
-  UnknownRoleError,
   unitGrantScope,
+  unknownRoleOf,
   withCells,
   withProperties,
 } from '@/permissions'
@@ -100,14 +100,14 @@ describe('checkMatrix', () => {
     expect(refused(m)).toEqual(['owner must manage Invitation'])
   })
 
-  it('refuses a missing built-in role, an added role, and a global-admin entry', () => {
+  it('refuses a missing built-in role, an undeclared added role, and a global-admin entry', () => {
     const m = copy(kitRoles)
     delete m.roles.admin
     m.roles.guest = { ...NONE, cells: { Tenant: ['read'] } }
     m.roles.globalAdmin = { ...NONE, cells: { all: ['manage'] } }
     expect(refused(m)).toEqual([
       'built-in role "admin" is missing',
-      'role "guest" is not a built-in role (adding roles is not supported yet)',
+      'role "guest" is not a built-in role and the app does not declare it (APP_ROLES, added to the matrix by withAppRoles)',
       '"globalAdmin" is the platform flag, never a role of the matrix',
     ])
   })
@@ -271,10 +271,15 @@ describe('the compile', () => {
     ])
   })
 
-  it('refuses a membership role the matrix does not define', () => {
-    expect(() =>
-      buildAbility({ role: 'guest' as never, isGlobalAdmin: false, features: [] }, kit.units)
-    ).toThrow(UnknownRoleError)
+  it('gives a membership role the matrix does not define NOTHING, and names it', () => {
+    const ability = buildAbility(
+      { role: 'guest' as never, isGlobalAdmin: false, features: [] },
+      kit.units
+    )
+    expect(ability.rules).toEqual([])
+    expect(unknownRoleOf(ability)).toBe('guest')
+    const member = buildAbility({ role: 'member', isGlobalAdmin: false, features: [] }, kit.units)
+    expect(unknownRoleOf(member)).toBeUndefined()
   })
 
   it('compiles the global admin apart from the matrix: no cell reaches it', () => {

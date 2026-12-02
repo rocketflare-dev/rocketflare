@@ -12,6 +12,7 @@ import { agentRunTurns } from '../../../db/schema/agent-run-turns'
 import { agentRuns } from '../../../db/schema/agent-runs'
 import { auditEvents } from '../../../db/schema/audit-events'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import { roleMatrixOf } from '../../../permissions/abilities'
 import type { RoleMatrix } from '../../../permissions/roles'
 import type { Logger } from '../../utils/core/logger'
 import type { AgentDirectory } from './definition'
@@ -100,11 +101,13 @@ export async function runSweepLostRuns(
     .where(and(inArray(agentRuns.status, [...ACTIVE_RUN_STATUSES]), lt(agentRuns.updatedAt, stale)))
     .orderBy(asc(agentRuns.updatedAt))
     .limit(SWEEP_BATCH)
+  // The app's matrix, from the units the settle is announced to: who hears the subject change.
+  const roles = roleMatrixOf(settled.units)
   const counts = { checked: candidates.length, dispatched: 0, settled: 0, failed: 0 }
   for (const { run, lastEventAt } of candidates) {
     try {
       const at = lastEventAt ? new Date(lastEventAt) : null
-      const { action } = await sweepRun(db, runs, run, { agents, lastEventAt: at })
+      const { action } = await sweepRun(db, runs, run, { agents, roles, lastEventAt: at })
       if (action !== 'none') counts[action]++
       // Settled here, with no Workflow step to announce it: once (`run:<id>`), never throws.
       if (action === 'settled') {

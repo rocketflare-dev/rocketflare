@@ -12,6 +12,7 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
+import { useContracts } from '@/ui/lib/kit-ui'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
@@ -36,11 +37,13 @@ export function useMembers(filters: MembersFilters = {}) {
 
 export function useUpdateMemberRole() {
   const queryClient = useQueryClient()
+  const contracts = useContracts()
   return useMutation({
     mutationFn: ({ userId, role }: { userId: string; role: TenantRole }) =>
       callRoute(updateMemberRoleRoute, {
         params: { userId },
         body: { role } satisfies UpdateMemberRoleRequest,
+        contracts,
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: queryKeys.members.all }),
   })

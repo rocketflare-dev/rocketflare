@@ -7,14 +7,20 @@
  * - `manage TenantMember` (owner, admin, support, global admin) changes roles, removes, invites.
  * - Owner rows, and the owner role itself, need the explicit `owner` role or a global admin:
  *   `manage Tenant` is also held by support and global admins, so an ability cannot say it.
- * - Nobody changes or removes their own row; `support` is not an assignable role, so its rows are
- *   read-only; an owner is never removed from here; an IdP-managed row (`source: 'idp'`) belongs
- *   to the identity provider.
+ * - Nobody changes or removes their own row; a platform role (`support`) is not assignable, so its
+ *   rows are read-only; an owner is never removed from here; an IdP-managed row (`source: 'idp'`)
+ *   belongs to the identity provider.
+ * - The roles are the app's (`useContracts().roles`): an added role is offered like the kit's, and
+ *   a row holding a role the app no longer declares stays editable, so an owner can repair it.
  * - The slug and deleting the organisation are owner-only and exist only under multi-tenancy (a
  *   global admin may also change the slug).
  */
 import type { TenancyMode } from '@rocketflare/shared/auth'
+import { type RoleContracts, roleIn } from '@rocketflare/shared/kit/roles'
 import { type Member, type TenantRole, tenantRoleSchema } from '@rocketflare/shared/tenants'
+
+/** The app's roles, as its contracts carry them (`useContracts().roles`). */
+export type MemberRoles = Pick<RoleContracts, 'keys' | 'definitions'>
 
 /** The signed-in person, as far as the member rules need them. */
 export interface MemberActor {
@@ -26,43 +32,60 @@ export interface MemberActor {
   canManageMembers: boolean
 }
 
-/** The roles an invitation or a role change can give: never `support`. */
+/**
+ * The kit's roles an invitation or a role change can give: never `support`.
+ * @deprecated The app's are `assignableRolesFor(actor, roles)`, over its role contracts.
+ */
 export const ASSIGNABLE_ROLES: readonly TenantRole[] = tenantRoleSchema.options
 
-const isAssignable = (role: string): role is TenantRole =>
-  (ASSIGNABLE_ROLES as readonly string[]).includes(role)
+/** A role an invitation or a role change can give here: declared, offered, never the platform's. */
+const isAssignable = (roles: MemberRoles, role: string): role is TenantRole => {
+  const contract = roleIn(roles, role)
+  return !!contract && contract.invite && !contract.platform
+}
 
 /** May touch owner rows and give the owner role. */
 export function canManageOwners(actor: MemberActor): boolean {
   return actor.tenantRole === 'owner' || actor.isGlobalAdmin
 }
 
-/** The roles this person may give, in the contract's order. */
-export function assignableRolesFor(actor: MemberActor): TenantRole[] {
-  return ASSIGNABLE_ROLES.filter(r => r !== 'owner' || canManageOwners(actor))
+/** Every role an invitation, a role change or an approval may give here, highest first. */
+export function offeredRoles(roles: MemberRoles): TenantRole[] {
+  return roles.keys.filter((r): r is TenantRole => isAssignable(roles, r))
+}
+
+/** The roles this person may give, highest first (the contracts' order). */
+export function assignableRolesFor(actor: MemberActor, roles: MemberRoles): TenantRole[] {
+  return offeredRoles(roles).filter(r => r !== 'owner' || canManageOwners(actor))
 }
 
 /** The row shows a badge, not a role select. */
 export function memberRoleLocked(
   actor: MemberActor,
-  m: Pick<Member, 'userId' | 'role' | 'source'>
+  m: Pick<Member, 'userId' | 'role' | 'source'>,
+  roles: MemberRoles
 ) {
   return (
     !actor.canManageMembers ||
     m.userId === actor.userId ||
     (m.role === 'owner' && !canManageOwners(actor)) ||
     m.source === 'idp' ||
-    !isAssignable(m.role)
+    // A platform role is read-only; one the app no longer declares is not, so it can be repaired.
+    !!roleIn(roles, m.role)?.platform
   )
 }
 
 /** The row offers Remove. */
-export function canRemoveMember(actor: MemberActor, m: Pick<Member, 'userId' | 'role' | 'source'>) {
+export function canRemoveMember(
+  actor: MemberActor,
+  m: Pick<Member, 'userId' | 'role' | 'source'>,
+  roles: MemberRoles
+) {
   return (
     actor.canManageMembers &&
     m.userId !== actor.userId &&
     m.role !== 'owner' &&
-    m.role !== 'support' &&
+    !roleIn(roles, m.role)?.platform &&
     m.source !== 'idp'
   )
 }

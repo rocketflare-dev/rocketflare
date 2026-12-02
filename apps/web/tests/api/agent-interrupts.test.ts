@@ -56,6 +56,7 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns, notifications } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -544,7 +545,15 @@ describe('the lifecycle around a park', () => {
     })
     await parkRun(db, tenant.id, run.id)
 
-    const settled = await requestCancel(db, tenant.id, run.id, undefined, testRuns(env), null)
+    const settled = await requestCancel(
+      db,
+      tenant.id,
+      run.id,
+      undefined,
+      testRuns(env),
+      null,
+      kitRoles
+    )
 
     expect(settled).toMatchObject({ status: 'cancelled', error: null })
     expect((await listInterrupts(db, tenant.id, run.id))[0]?.status).toBe('expired')
@@ -567,7 +576,9 @@ describe('the lifecycle around a park', () => {
     if (!parked) throw new Error('expected a parked row')
 
     // A running row is never the read path's to settle.
-    expect((await expireParkedRun(db, { ...parked, status: 'running' })).status).toBe('running')
+    expect((await expireParkedRun(db, { ...parked, status: 'running' }, kitRoles)).status).toBe(
+      'running'
+    )
     // Nor is a park still inside its deadline.
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
     const future = await requestInterrupt(db, {
@@ -577,7 +588,7 @@ describe('the lifecycle around a park', () => {
       spec: APPROVAL,
       expiresAt: new Date(Date.now() + 60_000),
     })
-    expect((await expireParkedRun(db, parked)).status).toBe('awaiting_input')
+    expect((await expireParkedRun(db, parked, kitRoles)).status).toBe('awaiting_input')
 
     await expireInterrupts(db, tenant.id, run.id)
     await db.update(agentRuns).set({ status: 'awaiting_input' }).where(eq(agentRuns.id, run.id))
@@ -588,7 +599,7 @@ describe('the lifecycle around a park', () => {
       spec: APPROVAL,
       expiresAt: past,
     })
-    const settled = await expireParkedRun(db, parked)
+    const settled = await expireParkedRun(db, parked, kitRoles)
     expect(settled).toMatchObject({ status: 'cancelled', error: null })
     expect(
       (await listInterrupts(db, tenant.id, run.id)).every(row => row.status === 'expired')
@@ -601,7 +612,7 @@ describe('the lifecycle around a park', () => {
     const { run, tenant } = await claimedRun(env)
     const parked = await parkRun(db, tenant.id, run.id)
     if (!parked) throw new Error('expected a parked row')
-    expect((await expireParkedRun(db, parked)).status).toBe('awaiting_input')
+    expect((await expireParkedRun(db, parked, kitRoles)).status).toBe('awaiting_input')
   })
 
   it("reconcileRun leaves a 'waiting' instance exactly where it is", async () => {

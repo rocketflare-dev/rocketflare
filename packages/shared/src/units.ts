@@ -13,6 +13,7 @@
 import { exampleAgentsUnit } from './ai/example-agents'
 import { SHARED_DOMAINS, sharedDomains } from './app'
 import { buildKitContracts } from './kit/contracts'
+import { defineRoles, type RoleKeyFrom } from './kit/roles'
 import type { ContractUnit } from './kit/units'
 import { SHARED_PLUGINS } from './plugins/index'
 import type { SharedPlugin } from './plugins/types'
@@ -42,13 +43,27 @@ export const CONTRACT_UNITS = [
 ] as const satisfies readonly ContractUnit[]
 
 /**
+ * The tenant roles this app adds beside the kit's four (`owner`, `admin`, `member`, `support`):
+ * the ONE place a role is declared. Each names its label, its rank (display order, and "accepting
+ * an invitation never lowers a membership": above member's 100, below owner's 300) and the
+ * built-in role it starts as (`like`: its cells, row posture and unit grants), for example
+ *
+ *     reviewer: { label: 'Reviewer', rank: 150, like: 'member' },
+ *
+ * The server's matrix picks it up from the contracts (`withAppRoles` in `src/kit.ts`), where its
+ * cells change as any role's do (`withCells`). Nothing in the database changes: a role is stored
+ * as text.
+ */
+export const APP_ROLES = defineRoles({})
+
+/**
  * The app's contracts, built ONCE from `CONTRACT_UNITS`: the closed job, agent, feature and realtime
  * sets (`buildKitContracts`, `./kit/contracts.ts`). The five composers publish their names from it,
  * and the server hands it to the kit as `kit.contracts`; `./contracts.ts` is its public path. Built
  * here, beside the tuple, because `contracts.ts` importing this module while this module imported
  * it would read `CONTRACT_UNITS` before it is initialised.
  */
-export const contracts = buildKitContracts(CONTRACT_UNITS)
+export const contracts = buildKitContracts(CONTRACT_UNITS, APP_ROLES)
 
 /**
  * The app's ONE entry in the kit's type registry. Every closed union generic code sees (agent keys,
@@ -60,5 +75,6 @@ export const contracts = buildKitContracts(CONTRACT_UNITS)
 declare module './kit/registry' {
   interface KitRegistry {
     units: typeof CONTRACT_UNITS
+    roles: RoleKeyFrom<typeof APP_ROLES>
   }
 }

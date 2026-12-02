@@ -1035,3 +1035,241 @@ in `rolesOf`). Slice 6: CONCEPTS §1/§2 and `permissions/CLAUDE.md` describe pr
 Step 8 A2a/A2b: services that move into packages take `RoleMatrix` explicitly where they read
 membership roles in SQL (as `hitl.ts` now does); `requestRoles(c)` (`middleware/units.ts`, public)
 is the route's way in.
+
+### Slice 4. Extensible roles (`kit/s12-4-extensible-roles`)
+
+An app adds a tenant role in ONE place, its shared composition, and no kit file is edited:
+
+```ts
+// packages/shared/src/units.ts (the app's file)
+export const APP_ROLES = defineRoles({
+  reviewer: { label: 'Reviewer', rank: 150, like: 'member', tone: 'info' },
+})
+export const contracts = buildKitContracts(CONTRACT_UNITS, APP_ROLES)
+declare module './kit/registry' {
+  interface KitRegistry { units: typeof CONTRACT_UNITS; roles: RoleKeyFrom<typeof APP_ROLES> }
+}
+// apps/web/src/kit.ts: the matrix, then the role's own cells like any role's
+const roles = withCells(withAppRoles(kitRoles, contracts.roles), 'reviewer', { AgentRun: [...] })
+```
+
+The kit ships `APP_ROLES = defineRoles({})`. It lives in shared, not in `kit.ts` as the design
+sketched (`kit.roles.add(...)`): the browser and the CLI need the role set (labels, pickers, request
+schemas), and they never see the server's composition. `kit.ts` only adds the declared roles to the
+matrix (`withAppRoles`) and changes their cells.
+
+**Registry shape** (`@rocketflare/shared/kit/roles`). An `AddedRole` has a `label`, a `rank`, a
+`like` (`'admin' | 'member'`, its starting cells, properties and unit grants), and optional `tone`,
+`invite`, `idp`, `countsAsMember`, `seesAllRows` and `unitGrantsAs` (`RoleBase | null`).
+`buildRoleContracts` resolves every role, built-in or added, to a full `RoleContract` and returns
+`contracts.roles`:
+- `keys` (rank order) and `definitions`;
+- `roleSchema`, `assignableRoleSchema` and `idpRoleSchema`;
+- `joinRole`.
+
+It refuses a built-in name or `globalAdmin`, a malformed key, a rank of 300 or more, an unknown
+base, an empty label and a join role nobody may be given. `RegisteredRole` is the app's union
+(the kit's four with nothing registered). Typing proofs: `type-tests/kit-fixture/{roles,units,
+registry,contracts}.ts` and `kit-alone/contracts.ts`.
+
+**Storage.** No migration. The two columns were already `text`; the drizzle `{ enum }` typing
+became `$type<RegisteredRole>()`. `db:generate` reports no change, and the live run's migrations
+are byte-identical.
+
+**Inventory: every closed role set on the base, and how it learns an added role.**
+
+| Site (base) | Was | Now |
+|---|---|---|
+| `tenants.ts` `tenantRoleSchema` / `membershipRoleSchema` on every contract | the kit's three / four | responses: `heldRoleSchema` (lenient: a stored role the app dropped still lists); requests: `*SchemaFor(contracts.roles.assignableRoleSchema)` built per request (`validateFor` + `requestRoleContracts(c)`); the static schemas stay the kit's four |
+| `ROLE_LABELS` / `roleLabel` | four labels | `definitions[role].label` via `useRoleLabel` / `RoleBadge` / `roleLabelIn`; deprecated |
+| `MEMBERSHIP_ROLES` / `INVITATION_ROLES` column enums | closed TS enums | `$type<RegisteredRole>()`; deprecated |
+| `invitations.ts` `ROLE_RANK` (accept never demotes) | literal ranks | `roleRankIn(contracts.roles, …)` |
+| `domains.ts` rank (a domain grant raises a member) | literal | registry rank |
+| `idp.ts` `idpAppRoleSchema`, `OIDC_ROLE_MAP`, `plugins/api/identity.ts` enum | `admin \| member` | `contracts.roles.idpRoleSchema`; an unregistered target or `owner` refused at config load (golden message built from the enum's options) |
+| join role (`services/auth.ts`) | `'member'` | `joinRoleOf` → `contracts.roles.joinRole` |
+| `UnknownRoleError` | a stored unknown role threw | an empty ability (`unknownRoleOf`), a warning, a `member.role_unknown` row; deprecated |
+| UI `ASSIGNABLE_ROLES`, People, InviteModal, ApproveRequestModal, admin access requests | `tenantRoleSchema.options` | `offeredRoles` / `assignableRolesFor(actor, roles)` from the contracts |
+| `HomeTeam` `ROLE_ORDER`, activity words | the kit's three | the contracts' keys; an unknown role yields no word ("a"/"an" chosen) |
+| the run nudge (`runAudience` on `kitRoles`) | kit matrix | the app's matrix, threaded through every caller (below) |
+| **kept**: `services/admin.ts` `NON_MEMBER_ROLES` (the global console's member count) | `support` excluded | unchanged: a SQL list with no matrix in reach; wrong only for an added role declared `countsAsMember: false` |
+| **kept**: the example plugin's `api/sso.ts` role enum | `admin \| member` | the plugin's own shape |
+| **kept**: DomainAccess labels; dev-account labels | | domain-grant roles, not membership roles; built-in only |
+| CLI | raw key printed, lenient parse | unchanged, already right |
+
+**Every surface, first-class.**
+- **Invitations:** offered by whoever holds `manage Invitation`, at any assignable role, and
+  accepted; accepting never lowers a membership by rank.
+- **Role changes:** to and from the added role.
+- **IdP:** `OIDC_ROLE_MAP` maps to it, reconcile writes it, and the session shows it.
+- **Access requests:** approved at it.
+- **Join role:** app-chosen, through `buildRoleContracts`'s options.
+- **Principals:** API keys, MCP and a run's requester compile it like any role.
+- **Session and UI:** label, tone, pickers, guards (by ability) and Home's counts.
+- **Activity:** `recordActivityAs` words.
+
+All proved in `tests/api/roles-added-role.test.ts` (11 cases) and `tests/ui/roles-added-role.test.tsx`
+(6), under a fixture app built from `withAppRoles` + `withCells`, with no kit file edited. The
+refusals are `tests/config/added-role-refusals.test.ts` (7), and the rules-to-SQL agreement covers
+the added role's generated cells.
+
+**Unknown stored role.** A role the app's matrix lacks (declared once, then removed while rows
+still hold it) compiles to an EMPTY ability: no cell, no unit grant, no feature, never another
+role's rules. `unknownRoleOf(ability)` names it. `middleware/auth.ts` logs a warning once per
+isolate (a capped set) and records a `member.role_unknown` activity row with a null actor; the
+code says why. The roster still lists the person, with the stored key as a locked option, and an
+owner's PATCH gives them a role that exists. This is proved end to end ('ghost': empty
+permissions, 403, one activity row, the owner's repair).
+
+**Units.** A unit's grant for an added role is the unit's own entry when it names the role, else
+its `unitGrantsAs` base's (default: `like`), run with `role` set to that base (`grantOf`).
+`holdsIn` keeps reading the core matrix on the role held. **Plugin-offered roles: not built** (a
+plugin cannot declare a role; only the app does), recorded in CONCEPTS' known gaps.
+
+**The nudge gap, closed.** `nudgeSubject(db, realtime, run, matrix)` and
+`runAudience(db, run, matrix)` take the app's matrix. Every caller threads it from the unit list
+it already holds:
+- `enqueueRun`, `requestCancel` and `requestCancelOne`;
+- `expireParkedRun`, `sweepRun` and `cancelIdleRuns`;
+- `claimStep` / `finishStep` options, `executeRun`, `settleOnRead`, sweeps;
+- a suspension's cancel (`TenantSuspendedContext.units`) and `cancelChildren`.
+
+The audience also counts a role that reads every run without administering it, for a tenant-wide
+run, so an added role hears what `canSeeRun` shows it. `cancelRunAs` (public) keeps its signature:
+`units` is optional, and without it the matrix is the one the caller's ability was compiled from
+(tested).
+
+**No role added: behaviour-frozen.**
+- **Suites:** the full gate is green. The roles golden, slice 2 and 3 pins and route-conformance
+  tests pass unchanged, apart from the separately merged plugin-indifference fix.
+- **Live run** (own `pgvector:pg17` on :47432, `wrangler-dev.mjs` on :47801/:47802,
+  `DEV_WORKERS_AI=off`, each side on a freshly migrated, base-seeded database): 168 calls, 0
+  differences in status, body or key order.
+  - Accounts: owner, admin, member, the global admin and support mode.
+  - Calls: session, roster, invitations at every role (bulk too), five accepts, role changes in
+    every direction, an access request approved four ways, rejected and refused at `boss` and
+    `support`.
+  - Signup: `SIGNUP_MODE=open` as a new workspace (multi) and as an auto-join (single).
+- **With `reviewer` added** (a second server):
+  - invites by owner and admin are 201, by member 403; `boss` is 400;
+  - accept, roster and session show reviewer; role changes work both ways, and an approval at
+    reviewer works.
+  - Headless Chrome: the owner is offered Owner/Admin/Reviewer/Member, the admin
+    Admin/Reviewer/Member, the badge reads "Reviewer" (`badge-info`), Home reads "3 reviewers",
+    and there are no console errors.
+
+**Mutation table** (each mutated, its test run, reverted; all caught):
+
+| Mutation | Caught by |
+|---|---|
+| request role contracts from the kit, not the app | api: invitation, accept, roster |
+| an added role compiled to its base's ability | api: principals, runs list |
+| `like` ignored for unit grants | api: unit grants |
+| an added role allowed owner governance | api: backstops; config: refusal |
+| rank ignored on accept | api: never demotes |
+| an unknown role given member's ability | api: ghost |
+| the IdP map accepting an unregistered role | api: IdP |
+| the picker offering owner to an admin | ui: two cases |
+| the nudge on `kitRoles` | api: nudge (`requestCancel` and `cancelRunAs` without `units`) |
+
+**Ledger and surface.**
+- Rows: 71 added (the `kit/roles` module, the `*SchemaFor` builders, `withAppRoles`,
+  `roleContractsOf`, `declaredRole`, `KIT_ROLE_CONTRACTS`, `unknownRoleOf`,
+  `requestRoleContracts`, `validateFor`, `useRoleLabel`, `activityGroupSentenceIn`, `APP_ROLES`),
+  about 182 changed (role-typed contracts and the run functions), 0 removed.
+- Deprecated: `ROLE_LABELS`, `roleLabel`, `NON_MEMBER_ROLES`, `MEMBERSHIP_ROLES`,
+  `INVITATION_ROLES`, `UnknownRoleError` and `ASSIGNABLE_ROLES`.
+- `--registries` needed a fix in `scripts/lib/ledger-hash.mjs`. An app's registration spells the
+  union `RoleKeyFrom<…>`, so a union named by an alias in `kit/registry.ts` is now written by that
+  alias (`ref:RegisteredRole`) whatever alias the checker kept. Result: 0 rows differ, 0 exempt.
+- The plugin surface is unchanged (861 members); the example's hashes are refreshed.
+- Kit checks: `kit:boundaries` passes (37 of 38 covered; the actor-rule baseline stays at 50),
+  `kit:thin-pages` reports 0 of 78, and `design:lint` passes.
+
+**Bundle.** Kit alone: start-up 195.8 kB JS gzip (+0.7 kB of the example plugin) against 196.0.
+The two CI canaries took the kit's share of the start-up set to 196 660 bytes, and all seven
+plugins to 196 825 (+12.1 kB of plugins), over 196 000. The owner set the ceiling aside for now, so
+`startUp.jsGzipBytes` is 197 500 with a note to revisit it before 1.0. Home beyond start-up is
+23.9 kB against 24.0. With `reviewer` added, start-up is 196.9 kB. The other bundle checks are
+unchanged.
+
+**Plugins.** These were run on the final code in a scratch clone (`/tmp`, deleted; its test
+database dropped by exact name). The plugins were installed as `kit.yml`'s plugins job does:
+`plugin add … --apply --allow-dirty`, then `db:generate --name plugin-<id>-<version>`.
+
+```
+Plugin      analytics@3.17.0 — Analytics
+Plugin      web-knowledge@3.17.0 — Web knowledge
+Plugin      inbox@3.16.0 — Inbox
+Plugin      connectors@3.16.0 — Connectors
+Plugin      guide@3.16.0 — User guide
+Plugin      sites@0.13.1 — Sites
+Plugin      sso@0.11.0 — Single sign-on
+```
+
+The sites and sso plugins came from the local commercial checkout. guide needed a second attempt:
+the clone cache of the plugins repository lacked the tag's files.
+
+| Run | No role added | `reviewer` added (`APP_ROLES` + `withCells` in the scratch `kit.ts`) |
+|---|---|---|
+| whole `pnpm test`, two canaries, suite under postgres | evals 50, cli 282, api 2213, rest 6405, driver 20 under neon; 1 timeout (`agent-run-settled` "depth limit", 20 s under load; 3–7 s alone, the same on the base) | — |
+| `plugin check` (seven) | 8 check out | 8 check out |
+| typecheck | clean | clean but `tests/kit-only/config-type.test.ts:106` (kit-only: pins the kit's `OIDC_ROLE_MAP` literal type) |
+| plugins' own tests (api / ui / config) | 875 / 355 / 718; 1 sites timeout (`sites-forms-cli`) | 875 / 355 / 718 |
+| web api (seven) | 4204 of 4206; 2 sites cron tests timed out under the full suite, both pass alone (16 s) | 4206 |
+| web ui / config / driver | 1467 / 2835 / 20 | 1467 / 2835 / 20 |
+| kit-only | 5 fail, all from the five non-canary plugins (their crons in the tomls, `kit-only-mentions` of the sites and sso docs) | the same 5, plus `config-golden` (its OIDC message now names `reviewer`, expected) and one 60 s timeout that passes alone (2 s) |
+| `kit:boundaries` | ok | ok |
+| `plugin-api-doc` | unchanged, 861 members | unchanged |
+
+An earlier run, at `d9e2eeb8` with `reviewer` added, found kit code and shipped tests that
+assumed the kit's four. They are fixed in `a7425b2c`, and the run above is clean after it:
+- the seed's membership helper typed to three roles (a typecheck failure in any app adding a role);
+- `permissions`, `role-rules-backstops` and `roles-administer-without-reading` typed by the
+  registered union (they now name `BuiltInRole` or a loose matrix);
+- `dev-accounts`;
+- `members-access` and `people` pinning the whole picker, and the home pin's `team.roles` (they
+  now pin the kit's four only);
+- this slice's own fixture key `reviewer`, which collided with an app that adds `reviewer` (now
+  `fixtureReviewer`).
+
+The plugins read an added role without failing, but count or address it in their own way (step 11
+findings below).
+
+**Stale in the design.**
+- The role is declared in shared (`APP_ROLES`), not with `kit.roles.add`: the browser and the CLI
+  need it.
+- "Plugin-offered roles in `plugin add` / `plugin check`" was not built.
+- The property checks the design gave slice 4 were slice 3's (`checkMatrix` already reported a
+  missing property).
+- The thirteen nudge callers became one required `roles` parameter on kit-internal run functions.
+- "Guards" needed nothing: they read the ability.
+- The design's "every schema is identical with no role added" holds for the requests' accepted
+  sets. The response schemas became lenient (`heldRoleSchema`), which accepts more but answers the
+  same bodies.
+
+**For slices 5–6, the replant and step 11.**
+- **Slice 5:** testkit actors should build through `buildAbility`, so `abilityRoles` finds the
+  matrix (`cancelRunAs` without `units` and `rolesOf` depend on it). A conformance case per added
+  role can reuse the fixture in `roles-added-role.test.ts`.
+- **Slice 6:**
+  - CONCEPTS §1 ("An app adds roles") and `permissions/CLAUDE.md` ("An app's own roles") are
+    written;
+  - `rf-how-do-i` "add a role" and `rf-design`'s role question remain;
+  - `services/agents/CLAUDE.md` is at 39,966 of 40,000 characters after tightening.
+- **Replant:** §18's note (declare the key in `APP_ROLES`, drop the enum edits, no data
+  migration).
+- **Step 11:** no plugin fails with an added role. A static scan finds spots that ignore one:
+  - analytics' `tenant-users` cube has fixed owner, admin and member counts, so an added role is
+    only in the total;
+  - inbox's knowledge service picks `'owner'` by name;
+  - guide's audiences are `['member', 'admin']`, derived from `isAdmin`;
+  - the vendored example plugin's `api/sso.ts` has a closed `z.enum(['admin', 'member'])`.
+
+  Kit-only pins that fail with an added role are the kit's own (`config-type`, `config-golden`),
+  and a copy never runs them. Kit-only also fails five tests with the five non-canary plugins
+  installed (their crons, and their docs naming kit-only scripts), with or without a role.
+- **Decisions:**
+  - the global console's member count (`NON_MEMBER_ROLES`) for an added role declared
+    `countsAsMember: false`;
+  - whether a plugin may ever offer a role;
+  - the start-up ceiling before 1.0.

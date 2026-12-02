@@ -82,6 +82,8 @@ import type { AppContext } from '../../api/types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../../api/utils/core/errors'
 import { getSingleTenant } from '../../api/utils/db/tenant-helpers'
 import { oauthProviders, tenants, tenantUsers, type User, users } from '../../db/schema/pkg/core'
+import { roleMatrixIfAny } from '../../permissions/abilities'
+import { roleContractsOf } from '../../permissions/roles'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
 
@@ -256,18 +258,24 @@ function providerKeyOf(pluginId: string): PluginProviderKey {
 const subjectSchema = z.string().trim().min(1).max(512)
 const emailSchema = z.string().trim().toLowerCase().email().max(320)
 
-const signInSchema = z.object({
-  subject: subjectSchema,
-  email: emailSchema,
-  emailVerified: z.boolean(),
-  linkByEmail: z.boolean().optional(),
-  connectionId: z.string().min(1).max(200).optional(),
-  name: z.string().trim().max(200).nullish(),
-  avatarUrl: z.string().url().max(2048).nullish(),
-  tenantId: z.string().uuid().optional(),
-  role: z.enum(['admin', 'member']).optional(),
-  redirectTo: z.string().nullish(),
-})
+/** What `signIn` takes, over the roles an issuer may map to (the app's: `idpRoleSchema`). */
+const signInSchemaFor = (idpRole: z.ZodType<IdpAppRole>) =>
+  z.object({
+    subject: subjectSchema,
+    email: emailSchema,
+    emailVerified: z.boolean(),
+    linkByEmail: z.boolean().optional(),
+    connectionId: z.string().min(1).max(200).optional(),
+    name: z.string().trim().max(200).nullish(),
+    avatarUrl: z.string().url().max(2048).nullish(),
+    tenantId: z.string().uuid().optional(),
+    role: idpRole.optional(),
+    redirectTo: z.string().nullish(),
+  })
+
+/** The roles an issuer may map to in this app: its role contracts, as its matrix carries them. */
+const idpRolesOf = (units: PluginContext['units']) =>
+  roleContractsOf(roleMatrixIfAny(units)).idpRoleSchema as z.ZodType<IdpAppRole>
 
 function toIdentityUser(user: User): PluginIdentityUser {
   return {
@@ -426,7 +434,7 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
       await upsertIdpMembership(db, {
         tenantId,
         userId,
-        role: z.enum(['admin', 'member']).parse(role),
+        role: idpRolesOf(units).parse(role),
       })
       // The IdP (re)admits them: a block its own deprovision set goes; nobody else's does.
       if (await liftIdpBlock(db, { userId, source: provider })) {
@@ -522,7 +530,7 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
     provision,
     async signIn(raw) {
       if (raw.emailVerified === false) return refuse('email_unverified')
-      const parsed = signInSchema.safeParse(raw)
+      const parsed = signInSchemaFor(idpRolesOf(host.units)).safeParse(raw)
       if (!parsed.success) {
         logger.warn(
           { plugin: pluginId, issues: parsed.error.issues.map(i => i.path.join('.')) },

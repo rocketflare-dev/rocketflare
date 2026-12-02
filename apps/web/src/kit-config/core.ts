@@ -11,6 +11,8 @@ import {
   loginPanelArtSchema,
   taglineSchema,
 } from '@rocketflare/shared/branding'
+import { type IdpAppRole, idpAppRoleSchema } from '@rocketflare/shared/idp'
+import type { RoleContracts } from '@rocketflare/shared/kit/roles'
 import { z } from 'zod'
 import type { Mailer } from '../platform/types'
 import { configSlice, type SliceConfig } from './build'
@@ -46,6 +48,12 @@ export interface CoreConfigDefaults {
   readonly APP_NAME: string
   /** `EMAIL_FROM` when the env sets none. */
   readonly EMAIL_FROM: string
+  /**
+   * The roles an issuer's role may map to (`OIDC_ROLE_MAP`): the app's (`contracts.roles`,
+   * `idpRoleSchema`), so an added role is mappable and an unregistered one is refused when the
+   * config loads, not at a sign-in. Absent, the kit's `admin` and `member`.
+   */
+  readonly idpRoles?: Pick<RoleContracts, 'idpRoleSchema'>
 }
 
 const coreShape = (defaults: CoreConfigDefaults) => ({
@@ -206,9 +214,10 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
     z.string().min(1).default('orgs')
   ),
   /**
-   * Issuer role → app role, as `issuerRole:appRole` pairs separated by commas; the app role is
-   * `admin` or `member`. An org whose role is not listed is skipped (and logged). Default: the
-   * issuer's `admin` and `member` mean the same here.
+   * Issuer role → app role, as `issuerRole:appRole` pairs separated by commas; the app role is one
+   * an issuer may map to (`admin`, `member`, or a role the app added with `idp` — never `owner`
+   * or `support`). An org whose role is not listed is skipped (and logged). Default: the issuer's
+   * `admin` and `member` mean the same here.
    */
   OIDC_ROLE_MAP: z.preprocess(
     value => (typeof value === 'string' && value.trim() === '' ? undefined : value),
@@ -216,20 +225,28 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
       .string()
       .default('admin:admin,member:member')
       .transform((text, ctx) => {
-        const map: Record<string, 'admin' | 'member'> = {}
+        const map: Record<string, IdpAppRole> = {}
+        const idpRoles = (defaults.idpRoles?.idpRoleSchema ??
+          idpAppRoleSchema) as z.ZodType<IdpAppRole>
+        // "issuerRole:admin or issuerRole:member": each role an issuer may map to, by name.
+        const allowed = idpRoleNames(idpRoles).map(r => `issuerRole:${r}`)
+        const expected = [allowed.slice(0, -1).join(', '), allowed.at(-1)]
+          .filter(Boolean)
+          .join(' or ')
         for (const pair of text
           .split(',')
           .map(p => p.trim())
           .filter(Boolean)) {
           const [from, to, ...rest] = pair.split(':').map(p => p.trim())
-          if (!from || (to !== 'admin' && to !== 'member') || rest.length > 0) {
+          const mapped = idpRoles.safeParse(to)
+          if (!from || !mapped.success || rest.length > 0) {
             ctx.addIssue({
               code: z.ZodIssueCode.custom,
-              message: `"${pair}" is not issuerRole:admin or issuerRole:member`,
+              message: `"${pair}" is not ${expected}`,
             })
             return z.NEVER
           }
-          map[from] = to
+          map[from] = mapped.data
         }
         return map
       })
@@ -402,3 +419,9 @@ export const isIdpManaged = (cfg: CoreConfig): boolean => cfg.OIDC_MANAGED_TENAN
 
 /** `AUTH_OIDC_ONLY` in force (loadConfig has already refused it without an issuer). */
 export const isOidcOnly = (cfg: CoreConfig): boolean => cfg.AUTH_OIDC_ONLY && hasOidc(cfg)
+
+/** The names an enum of IdP roles holds (`contracts.roles.idpRoleSchema` is a `z.enum`). */
+function idpRoleNames(schema: z.ZodType<IdpAppRole>): readonly string[] {
+  const options = (schema as unknown as { options?: readonly string[] }).options
+  return options ?? idpAppRoleSchema.options
+}

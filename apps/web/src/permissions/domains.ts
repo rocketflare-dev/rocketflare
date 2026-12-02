@@ -3,13 +3,18 @@
  * and an agent run's requester all read the grant rows their own way and hand them here.
  *
  * The effective role in a unit is the higher of the tenant role and the best grant any of the
- * person's groups holds in it. Grants only RAISE, and only `member` → `admin`: an owner, a support
- * visitor and a global admin are already above anything a group can be granted, so their role in
- * every unit is their tenant role. With no grants, every unit's role IS the tenant role, which is
+ * person's groups holds in it, by RANK (the app's role contracts: member 100, admin 200, owner and
+ * support above or level). Grants only RAISE, and only to `member` or `admin`: an owner, a support
+ * visitor and a global admin are already at or above anything a group can be granted, so their
+ * role in every unit is their tenant role; a role the app added is raised by an `admin` grant when
+ * it ranks below admin, and by a `member` grant only when it ranks below member. A stored role the
+ * app no longer declares is never raised (its ability is empty; a unit must not open it). With no grants, every unit's role IS the tenant role, which is
  * what keeps an organisation that never creates one exactly where it was.
  */
 import type { DomainAccess, DomainGrantRole } from '@rocketflare/shared/domain-grants'
+import { type RoleContracts, roleRankIn } from '@rocketflare/shared/kit/roles'
 import type { MembershipRole } from '@rocketflare/shared/tenants'
+import { KIT_ROLE_CONTRACTS } from './roles'
 
 /** One grant the person holds through one of their groups. */
 export interface HeldDomainGrant {
@@ -23,21 +28,21 @@ export interface HeldDomainGrant {
  */
 export type DomainRoles = Readonly<Record<string, MembershipRole>>
 
-const RANK: Record<MembershipRole, number> = { member: 0, admin: 1, owner: 2, support: 2 }
-
 /**
- * Fold held grants into the per-unit roles that differ from the tenant role. `null` tenant role
- * (no membership) holds nothing, whatever rows exist.
+ * Fold held grants into the per-unit roles that differ from the tenant role, comparing ranks in
+ * `roles` (the app's role contracts: `roleContractsOf(matrix)`). `null` tenant role (no
+ * membership), or one `roles` does not declare, holds nothing, whatever rows exist.
  */
 export function resolveDomainRoles(
   tenantRole: MembershipRole | null,
-  grants: readonly HeldDomainGrant[]
+  grants: readonly HeldDomainGrant[],
+  roles: Pick<RoleContracts, 'definitions'> = KIT_ROLE_CONTRACTS
 ): DomainRoles {
-  if (!tenantRole) return {}
+  if (!tenantRole || !Object.hasOwn(roles.definitions, tenantRole)) return {}
   const out: Record<string, MembershipRole> = {}
   for (const grant of grants) {
     const current = out[grant.domain] ?? tenantRole
-    if (RANK[grant.role] > RANK[current]) out[grant.domain] = grant.role
+    if (roleRankIn(roles, grant.role) > roleRankIn(roles, current)) out[grant.domain] = grant.role
   }
   return out
 }

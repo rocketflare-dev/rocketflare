@@ -4,12 +4,13 @@
  * `/invite/<token>` when the server includes the token (see `pendingInvitationSchema`).
  */
 import { EnvelopeIcon } from '@heroicons/react/24/outline'
-import { roleLabel } from '@rocketflare/shared/tenants'
 import { Link } from 'react-router'
 import { usePendingInvitations } from '@/ui/hooks/usePendingInvitations'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
 
 export function PendingInvitationsBanner({ className = '' }: { className?: string }) {
   const { data } = usePendingInvitations()
+  const roleLabel = useRoleLabel()
   const items = (data?.items ?? []).filter(i => i.status === 'pending')
   if (items.length === 0) return null
 

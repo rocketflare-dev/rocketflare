@@ -9,8 +9,14 @@
  * who may issue which role, the email job, the activity rows and the nudges are the service's.
  */
 import { paginationQuerySchema } from '@rocketflare/shared/pagination'
-import { bulkInviteRequestSchema, inviteMemberRequestSchema } from '@rocketflare/shared/tenants'
+import {
+  bulkInviteRequestSchemaFor,
+  inviteMemberRequestSchemaFor,
+  type TenantRole,
+} from '@rocketflare/shared/tenants'
+import type { z } from 'zod'
 import { platformOf } from '../middleware/platform'
+import { requestRoleContracts } from '../middleware/units'
 import {
   bulkInviteAs,
   inviteMemberAs,
@@ -19,10 +25,11 @@ import {
   resendInvitationAs,
   revokeInvitationAs,
 } from '../services/invitation-admin'
+import type { AppContext } from '../types'
 import { paginated } from '../utils/routes/pagination'
 import { withAccountAuth, withAuthAndDb } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { validate, validateFor } from '../utils/routes/validate'
 
 export const invitationsRouter = createRouter()
 
@@ -40,17 +47,29 @@ invitationsRouter.get('/', validate('query', paginationQuerySchema), async c => 
   return c.json(paginated(items, total, query))
 })
 
-invitationsRouter.post('/', validate('json', inviteMemberRequestSchema), async c => {
-  const { db, cfg, logger, tenantId, auth, defer, realtime } = withAuthAndDb(c)
-  const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer, realtime }
-  return c.json(await inviteMemberAs(deps, c.req.valid('json')), 201)
-})
+/** The roles this app's invitations may give (its role contracts, as the request's matrix carries them). */
+const assignableOf = (c: AppContext) =>
+  requestRoleContracts(c).assignableRoleSchema as z.ZodType<TenantRole>
 
-invitationsRouter.post('/bulk', validate('json', bulkInviteRequestSchema), async c => {
-  const { db, cfg, logger, tenantId, auth, defer } = withAuthAndDb(c)
-  const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer }
-  return c.json({ results: await bulkInviteAs(deps, c.req.valid('json')) })
-})
+invitationsRouter.post(
+  '/',
+  validateFor('json', c => inviteMemberRequestSchemaFor(assignableOf(c))),
+  async c => {
+    const { db, cfg, logger, tenantId, auth, defer, realtime } = withAuthAndDb(c)
+    const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer, realtime }
+    return c.json(await inviteMemberAs(deps, c.req.valid('json')), 201)
+  }
+)
+
+invitationsRouter.post(
+  '/bulk',
+  validateFor('json', c => bulkInviteRequestSchemaFor(assignableOf(c))),
+  async c => {
+    const { db, cfg, logger, tenantId, auth, defer } = withAuthAndDb(c)
+    const deps = { db, cfg, logger, jobs: platformOf(c).jobs, tenantId, auth, defer }
+    return c.json({ results: await bulkInviteAs(deps, c.req.valid('json')) })
+  }
+)
 
 invitationsRouter.post('/:id/resend', async c => {
   const { db, cfg, logger, tenantId, auth, defer } = withAuthAndDb(c)

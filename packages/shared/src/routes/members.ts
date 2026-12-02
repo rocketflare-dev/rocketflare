@@ -2,9 +2,13 @@
  * `/api/members` — the people of the caller's organisation (`route:members`).
  */
 import { myGroupsSchema, setMemberGroupsRequestSchema } from '../groups'
+import type { KitContractsSlice } from '../kit/contracts'
 import { paginatedResponse, paginationQuerySchema } from '../pagination'
-import { memberSchema, updateMemberRoleRequestSchema } from '../tenants'
+import { memberSchema, updateMemberRoleRequestSchemaFor } from '../tenants'
 import { defineRoute } from './contract'
+
+/** The app's role contracts: what a request may give. */
+type Roles = KitContractsSlice<'roles'>
 
 const NOT_ALLOWED = {
   status: 403,
@@ -34,7 +38,7 @@ export const updateMemberRoleRoute = defineRoute({
   id: 'members.update-role',
   method: 'PATCH',
   path: '/api/members/:userId',
-  body: updateMemberRoleRequestSchema,
+  body: ({ roles }: Roles) => updateMemberRoleRequestSchemaFor(roles.assignableRoleSchema),
   response: memberSchema.pick({ userId: true, role: true }),
   errors: [NOT_ALLOWED, NO_SUCH_MEMBER],
 })

@@ -15,9 +15,12 @@ export async function runTenantSuspendedHooks(
   db: KitDatabase,
   tenantId: string,
   units: readonly CoreUnit[],
-  ctx: TenantSuspendedContext
+  ctx: Omit<TenantSuspendedContext, 'units'>
 ): Promise<void> {
-  for (const unit of units) await unit.hooks?.onTenantSuspended?.(asAppDatabase(db), tenantId, ctx)
+  const handed = { ...ctx, units }
+  for (const unit of units) {
+    await unit.hooks?.onTenantSuspended?.(asAppDatabase(db), tenantId, handed)
+  }
 }
 
 /** Inside the transaction that removed a membership or set a block: a throw rolls it back. */

@@ -4,14 +4,18 @@
  * (the person's pending invitations, inviting one address) are `routes/pending-invitations`.
  */
 import { sessionResponseSchema } from '../auth'
+import type { KitContractsSlice } from '../kit/contracts'
 import { paginatedResponse, paginationQuerySchema } from '../pagination'
 import {
-  bulkInviteRequestSchema,
+  bulkInviteRequestSchemaFor,
   bulkInviteResponseSchema,
   invitationDetailsSchema,
   invitationSchema,
 } from '../tenants'
 import { defineRoute } from './contract'
+
+/** The app's role contracts: what a request may give. */
+type Roles = KitContractsSlice<'roles'>
 
 const ADMIN_ONLY = { status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' }
 const NO_SUCH_INVITATION = {
@@ -34,7 +38,7 @@ export const bulkInviteRoute = defineRoute({
   id: 'invitations.bulk',
   method: 'POST',
   path: '/api/invitations/bulk',
-  body: bulkInviteRequestSchema,
+  body: ({ roles }: Roles) => bulkInviteRequestSchemaFor(roles.assignableRoleSchema),
   response: bulkInviteResponseSchema,
   errors: [ADMIN_ONLY],
 })

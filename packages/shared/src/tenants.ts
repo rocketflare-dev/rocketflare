@@ -1,18 +1,29 @@
 /**
- * Tenant, membership and invitation contracts. `tenantRoleSchema` is what an
- * invitation or role change may ASSIGN; `membershipRoleSchema` is what a membership row may HOLD
- * (adds `support`, minted only from /admin). Keep the assignable one on every input schema and the
- * validator refuses `support` for free.
+ * Tenant, membership and invitation contracts. A role is what an invitation or a role change may
+ * ASSIGN (`tenantRoleSchema`: never `support`) or what a membership row may HOLD
+ * (`membershipRoleSchema`: `support` too, minted only from /admin).
+ *
+ * **The role set is the app's**: the kit's four and the roles it adds (`./kit/roles.ts`,
+ * `contracts.roles`). The two static schemas here are the kit's four alone; every contract that
+ * embeds a role is built over the app's set by a `…For(roles)` function below, which a route
+ * contract calls with the contracts slice it is handed (`KitContractsSlice<'roles'>`). The static
+ * schemas (`memberSchema`, `invitationSchema`…) are those functions over the kit's four.
  */
 import { z } from 'zod'
 import { groupRefSchema } from './groups'
+import type { RegisteredRole } from './kit/registry'
+import { heldRoleSchema } from './kit/roles'
 import { paginationMetaSchema } from './pagination'
 
+/** The kit's three assignable roles. An app's own: `contracts.roles.assignableRoleSchema`. */
 export const tenantRoleSchema = z.enum(['owner', 'admin', 'member'])
-export type TenantRole = z.infer<typeof tenantRoleSchema>
+/** A role an invitation or a role change may give: the app's, `support` never. */
+export type TenantRole = Exclude<RegisteredRole, 'support'>
 
+/** The kit's four held roles. An app's own: `contracts.roles.roleSchema`. */
 export const membershipRoleSchema = z.enum(['owner', 'admin', 'member', 'support'])
-export type MembershipRole = z.infer<typeof membershipRoleSchema>
+/** A role a membership row holds: the kit's four and the roles the app adds (`RegisteredRole`). */
+export type MembershipRole = RegisteredRole
 
 /**
  * Where a membership came from: `manual` (invite, approval, sign-up, the app's own UI) or `idp`
@@ -24,23 +35,32 @@ export const membershipSourceSchema = z.enum(['manual', 'idp'])
 export type MembershipSource = z.infer<typeof membershipSourceSchema>
 
 /**
- * What each role is CALLED on screen. The stored values stay `owner`/`admin`/`member`/`support`
- * (permissions, the API and the CLI key on them); an app whose people say "Manager" and "Staff"
- * edits the labels here, once, and every badge, picker and menu follows.
+ * What the kit's four are called on screen.
+ *
+ * @deprecated Use `contracts.roles.definitions[role].label` (`roleLabelIn`): an app's labels and
+ * added roles live in its role declaration (`APP_ROLES`).
  */
-export const ROLE_LABELS: Record<MembershipRole, string> = {
+export const ROLE_LABELS: Record<'owner' | 'admin' | 'member' | 'support', string> = {
   owner: 'Owner',
   admin: 'Admin',
   member: 'Member',
   support: 'Support',
 }
 
-/** `ROLE_LABELS[role]` — the one way a role reaches the screen. */
-export function roleLabel(role: MembershipRole): string {
-  return ROLE_LABELS[role]
+/**
+ * The kit's label for one of its four roles; the stored key for any other.
+ *
+ * @deprecated Use `roleLabelIn(contracts.roles, role)`: it knows the app's labels and added roles.
+ */
+export function roleLabel(role: string): string {
+  return Object.hasOwn(ROLE_LABELS, role) ? ROLE_LABELS[role as keyof typeof ROLE_LABELS] : role
 }
 
-/** Roles excluded from "how many people use this org" counts (a visiting global admin). */
+/**
+ * Roles excluded from "how many people use this org" counts (a visiting global admin).
+ *
+ * @deprecated Use the role's `countsAsMember` (`contracts.roles.definitions`).
+ */
 export const NON_MEMBER_ROLES = ['support'] as const satisfies readonly MembershipRole[]
 
 export const tenantStatusSchema = z.enum(['active', 'suspended'])
@@ -145,7 +165,7 @@ export const memberSchema = z.object({
   email: z.string().email().optional(),
   name: z.string(),
   avatarUrl: z.string().nullable().optional(),
-  role: membershipRoleSchema,
+  role: heldRoleSchema,
   /**
    * `idp` rows are managed by the OIDC issuer and read-only here (`OIDC_MANAGED_TENANCY`). Absent
    * from a server from before the column (the CLI reads it as `manual`) or withheld from the reader.
@@ -160,24 +180,41 @@ export const memberSchema = z.object({
 })
 export type Member = z.infer<typeof memberSchema>
 
-export const inviteMemberRequestSchema = z.object({
-  email: z.string().trim().toLowerCase().email(),
-  role: tenantRoleSchema.default('member'),
-})
-export type InviteMemberRequest = z.infer<typeof inviteMemberRequestSchema>
+/**
+ * An invitation's body over `role` (the app's: `contracts.roles.assignableRoleSchema`); `member`
+ * when absent.
+ */
+export const inviteMemberRequestSchemaFor = <T extends z.ZodType<string>>(role: T) =>
+  z.object({
+    email: z.string().trim().toLowerCase().email(),
+    role: role.default('member' as never),
+  })
+/** An invitation over the kit's three assignable roles. */
+export const inviteMemberRequestSchema = inviteMemberRequestSchemaFor(tenantRoleSchema)
+export type InviteMemberRequest = z.infer<
+  ReturnType<typeof inviteMemberRequestSchemaFor<z.ZodType<TenantRole>>>
+>
 
 export const BULK_INVITE_MAX = 100
 
-export const bulkInviteRequestSchema = z.object({
-  emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(BULK_INVITE_MAX),
-  role: tenantRoleSchema.default('member'),
-})
-export type BulkInviteRequest = z.infer<typeof bulkInviteRequestSchema>
+/** Many invitations at one role, over `role` (the app's assignable roles). */
+export const bulkInviteRequestSchemaFor = <T extends z.ZodType<string>>(role: T) =>
+  z.object({
+    emails: z.array(z.string().trim().toLowerCase().email()).min(1).max(BULK_INVITE_MAX),
+    role: role.default('member' as never),
+  })
+export const bulkInviteRequestSchema = bulkInviteRequestSchemaFor(tenantRoleSchema)
+export type BulkInviteRequest = z.infer<
+  ReturnType<typeof bulkInviteRequestSchemaFor<z.ZodType<TenantRole>>>
+>
 
-export const updateMemberRoleRequestSchema = z.object({
-  role: tenantRoleSchema,
-})
-export type UpdateMemberRoleRequest = z.infer<typeof updateMemberRoleRequestSchema>
+/** A member's new role, over `role` (the app's assignable roles). */
+export const updateMemberRoleRequestSchemaFor = <T extends z.ZodType<string>>(role: T) =>
+  z.object({ role })
+export const updateMemberRoleRequestSchema = updateMemberRoleRequestSchemaFor(tenantRoleSchema)
+export type UpdateMemberRoleRequest = z.infer<
+  ReturnType<typeof updateMemberRoleRequestSchemaFor<z.ZodType<TenantRole>>>
+>
 
 // ---- Invitations --------------------------------------------------------------------------
 
@@ -189,7 +226,7 @@ export const invitationSchema = z.object({
   id: z.string().uuid(),
   tenantId: z.string().uuid(),
   email: z.string().email(),
-  role: tenantRoleSchema,
+  role: heldRoleSchema as z.ZodType<TenantRole>,
   status: invitationStatusSchema,
   invitedByUserId: z.string().uuid(),
   invitedByName: z.string().nullable(),
@@ -234,7 +271,7 @@ export type BulkInviteResponse = z.infer<typeof bulkInviteResponseSchema>
 /** What the PUBLIC accept page may see for a token — no ids, no other members. */
 export const invitationDetailsSchema = z.object({
   email: z.string().email(),
-  role: tenantRoleSchema,
+  role: heldRoleSchema as z.ZodType<TenantRole>,
   status: invitationStatusSchema,
   tenant: z.object({ name: z.string(), slug: z.string() }),
   invitedByName: z.string().nullable(),

@@ -30,6 +30,7 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns, aiUsage } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -141,7 +142,9 @@ async function startFor(
     userId,
   })
   const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, testPlatform(env), fakeLogger(), params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
+    true
+  )
   const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
     units: testHost.units,
     contracts: testHost.contracts,

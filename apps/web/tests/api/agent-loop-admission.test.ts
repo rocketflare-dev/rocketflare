@@ -23,6 +23,7 @@ import type { ChatClient } from '@/api/services/ai/types'
 import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { auditEvents } from '@/db/schema'
+import { kitRoles } from '@/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -103,7 +104,7 @@ async function runOnce(env: TestEnv) {
   })
   const params = { runId: run.id, tenantId: tenant.id }
   const logger = fakeLogger()
-  expect(await claimStep(db, testPlatform(env), logger, params)).toBe(true)
+  expect(await claimStep(db, testPlatform(env), logger, params, { roles: kitRoles })).toBe(true)
   const outcome = await executeRun(db, loadConfig(env), env, logger, params, {
     units: testHost.units,
     contracts: testHost.contracts,

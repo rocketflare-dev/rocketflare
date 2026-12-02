@@ -22,6 +22,7 @@
 import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import type { SessionResponse } from '@rocketflare/shared/auth'
 import { CORE_SUBJECTS } from '@rocketflare/shared/kit/permissions'
+import { BUILT_IN_ROLE_KEYS } from '@rocketflare/shared/kit/roles'
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import { requestInterrupt } from '@/api/services/agents/interrupts'
 import { promptKeys } from '@/api/services/prompts'
@@ -119,6 +120,14 @@ async function listOf(res: Response, extra?: (row: Record<string, unknown>) => u
 /** The units this file's answers are about: the fixture's. Any other unit is the app's or a plugin's. */
 const OWN_UNITS: ReadonlySet<string> = new Set(['fixture'])
 const CORE: ReadonlySet<string> = new Set(CORE_SUBJECTS)
+
+/** Home's per-role counts for the kit's roles: a role the app adds is counted by the app's tests. */
+const kitRoleCounts = (roles: unknown) =>
+  Object.fromEntries(
+    Object.entries(roles as Record<string, number>).filter(([r]) =>
+      (BUILT_IN_ROLE_KEYS as readonly string[]).includes(r)
+    )
+  )
 
 /**
  * A session's permissions on the kit's core subjects as sorted `action subject [when …] [fields …]`
@@ -310,7 +319,11 @@ probe('GET /api/home/summary', async who => {
     spend: body.spend === null ? null : 'present',
     activity: body.activity === null ? null : 'present',
     team: body.team
-      ? { total: body.team.total, roles: body.team.roles, support: body.team.support }
+      ? {
+          total: body.team.total,
+          roles: kitRoleCounts(body.team.roles),
+          support: body.team.support,
+        }
       : null,
   }
 })

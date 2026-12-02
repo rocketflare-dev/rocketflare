@@ -8,6 +8,7 @@
 
 import type { CreateAccessRequest } from '@rocketflare/shared/access-requests'
 import type { SessionResponse, TenantSummary } from '@rocketflare/shared/auth'
+import type { TenantRole } from '@rocketflare/shared/tenants'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import {
@@ -19,7 +20,7 @@ import {
   users,
 } from '../../db/schema/pkg/core'
 import type { CoreConfig } from '../../kit-config/core'
-import { packRules, type RoleMatrix, roleMatrixOf } from '../../permissions'
+import { packRules, type RoleMatrix, roleContractsOf, roleMatrixOf } from '../../permissions'
 import type { HostSlice } from '../../platform/host'
 import { assertAccountSession } from '../auth/api-key-session'
 import type { AuthContext } from '../types'
@@ -298,10 +299,16 @@ export async function requestAccessAs(
 
 /**
  * What a member-less user gets:
- *   single           → join the one tenant as `member` (a bootstrap admin creates it if missing)
+ *   single           → join the one tenant at the app's join role (`member` unless its role
+ *                      declaration says otherwise; a bootstrap admin creates it if missing)
  *   multi + open     → a personal workspace as `owner`
  *   otherwise        → nothing; the session has no tenant (→ /pending or /select-tenant)
  */
+/** The role a person joins a single-tenant organisation with: the app's (`contracts.roles`). */
+function joinRoleOf(units: HostSlice<'features'>['units']): TenantRole {
+  return roleContractsOf(roleMatrixOf(units)).joinRole as TenantRole
+}
+
 export async function onNoTenant(
   db: KitDatabase,
   cfg: CoreConfig,
@@ -332,7 +339,7 @@ export async function onNoTenant(
     }
     await db
       .insert(tenantUsers)
-      .values({ tenantId: single.id, userId: user.id, role: 'member' })
+      .values({ tenantId: single.id, userId: user.id, role: joinRoleOf(host.units) })
       .onConflictDoNothing()
     await recordActivityAs(
       db,

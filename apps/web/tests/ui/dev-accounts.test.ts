@@ -32,7 +32,8 @@ describe('devAccounts', () => {
   it('labels each tenant account by its role label, and the platform account "Global admin"', () => {
     expect(ACME.map(devAccountLabel)).toEqual(['Owner', 'Admin', 'Member', 'Global admin'])
     for (const account of ACME) {
-      if (account.role) expect(devAccountLabel(account)).toBe(ROLE_LABELS[account.role])
+      if (account.role)
+        expect(devAccountLabel(account)).toBe((ROLE_LABELS as Record<string, string>)[account.role])
     }
   })
 

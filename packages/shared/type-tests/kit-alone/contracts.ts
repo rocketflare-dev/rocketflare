@@ -9,6 +9,7 @@ import {
   type KitContractsSlice,
 } from '../../src/kit/contracts'
 import type { CoreJobType } from '../../src/kit/jobs'
+import type { Role } from '../../src/kit/permissions'
 import type { Assert, Equal } from '../equal'
 
 const empty = buildKitContracts([] as const)
@@ -23,6 +24,9 @@ export type ContractsChecks = [
   Assert<Equal<KitContracts['units'], readonly []>>,
   Assert<Equal<(typeof empty.jobs.JOB_TYPES)[number], CoreJobType>>,
   Assert<Equal<(typeof empty.agents.AGENT_KEYS)[number], never>>,
+  // Nothing registered: the roles are the kit's four.
+  Assert<Equal<(typeof empty.roles.keys)[number], 'owner' | 'admin' | 'member' | 'support'>>,
+  Assert<Equal<Role, 'owner' | 'admin' | 'member' | 'support'>>,
 ]
 
 export const keys = agentKeysOf(empty)

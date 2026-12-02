@@ -1,18 +1,21 @@
 /**
  * Invite people: one address (`inviteMemberRequestSchema`) or a pasted list
- * (`bulkInviteRequestSchema`, ≤ BULK_INVITE_MAX). The owner role is offered only to owners.
+ * (`bulkInviteRequestSchema`, ≤ BULK_INVITE_MAX), over the app's roles (`useContracts().roles`,
+ * its added ones included). The owner role is offered only to owners.
  */
 import {
   BULK_INVITE_MAX,
-  bulkInviteRequestSchema,
-  inviteMemberRequestSchema,
-  roleLabel,
+  bulkInviteRequestSchemaFor,
+  inviteMemberRequestSchemaFor,
   type TenantRole,
 } from '@rocketflare/shared/tenants'
 import { useState } from 'react'
+import type { z } from 'zod'
 import { FieldError, fieldErrorFor, Modal } from '@/ui/components/shared'
 import { useBulkInvite, useInviteMember } from '@/ui/hooks/useInvitations'
 import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
+import { useRoleLabel } from '@/ui/hooks/useRoleLabel'
+import { useContracts } from '@/ui/lib/kit-ui'
 
 /** Split a pasted list on commas, semicolons, whitespace and newlines; drop blanks and dupes. */
 export function parseEmailList(text: string): string[] {
@@ -28,6 +31,8 @@ export function parseEmailList(text: string): string[] {
 
 export function InviteModal({ open, onClose }: { open: boolean; onClose: () => void }) {
   const { assignableRoles: roles } = useMemberAccess()
+  const roleLabel = useRoleLabel()
+  const assignable = useContracts().roles.assignableRoleSchema as z.ZodType<TenantRole>
   const invite = useInviteMember()
   const bulk = useBulkInvite()
   const [mode, setMode] = useState<'single' | 'bulk'>('single')
@@ -52,12 +57,15 @@ export function InviteModal({ open, onClose }: { open: boolean; onClose: () => v
   const submit = (e: React.FormEvent) => {
     e.preventDefault()
     if (mode === 'single') {
-      const parsed = inviteMemberRequestSchema.safeParse({ email, role })
+      const parsed = inviteMemberRequestSchemaFor(assignable).safeParse({ email, role })
       if (!parsed.success) return setIssues(parsed.error.issues)
       setIssues(undefined)
       invite.mutate(parsed.data, { onSuccess: close })
     } else {
-      const parsed = bulkInviteRequestSchema.safeParse({ emails: parseEmailList(emails), role })
+      const parsed = bulkInviteRequestSchemaFor(assignable).safeParse({
+        emails: parseEmailList(emails),
+        role,
+      })
       if (!parsed.success) return setIssues(parsed.error.issues)
       setIssues(undefined)
       bulk.mutate(parsed.data, { onSuccess: close })
