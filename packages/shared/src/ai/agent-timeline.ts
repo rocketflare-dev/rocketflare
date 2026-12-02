@@ -1,6 +1,6 @@
 /**
  * The run inspector's contract: `GET /api/agents/runs/:id/timeline`, read by
- * `rocketflare agents inspect <runId>` and the admin run-timeline page.
+ * The CLI's `agents inspect <runId>` and the admin run-timeline page.
  *
  * The entry kinds and the entry schema are generic (`../kit/agent-timeline.ts`). The timeline
  * itself embeds the run row and its children's agent keys, so it is one of the schemas

@@ -53,5 +53,6 @@ void runSeed({
     researchTopic: { input: researchTopicInputSchema, output: researchTopicOutputSchema },
   },
   appName: BRAND.name,
+  appSlug: BRAND.slug,
   devAccounts: devAccounts(BRAND.devAccountDomain),
 })

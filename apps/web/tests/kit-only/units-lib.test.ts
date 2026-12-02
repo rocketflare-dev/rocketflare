@@ -301,8 +301,7 @@ describe('public functions', () => {
         "export const onLeave = definePublic('hr', async (caller: never) => [])\n" +
         "export { approve } from './server/approve'\n",
       {
-        'apps/web/src/hr/server/approve.ts':
-          header + "export const approve = definePublic('hr', async (c: never) => true)\n",
+        'apps/web/src/hr/server/approve.ts': `${header}export const approve = definePublic('hr', async (c: never) => true)\n`,
       }
     )
     expect(fails(unitFindings(root))).toEqual([])

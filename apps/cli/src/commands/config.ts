@@ -1,4 +1,4 @@
-/** `rocketflare config get [key] | set <key> <value> | path` — the API key is only ever printed redacted. */
+/** The CLI's `config get [key] | set <key> <value> | path` — the API key is only ever printed redacted. */
 import { CONFIG_KEYS, type ConfigKey, redactConfig, redactKey } from '../config'
 import type { CommandContext } from '../context'
 import { CliError } from '../errors'
@@ -12,7 +12,7 @@ function assertKey(key: string): ConfigKey {
 }
 
 export async function runConfigGet(ctx: CommandContext, key?: string): Promise<void> {
-  const config = redactConfig(await ctx.store.load())
+  const config = redactConfig(await ctx.store.load(), ctx.names)
   if (key === undefined) {
     ctx.out.data(config, () => formatJson(config))
     return
@@ -34,7 +34,7 @@ export async function runConfigSet(ctx: CommandContext, key: string, value: stri
   }
   const stored = name === 'serverUrl' ? value.replace(/\/+$/, '') : value
   await ctx.store.update({ [name]: stored })
-  ctx.log.success(`${name} = ${name === 'apiKey' ? redactKey(stored) : stored}`)
+  ctx.log.success(`${name} = ${name === 'apiKey' ? redactKey(stored, ctx.names) : stored}`)
 }
 
 export async function runConfigPath(ctx: CommandContext): Promise<void> {

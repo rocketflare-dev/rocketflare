@@ -5,7 +5,7 @@
  * behind on purpose (see .claude/rules/testing.md — no per-file truncation).
  */
 import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { generateApiKey, hashToken } from '@/api/utils/core/hash'
+import { apiKeyPrefix, generateApiKey, hashToken } from '@/api/utils/core/hash'
 import { randomToken } from '@/api/utils/core/ids'
 import type { Database } from '@/db/client'
 import {
@@ -19,6 +19,8 @@ import {
   userSessions,
   users,
 } from '@/db/schema/pkg/core'
+import { createTestEnv } from '../mocks/bindings'
+import { testApp } from './test-app'
 
 /** The session cookie's name — the auth module's export, re-exported for test convenience. */
 export { SESSION_COOKIE_NAME }
@@ -134,8 +136,9 @@ export function sessionCookieHeader(token: string): Record<string, string> {
 }
 
 /**
- * A tenant API key created by `userId` (who must be a member). Returns the plaintext `key` for an
- * `Authorization: Bearer` header plus the stored row.
+ * A tenant API key created by `userId` (who must be a member), carrying the app's prefix (its
+ * `APP_SLUG`, as `kit.config` loads it). Returns the plaintext `key` for an `Authorization:
+ * Bearer` header plus the stored row.
  */
 export async function createTestApiKey(
   db: Database,
@@ -143,7 +146,8 @@ export async function createTestApiKey(
   userId: string,
   overrides: Partial<Omit<NewApiKey, 'keyHash' | 'keyPrefix'>> = {}
 ) {
-  const { key, keyHash, keyPrefix } = await generateApiKey()
+  const prefix = apiKeyPrefix(testApp().kit.config(createTestEnv()))
+  const { key, keyHash, keyPrefix } = await generateApiKey(prefix)
   const [row] = await db
     .insert(apiKeys)
     .values({

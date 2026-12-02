@@ -68,6 +68,8 @@ function collectingDefer() {
   }
 }
 const noDefer = () => {}
+/** The slug new keys take their prefix from. */
+const cfg = { APP_SLUG: 'rocketflare' }
 
 let tenantA: string
 let tenantB: string
@@ -106,7 +108,7 @@ describe('API keys: manage ApiKey, per entry point', () => {
       'createApiKeyAs',
       auth =>
         createApiKeyAs(
-          { db, tenantId: tenantA, auth, defer: noDefer },
+          { db, cfg, tenantId: tenantA, auth, defer: noDefer },
           { name: 'Refused', scopes: ['read'] }
         ),
     ],
@@ -135,7 +137,7 @@ describe('API keys: manage ApiKey, per entry point', () => {
 describe('API keys: the plaintext leaves once', () => {
   it('the create answer carries it; no list ever does, nor the hash', async () => {
     const created = await createApiKeyAs(
-      { db, tenantId: tenantA, auth: adminA, defer: noDefer },
+      { db, cfg, tenantId: tenantA, auth: adminA, defer: noDefer },
       { name: 'Once', scopes: ['read', 'write'] }
     )
     expect(created.key.startsWith(created.keyPrefix)).toBe(true)
@@ -186,7 +188,7 @@ describe('API keys: the tenant predicate and who may revoke', () => {
 
   it('an admin revokes a key another admin created (the base rule), with a deferred row', async () => {
     const created = await createApiKeyAs(
-      { db, tenantId: tenantA, auth: otherAdminA, defer: noDefer },
+      { db, cfg, tenantId: tenantA, auth: otherAdminA, defer: noDefer },
       { name: 'Theirs', scopes: ['read'] }
     )
     const revoking = collectingDefer()
@@ -214,7 +216,7 @@ describe('API keys: the tenant predicate and who may revoke', () => {
   it('a create records api_key.created through defer, with the scopes and never the key', async () => {
     const creating = collectingDefer()
     const created = await createApiKeyAs(
-      { db, tenantId: tenantA, auth: adminA, defer: creating.defer },
+      { db, cfg, tenantId: tenantA, auth: adminA, defer: creating.defer },
       { name: 'Logged', scopes: ['read'] }
     )
     expect(created.createdByUserId).toBe(adminId)

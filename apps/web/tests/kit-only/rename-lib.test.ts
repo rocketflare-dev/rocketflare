@@ -11,13 +11,15 @@ import { describe, expect, it } from 'vitest'
 import { brandHue } from '../../../../scripts/lib/brand.mjs'
 import { themeTokens } from '../../../../scripts/lib/contrast.mjs'
 import {
-  API_KEY_HANDLE_MARGIN,
   applyBrand,
   applyColour,
   applyReplacements,
   applyTagline,
   BRAND_TS,
   CLASS_IDS,
+  CLI_TS,
+  cliNameMismatches,
+  cliNamesFor,
   colourProblem,
   deriveNames,
   designTagline,
@@ -29,13 +31,8 @@ import {
   isLicenceFile,
   KIT,
   parseArgs,
-  prefixGuard,
-  REDACTED_KEY_MARGIN,
-  readIntConstant,
-  readStringConstant,
+  readCliNames,
   restartAppVersion,
-  rewriteIntConstant,
-  rewritePrefixComments,
   validateSlug,
 } from '../../../../scripts/lib/rename-lib.mjs'
 import {
@@ -258,9 +255,29 @@ describe('applyReplacements', () => {
       ":root[data-theme='rocketflare-dark'] .x {}",
       'acme-lightbox acme-dark-mode acme-light_x acme-jobs',
     ])
-    expect(KIT.fixed).toEqual(['rocketflare-light', 'rocketflare-dark'])
+    expect(KIT.fixed.slice(0, 2)).toEqual(['rocketflare-light', 'rocketflare-dark'])
     expect(preserved).toBe(6)
     expect(counts.kebab).toBe(4)
+  })
+
+  it('keeps the kit’s attribute namespace, and nothing else that starts with its name and a dot', () => {
+    const input = [
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
+      "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
+      "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
+      'admin@rocketflare.local https://app.rocketflare.dev ~/.rocketflare/config.json',
+      'repo https://example.com/x/rocketflare.git; admin@rocketflare.example',
+      "KIT_NAME = 'rocketflare' then 'rocketflare'",
+    ].join('\n')
+    const { text } = applyReplacements(input, deriveNames('my-app', 'My App', { domain: 'x.io' }))
+    expect(text.split('\n')).toEqual([
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
+      "attrs['rocketflare.tenant_id'] = 1; out[`rocketflare.${key}`] = v",
+      "Symbol.for('rocketflare.publicUnit') rocketflare.feedback.rating",
+      'admin@x.io https://app.x.io ~/.my-app/config.json',
+      'repo https://example.com/x/my-app.git; admin@my-app.example',
+      "KIT_NAME = 'rocketflare' then 'my-app'",
+    ])
   })
 
   it('never rewrites the published plugin catalogue page, while the app domain still moves', () => {
@@ -403,52 +420,47 @@ describe('exclusions', () => {
   })
 })
 
-describe('prefix guard (row a)', () => {
-  it('sets both handle lengths to prefix + margin for a longer prefix', () => {
-    const g = prefixGuard(deriveNames('northwind-traders'), {
-      apiKeyPrefixLength: 20,
-      redactedKeyChars: 16,
+describe('runtime names (row a)', () => {
+  it('reads the CLI entry’s names literal, and nothing from a file without one', () => {
+    const cli =
+      'const NAMES: CliNames = {\n' +
+      "  bin: 'acme',\n  envPrefix: 'ACME',\n  configDir: '.acme',\n  apiKeyPrefix: 'acme_',\n}\n"
+    expect(readCliNames(cli)).toEqual({
+      bin: 'acme',
+      envPrefix: 'ACME',
+      configDir: '.acme',
+      apiKeyPrefix: 'acme_',
     })
-    expect(g.prefix).toBe('northwind_traders_')
-    expect(g.prefixLength).toBe(18)
-    expect(g.apiKeyPrefixLength).toEqual({ current: 20, required: 26, change: true })
-    expect(g.redactedKeyChars).toEqual({ current: 16, required: 22, change: true })
-    expect(API_KEY_HANDLE_MARGIN).toBe(8)
-    expect(REDACTED_KEY_MARGIN).toBe(4)
+    expect(readCliNames('const OTHER = {}')).toBeNull()
+    expect(readCliNames("const NAMES = { bin: 'acme' }")).toBeNull()
+    expect(cliNameMismatches(cli, deriveNames('acme'))).toEqual([])
+    expect(cliNameMismatches(cli, deriveNames('acme-ops'))).toEqual([
+      { field: 'bin', got: 'acme', want: 'acme-ops' },
+      { field: 'envPrefix', got: 'ACME', want: 'ACME_OPS' },
+      { field: 'configDir', got: '.acme', want: '.acme-ops' },
+      { field: 'apiKeyPrefix', got: 'acme_', want: 'acme_ops_' },
+    ])
   })
 
-  it('shrinks them for a shorter prefix (the CLI tests assume prefix + 4 exactly)', () => {
-    const g = prefixGuard(deriveNames('acme'), { apiKeyPrefixLength: 20, redactedKeyChars: 16 })
-    expect(g.apiKeyPrefixLength).toEqual({ current: 20, required: 13, change: true })
-    expect(g.redactedKeyChars).toEqual({ current: 16, required: 9, change: true })
-  })
-
-  it('reads and rewrites the constants and their arithmetic comments', () => {
-    const hash =
-      "export const API_KEY_PREFIX = 'acme_'\n" +
-      'export const API_KEY_PREFIX_LENGTH = 20 // `acme_` (12) + 8 chars — must exceed the prefix\n'
-    expect(readIntConstant(hash, 'API_KEY_PREFIX_LENGTH')).toBe(20)
-    expect(readIntConstant(hash, 'NOPE')).toBeNull()
-    const out = rewriteIntConstant(hash, 'API_KEY_PREFIX_LENGTH', 13, 'acme_', 8)
-    expect(out).toContain('export const API_KEY_PREFIX_LENGTH = 13 // `acme_` (5) + 8 chars')
-    const cli = '/** Characters shown of a key: `acme_` (12) + 4 — never the full secret. */\n'
-    expect(rewritePrefixComments(cli, 'acme_', 4)).toContain('`acme_` (5) + 4 — never')
-  })
-
-  it('the real API_KEY_PREFIX renames to exactly `<snake>_`, hyphenated slug or not', () => {
+  it('the real CLI entry renames to the slug, UPPER, .slug and <snake>_, hyphenated or not', () => {
     const root = path.resolve(__dirname, '../../../..')
-    const hash = readFileSync(path.join(root, 'apps/web/src/api/utils/core/hash.ts'), 'utf8')
-    // This file is not renamed, but hash.ts is: in a renamed copy the prefix is already the app's.
-    const app = JSON.parse(readFileSync(path.join(root, '.rocketflare.json'), 'utf8')).app
-    const expected = app ? deriveNames(app.slug).prefix : `${KIT.slug}_`
-    expect(readStringConstant(hash, 'API_KEY_PREFIX')).toBe(expected)
-    expect(readStringConstant(hash, 'NOPE')).toBeNull()
-    if (app) return
+    const cli = readFileSync(path.join(root, CLI_TS), 'utf8')
+    expect(readCliNames(cli)).toEqual({
+      bin: KIT.slug,
+      envPrefix: KIT.slug.toUpperCase(),
+      configDir: `.${KIT.slug}`,
+      apiKeyPrefix: `${KIT.slug}_`,
+    })
     for (const slug of ['acme', 'my-app', 'northwind-traders']) {
       const names = deriveNames(slug)
-      const renamed = applyReplacements(hash, names).text
-      expect(readStringConstant(renamed, 'API_KEY_PREFIX')).toBe(names.prefix)
+      expect(cliNameMismatches(applyReplacements(cli, names).text, names), slug).toEqual([])
     }
+    expect(cliNamesFor(deriveNames('my-app'))).toEqual({
+      bin: 'my-app',
+      envPrefix: 'MY_APP',
+      configDir: '.my-app',
+      apiKeyPrefix: 'my_app_',
+    })
   })
 })
 
@@ -551,8 +563,9 @@ LOGIN_PANEL_ART = "rocket"
 
 describe('applyBrand', () => {
   const kitBrand = readFileSync(path.join(path.resolve(__dirname, '../../../..'), BRAND_TS), 'utf8')
-  const FIELD = /^\s*(name|tagline|devAccountDomain): ('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")/gm
-  /** The three values as the module declares them. */
+  const FIELD =
+    /^\s*(slug|name|tagline|devAccountDomain): ('(?:[^'\\\n]|\\.)*'|"(?:[^"\\\n]|\\.)*")/gm
+  /** The four values as the module declares them. */
   const valuesOf = (source: string) =>
     Object.fromEntries(
       [...source.matchAll(FIELD)].map(m => [
@@ -560,10 +573,12 @@ describe('applyBrand', () => {
         m[2]?.startsWith('"') ? JSON.parse(m[2]) : m[2]?.slice(1, -1),
       ])
     )
-  const strip = (t: string) => t.replace(/^(\s*(?:name|tagline|devAccountDomain): ).*$/gm, '$1')
+  const strip = (t: string) =>
+    t.replace(/^(\s*(?:slug|name|tagline|devAccountDomain): ).*$/gm, '$1')
 
-  it("reads the kit's brand file: the kit's name, tagline and dev-account domain", () => {
+  it("reads the kit's brand file: the kit's slug, name, tagline and dev-account domain", () => {
     expect(valuesOf(kitBrand)).toEqual({
+      slug: KIT.slug,
       name: KIT.display,
       tagline: "Your team's work, its knowledge and its agents, in one place.",
       devAccountDomain: 'rocketflare.local',
@@ -573,12 +588,14 @@ describe('applyBrand', () => {
   it('writes the names it is given, keeping everything else in the file', () => {
     const names = deriveNames('front-desk', 'Front Desk', { domain: 'frontdesk.example.com' })
     const { source, missing } = applyBrand(kitBrand, {
+      slug: names.slug,
       name: names.display,
       tagline: 'Rooms, guests, done.',
       devAccountDomain: names.domain,
     })
     expect(missing).toEqual([])
     expect(valuesOf(source)).toEqual({
+      slug: names.slug,
       name: 'Front Desk',
       tagline: 'Rooms, guests, done.',
       devAccountDomain: 'frontdesk.example.com',

@@ -1097,6 +1097,31 @@ There is no in-place upgrader for the hop to 1.0.
      old copy's `.rocketflare.json` `manual` entry for `LogoMark.tsx` becomes `src/brand.ts` and
      `ui/brand/**`. A drift-normaliser hit on any of the four kit files is a brand value to move,
      not a local edit to keep.
+   - **Runtime names** (step 6 S8, `hybrid-kit-1-0-step-6.md` §11 "S8"). `slug` is added to
+     `apps/web/src/brand.ts` from `.rocketflare.json` `app.slug`; `src/config.ts` passes
+     `APP_SLUG: BRAND.slug` (with `APP_NAME` and `EMAIL_FROM` from `BRAND.name`). The jobs queue
+     the consumer takes is then `<slug>-jobs`, which the old tomls already name; new API keys
+     still start `<snake>_`, and keys already issued keep working (verified by hash). The CLI's
+     `NAMES` literal in `apps/cli/src/cli.ts` is written from the old copy's `ENV_PREFIX` and
+     `CONFIG_DIR_NAME` (`apps/cli/src/config.ts`) and its `package.json` `bin`, so a logged-in
+     user and exported `<UPPER>_*` variables keep working. Four kit names return to the kit's:
+     - span attributes and Symbols go from `<slug>.*` to `rocketflare.*`. Spans recorded before
+       no longer match a `traces` agent filter and age out with span retention; a trace
+       backend's saved queries on `<slug>.*` need editing. Process-internal Symbols need nothing;
+     - the signed-state HKDF label goes from `<slug>:signed-state:v1` to
+       `rocketflare:signed-state:v1`: a signed state issued in the minutes before the deploy (an
+       OAuth or SAML round trip in flight) fails once and is started again. Nothing stored;
+     - the eval targets go from `<slug>-{agent,chat,facts,judge,retrieval,skill}` to
+       `rocketflare-*`. Eval baselines key on suite and case, not target, so none is re-recorded
+       (step 6 §5 said they would be);
+     - the tooling switches go from `<UPPER>_{BOOTSTRAP_SKIP,ALLOW_ROOT,GUARD,UPDATE_CHECK,…}` to
+       `ROCKETFLARE_*`: a CI job or shell profile that sets one renames it.
+   - **Still the copy's own, by decision (S8 stopped on them):** the RLS role `<snake>_app`, the
+     test-database stamp `<slug>-test-checkout:` and the demo seed's salt `<slug>-demo:`. The
+     role-rename supplement above does not work as written: `db:migrate` runs
+     `db-roles.ts --phase=role` before `migrate.ts`, and the 1.0 role phase creates
+     `rocketflare_app` when it is missing, so the supplement's `ALTER ROLE <slug>_app RENAME TO
+     rocketflare_app` then fails ("role already exists"). Open question 14 (§21).
 5. Acceptance is the app's own tests and a deployed staging check, before the branch replaces main.
 6. The lightest copy goes first; the most-edited goes last.
 
@@ -1270,6 +1295,16 @@ plugin out of an app for reuse is *export*.
     file, and no source file references it (§8.3).
 13. ~~Which of ai, knowledge and budgets merge?~~ Answered: knowledge is part of `kit-ai` (§6).
     Budgets still needs its neutral engine.
+14. **The fixed RLS role at replant (step 6 S8).** Decision 13 fixes the role as
+    `rocketflare_app` and renames a copy's `<slug>_app` with a supplement, but the role phase of
+    `db:migrate` runs before any migration and creates `rocketflare_app` first, so the rename
+    fails. Options: (a) the role phase renames an existing `<snake>_app` when `rocketflare_app`
+    is missing (it needs the old name: `.rocketflare.json` `app`); (b) the replant runs the
+    supplement by hand before the first 1.0 `db:migrate`; (c) the role stays the app's, read
+    from the app's schema barrel, which also lifts the one-app-per-server limit. To settle with
+    it: an enforce-mode `APP_DATABASE_URL` names the role, a role rename clears an MD5 password,
+    and `launch.kit.json` `rlsRole` is `{slug_snake}_app`. S8 left `APP_ROLE` translated and
+    allowlisted (`runtime-names-guard.test.ts`, `STOPPED`).
 
 ## 22. Progress
 
@@ -1339,7 +1374,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 6 S9d: the rest retyped: tools, testkit, evals, the Cloudflare platform (`hybrid-kit-1-0-step-6.md` §6, §11) | `kit/s6-9d-rest-retyped` |
-| Step 6 S8: runtime names, `APP_SLUG`, the server name from `src/brand.ts` (`hybrid-kit-1-0-step-6.md` §5) | `kit/s6-8-runtime-names` |
 | Step 7 U8: kit-ui entries, the `internal` lint, one copy of each shared library, the start-up file count (`hybrid-kit-1-0-step-7.md` §5) | `kit/s7-u8-entries` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and

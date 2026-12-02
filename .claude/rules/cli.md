@@ -12,7 +12,8 @@ The package is **private**; publishing it is an app decision (docs/DEPLOY.md).
 
 ## Shape
 
-- `apps/cli/src/cli.ts` — `program` setup only: name/version from `package-info.ts`, global options
+- `apps/cli/src/cli.ts` — `program` setup only: the app's `NAMES` (`CliNames`: command, env prefix,
+  config dir, key prefix — every context carries them as `ctx.names`), version from `package-info.ts`, global options
   (`--server <url>`, `--json`), one `.command()` per file, one catch that prints a `CliError` once and
   sets `process.exitCode`. No business logic. It is the app's file: it hands the app's contracts
   (`@rocketflare/shared/contracts`) to `createContext`, so every command's context carries them

@@ -128,6 +128,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'user-settings',
   // apps/cli/src
   'cli',
+  'cli-names',
   'commands',
   'context',
   'package-info',

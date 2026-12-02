@@ -1,5 +1,5 @@
 /**
- * `rocketflare docs list|search|ingest|retry` — the knowledge base from a terminal, over
+ * The CLI's `docs list|search|ingest|retry` — the knowledge base from a terminal, over
  * `/api/ai/documents` with the same shared schemas the web UI parses.
  *
  * - `list [--status]` — `GET /` (paginated, newest first; only what the key's user may see).

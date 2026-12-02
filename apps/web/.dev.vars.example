@@ -17,6 +17,8 @@ APP_URL=http://localhost:3000
 # LOGIN_PANEL_ART=type   (rocket | type | none)
 # APP_LOGO_URL=/brand/logo.svg
 # APP_FAVICON_URL=/brand/favicon.svg
+# APP_SLUG is the app's `src/brand.ts` `slug`, never set here: the jobs queue the consumer takes
+# (`<slug>-jobs`, the tomls' queue names) and the prefix of new API keys (`<snake>_`) derive from it.
 # Dev ports (scripts/lib/dev-ports.mjs), for a machine where :3000/:3001 are taken (a Cloudflare
 # Sandbox holds :3000). The shell wins over this file; unset means 3000 (Vite) / 3001 (wrangler).
 # `pnpm dev`, Vite, the bootstrap and the seed read them; `pnpm dev:api` alone reads only the shell.

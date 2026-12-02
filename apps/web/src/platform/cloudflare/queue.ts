@@ -6,8 +6,8 @@
  * its work, so each handle closes after it without the tracker the cron and email entries use.
  *
  * One `queue` export serves every queue bound to the Worker, so it routes on `batch.queue`. The
- * jobs queue is matched by PREFIX (`isJobsQueue`) because the NAME differs per environment
- * (`rocketflare-jobs` / `rocketflare-jobs-staging` — queue names are account-scoped) while the
+ * jobs queue is matched by PREFIX (`isJobsQueue`, `<APP_SLUG>-jobs`) because the NAME differs per
+ * environment (`<slug>-jobs` / `<slug>-jobs-staging` — queue names are account-scoped) while the
  * binding and the code are identical. Any other queue is logged and acked so an accidentally bound
  * queue cannot retry forever. Config is validated like `fetch`: invalid config throws, and the
  * platform retries the whole batch.
@@ -45,7 +45,7 @@ export function queueHandler<E extends RegisteredBindings>(host: CoreHost & EnvH
     const config = host.config(env)
     const logger = loggerFor(config, { handler: 'queue', queue: batch.queue })
 
-    if (isJobsQueue(batch.queue)) {
+    if (isJobsQueue(batch.queue, config)) {
       logger.info({ messages: batch.messages.length }, 'queue: processing jobs batch')
       return processJobsBatch(jobBatchOf(batch), {
         env,

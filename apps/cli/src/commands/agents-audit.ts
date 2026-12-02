@@ -1,5 +1,5 @@
 /**
- * `rocketflare agents audit export|list` — the organisation's agent audit record
+ * The CLI's `agents audit export|list` — the organisation's agent audit record
  * (`GET /api/agents/audit/export`, admin+, NDJSON).
  *
  * `export` streams every matching event, oldest first, as NDJSON to stdout or `--out <file>`

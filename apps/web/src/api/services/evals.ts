@@ -1,6 +1,6 @@
 /**
  * Promotion from real traffic: turn one assistant message or one agent run into a DRAFT
- * `EvalCase` — `GET /api/evals/export`, read by `rocketflare evals promote`. The draft is honest
+ * `EvalCase` — `GET /api/evals/export`, read by the CLI's `evals promote`. The draft is honest
  * about what it is:
  *
  * - `input` is what the person asked (the user turn before the answer, or the run's input) and

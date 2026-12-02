@@ -20,7 +20,8 @@
  *
  * `domain` runs before `cfgdir` because `app.rocketflare.dev` contains `.rocketflare`; `dbuser`
  * runs before `bare` for the identifier reason above. Case-sensitive throughout. The theme names
- * (`rocketflare-light`, `rocketflare-dark`) are fixed: `KIT.fixed` keeps them out of `kebab`.
+ * and the rest of the kit's fixed names are kept verbatim: `KIT.fixed` (whole names) and
+ * `KIT.fixedPatterns` (the `rocketflare.<x>` attribute namespace) keep them out of every class.
  * The app's brand file (`BRAND_TS`, `src/brand.ts`) is not translated: the rename writes its
  * values from the names it was given (`applyBrand`).
  */
@@ -71,11 +72,48 @@ export const KIT = Object.freeze({
     '.rocketflare.json',
   ],
   /**
-   * Names that are the kit's in every app, kept verbatim like `preserved`: the two theme names
-   * (`THEMES` in `ThemeToggle.tsx`). The kit's own UI and plugins' stylesheets name them, and
-   * kit code that arrives as a package is never translated into an app's names.
+   * Names that are the kit's in every app, kept verbatim like `preserved`, each as a whole name
+   * (`rocketflare-agent`, never `rocketflare-agent-run`). Kit code that arrives as a package is
+   * never translated into an app's names, so the names it runs under are the kit's:
+   *
+   * - the two theme names (`THEMES` in `ThemeToggle.tsx`), which plugins' stylesheets name too;
+   * - the kit's name itself (`KIT_NAME`, `@rocketflare/shared/kit/name`): the OTLP scope, and the
+   *   word no plugin id may contain;
+   * - the HKDF label of signed OAuth/SAML state (`plugins/api/secrets.ts`);
+   * - the eval targets (`apps/evals/kit/*`) and the skill eval's opening sentence;
+   * - the kit tooling's own switches (`ROCKETFLARE_GUARD` and the rest).
+   *
+   * The app's own names are not here: the jobs queue and the API-key prefix come from `APP_SLUG`,
+   * the CLI's from `cli.ts`, and the RLS role (`rocketflare_app`) is still translated, because a
+   * copy's database holds the role under its own name (see the runtime-names guard).
    */
-  fixed: ['rocketflare-light', 'rocketflare-dark'],
+  fixed: [
+    'rocketflare-light',
+    'rocketflare-dark',
+    "KIT_NAME = 'rocketflare'",
+    'rocketflare:signed-state:v1',
+    'rocketflare-agent',
+    'rocketflare-chat',
+    'rocketflare-facts',
+    'rocketflare-judge',
+    'rocketflare-retrieval',
+    'rocketflare-skill',
+    'a copy of the Rocketflare kit',
+    'ROCKETFLARE_ALLOW_ROOT',
+    'ROCKETFLARE_BOOTSTRAP_SKIP',
+    'ROCKETFLARE_GUARD',
+    'ROCKETFLARE_UPDATE_CHECK',
+    'ROCKETFLARE_PROC_VERSION',
+    'ROCKETFLARE_WINDOWS_ROOT',
+  ],
+  /**
+   * Fixed by pattern: the kit's attribute and symbol namespace, `rocketflare.<lowercase>` — the
+   * span attributes (`rocketflare.tenant_id`, `rocketflare.${key}`) that the trace store, the
+   * CLI's `traces` and every trace backend read, and the process-wide `Symbol.for(...)` keys.
+   * Not the kit's domains (`rocketflare.dev`, `.local`), its files (`.rocketflare.json`), a git
+   * URL (`/rocketflare.git`) or an address (`admin@rocketflare.example`).
+   */
+  fixedPatterns: [/(?<![\w.@/-])rocketflare\.(?!(?:dev|local|json|git|example)\b)(?=[a-z_$])/g],
 })
 
 export const SLUG_RE = /^[a-z][a-z0-9-]*$/
@@ -192,6 +230,7 @@ export const CLASS_IDS = Object.freeze(buildReplacements(deriveNames('x')).map(c
 
 const PRESERVE_MARK = i => `\u0000P${i}\u0000`
 const UPSTREAM_MARK = i => `\u0000U${i}\u0000`
+const FIXED_MARK = i => `\u0000F${i}\u0000`
 
 /**
  * One pass over `text`: every class in order, counting matches per class. Returns the new text
@@ -217,6 +256,15 @@ export function applyReplacements(text, names) {
     preservedHits += parts.length - 1
     out = parts.join(PRESERVE_MARK(i))
   })
+  // The fixed namespace: only the kit's name is held, whatever follows it is translated as usual.
+  const namespaced = []
+  for (const pattern of KIT.fixedPatterns) {
+    out = out.replace(new RegExp(pattern.source, 'g'), ref => {
+      preservedHits += 1
+      namespaced.push(ref)
+      return FIXED_MARK(namespaced.length - 1)
+    })
+  }
   for (const cls of buildReplacements(names)) {
     out = out.replace(cls.pattern, (...m) => {
       counts[cls.id] += 1
@@ -224,6 +272,9 @@ export function applyReplacements(text, names) {
       return cls.replacement.includes('$1') ? cls.replacement.replace('$1', m[1]) : cls.replacement
     })
   }
+  namespaced.forEach((ref, i) => {
+    out = out.split(FIXED_MARK(i)).join(ref)
+  })
   kept.forEach((literal, i) => {
     out = out.split(PRESERVE_MARK(i)).join(literal)
   })
@@ -321,68 +372,47 @@ export function isBinary(buffer) {
 
 // ---------------------------------------------------------------- careful rows
 
-/** Margins the kit's two display-handle constants keep beyond the `<prefix>_` (hash.ts, config.ts). */
-export const API_KEY_HANDLE_MARGIN = 8 // `rocketflare_` (12) + 8 = 20, the server's `keyPrefix`
-export const REDACTED_KEY_MARGIN = 4 // `rocketflare_` (12) + 4 = 16, the CLI's masked form
+/** The CLI's entry: it passes the app's names (`CliNames`) to every command. */
+export const CLI_TS = 'apps/cli/src/cli.ts'
+
+const CLI_NAME_FIELDS = ['bin', 'envPrefix', 'configDir', 'apiKeyPrefix']
 
 /**
- * Row (a): the two handle lengths as they must read for the new prefix. The CLI tests assume
- * `REDACTED_KEY_CHARS === prefix.length + 4` exactly (`<prefix>_test…`), so both are SET to
- * prefix + margin rather than merely bumped; a shorter prefix therefore also shrinks them.
+ * Row (a): the names the CLI's entry passes, read from its `NAMES` literal, or null when the file
+ * declares no such literal. Each field is `<field>: '<text>'`.
  */
-export function prefixGuard(names, current) {
-  const prefixLength = names.prefix.length
-  const want = (margin, cur) => ({
-    current: cur,
-    required: prefixLength + margin,
-    change: cur === null || cur !== prefixLength + margin,
-  })
+export function readCliNames(source) {
+  const block = source.match(/const NAMES(?::\s*CliNames)?\s*=\s*\{([^}]*)\}/)
+  if (!block) return null
+  const out = {}
+  for (const field of CLI_NAME_FIELDS) {
+    const m = block[1].match(new RegExp(`\\b${field}:\\s*'([^'\\n]*)'`))
+    if (!m) return null
+    out[field] = m[1]
+  }
+  return out
+}
+
+/**
+ * The CLI names a renamed copy must run under: its command is the slug, its env variables carry
+ * the upper snake prefix, its config sits in `~/.<slug>`, and the key prefix it redacts to is the
+ * one the server derives from `APP_SLUG` (`<snake>_`).
+ */
+export function cliNamesFor(names) {
   return {
-    prefix: names.prefix,
-    prefixLength,
-    apiKeyPrefixLength: want(API_KEY_HANDLE_MARGIN, current.apiKeyPrefixLength ?? null),
-    redactedKeyChars: want(REDACTED_KEY_MARGIN, current.redactedKeyChars ?? null),
+    bin: names.slug,
+    envPrefix: names.upper,
+    configDir: `.${names.slug}`,
+    apiKeyPrefix: names.prefix,
   }
 }
 
-const CONST_RE = name => new RegExp(`(export const ${name} = )(\\d+)([^\\n]*)`)
-
-/** The current value of `export const <name> = <int>` in a source, or null. */
-export function readIntConstant(source, name) {
-  const m = source.match(CONST_RE(name))
-  return m ? Number(m[2]) : null
-}
-
-const STRING_CONST_RE = name =>
-  new RegExp(`export const ${name}(?::\\s*string)?\\s*=\\s*'([^'\\n]*)'`)
-
-/**
- * The current value of `export const <name> = '<text>'` in a source, or null. Row (a) reads
- * `API_KEY_PREFIX` with it after the pass: it must equal `names.prefix` (`<snake>_`), because
- * the key format, the handle arithmetic and the tests all assume the snake form.
- */
-export function readStringConstant(source, name) {
-  const m = source.match(STRING_CONST_RE(name))
-  return m ? m[1] : null
-}
-
-/**
- * Rewrites `export const <name> = <old>` to `<value>` and refreshes the trailing comment's
- * `(<n>)` + `<margin>` arithmetic so the comment keeps telling the truth. Applied AFTER the token
- * pass, so the example handle in the comment already carries the new prefix.
- */
-export function rewriteIntConstant(source, name, value, prefix, margin) {
-  return source.replace(CONST_RE(name), (_m, head, _old, tail) => {
-    const comment = tail.replace(/\(\d+\) \+ \d+/, `(${prefix.length}) + ${margin}`)
-    return `${head}${value}${comment}`
-  })
-}
-
-/** Also fix a `\`<prefix>\` (12) + 4` docblock line above the constant, if present. */
-export function rewritePrefixComments(source, prefix, margin) {
-  return source.replace(
-    new RegExp(`(\`${escapeRegExp(prefix)}\` )\\(\\d+\\) \\+ \\d+`, 'g'),
-    `$1(${prefix.length}) + ${margin}`
+/** Each CLI name that does not read as `cliNamesFor(names)` says, as `{ field, got, want }`. */
+export function cliNameMismatches(source, names) {
+  const want = cliNamesFor(names)
+  const got = readCliNames(source)
+  return CLI_NAME_FIELDS.flatMap(field =>
+    got?.[field] === want[field] ? [] : [{ field, got: got?.[field] ?? null, want: want[field] }]
   )
 }
 
@@ -411,10 +441,10 @@ function tsString(value) {
 }
 
 /**
- * `src/brand.ts` with each given field's value set: `name`, `tagline`, `devAccountDomain`. The
- * rename writes the file this way instead of through the token pass, so the brand is the names it
- * was given (the display name, the design's tagline, the `--domain`), not whatever the kit's
- * values translate to. Fields left undefined keep their value. Returns `{ source, missing }`:
+ * `src/brand.ts` with each given field's value set: `slug`, `name`, `tagline`, `devAccountDomain`.
+ * The rename writes the file this way instead of through the token pass, so the brand is the
+ * names it was given (the slug, the display name, the design's tagline, the `--domain`), not
+ * whatever the kit's values translate to. Fields left undefined keep their value. Returns `{ source, missing }`:
  * `missing` names each field the file does not declare as `<field>: '<text>'`.
  */
 export function applyBrand(source, fields) {

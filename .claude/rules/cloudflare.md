@@ -101,9 +101,11 @@ Nothing is created by hand — `wrangler deploy` registers the Workflow, `[ai]` 
 
 The one place a name leaks into code is the queue consumer: `batch.queue` is the NAME
 (`rocketflare-jobs` / `rocketflare-jobs-staging`), so `apps/web/src/platform/cloudflare/queue.ts` matches it by
-**prefix** — `isJobsQueue()` / `JOBS_QUEUE_NAME_PREFIX` in `apps/web/src/api/services/jobs.ts` —
-and `ackAll()`s any queue it does not know. Renaming the queue = both tomls (`[[queues.producers]]`
-+ `[[queues.consumers]]`) + that one constant (`tests/api/queue-dispatch.test.ts` pins both names).
+**prefix** — `isJobsQueue(name, cfg)` in `apps/web/src/api/services/jobs.ts`, `<APP_SLUG>-jobs` —
+and `ackAll()`s any queue it does not know. `APP_SLUG` is the app's `src/brand.ts` `slug` (the
+key prefix `<snake>_` derives from it too), so renaming the queue = both tomls
+(`[[queues.producers]]` + `[[queues.consumers]]`) + the slug (`tests/config/runtime-names.test.ts`
+checks the tomls against it).
 Prefix matching also means the jobs dead-letter queue (`rocketflare-jobs-dlq` /
 `rocketflare-jobs-dlq-staging`, `dead_letter_queue` on both consumers, created by `pnpm provision
 cloudflare`) would be dispatched to the SAME consumer if you ever bound a consumer to it — it is

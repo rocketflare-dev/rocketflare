@@ -211,7 +211,8 @@ key. The accounts are `devAccounts(domain)` in `apps/web/src/ui/lib/dev-accounts
 app's `devAccountDomain` in `apps/web/src/brand.ts` (the global admin is `admin@<that domain>`) —
 the same list the login page's **Dev quick login** buttons read, so an app edits its accounts there
 once. The API key
-prints on a line labelled `api key:` and the invite link as a `local demo link`: both are values
+starts with the app's prefix, `<snake slug>_` from `slug` in the same file (`rocketflare_` in the
+kit), and prints on a line labelled `api key:` and the invite link as a `local demo link`: both are values
 for this machine's database only, safe to discard. Each installed plugin's `hooks.seed` runs on
 every `pnpm seed` (its reference data, and the per-organisation flag that shows it); `--feature
 <key>[=on|off][@<tenant-slug>]` writes the same override `/admin/feature-flags` does, after the

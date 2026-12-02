@@ -10,7 +10,7 @@ import {
   redactKey,
   resolveConfigDir,
 } from '../src/config'
-import { TEST_KEY, tempStore } from './helpers'
+import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const cleanups: (() => Promise<void>)[] = []
 afterEach(async () => {
@@ -19,9 +19,12 @@ afterEach(async () => {
 
 describe('resolveConfigDir', () => {
   it('uses $HOME/.rocketflare by default and honours ROCKETFLARE_CONFIG_DIR', () => {
-    expect(resolveConfigDir({ HOME: '/home/alice' })).toBe('/home/alice/.rocketflare')
+    expect(resolveConfigDir(TEST_NAMES, { HOME: '/home/alice' })).toBe('/home/alice/.rocketflare')
     expect(
-      resolveConfigDir({ HOME: '/home/alice', ROCKETFLARE_CONFIG_DIR: '/etc/rocketflare' })
+      resolveConfigDir(TEST_NAMES, {
+        HOME: '/home/alice',
+        ROCKETFLARE_CONFIG_DIR: '/etc/rocketflare',
+      })
     ).toBe('/etc/rocketflare')
   })
 })
@@ -109,6 +112,7 @@ describe('resolve precedence', () => {
     })
 
     const withEnv = createConfigStore({
+      names: TEST_NAMES,
       dir: t.store.dir,
       env: { ROCKETFLARE_URL: 'http://from-env', ROCKETFLARE_API_KEY: 'env-key' },
     })
@@ -128,7 +132,8 @@ describe('resolve precedence', () => {
     const t = await tempStore()
     cleanups.push(t.cleanup)
     await t.store.save({ serverUrl: 'https://app.example.test', apiKey: 'config-key' })
-    const store = (env: Record<string, string>) => createConfigStore({ dir: t.store.dir, env })
+    const store = (env: Record<string, string>) =>
+      createConfigStore({ names: TEST_NAMES, dir: t.store.dir, env })
     expect(
       (
         await store({
@@ -152,13 +157,13 @@ describe('resolve precedence', () => {
 
 describe('redaction', () => {
   it('shows only a prefix', () => {
-    expect(redactKey(TEST_KEY)).toBe('rocketflare_test…')
-    expect(redactKey('short')).toBe('****')
-    expect(redactKey(undefined)).toBe('-')
-    expect(redactConfig({ apiKey: TEST_KEY, tenantId: 't' })).toEqual({
+    expect(redactKey(TEST_KEY, TEST_NAMES)).toBe('rocketflare_test…')
+    expect(redactKey('short', TEST_NAMES)).toBe('****')
+    expect(redactKey(undefined, TEST_NAMES)).toBe('-')
+    expect(redactConfig({ apiKey: TEST_KEY, tenantId: 't' }, TEST_NAMES)).toEqual({
       apiKey: 'rocketflare_test…',
       tenantId: 't',
     })
-    expect(JSON.stringify(redactConfig({ apiKey: TEST_KEY }))).not.toContain(TEST_KEY)
+    expect(JSON.stringify(redactConfig({ apiKey: TEST_KEY }, TEST_NAMES))).not.toContain(TEST_KEY)
   })
 })

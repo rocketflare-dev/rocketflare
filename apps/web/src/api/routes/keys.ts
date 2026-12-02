@@ -24,8 +24,8 @@ keysRouter.get('/', validate('query', paginationQuerySchema), async c => {
 })
 
 keysRouter.post('/', validate('json', createApiKeyRequestSchema), async c => {
-  const { db, tenantId, auth, defer } = withAuthAndDb(c)
-  return c.json(await createApiKeyAs({ db, tenantId, auth, defer }, c.req.valid('json')), 201)
+  const { db, cfg, tenantId, auth, defer } = withAuthAndDb(c)
+  return c.json(await createApiKeyAs({ db, cfg, tenantId, auth, defer }, c.req.valid('json')), 201)
 })
 
 keysRouter.delete('/:id', async c => {

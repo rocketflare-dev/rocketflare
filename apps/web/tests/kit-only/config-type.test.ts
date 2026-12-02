@@ -3,7 +3,8 @@
  * package slices: the list below was printed by the compiler from that type. A composition that
  * widened a member (to `string`, `unknown` or `any`), dropped one, or let an index signature in
  * fails `pnpm typecheck` here. Kit-only: it pins the kit's own keys, and a copy's `appConfig` adds
- * its own.
+ * its own. One member was added since, on purpose: `APP_SLUG` (the app's machine name, which the
+ * jobs queue and the API-key prefix derive from).
  */
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
@@ -24,6 +25,7 @@ interface AppConfigBefore {
   APP_FAVICON_URL?: string | undefined
   APP_LOGO_URL?: string | undefined
   APP_NAME: string
+  APP_SLUG: string
   APP_TAGLINE?: string | undefined
   APP_URL: string
   AUTH_OIDC_ONLY: boolean

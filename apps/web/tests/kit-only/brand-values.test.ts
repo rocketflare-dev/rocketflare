@@ -1,6 +1,6 @@
 /**
- * The kit's brand values live in the app's files only: `src/brand.ts` (the name, the tagline, the
- * dev accounts' domain) and `ui/brand/` (the mark, the drawing). The kit's UI — what becomes the
+ * The kit's brand values live in the app's files only: `src/brand.ts` (the slug, the name, the
+ * tagline, the dev accounts' domain) and `ui/brand/` (the mark, the drawing). The kit's UI — what becomes the
  * `kit-ui` package, which no rename translates — names none of them, so a copy's brand is never a
  * value inside the kit. Kit-only: it names the kit's own values.
  */
@@ -22,6 +22,7 @@ function walk(dir: string): string[] {
 describe("the kit's brand values", () => {
   it('are the kit’s in src/brand.ts', () => {
     expect(BRAND).toEqual({
+      slug: 'rocketflare',
       name: 'Rocketflare',
       tagline: "Your team's work, its knowledge and its agents, in one place.",
       devAccountDomain: 'rocketflare.local',

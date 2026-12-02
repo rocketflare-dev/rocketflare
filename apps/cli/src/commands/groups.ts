@@ -1,5 +1,5 @@
 /**
- * `rocketflare groups list` / `groups members <id>` / `groups grants` — `GET /api/groups`,
+ * The CLI's `groups list` / `groups members <id>` / `groups grants` — `GET /api/groups`,
  * `GET /api/groups/:id` and `GET /api/domain-grants`, all `manage Group` (admin+), parsed with the
  * shared schemas.
  *

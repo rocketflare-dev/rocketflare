@@ -459,7 +459,7 @@ describe('CLI login', () => {
     ).rejects.toMatchObject({ statusCode: 400, code: 'invalid_redirect_uri' })
     await expect(
       confirmCliLogin(
-        { db, defer: () => {} },
+        { db, cfg: { APP_SLUG: 'rocketflare' }, defer: () => {} },
         { redirectUri: 'https://evil.example/callback' },
         currentAuth
       )
@@ -480,11 +480,15 @@ describe('CLI login', () => {
   it('mints nothing without a session or without an organisation', async () => {
     const input = { redirectUri: 'http://127.0.0.1:4000/callback' }
     await expect(
-      confirmCliLogin({ db, defer: () => {} }, input, async () => null)
+      confirmCliLogin(
+        { db, cfg: { APP_SLUG: 'rocketflare' }, defer: () => {} },
+        input,
+        async () => null
+      )
     ).rejects.toMatchObject({ statusCode: 401 })
     await expect(
       confirmCliLogin(
-        { db, defer: () => {} },
+        { db, cfg: { APP_SLUG: 'rocketflare' }, defer: () => {} },
         input,
         async () => ({ user: { id: 'u' }, tenantId: null, tenant: null }) as unknown as AuthContext
       )

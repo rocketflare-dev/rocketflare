@@ -13,7 +13,7 @@ import {
   kindAttributes,
   spanNameFor,
 } from '@/api/observability/genai-attributes'
-import { toOtlpRequest, tracesUrl } from '@/api/observability/otlp-fetch'
+import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '@/api/observability/otlp-fetch'
 import { encodeOtlpProtobuf } from '@/api/observability/otlp-protobuf'
 import { createTracer, type RecordedSpan } from '@/api/observability/recorder'
 import { isSpanId, isTraceId, rootSpanIdForRun, traceIdForRun } from '@/api/observability/trace-ids'
@@ -150,13 +150,13 @@ describe('OTLP/JSON shape', () => {
               { key: 'service.name', value: { stringValue: 'Rocketflare' } },
               { key: 'service.version', value: { stringValue: '1.2.3' } },
               { key: 'deployment.environment.name', value: { stringValue: 'test' } },
-              { key: 'telemetry.sdk.name', value: { stringValue: 'rocketflare' } },
+              { key: 'telemetry.sdk.name', value: { stringValue: SCOPE_NAME } },
               { key: 'telemetry.sdk.language', value: { stringValue: 'webjs' } },
             ],
           },
           scopeSpans: [
             {
-              scope: { name: 'rocketflare', version: '1.2.3' },
+              scope: { name: SCOPE_NAME, version: '1.2.3' },
               schemaUrl: 'https://opentelemetry.io/schemas/1.45.0',
               spans: [
                 {
