@@ -58,9 +58,8 @@ describe('the conformance rule over this checkout', () => {
     expect(parseConformanceBaseline(text)).toEqual([...run.failing].sort())
   })
 
-  it('finds every sealed client route literal under a route contract', () => {
-    expect(run.routes.length).toBeGreaterThan(0)
-    expect(run.routes.filter(r => !r.owner)).toEqual([])
+  it('finds no route literal in a sealed client: the CLI and the UI call through contracts', () => {
+    expect(run.routes).toEqual([])
   })
 
   it('finds no path literal in the CLI: every command calls a route through its contract', () => {
@@ -130,11 +129,17 @@ const THINGS: ContractDeclaration = {
   status: 'declared, suite missing',
 }
 
+/** The fixture's `kit-ui` still calls routes by path; the contract-only case is its own test. */
 function derive(list: Contract[], edges = EDGES) {
   return deriveCallers(
     list,
     { files: FILES.map(f => ({ ...f, lines: 1 })), edges: edges as never },
-    { read: f => TEXT[f] ?? '', resolve: resolve as never, roots: ROOTS as never }
+    {
+      read: f => TEXT[f] ?? '',
+      resolve: resolve as never,
+      roots: ROOTS as never,
+      contractOnlyPackages: [],
+    }
   )
 }
 

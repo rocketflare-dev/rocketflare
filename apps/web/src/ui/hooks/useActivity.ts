@@ -1,11 +1,10 @@
 /** Tenant activity log: `GET /api/activity`, admin-level, paginated. */
-import { activityEventSchema } from '@rocketflare/shared/activity'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+import { listActivityRoute } from '@rocketflare/shared/routes/activity'
 import { keepPreviousData, queryOptions, useQuery } from '@tanstack/react-query'
-import { api } from '@/ui/lib/api-client'
-import { cleanFilters, queryKeys, toSearchParams } from '@/ui/lib/query-keys'
+import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
+import { callRoute } from '@/ui/lib/route-call'
 
-export const activityResponseSchema = paginatedResponse(activityEventSchema)
+export const activityResponseSchema = listActivityRoute.response
 
 export interface ActivityFilters {
   page?: number
@@ -16,8 +15,7 @@ export interface ActivityFilters {
 export function activityQueryOptions(filters: ActivityFilters = {}) {
   return queryOptions({
     queryKey: queryKeys.activity.list(cleanFilters(filters)),
-    queryFn: () =>
-      api.get(`/api/activity${toSearchParams(filters)}`, { schema: activityResponseSchema }),
+    queryFn: () => callRoute(listActivityRoute, { query: filters }),
     placeholderData: keepPreviousData,
   })
 }
