@@ -109,7 +109,11 @@ describe('the gate’s typecheck step, run in a fixture workspace', () => {
     ]) {
       const gate = run(workspace(source), step?.command as string[])
       expect(gate.status, source).not.toBe(0)
-      expect(`${gate.stdout}${gate.stderr}`).toMatch(/packages\/kit-x\/src\/index\.ts/)
+      // pnpm names the package and the file either as one path or as `<package> typecheck: <file>`,
+      // by how it streams a recursive run's output.
+      expect(`${gate.stdout}${gate.stderr}`).toMatch(
+        /packages\/kit-x(\/| typecheck: )src\/index\.ts/
+      )
     }
   })
 
