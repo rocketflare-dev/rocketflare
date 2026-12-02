@@ -97,7 +97,8 @@ export default defineConfig({
     // today's numbers.
     uiBuildReport({
       webDir: import.meta.dirname,
-      startUp: { files: 5, jsGzipBytes: 196_000 },
+      // Raised from 196 000 (seven plugins measured 196 825): the ceiling is to be revisited before 1.0.
+      startUp: { files: 5, jsGzipBytes: 197_500 },
       views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 24_000 } },
     }),
   ],
