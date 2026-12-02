@@ -352,20 +352,24 @@ describe('GET /auth/:provider/callback', () => {
     expect(cookieValue(res, SESSION_COOKIE_NAME)).toBeTruthy()
   })
 
-  it.each([
-    ['google', GOOGLE_TOKEN_ENDPOINT],
-    ['microsoft', ENTRA_DISCOVERY.token_endpoint],
-  ])(
-    '%s: the code exchange authenticates with HTTP Basic, no secret in the body',
-    async (provider, endpoint) => {
-      const user = await createTestUser(db)
-      profile = { sub: `${provider}_${uniqueId()}`, email: user.email, email_verified: true }
-      await callback(provider, await start(provider))
-      const exchange = tokenRequests.find(r => r.url === endpoint)
-      expect(exchange?.authorization).toMatch(/^Basic /)
-      expect(exchange?.body.get('client_secret')).toBeNull()
-    }
-  )
+  it('microsoft: the code exchange uses HTTP Basic, no secret in the body', async () => {
+    const user = await createTestUser(db)
+    profile = { sub: `microsoft_${uniqueId()}`, email: user.email, email_verified: true }
+    await callback('microsoft', await start('microsoft'))
+    const exchange = tokenRequests.find(r => r.url === ENTRA_DISCOVERY.token_endpoint)
+    expect(exchange?.authorization).toMatch(/^Basic /)
+    expect(exchange?.body.get('client_secret')).toBeNull()
+  })
+
+  it('google: the code exchange sends id and secret in the body, never as Basic', async () => {
+    const user = await createTestUser(db)
+    profile = { sub: `google_${uniqueId()}`, email: user.email, email_verified: true }
+    await callback('google', await start('google'))
+    const exchange = tokenRequests.find(r => r.url === GOOGLE_TOKEN_ENDPOINT)
+    expect(exchange?.authorization).toBeNull()
+    expect(exchange?.body.get('client_id')).toBe('test_google_client_id')
+    expect(exchange?.body.get('client_secret')).toBe('test_google_client_secret')
+  })
 
   it('microsoft: an id_token whose iss names a tenant other than its tid is refused', async () => {
     const user = await createTestUser(db)

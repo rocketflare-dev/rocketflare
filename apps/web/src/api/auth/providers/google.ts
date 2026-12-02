@@ -2,7 +2,7 @@
  * Google: code + PKCE against its fixed endpoints (no discovery); profile from the OIDC userinfo
  * endpoint, which carries `email_verified`.
  */
-import { ClientSecretBasic, Configuration, type ServerMetadata } from 'openid-client'
+import { ClientSecretPost, Configuration, type ServerMetadata } from 'openid-client'
 import { openidOAuthClient } from './openid'
 import { fetchJson, type ProviderDefinition } from './types'
 
@@ -31,7 +31,8 @@ export const googleProvider: ProviderDefinition = {
         GOOGLE,
         cfg.GOOGLE_CLIENT_ID ?? '',
         undefined,
-        ClientSecretBasic(cfg.GOOGLE_CLIENT_SECRET ?? '')
+        // Not Basic: Google does not percent-decode it, and its client ids have "-" and ".".
+        ClientSecretPost(cfg.GOOGLE_CLIENT_SECRET ?? '')
       )
     return openidOAuthClient(configuration, redirectUri, { sendsNonce: false })
   },
