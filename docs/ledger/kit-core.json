@@ -461,6 +461,7 @@
     "kit-core/./middleware/security-headers#securityHeaders": { "kind": "const", "tier": "public", "hash": "abf9f5a4a2ab", "refs": ["AppEnv"] },
     "kit-core/./middleware/tracing#tracerMiddleware": { "kind": "const", "tier": "public", "hash": "abf9f5a4a2ab", "refs": ["AppEnv"] },
     "kit-core/./middleware/units#UnitsNotMountedError": { "kind": "class", "tier": "public", "hash": "c41b0b2a8626", "refs": [] },
+    "kit-core/./middleware/units#requestRoles": { "kind": "function", "tier": "public", "hash": "d9c7adfed97f", "refs": ["AppContext","RoleMatrix"] },
     "kit-core/./middleware/units#unitsMiddleware": { "kind": "function", "tier": "public", "hash": "52d68d5e4730", "refs": ["AppEnv","CoreUnit"] },
     "kit-core/./middleware/units#unitsOf": { "kind": "function", "tier": "public", "hash": "c8a8bd56295f", "refs": ["AppContext","CoreUnit"] },
     "kit-core/./observability/context#StepOutcome": { "kind": "interface", "tier": "kit-internal", "hash": "0e81675ac24e", "refs": ["SpanAttributes"] },
