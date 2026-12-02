@@ -232,9 +232,13 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     routes('route:domain-grants', 'domain grants', ['/api/domain-grants'], ['kit-cli', 'kit-ui'], {
       module: './routes/domain-grants',
     }),
-    routes('route:evals', 'the eval export', [], ['kit-cli'], { module: './routes/evals' }),
+    routes('route:evals', 'the eval export', [], ['kit-cli'], {
+      module: './routes/evals',
+      status: COVERED,
+    }),
     routes('route:features', 'a tenant’s features', [], ['kit-cli'], {
       module: './routes/features',
+      status: COVERED,
     }),
     routes('route:feedback', 'thumbs feedback', ['/api/feedback'], ['kit-cli', 'kit-ui'], {
       module: './routes/feedback',
@@ -290,7 +294,10 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       ['kit-cli', 'kit-ui'],
       { module: './routes/tenant' }
     ),
-    routes('route:traces', 'traces', [], ['kit-cli'], { module: './routes/traces' }),
+    routes('route:traces', 'traces', [], ['kit-cli'], {
+      module: './routes/traces',
+      status: COVERED,
+    }),
     routes(
       'route:uploads',
       'direct uploads: presign and confirm',

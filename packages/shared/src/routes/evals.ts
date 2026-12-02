@@ -17,10 +17,7 @@ export const exportEvalCaseRoute = defineRoute({
   response: evalExportResponseSchema,
   errors: [
     { status: 403, code: 'forbidden', when: 'the caller is a member, not an admin' },
-    {
-      status: 404,
-      code: 'not_found',
-      when: 'the organisation has no message (or run) with the id',
-    },
+    { status: 404, code: 'message_not_found', when: 'the organisation has no message with the id' },
+    { status: 404, code: 'agent_run_not_found', when: 'the organisation has no run with the id' },
   ],
 })

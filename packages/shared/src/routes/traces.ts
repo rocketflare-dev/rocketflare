@@ -33,7 +33,7 @@ export const getTraceRoute = defineRoute({
     ADMIN_ONLY,
     {
       status: 404,
-      code: 'not_found',
+      code: 'trace_not_found',
       when: 'no trace, run or message of the organisation has the id',
     },
   ],

@@ -11,8 +11,6 @@ route:budgets
 route:chat
 route:documents
 route:domain-grants
-route:evals
-route:features
 route:feedback
 route:groups
 route:health
@@ -25,6 +23,5 @@ route:me
 route:members
 route:notifications
 route:tenant
-route:traces
 route:uploads
 units:hooks
