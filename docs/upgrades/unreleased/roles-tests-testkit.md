@@ -18,7 +18,7 @@ An app that changes its role matrix now edits no kit test: the kit's default cel
 - `@testkit/unit`: `makeRequestCtx` compiles its ability WITH its person as the actor (a member's own run now answers `true` where it answered `false`), and reads `isAdmin`/`isOwner`/`isUnitAdmin` from the role's properties; `makeToolCtx` / `makeAgentToolContext` always carry an actor (the requester when `userId` is set, else the unit's system actor) and take `role` (any registered role, answering `can` from the app's matrix); the background builders take `unit`.
 - The roles table: `rolesTable(matrix)` (`@/permissions/roles-table`), written by `pnpm web roles:table` to `docs/roles-table.md`; `tests/config/roles-table.test.ts` fails when the committed table is stale.
 - The admin console's member count leaves out the roles the app's matrix marks `countsAsMember: false` (was the fixed `NON_MEMBER_ROLES`); `listAdminTenants` / `getAdminTenant` take the matrix as an optional last argument.
-- Shipped tests that failed in a copy that deleted the example domains no longer name them (`plugin-hand-built-contexts`, `config/contracts-carrier`, `config/ui-sources`, `ui/ui-entry-load-order`, `example-hr`'s grant test), and the removal steps include `node scripts/unit-doors.mjs`.
+- Shipped tests that failed in a copy that deleted the example domains no longer name them (`plugin-hand-built-contexts`, `config/contracts-carrier`, `config/ui-sources`, `ui/ui-entry-load-order`, `example-hr`'s grant test), and the removal steps include `node scripts/unit-doors.mjs`, `export {}` in an emptied `app-schema.ts` and `pnpm lint:fix` (`docs/ADAPTING.md` §2); `inventory-public-functions.test.ts` types the generated list, which is empty in an app with no domain.
 
 ## How to apply
 
