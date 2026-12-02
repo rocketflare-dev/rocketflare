@@ -3,8 +3,11 @@
  * platform-neutral code handed `platform.storage` (the tenant purge, the `files` row helpers, a
  * plugin service taking a store), which never needs an R2 bucket. It keeps the store's rules: an
  * `ifAbsent` write onto an existing key throws `StorageObjectExistsError` and writes nothing, a
- * delete of a missing key is not an error, `listPage` pages in key order with a cursor. With
- * `{ presign: true }` it also answers `presignPut`, recording each call, with a URL nobody serves.
+ * delete of a missing key is not an error, `listPage` pages in key order with a cursor, the etag
+ * is a digest of the bytes, and every answer is a copy. With `{ presign: true }` it also answers
+ * `presignPut`, recording each call, with a URL nobody serves that names what it binds. The rules
+ * it shares with every store are the platform conformance suite's
+ * (`@testkit/conformance/platform/storage`).
  */
 import {
   type PresignedPut,
@@ -31,6 +34,17 @@ async function bytesOf(body: StorageBody): Promise<Uint8Array> {
   return new Uint8Array(await body.arrayBuffer())
 }
 
+/** A meta nothing else holds: each answer is the caller's to change, as a real store's is. */
+function copyOf(meta: StoredObjectMeta): StoredObjectMeta {
+  return { ...meta, uploaded: new Date(meta.uploaded), metadata: { ...meta.metadata } }
+}
+
+/** A digest of the bytes: the etag changes exactly when they do. */
+async function digestOf(bytes: Uint8Array): Promise<string> {
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes as BufferSource))
+  return [...digest.slice(0, 16)].map(b => b.toString(16).padStart(2, '0')).join('')
+}
+
 export class MemoryStorage implements StorageService {
   readonly objects = new Map<string, Entry>()
   readonly presigned: { key: string; options: PresignPutOptions }[] = []
@@ -40,8 +54,14 @@ export class MemoryStorage implements StorageService {
     if (options.presign) {
       this.presignPut = async (key, opts) => {
         this.presigned.push({ key, options: opts })
+        // What a real signature binds is in the URL: another type, length or expiry is another URL.
+        const signed = new URLSearchParams({
+          type: opts.contentType,
+          length: String(opts.contentLength),
+          expires: String(opts.expiresInSeconds),
+        })
         return {
-          url: `https://storage.invalid/${encodeURI(key)}`,
+          url: `https://storage.invalid/${encodeURI(key)}?${signed}`,
           headers: { 'Content-Type': opts.contentType, 'If-None-Match': '*' },
           expiresAt: new Date(Date.now() + opts.expiresInSeconds * 1000),
         }
@@ -61,23 +81,23 @@ export class MemoryStorage implements StorageService {
       key,
       size: bytes.byteLength,
       contentType: options.contentType,
-      etag: `"${key.length}-${bytes.byteLength}-${this.objects.size}"`,
+      etag: `"${await digestOf(bytes)}"`,
       uploaded: new Date(),
       metadata: { ...(options.metadata ?? {}) },
     }
     this.objects.set(key, { bytes, meta })
-    return { ...meta }
+    return copyOf(meta)
   }
 
   async get(key: string): Promise<StoredObject | null> {
     const entry = this.objects.get(key)
     if (!entry) return null
-    return { ...entry.meta, body: new Response(entry.bytes.slice()).body as ReadableStream }
+    return { ...copyOf(entry.meta), body: new Response(entry.bytes.slice()).body as ReadableStream }
   }
 
   async head(key: string): Promise<StoredObjectMeta | null> {
     const entry = this.objects.get(key)
-    return entry ? { ...entry.meta } : null
+    return entry ? copyOf(entry.meta) : null
   }
 
   async delete(key: string): Promise<void> {
@@ -99,7 +119,7 @@ export class MemoryStorage implements StorageService {
     const page = keys.slice(from, from + limit)
     const more = from + limit < keys.length
     return {
-      objects: page.map(k => ({ ...(this.objects.get(k) as Entry).meta })),
+      objects: page.map(k => copyOf((this.objects.get(k) as Entry).meta)),
       cursor: more ? page.at(-1) : undefined,
     }
   }

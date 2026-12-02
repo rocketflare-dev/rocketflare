@@ -1297,6 +1297,9 @@ const TESTKIT_ENTRIES = Object.freeze([
   // The conformance marker and the database driver's suites, which the app's `tests/driver/` runs.
   'conformance',
   'conformance/database',
+  // The platform capabilities' suites, which the app's platform conformance tests run.
+  'conformance/platform/jobs',
+  'conformance/platform/storage',
   // What the app's test setup files hand the app to, and the fixture agents they install.
   'helpers/test-app',
   'helpers/fixture-agents',
