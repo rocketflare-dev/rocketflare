@@ -1,9 +1,11 @@
 /**
- * The public-site switches member of the platform seam, without a database: the Cloudflare
- * builder (and the app's `kit.platform`) yields it whenever `RATE_LIMIT_KV` is bound and not
- * without it; it stores each unit's value under `public-site-switch:<unit id>` (a stored format)
- * with no expiry; and the kit-core service writes a fresh value each time and reads back null
- * with no store.
+ * The public-site switches member of the platform seam, without a database. The rules every
+ * implementation keeps (null until written, the last write read back, units apart, no expiry) are
+ * the conformance suite's (`@testkit/conformance/platform/switches`, run by
+ * `platform-switches-conformance.test.ts`). Here: Cloudflare's builder (and the app's
+ * `kit.platform`) yields the switches whenever `RATE_LIMIT_KV` is bound and not without it, and
+ * stores each unit's value under `public-site-switch:<unit id>` (a stored format) with no TTL;
+ * and the kit-core service writes a fresh value each time and reads back null with no store.
  */
 import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
@@ -15,7 +17,7 @@ import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { EMPTY_PLATFORM } from '@/platform/types'
 import { createTestEnv, MemoryKV } from '../mocks/bindings'
 
-describe('the platform builder', () => {
+describe('Cloudflare: the platform builder', () => {
   it('yields the switches whenever RATE_LIMIT_KV is bound, and none without it', () => {
     const env = createTestEnv()
     for (const platform of [
@@ -29,17 +31,14 @@ describe('the platform builder', () => {
     expect(EMPTY_PLATFORM.publicSiteSwitches).toBeNull()
   })
 
-  it('stores each unit’s value under public-site-switch:<unit id>, unexpiring', async () => {
+  it('stores each unit’s value under public-site-switch:<unit id>, with no TTL', async () => {
     const kv = new MemoryKV()
     const env = createTestEnv({ RATE_LIMIT_KV: kv as unknown as KVNamespace })
     const switches = cloudflarePlatform(env, loadConfig(env)).publicSiteSwitches
-    expect(await switches?.read('sites')).toBeNull()
     await switches?.write('sites', 'v1')
     expect([...kv.store.keys()]).toEqual(['public-site-switch:sites'])
     expect(kv.store.get('public-site-switch:sites')).toMatchObject({ value: 'v1' })
     expect(kv.store.get('public-site-switch:sites')?.expiresAt).toBeUndefined()
-    expect(await switches?.read('sites')).toBe('v1')
-    expect(await switches?.read('other')).toBeNull()
   })
 })
 

@@ -1,10 +1,13 @@
 /**
- * The rate-limit and lock members of the platform seam, without a database:
+ * The rate-limit and lock members of the platform seam, without a database. The rules every
+ * implementation keeps (the window, its boundary, `retryAfterSeconds`, a lock's single holder,
+ * release and expiry) are the conformance suite's (`@testkit/conformance/platform/limits`, run
+ * on Cloudflare and on the fakes by `platform-limits-conformance.test.ts`); this file holds:
  *
- * - the Cloudflare builder (and the app's `kit.platform`) yields a limiter and a lock store
+ * - Cloudflare: the builder (and the app's `kit.platform`) yields a limiter and a lock store
  *   whenever `RATE_LIMIT_KV` is bound — the deployed case — and neither without it (local dev);
- * - the KV implementation, byte for byte what it stores: the window, exactly-at-limit,
- *   `retryAfterSeconds`, the rollover, the TTLs, the `op_lock:` keys, expiry and release;
+ *   what the KV implementation stores, byte for byte (the hit list, the TTLs, the `op_lock:`
+ *   keys); and that it is not atomic, which the in-memory fakes reproduce;
  * - the POLICY in `middleware/rate-limit.ts` and `testAiConfigAs` over the neutral in-memory
  *   fakes: the 429 body and `Retry-After`, the 409 while a lock is held, the release when the work
  *   throws, and "nothing bound = nothing limited";
@@ -33,7 +36,7 @@ import { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 
-describe('the platform builder', () => {
+describe('Cloudflare: the platform builder', () => {
   it('yields a limiter and a lock store whenever RATE_LIMIT_KV is bound', () => {
     const env = createTestEnv()
     for (const platform of [
@@ -62,56 +65,22 @@ describe('the platform builder', () => {
   })
 })
 
-describe('the KV rate limiter', () => {
+describe('Cloudflare: the KV rate limiter', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(T0)
   })
   afterEach(() => vi.useRealTimers())
 
-  it('allows exactly max in a window, counts down remaining, then refuses without recording', async () => {
+  it('stores each allowed hit’s time under the key, and a refusal writes nothing', async () => {
     const kv = new MemoryKV()
     const limiter = kvRateLimiter(kv)
     const options = { max: 3, windowSeconds: 60 }
-    const remaining: number[] = []
-    for (let i = 0; i < 3; i++) {
-      const decision = await limiter.check('rl:t:a', options)
-      expect(decision.allowed).toBe(true)
-      expect(decision.retryAfterSeconds).toBe(0)
-      remaining.push(decision.remaining)
-    }
-    expect(remaining).toEqual([2, 1, 0])
+    for (let i = 0; i < 3; i++) await limiter.check('rl:t:a', options)
     const stored = await kv.get('rl:t:a', 'json')
-    expect(await limiter.check('rl:t:a', options)).toEqual({
-      allowed: false,
-      remaining: 0,
-      retryAfterSeconds: 60,
-    })
-    // A refusal writes nothing: the stored hits are exactly the three allowed ones.
-    expect(await kv.get('rl:t:a', 'json')).toEqual(stored)
     expect(stored).toEqual([T0, T0, T0])
-  })
-
-  it('answers retryAfterSeconds from the OLDEST hit in the window, rounded up, at least 1', async () => {
-    const limiter = kvRateLimiter(new MemoryKV())
-    const options = { max: 2, windowSeconds: 60 }
-    await limiter.check('k', options) // T0
-    vi.setSystemTime(T0 + 20_000)
-    await limiter.check('k', options) // T0 + 20 s
-    vi.setSystemTime(T0 + 30_500)
-    expect((await limiter.check('k', options)).retryAfterSeconds).toBe(30) // ceil(29.5)
-    vi.setSystemTime(T0 + 59_999)
-    expect((await limiter.check('k', options)).retryAfterSeconds).toBe(1) // ceil(0.001)
-  })
-
-  it('rolls the window: a hit leaves it exactly windowSeconds later', async () => {
-    const limiter = kvRateLimiter(new MemoryKV())
-    const options = { max: 1, windowSeconds: 60 }
-    expect((await limiter.check('k', options)).allowed).toBe(true)
-    vi.setSystemTime(T0 + 59_999)
-    expect((await limiter.check('k', options)).allowed).toBe(false)
-    vi.setSystemTime(T0 + 60_000)
-    expect((await limiter.check('k', options)).allowed).toBe(true)
+    expect((await limiter.check('rl:t:a', options)).allowed).toBe(false)
+    expect(await kv.get('rl:t:a', 'json')).toEqual(stored)
   })
 
   it('stores under the caller’s key verbatim, with a TTL of the window but never under 60 s', async () => {
@@ -134,35 +103,39 @@ describe('the KV rate limiter', () => {
       remaining: 0,
     })
   })
+
+  it('is not atomic: two checks racing for the last slot are both allowed', async () => {
+    const limiter = kvRateLimiter(new MemoryKV())
+    const options = { max: 1, windowSeconds: 60 }
+    const both = await Promise.all([limiter.check('k', options), limiter.check('k', options)])
+    expect(both.map(d => d.allowed)).toEqual([true, true])
+  })
 })
 
-describe('the KV lock store', () => {
+describe('Cloudflare: the KV lock store', () => {
   beforeEach(() => {
     vi.useFakeTimers()
     vi.setSystemTime(T0)
   })
   afterEach(() => vi.useRealTimers())
 
-  it('takes op_lock:<key> once, with a TTL never under 60 s, and refuses a second holder', async () => {
+  it('stores op_lock:<key> holding { startedAt } for max(60, ttl)', async () => {
     const kv = new MemoryKV()
     const put = vi.spyOn(kv, 'put')
     const locks = kvLocks(kv)
-    expect(await locks.acquire('tenant:delete:t1', 600)).toBe(true)
-    expect(await locks.acquire('tenant:delete:t1', 600)).toBe(false)
-    expect(await locks.acquire('tenant:create:u1', 5)).toBe(true)
+    await locks.acquire('tenant:delete:t1', 600)
+    await locks.acquire('tenant:create:u1', 5)
     expect(put.mock.calls).toEqual([
       ['op_lock:tenant:delete:t1', JSON.stringify({ startedAt: T0 }), { expirationTtl: 600 }],
       ['op_lock:tenant:create:u1', JSON.stringify({ startedAt: T0 }), { expirationTtl: 60 }],
     ])
   })
 
-  it('expires with its TTL — the crash safety net', async () => {
+  it('holds a TTL under 60 s for 60 s, KV’s minimum', async () => {
     const locks = kvLocks(new MemoryKV())
-    expect(await locks.acquire('k', 600)).toBe(true)
-    vi.setSystemTime(T0 + 599_999)
-    expect(await locks.acquire('k', 600)).toBe(false)
-    vi.setSystemTime(T0 + 600_000)
-    expect(await locks.acquire('k', 600)).toBe(true)
+    await locks.acquire('k', 5)
+    vi.setSystemTime(T0 + 59_999)
+    expect(await locks.acquire('k', 5)).toBe(false)
   })
 
   it('releases by deleting the key', async () => {
@@ -171,7 +144,41 @@ describe('the KV lock store', () => {
     await locks.acquire('k', 600)
     await locks.release('k')
     expect(kv.store.has('op_lock:k')).toBe(false)
-    expect(await locks.acquire('k', 600)).toBe(true)
+  })
+
+  it('is not atomic: two acquires racing for a free key both win', async () => {
+    const locks = kvLocks(new MemoryKV())
+    expect(await Promise.all([locks.acquire('k', 600), locks.acquire('k', 600)])).toEqual([
+      true,
+      true,
+    ])
+  })
+})
+
+describe('the in-memory fakes keep the deployed store’s looseness', () => {
+  it('two checks racing for the last slot are both allowed', async () => {
+    const limiter = new MemoryRateLimiter()
+    const options = { max: 1, windowSeconds: 60 }
+    const both = await Promise.all([limiter.check('k', options), limiter.check('k', options)])
+    expect(both.map(d => d.allowed)).toEqual([true, true])
+  })
+
+  it('two acquires racing for a free key both win', async () => {
+    const locks = new MemoryLocks()
+    expect(await Promise.all([locks.acquire('k', 600), locks.acquire('k', 600)])).toEqual([
+      true,
+      true,
+    ])
+  })
+
+  it('a TTL under 60 s holds for 60 s, as deployed', async () => {
+    let now = T0
+    const locks = new MemoryLocks(() => now)
+    await locks.acquire('k', 5)
+    now = T0 + 59_999
+    expect(await locks.acquire('k', 5)).toBe(false)
+    now = T0 + 60_000
+    expect(await locks.acquire('k', 5)).toBe(true)
   })
 })
 

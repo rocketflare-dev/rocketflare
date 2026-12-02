@@ -35,9 +35,9 @@
  *   verified destination address); a size limit (Cloudflare's is 25 MiB); `reply` and any other
  *   member of a runtime's own message.
  *
- * Cloudflare details (`tests/api/email-inbound.test.ts`, "Cloudflare: …"): the `email` entry hands
- * the handler the runtime's own message object, not a copy, so a plugin's handler may use a member
- * the neutral type does not name (`reply`).
+ * Cloudflare details (`tests/config/platform-email.test.ts`, "Cloudflare: …"): the `email` entry
+ * hands the handler the runtime's own message object, not a copy, so a plugin's handler may use a
+ * member the neutral type does not name (`reply`).
  */
 import { expect, it } from 'vitest'
 import type { InboundEmail } from '@/platform/types'
