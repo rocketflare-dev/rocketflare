@@ -1,0 +1,86 @@
+/**
+ * Hand-written types for `ledger-hash.mjs` (the workspace has no `allowJs`). Keep in step with the
+ * exports there; `apps/web/tests/kit-only/ledger-hash.test.ts` typechecks against this.
+ */
+import type ts from 'typescript6'
+
+export const SHAPE_VERSION: number
+export const HASH_LENGTH: number
+export const LEDGER_DIR: string
+export const LEDGER_SCHEMA_VERSION: number
+export const REGISTRY_INTERFACES: readonly string[]
+
+export type TypeScript = typeof ts
+
+export function loadTypeScript(): TypeScript
+export function hashShape(shape: string): string
+export function fixtureRegistrySource(
+  ts: TypeScript,
+  fileName: string,
+  text: string,
+  repoRoot: string
+): string
+
+export interface ProgramOptions {
+  configPath?: string
+  repoRoot?: string
+  roots?: readonly string[]
+  registry?: 'app' | 'fixture'
+  /** Sources in memory, by path (absolute, or relative to the working directory). */
+  files?: Record<string, string>
+}
+export function createProgram(ts: TypeScript, options: ProgramOptions): ts.Program
+
+export interface Deprecation {
+  since: string | null
+  use: string | null
+}
+
+/** One export of one module, before it is keyed. */
+export interface ExportRow {
+  name: string
+  kind: string
+  shape: string
+  hash: string
+  refs: string[]
+  deprecated: Deprecation | null
+  /** What the walk could not write canonically (none, in the kit). */
+  fallbacks: string[]
+}
+
+export interface LedgerHasher {
+  exportsOf(file: string): ExportRow[]
+  checker: ts.TypeChecker
+}
+export function createLedgerHasher(
+  ts: TypeScript,
+  program: ts.Program,
+  options?: { repoRoot?: string; isRepoFile?: (fileName: string) => boolean }
+): LedgerHasher
+
+export type Tier = 'public' | 'kit-internal'
+
+export interface LedgerEntry {
+  pkg: string
+  subpath: string
+  file: string
+  tier: Tier
+}
+
+export interface LedgerRow extends ExportRow {
+  key: string
+  pkg: string
+  tier: Tier
+}
+
+export function rowKey(pkg: string, subpath: string, name: string): string
+export function ledgerRows(
+  hasher: LedgerHasher,
+  entries: readonly LedgerEntry[],
+  repoRoot?: string
+): LedgerRow[]
+export function renderLedger(
+  pkg: string,
+  rows: readonly Pick<LedgerRow, 'key' | 'kind' | 'tier' | 'hash' | 'refs' | 'deprecated'>[]
+): string
+export const exists: (p: string) => boolean

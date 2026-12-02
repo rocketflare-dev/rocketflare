@@ -1,0 +1,7 @@
+{
+  "generatedBy": "node scripts/kit-ledger.mjs",
+  "schemaVersion": 1,
+  "shapeVersion": 1,
+  "package": "kit-evals",
+  "rows": {}
+}
