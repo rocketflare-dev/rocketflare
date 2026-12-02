@@ -1,24 +1,22 @@
 /**
- * The jobs member of the platform seam, without a database: the Cloudflare builder with and
- * without the `JOBS_QUEUE` binding; the app's contracts on it (`ValidatedJobs`): every platform a
- * caller is handed — the app's `kit.platform`, the test kit's `testPlatform(env)` and
- * `RecordingJobsQueue`, a plugin context's — refuses an envelope outside the registered variants
- * before anything is sent; the producer (`enqueueJob` / `enqueueJobs`) over them; and a source
- * guard that the consumer and the producers stay platform-neutral — no `cloudflare:workers` import
- * and no Cloudflare queue type in the files the queue entry calls.
+ * The jobs member of the platform seam, without a database: what is Cloudflare's alone — the
+ * builder with and without the `JOBS_QUEUE` binding, Queues' 100-message `sendBatch` chunks — and
+ * that every producer a caller is handed (the app's `kit.platform`, the test kit's
+ * `testPlatform(env)` and `RecordingJobsQueue`, a plugin context's) carries the app's contracts;
+ * and a source guard that the consumer and the producers stay platform-neutral — no
+ * `cloudflare:workers` import and no Cloudflare queue type in the files the queue entry calls.
+ * The capability's rules themselves are the conformance suite's
+ * (`platform-jobs-conformance.test.ts`), run on Cloudflare and on the in-memory recorder.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { contracts } from '@rocketflare/shared/contracts'
-import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
-import type { JobEnvelope } from '@rocketflare/shared/kit/jobs'
 import ts from 'typescript6'
 import { describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { ZodError } from 'zod'
 import {
   buildJobEnvelope,
   enqueueJob,
-  enqueueJobs,
   JobsQueueNotConfiguredError,
   requireJobsQueue,
 } from '@/api/services/jobs'
@@ -35,7 +33,11 @@ import {
   type Platform,
   type ValidatedJobs,
 } from '@/platform/types'
-import { jobsWithContracts, platformWithContracts } from '@/platform/validated-jobs'
+import {
+  jobsWithContracts,
+  platformWithContracts,
+  SEND_BATCH_LIMIT,
+} from '@/platform/validated-jobs'
 import { jobCtx } from '@/plugins/api/jobs'
 import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
 import { createTestEnv, stubs } from '../mocks/bindings'
@@ -45,25 +47,19 @@ const ping = (n: number) => ({
   payload: { to: `p${n}@example.test`, subject: 'S', html: '<p>x</p>', reason: 'platform-jobs' },
 })
 
-/** An envelope whose `type` no registered unit declares, stamped as a producer would. */
-const outsider = () => buildJobEnvelope({ type: 'nobody.declares-this', payload: {} } as never)
-
 /** A transport that records what reaches it, and how it was batched. */
 function transport() {
-  const sends: JobEnvelope[] = []
   const batches: JobSendRequest[][] = []
   const queue: JobsQueue = {
-    send: async body => {
-      sends.push(body)
-    },
+    send: async () => {},
     sendBatch: async messages => {
       batches.push([...messages])
     },
   }
-  return { queue, sends, batches }
+  return { queue, batches }
 }
 
-describe('cloudflarePlatform: jobs', () => {
+describe('Cloudflare: the jobs member', () => {
   it('is the JOBS_QUEUE binding itself, so a send reaches the queue the binding names', async () => {
     const env = createTestEnv()
     const platform = cloudflarePlatform(env, loadConfig(env))
@@ -91,8 +87,22 @@ describe('cloudflarePlatform: jobs', () => {
   it('leaves the empty platform without a queue', () => {
     expect(EMPTY_PLATFORM.jobs).toBeNull()
   })
+
+  it('hands Queues a batch in chunks of at most 100, its sendBatch limit', async () => {
+    const t = transport()
+    const jobs = jobsWithContracts(t.queue, contracts.jobs)
+    const out = await jobs.sendBatch(
+      Array.from({ length: 150 }, (_, i) => ({ body: buildJobEnvelope(ping(i)) }))
+    )
+    expect(t.batches.map(b => b.length)).toEqual([SEND_BATCH_LIMIT, 50])
+    expect(t.batches.flat().map(m => m.body)).toEqual(out)
+  })
 })
 
+/**
+ * Where the app hands a producer out, it carries the app's contracts. What a producer does with
+ * them is the conformance suite's (`platform-jobs-conformance.test.ts`).
+ */
 describe('the jobs capability carries the app’s contracts', () => {
   it('types a runtime’s raw transport apart from the producer a platform holds', () => {
     expectTypeOf<Platform['jobs']>().toEqualTypeOf<ValidatedJobs | null>()
@@ -101,25 +111,16 @@ describe('the jobs capability carries the app’s contracts', () => {
     expectTypeOf<ReturnType<typeof kit.platform>>().toEqualTypeOf<Platform>()
   })
 
-  const producers: Record<string, () => { jobs: ValidatedJobs | null; sent: () => unknown[] }> = {
+  const producers: Record<string, () => ValidatedJobs | null> = {
     'kit.platform': () => {
       const env = createTestEnv()
-      return {
-        jobs: kit.platform(env, kit.config(env)).jobs,
-        sent: () => stubs(env).queue.messages,
-      }
+      return kit.platform(env, kit.config(env)).jobs
     },
-    'testPlatform(env)': () => {
-      const env = createTestEnv()
-      return { jobs: testPlatform(env).jobs, sent: () => stubs(env).queue.messages }
-    },
-    RecordingJobsQueue: () => {
-      const jobs = new RecordingJobsQueue()
-      return { jobs, sent: () => jobs.sent }
-    },
+    'testPlatform(env)': () => testPlatform(createTestEnv()).jobs,
+    RecordingJobsQueue: () => new RecordingJobsQueue(),
     'a plugin context': () => {
       const env = createTestEnv()
-      const ctx = jobCtx({
+      return jobCtx({
         db: {} as Database,
         env,
         config: loadConfig(env),
@@ -127,25 +128,13 @@ describe('the jobs capability carries the app’s contracts', () => {
         platform: testPlatform(env),
         units: kit.units,
         contracts,
-      })
-      return { jobs: ctx.platform.jobs, sent: () => stubs(env).queue.messages }
+      }).platform.jobs
     },
   }
 
-  it.each(Object.keys(producers))(
-    '%s refuses an envelope outside the registered variants',
-    async name => {
-      const { jobs, sent } = (producers[name] as () => ReturnType<(typeof producers)[string]>)()
-      expect(jobs?.contracts).toBe(contracts.jobs)
-      await expect(jobs?.send(outsider())).rejects.toBeInstanceOf(ZodError)
-      await expect(
-        jobs?.sendBatch([{ body: buildJobEnvelope(ping(1)) }, { body: outsider() }])
-      ).rejects.toBeInstanceOf(ZodError)
-      expect(sent()).toEqual([])
-      await jobs?.send(buildJobEnvelope(ping(2)))
-      expect(sent()).toHaveLength(1)
-    }
-  )
+  it.each(Object.keys(producers))('%s validates with the app’s job contracts', name => {
+    expect((producers[name] as () => ValidatedJobs | null)()?.contracts).toBe(contracts.jobs)
+  })
 
   it('refuses through a plugin context’s enqueue too', async () => {
     const env = createTestEnv()
@@ -164,40 +153,7 @@ describe('the jobs capability carries the app’s contracts', () => {
     expect(stubs(env).queue.messages).toEqual([])
   })
 
-  it('parses with the contracts it was given, and only those', async () => {
-    const t = transport()
-    // Contracts built from no unit at all: the kit's core variants only.
-    const coreOnly = jobsWithContracts(t.queue, buildKitContracts([] as const).jobs as never)
-    const unitJob = buildJobEnvelope({
-      type: 'example-feature.ping',
-      payload: { tenantId: '7d8f8a1e-4a8b-4c7e-9d3f-0a1b2c3d4e5f' },
-    })
-    await expect(coreOnly.send(unitJob)).rejects.toBeInstanceOf(ZodError)
-    await jobsWithContracts(t.queue, contracts.jobs).send(unitJob)
-    expect(t.sends).toEqual([unitJob])
-  })
-
-  it('sends the parsed envelope, and answers it', async () => {
-    const t = transport()
-    const jobs = jobsWithContracts(t.queue, contracts.jobs)
-    const stray = { ...buildJobEnvelope(ping(1)), stray: true } as unknown as JobEnvelope
-    const sent = await jobs.send(stray)
-    expect(sent).not.toHaveProperty('stray')
-    expect(t.sends).toEqual([sent])
-  })
-
-  it('validates a batch whole, then sends it in chunks of 100 with each message’s delay', async () => {
-    const t = transport()
-    const jobs = jobsWithContracts(t.queue, contracts.jobs)
-    const out = await jobs.sendBatch(
-      Array.from({ length: 150 }, (_, i) => ({ body: buildJobEnvelope(ping(i)), delaySeconds: 7 }))
-    )
-    expect(t.batches.map(b => b.length)).toEqual([100, 50])
-    expect(t.batches.flat().every(m => m.delaySeconds === 7)).toBe(true)
-    expect(t.batches.flat().map(m => m.body)).toEqual(out)
-  })
-
-  it('parses once: a producer already holding these contracts is not wrapped again', async () => {
+  it('kit-core detail: parses once, a producer already holding these contracts is not wrapped again', async () => {
     const t = transport()
     const once = jobsWithContracts(t.queue, contracts.jobs)
     expect(jobsWithContracts(once, contracts.jobs)).toBe(once)
@@ -210,26 +166,6 @@ describe('the jobs capability carries the app’s contracts', () => {
     } finally {
       parse.mockRestore()
     }
-  })
-})
-
-describe('the producer over a neutral queue', () => {
-  it('stamps one envelope per send, with its delay', async () => {
-    const queue = new RecordingJobsQueue()
-    const job = await enqueueJob(queue, ping(1), { delaySeconds: 60 })
-    expect(queue.sent).toEqual([{ body: job, delaySeconds: 60 }])
-    expect(job).toMatchObject({ type: 'email.send', id: expect.any(String) })
-  })
-
-  it('sends a batch of 150 as the envelopes it answers, each carrying the delay', async () => {
-    const queue = new RecordingJobsQueue()
-    const jobs = await enqueueJobs(
-      queue,
-      Array.from({ length: 150 }, (_, i) => ping(i)),
-      { delaySeconds: 5 }
-    )
-    expect(queue.jobs).toEqual(jobs)
-    expect(queue.sent.every(m => m.delaySeconds === 5)).toBe(true)
   })
 })
 

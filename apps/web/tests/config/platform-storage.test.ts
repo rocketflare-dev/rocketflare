@@ -1,16 +1,19 @@
 /**
- * The storage members of the platform seam, without a database:
+ * What is Cloudflare's alone in the storage members of the platform seam, without a database. The
+ * capability's rules (round trip, copies, overwrite, `ifAbsent`, delete, paging, presign, named
+ * stores) are the conformance suite's (`platform-storage-conformance.test.ts`), run on Cloudflare
+ * and on the in-memory store. Here:
  *
- * - the Cloudflare builder (and the app's `kit.platform`) yields `storage` over `FILES` whenever
- *   it is bound, `bucket(binding)` over any bound bucket, and `null` for either without one;
+ * - the builder (and the app's `kit.platform`) yields `storage` over `FILES` whenever it is bound,
+ *   `bucket(binding)` over any bound bucket, and `null` for either without one;
  * - `presignPut` exists exactly when the R2 key pair AND the bucket's S3 name are set — else the
  *   upload service falls back to the Worker's own URL — and signs byte for byte what the upload
  *   service signed before the platform held it: `PUT`, the account's R2 origin, `/<bucket>/<key>`,
  *   region `auto`, the expiry, and `content-length;content-type;host;if-none-match` (a golden URL
  *   at a fixed instant);
- * - `put(…, { ifAbsent: true })` is ONE conditional write (R2's `onlyIf`), refusing with
- *   `StorageObjectExistsError` and writing nothing;
- * - the neutral `MemoryStorage` keeps the same rules;
+ * - `put(…, { ifAbsent: true })` is ONE conditional write (R2's `onlyIf`), never a check then a
+ *   write, and a plain put carries no condition; an object written without a type reads as
+ *   `application/octet-stream`;
  * - a guard that the neutral files name no R2 type, read no bucket binding and import nothing
  *   from `platform/cloudflare/`.
  */
@@ -46,7 +49,7 @@ const GOLDEN_URL =
 
 afterEach(() => vi.useRealTimers())
 
-describe('the platform builder', () => {
+describe('Cloudflare: the platform builder', () => {
   it('yields the FILES store, and any bound bucket by name, whenever they are bound', async () => {
     const media = new MemoryR2Bucket()
     const env = createTestEnv({ MEDIA: media as unknown as R2Bucket })
@@ -89,7 +92,7 @@ describe('the platform builder', () => {
   })
 })
 
-describe('the R2 presigned PUT', () => {
+describe('Cloudflare: the R2 presigned PUT', () => {
   it('signs exactly the request the upload service always signed (golden, at a fixed instant)', async () => {
     vi.useFakeTimers()
     vi.setSystemTime(T0)
@@ -117,30 +120,10 @@ describe('the R2 presigned PUT', () => {
     })
     expect(url.search).not.toContain('secret')
   })
-
-  it('a different length, type or expiry is a different signature', async () => {
-    vi.useFakeTimers()
-    vi.setSystemTime(T0)
-    const env = createTestEnv(SIGNING)
-    const storage = cloudflareStorage(env, loadConfig(env))
-    const sign = (contentType: string, contentLength: number, expiresInSeconds: number) =>
-      storage?.presignPut?.(KEY, { contentType, contentLength, expiresInSeconds })
-    const urls = new Set(
-      (
-        await Promise.all([
-          sign('text/plain', 12, 600),
-          sign('text/plain', 13, 600),
-          sign('text/html', 12, 600),
-          sign('text/plain', 12, 601),
-        ])
-      ).map(s => s?.url)
-    )
-    expect(urls.size).toBe(4)
-  })
 })
 
-describe('the R2 conditional write', () => {
-  it('ifAbsent writes once and refuses a second write with StorageObjectExistsError', async () => {
+describe('Cloudflare: the R2 conditional write', () => {
+  it('ifAbsent is one conditional put each, never a check then a write', async () => {
     const bucket = new MemoryR2Bucket()
     const storage = createR2Storage(bucket as unknown as R2Bucket)
     const put = vi.spyOn(bucket, 'put')
@@ -148,41 +131,30 @@ describe('the R2 conditional write', () => {
     await expect(
       storage.put('k', 'second', { contentType: 'text/plain', ifAbsent: true })
     ).rejects.toBeInstanceOf(StorageObjectExistsError)
-    expect(new TextDecoder().decode(bucket.objects.get('k')?.body)).toBe('first')
-    // One conditional put each — never a check-then-write.
     expect(put).toHaveBeenCalledTimes(2)
     expect(put.mock.calls[0]?.[2]).toMatchObject({ onlyIf: { etagDoesNotMatch: '*' } })
   })
 
-  it('a plain put carries no condition and overwrites', async () => {
+  it('a plain put carries no condition', async () => {
     const bucket = new MemoryR2Bucket()
-    const storage = createR2Storage(bucket as unknown as R2Bucket)
     const put = vi.spyOn(bucket, 'put')
-    await storage.put('k', 'a', { contentType: 'text/plain' })
-    await storage.put('k', 'b', { contentType: 'text/plain' })
+    await createR2Storage(bucket as unknown as R2Bucket).put('k', 'a', {
+      contentType: 'text/plain',
+    })
     expect(put.mock.calls[0]?.[2]).not.toHaveProperty('onlyIf')
-    expect(new TextDecoder().decode(bucket.objects.get('k')?.body)).toBe('b')
+  })
+
+  it('reads an object written without a type as application/octet-stream', async () => {
+    const bucket = new MemoryR2Bucket()
+    await bucket.put('raw', 'x')
+    const storage = createR2Storage(bucket as unknown as R2Bucket)
+    expect((await storage.head('raw'))?.contentType).toBe('application/octet-stream')
   })
 })
 
-describe('the neutral in-memory store', () => {
-  it('keeps the store’s rules: ifAbsent, idempotent delete, paged listing', async () => {
-    const storage = new MemoryStorage()
-    const plain = { contentType: 'text/plain' }
-    await storage.put('p/1', 'a', { ...plain, ifAbsent: true })
-    await expect(storage.put('p/1', 'b', { ...plain, ifAbsent: true })).rejects.toBeInstanceOf(
-      StorageObjectExistsError
-    )
-    await storage.put('p/2', 'c', plain)
-    await storage.put('q/1', 'd', plain)
-    const first = await storage.listPage('p/', { limit: 1 })
-    expect(first.objects.map(o => o.key)).toEqual(['p/1'])
-    const second = await storage.listPage('p/', { limit: 1, cursor: first.cursor })
-    expect(second).toMatchObject({ objects: [{ key: 'p/2' }], cursor: undefined })
-    await storage.delete('missing')
-    await storage.deleteMany(['p/1', 'p/2'])
-    expect((await storage.list('')).map(o => o.key)).toEqual(['q/1'])
-    expect(storage.presignPut).toBeUndefined()
+describe('the in-memory store', () => {
+  it('signs only when asked to, so a test reaches the Worker upload fallback by default', () => {
+    expect(new MemoryStorage().presignPut).toBeUndefined()
     expect(new MemoryStorage({ presign: true }).presignPut).toBeTypeOf('function')
   })
 })
