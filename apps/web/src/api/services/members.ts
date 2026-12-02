@@ -19,8 +19,9 @@ import { tenantUserSettings } from '../../db/schema/tenant-user-settings'
 import { tenantUsers } from '../../db/schema/tenant-users'
 import { userSessions } from '../../db/schema/user-sessions'
 import { users } from '../../db/schema/users'
+import { roleProperties } from '../../permissions/roles'
 import { rosterFieldsOf } from '../../permissions/subjects'
-import { isOwnerLevel } from '../middleware/permissions'
+import { isOwnerLevel, rolesOf } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import { assertCan, requireUuid } from '../utils/core/ability'
@@ -141,7 +142,7 @@ export async function changeMemberRole(
   assertCan(input.actor.ability, 'manage', 'TenantMember')
   const targetUserId = requireUuid(input.targetUserId, 'userId')
   const target = await getMembership(db, input.tenantId, targetUserId)
-  if (target.role === 'support') {
+  if (roleProperties(rolesOf(input.actor), target.role).platform) {
     throw new ForbiddenError(
       'Support access is managed from the admin console',
       'support_role_locked'
@@ -171,7 +172,7 @@ export async function changeMemberRole(
     const revokedInvitations = await revokeInvitationsIssuedBy(tx, {
       tenantId: input.tenantId,
       userId: targetUserId,
-      roles: rolesNotIssuableBy(input.role),
+      roles: rolesNotIssuableBy(rolesOf(input.actor), input.role),
     })
     return { updated, revokedInvitations }
   })
@@ -243,7 +244,7 @@ export async function removeMember(
   assertCan(input.actor.ability, 'manage', 'TenantMember')
   const targetUserId = requireUuid(input.targetUserId, 'userId')
   const target = await getMembership(db, input.tenantId, targetUserId)
-  if (target.role === 'support') {
+  if (roleProperties(rolesOf(input.actor), target.role).platform) {
     throw new ForbiddenError(
       'Support access is managed from the admin console',
       'support_role_locked'

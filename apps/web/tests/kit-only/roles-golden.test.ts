@@ -36,7 +36,10 @@
  * answers a conditional rule cannot help but give (`update`/`delete Document`, `delete File` now
  * "yes, for some record") and the rule atoms that became conditional. Every other answer of every
  * other scenario is compared unchanged. Which RECORD a member may act on is pinned by the
- * behaviour pins (`tests/api/*-pins.test.ts`), not here.
+ * behaviour pins (`tests/api/*-pins.test.ts`), not here. **Since the matrix was made truthful** a
+ * second delta (`MEMBER_TRUTHFUL`) takes the member's `read ApiKey` and `read ActivityEvent` away
+ * the same way. A delta, not a rewrite: the fixture is the pre-data answers, and rewriting it would
+ * record today's and then apply the deltas to them a second time.
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
@@ -144,15 +147,19 @@ function shape(rules: readonly RuleLike[]) {
   }
 }
 
-/**
- * The member's cells that became conditional: per subject, the type-level answers that move
- * (action index in `ACTIONS` → the bit recorded before, the bit now), and the rule atoms.
- */
-const MEMBER_CONDITIONAL = {
+interface MemberDelta {
+  /** Per subject, the type-level answers that move: action → [the bit recorded before, the bit now]. */
+  answers: Record<string, Partial<Record<Actions, [string, string]>>>
+  removedAtoms: string[]
+  addedAtoms: string[]
+}
+
+/** The member's cells that became conditional: the answers and rule atoms that moved. */
+const MEMBER_CONDITIONAL: MemberDelta = {
   answers: {
     Document: { update: ['0', '1'], delete: ['0', '1'] },
     File: { delete: ['0', '1'] },
-  } as Record<string, Partial<Record<Actions, [string, string]>>>,
+  },
   removedAtoms: ['manage AgentRun'],
   addedAtoms: [
     'create AgentRun',
@@ -163,24 +170,40 @@ const MEMBER_CONDITIONAL = {
   ],
 }
 
+/**
+ * The matrix made truthful: the member's `read ApiKey` and `read ActivityEvent` cells, which no
+ * service ever honoured (keys need `manage ApiKey`; the feed and the audit refused a member by
+ * role), are gone. Pinned by `tests/api/__pins__/role-rules-reads.json` too: nothing else moved.
+ */
+const MEMBER_TRUTHFUL: MemberDelta = {
+  answers: { ApiKey: { read: ['1', '0'] }, ActivityEvent: { read: ['1', '0'] } },
+  removedAtoms: ['read ApiKey', 'read ActivityEvent'],
+  addedAtoms: [],
+}
+
+/** Every deliberate change to a plain member's answers since the fixture was recorded, in order. */
+const MEMBER_DELTAS = [MEMBER_CONDITIONAL, MEMBER_TRUTHFUL]
+
 /** Whether a scenario is a member's without the platform flag: the delta applies to it alone. */
 const isPlainMember = (name: string) =>
   name.split('|')[name.startsWith('build|') ? 2 : 1] === 'member'
 
-/** The answer string recorded before, moved by the member delta (and the old bit asserted). */
+/** The answer string recorded before, moved by the member deltas (and each old bit asserted). */
 function moveAnswers(name: string, before: string): string {
   return before
     .split(' ')
     .map(entry => {
       const at = entry.lastIndexOf(':')
       const subject = entry.slice(0, at)
-      const delta = MEMBER_CONDITIONAL.answers[subject]
-      if (!delta) return entry
       const bits = entry.slice(at + 1).split('')
-      for (const [action, [was, now]] of Object.entries(delta) as [Actions, [string, string]][]) {
-        const i = ACTIONS.indexOf(action)
-        expect(bits[i], `${name}: ${action} ${subject} was recorded as ${was}`).toBe(was)
-        bits[i] = now
+      for (const delta of MEMBER_DELTAS) {
+        const moves = delta.answers[subject]
+        if (!moves) continue
+        for (const [action, [was, now]] of Object.entries(moves) as [Actions, [string, string]][]) {
+          const i = ACTIONS.indexOf(action)
+          expect(bits[i], `${name}: ${action} ${subject} was recorded as ${was}`).toBe(was)
+          bits[i] = now
+        }
       }
       return `${subject}:${bits.join('')}`
     })
@@ -192,12 +215,12 @@ function expectedNow(name: string, before: unknown): unknown {
   if (!isPlainMember(name)) return before
   if (typeof before === 'string') return moveAnswers(name, before)
   const v = before as { answers: string; rules?: string[] }
-  const rules = v.rules
-    ? subsume([
-        ...v.rules.filter(a => !MEMBER_CONDITIONAL.removedAtoms.includes(a)),
-        ...MEMBER_CONDITIONAL.addedAtoms,
-      ])
-    : undefined
+  let rules = v.rules
+  for (const delta of MEMBER_DELTAS) {
+    if (!rules) break
+    const removed = delta.removedAtoms
+    rules = subsume([...rules.filter(a => !removed.includes(a)), ...delta.addedAtoms])
+  }
   return {
     ...v,
     answers: moveAnswers(name, v.answers),

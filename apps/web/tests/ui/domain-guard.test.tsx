@@ -18,7 +18,7 @@ import {
 const GUARDS: Record<string, NavGuard> = {
   hr: { domain: 'example-hr' },
   sales: { domain: 'example-sales' },
-  hrAndRead: [{ domain: 'example-hr' }, { action: 'read', subject: 'ApiKey' }],
+  hrAndRead: [{ domain: 'example-hr' }, { action: 'read', subject: 'Invitation' }],
 }
 
 function Probe() {

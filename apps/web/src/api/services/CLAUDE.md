@@ -67,14 +67,15 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   (each listed in its directory's CLAUDE.md). A tenant flag the mount gates on is checked again
   BEFORE the action (`knowledge-facts`, `mcp`: 404 `feature_disabled`, as the mount answers)
 - The inbox (`notifications.ts` `listMyNotifications` / `countMyUnread` /
-  `markMyNotificationsRead`) and the feed (`activity.ts` `listActivity`, `isAdminLevel` on the
-  tenant role) follow the same shape
+  `markMyNotificationsRead`) and the feed (`activity.ts` `listActivity`, `read ActivityEvent`
+  held by the tenant role in the core matrix, `holdsIn`) follow the same shape
 - `members.ts` asserts in place (`listMembers({ db, tenantId, auth }, query)`, `changeMemberRole`
   / `removeMember` from `input.actor.ability`; `targetUserId` is the RAW path id). The invitation
   and tenant entry points live beside their plain helpers (`invitation-admin.ts` over
   `invitations.ts`, `tenant-admin.ts` over `tenants.ts`), which other callers (seeds, the session
-  answer, the accept flow) use unchecked. Owner-only is `isOwnerLevel`, admin-level `isAdminLevel`
-  with no unit — never a CASL action
+  answer, the accept flow) use unchecked. Owner-only is `isOwnerLevel` — never a CASL action;
+  any other role rule is the matrix's (`holdsIn`, `seesAllRows`, `rolesThatCan`), never a role name
+  (`tests/kit-only/role-name-comparisons.test.ts`)
 - What is about the whole account (`createTenantAs`, `listMyPendingInvitations`, `requestAccessAs`)
   asserts `assertAccountSession` (`auth/api-key-session.ts`, 403 `insufficient_scope` for an API
   key) itself, as well as the route's `withAccountAuth`
@@ -111,7 +112,7 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
 ## Visibility (`access.ts`)
 
 - `accessScopeOf(auth)` → `{ tenantId, userId, groupIds, bypass, domains }` (`bypass` =
-  `isAdminLevel`; `domains` = `auth.domains`, the units whose knowledge collections it reads —
+  `seesAllRows`, the role property; `domains` = `auth.domains`, the units whose knowledge collections it reads —
   applied to admins too; absent reads `core` only unless `bypass`, which is maintenance).
   A prompt's read rule is `prompt-visibility.ts` (`canSeePrompt`), not a predicate: the registry is code.
   A resource's predicate is **ANDed with the tenant predicate and never replaces it**; a hidden row

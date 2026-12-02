@@ -34,24 +34,32 @@ import {
   type RoleMatrix,
   RoleMatrixInvariantError,
   RoleMatrixMissingError,
+  roleHolds,
   roleMatrixOf,
+  roleProperties,
+  rolesThatCan,
+  rolesWith,
   UnknownRoleError,
   unitGrantScope,
   withCells,
+  withProperties,
 } from '@/permissions'
 import { createTestEnv } from '../mocks/bindings'
 
 type Matrix = RoleMatrix<string>
 const ROLES = ['owner', 'admin', 'member', 'support'] as const
+/** The properties of a role with none on, for a role a fixture adds. */
+const NONE = { seesAllRows: false, platform: false, countsAsMember: false }
 
 /** A writable deep copy of a matrix, to break on purpose. */
 const copy = (
   m: RoleMatrix<string>
-): { roles: Record<string, { cells: Record<string, string[]> }> } => JSON.parse(JSON.stringify(m))
+): { roles: Record<string, { cells: Record<string, string[]>; [property: string]: unknown }> } =>
+  JSON.parse(JSON.stringify(m))
 
 const refused = (m: unknown): string[] => {
   try {
-    checkMatrix(m as Matrix)
+    checkMatrix(m as unknown as Matrix)
   } catch (err) {
     if (err instanceof RoleMatrixInvariantError) return [...err.violations]
     throw err
@@ -95,13 +103,71 @@ describe('checkMatrix', () => {
   it('refuses a missing built-in role, an added role, and a global-admin entry', () => {
     const m = copy(kitRoles)
     delete m.roles.admin
-    m.roles.guest = { cells: { Tenant: ['read'] } }
-    m.roles.globalAdmin = { cells: { all: ['manage'] } }
+    m.roles.guest = { ...NONE, cells: { Tenant: ['read'] } }
+    m.roles.globalAdmin = { ...NONE, cells: { all: ['manage'] } }
     expect(refused(m)).toEqual([
       'built-in role "admin" is missing',
       'role "guest" is not a built-in role (adding roles is not supported yet)',
       '"globalAdmin" is the platform flag, never a role of the matrix',
     ])
+  })
+
+  it('gives the kit roles the properties that reproduce the old role-name checks', () => {
+    const props = Object.fromEntries(ROLES.map(r => [r, roleProperties(kitRoles, r)]))
+    expect(props).toEqual({
+      owner: { seesAllRows: true, platform: false, countsAsMember: true },
+      admin: { seesAllRows: true, platform: false, countsAsMember: true },
+      member: { seesAllRows: false, platform: false, countsAsMember: true },
+      support: { seesAllRows: true, platform: true, countsAsMember: false },
+    })
+    expect(roleProperties(kitRoles, 'nobody')).toEqual(NONE)
+    expect(roleProperties(kitRoles, null)).toEqual(NONE)
+  })
+
+  it('refuses a property that is not true or false', () => {
+    const m = copy(kitRoles)
+    delete m.roles.member.seesAllRows
+    m.roles.admin.platform = 'no'
+    expect(refused(m)).toEqual([
+      'admin: "platform" is true or false',
+      'member: "seesAllRows" is true or false',
+    ])
+  })
+
+  it("refuses a change to a built-in role's platform or countsAsMember", () => {
+    const m = copy(kitRoles)
+    m.roles.admin.platform = true
+    m.roles.support.platform = false
+    m.roles.support.countsAsMember = true
+    m.roles.member.countsAsMember = false
+    expect(refused(m)).toEqual([
+      'admin: "platform" is fixed for a built-in role (the kit\'s is false)',
+      'support: "platform" is fixed for a built-in role (the kit\'s is true)',
+      'support: "countsAsMember" is fixed for a built-in role (the kit\'s is false)',
+      'member: "countsAsMember" is fixed for a built-in role (the kit\'s is true)',
+    ])
+  })
+
+  it('lets support be narrowed (seesAllRows off) and admin administer without reading', () => {
+    expect(refused(withProperties(kitRoles, 'support', { seesAllRows: false }))).toEqual([])
+    expect(refused(withProperties(kitRoles, 'admin', { seesAllRows: false }))).toEqual([])
+    expect(refused(withProperties(kitRoles, 'member', { seesAllRows: true }))).toEqual([])
+  })
+
+  it("derives the SQL role lists from the matrix, and moves with the app's", () => {
+    expect(rolesThatCan(kitRoles, 'update', 'AgentRun')).toEqual(['owner', 'admin'])
+    expect(rolesThatCan(kitRoles, 'update', 'AgentRun', { platform: true })).toEqual([
+      'owner',
+      'admin',
+      'support',
+    ])
+    expect(rolesThatCan(kitRoles, 'manage', 'TenantMember')).toEqual(['owner', 'admin'])
+    // A conditional cell (member's own runs) is not "every run".
+    expect(roleHolds(kitRoles, 'member', 'update', 'AgentRun')).toBe(false)
+    const app = withCells(kitRoles, 'admin', { AgentRun: ['read'] })
+    expect(rolesThatCan(app, 'update', 'AgentRun')).toEqual(['owner'])
+    expect(rolesWith(kitRoles, 'seesAllRows')).toEqual(['owner', 'admin', 'support'])
+    expect(rolesWith(kitRoles, 'countsAsMember')).toEqual(['owner', 'admin', 'member'])
   })
 
   it('refuses a tenant role on a platform subject', () => {
@@ -143,7 +209,7 @@ describe('checkMatrix', () => {
     const m = copy(kitRoles)
     m.roles.owner.cells.Tenant = []
     m.roles.member.cells.User = ['read']
-    expect(() => checkMatrix(m as Matrix)).toThrow(
+    expect(() => checkMatrix(m as unknown as Matrix)).toThrow(
       /member may not hold User[\s\S]*owner must manage Tenant/
     )
   })
@@ -151,7 +217,7 @@ describe('checkMatrix', () => {
   it('refuses a bad matrix when the composition builds kit-core’s unit, before any request', () => {
     const m = copy(kitRoles)
     delete m.roles.owner.cells.TenantMember
-    expect(() => createKitCoreUnit(m as Matrix)).toThrow(RoleMatrixInvariantError)
+    expect(() => createKitCoreUnit(m as unknown as Matrix)).toThrow(RoleMatrixInvariantError)
   })
 
   it('keeps the default immutable, so no app can change it in place', () => {
@@ -253,12 +319,12 @@ describe('where the matrix lives', () => {
 })
 
 describe('an app that narrows one cell (no kit file changed)', () => {
-  const narrowed = withCells(kitRoles, 'member', { ApiKey: [] })
+  const narrowed = withCells(kitRoles, 'member', { Invitation: [] })
   const app = appWith(narrowed)
   const env = createTestEnv()
   const cfg = loadConfig(env)
 
-  it('changes exactly that cell: member loses `read ApiKey`, and nothing else moves', () => {
+  it('changes exactly that cell: member loses `read Invitation`, and nothing else moves', () => {
     for (const role of [...ROLES, null]) {
       for (const isGlobalAdmin of [false, true]) {
         for (const domainRoles of [{}, { 'example-hr': 'admin' }] as DomainRoles[]) {
@@ -269,7 +335,7 @@ describe('an app that narrows one cell (no kit file changed)', () => {
           const added = appRules.filter(r => !kitRules.includes(r))
           const changed = role === 'member' && !isGlobalAdmin
           expect({ removed, added }, `${role} ${isGlobalAdmin}`).toEqual({
-            removed: changed ? ['read ApiKey'] : [],
+            removed: changed ? ['read Invitation'] : [],
             added: [],
           })
         }
@@ -291,9 +357,9 @@ describe('an app that narrows one cell (no kit file changed)', () => {
       sessionId: 'key:x',
       isGlobalAdmin: false,
     })
-    expect(auth.ability.can('read', 'ApiKey')).toBe(false)
-    expect(auth.ability.can('read', 'Invitation')).toBe(true)
-    expect(abilityFromPackedRules(packRules(auth.ability)).can('read', 'ApiKey')).toBe(false)
+    expect(auth.ability.can('read', 'Invitation')).toBe(false)
+    expect(auth.ability.can('read', 'TenantMember')).toBe(true)
+    expect(abilityFromPackedRules(packRules(auth.ability)).can('read', 'Invitation')).toBe(false)
     expect(authRequester(auth, app).role).toBe('member')
     for (const subject of CORE_SUBJECTS) {
       for (const action of ACTIONS) {
@@ -301,7 +367,7 @@ describe('an app that narrows one cell (no kit file changed)', () => {
           { role: 'member', isGlobalAdmin: false, features: [] },
           kit.units
         ).can(action, subject)
-        const expected = subject === 'ApiKey' && action === 'read' ? false : kitAnswer
+        const expected = subject === 'Invitation' && action === 'read' ? false : kitAnswer
         expect(auth.ability.can(action, subject), `${action} ${subject}`).toBe(expected)
       }
     }

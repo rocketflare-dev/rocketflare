@@ -21,6 +21,7 @@ import type { RunSubject } from '@rocketflare/shared/kit/agents'
 import { and, eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../../db/client'
 import { domainGrants, groupMembers, tenantUsers } from '../../../db/schema/pkg/core'
+import { kitRoles, type RoleMatrix } from '../../../permissions/roles'
 import { nudgeAudience, type Realtime, realtimeEvent } from '../realtime'
 import { runAdmins } from './hitl'
 
@@ -54,8 +55,12 @@ export interface AudienceRun {
  * for a `groups` run, while one of their groups holds a grant in the run's unit. The same people
  * `canSeeRun` admits, read from the database because no session is at hand.
  */
-export async function runAudience(db: KitDatabase, run: AudienceRun): Promise<string[]> {
-  const admins = await runAdmins(db, run)
+export async function runAudience(
+  db: KitDatabase,
+  run: AudienceRun,
+  matrix: RoleMatrix<string>
+): Promise<string[]> {
+  const admins = await runAdmins(db, run, matrix)
   const requester = run.requestedByUserId
   if (!requester || admins.includes(requester)) return admins
   const [member] = await db
@@ -101,7 +106,9 @@ export function nudgeSubject(
   if (!subject) return
   nudgeAudience(
     realtime,
-    () => runAudience(db, run),
+    // The kit's matrix, not the app's: no caller of a nudge holds the unit list yet (a known gap;
+    // under the kit's own matrix the audience is exactly `canSeeRun`'s).
+    () => runAudience(db, run, kitRoles),
     realtimeEvent('entity.changed', run.tenantId, { entity: subject.type, id: subject.id })
   )
 }

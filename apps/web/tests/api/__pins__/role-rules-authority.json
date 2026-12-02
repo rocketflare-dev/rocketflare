@@ -1,0 +1,599 @@
+{
+  "admin accepts member": {
+    "outcome": 200,
+    "role": "admin"
+  },
+  "admin invites admin": 201,
+  "admin invites member": 201,
+  "admin invites owner": [403, "forbidden"],
+  "admin issued admin, issuer now member": {
+    "outcome": [410, "invitation_revoked"],
+    "role": "gone",
+    "told": []
+  },
+  "admin issued admin, issuer now unchanged": {
+    "outcome": 200,
+    "role": "admin",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "admin issued member, issuer now member": {
+    "outcome": [410, "invitation_revoked"],
+    "role": "gone",
+    "told": []
+  },
+  "admin issued member, issuer now owner": {
+    "outcome": 200,
+    "role": "member",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "admin issued member, issuer now unchanged": {
+    "outcome": 200,
+    "role": "member",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "admin issued owner, issuer now unchanged": {
+    "outcome": [410, "invitation_revoked"],
+    "role": "gone",
+    "told": []
+  },
+  "admin remove admin": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "admin remove coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin remove member": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "admin remove self": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "admin remove soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin remove support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "admin → member": {
+    "outcome": 200,
+    "pending": []
+  },
+  "admin → owner": {
+    "outcome": 200,
+    "pending": ["admin", "member", "owner"]
+  },
+  "admin →admin admin": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "admin →admin coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin →admin member": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "admin →admin self": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "admin →admin soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin →admin support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "admin →member admin": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "admin →member coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin →member member": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "admin →member self": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "admin →member soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin →member support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "admin →owner admin": {
+    "outcome": [403, "forbidden"],
+    "after": "admin"
+  },
+  "admin →owner coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin →owner member": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "admin →owner self": {
+    "outcome": [403, "forbidden"],
+    "after": "admin"
+  },
+  "admin →owner soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "admin →owner support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "gaMember invites admin": 201,
+  "gaMember invites member": 201,
+  "gaMember invites owner": 201,
+  "gaMember issued owner, issuer now unchanged": {
+    "outcome": 200,
+    "role": "owner",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "gaMember remove admin": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "gaMember remove coOwner": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "gaMember remove member": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "gaMember remove self": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "gaMember remove soleOwner": {
+    "outcome": [409, "last_owner"],
+    "after": "owner"
+  },
+  "gaMember remove support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "gaMember →admin admin": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "gaMember →admin coOwner": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "gaMember →admin member": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "gaMember →admin self": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "gaMember →admin soleOwner": {
+    "outcome": [409, "last_owner"],
+    "after": "owner"
+  },
+  "gaMember →admin support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "gaMember →member admin": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "gaMember →member coOwner": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "gaMember →member member": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "gaMember →member self": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "gaMember →member soleOwner": {
+    "outcome": [409, "last_owner"],
+    "after": "owner"
+  },
+  "gaMember →member support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "gaMember →owner admin": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "gaMember →owner coOwner": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "gaMember →owner member": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "gaMember →owner self": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "gaMember →owner soleOwner": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "gaMember →owner support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "member accepts admin": {
+    "outcome": 200,
+    "role": "admin"
+  },
+  "member accepts owner": {
+    "outcome": 200,
+    "role": "owner"
+  },
+  "member invites admin": [403, "forbidden"],
+  "member invites member": [403, "forbidden"],
+  "member invites owner": [403, "forbidden"],
+  "member issued member, issuer now unchanged": {
+    "outcome": [410, "invitation_revoked"],
+    "role": "gone",
+    "told": []
+  },
+  "member remove admin": {
+    "outcome": [403, "forbidden"],
+    "after": "admin"
+  },
+  "member remove coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member remove member": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member remove self": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member remove soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member remove support": {
+    "outcome": [403, "forbidden"],
+    "after": "support"
+  },
+  "member → admin": {
+    "outcome": 200,
+    "pending": ["admin", "member"]
+  },
+  "member →admin admin": {
+    "outcome": [403, "forbidden"],
+    "after": "admin"
+  },
+  "member →admin coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member →admin member": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member →admin self": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member →admin soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member →admin support": {
+    "outcome": [403, "forbidden"],
+    "after": "support"
+  },
+  "member →member admin": {
+    "outcome": [403, "forbidden"],
+    "after": "admin"
+  },
+  "member →member coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member →member member": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member →member self": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member →member soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member →member support": {
+    "outcome": [403, "forbidden"],
+    "after": "support"
+  },
+  "member →owner admin": {
+    "outcome": [403, "forbidden"],
+    "after": "admin"
+  },
+  "member →owner coOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member →owner member": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member →owner self": {
+    "outcome": [403, "forbidden"],
+    "after": "member"
+  },
+  "member →owner soleOwner": {
+    "outcome": [403, "forbidden"],
+    "after": "owner"
+  },
+  "member →owner support": {
+    "outcome": [403, "forbidden"],
+    "after": "support"
+  },
+  "owner accepts admin": {
+    "outcome": 200,
+    "role": "owner"
+  },
+  "owner invites admin": 201,
+  "owner invites member": 201,
+  "owner invites owner": 201,
+  "owner issued admin, issuer now member": {
+    "outcome": [410, "invitation_revoked"],
+    "role": "gone",
+    "told": []
+  },
+  "owner issued member, issuer now admin": {
+    "outcome": 200,
+    "role": "member",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "owner issued owner, issuer now admin": {
+    "outcome": [410, "invitation_revoked"],
+    "role": "gone",
+    "told": []
+  },
+  "owner issued owner, issuer now unchanged": {
+    "outcome": 200,
+    "role": "owner",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "owner remove admin": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "owner remove coOwner": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "owner remove member": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "owner remove self": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "owner remove soleOwner": "n/a: the acting owner is an owner too",
+  "owner remove support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "owner → admin": {
+    "outcome": 200,
+    "pending": ["admin", "member"]
+  },
+  "owner → member": {
+    "outcome": 200,
+    "pending": []
+  },
+  "owner →admin admin": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "owner →admin coOwner": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "owner →admin member": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "owner →admin self": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "owner →admin soleOwner": "n/a: the acting owner is an owner too",
+  "owner →admin support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "owner →member admin": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "owner →member coOwner": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "owner →member member": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "owner →member self": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "owner →member soleOwner": "n/a: the acting owner is an owner too",
+  "owner →member support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "owner →owner admin": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "owner →owner coOwner": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "owner →owner member": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "owner →owner self": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "owner →owner soleOwner": "n/a: the acting owner is an owner too",
+  "owner →owner support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support accepts admin": {
+    "outcome": 200,
+    "role": "support"
+  },
+  "support accepts member": {
+    "outcome": 200,
+    "role": "support"
+  },
+  "support invites admin": 201,
+  "support invites member": 201,
+  "support invites owner": 201,
+  "support issued admin, issuer now unchanged": {
+    "outcome": 200,
+    "role": "admin",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "support issued owner, issuer now unchanged": {
+    "outcome": 200,
+    "role": "owner",
+    "told": ["invitation_accepted issuer", "member_joined admin", "member_joined owner"]
+  },
+  "support remove admin": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "support remove coOwner": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "support remove member": {
+    "outcome": 204,
+    "after": "gone"
+  },
+  "support remove self": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support remove soleOwner": {
+    "outcome": [409, "last_owner"],
+    "after": "owner"
+  },
+  "support remove support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support →admin admin": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "support →admin coOwner": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "support →admin member": {
+    "outcome": 200,
+    "after": "admin"
+  },
+  "support →admin self": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support →admin soleOwner": {
+    "outcome": [409, "last_owner"],
+    "after": "owner"
+  },
+  "support →admin support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support →member admin": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "support →member coOwner": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "support →member member": {
+    "outcome": 200,
+    "after": "member"
+  },
+  "support →member self": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support →member soleOwner": {
+    "outcome": [409, "last_owner"],
+    "after": "owner"
+  },
+  "support →member support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support →owner admin": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "support →owner coOwner": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "support →owner member": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "support →owner self": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  },
+  "support →owner soleOwner": {
+    "outcome": 200,
+    "after": "owner"
+  },
+  "support →owner support": {
+    "outcome": [403, "support_role_locked"],
+    "after": "support"
+  }
+}

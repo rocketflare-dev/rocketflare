@@ -37,7 +37,7 @@ import { isIdpManaged } from '../../kit-config/core'
 import type { Locks } from '../../platform/types'
 import { assertAccountSession, isApiKeySession } from '../auth/api-key-session'
 import { updateSelectedTenant } from '../auth/sessions'
-import { isAdminLevel, isOwnerLevel } from '../middleware/permissions'
+import { holdsIn, isOwnerLevel } from '../middleware/permissions'
 import { operationLock } from '../middleware/rate-limit'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
@@ -78,9 +78,13 @@ export interface TenantWriteDeps extends TenantAdminScope {
   defer: Defer
 }
 
-/** 403 for every role below admin, on the tenant role (a domain grant never raises it). */
+/**
+ * 403 unless the tenant role administers the organisation's people (`manage TenantMember` in the
+ * matrix: owner, admin and support in the kit's) or a global admin. On the tenant role: a domain
+ * grant never raises it, and a unit's grants are not read.
+ */
 function assertTenantAdmin(auth: TenantActor, message: string): void {
-  if (!isAdminLevel(auth)) throw new ForbiddenError(message)
+  if (!holdsIn(auth, undefined, 'manage', 'TenantMember')) throw new ForbiddenError(message)
 }
 
 /** 403 unless the explicit owner (or a global admin) — never `manage Tenant`. */

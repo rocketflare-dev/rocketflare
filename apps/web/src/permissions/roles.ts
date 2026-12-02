@@ -18,6 +18,12 @@
  * platform's visiting role, may lose cells but never change or gain one. The global admin is not a
  * role of the matrix: `buildAbility` grants it `manage all` in code, before and apart from it.
  *
+ * **A role also has properties** ({@link RoleProperties}): `seesAllRows`, `platform`,
+ * `countsAsMember`. They are what the kit's code reads where it once compared role names (the
+ * row-visibility bypass, the support row's locks, Home's counts), and SQL role lists come from the
+ * matrix too ({@link rolesThatCan}). The check refuses a change to a built-in role's `platform` or
+ * `countsAsMember`; `seesAllRows` is the app's (support's only turned off).
+ *
  * **A cell may carry conditions and field rules** (`./conditions.ts`): a member's `update`/`delete
  * Document` when they added it (`{ ownerUserId: actorRef('userId') }`), their `AgentRun`s, the roster
  * fields a role reads. A condition names only the fields its subject declares
@@ -87,7 +93,30 @@ export const CONDITIONAL_ACTIONS: { readonly [S in ShapedSubjectType]: readonly 
   File: ['update', 'delete'],
 }
 
-export interface RoleDefinition {
+/**
+ * Named facts about a role that are not CASL rules: SQL and lifecycle code read them where the
+ * kit once compared role names. The app may change `seesAllRows` (support's, on in the kit, only to off);
+ * `platform` and `countsAsMember` are fixed for the built-in roles.
+ */
+export interface RoleProperties {
+  /**
+   * Row visibility does not narrow this role: it reads every document and every restricted row of
+   * a unit (`accessScopeOf`'s bypass), opens every unit restricted to groups, and sees a unit's
+   * `groups`-stamped runs and prompts. With an unconditional `update AgentRun` it also administers
+   * every run of the units it holds (`isRunAdmin`). Off for admin is "administer without reading".
+   */
+  readonly seesAllRows: boolean
+  /**
+   * The platform's visiting role (`support`): minted only from the admin console, never assigned,
+   * edited or removed in the organisation, never an AI client, never counted among the
+   * organisation's admins told of an ask or a new member.
+   */
+  readonly platform: boolean
+  /** Counted among the organisation's people (Home's team card); a platform role is not. */
+  readonly countsAsMember: boolean
+}
+
+export interface RoleDefinition extends RoleProperties {
   readonly cells: RoleCells
 }
 
@@ -145,6 +174,13 @@ const adminCells: RoleCells = {
   KnowledgeFact: manage,
 }
 
+/** Owner and admin: see every row, and are the organisation's own people. */
+const ORGANISATION_ADMIN = {
+  seesAllRows: true,
+  platform: false,
+  countsAsMember: true,
+} as const satisfies RoleProperties
+
 function deepFreeze<T>(value: T): T {
   if (value && typeof value === 'object') {
     for (const inner of Object.values(value)) deepFreeze(inner)
@@ -163,9 +199,9 @@ function deepFreeze<T>(value: T): T {
  * | Tenant         | manage | read   | manage  | read   |
  * | TenantMember   | manage | manage | manage  | read   |
  * | Invitation     | manage | manage | manage  | read   |
- * | ApiKey         | manage | manage | manage  | read   |
+ * | ApiKey         | manage | manage | manage  | –      |
  * | Notification   | manage | manage | manage  | manage |
- * | ActivityEvent  | manage | manage | manage  | read   |
+ * | ActivityEvent  | manage | manage | manage  | –      |
  * | File           | manage | manage | manage  | create+read; delete when they uploaded it |
  * | AiConfig       | manage | manage | manage  | read   |
  * | Prompt         | manage | manage | manage  | read   |
@@ -180,20 +216,31 @@ function deepFreeze<T>(value: T): T {
  */
 export const kitRoles: RoleMatrix<MembershipRole> = deepFreeze({
   roles: {
-    owner: { cells: { Tenant: manage, ...adminCells, McpSettings: manage } },
+    owner: {
+      ...ORGANISATION_ADMIN,
+      cells: { Tenant: manage, ...adminCells, McpSettings: manage },
+    },
     // Who may connect an AI client, and what it may call, is the organisation's own decision —
     // a visiting support role neither makes nor sees it, so `McpSettings` is not in `adminCells`.
-    admin: { cells: { Tenant: read, ...adminCells, McpSettings: manage } },
+    admin: { ...ORGANISATION_ADMIN, cells: { Tenant: read, ...adminCells, McpSettings: manage } },
     // A global admin visiting from /admin: admin cells, the organisation, and every feature.
-    support: { cells: { all: ['access'], Tenant: manage, ...adminCells } },
+    support: {
+      seesAllRows: true,
+      platform: true,
+      countsAsMember: false,
+      cells: { all: ['access'], Tenant: manage, ...adminCells },
+    },
     member: {
+      seesAllRows: false,
+      platform: false,
+      countsAsMember: true,
       cells: {
         Tenant: read,
         TenantMember: read,
         Invitation: read,
-        ApiKey: read,
+        // No API keys and no activity feed: the services always refused both to a member, and
+        // the matrix says so (`manage ApiKey`; `read ActivityEvent`, held by the three above).
         Notification: manage,
-        ActivityEvent: read,
         // Anyone may upload, and delete what they uploaded; anyone else's needs `delete File`.
         File: [{ actions: ['create', 'read'] }, { actions: ['delete'], when: { ownerUserId: me } }],
         AiConfig: read,
@@ -237,8 +284,104 @@ export function withCells<R extends string>(
   const current = matrix.roles[role]
   if (!current) throw new RoleMatrixInvariantError([`role "${role}" is not in the matrix`])
   return deepFreeze({
-    roles: { ...matrix.roles, [role]: { cells: { ...current.cells, ...cells } } },
+    roles: { ...matrix.roles, [role]: { ...current, cells: { ...current.cells, ...cells } } },
   })
+}
+
+/**
+ * `matrix` with `role`'s properties changed and everything else as it was: how an app lets admins
+ * administer without reading every row,
+ *
+ *     roles: withProperties(kitRoles, 'admin', { seesAllRows: false })
+ *
+ * `checkMatrix` refuses a change to a built-in role's `platform` or `countsAsMember`.
+ */
+export function withProperties<R extends string>(
+  matrix: RoleMatrix<R>,
+  role: R,
+  properties: Partial<RoleProperties>
+): RoleMatrix<R> {
+  const current = matrix.roles[role]
+  if (!current) throw new RoleMatrixInvariantError([`role "${role}" is not in the matrix`])
+  return deepFreeze({ roles: { ...matrix.roles, [role]: { ...current, ...properties } } })
+}
+
+/** What an unknown role, or no role, has: no property at all (fails closed). */
+const NO_PROPERTIES: RoleProperties = Object.freeze({
+  seesAllRows: false,
+  platform: false,
+  countsAsMember: false,
+})
+
+const definitionOf = (matrix: RoleMatrix<string>, role: string | null | undefined) =>
+  role && Object.hasOwn(matrix.roles, role) ? matrix.roles[role] : undefined
+
+/** `role`'s properties in `matrix`; none for a role the matrix lacks, or for no role. */
+export function roleProperties(
+  matrix: RoleMatrix<string>,
+  role: string | null | undefined
+): RoleProperties {
+  const definition = definitionOf(matrix, role)
+  if (!definition) return NO_PROPERTIES
+  return {
+    seesAllRows: definition.seesAllRows === true,
+    platform: definition.platform === true,
+    countsAsMember: definition.countsAsMember === true,
+  }
+}
+
+/**
+ * Whether `role` holds `action` on EVERY record of the core `subject` in `matrix`: an
+ * unconditional, field-free rule naming the action (or `manage`) on the subject (or `all`). A
+ * conditional rule does not count — "may update the runs they requested" is not "may update any
+ * run". False for a role the matrix lacks. Unit grants are not read: this asks the core matrix.
+ */
+export function roleHolds(
+  matrix: RoleMatrix<string>,
+  role: string | null | undefined,
+  action: Actions,
+  subject: CoreSubject
+): boolean {
+  const definition = definitionOf(matrix, role)
+  if (!definition) return false
+  return ([subject, 'all'] as const).some(s =>
+    cellRules(definition.cells[s] as RoleCell | undefined).some(
+      r => !r.when && !r.fields && (r.actions.includes(action) || r.actions.includes('manage'))
+    )
+  )
+}
+
+/**
+ * The roles of `matrix` that hold `action` on every record of `subject` ({@link roleHolds}), in
+ * the matrix's order: what a SQL role list (`role IN (…)`) is derived from, so the app's matrix
+ * moves it. A platform role is left out unless `platform: true`: "the organisation's admins" never
+ * names the platform's visiting role.
+ */
+export function rolesThatCan(
+  matrix: RoleMatrix<string>,
+  action: Actions,
+  subject: CoreSubject,
+  options: { platform?: boolean } = {}
+): string[] {
+  return Object.keys(matrix.roles).filter(
+    role =>
+      roleHolds(matrix, role, action, subject) &&
+      (options.platform === true || !roleProperties(matrix, role).platform)
+  )
+}
+
+/**
+ * The organisation's own admins: the roles that administer its people (`manage TenantMember`),
+ * the platform's visiting role left out — owner and admin in the kit's matrix. Who is told a
+ * member joined, and who an ask falls back to.
+ */
+export function organisationAdmins(matrix: RoleMatrix<string>): string[] {
+  return rolesThatCan(matrix, 'manage', 'TenantMember')
+}
+
+/** The roles of `matrix` with property `name` on, in the matrix's order. */
+export function rolesWith(matrix: RoleMatrix<string>, name: keyof RoleProperties): string[] {
+  return Object.keys(matrix.roles).filter(role => roleProperties(matrix, role)[name])
 }
 
 /** `can` of a CASL `AbilityBuilder`, as far as the compile calls it. */
@@ -398,7 +541,7 @@ function translationProblems(role: string, subject: ShapedSubjectType, cell: Rol
   try {
     compileRole(
       can as unknown as Emit,
-      { roles: { [role]: { cells: { [subject]: cell } } } },
+      { roles: { [role]: { ...NO_PROPERTIES, cells: { [subject]: cell } } } },
       role,
       PROBE_ACTOR
     )
@@ -412,6 +555,36 @@ function translationProblems(role: string, subject: ShapedSubjectType, cell: Rol
       return [`${role} on ${subject}: ${err.message}`]
     return [`${role} on ${subject}: ${(err as Error).message}`]
   }
+}
+
+const PROPERTY_NAMES = ['seesAllRows', 'platform', 'countsAsMember'] as const
+
+/**
+ * Why `roles`' properties are refused: each is a boolean; a built-in role keeps the kit's
+ * `platform` and `countsAsMember` (support is the platform's and never counted; the other three
+ * are the organisation's own). `seesAllRows` is the app's for every role: support's is on in the
+ * kit, so the only change to it is off — the platform's visiting role narrowed, never widened.
+ */
+function propertyProblems(roles: Readonly<Record<string, RoleDefinition | undefined>>): string[] {
+  const v: string[] = []
+  for (const [role, definition] of Object.entries(roles)) {
+    if (!definition) continue
+    for (const name of PROPERTY_NAMES) {
+      if (typeof (definition as unknown as Record<string, unknown>)[name] !== 'boolean') {
+        v.push(`${role}: "${name}" is true or false`)
+      }
+    }
+    const kit = Object.hasOwn(kitRoles.roles, role)
+      ? kitRoles.roles[role as MembershipRole]
+      : undefined
+    if (!kit) continue
+    for (const name of ['platform', 'countsAsMember'] as const) {
+      if (typeof definition[name] === 'boolean' && definition[name] !== kit[name]) {
+        v.push(`${role}: "${name}" is fixed for a built-in role (the kit's is ${kit[name]})`)
+      }
+    }
+  }
+  return v
 }
 
 /**
@@ -468,6 +641,7 @@ export function checkMatrix<R extends string>(matrix: RoleMatrix<R>): RoleMatrix
       }
     }
   }
+  v.push(...propertyProblems(roles))
   const owner = roles.owner?.cells
   for (const subject of OWNER_GOVERNANCE) {
     const held = owner ? cellRules(owner[subject] as RoleCell | undefined) : []

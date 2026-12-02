@@ -27,9 +27,10 @@ import {
   personActor,
   resolveDomainRoles,
   resolveFeatures,
+  roleMatrixOf,
 } from '../../permissions'
 import type { HostSlice } from '../../platform/host'
-import { isAdminLevel } from '../middleware/permissions'
+import { seesAllRows } from '../middleware/permissions'
 import type { AuthContext } from '../types'
 import type { CoreUnit } from '../units'
 import type { AccessScope } from './access-sql'
@@ -120,7 +121,11 @@ async function memberGrant(
   const domainRoles = resolveDomainRoles(row.role, grants)
   const { domains } = openDomainsFor(units, {
     tenantRole: row.role,
-    bypass: isAdminLevel({ isGlobalAdmin: row.isGlobalAdmin, tenantUser: { role: row.role } }),
+    bypass: seesAllRows({
+      isGlobalAdmin: row.isGlobalAdmin,
+      tenantUser: { role: row.role },
+      roles: roleMatrixOf(units),
+    }),
     grants,
     settings,
   })
@@ -235,7 +240,11 @@ export async function runRequester(
     requester: {
       userId,
       role,
-      isAdmin: isAdminLevel({ isGlobalAdmin: grant.isGlobalAdmin, tenantUser: { role } }),
+      isAdmin: seesAllRows({
+        isGlobalAdmin: grant.isGlobalAdmin,
+        tenantUser: { role },
+        ability: grant.ability,
+      }),
       groups,
       ...withDomainRoles(grant.domainRoles),
       ...withDomains(host.units, grant.domains),
@@ -248,7 +257,7 @@ export function authRequester(auth: AuthContext, units: readonly CoreUnit[]): To
   return {
     userId: auth.user.id,
     role: auth.tenantUser?.role ?? null,
-    isAdmin: isAdminLevel(auth),
+    isAdmin: seesAllRows(auth),
     groups: auth.groups,
     ...withDomainRoles(auth.domainRoles),
     ...withDomains(units, auth.domains),

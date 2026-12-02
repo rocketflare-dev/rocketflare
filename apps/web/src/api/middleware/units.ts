@@ -8,6 +8,8 @@
  * time reads no unit list (`units/live-list.ts`).
  */
 import { createMiddleware } from 'hono/factory'
+import { roleMatrixOf } from '../../permissions/abilities'
+import type { RoleMatrix } from '../../permissions/roles'
 import type { AppContext, AppEnv } from '../types'
 import type { CoreUnit } from '../units'
 
@@ -37,4 +39,9 @@ export function unitsOf(c: AppContext): readonly CoreUnit[] {
   const units = c.get('units')
   if (!units) throw new UnitsNotMountedError()
   return units
+}
+
+/** The app's role matrix on this request: kit-core's unit's, read from the request's unit list. */
+export function requestRoles(c: AppContext): RoleMatrix<string> {
+  return roleMatrixOf(unitsOf(c))
 }

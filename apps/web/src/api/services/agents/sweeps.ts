@@ -12,6 +12,7 @@ import { agentRunTurns } from '../../../db/schema/agent-run-turns'
 import { agentRuns } from '../../../db/schema/agent-runs'
 import { auditEvents } from '../../../db/schema/audit-events'
 import type { AgentsDatabase } from '../../../db/schema/pkg/agents-database'
+import type { RoleMatrix } from '../../../permissions/roles'
 import type { Logger } from '../../utils/core/logger'
 import type { AgentDirectory } from './definition'
 import { claimReminder, notifyApprovers } from './hitl'
@@ -129,6 +130,7 @@ export const REMIND_BATCH = 100
 export async function runSendReminders(
   db: AgentsDatabase,
   agents: AgentDirectory,
+  matrix: RoleMatrix<string>,
   logger: Logger,
   now = new Date()
 ) {
@@ -157,6 +159,7 @@ export async function runSendReminders(
         meta?.approvers ?? 'requester',
         ask,
         undefined,
+        matrix,
         {
           reminder: true,
         }
