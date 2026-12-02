@@ -1456,7 +1456,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 12 slice 5: testkit actors, the roles conformance suite, shipped tests that survive a copy without the examples | `kit/s12-5-testkit` |
-| CI fix: the whole suite under neon ("Control plane request failed") | `kit/fix-neon-suite` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1718,6 +1717,13 @@ cell narrowed, and the kit's admin pages are not checked under it.
 for now: a slice that goes over raises it to the measured value and notes it; the ceiling is set
 again before 1.0. The role-change bug found by step 8 C3c (the UI parsed the answer as a whole
 member; probably on `main` too) is not patched on `main`; it ships fixed in 1.0.
+
+**To revisit later (the owner doubts their value):** the tests that run through the local Neon
+proxy. The whole suite under `neon` failed in CI because the proxy opens a TCP connection to
+Postgres per HTTP query and ran its container out of ports (fixed with `tcp_tw_reuse` on the
+proxy container; no product fault: the app's client held under 52 connections). The proxy is a
+stand-in with a mock control plane real Neon does not have, so what the whole-suite pass proves
+beyond the `driver` conformance suite is the question to settle.
 
 **Still open:** the form of the ten pending notes marked breaking with no `app_steps`
 (`kit:release 1.0.0` refuses until each names them).
