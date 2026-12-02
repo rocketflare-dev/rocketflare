@@ -3162,8 +3162,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   entries FAILS, except a published crossing recorded for that release (`PUBLISHED_PLUGIN_CROSSINGS`,
   each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
   manifest exported with `hashes` and warns for one without; one recorded and unused warns.
-  `pnpm plugin export` writes `hashes` beside `uses`: the row hash, at export, of every used
-  symbol and every type it reaches, from the kit's plugin ledger
+  `pnpm plugin export` writes `uses` to the release manifest AND to the anchor copy in the
+  exported tree (the two used to drift: the anchor kept the `uses` it was installed with). It
+  refreshes `hashes` beside `uses` only where the installed manifest already carries them, records
+  them on `--hashes` and drops them on `--no-hashes`: never added silently, because hashes are
+  taken from this kit's ledger and a release for a kit that publishes none (0.52 and before) must
+  not carry them. `hashes` are the row hash, at export, of every used symbol and every type it
+  reaches, from the kit's plugin ledger
   (`docs/ledger/plugin-entries.json`, generated in the kit repository: one row per export of every
   module a plugin may import, keyed `<entry>#<name>`; a re-export hashes as its package row, a
   declaration in a declared entry file — the barrel's wrappers — from its own signature, one in an
@@ -3233,14 +3238,21 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   assertion) or human** — a printed instruction is not a mechanism. The host generates the
   migration (`db:generate --name plugin-<id>-<version>`). `pnpm provision cloudflare <env>` writes
   a plugin's bindings (`kv|queue|r2|workflow|durable_object|images`), crons, prefixes and vars into BOTH
-  tomls. DO migration tags `plugin-<id>-vN` are append-only.
+  tomls. DO migration tags `plugin-<id>-vN` are append-only. A file the new release no longer
+  ships (deleted, or moved: a move is a delete and an add) is REMOVED by `upgrade --apply` when it
+  is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
+  and formatted), and the directories it leaves empty go with it; one the app changed is listed and
+  left in place, never deleted. The plan shows both lists (`--json`: `removed`,
+  `removedButEdited`).
 - **`plugin check` is an exhaustive oracle**: manifest fields, `minKit`, ledger diff, barrel lines,
   `*.rej`, migration tag, host dependencies (present, at a range inside the declared one —
   `add` writes the declared range, never pnpm's `^<resolved>`; `upgrade` installs what a release
   adds or re-ranges and removes what it drops only when a plugin brought it in — the surface's
   `addedDependencies` record, never range equality — no other plugin declares it and the host
   holds exactly the old range — a range a peer plugin cannot use is refused), worker exports, a tenant-isolation test for tenant
-  tables, `onTenantDeleted` for DOs, table collisions, declared skills, API prefixes missing from a
+  tables (a file under `tests/api/` that makes two organisations and names the second or the
+  property; one made through a helper counts, defined in the file or in a test-support file it
+  imports from the plugin's tests tree, up to two hops), `onTenantDeleted` for DOs, table collisions, declared skills, API prefixes missing from a
   `run_worker_first` a restore marked, and imports that resolve to nothing (an unresolved import
   types as `any`, so every type-level check over it would pass; it needs `pnpm install` first).
   Each finding names file, line and exact edit. Structural checks read comment-free code: worker
@@ -3254,12 +3266,25 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   packages with copied examples. The rules are:
   - `fat-route`: the thin-route rule of `.claude/rules/api.md` as code (`routeReasons` in
     `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
-    helpers, or runs long;
+    helpers, or runs long. A handler is found whatever its path is written as (a string, a
+    template literal, a constant, `on(method, path, …)`), and the warning counts the fat handlers
+    of all of them;
   - `fat-page`: the thin-pages rule (`pageReasons`, the same code the kit's own pages are held to);
   - `platform`: a KIT binding read off env, a `cloudflare:*` import, or the cache API;
-  - `role-name`;
+  - `role-name`: `owner` / `admin` / `member` / `support` where the code around them is about a
+    role — the other side of a comparison, another argument of the call, the receiver of
+    `.includes` or the name they are bound to mentions `role` (`m.role === 'admin'`,
+    `eq(t.role, 'owner')`, `roles: [...]`, an SQL template naming a role column). The same words as
+    the plugin's own values (an audience label, a stored measure name) are not counted. A use the
+    rule still misreads is declared once in the manifest, `"shapeExceptions": [{ "rule":
+    "role-name", "file": "<path>", "reason": "<one line>" }]`: `plugin check` then shows the reason
+    as a note, and warns on an entry that excuses nothing (`exception-unused`);
   - `actorless`: a call with an `…As` form, when no ledger reports it deprecated;
-  - `deprecated-member`: the toast options, `uploadPaths` / `uploadLimits`, `postForm`.
+  - `deprecated-member`: the toast options (`showSuccessToast` / `successMessage` only as options
+    of the kit's `api` client: the options argument of `api.get` / `post` / `put` / `patch` /
+    `delete` / `upload`, an object constant passed there, or an object typed
+    `ApiRequestOptions`; a field of the plugin's own with the same name is not counted),
+    `uploadPaths` / `uploadLimits`, `postForm`.
 
   Test files are never judged, and the exit code is unchanged. The `pnpm plugin check --json`
   warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
@@ -3269,13 +3294,20 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   mounts { server, ui }, hashes }` and `entries { server, ui, contracts, cli }`. Every file under
   `paths` is engine unless `scaffold.files` / `scaffold.tests` matches it; `mounts` are the only
   two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
-  `entries` are what the scaffold imports the engine through. `scaffold.hashes` (file → SHA-256)
+  `entries` are what the scaffold imports the engine through; each is one file or a list of
+  files, so a heavy engine half (a charting library with CSS and module-init) gets a door of its
+  own and a light page never loads it. `scaffold.hashes` (file → SHA-256)
   is derived by `plugin export` (and `--in-place`), like `uses`. A wrongly TYPED key fails like any
   field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
   neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,
   `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort` (a scaffold test imports a
-  scaffold file or names its own mount, `/api/<id>` or `/api/hooks/<id>`; an engine test does
-  neither) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
+  scaffold file or REQUESTS one of its scaffold routes — hands the path to a call that is not an
+  assertion, a test title or a string method, literally, through a constant, a template or
+  `new URL`; an engine test does neither; a UI test is sorted by what it imports alone, since its
+  network is a stub. A route is scaffold when the file its router is declared in is: read from the
+  `mounts` / `publicMounts` tuples, longest prefix first, so a query surface the engine's index
+  mounts itself under an `apiPrefixes` entry is an engine route; `/api/<id>`, `/api/hooks/<id>` and
+  any `apiPrefixes` entry no literal tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
   ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
   them). `example-feature` is the sorted reference: `api/**`, `ui/pages/**`, `ui/routes.ts`, its
   CLI tree and `tests/{api,ui}/routes/**` are scaffold; its routes are thin, each calling one

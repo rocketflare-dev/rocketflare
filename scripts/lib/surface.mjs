@@ -492,6 +492,15 @@ function parseModule(fileName, text) {
   throw new Error(`${fileName}: ${first.errors.map(e => e.message).join('; ')}`)
 }
 
+/**
+ * One source parsed to its ESTree program (`parseModule`'s retries and throw), for a caller that
+ * reads more of a file than its imports (`./plugin-sort.mjs`'s route requests). The parser loads on
+ * first use, as everywhere in this module.
+ */
+export function parseProgram(source, fileName = 'x.ts') {
+  return parseModule(fileName, String(source))
+}
+
 /** Static import/export specifiers of a TypeScript source, with whether the import is type-only. */
 export function staticImports(source) {
   return moduleImports(source).map(({ specifier, typeOnly, line }) => ({

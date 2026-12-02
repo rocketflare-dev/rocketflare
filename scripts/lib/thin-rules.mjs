@@ -479,7 +479,8 @@ const isRouterInit = node => {
  * - `logic`   its top-level functions that register no handler span 25 lines or more;
  * - `long`    one handler spans 40 lines or more.
  *
- * `handlers` lists each registration (`router.get('/x', …)`) with `fat`: a `query`, `guard` or
+ * `handlers` lists each registration (`router.get('/x', …)`, whatever the path is written as: a
+ * string, a template literal, a constant, `on(method, path, …)`) with `fat`: a `query`, `guard` or
  * `access` finding inside it, or its length. Thresholds are heuristics, stated so a verdict can be
  * argued with, as the page rule's are.
  */
@@ -503,21 +504,55 @@ export function routeReasons({ file, text, program }) {
     if (offset !== undefined) at.push(offset)
   }
 
+  // A handler is a registration whatever its path is written as: a string, a template literal
+  // (`${BASE}/notes`), a constant, or any other expression (named by its source text).
+  const constants = new Map()
+  visit(prog, node => {
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' && node.init) {
+      constants.set(node.id.name, node.init)
+    }
+  })
+  const routePath = (arg, seen = new Set()) => {
+    const n = unwrap(arg)
+    if (!n) return null
+    if (n.type === 'Literal') return typeof n.value === 'string' ? n.value : null
+    if (n.type === 'TemplateLiteral') {
+      return n.quasis
+        .map((q, i) => {
+          const e = n.expressions[i]
+          if (!e) return q.value.cooked ?? q.value.raw
+          const inner = routePath(e, seen)
+          return (q.value.cooked ?? q.value.raw) + (inner ?? `\${${text.slice(e.start, e.end)}}`)
+        })
+        .join('')
+    }
+    if (n.type === 'Identifier' && constants.has(n.name) && !seen.has(n.name)) {
+      seen.add(n.name)
+      return routePath(constants.get(n.name), seen) ?? n.name
+    }
+    if (n.type === 'ArrowFunctionExpression' || n.type === 'FunctionExpression') return null
+    return text.slice(n.start, n.end)
+  }
+
   const handlers = []
   visit(prog, node => {
     if (node.type !== 'CallExpression' || node.callee?.type !== 'MemberExpression') return
     const method = node.callee.property?.name
     if (!ROUTE_METHODS.has(method)) return
     const root = chainRoot(node.callee.object)
-    if (!(root?.type === 'Identifier' && routers.has(root.name))) return
-    const first = node.arguments[0]
-    if (!(first?.type === 'Literal' && typeof first.value === 'string')) return
+    const fromRouter =
+      (root?.type === 'Identifier' && routers.has(root.name)) ||
+      ((root?.type === 'CallExpression' || root?.type === 'NewExpression') && isRouterInit(root))
+    if (!fromRouter) return
+    // `on(method, path, …)`; every other method `(path, …)`.
+    const path = routePath(node.arguments[method === 'on' ? 1 : 0])
+    if (path === null) return
     const fn = [...node.arguments]
       .reverse()
       .find(a => a?.type === 'ArrowFunctionExpression' || a?.type === 'FunctionExpression')
     handlers.push({
       method,
-      path: first.value,
+      path,
       line: lineOf(node.start),
       lines: fn ? lineOf(fn.end) - lineOf(fn.start) + 1 : 0,
       start: fn?.start ?? node.start,

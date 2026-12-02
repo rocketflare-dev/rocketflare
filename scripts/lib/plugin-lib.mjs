@@ -18,6 +18,7 @@ import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { pluginDevProblems } from './plugin-dev.mjs'
+import { shapeExceptionProblems } from './plugin-shape.mjs'
 import { sortManifestProblems } from './plugin-sort.mjs'
 import { KIT } from './rename-lib.mjs'
 import { repoPathProblem } from './repo-paths.mjs'
@@ -2856,6 +2857,8 @@ export function pluginManifestProblems(manifest) {
   // The engine / scaffold sort: its TYPES fail like any field's; what it claims only warns
   // (`./plugin-sort.mjs`, `pnpm plugin check`), and a kit older than this one ignores both keys.
   for (const p of sortManifestProblems(m)) bad(p.field, p.problem, p.fix)
+  // A recorded exception to a shape rule: a file whose words are not what the rule takes them for.
+  for (const p of shapeExceptionProblems(m)) bad(p.field, p.problem, p.fix)
 
   for (const problem of appOwnedProblems(m)) {
     bad(
@@ -3133,13 +3136,26 @@ const SECOND_TENANT_RE = /\b(?:other|second|another|foreign)[A-Za-z]*[Tt]enant|\
  * than by shape), so the cheap wrong version — a stub answering `[]` to "tenant B sees no rows" —
  * is already hard to write. Two signals together, because either alone is noise: the file must
  * CREATE at least two organisations, and it must NAME the second one or the property.
+ *
+ * An organisation made through a helper counts as the helper makes it: a helper defined in the
+ * file (`tenantMakers`), or one `imported` from a test-support file (`isolationEvidenceFollowing`
+ * reads those) — each call counts its weight, and the creations inside a local helper's body count
+ * only through its calls, so one helper called once is one organisation.
  */
-export function isolationEvidence(source, fileName = 'isolation.test.ts') {
+export function isolationEvidence(
+  source,
+  fileName = 'isolation.test.ts',
+  { imported = new Map() } = {}
+) {
   const ts = typescript()
   const sf = ts.createSourceFile(fileName, String(source), ts.ScriptTarget.Latest, true)
   let named = false
   let secondTenant = false
   let tenantsCreated = 0
+  const bodies = localFunctionBodies(ts, sf)
+  const local = makerWeights(ts, bodies, imported)
+  const makerBodies = new Set([...local.keys()].map(name => bodies.get(name)))
+  const weightOf = name => local.get(name) ?? imported.get(name) ?? 0
 
   function isDescribe(expr) {
     if (ts.isIdentifier(expr)) return expr.text === 'describe'
@@ -3167,10 +3183,13 @@ export function isolationEvidence(source, fileName = 'isolation.test.ts') {
     return false
   }
 
-  function walk(node) {
+  function walk(node, inMaker = false) {
+    const inside = inMaker || makerBodies.has(node)
     if (ts.isCallExpression(node)) {
       if (isTenantCreation(node.expression)) {
-        tenantsCreated++
+        if (!inside) tenantsCreated++
+      } else if (ts.isIdentifier(node.expression) && weightOf(node.expression.text) > 0) {
+        if (!inside) tenantsCreated += weightOf(node.expression.text)
       } else if (isDescribe(node.expression) && node.arguments.length > 0) {
         if (checkStringForIsolation(node.arguments[0])) {
           named = true
@@ -3181,11 +3200,149 @@ export function isolationEvidence(source, fileName = 'isolation.test.ts') {
         secondTenant = true
       }
     }
-    ts.forEachChild(node, walk)
+    ts.forEachChild(node, child => walk(child, inside))
   }
 
   walk(sf)
   return { named, secondTenant, tenantsCreated, ok: tenantsCreated >= 2 && (named || secondTenant) }
+}
+
+/**
+ * The tenant-making helpers a test-support source defines: `Map<name, weight>`, where `weight` is
+ * how many organisations one call makes (`createTestTenant` / `createTestTenantWithUser` calls in
+ * its body, and the weights of the helpers it calls, local or `imported`). A top-level function
+ * declaration or a `const` bound to an arrow / function expression is a helper; one that makes
+ * no tenant is not listed. Pure; `isolationEvidence` counts a call to one as its weight.
+ */
+export function tenantMakers(source, fileName = 'fixtures.ts', imported = new Map()) {
+  const ts = typescript()
+  const sf = ts.createSourceFile(fileName, String(source), ts.ScriptTarget.Latest, true)
+  const bodies = localFunctionBodies(ts, sf)
+  return makerWeights(ts, bodies, imported)
+}
+
+/** Top-level helpers: name → body node. */
+function localFunctionBodies(ts, sf) {
+  const bodies = new Map()
+  for (const stmt of sf.statements) {
+    if (ts.isFunctionDeclaration(stmt) && stmt.name && stmt.body) {
+      bodies.set(stmt.name.text, stmt.body)
+    } else if (ts.isVariableStatement(stmt)) {
+      for (const d of stmt.declarationList.declarations) {
+        const init = d.initializer
+        if (
+          ts.isIdentifier(d.name) &&
+          init &&
+          (ts.isArrowFunction(init) || ts.isFunctionExpression(init))
+        ) {
+          bodies.set(d.name.text, init.body)
+        }
+      }
+    }
+  }
+  return bodies
+}
+
+const TENANT_CREATORS = new Set(['createTestTenant', 'createTestTenantWithUser'])
+
+function calleeName(ts, expr) {
+  if (ts.isIdentifier(expr)) return expr.text
+  if (ts.isPropertyAccessExpression(expr)) return expr.name.text
+  return null
+}
+
+/** Each local helper's weight, to a fixpoint (a helper calling a helper), helpers of weight 0 out. */
+function makerWeights(ts, bodies, imported) {
+  const weights = new Map()
+  const weightOf = name => (weights.has(name) ? weights.get(name) : (imported.get(name) ?? 0))
+  for (let round = 0; round < 4; round++) {
+    let changed = false
+    for (const [name, body] of bodies) {
+      let w = 0
+      const visit = node => {
+        if (ts.isCallExpression(node)) {
+          const callee = calleeName(ts, node.expression)
+          if (TENANT_CREATORS.has(callee)) w += 1
+          else if (callee && callee !== name && ts.isIdentifier(node.expression))
+            w += weightOf(callee)
+        }
+        ts.forEachChild(node, visit)
+      }
+      visit(body)
+      if ((weights.get(name) ?? 0) !== w) {
+        weights.set(name, w)
+        changed = true
+      }
+    }
+    if (!changed) break
+  }
+  for (const [name, w] of weights) if (w === 0) weights.delete(name)
+  return weights
+}
+
+/** The relative imports of a source: `{ specifier, names: [[imported, local]] }`. */
+export function relativeImports(source, fileName = 'x.ts') {
+  const ts = typescript()
+  const sf = ts.createSourceFile(fileName, String(source), ts.ScriptTarget.Latest, true)
+  const out = []
+  for (const stmt of sf.statements) {
+    if (!ts.isImportDeclaration(stmt) || !ts.isStringLiteral(stmt.moduleSpecifier)) continue
+    const specifier = stmt.moduleSpecifier.text
+    if (!specifier.startsWith('.')) continue
+    const names = []
+    const bindings = stmt.importClause?.namedBindings
+    if (bindings && ts.isNamedImports(bindings)) {
+      for (const el of bindings.elements) {
+        names.push([(el.propertyName ?? el.name).text, el.name.text])
+      }
+    }
+    out.push({ specifier, names })
+  }
+  return out
+}
+
+/**
+ * `isolationEvidence` for a test file whose tenant-making helpers may live in a test-support file
+ * it imports (`tenantWithOwner()` in `../fixtures.ts`): relative imports are followed up to `hops`
+ * deep, but only to files `within` accepts (the plugin's own tests tree), and each imported helper
+ * counts as the organisations it makes. `read(file)` returns a repo-relative file's text, or null.
+ */
+export function isolationEvidenceFollowing(file, read, { within = () => true, hops = 2 } = {}) {
+  const resolve = (from, specifier) => {
+    const base = path.posix.normalize(path.posix.join(path.posix.dirname(from), specifier))
+    for (const candidate of [
+      base,
+      `${base}.ts`,
+      `${base}.tsx`,
+      `${base}/index.ts`,
+      base.replace(/\.js$/, '.ts'),
+    ]) {
+      if (!within(candidate)) continue
+      const text = read(candidate)
+      if (text !== null && text !== undefined) return { file: candidate, text }
+    }
+    return null
+  }
+  const importedMakers = (from, text, depth) => {
+    const out = new Map()
+    if (depth <= 0) return out
+    for (const imp of relativeImports(text, from)) {
+      const target = resolve(from, imp.specifier)
+      if (!target) continue
+      const makers = tenantMakers(
+        target.text,
+        target.file,
+        importedMakers(target.file, target.text, depth - 1)
+      )
+      for (const [name, local] of imp.names) {
+        if (makers.has(name)) out.set(local, makers.get(name))
+      }
+    }
+    return out
+  }
+  const text = read(file)
+  if (text === null || text === undefined) return isolationEvidence('', file)
+  return isolationEvidence(text, file, { imported: importedMakers(file, text, hops) })
 }
 
 /**

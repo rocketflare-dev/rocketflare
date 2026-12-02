@@ -494,7 +494,27 @@ export interface IsolationEvidence {
   tenantsCreated: number
   ok: boolean
 }
-export function isolationEvidence(source: string, fileName?: string): IsolationEvidence
+export function isolationEvidence(
+  source: string,
+  fileName?: string,
+  options?: { imported?: Map<string, number> }
+): IsolationEvidence
+/** The tenant-making helpers a test-support source defines: name → organisations per call. */
+export function tenantMakers(
+  source: string,
+  fileName?: string,
+  imported?: Map<string, number>
+): Map<string, number>
+export function relativeImports(
+  source: string,
+  fileName?: string
+): { specifier: string; names: [string, string][] }[]
+/** `isolationEvidence`, following the test's relative imports to its helpers (`hops` deep). */
+export function isolationEvidenceFollowing(
+  file: string,
+  read: (file: string) => string | null,
+  options?: { within?: (file: string) => boolean; hops?: number }
+): IsolationEvidence
 
 /**
  * Where an install's `subdir` comes from, in precedence order.

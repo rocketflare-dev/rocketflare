@@ -734,6 +734,62 @@ example.com --force --skip-install`), installed, `plugin-api-doc.mjs` (up to dat
 green (web api 2225 tests, the rest 4333, driver 20, cli 282, evals 47; UI bundle discipline
 holds).
 
+### As built — kit fixes after P2
+
+Eleven findings from preparing the published plugins, each a commit with its fixture tests on
+`kit/s11-kit-fixes` (warnings only unless stated; exit codes unchanged).
+
+1. **`test-sort` reads what a test requests** (`requestedPaths`, `plugin-sort.mjs`). Before, any
+   quoted `/api/<id>` counted, so an engine test asserting `plugin.publicMounts[0][0]` was flagged
+   and `` `/api/<id>${path}` `` was missed. Now a path counts when handed to a call that is not an
+   assertion, a test title or a string or collection method: literal, constant, template (an
+   origin first is skipped), `+`, `for … of`, object constant, `new URL` / `new Request`. A UI test
+   is sorted by its imports alone (an engine component's test stubbing its hook's path is engine).
+   Mutation table: 10 route-driving styles caught, 7 data uses left alone; with the request read
+   removed, the 10 fail.
+2. **`plugin export`: no silent `hashes`, and the anchor copy agrees.** `hashes` are refreshed
+   only where the installed manifest has them; `--hashes` records, `--no-hashes` drops. The
+   anchor in the exported tree is written from the same manifest (Biome-formatted, as `add`
+   leaves it), so the repository's two copies no longer drift. `export example-feature
+   --in-place` leaves its manifest byte-identical.
+3. **`plugin upgrade` removes what a release no longer ships**: unchanged since install
+   (compared with the installed release's bytes as `add` wrote them) → removed with its emptied
+   directories; changed by the app → listed, left. Rehearsal: sso 0.11.0 → `prep/sso`: the plan
+   listed 17, `--apply` removed 17, the tree equals a fresh install (151 files, 0 differing, 0 empty
+   directories).
+4. **`config-type.test.ts`** pins `OIDC_ROLE_MAP` to `IdpAppRole` and the kit's default set
+   separately: with the two roles of ROLES.md §5 added, `pnpm typecheck` is clean (the old pin:
+   1 error); the map typed `string`, or a fifth built-in role, fails it.
+5. **Own routes by where the router lives** (`mountTable`): `mounts` / `publicMounts` literal
+   tuples, the router name followed to its file, longest prefix first; `/api/<id>`,
+   `/api/hooks/<id>` and unmounted `apiPrefixes` are scaffold by default.
+6. **`entries.*` may be a list of files**; rule 3 accepts any, rule 6 checks each; a string stays
+   valid. The checks never assume an entry's file name (`entry.ts` works as `public.ts` does).
+7. **`role-name` by context** (`roleUses`, `plugin-shape.mjs`): a word counts where the other side
+   of its comparison, another argument, the `.includes` receiver or its binding mentions `role`.
+   `shapeExceptions [{ rule, file, reason }]` records a misread use; `check` shows the reason as a
+   note and warns on an entry that excuses nothing. In the seven-plugin baseline only guide's two
+   (audience labels) went.
+8. **Isolation evidence follows helpers** (`isolationEvidenceFollowing`): a tenant-making helper
+   in the file or in a test-support file it imports (two hops, the plugin's tests tree) counts per
+   call.
+9. **Not built — a question** (open question 9 below): test-support files and the sort.
+10. **`deprecated-member` reads the kit client's options only** (`requestOptionKeys`):
+    `successMessage` / `showSuccessToast` count in the options argument of `api.<method>` (`api`
+    from the kit's UI entry, any local name), an object constant passed there, or an object typed
+    `ApiRequestOptions`; a plugin's own contract field of that name does not.
+11. **`fat-route` finds every handler** (`routeReasons`): a path written as a string, a template
+    literal, a constant or any expression; `on(method, path, …)`; a chain on `createRouter()`.
+    The kit's 46 route files: still the same 6 fat files and 4 fat handlers, 182 → 186 handlers
+    (`oauth.ts`'s `on([...], path, …)`). A plugin whose routes use template-literal paths went
+    from "0 of 0 handlers" on 7 files to 167 handlers read, 110 fat (was 90 read, 53 fat).
+
+**The seven, before → after** (scratch clones of `kit/1.0-phase-a` and of this branch, installed
+as `kit.yml` does from the local checkouts at their tags, `db:generate` after each): `plugin
+check` exit 0, `ok: true`, 0 failures on both. Warnings: analytics 8 → 8, web-knowledge 4 → 4,
+inbox 4 → 4, connectors 6 → 6, guide 10 → 8 (`shape:role-name` 2 → 0), sites 50 → 50, sso 11 → 11.
+No warning is new. The sort rules (1, 5, 6) do not run on these releases: none declares the sort.
+
 ### Recipe for P2–P12
 
 For each plugin, in its repository, on a branch from its latest tag:
@@ -759,15 +815,25 @@ For each plugin, in its repository, on a branch from its latest tag:
    Point `index.ts` / `ui/index.ts` at the mounts. A constant both halves need goes in
    `shared.ts`.
 6. **Sort the manifest** as `example-feature/plugin.json`; then `pnpm plugin export <id> <dir>`
-   (or `--in-place` when vendored).
-7. **Split the tests.** A test that names `/api/<id>` or `/api/hooks/<id>` or imports a scaffold
-   file goes under `tests/{api,ui}/routes/`; the rest stays engine and writes its rows straight
-   to the tables. Split by `describe`, never edit an assertion; keep the isolation case in the
-   routes half (that is the template the kit points to).
+   (or `--in-place` when vendored). The export writes the same manifest to
+   `rocketflare-plugin.json` and to the anchor `apps/web/src/plugins/<id>/plugin.json`; commit
+   both. A release for 0.52 carries NO top-level `hashes` (0.52 publishes no plugin ledger): the
+   export adds none to a manifest that has none, and `--no-hashes` drops ones an earlier export
+   wrote. It keeps `uses` and `scaffold.hashes` (the plugin's own files, not the kit's).
+7. **Split the tests.** An API test that REQUESTS one of the plugin's scaffold routes (hands the
+   path to `request`, `app.request`, `fetch`, a helper, `new URL` — a path in an assertion is data)
+   or imports a scaffold file goes under `tests/{api,ui}/routes/`; a UI test goes there when it
+   imports (renders) a scaffold file, whatever its fetch stub names. A route under one of
+   `apiPrefixes` whose router the engine's index mounts from an engine file is an engine route.
+   The rest stays engine and writes its rows straight to the tables. Split by `describe`, never
+   edit an assertion; keep the isolation case in the routes half (that is the template the kit
+   points to); a tenant-making helper may live in a shared fixtures file.
 8. **Check.** `plugin check` on both hosts: 0 `shape:` warnings but those whose fix names a
    1.0-only member (`platform`, a role-name fix needing `ctx.contracts`, `actorless`). Typecheck
    and the plugin's tests on both, counts ≥ the baseline, plus the characterisation file.
-9. **Release** a minor; the 0.52 host is the proof no backport is needed.
+9. **Release** a minor; the 0.52 host is the proof no backport is needed. An app upgrading to it
+   on this kit needs no manual `git rm`: `plugin upgrade` removes the files the release moved or
+   deleted when they are unchanged since install (on 0.52 they are still left in place).
 
 Traps seen in P1: an api file's `describe` that drives a route AND a hook must be split by `it`;
 the UI test of the nav guard is scaffold (it imports `ui/routes.ts`); a page loaded from
@@ -830,6 +896,27 @@ step 9's split of the skill text. That branch is merged, so a one-paragraph foll
 7. **A 0.53 shim (§2)?** **Recommend** no. Blocks nothing, since Group N needs none.
 8. **The plugin CI's second kit leg (§7)**: **recommend** yes, before P1. Blocks the proof of
    every slice being routine rather than manual.
+9. **Test-support files and the sort.** A test-to-test import is exempt from rules 3 and 4, so
+   a scaffold test can reach engine internals through a fixtures file with no warning. Two
+   options: (a) sort a support file by what imports it — imported by a scaffold test, it is
+   scaffold-side and held to the entries rule, and imported by both an engine and a scaffold test
+   it must import the engine only through the entries; (b) keep support files unsorted, but follow
+   a scaffold test's imports through them and count an engine file reached past the entries as
+   that test's `scaffold-imports-engine`. Which is right depends on where a support file goes in
+   Phase B (copied with the scaffold, or published by the engine package as test kit). Not built;
+   (b) is the smaller change if Phase B copies support files with the scaffold. Blocks nothing.
+10. **Which ledger a plugin's `hashes` were taken against.** Export no longer adds `hashes`
+    silently (§8, kit fixes 2), but a manifest that carries them still does not record the kit
+    ledger they came from, so a changed hash only warns. **Recommend** recording it when the
+    first kit that publishes a plugin ledger is released: a `hashesFrom` naming that release, and
+    `plugin check` reading L3's records between it and the installing kit. Until then a plugin
+    for 0.52 carries none. Blocks nothing.
+11. **`plugin export`'s formatting.** The release manifest is written as `JSON.stringify(…, 2)`,
+    as every earlier export wrote it, so it diffs only where the content moved against a manifest
+    an export wrote; a repository that Biome-formatted its manifest by hand sees its short arrays
+    expanded once (`prep/sso`: 25 lines, content equal). The anchor copy is Biome-formatted, as
+    `plugin add` leaves it. **Recommend** leaving it; a plugin repository that formats JSON should
+    exclude the manifest or format after export. Blocks nothing.
 
 ---
 

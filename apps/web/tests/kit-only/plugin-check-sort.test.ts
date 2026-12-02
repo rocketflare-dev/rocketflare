@@ -9,6 +9,7 @@ import { describe, expect, it } from 'vitest'
 import { pluginManifestProblems } from '../../../../scripts/lib/plugin-lib.mjs'
 import {
   classify,
+  requestedPaths,
   SORT_KINDS,
   scaffoldHashes,
   sortManifestProblems,
@@ -183,14 +184,15 @@ describe('plugin check — the engine / scaffold sort', () => {
     files[`${P}/tests/api/routes/notes.test.ts`] =
       `import { GAMMA } from '@rocketflare/shared/plugins/gamma/index'\nit('x', () => GAMMA)\n`
     // Engine tests that drive the plugin's own mount, or import the scaffold.
-    files[`${P}/tests/api/drives.test.ts`] = "const BASE = '/api/gamma'\nit('x', () => BASE)\n"
+    files[`${P}/tests/api/drives.test.ts`] =
+      "const BASE = '/api/gamma'\nit('x', () => request(BASE))\n"
     files[`${P}/tests/api/hooks.test.ts`] =
-      "const HOOKS = `/api/hooks/gamma/sso`\nit('x', () => HOOKS)\n"
+      "const HOOKS = `/api/hooks/gamma/sso`\nit('x', () => request(HOOKS))\n"
     files[`${P}/tests/api/imports.test.ts`] =
       "import { gammaRouter } from '../../api/routes'\nit('x', () => gammaRouter)\n"
     // A scaffold test reaching the engine past the entries.
     files[`${P}/tests/api/routes/deep.test.ts`] =
-      "import { listGammaNotesAs } from '../../../services/notes'\nit('x', async () => { listGammaNotesAs; '/api/gamma' })\n"
+      "import { listGammaNotesAs } from '../../../services/notes'\nit('x', async () => { listGammaNotesAs; await request('/api/gamma') })\n"
     expect(check(sorted(), files).map(p => [p.kind, p.file])).toEqual([
       ['test-sort', `${P}/tests/api/routes/notes.test.ts`],
       ['test-sort', `${P}/tests/api/drives.test.ts`],
@@ -241,5 +243,209 @@ describe('plugin check — the engine / scaffold sort', () => {
     expect(Object.keys(written)).toEqual(Object.keys(sorted()))
     expect(Object.keys(written.scaffold)).toEqual(['files', 'tests', 'mounts', 'hashes'])
     expect(sortManifestProblems(written)).toEqual([])
+  })
+})
+
+describe('plugin check — a test drives a route when it REQUESTS the path', () => {
+  const HEAD = "import { request } from '@testkit/integration'\n"
+  // Fixture source: `#{x}` stands for a template placeholder, swapped in by `src`.
+  const src = (text: string) => text.replaceAll('#{', '$' + '{')
+  // Each an engine test (under `tests/api/`, outside `scaffold.tests`) in one route-driving style
+  // the kit's and the published plugins' tests use: every one must still be caught.
+  const driving: Record<string, string> = {
+    literal: "it('x', async () => { await request('/api/gamma/notes') })\n",
+    'multi-line':
+      "it('x', async () => {\n  await request(\n    '/api/gamma/notes',\n    { method: 'POST' }\n  )\n})\n",
+    'BASE constant': "const BASE = '/api/gamma'\nit('x', () => request(`#{BASE}/notes`))\n",
+    'template after the id':
+      "const get = (path: string) => request(`/api/gamma#{path}`)\nit('x', () => get('/notes'))\n",
+    'new URL': "it('x', () => app.request(new URL('/api/hooks/gamma/cb', 'http://x')))\n",
+    'origin first': "it('x', () => fetch(`#{env.APP_URL}/api/hooks/gamma/cb?state=1`))\n",
+    concatenation:
+      "const call = (p: string) => request('/api/gamma' + p)\nit('x', () => call('/a'))\n",
+    'for … of':
+      "it('x', async () => {\n  for (const [m, p] of [['GET', '/api/gamma/a']]) await request(p, { method: m })\n})\n",
+    'object constant':
+      "const ROUTES = { list: '/api/gamma/notes' }\nit('x', () => request(ROUTES.list))\n",
+    'absolute URL': "it('x', () => SELF.fetch('https://example.test/api/gamma'))\n",
+  }
+  // The path as DATA: none of these requests a route.
+  const data: Record<string, string> = {
+    'an assertion about the declaration':
+      "import { gammaServer } from '../../index'\nit('x', () => expect(gammaServer.publicMounts[0][0]).toBe('/api/hooks/gamma/x'))\n",
+    'test titles': "describe('GET /api/gamma/notes', () => { it('/api/gamma', () => 1) })\n",
+    'a comment': "// drives `/api/gamma` elsewhere\nit('x', () => 1)\n",
+    'a redirect assertion': "it('x', () => expect(loc).toBe(`#{origin}/api/hooks/gamma/cb`))\n",
+    'a list assertion': "it('x', () => expect(paths).toEqual(['/api/gamma']))\n",
+    'a constant never requested':
+      "const BASE = '/api/gamma'\nit('x', () => expect(BASE).toMatch(/gamma/))\n",
+    'a string method': "it('x', () => '/api/gamma/x'.startsWith(prefix))\n",
+  }
+
+  const engineTest = (body: string) => {
+    const files = tree()
+    files[`${P}/tests/api/style.test.ts`] = src(HEAD + body)
+    return check(sorted(), files).filter(p => p.kind === 'test-sort')
+  }
+
+  it.each(Object.entries(driving))('catches an engine test that requests it: %s', (_, body) => {
+    expect(engineTest(body)).toEqual([
+      expect.objectContaining({ file: `${P}/tests/api/style.test.ts` }),
+    ])
+  })
+
+  it.each(Object.entries(data))('leaves alone the path as data: %s', (_, body) => {
+    expect(engineTest(body)).toEqual([])
+  })
+
+  it('names the requested path and its line', () => {
+    expect(
+      requestedPaths(
+        src(
+          "const BASE = '/api/gamma'\nit('x', async () => {\n  await request(`#{BASE}/notes?x=1`)\n})\n"
+        )
+      )
+    ).toEqual([{ path: '/api/gamma/notes?x=1', line: 3 }])
+    expect(requestedPaths('not ( valid')).toEqual([])
+  })
+
+  it('sorts a UI test by what it renders, never by the paths its fetch stub names', () => {
+    const files = tree()
+    // An engine component's test stubbing the route its engine hook calls: engine, no warning.
+    files[`${P}/tests/ui/palette.test.tsx`] =
+      "import { useGamma } from '../../ui/hooks/useGamma'\nit('x', () => { stubFetch({ '/api/gamma': [] }); mockFetch('/api/gamma/notes'); useGamma() })\n"
+    // A scaffold UI test that renders the page: scaffold, no warning.
+    files[`${P}/tests/ui/routes/page.test.tsx`] =
+      "import GammaPage from '../../../ui/pages/GammaPage'\nit('x', () => GammaPage)\n"
+    // A scaffold UI test that renders nothing of the scaffold, only stubs the route: warned.
+    files[`${P}/tests/ui/routes/stub.test.tsx`] = "it('x', () => mockFetch('/api/gamma/notes'))\n"
+    // An engine UI test that renders the page: warned.
+    files[`${P}/tests/ui/page.test.tsx`] =
+      "import GammaPage from '../../ui/pages/GammaPage'\nit('x', () => GammaPage)\n"
+    const m = sorted({
+      scaffold: {
+        ...sorted().scaffold,
+        tests: [...sorted().scaffold.tests, `${P}/tests/ui/routes/**`],
+      },
+    })
+    expect(
+      check(m, files)
+        .filter(p => p.kind === 'test-sort')
+        .map(p => p.file)
+    ).toEqual([`${P}/tests/ui/routes/stub.test.tsx`, `${P}/tests/ui/page.test.tsx`])
+  })
+})
+
+describe('plugin check — a route is scaffold when its ROUTER file is', () => {
+  const HEAD = "import { request } from '@testkit/integration'\n"
+  // An engine query surface the engine's index mounts itself (under an `apiPrefixes` entry and
+  // under the plugin's own prefix), beside the scaffold routes it mounts through `api/mount.ts`.
+  const withEngineRouters = () => {
+    const files = tree()
+    files[`${P}/index.ts`] = [
+      "import { gammaRouter } from './api/mount'",
+      "import { cubeRouter, queryRouter } from './query/router'",
+      'export const gammaServer = {',
+      '  mounts: [',
+      "    ['/api/gamma', gammaRouter],",
+      "    ['/api/gamma/query', queryRouter],",
+      "    ['/cube-api', cubeRouter],",
+      '  ],',
+      '}',
+      '',
+    ].join('\n')
+    files[`${P}/query/router.ts`] = 'export const cubeRouter = {}\nexport const queryRouter = {}\n'
+    return files
+  }
+  const m = () => sorted({ apiPrefixes: ['/cube-api', '/gamma-pages'] })
+  const engineTest = (files: Record<string, string>, body: string) => {
+    files[`${P}/tests/api/style.test.ts`] = HEAD + body
+    return check(m(), files)
+      .filter(p => p.kind === 'test-sort')
+      .map(p => p.problem)
+  }
+
+  it('leaves alone an engine test requesting an apiPrefixes route whose router is engine', () => {
+    expect(
+      engineTest(withEngineRouters(), "it('x', () => request('/cube-api/v1/load'))\n")
+    ).toEqual([])
+  })
+
+  it('takes the longest mount: an engine router under the plugin’s own prefix is engine', () => {
+    const files = withEngineRouters()
+    expect(engineTest(files, "it('x', () => request('/api/gamma/query/run'))\n")).toEqual([])
+    expect(engineTest(files, "it('x', () => request('/api/gamma/notes'))\n")).toEqual([
+      expect.stringContaining('requests one of the plugin’s scaffold routes (/api/gamma/notes)'),
+    ])
+  })
+
+  it('catches an engine test requesting an apiPrefixes route whose router is scaffold', () => {
+    const files = withEngineRouters()
+    files[`${P}/index.ts`] = files[`${P}/index.ts`]?.replace(
+      "import { cubeRouter, queryRouter } from './query/router'",
+      "import { gammaRouter as cubeRouter, gammaRouter as queryRouter } from './api/mount'"
+    ) as string
+    expect(engineTest(files, "it('x', () => request('/cube-api/v1/load'))\n")).toHaveLength(1)
+  })
+
+  it('takes an apiPrefixes entry no declaration mounts as scaffold, by default', () => {
+    expect(
+      engineTest(withEngineRouters(), "it('x', () => request('/gamma-pages/home'))\n")
+    ).toHaveLength(1)
+  })
+
+  it('warns on a scaffold test that only requests an engine route', () => {
+    const files = withEngineRouters()
+    files[`${P}/tests/api/routes/notes.test.ts`] =
+      `${HEAD}it('x', () => request('/cube-api/v1/load'))\n`
+    expect(
+      check(m(), files)
+        .filter(p => p.kind === 'test-sort')
+        .map(p => p.file)
+    ).toEqual([`${P}/tests/api/routes/notes.test.ts`])
+  })
+})
+
+describe('plugin check — an entry may be a list of files', () => {
+  // A heavy UI engine (a charting library with CSS and module-init) behind its own door, so the
+  // light page never loads it: two UI entries, each page importing through one.
+  const withTwoUiEntries = () => {
+    const files = tree()
+    files[`${P}/ui/charts/Chart.tsx`] =
+      "import 'chart-lib/styles.css'\nexport function Chart() { return null }\n"
+    files[`${P}/ui/charts.ts`] = "export { Chart } from './charts/Chart'\n"
+    files[`${P}/ui/pages/ChartsPage.tsx`] =
+      "import { Chart } from '../charts'\nexport default function ChartsPage() { return Chart() }\n"
+    return files
+  }
+  const twoUi = (ui: unknown) => sorted({ entries: { ...sorted().entries, ui } })
+
+  it('accepts a string or a non-empty list of files, and fails anything else', () => {
+    expect(sortManifestProblems(twoUi([`${P}/ui/public.ts`, `${P}/ui/charts.ts`]))).toEqual([])
+    expect(sortManifestProblems(twoUi(`${P}/ui/public.ts`))).toEqual([])
+    for (const bad of [[], [1], [''], 7]) {
+      expect(sortManifestProblems(twoUi(bad)).map(p => p.field)).toEqual(['entries'])
+    }
+  })
+
+  it('lets a scaffold file import the engine through any listed entry', () => {
+    const files = withTwoUiEntries()
+    expect(check(twoUi([`${P}/ui/public.ts`, `${P}/ui/charts.ts`]), files)).toEqual([])
+    // With one entry, the heavy page imports past it.
+    expect(check(sorted(), files).map(p => [p.kind, p.file])).toEqual([
+      ['scaffold-imports-engine', `${P}/ui/pages/ChartsPage.tsx`],
+    ])
+  })
+
+  it('checks each listed entry as it checks one', () => {
+    const files = withTwoUiEntries()
+    const problems = check(
+      twoUi([`${P}/ui/charts.ts`, `${P}/ui/gone.ts`, `${P}/ui/routes.ts`]),
+      files
+    )
+    expect(problems.filter(p => p.kind === 'entry').map(p => p.file)).toEqual([
+      `${P}/ui/gone.ts`,
+      `${P}/ui/routes.ts`,
+    ])
   })
 })

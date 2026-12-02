@@ -1231,3 +1231,103 @@ describe('pnpm plugin upgrade, with dependencies, end to end', () => {
     expect(pnpm.calls().length).toBe(callsBefore)
   })
 })
+
+describe('pnpm plugin check, a recorded shape exception', () => {
+  it('shows the reason as a note in place of the warning, and warns on one that excuses nothing', () => {
+    const host = makeHost()
+    const words = 'apps/web/src/plugins/orders/services/visibility.ts'
+    const clean = 'apps/web/src/plugins/orders/services/clean.ts'
+    const plugin = makePlugin({
+      manifest: {
+        shapeExceptions: [
+          { rule: 'role-name', file: words, reason: 'stored row kinds, not roles' },
+          { rule: 'role-name', file: clean, reason: 'kept after the code changed' },
+        ],
+      },
+      files: {
+        'skills/orders/SKILL.md': skillMd('orders'),
+        [words]: "export const isTeam = (row: { role: string }) => row.role === 'member'\n",
+        [clean]: 'export const one = 1\n',
+      },
+    })
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toContain(
+      `note: orders: shape:role-name in ${words} recorded as not a role use — stored row kinds, not roles`
+    )
+    expect(checked.out).not.toMatch(/warn: .*role-name.*visibility/)
+    expect(checked.out).toMatch(/warn: .*records a role-name exception for .*clean\.ts/)
+  })
+})
+
+describe('pnpm plugin upgrade, files the new release no longer ships', () => {
+  const P = 'apps/web/src/plugins/orders'
+  const v1 = {
+    'skills/orders/SKILL.md': skillMd('orders'),
+    [`${P}/index.ts`]: 'export const orders = 1\n',
+    [`${P}/api/routes.ts`]: 'export const routes = 1\n',
+    [`${P}/legacy/old.ts`]: 'export const old = 1\n',
+    [`${P}/legacy/tuned.ts`]: 'export const tuned = 1\n',
+  }
+  const v2 = {
+    'skills/orders/SKILL.md': skillMd('orders'),
+    [`${P}/index.ts`]: 'export const orders = 2\n',
+    // Moved: `api/routes.ts` → `scaffold/routes.ts`, its bytes unchanged.
+    [`${P}/scaffold/routes.ts`]: 'export const routes = 1\n',
+  }
+  const manifest = { paths: [`${P}/**`] }
+
+  /** v1 installed and committed, the app's edit to `legacy/tuned.ts` committed, v2 tagged. */
+  function installedThenReleased() {
+    const host = makeHost()
+    const plugin = makePlugin({ manifest, files: v1 })
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    write(host, `${P}/legacy/tuned.ts`, 'export const tuned = 42 // the app’s own tuning\n')
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'installed, then tuned'])
+    for (const rel of [`${P}/api`, `${P}/legacy`]) {
+      rmSync(path.join(plugin, rel), { recursive: true })
+    }
+    writePluginVersion(plugin, { version: '1.1.0', manifest, files: v2 })
+    return { host, plugin }
+  }
+
+  it('lists what it removes and what it leaves in the plan, and writes nothing', () => {
+    const { host } = installedThenReleased()
+    const plan = run(host, ['upgrade', 'orders', '--to', '1.1.0'])
+    expect(plan.status, plan.out).toBe(0)
+    expect(plan.out).toContain('2 removed, 1 no longer shipped but edited here (left)')
+    expect(plan.out).toMatch(
+      /Removed \(this release no longer ships them.*\n {2}apps\/web\/src\/plugins\/orders\/api\/routes\.ts\n {2}apps\/web\/src\/plugins\/orders\/legacy\/old\.ts\n/
+    )
+    expect(plan.out).toMatch(
+      /Left in place .*\n.*\n {2}apps\/web\/src\/plugins\/orders\/legacy\/tuned\.ts/
+    )
+    expect(existsSync(path.join(host, `${P}/api/routes.ts`))).toBe(true)
+    const json = JSON.parse(run(host, ['upgrade', 'orders', '--to', '1.1.0', '--json']).out)
+    expect(json.removed).toEqual([`${P}/api/routes.ts`, `${P}/legacy/old.ts`])
+    expect(json.removedButEdited).toEqual([`${P}/legacy/tuned.ts`])
+  })
+
+  it('removes the unchanged ones on --apply, keeps the edited one, and matches a fresh install', () => {
+    const { host, plugin } = installedThenReleased()
+    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
+    expect(up.status, up.out).toBe(0)
+    expect(up.out).toContain('2 removed')
+    expect(up.out).toContain(`left in place, because you changed them:\n    ${P}/legacy/tuned.ts`)
+    expect(existsSync(path.join(host, `${P}/api`))).toBe(false)
+    expect(readFileSync(path.join(host, `${P}/legacy/tuned.ts`), 'utf8')).toContain('42')
+
+    const fresh = makeHost()
+    expect(run(fresh, ['add', `${plugin}@1.1.0`, '--apply', '--allow-dirty']).status).toBe(0)
+    const ours = (root: string) =>
+      tree(root).filter(f => f.startsWith(`${P}/`) && f !== `${P}/plugin.json`)
+    expect(ours(host).filter(f => f !== `${P}/legacy/tuned.ts`)).toEqual(ours(fresh))
+    for (const f of ours(fresh)) {
+      expect(readFileSync(path.join(host, f), 'utf8')).toBe(
+        readFileSync(path.join(fresh, f), 'utf8')
+      )
+    }
+  })
+})

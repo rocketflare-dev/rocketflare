@@ -9,6 +9,10 @@
  *                 "mounts": { "server": file, "ui": file }, "hashes": { file: sha256 } },
  *   "entries":  { "server": file, "ui": file, "contracts": file, "cli": file }
  *
+ * Each entry is one file or a list of files (`"ui": ["…/ui/public.ts", "…/ui/charts.ts"]`): a
+ * light page and a heavy one can each import the engine through their own door, so the light one
+ * never loads the heavy one's module-init. A single string stays valid.
+ *
  * - Everything under `paths` is ENGINE unless `scaffold.files` or `scaffold.tests` matches it.
  * - `mounts` are the only files through which the engine reaches the scaffold: the `ServerPlugin`
  *   index imports its routers from `mounts.server`, the `UiPlugin` index its lazy pages and nav
@@ -32,9 +36,12 @@
  * - `mount`                   a mount file that is missing or is not a scaffold file;
  * - `engine-imports-scaffold` an engine file importing a scaffold file other than a mount;
  * - `scaffold-imports-engine` a scaffold file importing an engine file other than an entry;
- * - `test-sort`               a scaffold test that neither imports a scaffold file nor names one of
- *                             the plugin's own mounts (`/api/<id>`, `/api/hooks/<id>`), or an
- *                             engine test that does either;
+ * - `test-sort`               a scaffold test that neither imports a scaffold file nor REQUESTS one
+ *                             of the plugin's scaffold routes — hands the path to a call that is
+ *                             not an assertion (`requestedPaths`) — or an engine test that does
+ *                             either. A route is scaffold when its router file is (`mountTable`:
+ *                             `mounts` / `publicMounts` tuples, then `/api/<id>`, `/api/hooks/<id>`
+ *                             and `apiPrefixes` by default); a UI test is sorted by its imports;
  * - `entry`                   an entry file that is missing, is a scaffold file, or re-exports one.
  *
  * Every scaffold route and page being thin is `fat-route` / `fat-page` (`./plugin-shape.mjs`).
@@ -42,7 +49,12 @@
  */
 
 import { createHash } from 'node:crypto'
-import { importSpecifiers, normaliseModulePath, resolveSpecifier } from './surface.mjs'
+import {
+  importSpecifiers,
+  normaliseModulePath,
+  parseProgram,
+  resolveSpecifier,
+} from './surface.mjs'
 import { globToRegExp } from './upgrade-lib.mjs'
 
 export const SORT_KINDS = Object.freeze([
@@ -64,11 +76,20 @@ export const ENTRY_KEYS = Object.freeze(['server', 'ui', 'contracts', 'cli'])
 const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
 const isStrArray = v => Array.isArray(v) && v.every(x => typeof x === 'string' && x.trim() !== '')
 const isStr = v => typeof v === 'string' && v.trim() !== ''
+/** An entry: one file, or a non-empty list of files. */
+const isEntryValue = v => isStr(v) || (isStrArray(v) && v.length > 0)
 const CODE = /\.[cm]?[jt]sx?$/
 
 /** A test file: under a `tests/` directory, or `*.test.*` / `*.spec.*`. */
 export const isTestFile = file =>
   /(^|\/)tests\//.test(file) || /\.(test|spec)\.[cm]?[jt]sx?$/.test(file)
+
+/**
+ * A UI test: under a `tests/ui/` directory, or a `.test.tsx` / `.spec.tsx`. Sorted by the files it
+ * imports (renders), never by the paths it names: its network is a stub.
+ */
+export const isUiTest = file =>
+  /(^|\/)tests\/ui\//.test(file) || /\.(test|spec)\.[cm]?tsx$/.test(file)
 
 /**
  * The TYPE problems of the two keys, as `pluginManifestProblems` reports every field:
@@ -125,12 +146,12 @@ export function sortManifestProblems(m) {
   if (m.entries !== undefined) {
     if (
       !isObj(m.entries) ||
-      ENTRY_KEYS.some(k => m.entries[k] !== undefined && !isStr(m.entries[k]))
+      ENTRY_KEYS.some(k => m.entries[k] !== undefined && !isEntryValue(m.entries[k]))
     ) {
       bad(
         'entries',
-        'declares entries as other than { "server"?, "ui"?, "contracts"?, "cli"? } of file paths',
-        'name the file each half of the scaffold imports the engine through'
+        'declares entries as other than { "server"?, "ui"?, "contracts"?, "cli"? }, each a file path or a non-empty list of them',
+        'name the file (or files) each half of the scaffold imports the engine through'
       )
     }
   }
@@ -175,8 +196,13 @@ const mountsOf = m =>
   isObj(m.scaffold) && isObj(m.scaffold.mounts)
     ? MOUNT_KEYS.filter(k => isStr(m.scaffold.mounts[k])).map(k => [k, m.scaffold.mounts[k]])
     : []
+/** Every declared entry as `[key, file]`, a listed entry once per file. */
 const entriesOf = m =>
-  isObj(m.entries) ? ENTRY_KEYS.filter(k => isStr(m.entries[k])).map(k => [k, m.entries[k]]) : []
+  isObj(m.entries)
+    ? ENTRY_KEYS.filter(k => isEntryValue(m.entries[k])).flatMap(k =>
+        (Array.isArray(m.entries[k]) ? m.entries[k] : [m.entries[k]]).map(f => [k, f])
+      )
+    : []
 
 /**
  * A module specifier → the plugin file it names, or null (a kit entry, a package, another unit).
@@ -395,23 +421,35 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
     }
   }
 
-  // 4. Tests sit where they will run.
-  const ownMounts = new RegExp(
-    `['"\`]/api/(?:hooks/)?${pluginId.replace(/[.*+?^${}()|[\]\\-]/g, '\\$&')}(?:[/'"\`?]|$)`
-  )
+  // 4. Tests sit where they will run. A test drives a route when it REQUESTS one of the plugin's
+  // own mounts (`requestedPaths`): a mount path that only appears as data — an assertion about the
+  // declaration, a test title, a comment, a fetch stub's key — drives nothing. A UI test
+  // (`isUiTest`) is sorted by what it renders, i.e. imports, alone: one that renders an engine
+  // component and stubs `fetch` for the path its engine hook calls is an engine test.
+  //
+  // Which of the plugin's own paths are scaffold routes is decided by where the ROUTER lives
+  // (`mountTable`): a path whose router file is engine (a query surface the engine's index mounts
+  // itself, under one of `apiPrefixes`) is driven by an engine test.
+  const routes = mountTable(pluginId, m, sources, { fileSet, byModule, sortClass })
+  const mountOf = path =>
+    routes
+      .filter(t => underMount(path, t.prefix))
+      .sort((a, b) => b.prefix.length - a.prefix.length)[0] ?? null
   const isScaffoldTest = matcher(scaffoldTests)
   for (const s of sources) {
     if (!CODE.test(s.file) || !isTestFile(s.file)) continue
     const imports = importsOf.get(s.file) ?? []
     const scaffoldImports = imports.filter(i => isScaffold(i.target) && !isTestFile(i.target))
-    const drives = ownMounts.test(s.text)
+    const drives = isUiTest(s.file)
+      ? undefined
+      : requestedPaths(s.text, s.file).find(r => mountOf(r.path)?.sort === 'scaffold')
     if (isScaffoldTest(s.file)) {
       if (scaffoldImports.length === 0 && !drives) {
         warn(
           'test-sort',
           s.file,
           null,
-          'is a scaffold test that neither imports a scaffold file nor drives one of the plugin’s routes',
+          'is a scaffold test that neither imports a scaffold file nor requests one of the plugin’s scaffold routes',
           'move it to the engine tests (out of "scaffold.tests"): it needs no route to run'
         )
       }
@@ -431,14 +469,320 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
       warn(
         'test-sort',
         s.file,
-        scaffoldImports[0]?.line ?? null,
-        `is an engine test that ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : 'drives one of the plugin’s own routes'}`,
-        'move it under "scaffold.tests", or split it: what drives a route is scaffold, what calls a service is engine'
+        scaffoldImports[0]?.line ?? drives?.line ?? null,
+        `is an engine test that ${scaffoldImports.length > 0 ? `imports the scaffold (${scaffoldImports.map(i => i.specifier).join(', ')})` : `requests one of the plugin’s scaffold routes (${drives.path})`}`,
+        'move it under "scaffold.tests", or split it: what requests a route is scaffold, what calls a service is engine'
       )
     }
   }
   return out
 }
+
+// ---------------------------------------------------------------- the plugin's own mounts
+
+/** A path written as one static string (a literal, or a template with no placeholder), else null. */
+function staticString(node) {
+  if (node?.type === 'Literal' && typeof node.value === 'string') return node.value
+  if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) {
+    return node.quasis[0]?.value?.cooked ?? null
+  }
+  return null
+}
+
+/**
+ * The plugin's own mount prefixes, each `{ prefix, sort, router }`: `sort` is the class of the file
+ * the router is declared in. Read from every non-test source declaring `mounts` / `publicMounts` as
+ * literal tuples (`['/cubejs-api', cubeApiRouter]`): the router name is followed to the plugin file
+ * that it is imported from (or this file, when declared here). A tuple whose path is not one static
+ * string, or whose router is not a plain name, is skipped. Then, unless a declaration said
+ * otherwise, `/api/<id>`, `/api/hooks/<id>` and every manifest `apiPrefixes` entry are scaffold —
+ * the routes a plugin serves are scaffold by default.
+ */
+export function mountTable(pluginId, manifest, sources, { fileSet, byModule, sortClass }) {
+  const table = []
+  for (const s of sources) {
+    if (!CODE.test(s.file) || isTestFile(s.file) || /\.d\.ts$/.test(s.file)) continue
+    if (!/\b(publicMounts|mounts)\b/.test(s.text)) continue
+    let program
+    try {
+      program = parseProgram(s.text, s.file)
+    } catch {
+      continue
+    }
+    const imported = new Map()
+    for (const node of program.body) {
+      if (node.type !== 'ImportDeclaration') continue
+      for (const sp of node.specifiers ?? []) imported.set(sp.local?.name, node.source.value)
+    }
+    const visit = node => {
+      if (!node || typeof node !== 'object') return
+      if (Array.isArray(node)) {
+        for (const n of node) visit(n)
+        return
+      }
+      const key = node.type === 'Property' ? (node.key?.name ?? node.key?.value) : null
+      if ((key === 'mounts' || key === 'publicMounts') && node.value?.type === 'ArrayExpression') {
+        for (const el of node.value.elements) {
+          if (el?.type !== 'ArrayExpression') continue
+          const prefix = staticString(el.elements[0])
+          const router = el.elements[1]
+          if (!prefix || router?.type !== 'Identifier') continue
+          const from = imported.get(router.name)
+          const file = from ? pluginFileOf(fileSet, byModule, s.file, from) : s.file
+          if (!file) continue
+          table.push({
+            prefix: prefix.replace(/\/$/, ''),
+            sort: sortClass.get(file) ?? 'engine',
+            router: file,
+          })
+        }
+      }
+      for (const k of Object.keys(node)) {
+        if (SKIP_KEYS.has(k)) continue
+        const value = node[k]
+        if (value && typeof value === 'object') visit(value)
+      }
+    }
+    visit(program.body)
+  }
+  const prefixes = isStrArray(manifest?.apiPrefixes) ? manifest.apiPrefixes : []
+  for (const prefix of [`/api/${pluginId}`, `/api/hooks/${pluginId}`, ...prefixes]) {
+    const clean = prefix.replace(/\/\*+$/, '').replace(/\/$/, '')
+    if (!table.some(t => t.prefix === clean))
+      table.push({ prefix: clean, sort: 'scaffold', router: null })
+  }
+  return table
+}
+
+// ---------------------------------------------------------------- the routes a test requests
+
+/**
+ * Callees whose arguments are DATA, never a request: assertions, test titles, string and
+ * collection methods, and the constructors of things that are not requests. A path handed to any
+ * other call (`request`, `app.request`, `fetch`, `SELF.fetch`, a helper of the test's own, `new
+ * URL`, `new Request`) is requested.
+ */
+const DATA_CALL_ROOTS = new Set(['expect', 'assert', 'describe', 'it', 'test', 'suite', 'console'])
+const DATA_METHODS = new Set([
+  'includes',
+  'startsWith',
+  'endsWith',
+  'match',
+  'matchAll',
+  'replace',
+  'replaceAll',
+  'split',
+  'indexOf',
+  'lastIndexOf',
+  'search',
+  'has',
+  'test',
+  'concat',
+  'push',
+  'add',
+  'set',
+])
+const DATA_CONSTRUCTORS = new Set(['RegExp', 'Set', 'Map', 'Error', 'String'])
+
+const SKIP_KEYS = new Set(['start', 'end', 'range', 'loc', 'parent'])
+
+function calleeRoot(node) {
+  let n = node
+  while (n) {
+    if (n.type === 'Identifier') return n.name
+    if (n.type === 'MemberExpression') n = n.object
+    else if (n.type === 'CallExpression') n = n.callee
+    else if (n.type === 'ChainExpression' || n.type === 'ParenthesizedExpression') n = n.expression
+    else return null
+  }
+  return null
+}
+
+function isDataCall(node) {
+  const callee = node.callee
+  if (node.type === 'NewExpression') {
+    return callee?.type === 'Identifier' && DATA_CONSTRUCTORS.has(callee.name)
+  }
+  const root = calleeRoot(callee)
+  if (root && DATA_CALL_ROOTS.has(root)) return true
+  if (callee?.type === 'MemberExpression' && !callee.computed) {
+    const name = callee.property?.name
+    if (typeof name === 'string' && (/^to[A-Z]/.test(name) || DATA_METHODS.has(name))) return true
+  }
+  return false
+}
+
+/** An absolute URL's path (`https://host/api/x` → `/api/x`); a path is itself. */
+const pathOf = text => text.replace(/^https?:\/\/[^/]*/, '')
+
+/**
+ * The paths a test file REQUESTS: each `{ path, line }`, where `path` is the static start of a
+ * string handed to a call that is not data (`isDataCall`) — a literal, a template, a `+`
+ * concatenation, or a name bound to one (`const BASE = '/api/x'`, a `for … of` over literals, an
+ * object constant's property). The start is read up to the first part it cannot resolve; an
+ * unresolved part BEFORE any text (`${origin}/api/x`) is taken as the origin and skipped. Names
+ * are resolved by name, file-wide: a heuristic, not a scope analysis. A file that does not parse
+ * requests nothing (the import check reports what it can).
+ */
+export function requestedPaths(text, file = 'x.test.ts') {
+  let program
+  try {
+    program = parseProgram(text, file)
+  } catch {
+    return []
+  }
+  const lineStarts = [0]
+  for (let i = 0; i < text.length; i++) if (text.charCodeAt(i) === 10) lineStarts.push(i + 1)
+  const lineOf = offset => {
+    let lo = 0
+    let hi = lineStarts.length - 1
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1
+      if (lineStarts[mid] <= offset) lo = mid
+      else hi = mid - 1
+    }
+    return lo + 1
+  }
+
+  // Names → the expressions bound to them (`iterate`: each element of it, a `for … of`).
+  const bindings = new Map()
+  const bind = (name, node, iterate, index = null) => {
+    if (!bindings.has(name)) bindings.set(name, [])
+    bindings.get(name).push({ node, iterate, index })
+  }
+  const calls = []
+  const visit = node => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const n of node) visit(n)
+      return
+    }
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier' && node.init) {
+      bind(node.id.name, node.init, false)
+    }
+    if (node.type === 'ForOfStatement') {
+      const id = node.left?.type === 'VariableDeclaration' ? node.left.declarations?.[0]?.id : null
+      if (id?.type === 'Identifier') bind(id.name, node.right, true)
+      if (id?.type === 'ArrayPattern') {
+        id.elements.forEach((el, i) => {
+          if (el?.type === 'Identifier') bind(el.name, node.right, true, i)
+        })
+      }
+    }
+    if ((node.type === 'CallExpression' || node.type === 'NewExpression') && !isDataCall(node)) {
+      calls.push(node)
+    }
+    for (const key of Object.keys(node)) {
+      if (SKIP_KEYS.has(key)) continue
+      const value = node[key]
+      if (value && typeof value === 'object') visit(value)
+    }
+  }
+  visit(program.body)
+
+  const LIMIT = 16
+  // Each value is `{ text, whole }`: `whole` while nothing in it was left unresolved.
+  const valuesOf = (node, seen, { elements = false, index = null } = {}) => {
+    if (!node) return []
+    switch (node.type) {
+      case 'Literal':
+        return typeof node.value === 'string' ? [{ text: node.value, whole: true }] : []
+      case 'TemplateLiteral': {
+        let acc = [{ text: node.quasis[0]?.value?.cooked ?? '', whole: true }]
+        for (let i = 0; i < node.expressions.length; i++) {
+          const next = node.quasis[i + 1]?.value?.cooked ?? ''
+          const parts = valuesOf(node.expressions[i], seen)
+          acc = acc
+            .flatMap(a => {
+              if (!a.whole) return [a]
+              if (parts.length === 0) {
+                // An unresolved origin before any text: the path starts after it.
+                return a.text === '' && next.startsWith('/')
+                  ? [{ text: next, whole: true }]
+                  : [{ text: a.text, whole: false }]
+              }
+              return parts.map(p => ({
+                text: a.text + p.text + (p.whole ? next : ''),
+                whole: p.whole,
+              }))
+            })
+            .slice(0, LIMIT)
+        }
+        return acc
+      }
+      case 'BinaryExpression': {
+        if (node.operator !== '+') return []
+        const left = valuesOf(node.left, seen)
+        const right = valuesOf(node.right, seen)
+        if (left.length === 0) return right.filter(r => r.text.startsWith('/'))
+        return left
+          .flatMap(l => {
+            if (!l.whole) return [l]
+            if (right.length === 0) return [{ text: l.text, whole: false }]
+            return right.map(r => ({ text: l.text + r.text, whole: r.whole }))
+          })
+          .slice(0, LIMIT)
+      }
+      case 'TSAsExpression':
+      case 'TSSatisfiesExpression':
+      case 'TSNonNullExpression':
+      case 'TSTypeAssertion':
+      case 'ParenthesizedExpression':
+        return valuesOf(node.expression, seen, { elements, index })
+      case 'ConditionalExpression':
+        return [...valuesOf(node.consequent, seen), ...valuesOf(node.alternate, seen)]
+      case 'ArrayExpression':
+        if (!elements) return []
+        return node.elements.flatMap(el => {
+          if (index === null) return valuesOf(el, seen)
+          return valuesOf(el?.type === 'ArrayExpression' ? el.elements[index] : null, seen)
+        })
+      case 'MemberExpression': {
+        if (node.computed || node.object?.type !== 'Identifier') return []
+        const key = node.property?.name
+        return (bindings.get(node.object.name) ?? []).flatMap(b => {
+          if (b.iterate || b.node?.type !== 'ObjectExpression') return []
+          const prop = b.node.properties.find(
+            p => p.type === 'Property' && (p.key?.name ?? p.key?.value) === key
+          )
+          return prop ? valuesOf(prop.value, seen) : []
+        })
+      }
+      case 'Identifier': {
+        if (seen.has(node.name)) return []
+        const inner = new Set(seen).add(node.name)
+        return (bindings.get(node.name) ?? []).flatMap(b =>
+          b.iterate
+            ? valuesOf(b.node, inner, { elements: true, index: b.index })
+            : valuesOf(b.node, inner)
+        )
+      }
+      default:
+        return []
+    }
+  }
+
+  const out = []
+  const seenAt = new Set()
+  for (const call of calls) {
+    for (const arg of call.arguments ?? []) {
+      for (const v of valuesOf(arg, new Set())) {
+        const path = pathOf(v.text)
+        if (!path.startsWith('/')) continue
+        const line = lineOf(arg.start)
+        const key = `${path}\0${line}`
+        if (seenAt.has(key)) continue
+        seenAt.add(key)
+        out.push({ path, line })
+      }
+    }
+  }
+  return out.sort((a, b) => a.line - b.line)
+}
+
+/** Whether `path` is under the mount `prefix`: the prefix itself, or below it. */
+export const underMount = (path, prefix) =>
+  path === prefix || path.startsWith(`${prefix}/`) || path.startsWith(`${prefix}?`)
 
 /**
  * `scaffold.hashes`: every scaffold file of the plugin → the SHA-256 of its content, sorted by

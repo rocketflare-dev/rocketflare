@@ -23,7 +23,8 @@
  *                 (`recordActivity` → `recordActivityAs`), when the name is not already reported
  *                 as deprecated;
  * - `deprecated-member`  a deprecated member the ledger rows cannot show by name: the UI request
- *                 options `showSuccessToast` / `successMessage`, `api.postForm`, the CLI client's
+ *                 options `showSuccessToast` / `successMessage` (only as an option of the kit's
+ *                 `api` client, never a field of the plugin's own), `api.postForm`, the CLI client's
  *                 `postForm`, and a `ServerPlugin`'s `uploadPaths` / `uploadLimits`.
  *
  * Test files (under `tests/`, or `*.test.*` / `*.spec.*`) are not judged: a test sets up bindings,
@@ -55,23 +56,15 @@ const PLUGIN_UI_ENTRY = '@/plugins/api/ui'
 const PLUGIN_UI_FILE = 'apps/web/src/plugins/api/ui.ts'
 
 const ROLE_NAMES = ['owner', 'admin', 'member', 'support']
-const ROLE_RE = new RegExp(
-  [
-    `(?:[!=]==|\\bIN\\s*\\(|\\bincludes\\(|\\beq\\([^()]*?,)\\s*['"](?:${ROLE_NAMES.join('|')})['"]`,
-    `['"](?:${ROLE_NAMES.join('|')})['"]\\s*[!=]==`,
-  ].join('|'),
-  'g'
-)
-
 const DEPRECATED_MEMBERS = Object.freeze([
   {
     name: 'showSuccessToast',
-    re: /\bshowSuccessToast\s*:/g,
+    option: true,
     fix: 'delete it: the kit shows errors only, so a success needs no toast',
   },
   {
     name: 'successMessage',
-    re: /\bsuccessMessage\s*:/g,
+    option: true,
     fix: 'delete it: the kit shows errors only, so a success needs no toast',
   },
   {
@@ -95,6 +88,54 @@ const DEPRECATED_MEMBERS = Object.freeze([
     fix: "use the CLI client's `upload(target, file)` against an `uploadTargets` entry",
   },
 ])
+
+/** The shape rules a manifest may record an exception to (`shapeExceptions`). */
+export const EXCEPTABLE_RULES = Object.freeze(['role-name'])
+
+/**
+ * The TYPE problems of a manifest's `shapeExceptions`, as `pluginManifestProblems` reports every
+ * field (`{ field, problem, fix }`): a list of `{ rule, file, reason }`, `rule` one of
+ * `EXCEPTABLE_RULES`, `file` a repo-relative file of the plugin, `reason` one line. A use of the same words that
+ * is not a role (an audience label, a stored measure name) is declared once, with its reason, and
+ * `plugin check` shows it as a note instead of warning on every run.
+ */
+export function shapeExceptionProblems(m) {
+  if (m?.shapeExceptions === undefined) return []
+  const fix =
+    'set "shapeExceptions" to [{ "rule": "role-name", "file": "<a file under paths>", "reason": "<one line: why these words are not roles>" }]'
+  if (!Array.isArray(m.shapeExceptions)) {
+    return [
+      { field: 'shapeExceptions', problem: 'declares shapeExceptions as other than a list', fix },
+    ]
+  }
+  const out = []
+  for (const e of m.shapeExceptions) {
+    const ok =
+      typeof e === 'object' &&
+      e !== null &&
+      EXCEPTABLE_RULES.includes(e.rule) &&
+      typeof e.file === 'string' &&
+      e.file.trim() !== '' &&
+      typeof e.reason === 'string' &&
+      e.reason.trim() !== '' &&
+      !/\n/.test(e.reason) &&
+      e.reason.length <= 200
+    if (!ok) {
+      out.push({
+        field: 'shapeExceptions',
+        problem: `carries the entry ${JSON.stringify(e)}`,
+        fix: `${fix} — rule one of ${EXCEPTABLE_RULES.join(', ')}, reason at most 200 characters`,
+      })
+    }
+  }
+  return out
+}
+
+/** The recorded exceptions of a manifest that parse, as `{ rule, file, reason }`. */
+export const shapeExceptionsOf = m =>
+  Array.isArray(m?.shapeExceptions) && shapeExceptionProblems(m).length === 0
+    ? m.shapeExceptions
+    : []
 
 /** A test file is never judged by these rules. */
 export const isTestFile = file =>
@@ -260,30 +301,14 @@ export function shapeProblems(
       )
     }
 
-    const roles = [...stripped.matchAll(ROLE_RE)]
-    let lists = 0
-    let firstList = null
-    for (const node of literalArrays(program)) {
-      const named = node.elements.filter(
-        e => e?.type === 'Literal' && typeof e.value === 'string' && ROLE_NAMES.includes(e.value)
-      )
-      if (named.length >= 2) {
-        lists++
-        firstList ??= node.start
-      }
-    }
-    if (roles.length + lists > 0) {
-      // Both on the source's line: `code` keeps every line break, and a list's offset is the
-      // parser's, into the source itself.
-      const lines = [
-        ...(roles[0] ? [lineAt(stripped, roles[0].index)] : []),
-        ...(firstList === null ? [] : [lineAt(s.text, firstList)]),
-      ]
+    const uses = roleUses(program, s.text)
+    if (uses.comparisons.length + uses.lists.length > 0) {
+      const first = Math.min(...uses.comparisons, ...uses.lists)
       warn(
         'role-name',
         s.file,
-        lines.length > 0 ? Math.min(...lines) : null,
-        `names roles: ${roles.length} comparison(s) with a role's name, ${lists} list(s) of role names — an app's added role matches none of them`,
+        lineAt(s.text, first),
+        `names roles: ${uses.comparisons.length} comparison(s) with a role's name, ${uses.lists.length} list(s) of role names — an app's added role matches none of them`,
         "ask the matrix instead: `ctx.can(action, subject)`, the plugin's own `grants`, `ctx.isAdmin` / `seesAllRows` for row visibility (docs/ROLES.md §9)"
       )
     }
@@ -309,13 +334,16 @@ export function shapeProblems(
       }
     }
 
+    const options = requestOptionKeys(program)
     for (const m of DEPRECATED_MEMBERS) {
-      const hits = [...stripped.matchAll(m.re)]
+      const hits = m.option
+        ? (options.get(m.name) ?? []).map(index => ({ index }))
+        : [...stripped.matchAll(m.re)]
       if (hits.length > 0) {
         warn(
           'deprecated-member',
           s.file,
-          lineAt(stripped, hits[0].index),
+          lineAt(s.text, hits[0].index),
           `uses ${m.name} (${hits.length}×), which is deprecated`,
           m.fix
         )
@@ -325,16 +353,69 @@ export function shapeProblems(
   return out
 }
 
-/** Every array literal in a program. */
-function literalArrays(program) {
-  const out = []
+/** The entries the kit's UI request client is imported from. */
+const REQUEST_CLIENT_ENTRIES = new Set([
+  PLUGIN_UI_ENTRY,
+  '@/plugins/api/ui-kit',
+  '@/plugins/api/ui-wiring',
+  '@/ui/lib/api-client',
+])
+const REQUEST_METHODS = new Set(['get', 'post', 'put', 'patch', 'delete', 'upload', 'postForm'])
+
+/**
+ * The keys of the kit's REQUEST OPTIONS a source writes: `name → [offsets]` for every property of
+ * an object literal that is the options of a call of the kit's client (`api.post(url, body, {…})`,
+ * `api` imported from the kit's UI entry, under any local name), of an object constant such a call
+ * is passed, or of an object typed `ApiRequestOptions`. The same names anywhere else (a field of
+ * the plugin's own contract, a form's text) are the plugin's own and are not counted.
+ */
+function requestOptionKeys(program) {
+  const clients = new Set()
+  const optionTypes = new Set()
+  for (const stmt of program.body) {
+    if (stmt.type !== 'ImportDeclaration' || !REQUEST_CLIENT_ENTRIES.has(stmt.source?.value)) {
+      continue
+    }
+    for (const sp of stmt.specifiers ?? []) {
+      if (sp.type !== 'ImportSpecifier') continue
+      const imported = sp.imported?.name ?? sp.imported?.value
+      if (imported === 'api' && sp.importKind !== 'type') clients.add(sp.local.name)
+      if (imported === 'ApiRequestOptions') optionTypes.add(sp.local.name)
+    }
+  }
+  const objects = new Set()
+  const constants = new Map()
+  const named = []
+  const typeName = t => {
+    const n = t?.typeAnnotation ?? t
+    return n?.type === 'TSTypeReference' ? (n.typeName?.name ?? null) : null
+  }
   const walk = node => {
     if (!node || typeof node !== 'object') return
     if (Array.isArray(node)) {
       for (const n of node) walk(n)
       return
     }
-    if (node.type === 'ArrayExpression') out.push(node)
+    if (node.type === 'VariableDeclarator' && node.id?.type === 'Identifier') {
+      const init = node.init?.type === 'TSAsExpression' ? node.init.expression : node.init
+      if (init?.type === 'ObjectExpression') {
+        constants.set(node.id.name, init)
+        if (optionTypes.has(typeName(node.id.typeAnnotation))) objects.add(init)
+      }
+    }
+    if (
+      node.type === 'CallExpression' &&
+      node.callee?.type === 'MemberExpression' &&
+      !node.callee.computed &&
+      node.callee.object?.type === 'Identifier' &&
+      clients.has(node.callee.object.name) &&
+      REQUEST_METHODS.has(node.callee.property?.name)
+    ) {
+      // `get(url, options)`; every other method `(url | target, body, options)`.
+      const a = node.arguments[node.callee.property.name === 'get' ? 1 : 2]
+      if (a?.type === 'ObjectExpression') objects.add(a)
+      else if (a?.type === 'Identifier') named.push(a.name)
+    }
     for (const key of Object.keys(node)) {
       if (key === 'start' || key === 'end' || key === 'range' || key === 'loc') continue
       const value = node[key]
@@ -342,7 +423,107 @@ function literalArrays(program) {
     }
   }
   walk(program)
+  for (const name of named) {
+    const obj = constants.get(name)
+    if (obj) objects.add(obj)
+  }
+  const out = new Map()
+  for (const obj of objects) {
+    for (const p of obj.properties) {
+      if (p.type !== 'Property' || p.computed) continue
+      const key = p.key?.name ?? p.key?.value
+      if (typeof key !== 'string') continue
+      out.set(key, [...(out.get(key) ?? []), p.key.start])
+    }
+  }
   return out
+}
+
+/**
+ * Where a source NAMES ROLES: `{ comparisons, lists }`, each a list of source offsets. A string
+ * `'owner' | 'admin' | 'member' | 'support'` counts only when the code around it is about a role —
+ * the other side of a comparison, another argument of the call it is passed to, the receiver of
+ * `.includes`, or the name it is bound to (a property key, a variable) mentions `role`:
+ * `m.role === 'admin'`, `eq(t.role, 'owner')`, `inArray(t.role, ['admin', 'member'])`,
+ * `ROLES.includes(x)`, `roles: ['admin', 'member']`, `role: z.enum([...])`, and an SQL template
+ * whose text names a role column. The same words as a plugin's own values (an audience label, a
+ * stored measure name) are not roles, and are left alone. A list is two or more of the names.
+ */
+export function roleUses(program, text) {
+  const comparisons = []
+  const lists = []
+  const src = node => (node ? text.slice(node.start, node.end) : '')
+  const ROLE_WORD = /role/i
+  const isRoleString = n => n?.type === 'Literal' && ROLE_NAMES.includes(n.value)
+  const roleList = n => n?.type === 'ArrayExpression' && n.elements.filter(isRoleString).length >= 2
+  // The context a value sits in: the nearest name or operand that says what it is.
+  const aboutRole = (node, parents) => {
+    let child = node
+    for (let i = parents.length - 1, depth = 0; i >= 0 && depth < 4; i--, depth++) {
+      const p = parents[i]
+      switch (p.type) {
+        case 'BinaryExpression':
+        case 'LogicalExpression':
+          if (ROLE_WORD.test(src(p.left === child ? p.right : p.left))) return true
+          break
+        case 'CallExpression':
+        case 'NewExpression':
+          if (ROLE_WORD.test(src(p.callee))) return true
+          if (p.arguments.some(a => a !== child && ROLE_WORD.test(src(a)))) return true
+          break
+        case 'MemberExpression':
+          // `['admin', 'member'].includes(m.role)`: the call's arguments are read one level up.
+          break
+        case 'Property':
+          return ROLE_WORD.test(String(p.key?.name ?? p.key?.value ?? ''))
+        case 'VariableDeclarator':
+          return ROLE_WORD.test(p.id?.name ?? '')
+        case 'AssignmentExpression':
+          return ROLE_WORD.test(src(p.left))
+        case 'ExpressionStatement':
+        case 'ReturnStatement':
+        case 'BlockStatement':
+        case 'ArrowFunctionExpression':
+        case 'FunctionDeclaration':
+          return false
+      }
+      child = p
+    }
+    return false
+  }
+  const SQL_ROLE = new RegExp(`(?:[!=]?=|<>|\\bIN\\s*\\()\\s*'(?:${ROLE_NAMES.join('|')})'`, 'i')
+  const parents = []
+  const walk = node => {
+    if (!node || typeof node !== 'object') return
+    if (Array.isArray(node)) {
+      for (const n of node) walk(n)
+      return
+    }
+    if (isRoleString(node)) {
+      const parent = parents.at(-1)
+      const inList = parent?.type === 'ArrayExpression'
+      const compared = parent?.type === 'BinaryExpression' && /^[!=]==?$/.test(parent.operator)
+      const argument =
+        (parent?.type === 'CallExpression' || parent?.type === 'NewExpression') &&
+        parent.arguments.includes(node)
+      if ((compared || argument) && !inList && aboutRole(node, parents)) {
+        comparisons.push(node.start)
+      }
+    }
+    if (roleList(node) && aboutRole(node, parents)) lists.push(node.start)
+    if (node.type === 'TemplateLiteral' && ROLE_WORD.test(src(node))) {
+      if (node.quasis.some(q => SQL_ROLE.test(q.value?.raw ?? ''))) comparisons.push(node.start)
+    }
+    parents.push(node)
+    for (const key of Object.keys(node)) {
+      if (key === 'start' || key === 'end' || key === 'range' || key === 'loc') continue
+      const value = node[key]
+      if (value && typeof value === 'object') walk(value)
+    }
+    parents.pop()
+  }
+  walk(program)
+  return { comparisons, lists }
 }
 
 /** The local names `symbol` is imported under from `entry` (`import { a as b }` → `b`). */

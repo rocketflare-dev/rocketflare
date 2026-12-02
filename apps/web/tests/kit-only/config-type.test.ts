@@ -6,7 +6,15 @@
  * its own. Two members were added since, on purpose: `APP_SLUG` (the app's machine name, which the
  * jobs queue and the API-key prefix derive from) and `EMAIL_SENDER` (0.52.0: the deployment's
  * email sender).
+ *
+ * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
+ * added the documented way (`APP_ROLES`, docs/ROLES.md §5) widens it. The member is pinned to that
+ * type, and the kit's OWN default set — the built-in roles less `owner` and `support` — is pinned
+ * separately to `'admin' | 'member'`: adding a role compiles, and changing the kit's defaults or
+ * the map's value type fails here.
  */
+import type { IdpAppRole } from '@rocketflare/shared/idp'
+import type { BuiltInRole } from '@rocketflare/shared/kit/roles'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
 
@@ -80,7 +88,7 @@ interface AppConfigBefore {
   OIDC_LABEL: string
   OIDC_MANAGED_TENANCY: boolean
   OIDC_ORGS_CLAIM: string
-  OIDC_ROLE_MAP: { [x: string]: 'admin' | 'member' }
+  OIDC_ROLE_MAP: { [x: string]: IdpAppRole }
   OIDC_SCOPES: string
   OIDC_SESSION_MAX_AGE_DAYS: number
   OIDC_TRUST_EMAIL: boolean
@@ -107,5 +115,13 @@ describe('AppConfig', () => {
     expectTypeOf<keyof AppConfig>().toEqualTypeOf<keyof AppConfigBefore>()
     // No index signature: an arbitrary string is not a key.
     expectTypeOf<string>().not.toExtend<keyof AppConfig>()
+  })
+
+  it('maps an issuer role to the kit’s default roles, and to any the app adds', () => {
+    // The kit's own default set: what `OIDC_ROLE_MAP` maps to in an app that adds no role.
+    expectTypeOf<Exclude<BuiltInRole, 'owner' | 'support'>>().toEqualTypeOf<'admin' | 'member'>()
+    // Every default stays mappable whatever the app adds (one way: an added role widens it).
+    expectTypeOf<'admin' | 'member'>().toExtend<AppConfig['OIDC_ROLE_MAP'][string]>()
+    expectTypeOf<AppConfig['OIDC_ROLE_MAP'][string]>().not.toExtend<'owner' | 'support'>()
   })
 })
