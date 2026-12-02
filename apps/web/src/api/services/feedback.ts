@@ -45,7 +45,7 @@ import { assertCan } from '../utils/core/ability'
 import { NotFoundError } from '../utils/core/errors'
 import { adminUnitsOf, isTenantRunAdmin, type RunViewer } from './agents/visibility'
 
-export interface FeedbackActor {
+interface FeedbackActor {
   tenantId: string
   userId: string
   /** Admin-level raters may rate any run in the tenant (they can read every run). */
@@ -54,7 +54,7 @@ export interface FeedbackActor {
   adminUnits?: readonly string[]
 }
 
-export function toFeedback(row: AiFeedbackRow): Feedback {
+function toFeedback(row: AiFeedbackRow): Feedback {
   return {
     id: row.id,
     target: row.target,
@@ -141,7 +141,7 @@ async function rootSpanOf(
   return row?.spanId ?? null
 }
 
-export async function recordFeedback(
+async function recordFeedback(
   db: AgentsDatabase,
   tracer: Tracer,
   actor: FeedbackActor,
@@ -195,7 +195,7 @@ export async function recordFeedback(
 }
 
 /** Withdraw this actor's vote. Idempotent: nothing to withdraw is still a success. */
-export async function withdrawFeedback(
+async function withdrawFeedback(
   db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
@@ -214,7 +214,7 @@ export async function withdrawFeedback(
 }
 
 /** This actor's own votes on the given targets — what the UI needs to draw the thumbs' state. */
-export async function myFeedback(
+async function myFeedback(
   db: AgentsDatabase,
   actor: FeedbackActor,
   target: FeedbackTarget,
@@ -236,7 +236,7 @@ export async function myFeedback(
 }
 
 /** Every vote in the tenant, newest first — the admin promotion queue. */
-export async function listFeedback(
+async function listFeedback(
   db: AgentsDatabase,
   tenantId: string,
   query: FeedbackListQuery
@@ -262,7 +262,7 @@ export async function listFeedback(
 }
 
 /** Who rates, in which tenant. `tenantId` is the auth context's, never the request's. */
-export interface FeedbackScope {
+interface FeedbackScope {
   db: AgentsDatabase
   tenantId: string
   /** Its `ability` (asserted) and the role views that decide which runs the rater may read. */
@@ -270,7 +270,7 @@ export interface FeedbackScope {
 }
 
 /** The rater as the target rules read them: admin-level, and the units a grant makes them admin of. */
-export function feedbackActorOf(tenantId: string, auth: RunViewer): FeedbackActor {
+function feedbackActorOf(tenantId: string, auth: RunViewer): FeedbackActor {
   return {
     tenantId,
     userId: auth.user.id,

@@ -65,7 +65,7 @@ export type RunActor = RunCaller & {
 }
 
 /** Who acts, in which tenant, and the request's effect capabilities. */
-export interface RunActionDeps {
+interface RunActionDeps {
   db: AgentsDatabase
   /** The auth context's tenant, never the request's. */
   tenantId: string
@@ -76,7 +76,7 @@ export interface RunActionDeps {
 }
 
 /** What a start needs on top: config, the run engine (`platform.runs`) and the agent registry. */
-export interface RunStartDeps extends RunActionDeps {
+interface RunStartDeps extends RunActionDeps {
   cfg: AgentsConfig
   runs: AgentRunEngine | null
   agents: AgentDirectory
@@ -85,7 +85,7 @@ export interface RunStartDeps extends RunActionDeps {
 }
 
 /** May this person start this agent here: its unit is open to them (core always is). */
-export function mayStartAgent(
+function mayStartAgent(
   auth: { domains: readonly string[] },
   agents: AgentDirectory,
   agentKey: string

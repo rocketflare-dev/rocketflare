@@ -44,11 +44,11 @@ import { redactSecrets } from '../ai/errors'
 import { runActor } from './run-actor'
 
 /** A tool's arguments kept in the record under `AGENT_AUDIT_FULL_ARGS`, as JSON characters. */
-export const AUDIT_FULL_ARGS_CHARS = 8_000
+const AUDIT_FULL_ARGS_CHARS = 8_000
 /** A run's error message, clipped: the record says THAT it failed and roughly why. */
 const AUDIT_ERROR_CHARS = 500
 
-export interface AuditInput {
+interface AuditInput {
   tenantId: string
   type: AuditEventType
   actorUserId?: string | null
@@ -87,7 +87,7 @@ function toRow(input: AuditInput) {
 }
 
 /** `sha256:<hex>` over the canonical JSON of `value` — equal inputs, equal digests. */
-export async function auditDigest(value: unknown): Promise<string> {
+async function auditDigest(value: unknown): Promise<string> {
   const canonical = stableStringify(JSON.parse(JSON.stringify(value ?? null)))
   return `sha256:${await hashToken(canonical)}`
 }
@@ -365,7 +365,7 @@ export async function recordApprovals(
 // ---- Export ---------------------------------------------------------------------------------------
 
 /** Rows read per round trip while an export streams. */
-export const AUDIT_EXPORT_BATCH = 500
+const AUDIT_EXPORT_BATCH = 500
 
 /**
  * The tenant's audit events matching `query`, a batch at a time, through `write`. Without a
@@ -439,7 +439,7 @@ export async function exportAudit(
 }
 
 /** One export, its caller already admitted: reads `db` and writes each event through `write`. */
-export type AuditExportRun = (
+type AuditExportRun = (
   db: AgentsDatabase,
   write: (event: AuditEvent) => Promise<void>,
   shouldStop?: () => boolean

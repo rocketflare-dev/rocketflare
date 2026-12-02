@@ -81,7 +81,7 @@ export function inventoryAgent(
  * source, and a bundled function does not know the name it was exported under), whose `units`
  * the app hands in. The config test fails when the file no longer matches the source.
  */
-export interface UnitPublicFunctions {
+interface UnitPublicFunctions {
   readonly unit: string
   readonly functions: readonly { readonly name: string; readonly callers: readonly string[] }[]
 }
@@ -119,11 +119,11 @@ function unitSurfaces(unit: InventorySourceUnit | null, tools: readonly Tool[]):
  * The context every builder is called with: a request's (`ctx`), or the gate's stub (no database),
  * whose config the app's loader validates (`loadConfig`, `kit.config`).
  */
-export type InventoryToolContext =
+type InventoryToolContext =
   | { ctx: AgentToolContext; loadConfig?: undefined }
   | { ctx?: undefined; loadConfig: ConfigLoader }
 
-export type InventoryOptions = InventoryToolContext & InventoryOptionsBase
+type InventoryOptions = InventoryToolContext & InventoryOptionsBase
 
 interface InventoryOptionsBase {
   /**
@@ -210,7 +210,7 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
  * and platform, so a builder that reads its settings row answers, but every flag on and every
  * permission granted, so each returns the most it ever would. The tools are built, never run.
  */
-export interface InventoryContextBase
+interface InventoryContextBase
   extends Pick<
     AgentToolContext,
     'db' | 'cfg' | 'env' | 'platform' | 'units' | 'contracts' | 'actor'
@@ -219,7 +219,7 @@ export interface InventoryContextBase
   userId: string
 }
 
-export function inventoryToolContext(base: InventoryContextBase): AgentToolContext {
+function inventoryToolContext(base: InventoryContextBase): AgentToolContext {
   return {
     db: base.db,
     cfg: base.cfg,
@@ -265,7 +265,7 @@ export async function tenantInventory(
 }
 
 /** What the gate reports for one finding — a set that breaks the trifecta or an agent's ceiling. */
-export interface GovernanceFinding {
+interface GovernanceFinding {
   kind: 'trifecta' | 'autonomy'
   /** The unit, or `chat` / `agents` for a surface's whole set. */
   unit: string

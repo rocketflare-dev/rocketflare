@@ -2,8 +2,6 @@
 # May only shrink: give one an actor, or unexport it, then `pnpm kit:boundaries --update`. Never add a line.
 apps/web/src/api/services/agents/audit.ts#exportAudit
 apps/web/src/api/services/agents/autonomy-limits.ts#listAutonomyLimits
-apps/web/src/api/services/agents/autonomy-limits.ts#removeAutonomyLimit
-apps/web/src/api/services/agents/autonomy-limits.ts#setAutonomyLimit
 apps/web/src/api/services/agents/autonomy-limits.ts#tenantAutonomyFor
 apps/web/src/api/services/agents/run-reads.ts#settleOnRead
 apps/web/src/api/services/agents/run-stream.ts#tailRunEvents
@@ -28,15 +26,8 @@ apps/web/src/api/services/ai/usage.ts#tenantAgentSpendToday
 apps/web/src/api/services/budgets.ts#assertChainCapacity
 apps/web/src/api/services/budgets.ts#assertDomainSpend
 apps/web/src/api/services/budgets.ts#budgetOverview
-apps/web/src/api/services/budgets.ts#countActiveRunsWhere
-apps/web/src/api/services/budgets.ts#removeBudgetOverride
 apps/web/src/api/services/budgets.ts#resolveBudgetChain
 apps/web/src/api/services/budgets.ts#setBudgetOverride
-apps/web/src/api/services/evals.ts#exportEvalCase
-apps/web/src/api/services/feedback.ts#listFeedback
-apps/web/src/api/services/feedback.ts#myFeedback
-apps/web/src/api/services/feedback.ts#recordFeedback
-apps/web/src/api/services/feedback.ts#withdrawFeedback
 apps/web/src/api/services/group-admin.ts#refuseWhileInUse
 apps/web/src/api/services/invitations.ts#bulkInvite
 apps/web/src/api/services/invitations.ts#createInvitation
@@ -47,6 +38,3 @@ apps/web/src/api/services/invitations.ts#revokeInvitationsIssuedBy
 apps/web/src/api/services/members.ts#countOwners
 apps/web/src/api/services/notifications.ts#markNotificationsReadByData
 apps/web/src/api/services/tenant-admin.ts#deleteTenantConfirmed
-apps/web/src/api/services/traces.ts#getTrace
-apps/web/src/api/services/traces.ts#listTraces
-apps/web/src/api/services/traces.ts#resolveTraceId

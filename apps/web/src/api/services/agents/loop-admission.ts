@@ -46,7 +46,7 @@ export function runLoopAdmission(
 }
 
 /** What the facade reads off an agent context the runtime did not build. */
-export interface UnadmittedAgentContext {
+interface UnadmittedAgentContext {
   db: AgentsDatabase
   cfg: Partial<Pick<AgentsConfig, 'AGENT_AUDIT_FULL_ARGS'>>
   logger: Logger

@@ -58,7 +58,7 @@ import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
  * Who is reading, in which tenant. `tenantId` is the auth context's, never the request's; `auth`
  * carries the ability every read asserts (`read AgentRun`) before its first query.
  */
-export interface RunReadScope {
+interface RunReadScope {
   db: AgentsDatabase
   tenantId: string
   auth: RunCaller
@@ -70,7 +70,7 @@ export interface RunReadScope {
  * what announcing the settle needs (`settled`, `defer`): a run settled here has no Workflow step to
  * announce it, so the read does, after its response.
  */
-export interface RunSettleDeps {
+interface RunSettleDeps {
   db: AgentsDatabase
   runs: AgentRunEngine | null
   agents: AgentDirectory
@@ -80,7 +80,7 @@ export interface RunSettleDeps {
 }
 
 /** A read that may settle the run it reads. */
-export type RunReadDeps = RunReadScope & RunSettleDeps
+type RunReadDeps = RunReadScope & RunSettleDeps
 
 /**
  * Tenant-scoped lookup plus the ownership check: another member's run is the same 404 as none.

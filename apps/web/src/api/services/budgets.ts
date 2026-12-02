@@ -57,14 +57,14 @@ import { BudgetExceededError, microcentsOf } from './ai/budgets'
 import { chatSpendToday, domainSpendToday, tenantAgentSpendToday } from './ai/usage'
 
 /** One level's caps in the units the checks use. Absent = no cap on that axis. */
-export interface LevelCaps {
+interface LevelCaps {
   key: string
   dailyMicrocents?: number
   maxActiveRuns?: number
 }
 
 /** The levels above one run of `agentKey`. `domain` is null for `core`. */
-export interface BudgetChain {
+interface BudgetChain {
   agent: LevelCaps
   domain: LevelCaps | null
   tenant: LevelCaps
@@ -76,7 +76,7 @@ const orUndefined = (v: number | null | undefined) => (v === null ? undefined : 
 const usdOf = (microcents: number) => microcents / MICROCENTS_PER_USD
 
 /** 429 `agent_runs_limit` for a level above the run: the agent's or the domain's active-run cap. */
-export class LevelRunsLimitError extends ApiError {
+class LevelRunsLimitError extends ApiError {
   constructor(scope: 'agent' | 'domain', key: string, active: number, max: number) {
     const who = scope === 'agent' ? `The agent ${key}` : `The ${key} domain`
     super(
@@ -103,7 +103,7 @@ function agentCodeCaps(agents: AgentDirectory, agentKey: string): Omit<LevelCaps
 }
 
 /** What a unit's budget reads from it: the caps it declares (`defineDomain({ budget })`). */
-export interface BudgetUnit extends CoreUnit {
+interface BudgetUnit extends CoreUnit {
   readonly budget?: { readonly dailyCostUsd?: number; readonly maxActiveRuns?: number }
 }
 
@@ -200,7 +200,7 @@ export async function resolveBudgetChain(
 }
 
 /** Runs queued, running or parked — the tenant's, or one agent's or one domain's within it. */
-export async function countActiveRunsWhere(
+async function countActiveRunsWhere(
   db: AgentsDatabase,
   tenantId: string,
   filter: { agentKey?: string; domain?: string } = {}
@@ -400,7 +400,7 @@ export async function setBudgetOverride(
 }
 
 /** 404 `budget_override_not_found` when there is none. */
-export async function removeBudgetOverride(
+async function removeBudgetOverride(
   db: AgentsDatabase,
   tenantId: string,
   scope: BudgetOverrideScope,
@@ -521,7 +521,7 @@ const utcDayStart = (now: Date) =>
   new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate()))
 
 /** Who administers the overrides, in which tenant. `tenantId` is the auth context's. */
-export interface BudgetAdminScope {
+interface BudgetAdminScope {
   db: AgentsDatabase
   cfg: AgentsConfig
   tenantId: string

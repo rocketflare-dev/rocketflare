@@ -40,7 +40,7 @@ import { NotFoundError } from '../utils/core/errors'
 import { SEARCH_KNOWLEDGE_TOOL } from './ai/tools/search-knowledge'
 
 /** Earlier turns a promoted chat case keeps — enough to reproduce the turn, not the whole thread. */
-export const EVAL_EXPORT_HISTORY_MAX = 12
+const EVAL_EXPORT_HISTORY_MAX = 12
 
 /** Longest context document kept per case; a case file is read by people in a pull request. */
 const CONTEXT_DOC_MAX_CHARS = 8000
@@ -221,7 +221,7 @@ async function caseFromRun(db: AgentsDatabase, tenantId: string, runId: string):
   })
 }
 
-export function exportEvalCase(
+function exportEvalCase(
   db: AgentsDatabase,
   tenantId: string,
   query: EvalExportQuery

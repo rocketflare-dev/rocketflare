@@ -121,7 +121,7 @@ function aggregateQuery(
   `
 }
 
-export async function listTraces(
+async function listTraces(
   db: AgentsDatabase,
   cfg: AgentsConfig,
   tenantId: string,
@@ -158,11 +158,7 @@ export async function listTraces(
  * trace id) or an assistant message (the turn that wrote it). Both lookups carry the tenant, so
  * another tenant's run id is exactly as unknown as a made-up one.
  */
-export async function resolveTraceId(
-  db: AgentsDatabase,
-  tenantId: string,
-  id: string
-): Promise<string> {
+async function resolveTraceId(db: AgentsDatabase, tenantId: string, id: string): Promise<string> {
   if (isTraceId(id)) return id
   const [run] = await db
     .select({ id: agentRuns.id, traceId: agentRuns.traceId })
@@ -179,7 +175,7 @@ export async function resolveTraceId(
   throw new NotFoundError('No trace for that id', 'trace_not_found')
 }
 
-export async function getTrace(
+async function getTrace(
   db: AgentsDatabase,
   cfg: AgentsConfig,
   tenantId: string,
@@ -220,7 +216,7 @@ export async function getTrace(
 }
 
 /** Who reads, in which tenant. `tenantId` is the auth context's, never the request's. */
-export interface TraceReader {
+interface TraceReader {
   db: AgentsDatabase
   cfg: AgentsConfig
   tenantId: string

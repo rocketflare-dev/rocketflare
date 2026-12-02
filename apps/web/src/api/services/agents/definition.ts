@@ -91,7 +91,7 @@ export interface AgentInterruptAnswer {
 }
 
 /** How a replay treats one `ctx.once` — see {@link AgentContext.once}. */
-export interface OnceOptions {
+interface OnceOptions {
   /**
    * `'serve'` (default) — hand back the recording; `'rerun'` — a live replay calls `fn` again (a
    * pure model call); `'inner'` — every replay calls `fn` again and serves what is recorded INSIDE
@@ -319,7 +319,7 @@ export interface AgentContext<Input = unknown> {
  * it. Platform-neutral — it names no binding — so a service that only lists, checks or enqueues
  * agents never reaches the run's context. An {@link AgentDefinition} adds `run`.
  */
-export interface AgentEntry<Input = unknown, Output = unknown> {
+interface AgentEntry<Input = unknown, Output = unknown> {
   meta: AgentMeta<Input, Output>
   /**
    * Plugin events that START this agent on their own (D42) — `eventTrigger(event, { where?, input })`

@@ -24,7 +24,7 @@ import {
 import { agentTriggerSubscribers } from './triggers'
 
 /** Nightly retention for the tool-loop journal. */
-export const pruneAgentTurns: ScheduledTask = {
+const pruneAgentTurns: ScheduledTask = {
   name: 'pruneAgentTurns',
   allTenants: true,
   async run({ db, config, logger }) {
@@ -34,7 +34,7 @@ export const pruneAgentTurns: ScheduledTask = {
 }
 
 /** Nightly retention for the agent audit record. */
-export const pruneAuditEvents: ScheduledTask = {
+const pruneAuditEvents: ScheduledTask = {
   name: 'pruneAuditEvents',
   allTenants: true,
   async run({ db, config, logger }) {
@@ -57,7 +57,7 @@ export function sweepLostRunsTask(agents: AgentDirectory): ScheduledTask {
 }
 
 /** Hourly (:16): remind the people an agent is still waiting on. */
-export function sendRemindersTask(agents: AgentDirectory): ScheduledTask {
+function sendRemindersTask(agents: AgentDirectory): ScheduledTask {
   return {
     name: 'sendReminders',
     allTenants: true,
@@ -69,7 +69,7 @@ export function sendRemindersTask(agents: AgentDirectory): ScheduledTask {
 }
 
 /** The agents unit: a kit unit that also carries the app's agent directory. */
-export interface KitAgentsUnit extends CoreUnit {
+interface KitAgentsUnit extends CoreUnit {
   /** The app's agents, as `src/kit.ts` handed them to {@link createKitAgentsUnit}. */
   readonly agentDirectory: AgentDirectory<AnyAgentDefinition>
 }

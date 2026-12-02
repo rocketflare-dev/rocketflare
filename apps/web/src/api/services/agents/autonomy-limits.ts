@@ -79,7 +79,7 @@ export async function listAutonomyLimits(
  * `autonomy_above_ceiling` (a unit has no ceiling of its own: its agents' are each applied at run
  * time, the lower one answering). Returns the limit and the one it replaced, for the audit row.
  */
-export async function setAutonomyLimit(
+async function setAutonomyLimit(
   db: AgentsDatabase,
   agents: AgentDirectory,
   units: readonly CoreUnit[],
@@ -122,7 +122,7 @@ export async function setAutonomyLimit(
 }
 
 /** Remove one limit; returns the value it held. 404 `autonomy_limit_not_found` when there is none. */
-export async function removeAutonomyLimit(
+async function removeAutonomyLimit(
   db: AgentsDatabase,
   tenantId: string,
   scope: AutonomyLimitScope,
@@ -178,7 +178,7 @@ export async function tenantAutonomyFor(
 // ---- Administering the limits as a person ---------------------------------------------------------
 
 /** Who changes a limit, in which organisation, and where its activity row goes. */
-export interface AutonomyAdminScope {
+interface AutonomyAdminScope {
   db: AgentsDatabase
   tenantId: string
   /** Its `ability` (asserted) and, for the change's audit and activity rows, `user.id`. */

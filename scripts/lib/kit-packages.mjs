@@ -1211,30 +1211,31 @@ const AI_ENTRIES = Object.freeze([
 
 /** kit-agents' public modules. */
 const AGENTS_ENTRIES = Object.freeze([
-  // The package's unit, config slice, schema slice and relations; what an agent is.
+  // The unit, its config slice, its schema slice and relations.
   'services/agents/kit-unit',
   'services/agents/config',
   'db/schema/pkg/agents',
   'db/schema/pkg/agents-relations',
+  // What an agent is, and what agents compose: fan-out, triggers, loop admission.
   'services/agents/definition',
-  // What the Example routes call: runs, asks, audit, autonomy, inventory, stats, budgets,
-  // feedback, evals, traces.
-  'services/agents/asks',
-  'services/agents/audit',
-  'services/agents/autonomy-limits',
-  'services/agents/inventory',
+  'services/agents/fanout',
+  'services/agents/triggers',
+  'services/agents/loop-admission',
+  // Runs: start, steer and cancel, read, stream, and their asks.
   'services/agents/run-actions',
   'services/agents/run-reads',
   'services/agents/run-stream',
-  'services/agents/stats',
+  'services/agents/asks',
+  // Governance: the audit record, autonomy limits, the inventory, budgets.
+  'services/agents/audit',
+  'services/agents/autonomy-limits',
+  'services/agents/inventory',
   'services/budgets',
-  'services/evals',
+  // Quality: stats, feedback, eval cases, traces.
+  'services/agents/stats',
   'services/feedback',
+  'services/evals',
   'services/traces',
-  // What the example agents and the plugin API barrel compose: fan-out, triggers, admission.
-  'services/agents/fanout',
-  'services/agents/loop-admission',
-  'services/agents/triggers',
 ])
 
 /** kit-mcp's public modules. */

@@ -72,7 +72,7 @@ import { getRun, toAgentRun, toAgentRunEvent } from './runs'
  * latency-bound either: reaching the real 10-minute cap is ~320 ticks of real queries, which a test
  * over a slow link cannot afford, so the cap test lowers `maxMs` instead of raising its timeout.
  */
-export interface RunStreamDeps {
+interface RunStreamDeps {
   now: () => number
   sleep: (ms: number) => Promise<void>
   maxMs: number
@@ -90,7 +90,7 @@ export interface RunStreamSink {
   readonly aborted: boolean
 }
 
-export interface RunStreamParams extends Pick<AuthContext, 'actor'> {
+interface RunStreamParams extends Pick<AuthContext, 'actor'> {
   /** The stream's OWN client — never the request's, which is closed with the Response. */
   db: AgentsDatabase
   tenantId: string
@@ -136,7 +136,7 @@ export function runStreamTickMs(emptyTicks: number): number {
 }
 
 /** Why the loop stopped — logged, never sent: the client only ever sees the absence of a terminal. */
-export type RunStreamOutcome =
+type RunStreamOutcome =
   | 'terminal'
   | 'aborted'
   | 'idle_cap'

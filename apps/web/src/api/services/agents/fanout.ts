@@ -27,10 +27,10 @@ import { InterruptRequested } from '../ai/agent-loop'
 import { decideWithShapes } from './decisions'
 import type { AgentContext } from './definition'
 
-export const AGENT_MAP_DEFAULT_CONCURRENCY = 4
-export const AGENT_MAP_MAX_CONCURRENCY = 6
+const AGENT_MAP_DEFAULT_CONCURRENCY = 4
+const AGENT_MAP_MAX_CONCURRENCY = 6
 /** Between a scope's prefix and the key inside it: `screen[42]/relevant`. */
-export const SCOPE_SEPARATOR = '/'
+const SCOPE_SEPARATOR = '/'
 
 export interface MapOptions<T> {
   /** Items in flight at once; clamped to 1…{@link AGENT_MAP_MAX_CONCURRENCY}. Default 4. */
@@ -43,7 +43,7 @@ export interface MapOptions<T> {
 }
 
 /** A context before `scope`/`map` are attached — what the runtime and replay build. */
-export type BaseAgentContext<Input = unknown> = Omit<AgentContext<Input>, 'scope' | 'map'>
+type BaseAgentContext<Input = unknown> = Omit<AgentContext<Input>, 'scope' | 'map'>
 
 /** Attach `scope` and `map` to a context; every scope it hands out has them too. */
 export function withFanout<Input>(base: BaseAgentContext<Input>): AgentContext<Input> {
