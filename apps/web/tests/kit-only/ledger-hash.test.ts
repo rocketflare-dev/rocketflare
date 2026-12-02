@@ -17,7 +17,9 @@ import {
   type LedgerRow,
   ledgerRows,
   loadTypeScript,
+  registryLeaks,
   renderLedger,
+  staleOutputs,
 } from '../../../../scripts/lib/ledger-hash.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -438,8 +440,8 @@ describe('template literal types — walked, never printed', () => {
     const a = rows(tpl('plugin'))
     const b = rows(tpl('unit'))
     for (const r of [...a, ...b]) expect(r.fallbacks).toEqual([])
-    expect(a.find(r => r.name === 'PluginKey')?.shape).toBe('type=tpl("plugin:"${string}"")')
-    expect(a.find(r => r.name === 'keyOf')?.shape).toBe('fn(string)=>tpl("plugin:"${string}"")')
+    expect(a.find(r => r.name === 'PluginKey')?.shape).toBe(`type=tpl("plugin:"\${string}"")`)
+    expect(a.find(r => r.name === 'keyOf')?.shape).toBe(`fn(string)=>tpl("plugin:"\${string}"")`)
     expect(b.find(r => r.name === 'keyOf')?.hash).not.toBe(a.find(r => r.name === 'keyOf')?.hash)
   })
 })
@@ -643,5 +645,41 @@ describe('the entries of each package', () => {
     expect(subpathOf('apps/web/tests/mocks/storage.ts')).toBe('./testing/storage')
     expect(subpathOf('scripts/lib/surface.mjs')).toBe('./lib/surface')
     expect(() => subpathOf('docs/x.md')).toThrow(/under no source root/)
+  })
+})
+
+describe('the two checks kit.yml runs', () => {
+  it('--check: a file whose committed text differs, or is missing, is stale; an equal one is not', () => {
+    const outputs: [string, string][] = [
+      ['docs/ledger/a.json', 'A'],
+      ['docs/ledger/b.json', 'B'],
+      ['docs/ledger/c.json', 'C'],
+    ]
+    const committed: Record<string, string> = {
+      'docs/ledger/a.json': 'A',
+      'docs/ledger/b.json': 'b',
+    }
+    expect(staleOutputs(outputs, f => committed[f] ?? null).map(([f]) => f)).toEqual([
+      'docs/ledger/b.json',
+      'docs/ledger/c.json',
+    ])
+  })
+
+  it('--registries: a row whose hash moved, or a key one side lacks, leaks; an exempt key does not', () => {
+    const app = [
+      { key: 'k/./a#same', hash: '1' },
+      { key: 'k/./a#moved', hash: '2' },
+      { key: 'k/./a#exempt', hash: '3' },
+      { key: 'k/./a#appOnly', hash: '4' },
+    ]
+    const fixture = [
+      { key: 'k/./a#same', hash: '1' },
+      { key: 'k/./a#moved', hash: '9' },
+      { key: 'k/./a#exempt', hash: '8' },
+      { key: 'k/./a#fixtureOnly', hash: '5' },
+    ]
+    const { differ, fixtureOnly } = registryLeaks(app, fixture, { 'k/./a#exempt': 'the registry' })
+    expect(differ.map(r => r.key)).toEqual(['k/./a#moved', 'k/./a#appOnly'])
+    expect(fixtureOnly.map(r => r.key)).toEqual(['k/./a#fixtureOnly'])
   })
 })

@@ -83,4 +83,13 @@ export function renderLedger(
   pkg: string,
   rows: readonly Pick<LedgerRow, 'key' | 'kind' | 'tier' | 'hash' | 'refs' | 'deprecated'>[]
 ): string
+export function staleOutputs(
+  outputs: readonly (readonly [string, string])[],
+  read: (file: string) => string | null
+): (readonly [string, string])[]
+export function registryLeaks<R extends { key: string; hash: string }>(
+  appRows: readonly R[],
+  fixtureRows: readonly R[],
+  exempt?: Readonly<Record<string, string>>
+): { differ: R[]; fixtureOnly: R[] }
 export const exists: (p: string) => boolean

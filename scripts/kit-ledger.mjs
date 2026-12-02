@@ -38,7 +38,9 @@ import {
   LEDGER_DIR,
   ledgerRows,
   loadTypeScript,
+  registryLeaks,
   renderLedger,
+  staleOutputs,
 } from './lib/ledger-hash.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -170,12 +172,11 @@ function main(argv) {
   if (registries) {
     const app = generate({ registry: 'app' })
     const fixture = generate({ registry: 'fixture' })
-    const other = new Map(fixture.rows.map(r => [r.key, r]))
-    const leaks = app.rows.filter(r => {
-      const o = other.get(r.key)
-      return (!o || o.hash !== r.hash) && !REGISTRY_EXEMPT[r.key]
-    })
-    const missing = fixture.rows.filter(r => !app.rows.some(a => a.key === r.key))
+    const { differ: leaks, fixtureOnly: missing } = registryLeaks(
+      app.rows,
+      fixture.rows,
+      REGISTRY_EXEMPT
+    )
     const times = `app: ${formatTimings(app.timings)}\nfixture: ${formatTimings(fixture.timings)}`
     if (leaks.length === 0 && missing.length === 0) {
       console.log(
@@ -215,9 +216,9 @@ function main(argv) {
   }
 
   const outputs = render(result)
-  const stale = outputs.filter(([file, text]) => {
+  const stale = staleOutputs(outputs, file => {
     const abs = path.join(REPO_ROOT, file)
-    return !existsSync(abs) || readFileSync(abs, 'utf8') !== text
+    return existsSync(abs) ? readFileSync(abs, 'utf8') : null
   })
   const timing = formatTimings(result.timings)
   if (check) {

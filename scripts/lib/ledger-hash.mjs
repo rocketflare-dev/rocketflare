@@ -559,7 +559,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
   /** The parameters and return of a signature declaration, names dropped. */
   function signatureOfNode(ctx, decl) {
     const tps = typeParamsOfNode(ctx, decl.typeParameters)
-    const params = decl.parameters.map((p, i) => {
+    const params = decl.parameters.map(p => {
       if (ts.isIdentifier(p.name) && p.name.text === 'this') {
         return `this:${p.type ? nodeType(ctx, p.type) : 'any'}`
       }
@@ -568,7 +568,6 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
       let t
       if (p.type) t = nodeType(ctx, p.type)
       else t = typeOfType(ctx, checker.getTypeAtLocation(p))
-      void i
       return `${rest}${optional}${t}`
     })
     let ret
@@ -1419,6 +1418,27 @@ export function ledgerRows(hasher, entries, repoRoot) {
     }
   }
   return rows
+}
+
+/**
+ * The outputs (`[[file, text]]`) whose committed text differs from the fresh one: `read(file)` is
+ * the committed text, or null when there is none. The freshness check (`--check`).
+ */
+export function staleOutputs(outputs, read) {
+  return outputs.filter(([file, text]) => read(file) !== text)
+}
+
+/**
+ * The rows whose hash differs between two registries (`--registries`), and the keys only one side
+ * has, ignoring `exempt` (`{ key: reason }`).
+ */
+export function registryLeaks(appRows, fixtureRows, exempt = {}) {
+  const other = new Map(fixtureRows.map(r => [r.key, r]))
+  const mine = new Set(appRows.map(r => r.key))
+  return {
+    differ: appRows.filter(r => !exempt[r.key] && other.get(r.key)?.hash !== r.hash),
+    fixtureOnly: fixtureRows.filter(r => !exempt[r.key] && !mine.has(r.key)),
+  }
 }
 
 /** True when a file exists (a `.d.mts` beside a script). */
