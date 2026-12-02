@@ -3306,8 +3306,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `new URL`; an engine test does neither; a UI test is sorted by what it imports alone, since its
   network is a stub. A route is scaffold when the file its router is declared in is: read from the
   `mounts` / `publicMounts` tuples, longest prefix first, so a query surface the engine's index
-  mounts itself under an `apiPrefixes` entry is an engine route; `/api/<id>`, `/api/hooks/<id>` and
-  any `apiPrefixes` entry no literal tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
+  mounts itself under an `apiPrefixes` entry is an engine route. A tuple's prefix may be a
+  constant: the file's own `const`, or one imported from another plugin file up to two imports
+  away, a template or `+` of such constants included. `/api/<id>`, `/api/hooks/<id>` and any
+  `apiPrefixes` entry no tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
   ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
   them). `example-feature` is the sorted reference: `api/**`, `ui/pages/**`, `ui/routes.ts`, its
   CLI tree and `tests/{api,ui}/routes/**` are scaffold; its routes are thin, each calling one

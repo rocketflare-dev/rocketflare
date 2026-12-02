@@ -449,3 +449,73 @@ describe('plugin check — an entry may be a list of files', () => {
     ])
   })
 })
+
+describe('plugin check — a mount prefix may be a constant', () => {
+  const HEAD = "import { request } from '@testkit/integration'\n"
+  // An engine query router the engine's index mounts under the plugin's own prefix: a test
+  // requesting it is an engine test ONLY if the prefix is read, since `/api/gamma` is scaffold by
+  // default. Each case writes the prefix another way: `head` lines go above the declaration.
+  const withPrefix = (head: string, prefixExpr: string, more: Record<string, string> = {}) => {
+    const files = { ...tree(), ...more }
+    files[`${P}/index.ts`] = [
+      "import { gammaRouter } from './api/mount'",
+      "import { queryRouter } from './query/router'",
+      head,
+      `export const gammaServer = { mounts: [['/api/gamma', gammaRouter], [${prefixExpr}, queryRouter]] }`,
+      '',
+    ].join('\n')
+    files[`${P}/query/router.ts`] = 'export const queryRouter = {}\n'
+    files[`${P}/tests/api/query.test.ts`] =
+      `${HEAD}it('x', () => request('/api/gamma/query/run'))\n`
+    return check(sorted(), files).filter(p => p.kind === 'test-sort')
+  }
+  const SHARED_WITH_ROOT = {
+    [`${S}/index.ts`]:
+      "export const GAMMA = 'gamma'\nexport const GAMMA_QUERY_ROOT = '/api/gamma/query'\n",
+  }
+
+  const resolved: Record<string, [string, string, Record<string, string>]> = {
+    'a const of the same file': ["const QUERY_ROOT = '/api/gamma/query'", 'QUERY_ROOT', {}],
+    'imported from the shared contracts': [
+      "import { GAMMA_QUERY_ROOT } from '@rocketflare/shared/plugins/gamma/index'",
+      'GAMMA_QUERY_ROOT',
+      SHARED_WITH_ROOT,
+    ],
+    'two hops: re-exported, renamed, by the file it is imported from': [
+      "import { ROOT } from './public'",
+      'ROOT',
+      {
+        [`${P}/public.ts`]:
+          "export { listGammaNotesAs } from './services/notes'\nexport { QUERY_ROOT as ROOT } from './paths'\n",
+        [`${P}/paths.ts`]: "export const QUERY_ROOT = '/api/gamma/query' as const\n",
+      },
+    ],
+    'a template of constants': [
+      "import { GAMMA } from '@rocketflare/shared/plugins/gamma/index'\nconst API = '/api'",
+      // biome-ignore lint/suspicious/noTemplateCurlyInString: the fixture's source text
+      '`${API}/${GAMMA}/query`',
+      {},
+    ],
+    'a concatenation of constants': [
+      "const BASE = '/api/gamma'\nconst QUERY = BASE + '/query'",
+      'QUERY',
+      {},
+    ],
+  }
+
+  it.each(Object.entries(resolved))('reads the prefix: %s', (_, [head, expr, more]) => {
+    expect(withPrefix(head, expr, more)).toEqual([])
+  })
+
+  it('skips a prefix it cannot resolve, as before (the default sorts it scaffold)', () => {
+    // A call, and a name three hops away: neither is read, so `/api/gamma` claims the path.
+    expect(withPrefix('const QUERY = rootOf()', 'QUERY')).toHaveLength(1)
+    expect(
+      withPrefix("import { ROOT } from './public'", 'ROOT', {
+        [`${P}/public.ts`]: "export { ROOT } from './a'\n",
+        [`${P}/a.ts`]: "export { ROOT } from './b'\n",
+        [`${P}/b.ts`]: "export const ROOT = '/api/gamma/query'\n",
+      })
+    ).toHaveLength(1)
+  })
+})
