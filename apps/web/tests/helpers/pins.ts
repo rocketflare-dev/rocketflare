@@ -3,7 +3,8 @@
  * one test per case. A refactor of access-control code records its pins before it moves anything
  * (`ROLE_PINS_WRITE=1 pnpm test api <file>` on the base commit), commits the JSON beside the test,
  * then moves the rule; the pins must pass unchanged. A deliberate change of answer re-records the
- * one file on purpose and the diff of the JSON is the change, reviewed like code.
+ * one file on purpose and the diff of the JSON is the change, reviewed like code. The JSON is
+ * Biome's to lay out: run `pnpm lint:fix` after a write, or the diff is mostly whitespace.
  *
  *     const pins = pinFile('role-rules-reads')
  *     it('owner GET /api/activity', async () => pins.check('owner GET /api/activity', await observe()))

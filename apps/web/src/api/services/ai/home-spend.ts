@@ -15,7 +15,7 @@ import {
 } from '@rocketflare/shared/home'
 import { and, eq, gte, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import { aiUsage } from '../../../db/schema/ai-usage'
-import { isAdminLevel } from '../../middleware/permissions'
+import { holdsIn } from '../../middleware/permissions'
 import type { HomeContext } from '../home'
 import type { AiConfig } from './config'
 
@@ -39,7 +39,7 @@ export async function homeSpend({
   auth,
   now,
 }: HomeContext): Promise<HomeSummary['spend']> {
-  if (!isAdminLevel(auth)) return null
+  if (!holdsIn(auth, undefined, 'manage', 'AiConfig')) return null
   const scopes = (Object.keys(SPEND_SCOPES) as HomeSpendScope[]).filter(
     s => SPEND_SCOPES[s].budget(cfg) !== undefined
   )

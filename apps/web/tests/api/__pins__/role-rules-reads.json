@@ -1,81 +1,79 @@
 {
-  "GET /api/activity · admin": {
+  "GET /api/activity \u00b7 admin": {
     "status": 200
   },
-  "GET /api/activity · gaMember": {
+  "GET /api/activity \u00b7 gaMember": {
     "status": 200
   },
-  "GET /api/activity · gaNone": {
+  "GET /api/activity \u00b7 gaNone": {
     "status": 403
   },
-  "GET /api/activity · keyAdmin": {
+  "GET /api/activity \u00b7 keyAdmin": {
     "status": 200
   },
-  "GET /api/activity · keyM1": {
+  "GET /api/activity \u00b7 keyM1": {
     "status": 403
   },
-  "GET /api/activity · keyOwner": {
+  "GET /api/activity \u00b7 keyOwner": {
     "status": 200
   },
-  "GET /api/activity · m1": {
+  "GET /api/activity \u00b7 m1": {
     "status": 403
   },
-  "GET /api/activity · m2": {
+  "GET /api/activity \u00b7 m2": {
     "status": 403
   },
-  "GET /api/activity · m3": {
+  "GET /api/activity \u00b7 m3": {
     "status": 403
   },
-  "GET /api/activity · owner": {
+  "GET /api/activity \u00b7 owner": {
     "status": 200
   },
-  "GET /api/activity · support": {
+  "GET /api/activity \u00b7 support": {
     "status": 200
   },
-  "GET /api/agents/audit/export · admin": {
+  "GET /api/agents/audit/export \u00b7 admin": {
     "status": 200
   },
-  "GET /api/agents/audit/export · gaMember": {
+  "GET /api/agents/audit/export \u00b7 gaMember": {
     "status": 200
   },
-  "GET /api/agents/audit/export · gaNone": {
+  "GET /api/agents/audit/export \u00b7 gaNone": {
     "status": 403
   },
-  "GET /api/agents/audit/export · keyAdmin": {
+  "GET /api/agents/audit/export \u00b7 keyAdmin": {
     "status": 200
   },
-  "GET /api/agents/audit/export · keyM1": {
+  "GET /api/agents/audit/export \u00b7 keyM1": {
     "status": 403
   },
-  "GET /api/agents/audit/export · keyOwner": {
+  "GET /api/agents/audit/export \u00b7 keyOwner": {
     "status": 200
   },
-  "GET /api/agents/audit/export · m1": {
+  "GET /api/agents/audit/export \u00b7 m1": {
     "status": 403
   },
-  "GET /api/agents/audit/export · m2": {
+  "GET /api/agents/audit/export \u00b7 m2": {
     "status": 403
   },
-  "GET /api/agents/audit/export · m3": {
+  "GET /api/agents/audit/export \u00b7 m3": {
     "status": 403
   },
-  "GET /api/agents/audit/export · owner": {
+  "GET /api/agents/audit/export \u00b7 owner": {
     "status": 200
   },
-  "GET /api/agents/audit/export · support": {
+  "GET /api/agents/audit/export \u00b7 support": {
     "status": 200
   },
-  "GET /api/agents/interrupts mine · admin": {
+  "GET /api/agents/interrupts mine \u00b7 admin": {
     "status": 200,
-    "items": [
-      "askSystem"
-    ]
+    "items": ["askSystem"]
   },
-  "GET /api/agents/interrupts mine · gaMember": {
+  "GET /api/agents/interrupts mine \u00b7 gaMember": {
     "status": 200,
     "items": []
   },
-  "GET /api/agents/interrupts mine · gaNone": {
+  "GET /api/agents/interrupts mine \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -83,57 +81,39 @@
       "code": "no_tenant"
     }
   },
-  "GET /api/agents/interrupts mine · keyAdmin": {
+  "GET /api/agents/interrupts mine \u00b7 keyAdmin": {
     "status": 200,
-    "items": [
-      "askSystem"
-    ]
+    "items": ["askSystem"]
   },
-  "GET /api/agents/interrupts mine · keyM1": {
+  "GET /api/agents/interrupts mine \u00b7 keyM1": {
     "status": 200,
-    "items": [
-      "askM1",
-      "askM1groups"
-    ]
+    "items": ["askM1", "askM1groups"]
   },
-  "GET /api/agents/interrupts mine · keyOwner": {
+  "GET /api/agents/interrupts mine \u00b7 keyOwner": {
     "status": 200,
-    "items": [
-      "askSystem"
-    ]
+    "items": ["askSystem"]
   },
-  "GET /api/agents/interrupts mine · m1": {
+  "GET /api/agents/interrupts mine \u00b7 m1": {
     "status": 200,
-    "items": [
-      "askM1",
-      "askM1groups"
-    ]
+    "items": ["askM1", "askM1groups"]
   },
-  "GET /api/agents/interrupts mine · m2": {
+  "GET /api/agents/interrupts mine \u00b7 m2": {
     "status": 200,
-    "items": [
-      "askM2",
-      "askSystem"
-    ]
+    "items": ["askM2", "askSystem"]
   },
-  "GET /api/agents/interrupts mine · m3": {
+  "GET /api/agents/interrupts mine \u00b7 m3": {
     "status": 200,
-    "items": [
-      "askM3",
-      "askOwner-assignedM3"
-    ]
+    "items": ["askM3", "askOwner-assignedM3"]
   },
-  "GET /api/agents/interrupts mine · owner": {
+  "GET /api/agents/interrupts mine \u00b7 owner": {
     "status": 200,
-    "items": [
-      "askSystem"
-    ]
+    "items": ["askSystem"]
   },
-  "GET /api/agents/interrupts mine · support": {
+  "GET /api/agents/interrupts mine \u00b7 support": {
     "status": 200,
     "items": []
   },
-  "GET /api/agents/interrupts · admin": {
+  "GET /api/agents/interrupts \u00b7 admin": {
     "status": 200,
     "items": [
       {
@@ -162,7 +142,7 @@
       }
     ]
   },
-  "GET /api/agents/interrupts · gaMember": {
+  "GET /api/agents/interrupts \u00b7 gaMember": {
     "status": 200,
     "items": [
       {
@@ -191,7 +171,7 @@
       }
     ]
   },
-  "GET /api/agents/interrupts · gaNone": {
+  "GET /api/agents/interrupts \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -199,7 +179,7 @@
       "code": "no_tenant"
     }
   },
-  "GET /api/agents/interrupts · keyAdmin": {
+  "GET /api/agents/interrupts \u00b7 keyAdmin": {
     "status": 200,
     "items": [
       {
@@ -228,7 +208,7 @@
       }
     ]
   },
-  "GET /api/agents/interrupts · keyM1": {
+  "GET /api/agents/interrupts \u00b7 keyM1": {
     "status": 200,
     "items": [
       {
@@ -241,49 +221,7 @@
       }
     ]
   },
-  "GET /api/agents/interrupts · keyOwner": {
-    "status": 200,
-    "items": [
-      {
-        "row": "askM1",
-        "canAnswer": true
-      },
-      {
-        "row": "askM1groups",
-        "canAnswer": true
-      },
-      {
-        "row": "askM2",
-        "canAnswer": true
-      },
-      {
-        "row": "askM3",
-        "canAnswer": true
-      },
-      {
-        "row": "askOwner-assignedM3",
-        "canAnswer": true
-      },
-      {
-        "row": "askSystem",
-        "canAnswer": true
-      }
-    ]
-  },
-  "GET /api/agents/interrupts · m1": {
-    "status": 200,
-    "items": [
-      {
-        "row": "askM1",
-        "canAnswer": true
-      },
-      {
-        "row": "askM1groups",
-        "canAnswer": true
-      }
-    ]
-  },
-  "GET /api/agents/interrupts · m2": {
+  "GET /api/agents/interrupts \u00b7 keyOwner": {
     "status": 200,
     "items": [
       {
@@ -312,20 +250,20 @@
       }
     ]
   },
-  "GET /api/agents/interrupts · m3": {
+  "GET /api/agents/interrupts \u00b7 m1": {
     "status": 200,
     "items": [
       {
-        "row": "askM3",
+        "row": "askM1",
         "canAnswer": true
       },
       {
-        "row": "askOwner-assignedM3",
+        "row": "askM1groups",
         "canAnswer": true
       }
     ]
   },
-  "GET /api/agents/interrupts · owner": {
+  "GET /api/agents/interrupts \u00b7 m2": {
     "status": 200,
     "items": [
       {
@@ -354,7 +292,20 @@
       }
     ]
   },
-  "GET /api/agents/interrupts · support": {
+  "GET /api/agents/interrupts \u00b7 m3": {
+    "status": 200,
+    "items": [
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      }
+    ]
+  },
+  "GET /api/agents/interrupts \u00b7 owner": {
     "status": 200,
     "items": [
       {
@@ -383,33 +334,44 @@
       }
     ]
   },
-  "GET /api/agents/runs · admin": {
+  "GET /api/agents/interrupts \u00b7 support": {
     "status": 200,
     "items": [
-      "rGaMember",
-      "rM1",
-      "rM1groups",
-      "rM2",
-      "rM3",
-      "rM3core",
-      "rOwner",
-      "rSystem"
+      {
+        "row": "askM1",
+        "canAnswer": true
+      },
+      {
+        "row": "askM1groups",
+        "canAnswer": true
+      },
+      {
+        "row": "askM2",
+        "canAnswer": true
+      },
+      {
+        "row": "askM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askOwner-assignedM3",
+        "canAnswer": true
+      },
+      {
+        "row": "askSystem",
+        "canAnswer": true
+      }
     ]
   },
-  "GET /api/agents/runs · gaMember": {
+  "GET /api/agents/runs \u00b7 admin": {
     "status": 200,
-    "items": [
-      "rGaMember",
-      "rM1",
-      "rM1groups",
-      "rM2",
-      "rM3",
-      "rM3core",
-      "rOwner",
-      "rSystem"
-    ]
+    "items": ["rGaMember", "rM1", "rM1groups", "rM2", "rM3", "rM3core", "rOwner", "rSystem"]
   },
-  "GET /api/agents/runs · gaNone": {
+  "GET /api/agents/runs \u00b7 gaMember": {
+    "status": 200,
+    "items": ["rGaMember", "rM1", "rM1groups", "rM2", "rM3", "rM3core", "rOwner", "rSystem"]
+  },
+  "GET /api/agents/runs \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -417,92 +379,39 @@
       "code": "no_tenant"
     }
   },
-  "GET /api/agents/runs · keyAdmin": {
+  "GET /api/agents/runs \u00b7 keyAdmin": {
     "status": 200,
-    "items": [
-      "rGaMember",
-      "rM1",
-      "rM1groups",
-      "rM2",
-      "rM3",
-      "rM3core",
-      "rOwner",
-      "rSystem"
-    ]
+    "items": ["rGaMember", "rM1", "rM1groups", "rM2", "rM3", "rM3core", "rOwner", "rSystem"]
   },
-  "GET /api/agents/runs · keyM1": {
+  "GET /api/agents/runs \u00b7 keyM1": {
     "status": 200,
-    "items": [
-      "rM1",
-      "rM1groups"
-    ]
+    "items": ["rM1", "rM1groups"]
   },
-  "GET /api/agents/runs · keyOwner": {
+  "GET /api/agents/runs \u00b7 keyOwner": {
     "status": 200,
-    "items": [
-      "rGaMember",
-      "rM1",
-      "rM1groups",
-      "rM2",
-      "rM3",
-      "rM3core",
-      "rOwner",
-      "rSystem"
-    ]
+    "items": ["rGaMember", "rM1", "rM1groups", "rM2", "rM3", "rM3core", "rOwner", "rSystem"]
   },
-  "GET /api/agents/runs · m1": {
+  "GET /api/agents/runs \u00b7 m1": {
     "status": 200,
-    "items": [
-      "rM1",
-      "rM1groups"
-    ]
+    "items": ["rM1", "rM1groups"]
   },
-  "GET /api/agents/runs · m2": {
+  "GET /api/agents/runs \u00b7 m2": {
     "status": 200,
-    "items": [
-      "rGaMember",
-      "rM1",
-      "rM1groups",
-      "rM2",
-      "rM3",
-      "rOwner",
-      "rSystem"
-    ]
+    "items": ["rGaMember", "rM1", "rM1groups", "rM2", "rM3", "rOwner", "rSystem"]
   },
-  "GET /api/agents/runs · m3": {
+  "GET /api/agents/runs \u00b7 m3": {
     "status": 200,
-    "items": [
-      "rM3",
-      "rM3core"
-    ]
+    "items": ["rM3", "rM3core"]
   },
-  "GET /api/agents/runs · owner": {
+  "GET /api/agents/runs \u00b7 owner": {
     "status": 200,
-    "items": [
-      "rGaMember",
-      "rM1",
-      "rM1groups",
-      "rM2",
-      "rM3",
-      "rM3core",
-      "rOwner",
-      "rSystem"
-    ]
+    "items": ["rGaMember", "rM1", "rM1groups", "rM2", "rM3", "rM3core", "rOwner", "rSystem"]
   },
-  "GET /api/agents/runs · support": {
+  "GET /api/agents/runs \u00b7 support": {
     "status": 200,
-    "items": [
-      "rGaMember",
-      "rM1",
-      "rM1groups",
-      "rM2",
-      "rM3",
-      "rM3core",
-      "rOwner",
-      "rSystem"
-    ]
+    "items": ["rGaMember", "rM1", "rM1groups", "rM2", "rM3", "rM3core", "rOwner", "rSystem"]
   },
-  "GET /api/agents/runs/:id · admin": {
+  "GET /api/agents/runs/:id \u00b7 admin": {
     "rOwner": 200,
     "rM1": 200,
     "rM1groups": 200,
@@ -513,7 +422,7 @@
     "rGaMember": 200,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · gaMember": {
+  "GET /api/agents/runs/:id \u00b7 gaMember": {
     "rOwner": 200,
     "rM1": 200,
     "rM1groups": 200,
@@ -524,7 +433,7 @@
     "rGaMember": 200,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · gaNone": {
+  "GET /api/agents/runs/:id \u00b7 gaNone": {
     "rOwner": 403,
     "rM1": 403,
     "rM1groups": 403,
@@ -535,7 +444,7 @@
     "rGaMember": 403,
     "rOther": 403
   },
-  "GET /api/agents/runs/:id · keyAdmin": {
+  "GET /api/agents/runs/:id \u00b7 keyAdmin": {
     "rOwner": 200,
     "rM1": 200,
     "rM1groups": 200,
@@ -546,7 +455,7 @@
     "rGaMember": 200,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · keyM1": {
+  "GET /api/agents/runs/:id \u00b7 keyM1": {
     "rOwner": 404,
     "rM1": 200,
     "rM1groups": 200,
@@ -557,7 +466,7 @@
     "rGaMember": 404,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · keyOwner": {
+  "GET /api/agents/runs/:id \u00b7 keyOwner": {
     "rOwner": 200,
     "rM1": 200,
     "rM1groups": 200,
@@ -568,7 +477,7 @@
     "rGaMember": 200,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · m1": {
+  "GET /api/agents/runs/:id \u00b7 m1": {
     "rOwner": 404,
     "rM1": 200,
     "rM1groups": 200,
@@ -579,7 +488,7 @@
     "rGaMember": 404,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · m2": {
+  "GET /api/agents/runs/:id \u00b7 m2": {
     "rOwner": 200,
     "rM1": 200,
     "rM1groups": 200,
@@ -590,7 +499,7 @@
     "rGaMember": 200,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · m3": {
+  "GET /api/agents/runs/:id \u00b7 m3": {
     "rOwner": 200,
     "rM1": 404,
     "rM1groups": 404,
@@ -601,7 +510,7 @@
     "rGaMember": 404,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · owner": {
+  "GET /api/agents/runs/:id \u00b7 owner": {
     "rOwner": 200,
     "rM1": 200,
     "rM1groups": 200,
@@ -612,7 +521,7 @@
     "rGaMember": 200,
     "rOther": 404
   },
-  "GET /api/agents/runs/:id · support": {
+  "GET /api/agents/runs/:id \u00b7 support": {
     "rOwner": 200,
     "rM1": 200,
     "rM1groups": 200,
@@ -623,27 +532,15 @@
     "rGaMember": 200,
     "rOther": 404
   },
-  "GET /api/ai/documents · admin": {
+  "GET /api/ai/documents \u00b7 admin": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dPrivateM3",
-      "dPrivateOwner",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dPrivateM3", "dPrivateOwner", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · gaMember": {
+  "GET /api/ai/documents \u00b7 gaMember": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dPrivateM3",
-      "dPrivateOwner",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dPrivateM3", "dPrivateOwner", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · gaNone": {
+  "GET /api/ai/documents \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -651,118 +548,61 @@
       "code": "no_tenant"
     }
   },
-  "GET /api/ai/documents · keyAdmin": {
+  "GET /api/ai/documents \u00b7 keyAdmin": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dPrivateM3",
-      "dPrivateOwner",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dPrivateM3", "dPrivateOwner", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · keyM1": {
+  "GET /api/ai/documents \u00b7 keyM1": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · keyOwner": {
+  "GET /api/ai/documents \u00b7 keyOwner": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dPrivateM3",
-      "dPrivateOwner",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dPrivateM3", "dPrivateOwner", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · m1": {
+  "GET /api/ai/documents \u00b7 m1": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · m2": {
+  "GET /api/ai/documents \u00b7 m2": {
     "status": 200,
-    "items": [
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · m3": {
+  "GET /api/ai/documents \u00b7 m3": {
     "status": 200,
-    "items": [
-      "dPrivateM3",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dPrivateM3", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · owner": {
+  "GET /api/ai/documents \u00b7 owner": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dPrivateM3",
-      "dPrivateOwner",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dPrivateM3", "dPrivateOwner", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/documents · support": {
+  "GET /api/ai/documents \u00b7 support": {
     "status": 200,
-    "items": [
-      "dGroupA",
-      "dPrivateM3",
-      "dPrivateOwner",
-      "dTenant",
-      "dTenantM3"
-    ]
+    "items": ["dGroupA", "dPrivateM3", "dPrivateOwner", "dTenant", "dTenantM3"]
   },
-  "GET /api/ai/prompts · admin": {
+  "GET /api/ai/prompts \u00b7 admin": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · gaMember": {
+  "GET /api/ai/prompts \u00b7 gaMember": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · gaNone": {
+  "GET /api/ai/prompts \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -770,165 +610,89 @@
       "code": "no_tenant"
     }
   },
-  "GET /api/ai/prompts · keyAdmin": {
+  "GET /api/ai/prompts \u00b7 keyAdmin": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · keyM1": {
+  "GET /api/ai/prompts \u00b7 keyM1": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · keyOwner": {
+  "GET /api/ai/prompts \u00b7 keyOwner": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · m1": {
+  "GET /api/ai/prompts \u00b7 m1": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · m2": {
+  "GET /api/ai/prompts \u00b7 m2": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · m3": {
+  "GET /api/ai/prompts \u00b7 m3": {
+    "status": 200,
+    "keys": ["knowledge-context tenant", "knowledge-decide tenant", "knowledge-extract tenant"],
+    "others": 10
+  },
+  "GET /api/ai/prompts \u00b7 owner": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
-      "knowledge-context tenant",
-      "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
-  },
-  "GET /api/ai/prompts · owner": {
-    "status": 200,
-    "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/ai/prompts · support": {
+  "GET /api/ai/prompts \u00b7 support": {
     "status": 200,
     "keys": [
-      "agent-decide tenant",
-      "chat tenant",
-      "chat-compaction tenant",
-      "evals-judge tenant",
-      "example-feature-note-stats tenant",
-      "example-sales-lead-follow-up tenant",
-      "example-sales-qualify-lead tenant",
       "fixture-agent tenant",
       "fixture-agent-b groups",
       "knowledge-context tenant",
       "knowledge-decide tenant",
-      "knowledge-extract tenant",
-      "research-topic tenant",
-      "summarize-text tenant",
-      "triage-research tenant"
-    ]
+      "knowledge-extract tenant"
+    ],
+    "others": 10
   },
-  "GET /api/home/summary · admin": {
+  "GET /api/home/summary \u00b7 admin": {
     "status": 200,
     "spend": null,
     "activity": "present",
@@ -942,7 +706,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · gaMember": {
+  "GET /api/home/summary \u00b7 gaMember": {
     "status": 200,
     "spend": null,
     "activity": "present",
@@ -956,7 +720,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · gaNone": {
+  "GET /api/home/summary \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -964,7 +728,7 @@
       "code": "no_tenant"
     }
   },
-  "GET /api/home/summary · keyAdmin": {
+  "GET /api/home/summary \u00b7 keyAdmin": {
     "status": 200,
     "spend": null,
     "activity": "present",
@@ -978,7 +742,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · keyM1": {
+  "GET /api/home/summary \u00b7 keyM1": {
     "status": 200,
     "spend": null,
     "activity": null,
@@ -992,7 +756,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · keyOwner": {
+  "GET /api/home/summary \u00b7 keyOwner": {
     "status": 200,
     "spend": null,
     "activity": "present",
@@ -1006,7 +770,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · m1": {
+  "GET /api/home/summary \u00b7 m1": {
     "status": 200,
     "spend": null,
     "activity": null,
@@ -1020,7 +784,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · m2": {
+  "GET /api/home/summary \u00b7 m2": {
     "status": 200,
     "spend": null,
     "activity": null,
@@ -1034,7 +798,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · m3": {
+  "GET /api/home/summary \u00b7 m3": {
     "status": 200,
     "spend": null,
     "activity": null,
@@ -1048,7 +812,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · owner": {
+  "GET /api/home/summary \u00b7 owner": {
     "status": 200,
     "spend": null,
     "activity": "present",
@@ -1062,7 +826,7 @@
       "support": 1
     }
   },
-  "GET /api/home/summary · support": {
+  "GET /api/home/summary \u00b7 support": {
     "status": 200,
     "spend": null,
     "activity": "present",
@@ -1076,73 +840,73 @@
       "support": 1
     }
   },
-  "GET /api/invitations · admin": {
+  "GET /api/invitations \u00b7 admin": {
     "status": 200
   },
-  "GET /api/invitations · gaMember": {
+  "GET /api/invitations \u00b7 gaMember": {
     "status": 200
   },
-  "GET /api/invitations · gaNone": {
+  "GET /api/invitations \u00b7 gaNone": {
     "status": 403
   },
-  "GET /api/invitations · keyAdmin": {
+  "GET /api/invitations \u00b7 keyAdmin": {
     "status": 200
   },
-  "GET /api/invitations · keyM1": {
+  "GET /api/invitations \u00b7 keyM1": {
     "status": 200
   },
-  "GET /api/invitations · keyOwner": {
+  "GET /api/invitations \u00b7 keyOwner": {
     "status": 200
   },
-  "GET /api/invitations · m1": {
+  "GET /api/invitations \u00b7 m1": {
     "status": 200
   },
-  "GET /api/invitations · m2": {
+  "GET /api/invitations \u00b7 m2": {
     "status": 200
   },
-  "GET /api/invitations · m3": {
+  "GET /api/invitations \u00b7 m3": {
     "status": 200
   },
-  "GET /api/invitations · owner": {
+  "GET /api/invitations \u00b7 owner": {
     "status": 200
   },
-  "GET /api/invitations · support": {
+  "GET /api/invitations \u00b7 support": {
     "status": 200
   },
-  "GET /api/keys · admin": {
+  "GET /api/keys \u00b7 admin": {
     "status": 200
   },
-  "GET /api/keys · gaMember": {
+  "GET /api/keys \u00b7 gaMember": {
     "status": 200
   },
-  "GET /api/keys · gaNone": {
+  "GET /api/keys \u00b7 gaNone": {
     "status": 403
   },
-  "GET /api/keys · keyAdmin": {
+  "GET /api/keys \u00b7 keyAdmin": {
     "status": 200
   },
-  "GET /api/keys · keyM1": {
+  "GET /api/keys \u00b7 keyM1": {
     "status": 403
   },
-  "GET /api/keys · keyOwner": {
+  "GET /api/keys \u00b7 keyOwner": {
     "status": 200
   },
-  "GET /api/keys · m1": {
+  "GET /api/keys \u00b7 m1": {
     "status": 403
   },
-  "GET /api/keys · m2": {
+  "GET /api/keys \u00b7 m2": {
     "status": 403
   },
-  "GET /api/keys · m3": {
+  "GET /api/keys \u00b7 m3": {
     "status": 403
   },
-  "GET /api/keys · owner": {
+  "GET /api/keys \u00b7 owner": {
     "status": 200
   },
-  "GET /api/keys · support": {
+  "GET /api/keys \u00b7 support": {
     "status": 200
   },
-  "GET /api/members · admin": {
+  "GET /api/members \u00b7 admin": {
     "status": 200,
     "items": [
       {
@@ -1252,7 +1016,7 @@
       }
     ]
   },
-  "GET /api/members · gaMember": {
+  "GET /api/members \u00b7 gaMember": {
     "status": 200,
     "items": [
       {
@@ -1362,7 +1126,7 @@
       }
     ]
   },
-  "GET /api/members · gaNone": {
+  "GET /api/members \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -1370,7 +1134,7 @@
       "code": "no_tenant"
     }
   },
-  "GET /api/members · keyAdmin": {
+  "GET /api/members \u00b7 keyAdmin": {
     "status": 200,
     "items": [
       {
@@ -1480,7 +1244,7 @@
       }
     ]
   },
-  "GET /api/members · keyM1": {
+  "GET /api/members \u00b7 keyM1": {
     "status": 200,
     "items": [
       {
@@ -1590,7 +1354,7 @@
       }
     ]
   },
-  "GET /api/members · keyOwner": {
+  "GET /api/members \u00b7 keyOwner": {
     "status": 200,
     "items": [
       {
@@ -1700,7 +1464,7 @@
       }
     ]
   },
-  "GET /api/members · m1": {
+  "GET /api/members \u00b7 m1": {
     "status": 200,
     "items": [
       {
@@ -1810,7 +1574,7 @@
       }
     ]
   },
-  "GET /api/members · m2": {
+  "GET /api/members \u00b7 m2": {
     "status": 200,
     "items": [
       {
@@ -1920,7 +1684,7 @@
       }
     ]
   },
-  "GET /api/members · m3": {
+  "GET /api/members \u00b7 m3": {
     "status": 200,
     "items": [
       {
@@ -2030,7 +1794,7 @@
       }
     ]
   },
-  "GET /api/members · owner": {
+  "GET /api/members \u00b7 owner": {
     "status": 200,
     "items": [
       {
@@ -2140,7 +1904,7 @@
       }
     ]
   },
-  "GET /api/members · support": {
+  "GET /api/members \u00b7 support": {
     "status": 200,
     "items": [
       {
@@ -2250,49 +2014,44 @@
       }
     ]
   },
-  "GET /api/tenant/settings · admin": {
+  "GET /api/tenant/settings \u00b7 admin": {
     "status": 200
   },
-  "GET /api/tenant/settings · gaMember": {
+  "GET /api/tenant/settings \u00b7 gaMember": {
     "status": 200
   },
-  "GET /api/tenant/settings · gaNone": {
+  "GET /api/tenant/settings \u00b7 gaNone": {
     "status": 403
   },
-  "GET /api/tenant/settings · keyAdmin": {
+  "GET /api/tenant/settings \u00b7 keyAdmin": {
     "status": 200
   },
-  "GET /api/tenant/settings · keyM1": {
+  "GET /api/tenant/settings \u00b7 keyM1": {
     "status": 200
   },
-  "GET /api/tenant/settings · keyOwner": {
+  "GET /api/tenant/settings \u00b7 keyOwner": {
     "status": 200
   },
-  "GET /api/tenant/settings · m1": {
+  "GET /api/tenant/settings \u00b7 m1": {
     "status": 200
   },
-  "GET /api/tenant/settings · m2": {
+  "GET /api/tenant/settings \u00b7 m2": {
     "status": 200
   },
-  "GET /api/tenant/settings · m3": {
+  "GET /api/tenant/settings \u00b7 m3": {
     "status": 200
   },
-  "GET /api/tenant/settings · owner": {
+  "GET /api/tenant/settings \u00b7 owner": {
     "status": 200
   },
-  "GET /api/tenant/settings · support": {
+  "GET /api/tenant/settings \u00b7 support": {
     "status": 200
   },
-  "GET /auth/session · admin": {
+  "GET /auth/session \u00b7 admin": {
     "status": 200,
     "tenant": "T",
     "role": "admin",
-    "domains": [
-      "example-feature",
-      "example-hr",
-      "example-sales",
-      "fixture"
-    ],
+    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
     "permissions": [
       "can create+read Feedback",
       "can manage ActivityEvent",
@@ -2316,48 +2075,34 @@
       "can read Trace"
     ]
   },
-  "GET /auth/session · gaMember": {
+  "GET /auth/session \u00b7 gaMember": {
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": [
-      "example-feature",
-      "example-hr",
-      "example-sales",
-      "fixture"
-    ],
-    "permissions": [
-      "can manage all"
-    ]
+    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "permissions": ["can manage all"]
   },
-  "GET /auth/session · gaNone": {
+  "GET /auth/session \u00b7 gaNone": {
     "status": 200,
     "tenant": null,
     "role": null,
     "domains": [],
-    "permissions": [
-      "can manage all"
-    ]
+    "permissions": ["can manage all"]
   },
-  "GET /auth/session · keyAdmin": {
+  "GET /auth/session \u00b7 keyAdmin": {
     "status": 401
   },
-  "GET /auth/session · keyM1": {
+  "GET /auth/session \u00b7 keyM1": {
     "status": 401
   },
-  "GET /auth/session · keyOwner": {
+  "GET /auth/session \u00b7 keyOwner": {
     "status": 401
   },
-  "GET /auth/session · m1": {
+  "GET /auth/session \u00b7 m1": {
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": [
-      "example-feature",
-      "example-hr",
-      "example-sales",
-      "fixture"
-    ],
+    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
     "permissions": [
       "can create AgentRun",
       "can create ExampleLead",
@@ -2371,9 +2116,7 @@
       "can manage AgentRun when {\"requestedByUserId\":\"m1\"}",
       "can manage Conversation",
       "can manage Notification",
-      "can read ActivityEvent",
       "can read AiConfig",
-      "can read ApiKey",
       "can read ExampleLead",
       "can read ExampleLeaveRequest",
       "can read ExampleNote",
@@ -2386,16 +2129,11 @@
       "can update ExampleLead"
     ]
   },
-  "GET /auth/session · m2": {
+  "GET /auth/session \u00b7 m2": {
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": [
-      "example-feature",
-      "example-hr",
-      "example-sales",
-      "fixture"
-    ],
+    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
     "permissions": [
       "can create AgentRun",
       "can create ExampleLead",
@@ -2409,9 +2147,7 @@
       "can manage AgentRun when {\"requestedByUserId\":\"m2\"}",
       "can manage Conversation",
       "can manage Notification",
-      "can read ActivityEvent",
       "can read AiConfig",
-      "can read ApiKey",
       "can read ExampleLead",
       "can read ExampleLeaveRequest",
       "can read ExampleNote",
@@ -2424,15 +2160,11 @@
       "can update ExampleLead"
     ]
   },
-  "GET /auth/session · m3": {
+  "GET /auth/session \u00b7 m3": {
     "status": 200,
     "tenant": "T",
     "role": "member",
-    "domains": [
-      "example-feature",
-      "example-hr",
-      "example-sales"
-    ],
+    "domains": ["example-feature", "example-hr", "example-sales"],
     "permissions": [
       "can create AgentRun",
       "can create ExampleLead",
@@ -2446,9 +2178,7 @@
       "can manage AgentRun when {\"requestedByUserId\":\"m3\"}",
       "can manage Conversation",
       "can manage Notification",
-      "can read ActivityEvent",
       "can read AiConfig",
-      "can read ApiKey",
       "can read ExampleLead",
       "can read ExampleLeaveRequest",
       "can read ExampleNote",
@@ -2461,16 +2191,11 @@
       "can update ExampleLead"
     ]
   },
-  "GET /auth/session · owner": {
+  "GET /auth/session \u00b7 owner": {
     "status": 200,
     "tenant": "T",
     "role": "owner",
-    "domains": [
-      "example-feature",
-      "example-hr",
-      "example-sales",
-      "fixture"
-    ],
+    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
     "permissions": [
       "can create+read Feedback",
       "can manage ActivityEvent",
@@ -2494,29 +2219,22 @@
       "can read Trace"
     ]
   },
-  "GET /auth/session · support": {
+  "GET /auth/session \u00b7 support": {
     "status": 200,
     "tenant": "T",
     "role": "support",
-    "domains": [
-      "example-feature",
-      "example-hr",
-      "example-sales",
-      "fixture"
-    ],
-    "permissions": [
-      "can manage all"
-    ]
+    "domains": ["example-feature", "example-hr", "example-sales", "fixture"],
+    "permissions": ["can manage all"]
   },
-  "PATCH /api/tenant name (same name) · admin": {
+  "PATCH /api/tenant name (same name) \u00b7 admin": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant name (same name) · gaMember": {
+  "PATCH /api/tenant name (same name) \u00b7 gaMember": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant name (same name) · gaNone": {
+  "PATCH /api/tenant name (same name) \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -2524,11 +2242,11 @@
       "code": "no_tenant"
     }
   },
-  "PATCH /api/tenant name (same name) · keyAdmin": {
+  "PATCH /api/tenant name (same name) \u00b7 keyAdmin": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant name (same name) · keyM1": {
+  "PATCH /api/tenant name (same name) \u00b7 keyM1": {
     "status": 403,
     "body": {
       "error": "Only admins can update the organisation",
@@ -2536,11 +2254,11 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant name (same name) · keyOwner": {
+  "PATCH /api/tenant name (same name) \u00b7 keyOwner": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant name (same name) · m1": {
+  "PATCH /api/tenant name (same name) \u00b7 m1": {
     "status": 403,
     "body": {
       "error": "Only admins can update the organisation",
@@ -2548,7 +2266,7 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant name (same name) · m2": {
+  "PATCH /api/tenant name (same name) \u00b7 m2": {
     "status": 403,
     "body": {
       "error": "Only admins can update the organisation",
@@ -2556,7 +2274,7 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant name (same name) · m3": {
+  "PATCH /api/tenant name (same name) \u00b7 m3": {
     "status": 403,
     "body": {
       "error": "Only admins can update the organisation",
@@ -2564,23 +2282,23 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant name (same name) · owner": {
+  "PATCH /api/tenant name (same name) \u00b7 owner": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant name (same name) · support": {
+  "PATCH /api/tenant name (same name) \u00b7 support": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant/settings (no change) · admin": {
+  "PATCH /api/tenant/settings (no change) \u00b7 admin": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant/settings (no change) · gaMember": {
+  "PATCH /api/tenant/settings (no change) \u00b7 gaMember": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant/settings (no change) · gaNone": {
+  "PATCH /api/tenant/settings (no change) \u00b7 gaNone": {
     "status": 403,
     "body": {
       "error": "No organisation selected",
@@ -2588,11 +2306,11 @@
       "code": "no_tenant"
     }
   },
-  "PATCH /api/tenant/settings (no change) · keyAdmin": {
+  "PATCH /api/tenant/settings (no change) \u00b7 keyAdmin": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant/settings (no change) · keyM1": {
+  "PATCH /api/tenant/settings (no change) \u00b7 keyM1": {
     "status": 403,
     "body": {
       "error": "Only admins can update settings",
@@ -2600,11 +2318,11 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant/settings (no change) · keyOwner": {
+  "PATCH /api/tenant/settings (no change) \u00b7 keyOwner": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant/settings (no change) · m1": {
+  "PATCH /api/tenant/settings (no change) \u00b7 m1": {
     "status": 403,
     "body": {
       "error": "Only admins can update settings",
@@ -2612,7 +2330,7 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant/settings (no change) · m2": {
+  "PATCH /api/tenant/settings (no change) \u00b7 m2": {
     "status": 403,
     "body": {
       "error": "Only admins can update settings",
@@ -2620,7 +2338,7 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant/settings (no change) · m3": {
+  "PATCH /api/tenant/settings (no change) \u00b7 m3": {
     "status": 403,
     "body": {
       "error": "Only admins can update settings",
@@ -2628,15 +2346,15 @@
       "code": "forbidden"
     }
   },
-  "PATCH /api/tenant/settings (no change) · owner": {
+  "PATCH /api/tenant/settings (no change) \u00b7 owner": {
     "status": 200,
     "body": "ok"
   },
-  "PATCH /api/tenant/settings (no change) · support": {
+  "PATCH /api/tenant/settings (no change) \u00b7 support": {
     "status": 200,
     "body": "ok"
   },
-  "POST /api/feedback on runs · admin": {
+  "POST /api/feedback on runs \u00b7 admin": {
     "rOwner": 201,
     "rM1": 201,
     "rM1groups": 201,
@@ -2645,12 +2363,9 @@
     "rSystem": 201,
     "rM3core": 201,
     "rGaMember": 201,
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · gaMember": {
+  "POST /api/feedback on runs \u00b7 gaMember": {
     "rOwner": 201,
     "rM1": 201,
     "rM1groups": 201,
@@ -2659,50 +2374,20 @@
     "rSystem": 201,
     "rM3core": 201,
     "rGaMember": 201,
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · gaNone": {
-    "rOwner": [
-      403,
-      "no_tenant"
-    ],
-    "rM1": [
-      403,
-      "no_tenant"
-    ],
-    "rM1groups": [
-      403,
-      "no_tenant"
-    ],
-    "rM2": [
-      403,
-      "no_tenant"
-    ],
-    "rM3": [
-      403,
-      "no_tenant"
-    ],
-    "rSystem": [
-      403,
-      "no_tenant"
-    ],
-    "rM3core": [
-      403,
-      "no_tenant"
-    ],
-    "rGaMember": [
-      403,
-      "no_tenant"
-    ],
-    "rOther": [
-      403,
-      "no_tenant"
-    ]
+  "POST /api/feedback on runs \u00b7 gaNone": {
+    "rOwner": [403, "no_tenant"],
+    "rM1": [403, "no_tenant"],
+    "rM1groups": [403, "no_tenant"],
+    "rM2": [403, "no_tenant"],
+    "rM3": [403, "no_tenant"],
+    "rSystem": [403, "no_tenant"],
+    "rM3core": [403, "no_tenant"],
+    "rGaMember": [403, "no_tenant"],
+    "rOther": [403, "no_tenant"]
   },
-  "POST /api/feedback on runs · keyAdmin": {
+  "POST /api/feedback on runs \u00b7 keyAdmin": {
     "rOwner": 201,
     "rM1": 201,
     "rM1groups": 201,
@@ -2711,44 +2396,20 @@
     "rSystem": 201,
     "rM3core": 201,
     "rGaMember": 201,
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · keyM1": {
-    "rOwner": [
-      404,
-      "agent_run_not_found"
-    ],
+  "POST /api/feedback on runs \u00b7 keyM1": {
+    "rOwner": [404, "agent_run_not_found"],
     "rM1": 201,
     "rM1groups": 201,
-    "rM2": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rM3": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rSystem": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rM3core": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rGaMember": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rM2": [404, "agent_run_not_found"],
+    "rM3": [404, "agent_run_not_found"],
+    "rSystem": [404, "agent_run_not_found"],
+    "rM3core": [404, "agent_run_not_found"],
+    "rGaMember": [404, "agent_run_not_found"],
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · keyOwner": {
+  "POST /api/feedback on runs \u00b7 keyOwner": {
     "rOwner": 201,
     "rM1": 201,
     "rM1groups": 201,
@@ -2757,93 +2418,42 @@
     "rSystem": 201,
     "rM3core": 201,
     "rGaMember": 201,
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · m1": {
-    "rOwner": [
-      404,
-      "agent_run_not_found"
-    ],
+  "POST /api/feedback on runs \u00b7 m1": {
+    "rOwner": [404, "agent_run_not_found"],
     "rM1": 201,
     "rM1groups": 201,
-    "rM2": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rM3": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rSystem": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rM3core": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rGaMember": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rM2": [404, "agent_run_not_found"],
+    "rM3": [404, "agent_run_not_found"],
+    "rSystem": [404, "agent_run_not_found"],
+    "rM3core": [404, "agent_run_not_found"],
+    "rGaMember": [404, "agent_run_not_found"],
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · m2": {
+  "POST /api/feedback on runs \u00b7 m2": {
     "rOwner": 201,
     "rM1": 201,
     "rM1groups": 201,
     "rM2": 201,
     "rM3": 201,
     "rSystem": 201,
-    "rM3core": [
-      404,
-      "agent_run_not_found"
-    ],
+    "rM3core": [404, "agent_run_not_found"],
     "rGaMember": 201,
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · m3": {
-    "rOwner": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rM1": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rM1groups": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rM2": [
-      404,
-      "agent_run_not_found"
-    ],
+  "POST /api/feedback on runs \u00b7 m3": {
+    "rOwner": [404, "agent_run_not_found"],
+    "rM1": [404, "agent_run_not_found"],
+    "rM1groups": [404, "agent_run_not_found"],
+    "rM2": [404, "agent_run_not_found"],
     "rM3": 201,
-    "rSystem": [
-      404,
-      "agent_run_not_found"
-    ],
+    "rSystem": [404, "agent_run_not_found"],
     "rM3core": 201,
-    "rGaMember": [
-      404,
-      "agent_run_not_found"
-    ],
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rGaMember": [404, "agent_run_not_found"],
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · owner": {
+  "POST /api/feedback on runs \u00b7 owner": {
     "rOwner": 201,
     "rM1": 201,
     "rM1groups": 201,
@@ -2852,12 +2462,9 @@
     "rSystem": 201,
     "rM3core": 201,
     "rGaMember": 201,
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rOther": [404, "agent_run_not_found"]
   },
-  "POST /api/feedback on runs · support": {
+  "POST /api/feedback on runs \u00b7 support": {
     "rOwner": 201,
     "rM1": 201,
     "rM1groups": 201,
@@ -2866,9 +2473,6 @@
     "rSystem": 201,
     "rM3core": 201,
     "rGaMember": 201,
-    "rOther": [
-      404,
-      "agent_run_not_found"
-    ]
+    "rOther": [404, "agent_run_not_found"]
   }
 }

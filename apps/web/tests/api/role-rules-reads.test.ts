@@ -313,8 +313,18 @@ probe('GET /api/ai/prompts', async who => {
   const res = await get(who, '/api/ai/prompts')
   const body = await bodyOf(res)
   const rows = (body as { items?: { definition: { key: string }; visibility: string }[] }).items
+  // The fixture's and the kit's own prompts by name; the rest (examples, plugins) only counted,
+  // since a kit test never names an example's key.
+  const named = (key: string) => key.startsWith('fixture-') || key.startsWith('knowledge-')
   return rows
-    ? { status: res.status, keys: rows.map(p => `${p.definition.key} ${p.visibility}`).sort() }
+    ? {
+        status: res.status,
+        keys: rows
+          .filter(p => named(p.definition.key))
+          .map(p => `${p.definition.key} ${p.visibility}`)
+          .sort(),
+        others: rows.filter(p => !named(p.definition.key)).length,
+      }
     : { status: res.status, body: norm(body) }
 })
 probe('GET /api/members', async who =>
