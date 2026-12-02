@@ -11,6 +11,11 @@
  *                                                 registry and the fixture registry
  *     node scripts/kit-ledger.mjs --stats         rows per package and tier, deprecated rows, timings
  *     node scripts/kit-ledger.mjs --shapes <text> print the shape behind every row whose key has <text>
+ *     node scripts/kit-ledger.mjs --diff [<ref>] [--json]
+ *                                                 this tree against the ledger at a git ref (default:
+ *                                                 the last release, the newest `docs/upgrades/X.Y.Z.md`):
+ *                                                 rows added, removed, changed, moved between tiers,
+ *                                                 newly deprecated (`./lib/ledger-diff.mjs`)
  *
  * **Which exports are rows** is `packageEntries` (`./lib/ledger-entries.mjs`): every module the
  * boundary map lists for a package (`PACKAGE_ENTRIES` public, `INTERNAL_ENTRIES` kit-internal).
@@ -26,11 +31,22 @@
  * it to `REGISTRY_EXEMPT` with its reason.
  *
  * Exit codes: 0 ok · 1 error · 2 out of date (`--check`) or a registry leak (`--registries`).
+ * `--diff` reports and exits 0, also when the ref shipped no ledger (every release before 1.0.0:
+ * "no baseline"); the rule itself is `release-check --unreleased`'s and `kit:release`'s.
  */
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  deprecationHistory,
+  diffJson,
+  diffLedgers,
+  formatDiff,
+  lastReleasedVersion,
+  readLedgerAt,
+  releaseTags,
+} from './lib/ledger-diff.mjs'
 import { packageEntries } from './lib/ledger-entries.mjs'
 import {
   createLedgerHasher,
@@ -165,7 +181,40 @@ function stats({ rows, packages }) {
   return lines.join('\n')
 }
 
+/** `--diff [<ref>] [--json]`: this tree against the ledger at `ref`. */
+function diffMain(argv) {
+  const at = argv.indexOf('--diff')
+  const named = argv[at + 1]
+  const ref = named && !named.startsWith('-') ? named : lastReleasedVersion(REPO_ROOT)
+  const json = argv.includes('--json')
+  if (!ref) throw new Error('--diff needs a ref: there is no release note to default to')
+  const before = readLedgerAt(REPO_ROOT, ref)
+  if (!before) {
+    const message = `${ref} shipped no ledger (no ${LEDGER_DIR}/ in its tree): nothing to compare. The export rule starts with the first release that ships one, whose ledger is the baseline.`
+    if (json) console.log(JSON.stringify({ ref, baseline: false, message }, null, 2))
+    else console.log(`✔ ${message}`)
+    return 0
+  }
+  const result = generate()
+  const diff = diffLedgers(before, result.rows)
+  const sinceOf = /^\d+\.\d+\.\d+$/.test(ref)
+    ? deprecationHistory({
+        refVersion: ref,
+        tags: releaseTags(REPO_ROOT),
+        readAt: tag => readLedgerAt(REPO_ROOT, tag),
+      })
+    : () => null
+  if (json) {
+    console.log(JSON.stringify({ baseline: true, ...diffJson(diff, { ref, sinceOf }) }, null, 2))
+  } else {
+    console.log(`the ledger against ${ref}`)
+    console.log(formatDiff(diff, { ref, sinceOf }))
+  }
+  return 0
+}
+
 function main(argv) {
+  if (argv.includes('--diff')) return diffMain(argv)
   const check = argv.includes('--check')
   const registries = argv.includes('--registries')
   const shapesAt = argv.indexOf('--shapes')

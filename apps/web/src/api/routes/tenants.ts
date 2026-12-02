@@ -11,9 +11,8 @@
  */
 
 import { createTenantRequestSchema } from '@rocketflare/shared/tenants'
-import { contractsOf } from '../middleware/contracts'
+import { hostOf } from '../middleware/host'
 import { platformOf } from '../middleware/platform'
-import { unitsOf } from '../middleware/units'
 import { createTenantAs, listMyTenants } from '../services/tenant-admin'
 import { withAccountAuth, withAuth } from '../utils/routes/route-helpers'
 import { createRouter } from '../utils/routes/router'
@@ -34,8 +33,7 @@ tenantsRouter.post('/', validate('json', createTenantRequestSchema), async c => 
     cfg,
     auth,
     locks: platformOf(c).locks,
-    units: unitsOf(c),
-    contracts: contractsOf(c),
+    ...hostOf(c),
   }
   return c.json(await createTenantAs(deps, c.req.valid('json')), 201)
 })

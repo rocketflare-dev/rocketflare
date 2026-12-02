@@ -182,8 +182,7 @@ export async function verifyMagicLinkSignIn(
     cfg,
     { email: consumed.email, verified: true, proof: 'kit' },
     logger,
-    deps.units,
-    deps.contracts
+    deps
   )
   if (!admitted.ok) return loginError(admitted.reason)
 

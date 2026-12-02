@@ -456,7 +456,7 @@ export async function executeRun(
       if (err instanceof AiNotConfiguredError) return err
       throw err
     })
-    const requester = await runRequester(db, cfg, units, contracts, tenantId, run.requestedByUserId)
+    const requester = await runRequester(db, cfg, options, tenantId, run.requestedByUserId)
     const toolScope = requester.scope
     // Answers to this run's gated tool calls, read ONCE per attempt and handed to the agent as
     // `ctx.approvals`. The agent never queries for them, so there is one set of approval rules.

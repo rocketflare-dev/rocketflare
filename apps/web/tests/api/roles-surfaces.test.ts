@@ -115,7 +115,7 @@ describe('one ability per membership, on every surface', () => {
         const { key } = await createTestApiKey(db, tenant.id, user.id, { scopes: ['*'] })
         expect(await of(await bearerAbility(key))).toEqual(expected)
 
-        const run = await runRequester(db, cfg, kit.units, kit.contracts, tenant.id, user.id)
+        const run = await runRequester(db, cfg, kit, tenant.id, user.id)
         // Read at execute time from the membership row, the platform flag as stored. (The answers
         // cover core and unit subjects, never `Feature:` ones, so the config's features do not enter.)
         expect(await answers(run.can)).toEqual(expected)

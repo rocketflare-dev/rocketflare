@@ -1413,6 +1413,7 @@ each with its reason (it replaced the per-package ceilings).
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
+| Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | kit-core 0, kit-ai 8 (a ceiling for H1b), 0 sites; no named exceptions |
 | Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 36 of 37 (the database driver is the one covered; C2 and C3 empty it) |
 
 ### Phase A, step by step (§18)
@@ -1427,7 +1428,7 @@ each with its reason (it replaced the per-package ceilings).
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
-| 8 Ledger, deprecation rule, the actor rule | **Designed** (`hybrid-kit-1-0-step-8.md`): slices L1 to L4, H1, A1 to A3, C1 to C3, the N slices and D, interleaved with step 12 slices 2 to 6; open questions there. **L2 built**: entry lists for all twelve packages, keyed by future subpath, the `internal` lint for every package, `packageEntries(id)` for the ledger, a published plugin's three known deep imports recorded with their reasons. **L1 built** (`kit/s8-l1-ledger`, awaiting merge): `pnpm kit:ledger`, one hash per export of the 471 listed modules (4885 rows, 0 printer fallbacks, 0 rows differing between two registries, no exemptions) in `docs/ledger/<package>.json`, checked by `kit.yml` (`--check`, `--registries`); 192 of the published plugins' 212 `uses` have a row, the 20 others are declared in shell barrels (L4). **C1 built** (`kit/s8-c1-conformance`, awaiting merge): the driver suite's 20 tests moved unchanged into `@testkit/conformance/database`, marked `conformance('database:driver', …)` and run by `tests/driver/` over the app's database under both drivers; 37 contracts declared per package (`scripts/lib/kit-conformance-contracts.mjs`: the driver covered; nine platform capabilities, the unit hooks and 26 route areas without a suite), callers derived from imports and kit-ui/kit-cli route literals; `pnpm kit:boundaries` fails a contract with callers and no run suite unless it is in a 36-line baseline that only shrinks. As built: the step 8 doc's "As built". |
+| 8 Ledger, deprecation rule, the actor rule | **In progress** (`hybrid-kit-1-0-step-8.md`, "As built"): L1, L2, L3, C1 and H1a merged. In flight: L4, C2a. Then H1b and A1; C2b, C2c; A2a to A2c after roles slice 3; C3; A3; the N slices; D. |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
@@ -1441,10 +1442,8 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 
 | Slice | Local branch |
 |---|---|
-| Step 8 L3: the deprecation rule, `kit-ledger --diff`, the `exports` fragment key | `kit/s8-l3-deprecation` |
 | Step 8 L4: the plugin side: `uses` with hashes, `plugin check` re-derives and refuses deep imports | `kit/s8-l4-plugin-side` |
 | Step 8 C2a: platform conformance suites for jobs and storage (`hybrid-kit-1-0-step-8.md` §6, "As built" C1) | `kit/s8-c2a-platform-suites` |
-| Step 8 H1a: one carrier in place of `units` and `contracts`, kit-core and the routes (`hybrid-kit-1-0-step-8.md` §4) | `kit/s8-h1a-one-carrier-core` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
@@ -1674,6 +1673,12 @@ The order for steps 8 and 12 together is in `hybrid-kit-1-0-step-8.md` "Slices":
 beside roles slice 2; then the one-carrier slices and the actor (A1) once slice 2 is merged; roles
 slice 3 before the actor retrofit of the recorders and the admin services; roles slice 5 after
 the actor reaches the SDK; narrowing last.
+
+**Before 1.0.0 can be cut** (found by step 8 L3's rehearsal): `kit:release 1.0.0` refuses today,
+because ten pending fragments are `breaking: true` and name no `app_steps`. They are the step 5
+to step 12 notes; settling their form is already listed under "Porting notes" below. The
+integration branch's root version is still 0.51.3; `main` is at 0.51.4 and is merged in with the
+other pre-merge tasks.
 
 **Open for the owner, none blocking the slices in flight:**
 

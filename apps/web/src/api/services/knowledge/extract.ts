@@ -716,7 +716,9 @@ async function runExtraction(
   const types = deps.types ?? knowledgeEntityTypes(units)
   if (types.length === 0) return emptyReport('skipped', 'no_entity_types')
   if (
-    !(await tenantFeatures(db, cfg, units, contracts, tenantId)).includes(KNOWLEDGE_FACTS_FEATURE)
+    !(await tenantFeatures(db, cfg, { units, contracts }, tenantId)).includes(
+      KNOWLEDGE_FACTS_FEATURE
+    )
   ) {
     return emptyReport('skipped', 'feature_off')
   }

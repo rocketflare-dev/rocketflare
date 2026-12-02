@@ -363,7 +363,7 @@ export async function listFeatureFlagsAs(
   scope: FeatureFlagAdminScope
 ): Promise<{ items: FeatureFlag[]; total: number }> {
   assertGlobalAdmin(scope.auth)
-  const items = await listFeatureFlags(scope.db, scope.cfg, scope.units, scope.contracts)
+  const items = await listFeatureFlags(scope.db, scope.cfg, scope)
   return { items, total: items.length }
 }
 
@@ -377,9 +377,9 @@ export async function updateFeatureFlagAs(
   rawKey: string | undefined,
   patch: UpdateFeatureFlagRequest
 ): Promise<FeatureFlag> {
-  const { db, cfg, auth, units, contracts } = scope
+  const { db, cfg, auth } = scope
   assertGlobalAdmin(auth)
-  const key = requireFeatureKey(contracts, rawKey)
+  const key = requireFeatureKey(scope.contracts, rawKey)
   if (cfg.TENANCY_MODE === 'single') {
     const unit = patch.rolloutUnit
     if (patch.state === 'rollout' && unit !== 'user') {
@@ -389,7 +389,7 @@ export async function updateFeatureFlagAs(
       )
     }
   }
-  return updateFeatureFlag(db, cfg, units, contracts, key, patch, auth.user.id)
+  return updateFeatureFlag(db, cfg, scope, key, patch, auth.user.id)
 }
 
 /**

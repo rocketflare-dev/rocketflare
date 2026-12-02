@@ -407,14 +407,7 @@ async function replayInside(
       : null
   // The real tool list either way — a strict replay keeps the names and schemas an agent looks
   // up (`ctx.tools.find(...)`), and only the handlers become misses.
-  const requester = await runRequester(
-    db,
-    cfg,
-    options.units,
-    options.contracts,
-    tenantId,
-    run.requestedByUserId
-  )
+  const requester = await runRequester(db, cfg, options, tenantId, run.requestedByUserId)
   const builtTools = await toolsFor('agents', {
     db: asAppDatabase(db),
     cfg: asAppConfig(cfg),

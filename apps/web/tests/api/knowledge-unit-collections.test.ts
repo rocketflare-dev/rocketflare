@@ -157,14 +157,7 @@ async function searched(who: Who): Promise<string> {
 }
 
 async function agentTools(o: Org, who: Who) {
-  const requester = await runRequester(
-    db,
-    cfg,
-    testHost.units,
-    testHost.contracts,
-    o.tenantId,
-    who.userId
-  )
+  const requester = await runRequester(db, cfg, testHost, o.tenantId, who.userId)
   const tools = await toolsFor('agents', {
     units: testHost.units,
     contracts: testHost.contracts,

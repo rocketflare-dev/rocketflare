@@ -28,6 +28,7 @@ import {
 import { deleteTenantRequestSchema } from '@rocketflare/shared/tenants'
 import { resolveCookieAuth } from '../middleware/auth'
 import { contractsOf } from '../middleware/contracts'
+import { hostOf } from '../middleware/host'
 import { platformOf } from '../middleware/platform'
 import { unitsOf } from '../middleware/units'
 import {
@@ -77,8 +78,7 @@ adminRouter.post(
       logger,
       auth,
       jobs: platformOf(c).jobs,
-      units: unitsOf(c),
-      contracts: contractsOf(c),
+      ...hostOf(c),
     }
     return c.json(await decideAccessRequestAs(deps, c.req.param('id'), c.req.valid('json')))
   }
@@ -183,8 +183,7 @@ adminRouter.get('/feature-flags', async c => {
     db,
     cfg,
     auth,
-    units: unitsOf(c),
-    contracts: contractsOf(c),
+    ...hostOf(c),
   })
   return c.json({ items })
 })
@@ -196,7 +195,7 @@ adminRouter.patch(
     const { db, cfg, auth } = withAuth(c)
     return c.json(
       await updateFeatureFlagAs(
-        { db, cfg, auth, units: unitsOf(c), contracts: contractsOf(c) },
+        { db, cfg, auth, ...hostOf(c) },
         c.req.param('key'),
         c.req.valid('json')
       )

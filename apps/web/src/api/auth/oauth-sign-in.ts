@@ -293,8 +293,7 @@ export async function finishOAuthSignIn(
         proof: 'kit',
       },
       logger,
-      deps.units,
-      deps.contracts
+      deps
     )
     if (!admitted.ok) return loginError(admitted.reason as LoginErrorCode)
     user = admitted.user
@@ -316,8 +315,7 @@ export async function finishOAuthSignIn(
         user,
         claims,
         logger,
-        deps.units,
-        deps.contracts,
+        deps,
         cfg,
         deps.realtime
       )

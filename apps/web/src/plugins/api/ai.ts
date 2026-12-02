@@ -103,22 +103,22 @@ export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units' |
   /**
    * What the kit's tools run on. Always present on a context the kit built.
    *
-   * @deprecated Optional only so a hand-built context without it still compiles; pass it (the
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles; pass it (the
    * testkit's `makeToolCtx` does). It becomes required at 1.0.
    */
   platform?: CoreAgentToolContext['platform']
   /**
    * The app's units. Always present on a context the kit built.
    *
-   * @deprecated Optional only so a hand-built context without it still compiles; `toolCtx` from
-   * `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
    */
   units?: CoreAgentToolContext['units']
   /**
    * The app's contracts. Always present on a context the kit built.
    *
-   * @deprecated Optional only so a hand-built context without it still compiles; `toolCtx` from
-   * `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
    */
   contracts?: CoreAgentToolContext['contracts']
 }
@@ -215,7 +215,7 @@ export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
     // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
     features: ctx.features
       ? async () => ctx.features as readonly string[]
-      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx.units, ctx.contracts, ctx.scope.tenantId)),
+      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
   }

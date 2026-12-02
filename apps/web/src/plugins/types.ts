@@ -256,7 +256,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   uploadTargets?: readonly PluginUploadTarget[]
   /**
-   * @deprecated — declare an `uploadTargets` entry instead; kept so a plugin's multipart upload
+   * @deprecated Use `uploadTargets`: declare an entry there instead; kept so a plugin's multipart upload
    * route keeps working until it moves. Prefixes where a NON-JSON body (a multipart file) gets
    * `MAX_UPLOAD_PATH_BODY_BYTES` (10 MB + 64 KB) instead of the global 1 MB; a JSON body beneath
    * one keeps the 1 MB cap. Each must be under `/api/<id>/` (`tests/config/plugins.test.ts`), and
@@ -264,7 +264,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   uploadPaths?: readonly string[]
   /**
-   * @deprecated — declare an `uploadTargets` entry instead. EXACT paths whose non-JSON body may
+   * @deprecated Use `uploadTargets`: declare an entry there instead. EXACT paths whose non-JSON body may
    * exceed the `uploadPaths` cap: `{ '/api/<id>/upload': bytes }`, each at most
    * `MAX_PLUGIN_UPLOAD_LIMIT_BYTES` (50 MiB; the host clamps and `tests/config/plugins.test.ts`
    * refuses more), under `/api/<id>/`. Checked first, for that path alone; a JSON body there keeps

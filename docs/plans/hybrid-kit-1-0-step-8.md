@@ -1316,3 +1316,277 @@ suites), kit-core `./auth/sessions` 14, kit-agents `./services/agents/run-spend`
 - A contract may split (`route:agents` into finer ids, each with its own prefixes): the old id's
   baseline line goes stale and `--update` removes it, and the new ids must arrive covered, because
   the baseline cannot take them.
+
+### L3. The deprecation rule (`kit/s8-l3-deprecation`)
+
+Built as §2 says, with the differences listed at the end. All of it is kit-only:
+`scripts/lib/ledger-diff.mjs` (and its `.d.mts`) is `kitOnly`; `release-check.mjs`, which copies
+receive, loads it with a dynamic import only when the tree has both `docs/ledger` and the lib, so
+a copy's `release-check` behaves as before. The fragment key is documented in
+`docs/upgrades/unreleased/README.md` (kit-only); `docs/upgrades/README.md` names only the
+released note's `exports` field.
+
+**The baseline.** The rule starts with the first release whose tag carries `docs/ledger`. A
+released ledger is the files at the tag (`git show <tag>:docs/ledger/<pkg>.json`); no other
+artefact is stored, and `kit:release` refuses a stale ledger so the tag's files are fresh. Every
+0.x tag has none: `--diff` against one prints "`<ref>` shipped no ledger … baseline" and exits 0,
+and `release-check` says the same and passes. So the 1.0.0 release records the baseline and the
+fragments written before it (all of today's, about 60) carry no `exports` and need none. The last
+release is the newest `docs/upgrades/X.Y.Z.md` (tags are plain `X.Y.Z`); `--ledger-ref` overrides
+it, and a ref the clone does not have fails with "fetch the release tags".
+
+**What a deprecation is.** JSDoc only. A row records `deprecated: { use }` and
+`deprecatedMembers: [{ member, use, overload? }]`; `use` is the name a tag OPENS with
+(`@deprecated Use X.`, `` Use `X`. ``, `Use {@link X}.`), `null` for `@deprecated No replacement: …`.
+No `since` in the file or the text: `deprecationHistory` walks the release tags and takes the
+first released ledger that carries the deprecation (row or member). A statement exporting several
+names deprecates none of them, so the deprecated name gets its own statement (`dispatchScheduled`
+was split out, as an import plus a local `export { runCron as dispatchScheduled }`: Biome's import
+organiser merges two re-exports of one module back into one). A deprecation moves no hash (proved on the real tree: 0 of 4885 rows changed kind,
+tier, hash or refs; and by a test).
+
+**Today's deprecations in the ledger** (the design's eleven, as found): rows
+`kit-testkit/./integration#dispatchScheduled` → `runCron`,
+`kit-core/./middleware/body-limit#MAX_PLUGIN_UPLOAD_LIMIT_BYTES` and `#MAX_UPLOAD_PATH_BODY_BYTES`
+(no replacement); members `agentTools` → `tools`, `uploadPaths` / `uploadLimits` → `uploadTargets`
+on `ServerPlugin`, `ServerDomain`, `AnyServerPlugin`, `AnyServerDomain`, `ServerUnit`;
+`ApiRequestOptions.showSuccessToast` / `.successMessage` (none; kit-sdk `./ui-kit` and kit-ui
+`./lib/api-client`); `api.postForm` and the `api.upload` overload → `api.upload`; CLI
+`ApiClient.postForm` → `upload`; `PluginConfirmedUpload.bucket` → `storage`;
+`AgentToolContext.platform` / `.units` / `.contracts` (none: they become required);
+`ApiBodyLimitOptions.pluginUploadPaths` / `.uploadLimits` (none). `AppBindings` no longer exists;
+only a stale line in `api/middleware/CLAUDE.md` said otherwise, now fixed.
+
+**`--diff`.** `pnpm kit:ledger --diff [<ref>] [--json]`. Per package: a header
+`pkg  +a added · -r removed · ~c changed · d deprecated`, then one line per row (`+`, `-`, `~`,
+`!`), its tier, its key and, for a change, the refs that changed ("through `User` (key)"), how
+many rows name it ("named by N row(s)"), or "= key (same declaration)" when the row re-exports a
+changed one. Refs resolve through ORIGINS (`file#name`), never bare names: two types called `User`
+are two refs. A tier move is a removal (public → kit-internal) or an addition (the reverse). A
+file move with the same key and shape is no change. `--json` is `{ baseline, ref, packages: { pkg:
+{ added, removed, changed, deprecated } } }`.
+
+**The fragment's `exports`.** A block list of maps:
+
+```yaml
+exports:
+  - row: kit-sdk/./ai#AgentToolContext
+    change: breaking
+    member: platform
+```
+
+The closed set in a fragment is `compatible`, `breaking`, `removed`; `member` only with
+`breaking`; `use` never (it comes from the JSDoc). `breaking` and `removed` need `breaking: true`,
+and so an `app_steps` entry. A released note may also say `added` and `deprecated` and carry
+`use`. `upgrade-lib`'s `noteProblems` checks the shape; the ledger checks the meaning:
+
+| Error | When |
+|---|---|
+| undeclared | a public row changed or removed (or moved to kit-internal) that no pending fragment names |
+| not deprecated | `breaking` / `removed` of a row (or `member`) not deprecated in the released ledger at the ref |
+| too young | `--next` / `kit:release` version below the minor after the deprecation's first release |
+| names nothing | a row that does not exist, did not change, or is new (an addition needs no entry) |
+| wrong change | `removed` for a row that still exists, `compatible` / `breaking` for one that is gone |
+
+A declaration on one key covers every changed key with the same origin (a type re-exported by
+two entries is declared once). Kit-internal changes are listed as a count, never refused. A major
+release lifts the age, never the declaration.
+
+**Where it runs.** `release-check --unreleased` (CI on every PR) gathers the `exports` of every
+pending fragment plus `unreleased.md`; without `--next` it cannot know the version, so an age it
+cannot judge becomes a note ("the release that ships this must be Y or later") and `kit:release`
+enforces it. `kit:release <v>` refuses a stale ledger, then runs the same gate with `v`, then
+writes the public rows into the note: `exports:` front matter and a table at the end of "What
+changed", plus a line counting kit-internal changes. The first ledgered release adds the line
+"`<v>`'s ledger is the baseline the next release is held to".
+
+**Rehearsal** (a scratch clone, tags 1.0.0 and 1.1.0 made there, none here): an added export, an
+undeclared required parameter and an undeclared removal failed with three "no fragment declares
+it" lines; an optional parameter declared `compatible` and the removal turned into
+`@deprecated No replacement` passed; a declared removal of a never-deprecated row failed "was not
+deprecated in the released ledger at 1.0.0"; after tagging 1.1.0, the declared removal of the
+row deprecated there failed `--next 1.1.1` ("may ship from 1.2.0") and passed `--next 1.2.0`.
+
+**For L4, A2 and the N slices.**
+
+- Before 1.0.0 nothing is enforced: write no `exports`. From 1.0.0 every PR that moves a public
+  hash declares the row (`compatible` or `breaking`), and `pnpm kit:ledger --diff` lists what it
+  must name.
+- Narrowing a public entry to kit-internal (the N slices) is a REMOVAL for the rule: do it before
+  1.0.0, or deprecate first and narrow a minor later.
+- Making `AgentToolContext.platform` / `.units` / `.contracts` required (A2, H1) is `breaking`
+  with `member`; before 1.0.0 it is free.
+- A new deprecation: `@deprecated Use X.` or `@deprecated No replacement: …` as the first words,
+  one name per export statement, regenerate the ledger. Never write a version in it.
+- L4 reads `deprecated.use` and `deprecatedMembers` for `plugin check`'s warnings; `since` and the
+  removable release come from `deprecationHistory` / `removableFrom` in `ledger-diff.mjs`.
+
+**Where it differs from §2.** `deprecated` is `{ use }`, never `{ since, use }` (derived from
+tags); `removed` is its own change rather than a kind of `breaking`; member changes are `breaking`
+with `member`; `added` and `deprecated` appear only in released notes; `release-check` takes
+`--next` (and `--ledger-ref`) because a PR does not know its release; the release note's
+frontmatter is a flat list of `{ row, change, member?, use? }`, not `{ added, changed, … }`
+buckets. Registry keys (jobs, prompts, flags) are still not diffed (§16's #290 item, left).
+
+**Tests.** `tests/kit-only/ledger-diff.test.ts` (35): the hasher's `use`/members/overloads and the
+split statement; refs through origins with two `User`s; every rule both ways on hand-built rows;
+`exports` parsing and every real pending fragment still valid; the note writer; and a fixture git
+history (tags 0.9.0 without a ledger, 1.0.0, 1.1.0, 1.1.1) driving `release-check` and
+`release.mjs` end to end, including a tree with no ledger releasing as before. Mutations, each
+caught: age check skipped (4 failed), not-deprecated check skipped (3), a removal treated as
+kit-internal (7), a fragment's `exports` not required (7), refs resolved by bare name (2), tier
+changes ignored (1).
+
+### H1a. One carrier, kit-core (`kit/s8-h1a-one-carrier-core`)
+
+Built as §4 and the H1a row say: `HostSlice<K>` in `platform/host.ts` (the units and the contract
+parts `K` names, `units` always among them, nothing per invocation); `hostOf(c)` in a new module,
+`api/middleware/host.ts` (listed in kit-core's public entries in the same commit), returning the
+request's `CoreHost` and throwing as `unitsOf`/`contractsOf` do; every kit-core function that took
+`units, contracts` apart takes one `host` typed with the slice it reads; every route builds its
+deps with `...hostOf(c)`. `unitsOf(c)` and `contractsOf(c)` stay for a function reading one of
+the two; no deps object or context was renamed. Seven commits (features and permissions; sign-in
+and IdP tenancy; tenant creation; jobs, events and runs; the routes; the proofs, measure, ledger
+and note; one test fix), then a merge of `kit/1.0-phase-a` (C1) with the ledger regenerated
+(unchanged by the merge). Only the final commit was gated; the intermediate commits were not each
+compiled. Where it differed:
+
+- **The count was 23, not 39, and kit-ui and the scripts have none.** §4 counted a positional
+  parameter typed with a contracts slice as "taking both", because `KitContractsSlice` always
+  includes `units`; those are the contract units, not the server's `CoreUnit` list, and such a
+  function already takes one value. Re-measured (`scripts/lib/kit-host-pairs.mjs`: two top-level
+  parameters, one the units by name or `CoreUnit[]` type, one the contracts by name or a
+  `*Contracts` type; a destructured `{ units, contracts }` is one host):
+
+  | Package | Before | After | The functions |
+  |---|---|---|---|
+  | kit-core | 15 (11 exported) | 0 | `resolveFeatures`; `tenantFeatures`, `newTenantFeatures`, `listFeatureFlags`, `updateFeatureFlag`; `memberAbility`, `requesterCan`, `runRequester` (+ private `memberGrant`); `admitUser`, `onNoTenant`; `reconcileIdpClaims` (+ private `ensureOrgTenant`, `createOrgTenant`); private `onTenantCreated` |
+  | kit-ai | 8 (6 exported) | 8, the ceiling | `contextualizeDocument`, `enqueueContextualize` (+ private `runContextualize`), `afterTextIndexed`, `stubToolContext`, `enqueueKnowledgeExtraction`, `extractDocumentFacts` (+ private `runExtraction`) |
+  | every other package | 0 | 0 | |
+
+  §4's other 16 take one contracts value: `availableInEnvironment` and `setTenantOverride`
+  (features.ts), `requireFeatureKey` (admin-console.ts), `platformWithContracts`
+  (validated-jobs.ts), `contractsMiddleware`, `featureKey`/`seedFeatureSetter`/`applySeedFeatures`
+  and `pluginSeedContext` (scripts), egress.ts's two others, and kit-ui's five (`useAgents.ts`'s
+  four query-option builders, `featureFlagsQueryOptions`). So kit-ui needs no named exception
+  (`PAIR_EXCEPTIONS` is empty, the mechanism kept) and H1b has no script to change.
+- **The route measure was 19 hand-built pairs in 14 files**, not 22 files: 16 object literals in
+  11 route files (`admin` 3, `oauth` 3, `mcp` 2, `agents`, `ai-documents`, `chat`,
+  `mcp-settings`, `tenants`, `auth/dev-login`, `auth/magic-link`, `auth/oauth`), plus
+  `middleware/auth.ts`, `services/ai/upload-target.ts` and `plugins/api/public.ts`. Four more
+  files held `const units = unitsOf(c); const contracts = contractsOf(c)` (`plugins/api/http.ts`,
+  `chat.ts`, `identity.ts`, `services/ai/chat-turn.ts`); they read `hostOf(c)` too. §4's 22 was a
+  grep of files naming both helpers, comments included.
+- **The narrowest slice is `HostSlice<'features'>` for all eleven.** `admitUser` and
+  `reconcileIdpClaims` took the whole `KitContracts`; they read features only (through
+  `onNoTenant` and `createTenantForUser`), so they now accept more, never less.
+- **Callers pass what they hold.** A deps object or context is the host (`deps` in the sign-in
+  flows, `ctx` in jobs, triggers, tools and the plugin wrappers, `options` in the run, `scope` in
+  the flag admin, `input` for `tenantAuthContext` and `onTenantCreated`, `kit`/`testHost` in tests).
+  Where a function still has the two apart (kit-ai's five call sites into `tenantFeatures`, and
+  three test helpers holding two variables) the call writes `{ units, contracts }`; H1b's change
+  removes the kit-ai ones.
+- **`hostOf` returns `CoreHost`**, every part; `CoreHost` was not made to extend `HostSlice` (its
+  row would move for nothing; it is assignable already, a type test says so).
+- **A private `hostOf(clientId)` already exists** in `services/mcp/connections.ts` (a client's URL
+  host). It is module-private and unrelated; not renamed.
+- **The type proofs live in `tests/config/host-slice.test.ts`** (the `contracts-object.test.ts`
+  pattern, checked by `pnpm typecheck`), not a `.test-d.ts`: `kit`, `JobContext`, `PluginContext`,
+  `TaskContext`, `MagicLinkDeps`, `CreateTenantForUserInput`, `AgentRunDeps` and `CoreHost` extend
+  the slice; `@ts-expect-error` holds for contracts without `units`, for contracts built from the
+  kit's units alone (`buildKitContracts([])`), for the unit list alone passed to `tenantFeatures`
+  and assigned to a slice, and for reading `host.contracts.jobs` from a `HostSlice<'features'>`.
+  Run-time: `hostOf(c)` hands the very objects `unitsOf(c)`/`contractsOf(c)` hand, and throws
+  `UnitsNotMountedError`/`ContractsNotMountedError` from a route that calls it alone.
+
+**The measure** (`scripts/lib/kit-host-pairs.mjs`, `kitOnly` with its `.d.mts`, reported by `pnpm
+kit:boundaries`, tested by `tests/kit-only/kit-host-pairs.test.ts`): `Host pairs: 8 function(s)
+take units and contracts apart (kit-ai 8), 0 named exception(s), ceilings: kit-ai ≤ 8`. It fails a
+pair in a package without a ceiling, a package above its ceiling, a ceiling above its count
+(`stale-ceiling`: lower it, remove it at 0), an exception matching no function, and any kit or
+shell file handing `unitsOf(…)` beside `contractsOf(…)` in a call or an object literal (`hostOf`'s
+own module excepted; an installed plugin's files are not read).
+
+**Mutations** (each reverted):
+
+| Mutation | Caught by |
+|---|---|
+| `hostOf` returns a copy of the units (`[...unitsOf(c)]`) | `host-slice.test.ts` "hands the request's own units and contracts" |
+| `hostOf` returns a copy of the contracts | the same test |
+| `hostOf` returns the kit's own contracts (`buildKitContracts([])`) | typecheck: `readonly []` is not the app's unit tuple |
+| `hostOf` swallows a missing units middleware (`c.get('units') ?? []`) | "throws on a router mounted without either middleware" (after a fix: the first probe also called `unitsOf(c)`, which threw for it; the throw is now `hostOf`'s alone) |
+| `hostOf` swallows a missing contracts middleware | the same test |
+| `resolveFeatures` reads `host.contracts.jobs` | typecheck: `jobs` does not exist on `KitContractsSlice<'features'>` |
+| `HostSlice`'s contracts drop `units` (`Pick<KitContracts, K>`) | typecheck: four kit-core sites and the type test's unused `@ts-expect-error` |
+| `routes/tenants.ts` back to `units: unitsOf(c), contracts: contractsOf(c)` | `pnpm kit:boundaries`: "hands unitsOf(c) beside contractsOf(c)" |
+| `listFeatureFlags` split back into `units, contracts` | `pnpm kit:boundaries`: "takes the units and the contracts as two parameters" |
+
+**The ledger**: `kit-core` 12 rows changed (`resolveFeatures` under both of its entries,
+`./permissions` and `./permissions/features`; `admitUser`, `onNoTenant`, `listFeatureFlags`,
+`newTenantFeatures`, `tenantFeatures`, `updateFeatureFlag`, `reconcileIdpClaims`, `memberAbility`,
+`requesterCan`, `runRequester`), 2 added (`./platform/host#HostSlice`, `./middleware/host#hostOf`),
+0 removed; the other eleven packages unchanged. `node scripts/plugin-api-doc.mjs`: up to date (851
+members). The seven plugins' `uses` at their tags (analytics and web-knowledge 3.17.0, inbox,
+connectors and guide 3.16.0, sites 0.13.1, sso 0.11.0) name none of the changed or added symbols,
+and none of their entries is a kit-core entry (only `@/plugins/api*`, `@/plugins/types`,
+`@/db/schema/kit`, shared and testkit entries and the CLI's): no `uses` hash moved.
+`--check` and `--registries` ok (4948 rows after the merge).
+
+**No behaviour change**, three ways:
+
+- Builds, base (`kit/1.0-phase-a` at 5615c8fa) and branch: `vite build` output and the CLI's
+  `dist/` byte-identical; the Worker (`wrangler deploy --dry-run --outdir`, both tomls) differs
+  in 116 hunks (282 lines), the same diff under both configs, every hunk the new `hostOf` module
+  and its `init_host()` calls in place of `init_units3()`/`init_contracts3()`, or a call collapsing
+  `units, contracts` into `host` (5,695,981 → 5,694,742 bytes).
+- Tests: the full `pnpm test` passed before the merge (web api 1635, the rest 4991, driver under
+  neon 20). 17 test files needed a call-shape edit, all argument lists (`testHost.units,
+  testHost.contracts` → `testHost`; `units, contracts` → `{ units, contracts }`); none needed an
+  assertion edit.
+- A real run, base then branch, each on its own database in one `pgvector/pgvector:pg17`
+  container on :55471, `db:migrate` and `pnpm seed --demo`, served by `node
+  scripts/wrangler-dev.mjs` on :38411 / :38412 with `DEV_WORKERS_AI=off`, `SIGNUP_MODE=open` and
+  a bootstrap admin, driven by one script (35 requests): magic-link sign-in to a session for the
+  owner, a member, a newcomer (sign-up creating a workspace), the bootstrap admin and an invitee;
+  `/api/features` as owner, member, newcomer, an API key and the invitee; the admin console's flag
+  list, a flag switched on and the user list as the global admin; an invitation sent (its email
+  through the queue, `email.send`), opened and accepted; the leads list, a qualify run to
+  `succeeded` (its event through the queue, `event.deliver`) and the leads after. Statuses,
+  redirect targets, cookie names and bodies identical once ids, tokens, key prefixes and clocks
+  are normalised; the queue's job sequence identical. Container and servers removed after.
+
+**The published plugins** on the final code (the merge, 409e7dad), installed from their tags into
+a scratch clone as `kit.yml`'s `plugins` job does (`plugin add … --apply --allow-dirty`, then
+`db:generate --name plugin-<id>-<version>`; guide generates nothing), the UI built first:
+
+| Plan line | add | generate |
+|---|---|---|
+| `Plugin analytics@3.17.0 — Analytics` | ok | ok |
+| `Plugin web-knowledge@3.17.0 — Web knowledge` | ok | ok |
+| `Plugin inbox@3.16.0 — Inbox` | ok | ok |
+| `Plugin connectors@3.16.0 — Connectors` | ok | ok |
+| `Plugin guide@3.16.0 — User guide` | ok | no tables |
+| `Plugin sites@0.13.1 — Sites` (the private checkout) | ok | ok |
+| `Plugin sso@0.11.0 — Single sign-on` (the private checkout) | ok | ok |
+
+Then `build:ui` ok (start-up 5 files, 193.6 kB gzip), `plugin check` ok (8 plugins),
+`pnpm typecheck` ok, the seven plugins' tests (api 50 files / 875 tests, ui 29 / 355, config 37 /
+718) and the driver suite (3 / 20) pass, `pnpm kit:boundaries` ok with the three recorded
+plugin crossings and the same host-pair line. No plugin file changed. The clone and its test
+database were removed after.
+
+**For H1b:** the eight kit-ai functions above; lower `PAIR_CEILINGS['kit-ai']` with each, and
+remove the entry at 0 (the measure fails a stale ceiling). The five `{ units, contracts }` call
+sites in `contextualize.ts`, `knowledge/enqueue.ts` and `knowledge/extract.ts` go with them.
+`stubToolContext(units, contracts)` is called by the tool-egress script and
+`contracts-carrier.test.ts`. No script takes a pair.
+
+**For A1:** the host is the two app-lifetime lists and must stay so: `actor` goes on
+`AuthContext`, `JobContext`, `TaskContext`, `EventContext`, `PluginContext` beside `units` and
+`contracts`, never on `HostSlice` or `hostOf(c)`. Those contexts stay hosts structurally whatever
+fields they gain; the type test pins that they extend `HostSlice<'features'>`. A function that
+needs who acts takes the actor as its own parameter (or its context), not through the host.
+
+**Not verified:** each intermediate commit compiling on its own; the real run under the `neon`
+driver or with OAuth/OIDC sign-in, IdP reconciliation or the MCP routes (tests only); a deployed
+Worker.

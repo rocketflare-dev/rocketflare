@@ -33,9 +33,17 @@ export interface ProgramOptions {
 }
 export function createProgram(ts: TypeScript, options: ProgramOptions): ts.Program
 
+/** A `@deprecated` tag: the replacement its text opens with (`Use X.`), or null. */
 export interface Deprecation {
-  since: string | null
   use: string | null
+}
+
+/** A deprecated member of a row's type (a hash cannot see the tag). */
+export interface MemberDeprecation {
+  member: string
+  use: string | null
+  /** Only some of the member's signatures are deprecated. */
+  overload?: true
 }
 
 /** One export of one module, before it is keyed. */
@@ -46,6 +54,9 @@ export interface ExportRow {
   hash: string
   refs: string[]
   deprecated: Deprecation | null
+  deprecatedMembers: MemberDeprecation[] | null
+  /** Each `refs` name → the origins it stands for in this row; not written to a ledger file. */
+  refOrigins: Record<string, string[]>
   /** What the walk could not write canonically (none, in the kit). */
   fallbacks: string[]
   /** Where it is declared, `<file>#<name>`; not written to a ledger file. */
@@ -85,7 +96,9 @@ export function ledgerRows(
 ): LedgerRow[]
 export function renderLedger(
   pkg: string,
-  rows: readonly Pick<LedgerRow, 'key' | 'kind' | 'tier' | 'hash' | 'refs' | 'deprecated'>[]
+  rows: readonly (Pick<LedgerRow, 'key' | 'kind' | 'tier' | 'hash' | 'refs' | 'deprecated'> & {
+    deprecatedMembers?: MemberDeprecation[] | null
+  })[]
 ): string
 export function staleOutputs(
   outputs: readonly (readonly [string, string])[],

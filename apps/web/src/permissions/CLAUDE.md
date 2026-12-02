@@ -5,9 +5,9 @@ vocabulary in `packages/shared/src/permissions.ts`). `units` is REQUIRED: the ap
 request `unitsOf(c)`, the host's `kit.units`), whose `grants` run after the core matrix in list
 order; nothing here imports a unit list. Built once per request by the auth middleware into
 `c.get('auth').ability`; shipped to the UI as `packRules(ability)` on `/auth/session.permissions`.
-`deploymentFeatures(cfg, units)` / `resolveFeatures(cfg, units, contracts, rows, subject)` take the
-list the same way, and the flag registry from the app's contracts (`contractsOf(c)`,
-`kit.contracts`) rather than importing the composer.
+`deploymentFeatures(cfg, units)` takes the list the same way; `resolveFeatures(cfg, host, rows,
+subject)` takes the list and the app's contracts (the flag registry) as one `host`
+(`HostSlice<'features'>`: `hostOf(c)`, a context, `kit`) rather than importing the composer.
 
 ## The matrix is data (`roles.ts`)
 

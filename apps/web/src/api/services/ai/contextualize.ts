@@ -226,7 +226,9 @@ async function runContextualize(
     return report('skipped', 'content_changed')
   }
   if (
-    !(await tenantFeatures(db, cfg, units, contracts, tenantId)).includes(KNOWLEDGE_CONTEXT_FEATURE)
+    !(await tenantFeatures(db, cfg, { units, contracts }, tenantId)).includes(
+      KNOWLEDGE_CONTEXT_FEATURE
+    )
   ) {
     return report('skipped', 'feature_off')
   }
@@ -462,7 +464,7 @@ export async function enqueueContextualize(
   input: { tenantId: string; documentId: string; contentHash: string | null }
 ): Promise<boolean> {
   try {
-    const features = await tenantFeatures(db, cfg, units, contracts, input.tenantId)
+    const features = await tenantFeatures(db, cfg, { units, contracts }, input.tenantId)
     if (!features.includes(KNOWLEDGE_CONTEXT_FEATURE)) {
       return false
     }

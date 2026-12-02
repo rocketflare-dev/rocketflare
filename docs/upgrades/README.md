@@ -42,8 +42,11 @@ manual: false
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
 | `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one |
 
+| `exports` | optional: the kit's public exports the release changed, one map per row — `row` (`<package>/<subpath>#<name>`), `change` (`added`, `compatible`, `breaking`, `removed`, `deprecated`), and `member` / `use` where they apply (a deprecated member; the replacement). Absent on every note before the first release that ships the ledger. The same rows are a table at the end of "What changed" |
+
 Any list may be written inline (`areas: [api, ui]`) or as a block sequence, one `  - item` per
-line. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
+line. `exports` is the one list of maps: each `  - row: …` item continues with deeper-indented
+`    change: …` lines. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
 the string instead of splitting it in two.
 
 The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/upgrade-notes.test.ts`
@@ -75,7 +78,9 @@ is still accepted and folded in too, but a new change writes a fragment.
 A fragment is a note cut down to one change (`unreleased/README.md` has an example):
 
 - **Frontmatter**: only `breaking`, `migrations`, `areas`, `touches_surfaces`, `requires_surfaces`,
-  `manual` and `app_steps`, with the same rules as a note's. No `version`, `previous` or `date`: the release
+  `manual`, `app_steps` and `exports`, with the same rules as a note's. A fragment's `exports`
+  names each public export the change altered on purpose, with `change` one of `compatible`,
+  `breaking` or `removed` (`unreleased/README.md` has the rule CI holds them to). No `version`, `previous` or `date`: the release
   fills them. Optionally `order: first` (or `last`, or an integer, lower first) to put its steps
   ahead of every other part. A step every copy must take before anything else is `order: first`.
 - **Body**: the same four headings in the same order, and nothing else. Steps in "How to apply" and

@@ -128,8 +128,7 @@ describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
       cfg,
       { email, verified: true, admittedBy: 'idp', proof: 'plugin' },
       logger as never,
-      kit.units,
-      kit.contracts
+      kit
     )
     expect(viaPlugin).toMatchObject({ ok: true })
     if (!viaPlugin.ok) return
@@ -139,8 +138,7 @@ describe('an IdP asserting a BOOTSTRAP_ADMIN_EMAILS address', () => {
       cfg,
       { email, verified: true, proof: 'kit' },
       logger as never,
-      kit.units,
-      kit.contracts
+      kit
     )
     expect(viaKit).toMatchObject({ ok: true })
     if (!viaKit.ok) return

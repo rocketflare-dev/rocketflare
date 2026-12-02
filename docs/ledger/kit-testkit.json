@@ -119,7 +119,7 @@
     "kit-testkit/./integration#createTestUser": { "kind": "function", "tier": "public", "hash": "505ff2948056", "refs": ["KitDatabase","NewUser"] },
     "kit-testkit/./integration#customEvents": { "kind": "function", "tier": "public", "hash": "7778731ab3ae", "refs": ["KitAguiEvent"] },
     "kit-testkit/./integration#deliverEvents": { "kind": "function", "tier": "public", "hash": "e9b41c6b286c", "refs": ["Database","EventDelivery","TestEnv"] },
-    "kit-testkit/./integration#dispatchScheduled": { "kind": "function", "tier": "public", "hash": "9e4386de07e4", "refs": ["ScheduledTask","TaskReport","TestEnv","WaitUntil"] },
+    "kit-testkit/./integration#dispatchScheduled": { "kind": "function", "tier": "public", "hash": "9e4386de07e4", "refs": ["ScheduledTask","TaskReport","TestEnv","WaitUntil"], "deprecated": {"use":"runCron"} },
     "kit-testkit/./integration#enableMcp": { "kind": "function", "tier": "public", "hash": "4f3da0fdebaf", "refs": ["McpConnectPolicy","McpDatabase","McpExposure","UpdateMcpSettingsRequest"] },
     "kit-testkit/./integration#errorResponse": { "kind": "function", "tier": "public", "hash": "181cc2dd012a", "refs": [] },
     "kit-testkit/./integration#json": { "kind": "function", "tier": "public", "hash": "19c4c72dca59", "refs": [] },
