@@ -25,10 +25,13 @@ make a line go away without saying so in the commit; a page that needs a decisio
 `pnpm kit:boundaries` holds the kit to its future `packages/kit-*` boundaries
 (`CONTRIBUTING.md`, "Package boundaries"; the plan is `docs/plans/hybrid-kit-1-0.md`).
 
-- Three baselines, and all may only shrink: imports that cross a package line
+- Four baselines, and all may only shrink: imports that cross a package line
   (`scripts/kit-boundaries-baseline.txt`), reads of a binding off an env object in kit code
-  (`scripts/kit-boundaries-bindings-baseline.txt`), and imports from a context inside `kit-ai`
-  to a later one (`scripts/kit-boundaries-contexts-baseline.txt`).
+  (`scripts/kit-boundaries-bindings-baseline.txt`), imports from a context inside `kit-ai`
+  to a later one (`scripts/kit-boundaries-contexts-baseline.txt`), and imports from outside
+  kit-ui of a file that is not one of its public modules (`KIT_UI_ENTRIES`,
+  `scripts/kit-boundaries-internal-baseline.txt`). A new kit-ui module meant for callers joins
+  `KIT_UI_ENTRIES` in its group, in the same commit as its first importer.
 - `kit-ai` holds four contexts, lowest first: `spend`, `inference`, `knowledge`, `conversation`
   (`contexts` in the map; plan §17, decision 24). A new kit-ai file goes in one of them. If it
   needs a later context, take the value as a parameter or publish an event; do not add a line.

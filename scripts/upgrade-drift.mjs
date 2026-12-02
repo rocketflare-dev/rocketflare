@@ -335,7 +335,7 @@ function compare({ args, copy, ours, from, kitArgs, names, paths, formatter, out
     } else {
       const why = {
         drift: '',
-        edited: ' — differs from the kit at ' + from,
+        edited: ` — differs from the kit at ${from}`,
         'no-base': ` — the kit had no such file at ${from}`,
         'no-ours': ` — the copy had no such file at ${ours}`,
       }[verdict]

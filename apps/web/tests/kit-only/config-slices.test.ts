@@ -15,6 +15,7 @@ type CoreKeys =
   | 'APP_ENV'
   | 'APP_URL'
   | 'APP_NAME'
+  | 'APP_SLUG'
   | 'APP_TAGLINE'
   | 'LOGIN_PANEL_ART'
   | 'APP_LOGO_URL'
@@ -106,6 +107,7 @@ const KEYS = {
   core: [
     'APP_ENV',
     'APP_URL',
+    'APP_SLUG',
     'APP_NAME',
     'APP_TAGLINE',
     'LOGIN_PANEL_ART',
@@ -210,7 +212,7 @@ describe('the kit packages’ config slices', () => {
 
   it('each shape declares exactly those keys, and no key twice', () => {
     const shapes = {
-      core: coreConfig({ APP_NAME: 'x', EMAIL_FROM: 'x' }).shape,
+      core: coreConfig({ APP_SLUG: 'x', APP_NAME: 'x', EMAIL_FROM: 'x' }).shape,
       ai: aiConfig.shape,
       agents: agentsConfig.shape,
       mcp: mcpConfig.shape,

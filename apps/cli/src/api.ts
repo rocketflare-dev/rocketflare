@@ -8,11 +8,15 @@ import { apiErrorSchema } from '@rocketflare/shared/errors'
 import { confirmUploadPath, createUploadResponseSchema } from '@rocketflare/shared/uploads'
 import type { z } from 'zod'
 import { CliError, EXIT_ERROR, EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN } from './errors'
-import { BIN_NAME, VERSION } from './package-info'
+import { VERSION } from './package-info'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface ApiClientOptions {
+  /** The app's command (`CliNames.bin`): the User-Agent and the sign-in hint name it. */
+  bin: string
+  /** The variable that sets the server URL (`<PREFIX>_URL`), named in a network error's hint. */
+  urlEnv?: string
   serverUrl: string
   apiKey?: string
   fetch?: FetchLike
@@ -72,8 +76,9 @@ export function exitCodeForStatus(status: number): number {
   return EXIT_ERROR
 }
 
-function defaultHint(status: number): string | undefined {
-  if (status === 401) return `Run \`${BIN_NAME} login\` to authenticate.`
+/** The hint an error carries when its thrower gave none; `bin` names the command to sign in with. */
+function defaultHint(status: number, bin?: string): string | undefined {
+  if (status === 401) return `Run \`${bin ? `${bin} ` : ''}login\` to authenticate.`
   if (status === 403) return 'Your role in this tenant does not allow that.'
   return undefined
 }
@@ -152,7 +157,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const url = buildUrl(serverUrl, path, reqOptions.query)
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'User-Agent': `${BIN_NAME}-cli/${VERSION}`,
+      'User-Agent': `${options.bin}-cli/${VERSION}`,
     }
     if (options.apiKey) headers.Authorization = `Bearer ${options.apiKey}`
     if (reqOptions.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -170,13 +175,13 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         status: 0,
         code: 'network_error',
         message: `Could not reach ${serverUrl} (${describeCause(cause)})`,
-        hint: 'Is the server running? Check the URL with `--server` or `ROCKETFLARE_URL`.',
+        hint: serverHint(options.urlEnv),
         cause,
       })
     }
 
     const raw = await readBody(response)
-    if (!response.ok) throw errorFromResponse(response.status, raw, method, path)
+    if (!response.ok) throw errorFromResponse(response.status, raw, method, path, options.bin)
     if (!reqOptions.schema) return { status: response.status, raw, data: raw as T }
 
     const parsed = reqOptions.schema.safeParse(raw)
@@ -213,12 +218,12 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
         status: 0,
         code: 'network_error',
         message: `Could not reach ${serverUrl} (${describeCause(cause)})`,
-        hint: 'Is the server running? Check the URL with `--server` or `ROCKETFLARE_URL`.',
+        hint: serverHint(options.urlEnv),
         cause,
       })
     }
     if (!response.ok) {
-      throw errorFromResponse(response.status, await readBody(response), method, path)
+      throw errorFromResponse(response.status, await readBody(response), method, path, options.bin)
     }
     return response
   }
@@ -323,10 +328,15 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
   }
 }
 
+/** What a network error suggests: the flag, and the variable when the client knows its name. */
+function serverHint(urlEnv: string | undefined): string {
+  return `Is the server running? Check the URL with \`--server\`${urlEnv ? ` or \`${urlEnv}\`` : ''}.`
+}
+
 function authHeaders(options: ApiClientOptions, accept: string): Record<string, string> {
   return {
     Accept: accept,
-    'User-Agent': `${BIN_NAME}-cli/${VERSION}`,
+    'User-Agent': `${options.bin}-cli/${VERSION}`,
     ...(options.apiKey ? { Authorization: `Bearer ${options.apiKey}` } : {}),
   }
 }
@@ -342,7 +352,14 @@ async function readBody(response: Response): Promise<unknown> {
   }
 }
 
-function errorFromResponse(status: number, body: unknown, method: string, path: string) {
+function errorFromResponse(
+  status: number,
+  body: unknown,
+  method: string,
+  path: string,
+  bin: string
+) {
+  const hint = defaultHint(status, bin)
   const envelope = apiErrorSchema.safeParse(body)
   if (envelope.success) {
     return new CliApiError({
@@ -350,12 +367,14 @@ function errorFromResponse(status: number, body: unknown, method: string, path: 
       code: envelope.data.code,
       body,
       message: envelope.data.error,
+      hint,
     })
   }
   return new CliApiError({
     status,
     body,
     message: `${method} ${path} failed with HTTP ${status}`,
+    hint,
   })
 }
 

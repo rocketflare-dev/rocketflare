@@ -24,6 +24,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
 import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
+import { KIT_NAME } from '@rocketflare/shared/kit/name'
 import type { Subjects } from '@rocketflare/shared/permissions'
 import {
   type AgentKeyOf,
@@ -95,9 +96,8 @@ describe('plugin ids', () => {
     expect(isPluginId('Analytics')).toBe(false)
     expect(isPluginId('2fa')).toBe(false)
     expect(isPluginId('my_plugin')).toBe(false)
-    // The rename translates a copy of the kit into somebody's app; an id carrying the kit's name
-    // would be rewritten with everything else, and the barrel line would stop resolving.
-    expect(isPluginId('rocketflare-extras')).toBe(false)
+    // The kit's name (`KIT_NAME`) is reserved in every app: a renamed copy's too.
+    expect(isPluginId(`${KIT_NAME}-extras`)).toBe(false)
   })
 })
 

@@ -14,9 +14,9 @@ import { join } from 'node:path'
 import { contracts } from '@rocketflare/shared/contracts'
 import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { ENV } from '../src/config'
+import { envNames } from '../src/cli-names'
 import { EXIT_ERROR, EXIT_OK } from '../src/errors'
-import { TEST_KEY, tempStore } from './helpers'
+import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '..')
 const kitOnly = buildKitContracts([])
@@ -60,9 +60,9 @@ function cli(...args: string[]): Promise<{ code: number | null; stdout: string; 
       cwd: CLI_DIR,
       env: {
         PATH: process.env.PATH,
-        [ENV.apiKey]: TEST_KEY,
-        [ENV.url]: url,
-        [ENV.configDir]: configDir,
+        [envNames(TEST_NAMES).apiKey]: TEST_KEY,
+        [envNames(TEST_NAMES).url]: url,
+        [envNames(TEST_NAMES).configDir]: configDir,
       },
     })
     let stdout = ''

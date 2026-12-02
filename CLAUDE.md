@@ -156,6 +156,8 @@ mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored 
 
 `[vars]` in both tomls, read via `loadConfig(env)` — each kit package's slice (`kit-config/core.ts`,
 `services/{ai,agents,mcp}/config.ts`) composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `APP_ENV` (`development|staging|production`) ·
+`APP_SLUG` (the app's machine name, default `src/brand.ts` `slug`, no kit default: the jobs queue
+`<slug>-jobs` and the API-key prefix `<snake>_`; `APP_NAME`/`EMAIL_FROM` default from `BRAND.name`) ·
 `APP_NAME` / `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket|type|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL`
 (branding, served by `GET /api/health`; unset = the bundled fallback, CONCEPTS §7) ·
 `TENANCY_MODE` (`multi|single` — same schema; single auto-joins the one tenant) ·

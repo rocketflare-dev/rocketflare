@@ -17,6 +17,7 @@ import type { PaginationQuery } from '@rocketflare/shared/pagination'
 import { and, count, desc, eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { type ApiKey, apiKeys } from '../../db/schema/api-keys'
+import type { CoreConfig } from '../../kit-config/core'
 import { mintApiKey } from '../auth/api-keys'
 import type { AuthContext } from '../types'
 import { assertCan, requireUuid } from '../utils/core/ability'
@@ -35,6 +36,11 @@ export interface ApiKeyAdminScope {
 /** A create or revoke: the activity row's `defer`. */
 export interface ApiKeyWriteDeps extends ApiKeyAdminScope {
   defer: Defer
+}
+
+/** A create: also the slug a new key's prefix is derived from. */
+export interface ApiKeyCreateDeps extends ApiKeyWriteDeps {
+  cfg: Pick<CoreConfig, 'APP_SLUG'>
 }
 
 /** A key as it may leave the server after its creation: the prefix, never the hash or the key. */
@@ -76,12 +82,12 @@ export async function listApiKeys(
 
 /** Mint a key for the caller in this tenant (`POST /`) — the ONE answer that carries `key`. */
 export async function createApiKeyAs(
-  deps: ApiKeyWriteDeps,
+  deps: ApiKeyCreateDeps,
   input: CreateApiKeyRequest
 ): Promise<CreateApiKeyResponse> {
-  const { db, tenantId, auth, defer } = deps
+  const { db, cfg, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'ApiKey')
-  const { row, plaintext } = await mintApiKey(db, {
+  const { row, plaintext } = await mintApiKey(db, cfg, {
     tenantId,
     createdByUserId: auth.user.id,
     name: input.name,

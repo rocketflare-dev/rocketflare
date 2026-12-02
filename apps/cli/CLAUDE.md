@@ -11,11 +11,13 @@ pnpm --filter @rocketflare/cli typecheck · test · build   # vitest node env, n
 ## Layout
 
 - `src/cli.ts` — commander wiring + the ONE error → exit-code mapper (`0 ok · 1 · 2 not logged in · 3 forbidden`)
-- `src/context.ts` — `createContext({ server, json, contracts })` → `{ store, config, log, out, fetch, open, contracts }`; `requireClient` / `publicClient`. `contracts` is the app's, handed in by `cli.ts`; a command parses a closed set with its slice of it
-- `src/config.ts` — `~/.rocketflare/config.json` (0700/0600), `ENV_PREFIX`, `DEFAULT_SERVER_URL`, `redactKey`
+- `src/context.ts` — `createContext({ names, server, json, contracts })` → `{ store, config, log, out, fetch, open, names, contracts }`; `requireClient` / `publicClient`. `contracts` is the app's, handed in by `cli.ts`; a command parses a closed set with its slice of it
+- `src/config.ts` — `~/.rocketflare/config.json` (0700/0600), `DEFAULT_SERVER_URL`, `redactKey`
+- `src/cli-names.ts` — `CliNames` (command, env prefix, config dir, key prefix) and `envNames`; the
+  values are the app's `NAMES` literal in `cli.ts`, handed to every context as `ctx.names`
 - `src/api.ts` — `createApiClient` → `request/get/post/del`, envelope → `CliApiError { status, code, body }`
 - `src/auth.ts` — loopback `127.0.0.1:8765–8770/callback`, `/auth/cli?redirect_uri=&state=` (a callback without this login's `state` is ignored), 5-min timeout, `/api/me`
-- `src/commands/*.ts` — thin `run<X>(ctx, opts)`; `src/utils/{brand,logger,output}.ts`
+- `src/commands/*.ts` — thin `run<X>(ctx, opts)`; `src/utils/{logger,output}.ts`
 - `src/plugins/{index.ts,types.ts}` + `src/plugins/<id>/index.ts` (D31) — the `CLI_PLUGINS` barrel
   and the `CliPlugin` type. `cli.ts` calls each `register(program, action)` LAST, so a plugin's
   commands sit under its id and can never shadow a kit one

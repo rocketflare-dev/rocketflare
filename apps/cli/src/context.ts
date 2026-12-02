@@ -9,9 +9,9 @@
  */
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
 import { type ApiClient, createApiClient, type FetchLike } from './api'
-import { type ConfigStore, createConfigStore, ENV, type Env, type ResolvedConfig } from './config'
+import { type CliNames, envNames } from './cli-names'
+import { type ConfigStore, createConfigStore, type Env, type ResolvedConfig } from './config'
 import { NotLoggedInError } from './errors'
-import { BIN_NAME } from './package-info'
 import { createLogger, type Logger } from './utils/logger'
 import { createOutput, type Output } from './utils/output'
 
@@ -26,6 +26,9 @@ export interface CommandContext {
   out: Output
   fetch: FetchLike
   open: OpenLike
+  /** The app's names (`cli.ts` passes them): its command, env prefix, config dir, key prefix. */
+  names: CliNames
+  /** `names.bin`: the command a hint tells a person to run. */
   binName: string
   /**
    * The app's contracts, as the entry built them. A command takes the slice it parses with
@@ -36,6 +39,8 @@ export interface CommandContext {
 }
 
 export interface ContextOptions {
+  /** The app's names: the entry passes them. */
+  names: CliNames
   /** `--server <url>` */
   server?: string
   json?: boolean
@@ -51,10 +56,12 @@ export interface ContextOptions {
 
 export async function createContext(options: ContextOptions): Promise<CommandContext> {
   const env = options.env ?? process.env
-  const store = options.store ?? createConfigStore({ env })
+  const { names } = options
+  const ENV = envNames(names)
+  const store = options.store ?? createConfigStore({ names, env })
   const json = options.json ?? false
   const config = await store.resolve({ serverUrl: options.server })
-  const log = options.log ?? createLogger({ debug: Boolean(env[ENV.debug]) })
+  const log = options.log ?? createLogger({ bin: names.bin, debug: Boolean(env[ENV.debug]) })
   if (config.envOverridesLogin) {
     const names = [
       config.apiKeySource === 'env' ? ENV.apiKey : null,
@@ -74,7 +81,8 @@ export async function createContext(options: ContextOptions): Promise<CommandCon
     out: options.out ?? createOutput({ json }),
     fetch: options.fetch ?? ((input, init) => fetch(input, init)),
     open: options.open ?? (async url => (await import('open')).default(url)),
-    binName: BIN_NAME,
+    names,
+    binName: names.bin,
     contracts: options.contracts,
   }
 }
@@ -83,6 +91,7 @@ export async function createContext(options: ContextOptions): Promise<CommandCon
 export function requireClient(ctx: CommandContext): ApiClient {
   if (!ctx.config.apiKey) throw new NotLoggedInError(ctx.binName)
   return createApiClient({
+    ...clientNames(ctx),
     serverUrl: ctx.config.serverUrl,
     apiKey: ctx.config.apiKey,
     fetch: ctx.fetch,
@@ -91,5 +100,15 @@ export function requireClient(ctx: CommandContext): ApiClient {
 
 /** An unauthenticated client (health checks). */
 export function publicClient(ctx: CommandContext): ApiClient {
-  return createApiClient({ serverUrl: ctx.config.serverUrl, fetch: ctx.fetch })
+  return createApiClient({ ...clientNames(ctx), serverUrl: ctx.config.serverUrl, fetch: ctx.fetch })
+}
+
+/**
+ * The names a client needs, from the context. `binName` is on every context; `names` is not on one
+ * a plugin's test built by hand before it existed, so it is read as optional here and the hint then
+ * names only `--server`.
+ */
+function clientNames(ctx: CommandContext): { bin: string; urlEnv?: string } {
+  const names = ctx.names as CliNames | undefined
+  return { bin: ctx.binName, ...(names ? { urlEnv: envNames(names).url } : {}) }
 }

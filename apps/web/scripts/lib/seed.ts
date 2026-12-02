@@ -148,6 +148,8 @@ export interface SeedApp {
   readonly exampleAgents: SeedExampleAgents
   /** The app's name (`src/brand.ts`): the single tenant's, when `APP_NAME` is not in the env. */
   readonly appName: string
+  /** The app's slug (`src/brand.ts`): the seed's API key carries the prefix derived from it. */
+  readonly appSlug: string
   /** The seeded development accounts (`devAccounts(BRAND.devAccountDomain)`). */
   readonly devAccounts: readonly SeedAccount[]
 }
@@ -284,12 +286,16 @@ async function main(app: SeedApp) {
     ),
   })
   if (!existingKey) {
-    const { plaintext } = await mintApiKey(db, {
-      tenantId: tenant.id,
-      createdByUserId: owner.id,
-      name: SEED_KEY_NAME,
-      scopes: ['read', 'write'],
-    })
+    const { plaintext } = await mintApiKey(
+      db,
+      { APP_SLUG: app.appSlug },
+      {
+        tenantId: tenant.id,
+        createdByUserId: owner.id,
+        name: SEED_KEY_NAME,
+        scopes: ['read', 'write'],
+      }
+    )
     log('')
     log(`  ${SEED_KEY_LINE_LABEL} ${plaintext}`)
     log('           local demo key for this machine only, safe to discard; shown ONCE (only its')

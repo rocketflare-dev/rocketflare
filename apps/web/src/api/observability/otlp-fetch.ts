@@ -6,6 +6,7 @@
  * as Phoenix. No dependencies, no Node APIs, errors swallowed and logged — tracing must never break
  * the app, and the recorder already runs it in `waitUntil`.
  */
+import { KIT_NAME } from '@rocketflare/shared/kit/name'
 import type { Logger } from '../utils/core/logger'
 import { contentAttributes, GENAI_SEMCONV_SCHEMA_URL } from './genai-attributes'
 import { encodeOtlpProtobuf } from './otlp-protobuf'
@@ -76,7 +77,8 @@ export interface OtlpExporterOptions {
   logger?: Pick<Logger, 'warn' | 'debug'>
 }
 
-export const SCOPE_NAME = 'rocketflare'
+/** The instrumentation scope: the kit's name, the same in every app (span attributes share it). */
+export const SCOPE_NAME = KIT_NAME
 
 export function tracesUrl(endpoint: string): string {
   const base = endpoint.replace(/\/+$/, '')

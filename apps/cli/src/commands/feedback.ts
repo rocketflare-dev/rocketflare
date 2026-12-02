@@ -1,9 +1,9 @@
 /**
- * `rocketflare feedback list` — thumbs on AI answers (`GET /api/feedback`, admin+).
+ * The CLI's `feedback list` — thumbs on AI answers (`GET /api/feedback`, admin+).
  *
  * The promotion queue: `--rating down` is where eval cases come from. Each row names the rated
- * target (`message` / `agent_run`) and its id, which is exactly what `rocketflare evals promote`
- * and `rocketflare traces show` take.
+ * target (`message` / `agent_run`) and its id, which is exactly what the CLI's `evals promote`
+ * and the CLI's `traces show` take.
  */
 import { feedbackListResponseSchema } from '@rocketflare/shared/ai/evals'
 import chalk from 'chalk'

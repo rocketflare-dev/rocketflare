@@ -1,4 +1,4 @@
-/** `rocketflare status` — `GET /api/health` on the configured server plus the local login state. */
+/** The CLI's `status` — `GET /api/health` on the configured server plus the local login state. */
 import chalk from 'chalk'
 import { z } from 'zod'
 import { redactKey } from '../config'
@@ -21,7 +21,7 @@ export async function runStatus(ctx: CommandContext): Promise<void> {
       loggedIn,
       tenantName: ctx.config.tenantName,
       user: ctx.config.user,
-      apiKey: redactKey(ctx.config.apiKey),
+      apiKey: redactKey(ctx.config.apiKey, ctx.names),
     },
     () =>
       [
@@ -29,7 +29,7 @@ export async function runStatus(ctx: CommandContext): Promise<void> {
         `${chalk.bold('Health:')}  ${data.status === 'ok' ? chalk.green(data.status) : chalk.yellow(neutralise(data.status))}${data.version ? ` · v${neutralise(data.version)}` : ''}${data.env ? ` · ${neutralise(data.env)}` : ''}`,
         `${chalk.bold('Login:')}   ${
           loggedIn
-            ? `${chalk.green('signed in')}${ctx.config.user?.email ? ` as ${neutralise(ctx.config.user.email)}` : ''}${ctx.config.tenantName ? ` · ${neutralise(ctx.config.tenantName)}` : ''} ${chalk.dim(`(key ${redactKey(ctx.config.apiKey)} from ${ctx.config.apiKeySource})`)}`
+            ? `${chalk.green('signed in')}${ctx.config.user?.email ? ` as ${neutralise(ctx.config.user.email)}` : ''}${ctx.config.tenantName ? ` · ${neutralise(ctx.config.tenantName)}` : ''} ${chalk.dim(`(key ${redactKey(ctx.config.apiKey, ctx.names)} from ${ctx.config.apiKeySource})`)}`
             : `${chalk.yellow('not signed in')} ${chalk.dim(`— run \`${ctx.binName} login\``)}`
         }`,
       ].join('\n')

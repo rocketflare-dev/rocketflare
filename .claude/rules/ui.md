@@ -110,6 +110,11 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 - Imports: `@/ui/...` and `@rocketflare/shared/...` (never a relative path into `packages/`); never
   import from `src/api`, `src/db` or `src/permissions` — the ability MATRIX is server code, the UI
   only unpacks rules
+- From the kit's UI (`components/`, `hooks/`, `lib/`, `stores/`) a page, the app's shell files, a
+  domain or a plugin imports the module a block or area OFFERS — the `components/shared` barrel, a
+  hook, a component, a `lib/` module written for callers — never a block's own parts
+  (`components/shared/Modal`, a timeline row, a private helper). These modules become the kit UI
+  package's subpaths in 1.0, one each, and a part is not one, so an import of it will not resolve
 - All HTTP via `lib/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
   typed `ApiError` from the shared envelope, a `schema` option that zod-parses the response with
   the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC (D13)
@@ -232,6 +237,19 @@ TanStack Query owns server state — never add a store for it. zustand owns only
   (`whitespace-pre-wrap`)
 - Heavy dependencies stay in a lazy chunk, never reached from the shared barrel, `App.tsx`,
   `SideNav` or an eager hook; when you touch an import, compare `pnpm web build:ui` before/after
+- **The start-up set is three files and a stylesheet**, plus one for the installed plugins:
+  `vite.config.ts` groups what the entry imports statically (`$initial`) into the entry, a
+  `vendor` chunk and a `plugins` chunk (each plugin's eager `ui/index.ts` and the contracts it
+  reads), so no lazy page joins them, the entry stays the app's, and the count does not move with
+  the import graph. `scripts/check-ui-bundle.mjs` fails above the app's ceilings
+  (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
+  a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
+  counted, nor the stylesheet), on a start-up module only a lazy import reaches, on a plugin's
+  module in the entry chunk, and on a second copy of a shared library among the bundle's modules.
+  Raise a ceiling only with the reason in the commit. One copy is held at resolution too: a
+  library the app and a UI package share (`UI_SHARED_LIBRARIES`, `scripts/lib/source-roots.mjs`)
+  is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
+  that resolves its own copy
 - **Visibility (D29)**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
   "who can see this". Render them only where the save would succeed; offer an admin every group, a
   member only `useMyGroups()` (what `resolveRequestedVisibility` accepts). An EMPTY selection is

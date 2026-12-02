@@ -19,6 +19,15 @@ export const CONTEXT_BASELINE_FILE: string
 export const CONTEXT_BASELINE_HEADER: readonly string[]
 /** An import to a later context of the same package: its own baseline, never in `violations`. */
 export const CONTEXT: 'context'
+export const INTERNAL_BASELINE_FILE: string
+export const INTERNAL_BASELINE_HEADER: readonly string[]
+/** An import from outside a package into a file that is not one of its public modules. */
+export const INTERNAL: 'internal'
+/** Whether `file` is one of the listed public modules under `root` (`PACKAGE_ENTRIES`). */
+export function isPackageEntry(
+  file: string,
+  list: { root: string; entries: readonly string[] }
+): boolean
 
 export type ViolationKind = 'shell' | 'upward' | 'plugin' | 'cloudflare' | 'cloudflare-alias'
 export type GroupKind = 'package' | 'shell' | 'plugin'
@@ -52,7 +61,7 @@ export interface Edge {
   to: string
   fromGroup: string
   toGroup: string
-  kind: ViolationKind | typeof CONTEXT | null
+  kind: ViolationKind | typeof CONTEXT | typeof INTERNAL | null
   typeOnly: boolean
   line: number
   fromContext?: string
@@ -68,6 +77,11 @@ export interface ContextViolation extends Edge {
   kind: typeof CONTEXT
   fromContext: string
   toContext: string
+}
+
+/** An import from outside a package into one of its files that is not a listed public module. */
+export interface InternalViolation extends Edge {
+  kind: typeof INTERNAL
 }
 
 /** A package file reading a binding off a bindings object (one per file and binding). */
@@ -103,6 +117,10 @@ export interface Analysis {
   contextViolations: ContextViolation[]
   /** Imports between the contexts of a package (`<barrel>#<name>` through an `export *` barrel). */
   contextEdges: Edge[]
+  /** Imports from outside a listed package into a file that is not one of its public modules. */
+  internalViolations: InternalViolation[]
+  /** The internal imports the fourth baseline holds: all but those FROM a non-vendored plugin. */
+  internalRatcheted: InternalViolation[]
   edges: Edge[]
   unresolved: { file: string; specifier: string }[]
   computed: { file: string; line: number }[]
@@ -119,6 +137,8 @@ export interface AnalyseOptions {
   bindingNames?: ReadonlySet<string>
   /** Each plugin's own bindings, never counted in its tree (default `pluginBindings(repoRoot)`). */
   pluginBindings?: ReadonlyMap<string, ReadonlySet<string>>
+  /** The packages with listed public modules (default `PACKAGE_ENTRIES`). */
+  entries?: Readonly<Record<string, { root: string; entries: readonly string[] }>>
 }
 
 export interface Dependencies {
@@ -236,7 +256,8 @@ export function edgeKind(
 ): ViolationKind | typeof CONTEXT | null
 export function vendoredPlugins(repoRoot: string): string[]
 export function analyse(repoRoot: string, options?: AnalyseOptions): Analysis
-export function violationLine(v: Violation | ContextViolation): string
+export function violationLine(v: Violation | ContextViolation | InternalViolation): string
+export function formatInternalBaseline(violations: readonly InternalViolation[]): string
 export function formatContextBaseline(violations: readonly ContextViolation[]): string
 export function formatBaseline(violations: readonly Violation[]): string
 export function parseBaseline(text: string): string[]

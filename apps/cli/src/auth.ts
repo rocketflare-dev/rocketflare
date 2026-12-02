@@ -7,16 +7,17 @@
  * only the login this process started can complete it. The callback answers a tiny self-closing page, the CLI fetches `/api/me` with the new key to learn who signed in, and
  * writes the config. Five-minute timeout. The key is never printed in full — prefix only.
  */
+
 import { randomBytes } from 'node:crypto'
 import { createServer, type IncomingMessage, type Server, type ServerResponse } from 'node:http'
 import { tenantSchema } from '@rocketflare/shared/tenants'
 import { meResponseSchema as sharedMeResponseSchema } from '@rocketflare/shared/user-settings'
 import type { z } from 'zod'
 import { type ApiClient, CliApiError, createApiClient, type FetchLike } from './api'
+import { envNames } from './cli-names'
 import { type CliConfig, type ConfigStore, redactKey } from './config'
 import type { OpenLike } from './context'
 import { CliError } from './errors'
-import { BIN_NAME } from './package-info'
 import type { Logger } from './utils/logger'
 
 export const CALLBACK_PORT_START = 8765
@@ -57,7 +58,7 @@ export interface LoginResult {
 
 export async function loginFlow(options: LoginOptions): Promise<LoginResult> {
   const { serverUrl, store, log } = options
-  const callback = await startCallbackServer(options.timeoutMs ?? LOGIN_TIMEOUT_MS)
+  const callback = await startCallbackServer(options.timeoutMs ?? LOGIN_TIMEOUT_MS, store.names.bin)
   try {
     const authUrl = buildAuthUrl(serverUrl, callback.url, callback.state)
     log.info(`Opening your browser to sign in at ${serverUrl}`)
@@ -72,7 +73,13 @@ export async function loginFlow(options: LoginOptions): Promise<LoginResult> {
     log.info('Waiting for the browser to complete sign-in (5-minute timeout)…')
 
     const data = await callback.result
-    const client = createApiClient({ serverUrl, apiKey: data.key, fetch: options.fetch })
+    const client = createApiClient({
+      bin: store.names.bin,
+      urlEnv: envNames(store.names).url,
+      serverUrl,
+      apiKey: data.key,
+      fetch: options.fetch,
+    })
     const user = await fetchUser(client, log)
 
     await store.update({
@@ -83,7 +90,7 @@ export async function loginFlow(options: LoginOptions): Promise<LoginResult> {
       user,
     })
 
-    const keyPrefix = redactKey(data.key)
+    const keyPrefix = redactKey(data.key, store.names)
     log.success(`Signed in${user?.email ? ` as ${user.email}` : ''}`)
     if (data.tenantName) log.hint(`Tenant: ${data.tenantName} (${data.tenantId})`)
     else log.hint(`Tenant: ${data.tenantId}`)
@@ -156,7 +163,8 @@ export interface CallbackServer {
   close(): void
 }
 
-export async function startCallbackServer(timeoutMs = LOGIN_TIMEOUT_MS): Promise<CallbackServer> {
+/** `bin` is the app's command, for the hints and the page title. */
+export async function startCallbackServer(timeoutMs: number, bin: string): Promise<CallbackServer> {
   let settle: { resolve: (d: CallbackData) => void; reject: (e: Error) => void } | undefined
   let timer: NodeJS.Timeout | undefined
   const result = new Promise<CallbackData>((resolve, reject) => {
@@ -166,13 +174,13 @@ export async function startCallbackServer(timeoutMs = LOGIN_TIMEOUT_MS): Promise
   result.catch(() => {})
 
   const state = randomBytes(24).toString('base64url')
-  const server = createServer((req, res) => handleCallback(req, res, port, state, settle))
+  const server = createServer((req, res) => handleCallback(req, res, port, state, bin, settle))
   const port = await listenOnFreePort(server)
   timer = setTimeout(() => {
     settle?.reject(
       new CliError(
         `Timed out after ${Math.round(timeoutMs / 60_000) || 1} minute(s) waiting for the browser`,
-        { hint: `Run \`${BIN_NAME} login\` again and finish signing in within 5 minutes.` }
+        { hint: `Run \`${bin} login\` again and finish signing in within 5 minutes.` }
       )
     )
   }, timeoutMs)
@@ -195,6 +203,7 @@ function handleCallback(
   res: ServerResponse,
   port: number,
   state: string,
+  bin: string,
   settle: { resolve: (d: CallbackData) => void; reject: (e: Error) => void } | undefined
 ): void {
   const url = new URL(req.url ?? '/', `http://127.0.0.1:${port}`)
@@ -204,19 +213,20 @@ function handleCallback(
   }
   // A callback that is not this login's: answer it and keep waiting for the real one.
   if (url.searchParams.get('state') !== state) {
-    respondHtml(res, 400, 'Sign-in failed', 'This sign-in was not started by this terminal.')
+    respondHtml(res, bin, 400, 'Sign-in failed', 'This sign-in was not started by this terminal.')
     return
   }
   const error = url.searchParams.get('error')
   if (error) {
     respondHtml(
       res,
+      bin,
       400,
       'Sign-in failed',
       `The server reported: ${escapeHtml(error)}. Return to the terminal and try again.`
     )
     settle?.reject(
-      new CliError(`Sign-in failed: ${error}`, { hint: `Run \`${BIN_NAME} login\` to try again.` })
+      new CliError(`Sign-in failed: ${error}`, { hint: `Run \`${bin} login\` to try again.` })
     )
     return
   }
@@ -225,12 +235,19 @@ function handleCallback(
   const tenantName = url.searchParams.get('tenant_name') ?? undefined
   if (!key || !tenantId) {
     const missing = [!key && 'key', !tenantId && 'tenant_id'].filter(Boolean).join(', ')
-    respondHtml(res, 400, 'Sign-in failed', `The callback was missing: ${escapeHtml(missing)}.`)
+    respondHtml(
+      res,
+      bin,
+      400,
+      'Sign-in failed',
+      `The callback was missing: ${escapeHtml(missing)}.`
+    )
     settle?.reject(new CliError(`Callback missing required parameter(s): ${missing}`))
     return
   }
   respondHtml(
     res,
+    bin,
     200,
     'Signed in',
     `You can return to the terminal.${tenantName ? ` Tenant: ${escapeHtml(tenantName)}.` : ''}`,
@@ -241,12 +258,13 @@ function handleCallback(
 
 function respondHtml(
   res: ServerResponse,
+  bin: string,
   status: number,
   title: string,
   body: string,
   close = false
 ) {
-  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${BIN_NAME} — ${title}</title></head>
+  const html = `<!doctype html><html><head><meta charset="utf-8"><title>${bin} — ${title}</title></head>
 <body style="font-family:system-ui,sans-serif;padding:48px;text-align:center;color:#111">
 <h1 style="font-size:1.5rem">${title}</h1><p>${body}</p>
 ${close ? '<script>setTimeout(function(){window.close()},800)</script>' : ''}

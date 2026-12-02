@@ -165,10 +165,12 @@ crons = [
 ]
 
 # Background jobs (D7): one queue, one consumer; `src/api/queue.ts` dispatches on `batch.queue`.
+# The name must start `<APP_SLUG>-jobs` (APP_SLUG is `src/brand.ts` `slug`), or the consumer acks
+# every batch as an unknown queue. `tests/config/runtime-names.test.ts` checks it.
 # Create: wrangler queues create rocketflare-jobs && wrangler queues create rocketflare-jobs-dlq
 # (`pnpm provision cloudflare` creates both). A message whose handler threw on every one of its
 # `max_retries` attempts lands in the dead-letter queue instead of vanishing. NO consumer is bound
-# to it, deliberately: its name shares the `rocketflare-jobs` prefix `queue.ts` dispatches on, so a
+# to it, deliberately: its name shares the `<APP_SLUG>-jobs` prefix the consumer dispatches on, so a
 # consumer would reprocess it. Inspect it from the dashboard (Queues → rocketflare-jobs-dlq → Messages).
 [[queues.producers]]
 binding = "JOBS_QUEUE"

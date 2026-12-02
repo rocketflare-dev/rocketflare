@@ -15,6 +15,7 @@
     "APP_FAVICON_URL",
     "APP_LOGO_URL",
     "APP_NAME",
+    "APP_SLUG",
     "APP_TAGLINE",
     "APP_URL",
     "AUTH_OIDC_ONLY",
@@ -101,6 +102,7 @@
     "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
     "APP_ENV": "development",
     "APP_NAME": "Rocketflare",
+    "APP_SLUG": "rocketflare",
     "APP_URL": "http://localhost:3001",
     "AUTH_OIDC_ONLY": false,
     "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -256,6 +258,7 @@
       "APP_FAVICON_URL": "https://cdn.example.org/favicon.ico",
       "APP_LOGO_URL": "/brand/logo.svg",
       "APP_NAME": "Acme",
+      "APP_SLUG": "acme-ops",
       "APP_TAGLINE": "Work, together.",
       "APP_URL": "https://app.example.org",
       "AUTH_OIDC_ONLY": false,
@@ -361,6 +364,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "production",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_TAGLINE": "Your team's work, its knowledge and its agents, in one place.",
         "APP_URL": "https://app.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
@@ -421,6 +425,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "production",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_TAGLINE": "Your team's work, its knowledge and its agents, in one place.",
         "APP_URL": "https://app.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
@@ -494,6 +499,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "staging",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_TAGLINE": "Your team's work, its knowledge and its agents, in one place.",
         "APP_URL": "https://staging.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
@@ -554,6 +560,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "staging",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_TAGLINE": "Your team's work, its knowledge and its agents, in one place.",
         "APP_URL": "https://staging.rocketflare.dev",
         "AUTH_OIDC_ONLY": false,
@@ -615,6 +622,7 @@
       "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
       "APP_ENV": "development",
       "APP_NAME": "Rocketflare Test",
+      "APP_SLUG": "rocketflare",
       "APP_URL": "http://localhost:3001",
       "AUTH_OIDC_ONLY": false,
       "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -737,6 +745,11 @@
     "APP_NAME": {
       "ok": {
         "APP_NAME": "Acme"
+      }
+    },
+    "APP_SLUG": {
+      "ok": {
+        "APP_SLUG": "acme-ops"
       }
     },
     "APP_TAGLINE": {
@@ -1293,6 +1306,32 @@
     "APP_NAME='  '": {
       "ok": {
         "APP_NAME": "  "
+      }
+    },
+    "APP_SLUG=''": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - APP_SLUG: APP_SLUG must be lowercase letters, digits and hyphens (my-app)",
+        "issues": [
+          {
+            "path": ["APP_SLUG"],
+            "code": "invalid_format",
+            "message": "APP_SLUG must be lowercase letters, digits and hyphens (my-app)"
+          }
+        ]
+      }
+    },
+    "APP_SLUG='  '": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - APP_SLUG: APP_SLUG must be lowercase letters, digits and hyphens (my-app)",
+        "issues": [
+          {
+            "path": ["APP_SLUG"],
+            "code": "invalid_format",
+            "message": "APP_SLUG must be lowercase letters, digits and hyphens (my-app)"
+          }
+        ]
       }
     },
     "APP_TAGLINE=''": {
@@ -2302,6 +2341,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -2355,6 +2395,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -2943,6 +2984,71 @@
         ]
       }
     },
+    "APP_SLUG=<number 0>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - APP_SLUG: Invalid input: expected string, received number",
+        "issues": [
+          {
+            "path": ["APP_SLUG"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received number"
+          }
+        ]
+      }
+    },
+    "APP_SLUG=<object>": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - APP_SLUG: Invalid input: expected string, received object",
+        "issues": [
+          {
+            "path": ["APP_SLUG"],
+            "code": "invalid_type",
+            "message": "Invalid input: expected string, received object"
+          }
+        ]
+      }
+    },
+    "APP_SLUG=\"My App\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - APP_SLUG: APP_SLUG must be lowercase letters, digits and hyphens (my-app)",
+        "issues": [
+          {
+            "path": ["APP_SLUG"],
+            "code": "invalid_format",
+            "message": "APP_SLUG must be lowercase letters, digits and hyphens (my-app)"
+          }
+        ]
+      }
+    },
+    "APP_SLUG=\"my_app\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - APP_SLUG: APP_SLUG must be lowercase letters, digits and hyphens (my-app)",
+        "issues": [
+          {
+            "path": ["APP_SLUG"],
+            "code": "invalid_format",
+            "message": "APP_SLUG must be lowercase letters, digits and hyphens (my-app)"
+          }
+        ]
+      }
+    },
+    "APP_SLUG=\"my-app-\"": {
+      "error": {
+        "name": "ConfigError",
+        "message": "Invalid environment configuration:\n  - APP_SLUG: APP_SLUG must be lowercase letters, digits and hyphens (my-app)",
+        "issues": [
+          {
+            "path": ["APP_SLUG"],
+            "code": "invalid_format",
+            "message": "APP_SLUG must be lowercase letters, digits and hyphens (my-app)"
+          }
+        ]
+      }
+    },
     "APP_TAGLINE=<number 0>": {
       "error": {
         "name": "ConfigError",
@@ -3032,6 +3138,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -3176,6 +3283,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -3229,6 +3337,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -4621,6 +4730,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -4674,6 +4784,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -5039,6 +5150,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -5287,6 +5399,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -5340,6 +5453,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],
@@ -5692,6 +5806,7 @@
         "AGENT_TRANSCRIPT_RETENTION_DAYS": 30,
         "APP_ENV": "development",
         "APP_NAME": "Rocketflare",
+        "APP_SLUG": "rocketflare",
         "APP_URL": "http://localhost:3001",
         "AUTH_OIDC_ONLY": false,
         "BOOTSTRAP_ADMIN_EMAILS": [],

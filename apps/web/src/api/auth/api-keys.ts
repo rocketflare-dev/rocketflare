@@ -15,7 +15,8 @@ import {
   type User,
   users,
 } from '../../db/schema/pkg/core'
-import { generateApiKey, hashToken } from '../utils/core/hash'
+import type { CoreConfig } from '../../kit-config/core'
+import { apiKeyPrefix, generateApiKey, hashToken } from '../utils/core/hash'
 
 export type ApiKeyValidation =
   | {
@@ -100,9 +101,16 @@ export interface MintApiKeyInput {
   expiresAt?: Date | null
 }
 
-/** The ONE way a key comes into existence — `POST /api/keys` and `POST /auth/cli/confirm` use it. */
-export async function mintApiKey(db: KitDatabase, input: MintApiKeyInput) {
-  const generated = await generateApiKey()
+/**
+ * The ONE way a key comes into existence — `POST /api/keys` and `POST /auth/cli/confirm` use it.
+ * The key carries the app's prefix (`apiKeyPrefix(cfg)`, from `APP_SLUG`).
+ */
+export async function mintApiKey(
+  db: KitDatabase,
+  cfg: Pick<CoreConfig, 'APP_SLUG'>,
+  input: MintApiKeyInput
+) {
+  const generated = await generateApiKey(apiKeyPrefix(cfg))
   const [row] = await db
     .insert(apiKeys)
     .values({

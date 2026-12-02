@@ -1,26 +1,18 @@
 /**
- * CLI config: `~/.rocketflare/config.json` (dir 0700, file 0600) holding the server URL, API key,
- * active tenant and the signed-in user. Env overrides for CI: `ROCKETFLARE_API_KEY`, `ROCKETFLARE_URL`, and
- * `ROCKETFLARE_CONFIG_DIR` to relocate the directory. The env prefix and config dir name live only in
- * these constants.
+ * CLI config: `~/<configDir>/config.json` (dir 0700, file 0600) holding the server URL, API key,
+ * active tenant and the signed-in user. Env overrides for CI: `<PREFIX>_API_KEY`, `<PREFIX>_URL`,
+ * and `<PREFIX>_CONFIG_DIR` to relocate the directory. The prefix and the directory are the app's
+ * (`CliNames`, passed by `cli.ts`); nothing here names them.
  */
 import { chmod, mkdir, readFile, rm, stat, writeFile } from 'node:fs/promises'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { z } from 'zod'
+import { type CliNames, envNames } from './cli-names'
 
-export const ENV_PREFIX = 'ROCKETFLARE'
-export const CONFIG_DIR_NAME = '.rocketflare'
 export const CONFIG_FILE_NAME = 'config.json'
 /** The local `wrangler dev` port; a real app sets its production URL here. */
 export const DEFAULT_SERVER_URL = 'http://localhost:3001'
-
-export const ENV = {
-  apiKey: `${ENV_PREFIX}_API_KEY`,
-  url: `${ENV_PREFIX}_URL`,
-  configDir: `${ENV_PREFIX}_CONFIG_DIR`,
-  debug: `${ENV_PREFIX}_DEBUG`,
-} as const
 
 export const cliConfigSchema = z.object({
   serverUrl: z.string().url().optional(),
@@ -37,8 +29,11 @@ export type ConfigKey = (typeof CONFIG_KEYS)[number]
 
 export type Env = Record<string, string | undefined>
 
-export function resolveConfigDir(env: Env = process.env): string {
-  return env[ENV.configDir] ?? join(env.HOME ?? homedir(), CONFIG_DIR_NAME)
+export function resolveConfigDir(
+  names: Pick<CliNames, 'envPrefix' | 'configDir'>,
+  env: Env = process.env
+): string {
+  return env[envNames(names).configDir] ?? join(env.HOME ?? homedir(), names.configDir)
 }
 
 export interface ResolvedConfig {
@@ -58,6 +53,8 @@ export interface ResolvedConfig {
 }
 
 export interface ConfigStore {
+  /** The names the store was opened under: its env variables and the key prefix it redacts to. */
+  readonly names: CliNames
   readonly dir: string
   readonly file: string
   load(): Promise<CliConfig>
@@ -71,9 +68,15 @@ export interface ConfigStore {
   resolve(overrides?: { serverUrl?: string }): Promise<ResolvedConfig>
 }
 
-export function createConfigStore(options: { dir?: string; env?: Env } = {}): ConfigStore {
+export function createConfigStore(options: {
+  names: CliNames
+  dir?: string
+  env?: Env
+}): ConfigStore {
+  const { names } = options
   const env = options.env ?? process.env
-  const dir = options.dir ?? resolveConfigDir(env)
+  const ENV = envNames(names)
+  const dir = options.dir ?? resolveConfigDir(names, env)
   const file = join(dir, CONFIG_FILE_NAME)
 
   async function ensureDir(): Promise<void> {
@@ -104,6 +107,7 @@ export function createConfigStore(options: { dir?: string; env?: Env } = {}): Co
   }
 
   return {
+    names,
     dir,
     file,
     load,
@@ -165,16 +169,17 @@ export async function fileMode(path: string): Promise<number | null> {
   }
 }
 
-/** Characters shown of a key: `rocketflare_` (12) + 4 — never the full secret. `rocketflare_ab12…` */
-export const REDACTED_KEY_CHARS = 16
+/** Characters of a key shown after the app's prefix — never the full secret. */
+export const REDACTED_KEY_EXTRA_CHARS = 4
 
-/** Show only the key prefix — never the full secret. `rocketflare_ab12…` */
-export function redactKey(key: string | undefined): string {
+/** Show only the key's prefix and four characters — never the full secret. `my_app_ab12…` */
+export function redactKey(key: string | undefined, names: Pick<CliNames, 'apiKeyPrefix'>): string {
   if (!key) return '-'
-  return key.length <= REDACTED_KEY_CHARS ? '****' : `${key.slice(0, REDACTED_KEY_CHARS)}…`
+  const shown = names.apiKeyPrefix.length + REDACTED_KEY_EXTRA_CHARS
+  return key.length <= shown ? '****' : `${key.slice(0, shown)}…`
 }
 
 /** A copy of the config safe to print: the key is redacted. */
-export function redactConfig(config: CliConfig): CliConfig {
-  return config.apiKey ? { ...config, apiKey: redactKey(config.apiKey) } : config
+export function redactConfig(config: CliConfig, names: Pick<CliNames, 'apiKeyPrefix'>): CliConfig {
+  return config.apiKey ? { ...config, apiKey: redactKey(config.apiKey, names) } : config
 }

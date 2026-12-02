@@ -1122,7 +1122,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   the page already makes for the version. One build serves deployments that differ in all five,
   and changing one is a `[vars]` edit and a deploy, never a code edit. An unset var is absent from
   the answer and the page falls back to the app's brand: `src/brand.ts` (plain data: `name`,
-  `tagline`, `devAccountDomain`, written by the rename) and `ui/brand/` (`BrandMark`, `LoginArt`
+  `tagline`, `devAccountDomain` and `slug`, written by the rename) and `ui/brand/` (`BrandMark`, `LoginArt`
   and the panel's default art, `rocket`), handed to the kit as `createKitUi({ brand })` and read
   with `useBrand()`; then `public/favicon.svg`. The kit's UI names no brand value: `LogoMark` draws
   the configured logo or `brand.Mark`, `AuthCard` draws `brand.LoginArt` for `rocket` (nothing
@@ -1250,8 +1250,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
 seeded into the one main tenant (an app wanting a second tenant's owner seeds that tenant itself);
 only the global admin's address follows `devAccountDomain` (the three tenant accounts stay
 `@example.test`), and changing the domain after a seed leaves the old global admin in the database
-with no button until the next seed; the server's own `APP_NAME` default (`loadConfig`) is still a
-literal, not `src/brand.ts`'s name; the CLI prints raw role values, not `ROLE_LABELS`. The rendered design's markdown has no raw HTML,
+with no button until the next seed; the CLI prints raw role values, not `ROLE_LABELS`. The rendered design's markdown has no raw HTML,
 footnotes, task lists or reference-style links. It inlines only SVGs under `docs/design/diagrams/`,
 and a brand font is linked from Google Fonts whenever it is not a known system font, without
 checking that Google serves it. A hue turn keeps lightness, not WCAG luminance: the light
@@ -2467,6 +2466,9 @@ pruned to the newest `BUNDLE_KEEP_DRAFTS` (5) after each attach.
 A thin client over `/api/*` using a tenant API key. It parses with shared schemas and never keeps
 a second copy of the contract (D26). `api.ts` is the only `fetch` site. Config lives in
 `~/.rocketflare/config.json` (0600); `ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` override it for CI.
+Those names are the app's: its entry (`cli.ts`) passes a `CliNames` literal (the command, the env
+prefix, the config directory, the API-key prefix it redacts to) to every command's context
+(`ctx.names`), and nothing below the entry names the app.
 `--json` is available on every read. A response that embeds a closed set (an agent key, a flag)
 is parsed with the app's contracts, which the entry hands every command on its context
 (`ctx.contracts`), so a plugin's or a domain's agents and flags parse and an undeclared one is
@@ -2566,6 +2568,22 @@ moving `src/kit/` into a package also re-points those imports.
 - **No test judges the checkout it runs in**: config tests travel into every copy, which is renamed
   and then provisioned with real ids, so the toml patcher's tests run on a snapshot of the shipped
   tomls, and the kit's own files are judged by `kit.yml` and `tests/kit-only/`.
+- **Runtime names: the app's, and the kit's.** Kit code names no app. The app's names arrive as
+  config or from its own files: `APP_SLUG` (`src/brand.ts` `slug`, no kit default) gives the jobs
+  queue `<slug>-jobs` (`isJobsQueue`, which the tomls' queue names must match) and the API-key
+  prefix `<snake>_` (the stored handle is that prefix and 8 more); `APP_NAME` and `EMAIL_FROM`
+  default from `BRAND.name`; the CLI's command, env prefix, config directory and key prefix are the
+  `NAMES` literal in `apps/cli/src/cli.ts`. The rename writes the slug and checks the CLI literal
+  (row a). The kit's own names are the same in every app and the rename keeps them (`KIT.fixed`,
+  `KIT.fixedPatterns`): `KIT_NAME` (the OTLP scope, the reserved plugin-id word), the
+  `rocketflare.<x>` span attributes and Symbols, the signed-state HKDF label, the eval targets,
+  the tooling switches and the two theme names. The kit-only `runtime-names-guard.test.ts` fails on
+  any other mention of the kit in kit-package source; `runtime-names-rename.test.ts` shows which
+  names a rename moves. **Known gaps:** the RLS role (`<snake>_app`), the test-database stamp and
+  the demo seed's salt are still translated, because a copy holds data under its own spelling and
+  `db:migrate` creates the role before any rename could run; a copy made before this change
+  carries `<slug>.*` attributes, a `<slug>:` signed-state label and `<slug>-*` eval targets until
+  its replant.
 - **A copy's version is its own**: the rename restarts the root `package.json` version at `0.1.0`
   and empties `CHANGELOG.md` (`restartAppVersion`, only while the root version is still the kit's),
   so an app's releases never read as kit releases. Which kit it came from lives in one place,

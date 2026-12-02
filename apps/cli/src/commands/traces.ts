@@ -1,5 +1,5 @@
 /**
- * `rocketflare traces list|show` — the local AI trace store (`GET /api/traces`, admin+).
+ * The CLI's `traces list|show` — the local AI trace store (`GET /api/traces`, admin+).
  *
  * `show` is what an agent debugging a run reads: the span tree, indented by parent, with each
  * span's model, tokens, latency and status, and — for tool, retrieval and model spans — the input

@@ -1,5 +1,5 @@
 /**
- * `rocketflare facts review` and `facts confirm|reject|prefer <factId>` — the knowledge-facts
+ * The CLI's `facts review` and `facts confirm|reject|prefer <factId>` — the knowledge-facts
  * review items (`GET /api/knowledge/review`) and settling one fact
  * (`POST /api/knowledge/facts/:id/review`), parsed with the shared schemas.
  *

@@ -7,27 +7,25 @@ has a plugin installed. Paths are repository-relative; `<slug>` / `<snake>` /
 
 ---
 
-## (a) API-key display handles — usually done by the script
+## (a) The runtime names — done by the script
 
-**What to check.** Keys are `<snake>_<43 chars>`. Two constants decide how many characters of a
-key are shown in lists: `API_KEY_PREFIX_LENGTH` in `apps/web/src/api/utils/core/hash.ts` (the
-server's stored handle, prefix + 8) and `REDACTED_KEY_CHARS` in `apps/cli/src/config.ts` (the
-CLI's masked form, prefix + 4). If either is not longer than `<snake>_`, every listed key shows
-zero characters of its token; the CLI tests assume exactly prefix + 4.
+**What to check.** The app's runtime names come from two places. `slug` in `apps/web/src/brand.ts`
+is the server's `APP_SLUG`: the jobs queue it consumes is `<slug>-jobs` and the API keys it issues
+start `<snake>_` (the stored handle is that prefix and 8 more). The CLI's names are the `NAMES`
+literal in `apps/cli/src/cli.ts`: `bin` `<slug>` (also the `package.json` `bin` key), `envPrefix`
+`<UPPER>`, `configDir` `.<slug>`, `apiKeyPrefix` `<snake>_` (a key shows that prefix and 4 more).
 
 **How to check.**
 ```
-grep -n "API_KEY_PREFIX\b\|API_KEY_PREFIX_LENGTH" apps/web/src/api/utils/core/hash.ts
-grep -n "REDACTED_KEY_CHARS" apps/cli/src/config.ts
+grep -n "slug:" apps/web/src/brand.ts
+grep -n "bin:\|envPrefix:\|configDir:\|apiKeyPrefix:" apps/cli/src/cli.ts
+pnpm web test:config tests/config/runtime-names.test.ts
 ```
-Expect `API_KEY_PREFIX = '<snake>_'` (separator included, never the hyphenated `<slug>`),
-`API_KEY_PREFIX_LENGTH = <len(snake_) + 8>` and `REDACTED_KEY_CHARS = <len(snake_) + 4>`, with
-the `(<n>) + 8` / `+ 4` comments matching.
+Expect the values above and a green test (it also checks both tomls' queue names against the slug).
 
-**What to change.** Nothing if the values match. If the script reported it could not read a
-constant, set both by hand to the values it printed; if it warned about `API_KEY_PREFIX`, set it
-to `'<snake>_'`. Existing keys keep working — only the handle
-in lists changes.
+**What to change.** Nothing if the values match. If the script warned about a CLI name, set it by
+hand to the value it printed. Existing keys keep working: a key is verified by its hash, never by
+its prefix.
 
 ## (b) The RLS role and the database — a decision, not a find/replace
 
@@ -78,13 +76,13 @@ compose file, `apps/web/.dev.vars.example`, `.dev.vars` and `.env.test` together
 **What to check.** Workflow, queue and R2 names are unique per Cloudflare account. Staging must
 be `<slug>-staging`, `<slug>-jobs-staging`, `<slug>-agent-run-staging`, `<slug>-files-staging` in
 `apps/web/wrangler.staging.toml`; production the same names without the suffix in
-`apps/web/wrangler.toml`. `JOBS_QUEUE_NAME_PREFIX` in `apps/web/src/api/services/jobs.ts` must be
-`<slug>-jobs` — the consumer matches the queue by that prefix.
+`apps/web/wrangler.toml`. The queue names must start `<slug>-jobs` — the consumer matches the queue
+by that prefix, built from `APP_SLUG` (`src/brand.ts` `slug`).
 
 **How to check.**
 ```
 grep -n "^name = \|queue = \|bucket_name = \|^name = \"" apps/web/wrangler.toml apps/web/wrangler.staging.toml
-grep -n "JOBS_QUEUE_NAME_PREFIX =" apps/web/src/api/services/jobs.ts
+grep -n "slug:" apps/web/src/brand.ts
 pnpm web test:config
 ```
 Expect the names above and a green `tests/config/wrangler-parity.test.ts`.

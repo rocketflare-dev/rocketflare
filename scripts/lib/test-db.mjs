@@ -4,8 +4,8 @@
  * truncates every table when it starts. Sharing one database there meant one checkout's truncate
  * landing in the middle of another's run (lock queues, `deadlock detected`), and one branch's
  * tables failing another branch's `rls-coverage`. So the database the suite uses is named from
- * the checkout: `.env.test`'s database (`rocketflare_test`, renamed with the app) plus a short
- * hash of the checkout's real path, `rocketflare_test_1a2b3c4d`.
+ * the checkout: `.env.test`'s database (`<snake>_test`, named for the app) plus a short
+ * hash of the checkout's real path, `<snake>_test_1a2b3c4d`.
  *
  * - `apps/web/vitest.config.ts` (and `pnpm eval`) rewrite `DATABASE_URL` / `APP_DATABASE_URL` to
  *   it before anything connects, so every way of starting vitest lands in the same place.

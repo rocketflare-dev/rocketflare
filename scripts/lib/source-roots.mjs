@@ -49,6 +49,28 @@ export const CONTRACT_PACKAGES = Object.freeze(['kit-contracts'])
 export const UI_PACKAGES = Object.freeze(['kit-ui'])
 
 /**
+ * The libraries the app and its UI packages share, which must be ONE installed copy: each holds
+ * state or identity a second copy would split (React's hooks and contexts, the router's and the
+ * query client's contexts, a store, a schema's or an ability's class), or is large enough that a
+ * second copy is a real cost (the icons). What kit-ui imports, plus what reaches the UI through
+ * the contracts (`@ag-ui/core`). A package declares each as a `peerDependency` (and a dev
+ * dependency, for its own typecheck), never a `dependency`. `tests/config/ui-single-copy.test.ts`
+ * holds resolution to one folder; `check-ui-bundle.mjs` counts copies in the built bundle as a
+ * second net, because Vite's `resolve.dedupe` hides a second React there.
+ */
+export const UI_SHARED_LIBRARIES = Object.freeze([
+  'react',
+  'react-dom',
+  'react-router',
+  '@tanstack/react-query',
+  'zustand',
+  'zod',
+  '@heroicons/react',
+  '@casl/ability',
+  '@ag-ui/core',
+])
+
+/**
  * The aliases the app configures (`apps/web/tsconfig.json`, `vite.config.ts`, `vitest.config.ts`)
  * and a plugin's surface aliases. None of them exists for a package compiled on its own.
  */
@@ -272,4 +294,59 @@ export function packageTypecheckProblems(repoRoot, pkg) {
 /** `packageTypecheckProblems` over every package in the checkout. */
 export function allPackageTypecheckProblems(repoRoot) {
   return listPackages(repoRoot).flatMap(pkg => packageTypecheckProblems(repoRoot, pkg))
+}
+
+/**
+ * The folder `name` is installed in as seen from `fromDir` — Node's walk up the `node_modules`
+ * folders, ignoring `exports` — as a real path (pnpm links resolved), or null when none has it.
+ */
+export function installedCopy(fromDir, name) {
+  let dir = path.resolve(fromDir)
+  for (;;) {
+    const candidate = path.join(dir, 'node_modules', name)
+    if (fs.existsSync(path.join(candidate, 'package.json'))) return fs.realpathSync(candidate)
+    const up = path.dirname(dir)
+    if (up === dir) return null
+    dir = up
+  }
+}
+
+/**
+ * Why a shared library would load twice in the app's UI: for every workspace package under
+ * `packages/` that declares one of `libraries` (any dependency field), where it resolves from the
+ * package's folder must be where it resolves from the app's (`apps/web`); and a UI package
+ * (`UI_PACKAGES`) declares it as a peer, never a `dependency`. One line per problem, `[]` when
+ * every library has one copy. A checkout with no package has nothing to check.
+ */
+export function singleCopyProblems(repoRoot, { libraries = UI_SHARED_LIBRARIES, appDir } = {}) {
+  const app = appDir ?? path.join(repoRoot, path.dirname(APP_SOURCE))
+  const root = path.join(repoRoot, PACKAGES_DIR)
+  if (!fs.existsSync(root)) return []
+  const out = []
+  const dirs = fs
+    .readdirSync(root, { withFileTypes: true })
+    .filter(e => e.isDirectory() && fs.existsSync(path.join(root, e.name, 'package.json')))
+    .map(e => e.name)
+    .sort()
+  for (const name of dirs) {
+    const dir = path.join(root, name)
+    const manifest = JSON.parse(fs.readFileSync(path.join(dir, 'package.json'), 'utf8'))
+    const fields = ['dependencies', 'peerDependencies', 'devDependencies', 'optionalDependencies']
+    const declared = libraries.filter(lib => fields.some(f => manifest[f]?.[lib] !== undefined))
+    const rel = `${PACKAGES_DIR}/${name}`
+    for (const lib of declared) {
+      const fromApp = installedCopy(app, lib)
+      const fromPackage = installedCopy(dir, lib)
+      if (fromPackage !== fromApp) {
+        const where = p => (p ? path.relative(fs.realpathSync(repoRoot), p) || '.' : 'nowhere')
+        out.push(
+          `${rel}: ${lib} resolves to ${where(fromPackage)}, the app's to ${where(fromApp)} — two copies in the UI`
+        )
+      }
+      if (UI_PACKAGES.includes(name) && manifest.dependencies?.[lib] !== undefined) {
+        out.push(`${rel}/package.json: ${lib} is a dependency; make it a peerDependency`)
+      }
+    }
+  }
+  return out
 }

@@ -70,6 +70,7 @@ const VALID: Record<string, string> = {
   APP_ENV: 'staging',
   APP_URL: 'https://app.example.org',
   APP_NAME: 'Acme',
+  APP_SLUG: 'acme-ops',
   APP_TAGLINE: 'Work, together.',
   LOGIN_PANEL_ART: 'type',
   APP_LOGO_URL: '/brand/logo.svg',
@@ -167,6 +168,7 @@ const VALID: Record<string, string> = {
 const INVALID_STRINGS: Record<string, string[]> = {
   APP_ENV: ['prod'],
   APP_URL: ['not a url'],
+  APP_SLUG: ['My App', 'my_app', 'my-app-'],
   APP_TAGLINE: ['x'.repeat(500)],
   LOGIN_PANEL_ART: ['drawing'],
   APP_LOGO_URL: ['logo.svg', 'http://insecure.example.org/a.svg'],
