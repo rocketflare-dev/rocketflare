@@ -57,7 +57,7 @@ export function factKeyLabel(key: string): string {
   return words.charAt(0).toUpperCase() + words.slice(1)
 }
 
-export const isOpenFact = (state: FactState) =>
+const isOpenFact = (state: FactState) =>
   (OPEN_REVIEW_FACT_STATES as readonly FactState[]).includes(state)
 
 /** "from 1 Jan 2026", "until …", "1 Jan 2026 – 31 Dec 2026", or null when the source gave none. */

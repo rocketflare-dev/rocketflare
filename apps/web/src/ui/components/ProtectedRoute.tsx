@@ -20,7 +20,7 @@ interface ProtectedRouteProps {
 }
 
 /** `/admin` and everything beneath it — the cross-tenant area that needs no membership. */
-export function isAdminPath(pathname: string): boolean {
+function isAdminPath(pathname: string): boolean {
   return pathname === '/admin' || pathname.startsWith('/admin/')
 }
 
@@ -61,5 +61,3 @@ function SessionUnavailable({ error, onRetry }: { error: Error; onRetry: () => v
     </div>
   )
 }
-
-export default ProtectedRoute

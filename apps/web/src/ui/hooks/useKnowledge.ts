@@ -36,7 +36,8 @@ import {
   reviewFactRoute,
 } from '@rocketflare/shared/routes/knowledge'
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { ApiError, showToast } from '@/ui/lib/api-client'
+import { showToast } from '@/ui/components/shared/Toast'
+import { ApiError } from '@/ui/lib/api-client'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
@@ -181,7 +182,7 @@ export interface EntityListFilters {
 }
 
 /** The wire form of the Facts view's filters — empty parts dropped, lists comma-joined. */
-export function entityListParams(filters: EntityListFilters): Record<string, string | number> {
+function entityListParams(filters: EntityListFilters): Record<string, string | number> {
   return cleanFilters({
     page: filters.page,
     pageSize: filters.pageSize,

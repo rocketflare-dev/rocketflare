@@ -67,7 +67,7 @@ const AuthContext = createContext<AuthContextValue | null>(null)
  * `/login?…&signedOut=1`: an OIDC-only login page must not bounce a user who just signed out
  * straight back through the issuer (whose own session may still be live). Harmless otherwise.
  */
-export function signedOutUrl(login: string): string {
+function signedOutUrl(login: string): string {
   return `${login}${login.includes('?') ? '&' : '?'}signedOut=1`
 }
 
@@ -84,13 +84,13 @@ export function noTenantRoute(
 }
 
 /** Routes a logged-out reader may sit on — the 401 handler never redirects from these. */
-export const PUBLIC_PATHS = ['/login', '/magic-link', '/invite']
-export function isPublicPath(pathname: string): boolean {
+const PUBLIC_PATHS = ['/login', '/magic-link', '/invite']
+function isPublicPath(pathname: string): boolean {
   return PUBLIC_PATHS.some(p => pathname === p || pathname.startsWith(`${p}/`))
 }
 
 /** 5 minutes: seeded sessions (tests, select-tenant) must not refetch on mount. */
-export const SESSION_STALE_TIME = 5 * 60 * 1000
+const SESSION_STALE_TIME = 5 * 60 * 1000
 
 /** `null` = not signed in. Any other failure propagates (network, 5xx) for the retry panel. */
 async function fetchSession(): Promise<SessionResponse | null> {
@@ -118,7 +118,7 @@ const isTenantScoped = (key: readonly unknown[]) => key[0] !== 'auth' && key[0] 
  * Identity changed: write the new session (or `null`) into the existing query so observers update
  * synchronously, then drop every tenant-scoped query. Mounted ones refetch against the new cookie.
  */
-export function replaceSession(queryClient: QueryClient, session: SessionResponse | null) {
+function replaceSession(queryClient: QueryClient, session: SessionResponse | null) {
   queryClient.setQueryData(queryKeys.auth.session, session)
   if (session) {
     void queryClient.resetQueries({ predicate: q => isTenantScoped(q.queryKey) })

@@ -18,7 +18,7 @@ import { callRoute } from '@/ui/lib/route-call'
 export const HOME_POLL_MS = 4000
 
 /** How long a summary counts as fresh when another section mounts and asks for it. */
-export const HOME_STALE_MS = 30_000
+const HOME_STALE_MS = 30_000
 
 /** The pure polling decision: poll only while a run or a document on Home is still in progress. */
 export function homePollInterval(summary: HomeSummary | undefined): number | false {

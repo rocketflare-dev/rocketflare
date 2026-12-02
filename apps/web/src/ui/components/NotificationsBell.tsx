@@ -106,5 +106,3 @@ function TenantNotificationsBell() {
     </details>
   )
 }
-
-export default NotificationsBell

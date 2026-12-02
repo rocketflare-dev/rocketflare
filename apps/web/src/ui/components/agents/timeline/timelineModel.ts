@@ -781,7 +781,7 @@ export function defaultExpanded(groups: readonly TimelineGroup[]): Set<string> {
 }
 
 /** Longest run a page renders whole. Beyond it the head is folded behind one button. */
-export const TIMELINE_WINDOW_GROUPS = 40
+const TIMELINE_WINDOW_GROUPS = 40
 
 /**
  * **Window, do not virtualise.** Row heights vary wildly — markdown, document-card strips, `<pre>`

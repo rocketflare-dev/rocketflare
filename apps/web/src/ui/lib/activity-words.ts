@@ -223,7 +223,7 @@ function typeWords(type: string): string {
 }
 
 /** The actor's first name, or `null` when there is no one of the team to name. */
-export function actorWords(event: Pick<ActivityEvent, 'actor'>): string | null {
+function actorWords(event: Pick<ActivityEvent, 'actor'>): string | null {
   const name = event.actor?.name?.trim()
   return name ? (name.split(/\s+/)[0] ?? name) : null
 }

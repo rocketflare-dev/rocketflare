@@ -69,7 +69,6 @@ import { homeSummaryQueryOptions } from '@/ui/hooks/useHome'
 import {
   invitationDetailsQueryOptions,
   invitationsQueryOptions,
-  pendingInvitationsQueryOptions,
   useAcceptInvitation,
   useBulkInvite,
   useInviteMember,
@@ -91,6 +90,7 @@ import {
   unreadCountQueryOptions,
   useMarkNotificationsRead,
 } from '@/ui/hooks/useNotifications'
+import { pendingInvitationsQueryOptions } from '@/ui/hooks/usePendingInvitations'
 import {
   meQueryOptions,
   preferencesQueryOptions,

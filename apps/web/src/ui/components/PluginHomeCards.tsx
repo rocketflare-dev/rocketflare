@@ -13,7 +13,7 @@ import { useNavGuard } from '@/ui/hooks/useNavGuard'
 import { ErrorBoundary } from './ErrorBoundary'
 import type { HomeCardsUnit, PluginHomeCard } from './plugin-slots'
 
-export interface PlacedHomeCard extends PluginHomeCard {
+interface PlacedHomeCard extends PluginHomeCard {
   pluginId: string
   /** `<plugin id>:<card id>` — the React key. */
   key: string

@@ -20,8 +20,6 @@ import {
 import { createContext, type ReactNode, useContext, useMemo } from 'react'
 import { useAuth } from '@/ui/hooks/useAuth'
 
-export type { AppAbility }
-
 /** Rebuild an ability from the session's packed rules. Exported for tests and non-React code. */
 export function abilityFromPackedRules(rules: PackedRules): AppAbility {
   return createMongoAbility<AppAbility>(unpackRules(rules as PackedRule[]))

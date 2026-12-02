@@ -28,7 +28,7 @@ import { ApiError, notifyUnauthorized, parseErrorBody } from './api-client'
 import { routeUrl } from './route-call'
 import { isAbortError, readSse } from './sse'
 
-export const AI_NOT_CONFIGURED = 'ai_not_configured'
+const AI_NOT_CONFIGURED = 'ai_not_configured'
 
 /** 503 `ai_not_configured` — no chat provider resolves for this tenant (tenant row or platform key). */
 export class AiNotConfiguredError extends ApiError {
@@ -46,7 +46,7 @@ export function isAiNotConfigured(error: unknown): boolean {
   )
 }
 
-export interface RunChatTurnOptions {
+interface RunChatTurnOptions {
   conversationId: string
   content: string
   onEvent: (event: KitAguiEvent) => void

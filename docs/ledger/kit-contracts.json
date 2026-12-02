@@ -789,8 +789,6 @@
     "kit-contracts/./kit/units#DeclaredBy": { "kind": "type", "tier": "public", "hash": "9df225b41f26", "refs": [] },
     "kit-contracts/./kit/units#JobVariant": { "kind": "type", "tier": "public", "hash": "51cda97d8529", "refs": [] },
     "kit-contracts/./kit/units#KeysOfEach": { "kind": "type", "tier": "public", "hash": "0d9fe1048f15", "refs": [] },
-    "kit-contracts/./linked-providers#LinkedProviders": { "kind": "type", "tier": "kit-internal", "hash": "be7353eddafd", "refs": ["linkedProvidersSchema"] },
-    "kit-contracts/./linked-providers#linkedProvidersSchema": { "kind": "const", "tier": "kit-internal", "hash": "524a2a799fe7", "refs": [] },
     "kit-contracts/./mcp#MCP_SCOPES": { "kind": "const", "tier": "public", "hash": "58035bc6a3aa", "refs": [] },
     "kit-contracts/./mcp#MCP_TOOL_NAME_PATTERN": { "kind": "const", "tier": "public", "hash": "8bed230ab167", "refs": [] },
     "kit-contracts/./mcp#McpCallOutcome": { "kind": "type", "tier": "public", "hash": "13724ae9e877", "refs": [] },

@@ -46,5 +46,3 @@ export function PendingInvitationsBanner({ className = '' }: { className?: strin
     </section>
   )
 }
-
-export default PendingInvitationsBanner

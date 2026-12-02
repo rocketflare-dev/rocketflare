@@ -2,7 +2,8 @@
  * The side nav as data: the item and group shapes, how a unit's groups are spliced into the app's
  * nav (`composeNav`), how a reader's guard filters it (`filterNavConfig`) and which item is active
  * (`activeNavTarget`). Pure, so each is unit-tested rather than reasoned about; `SideNav` renders
- * the result and re-exports every name here. The app's own nav is `ui/nav.ts`, built from the
+ * the result and re-exports the three shapes an app's pages name; the SDK's plugin entries
+ * re-export the rest. The app's own nav is `ui/nav.ts`, built from the
  * kit's items (`KIT_NAV`, `./kit-nav`); the assembly (`./kit-ui`) composes it on every read.
  */
 import type { ComponentType } from 'react'

@@ -20,8 +20,6 @@ import {
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
-export const adminUsersResponseSchema = listAdminUsersRoute.response
-
 export interface AdminUsersFilters {
   page?: number
   pageSize?: number

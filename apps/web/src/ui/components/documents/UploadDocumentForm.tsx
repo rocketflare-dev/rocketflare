@@ -6,10 +6,10 @@ import { MAX_UPLOAD_BYTES } from '@rocketflare/shared/files'
 import type { ResourceVisibility } from '@rocketflare/shared/groups'
 import { type FormEvent, useRef, useState } from 'react'
 import { AccessPicker, FieldError, fieldErrorFor } from '@/ui/components/shared'
+import { showToast } from '@/ui/components/shared/Toast'
 import { useAuth } from '@/ui/hooks/useAuth'
 import { useUploadDocument, validateDocumentUpload } from '@/ui/hooks/useDocuments'
 import { useShareableGroups } from '@/ui/hooks/useShareableGroups'
-import { showToast } from '@/ui/lib/api-client'
 
 type Issue = { path: PropertyKey[]; message: string }
 

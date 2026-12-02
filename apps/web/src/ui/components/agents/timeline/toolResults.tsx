@@ -17,7 +17,7 @@ import { Link } from 'react-router'
 import { Provenance, sourceFromCard } from '@/ui/components/shared'
 
 /** Longest JSON blob rendered into a `<pre>`. Past it the reader gets the head and a byte count. */
-export const TOOL_RESULT_MAX_CHARS = 4_000
+const TOOL_RESULT_MAX_CHARS = 4_000
 
 export function pretty(value: unknown): string {
   try {

@@ -1,15 +1,15 @@
 import { HomeIcon } from '@heroicons/react/24/outline'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav, {
+import SideNav, { badgeValueFor } from '@/ui/components/SideNav'
+import {
   activeNavTarget,
-  badgeValueFor,
   composeNav,
   DEFAULT_NAV_ANCHOR,
   filterNavConfig,
   isPathActive,
   type NavConfig,
-} from '@/ui/components/SideNav'
+} from '@/ui/lib/nav-config'
 import {
   makeSession,
   makeUser,

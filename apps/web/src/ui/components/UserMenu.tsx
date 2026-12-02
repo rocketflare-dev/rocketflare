@@ -111,5 +111,3 @@ export function UserMenu() {
     </details>
   )
 }
-
-export default UserMenu

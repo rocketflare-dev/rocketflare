@@ -144,7 +144,7 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
  * organisation to ask. Extensions are data another unit reads, not doors, and are left alone.
  * Cosmetic like every guard: the server refuses the same doors.
  */
-export function gateUnit<U extends KitUiUnit>(unit: U): U {
+function gateUnit<U extends KitUiUnit>(unit: U): U {
   const own: NavGuard = { domain: unit.id }
   const cache = new Map<NavGuard, NavGuard>()
   const gate = (guard: NavGuard | undefined): NavGuard => {

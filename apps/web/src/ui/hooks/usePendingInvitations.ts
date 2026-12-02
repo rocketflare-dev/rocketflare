@@ -1,8 +1,8 @@
 /**
  * The invitation hooks the app's first page calls: MY pending invitations across organisations
- * (the shell's banner) and inviting one address (Home's team area). Apart from `useInvitations`,
- * which re-exports all three names, so the first page carries none of the organisation's other
- * invitation hooks.
+ * (the shell's banner) and inviting one address (Home's team area). Apart from `useInvitations`
+ * (which re-exports `useInviteMember`), so the first page carries none of the organisation's
+ * other invitation hooks.
  */
 import {
   inviteMemberRoute,

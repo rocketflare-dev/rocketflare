@@ -37,5 +37,3 @@ export function LoadingIndicator({
   }
   return spinner
 }
-
-export default LoadingIndicator

@@ -16,8 +16,6 @@ import { useContracts } from '@/ui/lib/kit-ui'
 import { cleanFilters, queryKeys } from '@/ui/lib/query-keys'
 import { callRoute } from '@/ui/lib/route-call'
 
-export const membersResponseSchema = listMembersRoute.response
-
 export interface MembersFilters {
   page?: number
   pageSize?: number
