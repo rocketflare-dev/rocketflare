@@ -1413,3 +1413,72 @@ with the two CI canaries (analytics 3.17.0, web-knowledge 3.17.0) the whole web 
 - A copy regenerates `docs/roles-table.md` after the upgrade (its own matrix).
 - `NON_MEMBER_ROLES` is still exported (deprecated); nothing in the kit reads it.
 - The route suites' member assumption (above).
+
+### Slice 6. The docs (`kit/s12-6-docs`)
+
+Docs only; no behaviour changed. Two code comments were corrected (the `roles.ts` header still said
+no role beyond the four may exist; `packages/shared/src/permissions.ts` still placed the matrix in
+`abilities.ts`), and `dev-account-label.ts`'s comment no longer promises renamed labels.
+
+**Where the guide lives.** `docs/ROLES.md`, its own file, linked from CONCEPTS §1, ADAPTING §3 and
+§3b, `permissions/CLAUDE.md`, `plugins/CLAUDE.md`, SETUP 2.3c, README, `rf-how-do-i`, `rf-design`
+and `rf-upgrade`. Not CONCEPTS: it states rules and points at detail, and §1 is already the longest
+bullet list in the file. Not ADAPTING: it is the rename-and-first-features walk, and a role change
+is neither. The guide is a how-to with a reference table of refusals, the same kind of document as
+`docs/RLS.md` and `docs/EVALS.md`, and it sits beside `docs/roles-table.md`, which it explains.
+
+**How each example was checked.** Every snippet was pasted into the app's own files in this
+worktree (`APP_ROLES` with `reviewer` and a below-member `auditor` with `invite: false` and
+`unitGrantsAs: null`, the `joinRole` option, and in `src/kit.ts` the member's agent-list and
+own-runs conditions, the roster field rule, the auditor's cells and `withProperties(admin,
+seesAllRows: false)`): `pnpm typecheck` clean but the known kit-only `config-type` pin; the roles
+conformance suite (16 cases) passed over that matrix; `pnpm web roles:table --check` exited 2, as
+the guide says. A scratch config test ran each snippet through `checkMatrix` (accepted) and 21
+invalid matrices and 5 invalid declarations, whose messages the refusal tables quote. All reverted.
+
+**The slice 1–5 notes, ticked.**
+
+| Note (slice) | Done |
+|---|---|
+| CONCEPTS section on permissions end to end; reverse "no conditions" (design row 6) | §1 already said conditions exist (slices 2–4); now points at the guide, and its stale "drops or adds a role" and "cannot condition a cell" corrected |
+| `rf-how-do-i` "narrow a role / add a role" (design; slices 4, 5) | a hand-off section, the trigger words in the description, the subject trap and plan template corrected |
+| `rf-design` asks about roles (design; slice 4) | `shape.md` §2 asks the role question with the three tools and the non-negotiables; `design.json` `roles` gains `new`, `key`, `like`, `differs` |
+| The replant step (design; slices 4, 5) | §18 "Roles" rewritten: every kind of hand edit and where it goes |
+| Slice 2: "slice 6 owns the CONCEPTS section" | the guide, and §1 points at it |
+| Slice 3: CONCEPTS §1/§2 and `permissions/CLAUDE.md` describe properties | checked; the CLAUDE.md matrix table lacked `McpSettings` (added) |
+| Slice 4: `services/agents/CLAUDE.md` at 39,966 characters | not touched |
+| Slice 4: step 11's four places that ignore an added role | Known gaps in the guide and CONCEPTS §1, plugins described by behaviour, not named |
+| Slice 4: decisions (`NON_MEMBER_ROLES` count; plugin-offered roles; start-up ceiling) | the first was settled by slice 5 and the name removed by N-REST; the other two listed in §22 as open |
+| Slice 5: a copy that edited kit role tests — say which edits disappear | `roles-tests-testkit.md` holds it; the three other fragments that told a copy to edit or re-record pins now point there |
+| Slice 5: a copy regenerates `docs/roles-table.md` after an upgrade | in the fragment, and in `rf-upgrade` §5 (what a failing table test means after an upgrade) |
+| Slice 5: `NON_MEMBER_ROLES` still exported | stale: N-REST removed it; `extensible-roles.md` says deprecated-then-removed |
+| Slice 5: the route suites' member assumption | a known gap in CONCEPTS §1 and the guide |
+
+**Corrected elsewhere.** CONCEPTS §1 (roles bullet, OIDC map, known gaps), §7 (role labels, CLI
+gap), §9 (who an `approvers: 'admin'` ask reaches); ADAPTING §3 (the CASL row, a role row, step 3
+"add the subject in `abilities.ts`", §3b "set `ROLE_LABELS`"); SETUP 2.3c and the `OIDC_ROLE_MAP`
+comments (both tomls, their kit-only snapshots, `.dev.vars.example`); README; root `CLAUDE.md`
+(architecture line); `permissions/CLAUDE.md` (vocabulary path, "a role added" refused, McpSettings);
+`ui/CLAUDE.md` (`ROLE_LABELS` unexported, the UI's `isAdminLevel`); `plugins/CLAUDE.md` (grants for
+added roles, `isAdmin` is `seesAllRows`); `.claude/rules/testing.md` (`permissions.test.ts` no
+longer holds the matrix); `rf-traces` (403 is "holds no `read Trace`"); `example-orders.md`.
+
+**Porting fragments.** Contradictions a copy would have read in one release, each fixed in place:
+`roles-matrix-as-data` said a role added or a condition stays a recorded edit and `checkMatrix`
+refuses an added role, and that `permissions.test.ts` should be edited to the copy's matrix;
+`roles-conditions` said its pins fail on purpose for a differing matrix; `roles-rules-read-the-matrix`
+said to re-record the role pins with `ROLE_PINS_WRITE=1`; `extensible-roles` listed four names as
+deprecated that the same release removes, and gave the rank as "between 100 and 300" (a role below
+member is allowed); `roles-tests-testkit` counted 50 pinned files (51); `core-narrowed` named
+`isUnknownRoleAbility`, which does not exist (`unknownRoleOf`).
+
+**Findings for the owner.**
+- Built-in role labels and tones cannot be changed by an app: `BUILT_IN_ROLE_CONTRACTS` is fixed,
+  `defineRoles` refuses a built-in key, `buildRoleContracts` takes only `joinRole`. ADAPTING used
+  to tell a copy to set `ROLE_LABELS`, now unexported. A copy that renamed `admin` keeps a patch.
+  A `labels` option on `buildKitContracts` would close it.
+- The login page's dev-account buttons read the deprecated `roleLabel`.
+- A kit release that adds a core subject reaches a narrowed or added role (`withCells` merges over
+  the kit's cells): the fail-closed rule is unbuilt, and only the roles table's diff shows it.
+- `AddedRole.rank`'s comment says "above member's 100"; the code allows any rank below 300 (the
+  design wanted a role below member).
