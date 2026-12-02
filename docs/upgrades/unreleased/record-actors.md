@@ -19,12 +19,12 @@ Every activity and audit row the kit writes now names who acted in its three act
 - `selectSessionTenant(db, { sessionId, userId }, tenantId)` → `selectSessionTenant(db, auth, tenantId)` (`auth`: `{ session: { id }, user: { id }, actor? }`, the route's `auth` as it is).
 - The service scopes that write a record pick `'actor'` beside `'ability'` from `AuthContext` (group, key, budget, domain-grant, invitation, tenant, prompt, model, config, document, file, conversation, facts, MCP, autonomy and run-action entry points, the admin console's `AdminActor`, `ProfileScope`, `PreferencesScope`, `listMyTenants`): a route passing its `auth` is unchanged.
 - `activityEventSchema` and `auditEventSchema` (`packages/shared/src/activity.ts`, `ai/audit.ts`) gain optional `actorKind`, `actorUnit`, `actorVia` (`actorRecordFields`), so `GET /api/activity`, Home's activity and `GET /api/agents/audit/export` (and `rocketflare activity list --json`, `agents audit export`) answer them.
-- `pnpm kit:ledger --actors` (kit repository only) measures which kit functions touching a tenant's rows take no actor; seven are exempt by design, each with its reason.
+- The kit repository checks which kit functions touching a tenant's rows take no actor: a new one fails, and eight are exempt, each with its reason (deprecated, read-only, or by design).
 
 ## How to apply
 
 - Take the kit's files named above, and the kit's `apps/web/src/plugins/example-feature/events/note-created.ts` if the copy still has the reference plugin.
-- In the copy's own code, replace each `recordActivity(db, input)` with `recordActivityAs(db, input, actor)`, the actor from the context in hand: `auth.actor` in a route or service, `ctx.actor` in a job, event handler or agent. `recordActivity` keeps working and records no actor; `pnpm plugin check` warns where a plugin still names it.
+- In the copy's own code, replace each `recordActivity(db, input)` with `recordActivityAs(db, input, actor)`, the actor from the context in hand: `auth.actor` in a route or service, `ctx.actor` in a job, event handler or agent. `recordActivity` keeps working and records no actor. In the kit repository `pnpm plugin check` warns where a plugin still names it; a copy's check compares names only and does not warn.
 - Where the copy's own code calls one of the functions above whose actor became required, pass the caller's actor (`auth.actor`), or `null` with a comment where no actor exists. `pnpm typecheck` names each call.
 - A copy's own service scope typed `Pick<AuthContext, 'ability'>` that records anything: add `'actor'` and pass `auth.actor`.
 

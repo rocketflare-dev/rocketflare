@@ -518,17 +518,26 @@ understands. A changed signature breaks that code with nothing for an upgrader t
 surface is therefore the product.
 
 - Packages expose only named entry points through `package.json` `exports`. Deep imports don't
-  resolve.
-- A generated ledger extends `docs/plugin-surface.json` (819 members today, names only) with a
-  signature hash per export. `scripts/lib/surface.mjs` already has the scanning (`usesOf`,
-  `missingFrom`).
-- Kit CI fails a change to an existing signature unless the PR marks it breaking.
+  resolve. *As built in Phase A (step 8):* the entry lists exist (`PACKAGE_ENTRIES`,
+  `INTERNAL_ENTRIES`) and the boundary lint holds the kit to them; `exports` keys, and so
+  unresolvable deep imports, come with B1's packages. In a copy today only domains (the boundary
+  check) and plugins (`plugin check`) are held to the declared entries.
+- A generated ledger records a signature hash per export. *As built:* one file per package,
+  `docs/ledger/<package>.json` (5012 rows, 3558 public), plus `plugin-entries.json` for the
+  plugin side; `docs/plugin-surface.json` stays names-only (881 members). `pnpm kit:ledger`.
+- Kit CI fails a change to an existing signature unless the PR declares it. *As built:* the
+  fragment's `exports` key names each changed or removed public row (`compatible`, `breaking`,
+  `removed`); `release-check --unreleased` and `kit:release` enforce it against the last release
+  that shipped a ledger, so from the first release after 1.0.0.
 - A breaking change keeps the old export, marked deprecated, for at least one minor release.
+  *As built:* `@deprecated Use X.` or `No replacement: …`; the age is derived from the release
+  tags; a major lifts the age, never the declaration.
 - Before applying an upgrade, the upgrader scans the app and reports every changed or deprecated
-  export it calls.
+  export it calls. *Not built:* a copy reads each release's exports table instead.
 - The plugin API and the app API are the same surface. `kit-sdk` stops being a special case.
 - Each package gets generated API documentation from the ledger, so an agent working in an app can
-  find the blocks.
+  find the blocks. *Not built:* `docs/plugin-api.md` covers the plugin entries; `docs/KIT-API.md`
+  states the rules, not the list.
 
 The cost: the kit's freedom to refactor shrinks to what sits behind the entry points. The surface
 must be kept deliberately small (§14).
@@ -1350,8 +1359,8 @@ plugin out of an app for reuse is *export*.
 | Package order | Corrected once already by the lint (§6). About 650 crossing imports are baselined, half of them Cloudflare types reached through `AppBindings`. |
 | Platform interface leaks | Kept to what Rocketpod already matches (§8.13). |
 | Database typing across packages | No cast needed (§8.5). A `with:` over a shell-only relation fails silently. |
-| The surface grows or freezes too early | The admission rule (§14) and the ledger are the controls. |
-| Routes get fat again | Needs a lint or review rule, not yet designed. |
+| The surface grows or freezes too early | The admission rule (§14) and the ledger are the controls. Step 8 narrowed it before 1.0 fixes the promise: public ledger rows 4224 → 3558. |
+| Routes get fat again | Answered in step 8: the actor rule (§14, a ratchet in `kit:boundaries`) and the route conformance suites, one per area, over the app. |
 | An app deletes a test for a route it kept | Accepted; the invariants are in the blocks (§12). |
 | Replant effort on a heavily edited copy | Unknown until the pilot. Likely a day or more of agent-driven work. |
 | Phase A length | Many PRs across the whole tree while features continue. The boundary lint keeps new work from adding to it. |
@@ -1381,8 +1390,9 @@ plugin out of an app for reuse is *export*.
     `ui/index.css:12-18` has no `@source` for domain UI, and `vite.config.ts:81-87` leaves
     `src/<domain>/ui` out of the watch list, so domain UI edits don't hot-reload either. Fix now,
     independent of this plan.
-11. ~~§8.11~~ The review supports it. The conformance tests are opt-out per route and live beside
-    the example route's tests.
+11. ~~§8.11~~ The review supports it. *As built (step 8):* the suites live in the test kit
+    (`@testkit/conformance/*`), one per contract, and the app's own test files run them over its
+    host; nothing opts a route out, and a copied-out route keeps its area's suite.
 12. ~~Ambient Workers types~~ Answered: the platform package generates its own runtime types
     file, and no source file references it (§8.3).
 13. ~~Which of ai, knowledge and budgets merge?~~ Answered: knowledge is part of `kit-ai` (§6).
@@ -1444,13 +1454,13 @@ each with its reason (it replaced the per-package ceilings).
 | Imports that cross a future package boundary | 645 | 3: 2 Cloudflare type names in `kit-mcp` (kept by design) and the SSO policy line (step 12). None upward, none in the UI |
 | Reads of a binding off an env object in kit code | 53 | 0 |
 | Imports that go the wrong way between contexts inside `kit-ai` | 5 | 1 (`configs.ts` enqueues the re-embed in the save; kept, pinned by a kit-only test) |
-| Imports of a package's module the importer may not reach: a private one from outside the package, a kit-internal one from the app or a plugin (`PACKAGE_ENTRIES`, `INTERNAL_ENTRIES`; kit-ui since step 7 U8, all twelve since step 8 L2) | 1 (kit-ui only: 119 modules imported from outside, 118 public) | 0 (of 855 package modules, 356 public, 115 kit-internal, 384 private; the lists are as wide as today's imports, the N slices narrow them) |
+| Imports of a package's module the importer may not reach: a private one from outside the package, a kit-internal one from the app or a plugin (`PACKAGE_ENTRIES`, `INTERNAL_ENTRIES`; kit-ui since step 7 U8, all twelve since step 8 L2) | 1 (kit-ui only: 119 modules imported from outside, 118 public) | 0 (of 965 package modules: 430 public, 130 kit-internal, 405 private, after step 8's N slices) |
 | Reasons a kit page is fat (§8.2; files under `ui/pages/`) | 57 (40 of 107 files) | 0 (78 files; `RunAgentModal` left `ui/pages/` as a block in step 7 U4) |
 | Kit functions whose parameters name the app's whole `Database` (step 6 §6; since S9d none outside the named carriers, `pnpm kit:boundaries`) | 535 (kit-core 190) | 3, all named carriers (kit-tools 2, kit-testkit 1): kit-core 0 since step 6 S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, the rest since S9d |
 | Kit functions whose parameters name the whole `AppConfig` (the same measure) | 194 (kit-core 84) | 2, both named carriers (kit-tools 1, kit-testkit 1): kit-core 0 since S9a, kit-ai 0 since S9b, kit-agents and kit-mcp 0 since S9c, kit-platform-cloudflare, kit-evals and the rest since S9d |
 | Kit functions taking the app's units and contracts as two separate parameters (`scripts/lib/kit-host-pairs.mjs`, step 8 H1a; and route sites handing `unitsOf(c)` beside `contractsOf(c)`) | 23 functions (kit-core 15, kit-ai 8); 19 sites in 14 files (11 of them routes) | 0: kit-core since step 8 H1a, kit-ai since H1b; no ceilings left (a ceiling at 0 fails as stale), 0 sites, no named exceptions |
-| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 1 of 38 on C3c's branch (`units:hooks`, which has no suite yet; 20 of 38 on the integration head). Covered: the database driver and eleven platform contracts (jobs, storage, since C2c limits, switches, ai, converter, email, since C2b runs and realtime, and `platform:mailer`, which arrived with its suite when `main`'s 0.52.0 was merged); since C3a the CLI-only route areas evals, features and traces; since C3b agents, ai, chat and knowledge; since C3c documents and every other route area the UI calls. kit-cli and kit-ui are both contract-only callers: a path literal in either fails `kit:boundaries` |
-| Public kit functions that reach tenant data and no actor (the actor rule, step 8 A3: a public package entry or a server-side plugin entry, the shell barrel's functions included; `scripts/kit-actor-baseline.txt`, `--update` only removes; `pnpm kit:boundaries`) | 65 public failing at A2a (316 in all, the plugin barrel not judged) | 49 in the baseline (kit-core 9 since N-CORE, kit-ai 18, kit-agents 22; none reached from the app), 8 named exemptions each with a checked kind; 0 failing functions reached from the app (18 before A2c) |
+| Contracts a sealed caller depends on with no conformance suite (`scripts/kit-conformance-baseline.txt`, step 8 C1; `--update` only removes) | 36 of 37 | 0 of 39. Covered: the database driver and eleven platform contracts (jobs, storage, since C2c limits, switches, ai, converter, email, since C2b runs and realtime, and `platform:mailer`, which arrived with its suite when `main`'s 0.52.0 was merged); since C3a the CLI-only route areas evals, features and traces; since C3b agents, ai, chat and knowledge; since C3c documents and every other route area the UI calls. kit-cli and kit-ui are both contract-only callers: a path literal in either fails `kit:boundaries`; `units:hooks` since step 12 slice 5 |
+| Public kit functions that reach tenant data and no actor (the actor rule, step 8 A3: a public package entry or a server-side plugin entry, the shell barrel's functions included; `scripts/kit-actor-baseline.txt`, `--update` only removes; `pnpm kit:boundaries`) | 65 public failing at A2a (316 in all, the plugin barrel not judged) | 33 in the baseline (kit-core 9, kit-ai 14, kit-agents 10, after the N slices; none reached from the app), 8 named exemptions each with a checked kind; 0 failing functions reached from the app (18 before A2c) |
 
 ### Phase A, step by step (§18)
 
@@ -1464,7 +1474,7 @@ each with its reason (it replaced the per-package ceilings).
 | 5 Platform, `kit.ts`, units | Done: S1 to S8, S9a, S9b, S9c, S10, S11, S14, S12 in part, S13, S9d, S15, S16. **Step 5 is closed**; what it left is listed below and belongs to later steps. |
 | 6 Database typing, config builder, runtime names | **Done**: S1 to S9d (S5 as step 7 U7). The contracts object and the composers on the app's side, the agent directory from the units, the bare entity types retired, the config builder, runtime names, and every kit package typed against its own database view and config slice: no function takes the app's whole `Database` or `AppConfig` but five named carriers (`CARRIERS` in `scripts/lib/kit-wide-params.mjs`, each with its reason). As built: `hybrid-kit-1-0-step-6.md` §11. Left to Phase B: the per-package alone typecheck and the test-only registration per package (§18 B1, measured). |
 | 7 UI assembly and the CSS split | Done: U1 to U8 (as built: the step 7 doc's §11). The UI has no boundary line, no fat page and no import past kit-ui's 118 listed modules; the start-up set is pinned (5 files, 196 kB gzip of JavaScript). Left to later steps: step 8 narrows the list of public modules. |
-| 8 Ledger, deprecation rule, the actor rule | **In progress** (`hybrid-kit-1-0-step-8.md`, "As built"). Merged: L1 to L4 (the ledger, entry lists, the deprecation rule, the plugin side), H1a and H1b (one carrier), A1 (the actor), C1, C2a to C2c (the gate rule; every platform capability has a suite), C3a (route contracts: every CLI command calls its route through one, a suite per area the CLI calls; 14 of 38 contracts covered). Reported: C3b (the agents, ai, chat, knowledge and documents hooks and both AG-UI stream clients call their contracts; stream contracts say how they end; 18 of 38 covered). Reported: C3c (`kit/s8-c3c-ui-routes`, C3b and A2a/A2b merged in: every other area's hooks call their contracts, a suite per area with redirects and cookies; `useGroups`' visibility call flips documents; kit-ui contract-only; 37 of 38 covered; published hook signatures kept, `useUpdateMemberRole` the one deliberate change; start-up with the seven plugins 195.6 kB of 196.0, held there by splitting what the first page calls from the rest of its area, ceiling not raised). Reported: A2a and A2b together (`kit/s8-a2-actor-retrofit`: `recordActivityAs` beside the deprecated `recordActivity`, `AuditInput.actor` required, every kit-written row names its actor, the readers answer `actorKind`/`actorUnit`/`actorVia`; the admin console and self-service take the caller's actor; the measure `pnpm kit:ledger --actors`: 104 failing functions reached from the app before, 18 after, 7 named exemptions; the plugin matrix not run, see its "As built"). Reported: A2c and A3 together (`kit/s8-a2c-a3-actor-check`: the 16 scopes pick `'actor'`, `ToolCtx.actor` and `Actor` exported from `@/plugins/api`, `plugin check` warns on a deprecated form by name, the actor rule a `kit:boundaries` check with a baseline that only shrinks: 50 lines, 8 exemptions, 0 app-reached failures; see its "As built"). Reported: N-CORE (`kit/s8-n-core`: `permissions/actor` kit-internal, 33 public names unexported or dropped, the deprecated `INVITATION_ROLES`, `MEMBERSHIP_ROLES`, `UnknownRoleError` removed, the schema slice's `export *` written out; ledger public rows 689 → 648; 219 unreached names left exported because kit-core files or tests import them or a kept signature names them; no caller edit outside kit-core; see its "As built"). Reported: N-CONTRACTS, N-PLATFORM, N-SDK, N-CLI, N-TOOLS, N-TESTKIT together (`kit/s8-n-rest`: four contract modules kit-internal and out of the app's barrels, whose 39 `export *` are written out; public ledger rows contracts 1429 → 1102, platform 27 → 20, SDK 390 → 376, CLI 136 → 111, tools 9 → 6, test kit 220 → 218, 0 added; the deprecated `AUDIT_EXPORT_PATH`, `NON_MEMBER_ROLES`, `confirmUploadPath` removed; the SDK's `ai` deep path kept public, noted deprecated; plugin surface 865 unchanged; no caller edit outside the packages; see its "As built"). Reported: N-UI (`kit/s8-n-ui`: kit-ui's public rows 650 → 566, 84 names unexported, deleted or no longer re-exported, 0 added; modules 120 / 0 / 60 unchanged; area barrels measured and not built (all fourteen: start-up 204.5 kB and Home 91.3 kB, over both ceilings; they wait for B1's own package with a `sideEffects` declaration); 16 types a plugin signature already named re-exported from `@/plugins/api`, surface 865 → 881; Workers and CLI byte-identical, the UI the same work; no caller edit outside kit-ui; see its "As built"). Left: the unit hooks' suite (`units:hooks`, the last uncovered contract); N-AI, N-AGENTS, N-MCP; D. |
+| 8 Ledger, deprecation rule, the actor rule | **Done** (`hybrid-kit-1-0-step-8.md`, "As built", one note per slice). Built: the ledger, one file per package (L1); entry lists for all twelve packages (L2); the deprecation rule, the fragment's `exports` key, held by `release-check` and `kit:release` (L3); the plugin side, `uses` re-derived at every check, `hashes`, deep imports failing (L4); one host carrier, `HostSlice<K>` and `hostOf(c)` (H1a, H1b); the actor, its stamp on jobs, the refusal when the enqueuer lost access, every kit-written row naming its actor, the `…As` forms (A1, A2a to A2c); the actor rule as a ratchet (A3); the conformance marker and gate rule (C1); a suite per platform capability (C2a to C2c); route contracts, 161 of them, with a suite per area the CLI and the UI call (C3a to C3c); every package narrowed, public ledger rows 4224 → 3558 (N-CORE, N-AI/AGENTS/MCP, N-REST, N-UI); and the docs (D: `docs/KIT-API.md`, `docs/CONCEPTS.md` §21, `CONTRIBUTING.md` "Changing the public surface", the step 8 porting fragments made consistent). The `units:hooks` suite came with step 12 slice 5, so 39 of 39 contracts are covered. **Left, and where:** the rule bites from the first release after 1.0.0, the first that ships a ledger (0.52.0 shipped none); `actor` on the published contexts and `AgentToolContext`'s `contracts`, `platform`, `units` become required at 1.0, and the 7 deprecated rows go at 1.0 or 1.1 (step 8 open question 2, for the owner); the 33 actor-baseline functions (none reached from the app) shrink as Phase B touches them; registry keys (prompts, flags, job types) are not in the ledger (§16, #290); deep imports stop resolving and kit-ui's area barrels arrive with B1's packages (§10, N-UI's note); the upgrader does not scan an app for changed exports (§10); `job.refused` is an activity row, not an audit row, and a plugin job type cannot opt out of the refusal (A1's note); `/ws`, `/oauth` and two pages (`MagicLinkConfirm`, `Profile`) have no route contract (C3c's note); a copy cannot read a module's tier (D's note, for the owner). |
 | 9 Guidance split | Not started. §13 must also say who owns CONCEPTS, SETUP, DEPLOY and the rules files. |
 | 10 Launch contract | Removed. |
 | 11 Plugin preparation in both plugin repositories | Not started. |
@@ -1479,7 +1489,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 9: the guidance split (design, then build) | `kit/s9-guidance` |
-| Step 8 D: the docs for the ledger, the actor and conformance | `kit/s8-d-docs` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it

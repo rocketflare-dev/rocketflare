@@ -81,10 +81,12 @@ hand-merge a ledger file: regenerate it after the merge.
 
 A change to a PUBLIC row is declared in its fragment's `exports` (`compatible`, `breaking`,
 `removed`; `docs/upgrades/unreleased/README.md`); `release-check --unreleased` fails an
-undeclared one once the last release shipped a ledger. A removal or incompatible change needs the
-row deprecated in a RELEASED ledger first (`@deprecated Use X.` or `No replacement: …`, one
-name per export statement), and ships at least one minor later. `pnpm kit:ledger --diff` shows
-what the rule sees.
+undeclared one once the last release shipped a ledger (1.0.0 is the first: 0.52.0 shipped none).
+A removal or incompatible change needs the row deprecated in a RELEASED ledger first
+(`@deprecated Use X.` or `No replacement: …`, one name per export statement), and ships at least
+one minor later. `pnpm kit:ledger --diff` shows what the rule sees. The worked example, adding a
+module, the generated files and their commands, and each `kit:boundaries` line:
+`CONTRIBUTING.md`, "Changing the public surface". What an app may rely on: `docs/KIT-API.md`.
 
 ## The 1.0 programme
 

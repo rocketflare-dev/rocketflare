@@ -16,7 +16,7 @@ Every route the CLI calls has a contract in `@rocketflare/shared/routes/<area>`,
 - The CLI calls every route through `callRoute` / `routeLines` (`apps/cli/src/routes.ts`); its output, exit codes and requests are unchanged except `groups members <id>`, which now URI-encodes the id like every other command. `ApiClient` is unchanged.
 - `GET /api/members` and `GET /api/traces[/:id]` validate with their contract and type their answer with it (`satisfies RouteResponse<typeof route>`).
 - `@testkit/conformance/routes/<area>` (`describe<Area>Routes(host)`) over a `RouteHost` the app hands in; `apps/web/tests/api/route-conformance.test.ts` runs them.
-- `confirmUploadPath` (`@rocketflare/shared/uploads`) and `AUDIT_EXPORT_PATH` (`@rocketflare/shared/ai/audit`) are deprecated for `confirmUploadRoute` and `exportAuditRoute`.
+- `confirmUploadPath` (`@rocketflare/shared/uploads`) and `AUDIT_EXPORT_PATH` (`@rocketflare/shared/ai/audit`) are gone: use `pathOf(confirmUploadRoute, id)` from `@rocketflare/shared/routes/uploads` and `pathOf(exportAuditRoute)` from `@rocketflare/shared/routes/agents`.
 
 ## How to apply
 
