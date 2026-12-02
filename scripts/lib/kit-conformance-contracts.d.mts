@@ -13,4 +13,5 @@ export interface ContractDeclaration {
 }
 
 export const ROUTE_CALLER_PACKAGES: readonly string[]
+export const CONTRACT_ONLY_CALLER_PACKAGES: readonly string[]
 export const CONFORMANCE_CONTRACTS: Readonly<Record<string, readonly ContractDeclaration[]>>

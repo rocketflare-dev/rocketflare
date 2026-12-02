@@ -1,5 +1,5 @@
 /**
- * The CLI's `traces list|show` — the local AI trace store (`GET /api/traces`, admin+).
+ * The CLI's `traces list|show` — the local AI trace store (`listTracesRoute`, `getTraceRoute`, admin+).
  *
  * `show` is what an agent debugging a run reads: the span tree, indented by parent, with each
  * span's model, tokens, latency and status, and — for tool, retrieval and model spans — the input
@@ -7,14 +7,11 @@
  * server resolves the last two. The backend link-out is printed when the deployment sets
  * `OBSERVABILITY_TRACE_URL`.
  */
-import {
-  type TraceDetail,
-  type TraceSpan,
-  traceDetailSchema,
-  traceListResponseSchema,
-} from '@rocketflare/shared/ai/traces'
+import type { TraceDetail, TraceSpan } from '@rocketflare/shared/ai/traces'
+import { getTraceRoute, listTracesRoute } from '@rocketflare/shared/routes/traces'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
+import { callRoute } from '../routes'
 import { formatDate, formatPagination, neutralise, renderTable } from '../utils/output'
 
 export interface TracesListOptions {
@@ -38,8 +35,7 @@ export async function runTracesList(
   ctx: CommandContext,
   options: TracesListOptions = {}
 ): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('GET', '/api/traces', {
-    schema: traceListResponseSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), listTracesRoute, {
     query: {
       page: options.page,
       pageSize: options.pageSize,
@@ -149,11 +145,7 @@ export async function runTracesShow(
   id: string,
   options: TracesShowOptions = {}
 ): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request(
-    'GET',
-    `/api/traces/${encodeURIComponent(id)}`,
-    { schema: traceDetailSchema }
-  )
+  const { data, raw } = await callRoute(requireClient(ctx), getTraceRoute, { params: { id } })
   ctx.out.data(raw, () => {
     const t = data.trace
     const header = [

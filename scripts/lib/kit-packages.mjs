@@ -138,6 +138,8 @@ export const KIT_PACKAGES = Object.freeze([
       `${SHARED}/ai/**`,
       // The kit's generic contract builders and registry: they import nothing app-owned.
       `${SHARED}/kit/**`,
+      // The route contracts the sealed clients call and the app's routes keep.
+      `${SHARED}/routes/**`,
       `${SHARED}/plugins/api.ts`,
       `${SHARED}/plugins/types.ts`,
       `!${SHARED}/app.ts`,
@@ -1047,6 +1049,11 @@ const CONTRACTS_ENTRIES = Object.freeze([
   // entry) and the unit types the app's lists are made of.
   'plugins/api',
   'plugins/types',
+  // The route contracts: one module per area the sealed clients call, and the contract itself.
+  'routes/contract',
+  'routes/agents',
+  'routes/members',
+  'routes/traces',
 ])
 
 /** kit-core's public modules. */

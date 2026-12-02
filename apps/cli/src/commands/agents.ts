@@ -19,9 +19,11 @@ import {
 } from '@rocketflare/shared/kit/agents'
 import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
 import { paginatedResponse } from '@rocketflare/shared/pagination'
+import { startAgentRunRoute } from '@rocketflare/shared/routes/agents'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
+import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../utils/output'
 
 /**
@@ -178,8 +180,8 @@ async function runOne(
   input: unknown,
   subject?: RunSubject
 ): Promise<void> {
-  const { data, raw } = await requireClient(ctx).request('POST', '/api/agents/runs', {
-    schema: agentContracts(ctx.contracts).createAgentRunResponseSchema,
+  const { data, raw } = await callRoute(requireClient(ctx), startAgentRunRoute, {
+    contracts: ctx.contracts,
     body: { agentKey, input, ...(subject && { subject }) },
   })
   ctx.out.data(raw, () =>

@@ -27,6 +27,13 @@
 /** The sealed clients whose route literals are route-contract callers. */
 export const ROUTE_CALLER_PACKAGES = Object.freeze(['kit-ui', 'kit-cli'])
 
+/**
+ * The sealed clients that call every route through its contract (`packages/shared/src/routes`):
+ * a path literal in one fails the rule wherever it points. kit-ui joins once its hooks are
+ * converted, and the route contracts' `routes` prefixes go with its last literal.
+ */
+export const CONTRACT_ONLY_CALLER_PACKAGES = Object.freeze([])
+
 const COVERED = 'covered'
 const MISSING = 'declared, suite missing'
 
@@ -46,13 +53,20 @@ const platform = (id, what, names, callers, status = MISSING) => ({
   status,
 })
 
-/** A route contract: the paths of one area that kit-ui's hooks and kit-cli's commands call. */
-const routes = (id, what, prefixes, callers) => ({
+/**
+ * A route contract: the routes of one area that kit-ui's hooks and kit-cli's commands call. A
+ * caller is a file importing the area's contract module (`./routes/<area>`, once it exists) or
+ * holding a path literal under one of `prefixes` (the hooks not converted yet). It is covered
+ * when a marked suite takes every route a caller imports and no caller is left on a literal
+ * (`routeCoverage` in `kit-conformance.mjs`); until then it stays on the baseline.
+ */
+const routes = (id, what, prefixes, callers, { module, status = MISSING } = {}) => ({
   id,
   what,
-  routes: prefixes,
+  ...(module && { offers: [{ module }] }),
+  ...(prefixes.length > 0 && { routes: prefixes }),
   callers,
-  status: MISSING,
+  status,
 })
 
 export const CONFORMANCE_CONTRACTS = Object.freeze({
@@ -186,9 +200,10 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
     routes('route:admin', 'the global admin console', ['/api/admin'], ['kit-ui']),
     routes(
       'route:agents',
-      'agents, their runs, interrupts, steering and inventory',
+      'agents, their runs, interrupts, steering, inventory and the audit record',
       ['/api/agents'],
-      ['kit-cli', 'kit-ui']
+      ['kit-cli', 'kit-ui'],
+      { module: './routes/agents' }
     ),
     routes(
       'route:ai',
@@ -247,7 +262,9 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       ['/api/me'],
       ['kit-cli', 'kit-ui']
     ),
-    routes('route:members', 'members and their groups', ['/api/members'], ['kit-cli', 'kit-ui']),
+    routes('route:members', 'members and their groups', ['/api/members'], ['kit-cli', 'kit-ui'], {
+      module: './routes/members',
+    }),
     routes('route:notifications', 'notifications', ['/api/notifications'], ['kit-ui']),
     routes(
       'route:tenant',
@@ -255,7 +272,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
       ['/api/tenant', '/api/tenants'],
       ['kit-cli', 'kit-ui']
     ),
-    routes('route:traces', 'traces', ['/api/traces'], ['kit-cli']),
+    routes('route:traces', 'traces', [], ['kit-cli'], { module: './routes/traces' }),
     routes(
       'route:uploads',
       'direct uploads: presign and confirm',

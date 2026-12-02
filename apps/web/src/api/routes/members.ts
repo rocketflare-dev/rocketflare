@@ -11,7 +11,8 @@
  */
 
 import { setMemberGroupsRequestSchema } from '@rocketflare/shared/groups'
-import { paginationQuerySchema } from '@rocketflare/shared/pagination'
+import type { RouteResponse } from '@rocketflare/shared/routes/contract'
+import { listMembersRoute } from '@rocketflare/shared/routes/members'
 import { updateMemberRoleRequestSchema } from '@rocketflare/shared/tenants'
 import { unitsOf } from '../middleware/units'
 import { setMemberGroupsAs } from '../services/group-admin'
@@ -23,11 +24,13 @@ import { validate } from '../utils/routes/validate'
 
 export const membersRouter = createRouter()
 
-membersRouter.get('/', validate('query', paginationQuerySchema), async c => {
+// The route contract the CLI and the UI call (`@rocketflare/shared/routes/members`): its query
+// schema validates, its response types the answer.
+membersRouter.get('/', validate('query', listMembersRoute.query), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
   const query = c.req.valid('query')
   const { items, total } = await listMembers({ db, tenantId, auth }, query)
-  return c.json(paginated(items, total, query))
+  return c.json(paginated(items, total, query) satisfies RouteResponse<typeof listMembersRoute>)
 })
 
 membersRouter.patch('/:userId', validate('json', updateMemberRoleRequestSchema), async c => {
