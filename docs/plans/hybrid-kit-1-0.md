@@ -1479,7 +1479,6 @@ follow-ups); thirteen kit bugs found by spike 4; the plugin compatibility fix.
 | Slice | Local branch |
 |---|---|
 | Step 8 N-UI: narrow kit-ui to area entries | `kit/s8-n-ui` |
-| Step 12 slice 6: the roles docs (reported, awaiting merge) | `kit/s12-6-docs` |
 
 When each reports: merge `--no-ff`, run `pnpm kit:boundaries`, `pnpm kit:thin-pages` and
 `node scripts/release-check.mjs --unreleased`, run the full gate unless the tree is the one it
