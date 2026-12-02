@@ -3228,6 +3228,20 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   end of `plugin add|upgrade --apply` (exit 8 when the tree it wrote fails), in the plugin's own CI
   (`plugin-ci.yml`) and in `kit.yml` — not in an app's `pnpm gate`, because an undeclared import
   compiles and passes the tests and only breaks at the next upgrade, where the check stops it first.
+- **The shape before the split** (`scripts/lib/plugin-shape.mjs`): `plugin check` also WARNS,
+  under `<id>:shape:<rule>:<file>`, about what a plugin must change before plugins become sealed
+  packages with copied examples. The rules are:
+  - `fat-route`: the thin-route rule of `.claude/rules/api.md` as code (`routeReasons` in
+    `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
+    helpers, or runs long;
+  - `fat-page`: the thin-pages rule (`pageReasons`, the same code as `pnpm kit:thin-pages`);
+  - `platform`: a KIT binding read off env, a `cloudflare:*` import, or the cache API;
+  - `role-name`;
+  - `actorless`: a call with an `…As` form, when no ledger reports it deprecated;
+  - `deprecated-member`: the toast options, `uploadPaths` / `uploadLimits`, `postForm`.
+
+  Test files are never judged, and the exit code is unchanged. The `pnpm plugin check --json`
+  warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
 - **Tools**: `tools(ctx)` (renamed from `agentTools`, which is still read when `tools` is absent
   and draws a `pnpm plugin check` warning) may be async and may return `[]`. That is how a tool reaches
   only the tenants that turned it on: the plugin reads its own settings row for `ctx.scope.tenantId`,

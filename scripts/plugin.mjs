@@ -46,6 +46,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { bindingNames } from './lib/binding-reads.mjs'
 import { formatWritten as formatWrittenIn, runBiome as runBiomeIn } from './lib/biome-run.mjs'
 import {
   collectChanges,
@@ -166,6 +167,7 @@ import {
   withoutDependencies,
   workerExportNames,
 } from './lib/plugin-lib.mjs'
+import { shapeProblems } from './lib/plugin-shape.mjs'
 import { applyReplacements, deriveNames, isBinary, isLicenceFile } from './lib/rename-lib.mjs'
 import { containedPath, writePathProblem } from './lib/repo-paths.mjs'
 import {
@@ -2636,11 +2638,70 @@ function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }
   }
 }
 
+/**
+ * **The shape a plugin takes before it is split into a package and examples** (`./lib/plugin-shape.mjs`,
+ * docs/CONCEPTS.md §16): the kit's own thin-route and thin-page rules over the
+ * plugin's trees, the platform it reaches past the context, the roles it names, the calls that
+ * record no actor and the deprecated members no ledger row names. Every finding WARNS — a
+ * released plugin cannot satisfy a rule retroactively — and becomes a failure when plugins move
+ * into packages. Read from the plugin's source, so a copy's own plugin gets the same warnings.
+ */
+function checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings }) {
+  const id = s.id
+  const files = pluginCodeDirectories(s)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+  const sources = files
+    .filter(f => /\.[cm]?[jt]sx?$/.test(f))
+    .map(file => ({ file, text: readFileSync(abs(file), 'utf8') }))
+  const deprecated = new Set(
+    deprecatedUses(usesOf(REPO_ROOT, id), pluginLedger).map(d => `${d.entry}#${d.symbol}`)
+  )
+  const actorForms = []
+  for (const [entry, names] of Object.entries(usesOf(REPO_ROOT, id) ?? {})) {
+    for (const symbol of names ?? []) {
+      if (deprecated.has(`${entry}#${symbol}`)) continue
+      if (ledger.has(entry, `${symbol}As`))
+        actorForms.push({ entry, symbol, replacement: `${symbol}As` })
+    }
+  }
+  const ownBindings = new Set(
+    (Array.isArray(anchor.bindings) ? anchor.bindings : [])
+      .map(b => b?.binding ?? b?.name)
+      .filter(b => typeof b === 'string')
+  )
+  for (const p of shapeProblems(id, sources, { kitBindings, ownBindings, actorForms })) {
+    add('warn', `${id}:shape:${p.rule}:${p.file}`, {
+      file: p.file,
+      line: p.line,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+  if (kitBindings.size === 0) {
+    notes.push(
+      `${id}: no binding names to judge (apps/web/worker-configuration.d.ts is missing: run \`pnpm types\`), so platform reads were not checked`
+    )
+  }
+}
+
 function cmdCheck(args, host) {
   const findings = []
   const ledger = requireLedger()
   // The kit's plugin ledger (hashes), or null in a copy: there `uses` is compared by name only.
   const pluginLedger = readPluginLedger(REPO_ROOT)
+  // The binding names the kit declares, read once and only when a plugin is checked.
+  let bindings = null
+  const kitBindings = () => {
+    if (bindings === null) {
+      try {
+        bindings = bindingNames(REPO_ROOT)
+      } catch {
+        bindings = new Set()
+      }
+    }
+    return bindings
+  }
   /**
    * One finding, carrying the EDIT rather than only the complaint.
    *
@@ -2797,6 +2858,7 @@ function cmdCheck(args, host) {
       })
     }
     checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger })
+    checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings: kitBindings() })
     for (const kind of BARREL_KINDS) {
       const half = BARRELS[kind].half(id)
       const ships = existsSync(abs(half))
