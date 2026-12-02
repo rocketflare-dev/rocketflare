@@ -26,6 +26,7 @@ import { applyCheckoutDatabase } from './lib/test-db.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
+  explainProxyLog,
   planSelectedTests,
   planSuites,
   planTests,
@@ -241,10 +242,32 @@ if (plan.compose) {
   }
 }
 
+/**
+ * A step under `neon` failed on a local target: print what the proxy logged meanwhile. Its every
+ * backend failure reaches the tests as one 500, "Control plane request failed", which names no
+ * cause; the proxy's own log does (`explainProxyLog`).
+ */
+function explainProxy(sinceSeconds) {
+  const proxy = holderOf(PORTS.proxy)
+  if (!proxy) return
+  const result = spawnSync('docker', ['logs', '--since', String(sinceSeconds), proxy], {
+    encoding: 'utf8',
+    maxBuffer: 256 * 1024 * 1024,
+  })
+  const lines = explainProxyLog(`${result.stdout ?? ''}\n${result.stderr ?? ''}`)
+  if (!lines.length) return
+  console.error(`\n· the Neon proxy (${proxy}) logged, while that step ran:`)
+  for (const line of lines) console.error(`  ${line}`)
+}
+
 for (const step of plan.steps) {
   console.log(`\n▶ ${step.label}`)
+  const started = Math.floor(Date.now() / 1000)
   const status = run(step.command, { cwd: path.join(ROOT, step.cwd), env: step.env })
-  if (status !== 0) fail(`${step.label} failed`)
+  if (status !== 0) {
+    if (plan.target === 'local' && step.env.DATABASE_DRIVER === 'neon') explainProxy(started)
+    fail(`${step.label} failed`)
+  }
 }
 for (const note of plan.notes) console.log(`\n· ${note}`)
 console.log(`\n✔ pnpm test: ${plan.steps.length} step(s) passed (${plan.target})`)

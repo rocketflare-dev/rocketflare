@@ -13,6 +13,7 @@ import type { TestPlan } from '../../../../scripts/lib/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
   envTestDatabasePort,
+  explainProxyLog,
   PROXY_URL,
   planSuites,
   planTests,
@@ -254,5 +255,36 @@ describe('the test ports are read, never assumed (#178)', () => {
     expect(envTestDatabasePort('DATABASE_URL=postgresql://t:t@localhost:5633/x_test\n')).toBe(5633)
     expect(envTestDatabasePort('DATABASE_URL=postgresql://t:t@localhost/x_test\n')).toBe(5432)
     expect(envTestDatabasePort('NODE_ENV=test\n')).toBeNull()
+  })
+})
+
+describe("a failed step under neon prints the proxy's own errors", () => {
+  // Shaped like the proxy's `docker logs` lines (trimmed), as the suite saw them.
+  const entry = (level: string, message: string) =>
+    JSON.stringify({ timestamp: '2026-12-02T13:33:51Z', level, message, spans: {} })
+  const ports =
+    'Control plane request failed: error connecting to server: Cannot assign requested address (os error 99)'
+  const clients = 'Control plane request failed: db error: FATAL: sorry, too many clients already'
+
+  it('counts the ERROR messages, most frequent first, and explains the ones the kit has met', () => {
+    const log = [
+      entry('INFO', 'forwarding error to user'),
+      entry('ERROR', ports),
+      'not json: caddy says hello',
+      entry('ERROR', clients),
+      entry('ERROR', ports),
+      entry('ERROR', ''),
+    ].join('\n')
+    const lines = explainProxyLog(log)
+    expect(lines[0]).toBe(`2 × ${ports}`)
+    expect(lines[1]).toMatch(/ran out of local ports.*tcp_tw_reuse/)
+    expect(lines[2]).toBe(`1 × ${clients}`)
+    expect(lines[3]).toMatch(/max_connections/)
+    expect(lines).toHaveLength(4)
+  })
+
+  it('says nothing when the proxy logged no error, and names an unknown one without a guess', () => {
+    expect(explainProxyLog(entry('INFO', 'ok'))).toEqual([])
+    expect(explainProxyLog(entry('ERROR', 'something new'))).toEqual(['1 × something new'])
   })
 })
