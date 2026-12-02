@@ -12,6 +12,8 @@
  * conditional record that names the asking person, in either form.
  */
 import type { Actions } from '@rocketflare/shared/kit/permissions'
+import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
+import { buildRoleContracts } from '@rocketflare/shared/kit/roles'
 import type { ShapedSubjectType } from '@rocketflare/shared/kit/subjects'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -33,6 +35,7 @@ import {
   PUBLIC_ACTOR,
   type RoleCells,
   type RoleMatrix,
+  withAppRoles,
   withCells,
 } from '@/permissions'
 import { CrossTenantInstanceError, instanceOf, tenantInstance } from '@/permissions/subjects'
@@ -115,8 +118,6 @@ async function sqlIds(where: SQL | undefined, subject: ShapedSubjectType): Promi
 const unitsWith = (matrix: RoleMatrix<string>) =>
   kit.units.map(u => (u.id === KIT_UNIT_IDS.core ? createKitCoreUnit(matrix) : u))
 
-const ROLES = ['owner', 'admin', 'member', 'support'] as const
-
 /** For one matrix: every role, the platform flag, every conditioned subject and action. */
 async function assertAgreement(
   matrix: RoleMatrix<string>,
@@ -125,7 +126,8 @@ async function assertAgreement(
 ) {
   const units = unitsWith(matrix)
   let compared = 0
-  for (const role of ROLES) {
+  // Every role the matrix holds: the kit's four, and any role an app added.
+  for (const role of Object.keys(matrix.roles) as RegisteredRole[]) {
     for (const isGlobalAdmin of [false, true]) {
       const who: Actor | null =
         actor === true
@@ -228,6 +230,20 @@ describe('the instance check and the rules as SQL agree', () => {
       const member: RoleMatrix<string> = withCells(kitRoles, 'member', generatedCells(seed))
       const matrix = checkMatrix(withCells(member, 'admin', generatedCells(seed + 1000)))
       await assertAgreement(matrix, `seed ${seed}`)
+    })
+  }
+
+  // An app's added role compiles from its own cells like a built-in one: its run, document and
+  // file reads select exactly the rows its instance check admits.
+  for (let seed = 1; seed <= 4; seed++) {
+    it(`over an app's added role with generated cells ${seed}`, async () => {
+      const added = withAppRoles(
+        kitRoles,
+        buildRoleContracts({ reviewer: { label: 'Reviewer', rank: 150, like: 'member' } })
+      )
+      const matrix = checkMatrix(withCells(added, 'reviewer', generatedCells(seed + 2000)))
+      expect(Object.keys(matrix.roles)).toContain('reviewer')
+      await assertAgreement(matrix, `added role, seed ${seed}`)
     })
   }
 
