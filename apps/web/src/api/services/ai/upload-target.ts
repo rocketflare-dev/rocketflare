@@ -11,10 +11,9 @@ import {
   uploadDocumentFieldsSchema,
 } from '@rocketflare/shared/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/shared/files'
-import { contractsOf } from '../../middleware/contracts'
+import { hostOf } from '../../middleware/host'
 import { guardPermission } from '../../middleware/permissions'
 import { platformOf } from '../../middleware/platform'
-import { unitsOf } from '../../middleware/units'
 import { ApiError, ServiceUnavailableError, ValidationError } from '../../utils/core/errors'
 import { withAuthAndDb } from '../../utils/routes/route-helpers'
 import { accessScopeOf, grantsOn, resolveRequestedVisibility } from '../access'
@@ -102,8 +101,7 @@ export const documentsUploadTarget: UploadTarget = {
           groupIds: state.groupIds,
         },
         {
-          units: unitsOf(c),
-          contracts: contractsOf(c),
+          ...hostOf(c),
           jobs: platformOf(c).jobs,
           storage: upload.storage,
           tracer,

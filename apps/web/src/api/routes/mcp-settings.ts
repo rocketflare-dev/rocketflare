@@ -14,9 +14,8 @@
  */
 
 import { mcpToolCallListQuerySchema, updateMcpSettingsRequestSchema } from '@rocketflare/shared/mcp'
-import { contractsOf } from '../middleware/contracts'
+import { hostOf } from '../middleware/host'
 import { platformOf } from '../middleware/platform'
-import { unitsOf } from '../middleware/units'
 import {
   getMcpSettingsAs,
   listMcpToolCallsAs,
@@ -50,8 +49,7 @@ mcpSettingsRouter.get('/tools', async c => {
       auth,
       env: c.env,
       platform: platformOf(c),
-      units: unitsOf(c),
-      contracts: contractsOf(c),
+      ...hostOf(c),
     })
   )
 })
