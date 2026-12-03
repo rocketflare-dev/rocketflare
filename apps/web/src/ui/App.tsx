@@ -419,7 +419,8 @@ function AppRoutes() {
 
 export default function App() {
   return (
-    <KitUiProvider value={kitUi}>
+    // The kit's UI reads no build variable: this file tells it whether this is a dev build.
+    <KitUiProvider value={kitUi} dev={import.meta.env.DEV}>
       <ErrorBoundary fullPage>
         <QueryClientProvider client={queryClient}>
           <BrandFavicon />

@@ -244,9 +244,28 @@ export class KitUiMissingError extends Error {
 }
 
 const KitUiContext = createContext<KitUi | null>(null)
+const DevBuildContext = createContext(false)
 
-export function KitUiProvider({ value, children }: { value: KitUi; children: ReactNode }) {
-  return <KitUiContext.Provider value={value}>{children}</KitUiContext.Provider>
+/**
+ * Mounts the app's assembly. `dev` says this is a development build: the app reads
+ * `import.meta.env.DEV` where it mounts this (`App.tsx`) and passes it, because the kit's UI reads
+ * no build variable. True lets kit screens show detail a production build hides (a caught error's
+ * message); default false.
+ */
+export function KitUiProvider({
+  value,
+  dev = false,
+  children,
+}: {
+  value: KitUi
+  dev?: boolean
+  children: ReactNode
+}) {
+  return (
+    <KitUiContext.Provider value={value}>
+      <DevBuildContext.Provider value={dev}>{children}</DevBuildContext.Provider>
+    </KitUiContext.Provider>
+  )
 }
 
 /**
@@ -265,6 +284,14 @@ export function useKitUi(): KitUi {
  */
 export function useBrand(): KitBrand {
   return useContext(KitUiContext)?.brand ?? NEUTRAL_BRAND
+}
+
+/**
+ * Is this a development build (`<KitUiProvider dev>`)? False with no provider: a leaf rendered
+ * alone shows what production shows.
+ */
+export function useDevBuild(): boolean {
+  return useContext(DevBuildContext)
 }
 
 // ---- Contracts ----------------------------------------------------------------------------------
