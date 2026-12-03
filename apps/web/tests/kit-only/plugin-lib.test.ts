@@ -687,11 +687,11 @@ describe('requirements', () => {
     expect(
       checkRequirements({ ...base, uses: { '@/plugins/api': ['withAuthAndDb'] }, ledger })[0]
     ).toBe(
-      "@/plugins/api :: withAuthAndDb is not in this kit's surface — no replacement: it is gone (see docs/plugin-api.md)"
+      "@/plugins/api :: withAuthAndDb is not in this kit's public API — no replacement: it is gone (see docs/plugin-api.md)"
     )
     // Moved entry: the replacement is a FACT the ledger already carries.
     expect(checkRequirements({ ...base, uses: { '@/plugins/api': ['api'] }, ledger })[0]).toBe(
-      "@/plugins/api :: api is not in this kit's surface — import { api } from '@/plugins/api/ui'"
+      "@/plugins/api :: api is not in this kit's public API — import { api } from '@/plugins/api/ui'"
     )
     // No ledger handed in, nothing about the surface is checked — the CALLER owns that.
     expect(checkRequirements({ ...base, uses: { '@/plugins/api': ['gone'] } })).toEqual([])

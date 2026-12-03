@@ -2131,9 +2131,11 @@ function cmdUpgrade(args, host) {
         ...(rehearsal ? { rehearsal } : {}),
       },
     ]
+    // A tag names its version; a branch (or a bare commit) does not, so the version recorded is
+    // the one the target's own manifest declares — never the old one beside the new commit.
     entry.source = {
       ...entry.source,
-      version: toVersion ?? entry.source.version,
+      version: toVersion ?? targetManifest?.version ?? entry.source.version,
       commit: m.commitOf(to),
     }
     // `requires` is REFRESHED from the manifest at the version just installed, never left at what
@@ -2162,7 +2164,9 @@ function cmdUpgrade(args, host) {
         entry.hostFiles = [...new Set([...(entry.hostFiles ?? []), ...hostGlobs])]
     }
     writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
-    out(`✔ surface '${id}' stamped at ${toVersion ?? m.commitOf(to).slice(0, 12)}`)
+    out(
+      `✔ surface '${id}' stamped at ${toVersion ?? `${targetManifest?.version ? `${targetManifest.version}, ` : ''}${m.commitOf(to).slice(0, 12)}`}`
+    )
     out(...writeDeclarations(targetManifest ?? {}))
   } else {
     if (recordChanged) writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
@@ -2760,7 +2764,7 @@ function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }
       problem: `its source uses ${gone.symbol} from ${gone.entry}, which this kit no longer provides`,
       fix:
         gone.suggestion ??
-        `${gone.symbol} is gone from the kit's surface — see docs/plugin-api.md for what replaces it`,
+        `${gone.symbol} is gone from the kit's public API — see docs/plugin-api.md for what replaces it`,
     })
   }
 
@@ -3108,7 +3112,7 @@ function cmdCheck(args, host) {
         problem: `uses ${gone.symbol} from ${gone.entry}, which this kit no longer provides`,
         fix:
           gone.suggestion ??
-          `${gone.symbol} is gone from the kit's surface — see docs/plugin-api.md for what replaces it, then release the plugin`,
+          `${gone.symbol} is gone from the kit's public API — see docs/plugin-api.md for what replaces it, then release the plugin`,
       })
     }
     checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger })

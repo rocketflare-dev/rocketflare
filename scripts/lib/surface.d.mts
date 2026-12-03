@@ -68,7 +68,7 @@ export interface LedgerMember {
   name: string
 }
 
-/** The kit's surface, with membership keyed `"<entry> :: <name>"`. */
+/** The kit's public API, with membership keyed `"<entry> :: <name>"`. */
 export interface Ledger {
   /** Which file it was read from: always `docs/plugin-surface.json` now. */
   source?: 'json'

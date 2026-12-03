@@ -109,7 +109,7 @@ each one, and of every type it reaches, in the kit it was exported from. When yo
 the plugin against another kit:
 
 - a name in `uses` the kit no longer has fails, as `<entry> :: <name> is not in this kit's
-  surface`, followed by the import to use instead or `no replacement: it is gone`;
+  public API`, followed by the import to use instead or `no replacement: it is gone`;
 - a hash that differs warns, `changed since the plugin was exported (…) — compatible only if this
   kit's release notes say so`: read the notes' exports table;
 - a deprecated name warns, `<entry> :: <name> is deprecated — use X`.
