@@ -197,7 +197,6 @@
     "kit-core/./features/internal/features#updateFeatureFlag": { "kind": "function", "tier": "kit-internal", "hash": "1d71e72f901e", "refs": ["CoreConfig","FeatureFlag","FeatureName","HostSlice","KitDatabase","UpdateFeatureFlagRequest"] },
     "kit-core/./features/internal/resolve#FeatureSubjectContext": { "kind": "interface", "tier": "kit-internal", "hash": "388a18ec82d9", "refs": [] },
     "kit-core/./features/internal/resolve#deploymentFeatures": { "kind": "function", "tier": "kit-internal", "hash": "cb504ad80e3d", "refs": ["CoreConfig","CoreUnit"] },
-    "kit-core/./features/internal/resolve#hasFeature": { "kind": "function", "tier": "kit-internal", "hash": "9d7d42463959", "refs": ["FeatureName"] },
     "kit-core/./features/internal/resolve#resolveFeatures": { "kind": "function", "tier": "kit-internal", "hash": "637c3c0261d2", "refs": ["CoreConfig","FeatureFlagEvaluationBase","FeatureName","FeatureSubjectContext","HostSlice"] },
     "kit-core/./files/files#deleteFile": { "kind": "function", "tier": "public", "hash": "971cfc8eba9f", "refs": ["AuthContext","CoreUnit","Defer","KitDatabase","StorageService"] },
     "kit-core/./files/files#openFile": { "kind": "function", "tier": "public", "hash": "8159f13a21ee", "refs": ["AuthContext","CoreUnit","KitDatabase","Logger","StorageService"] },

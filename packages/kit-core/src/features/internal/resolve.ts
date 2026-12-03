@@ -25,15 +25,6 @@ import type { HostSlice } from '../../platform/host'
 import type { CoreUnit } from '../../units/units'
 
 /**
- * The array form of `../flags.ts`'s `hasFeature`, kept only while kit-ai's two callers still pass
- * `auth.features`; it goes when they call `hasFeature(auth, name)`. Read that module's note on why
- * a flag is never read through CASL.
- */
-export function hasFeature(features: readonly string[], name: FeatureName): boolean {
-  return features.includes(name)
-}
-
-/**
  * The keys this deployment ships: `FEATURES_ENABLED` plus what each unit's own config switches on
  * (`deploymentFeatures` on a unit of `units`, the app's `kit.units`). Pure over what it is handed.
  */

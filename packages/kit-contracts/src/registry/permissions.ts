@@ -80,7 +80,7 @@ export type CoreSubject = (typeof CORE_SUBJECTS)[number]
  * `support` is granted `access all`; in CASL those are wildcards covering `access` on every
  * `Feature:` subject, so an ability check answers "on" for platform staff no matter what the
  * deployment ships. A feature flag is CONFIGURATION, not a permission: every gate reads the
- * features ARRAY (`hasFeature(auth.features, name)` on the server, `session.features` in the
+ * features ARRAY (`hasFeature(auth, name)` on the server, `session.features` in the
  * browser). `applyFeatureFlags` still populates these subjects for an app that genuinely wants
  * permission-style entitlements, and nothing that hides an unreleased surface may use them.
  */

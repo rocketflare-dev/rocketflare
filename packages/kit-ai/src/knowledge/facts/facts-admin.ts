@@ -31,7 +31,7 @@ import type {
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { hasFeature } from '@rocketflare/kit-core/features/internal/resolve'
+import { hasFeature } from '@rocketflare/kit-core/features/flags'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
@@ -77,7 +77,7 @@ interface KnowledgeFactsDeps extends KnowledgeFactsScope {
 
 /** The flag first, then the action: a dark surface is the same 404 for every role. */
 function admit(auth: AuthContext, action: 'read' | 'update'): void {
-  if (!hasFeature(auth.features, KNOWLEDGE_FACTS_FEATURE)) {
+  if (!hasFeature(auth, KNOWLEDGE_FACTS_FEATURE)) {
     throw new NotFoundError('Not found', ERROR_CODES.featureDisabled)
   }
   assertCan(auth.ability, action, 'KnowledgeFact')
