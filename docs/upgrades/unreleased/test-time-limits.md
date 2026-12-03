@@ -9,20 +9,22 @@ manual: false
 
 ## What changed
 
-The web test suite's base time limit is now 20 seconds a test, 30 a hook and 60 for the tests that drive child processes, up from vitest's 5 seconds, so a busy machine no longer fails tests that are not slow.
+The web test suite keeps vitest's 5 second limit a test, and the `config` and `kit-only` projects, which drive child processes, now give their hooks the same 20 seconds as their tests.
 
-The limits still scale with the latency factor (`apps/web/tests/helpers/latency.ts`): 4 under `neon` through the local proxy, 12 on a Neon gate branch, raised by `TEST_LATENCY_FACTOR`.
-
-Several checkouts running the suite against one machine stretched half-second tests past 5 seconds. A limit that fires on load says nothing about the test.
+- `testTimeout` stays 5 seconds, `hookTimeout` 10 and `teardownTimeout` 5, all scaled by the latency factor (`apps/web/tests/helpers/latency.ts`): 4 under `neon` through the local proxy, 12 on a Neon gate branch, raised by `TEST_LATENCY_FACTOR`.
+- `config` and `config-isolated` (and `kit-only` in the kit) set `hookTimeout` to `PROCESS_TEST_TIMEOUT`, 20 seconds, beside their `testTimeout`. A `beforeAll` there builds a git fixture or a TypeScript program over the whole repository. Under a full run one measured up to 10.7 seconds, past the 10 second default.
+- A cron tick fired from a test no longer has to walk every tenant in the shared test database: scope it with `runCron(cron, env, ctx, { unit, tenants })` (`runcron-scope`).
 
 ## How to apply
 
-In `apps/web/vitest.config.ts`, set `testTimeout: 20_000 * LATENCY_FACTOR`, `hookTimeout: 30_000 * LATENCY_FACTOR`, `teardownTimeout: 20_000 * LATENCY_FACTOR` and `PROCESS_TEST_TIMEOUT = 60_000 * LATENCY_FACTOR`.
+- In `apps/web/vitest.config.ts`, add `hookTimeout: PROCESS_TEST_TIMEOUT` beside `testTimeout: PROCESS_TEST_TIMEOUT` in `configProject` (and in a `kit-only` project, if the copy kept one). Keep `testTimeout: 5_000 * LATENCY_FACTOR`, `hookTimeout: 10_000 * LATENCY_FACTOR` and `teardownTimeout: 5_000 * LATENCY_FACTOR` at the top level.
+- A copy whose own tests time out at 5 seconds: find what the test waits for before raising anything. A cron tick over every tenant is fixed with the `runCron` scope.
 
 ## Conflicts to expect
 
-A copy that set its own `testTimeout` keeps it; take the larger value.
+- `apps/web/vitest.config.ts`, in a copy that changed its projects: keep them, and add the one `hookTimeout` line to each project that sets `testTimeout: PROCESS_TEST_TIMEOUT`.
 
 ## Verify
 
-`pnpm test config latency-factor` passes, and `pnpm gate` passes.
+- `pnpm test config latency-factor` passes.
+- `pnpm gate` passes.

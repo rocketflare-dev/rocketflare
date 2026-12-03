@@ -57,9 +57,10 @@ const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
  * hook and teardown limits, so no test carries a budget of its own: a test that is slow only on a
  * slow link is walking to a limit query by query, and it lowers that limit (the duration cap in
  * `agent-run-stream.test.ts`, the round cap in `agent-run-workflow.test.ts`) instead. The local
- * `postgres` base is 20 s a test, not vitest's 5 s: a busy machine (several checkouts running the
- * suite at once) stretches a half-second test past 5 s, and a limit that fires on load teaches
- * nothing. A test that is genuinely slow shows in the reporter's slow-test timings instead.
+ * `postgres` run keeps vitest's 5 s, the tripwire for a test that is genuinely slow: in a full run
+ * no database test takes over 2.5 s, so a test near 5 s is waiting on something — a cron tick over
+ * every tenant the suite made (scope it: `runCron`'s `{ unit, tenants }`), a retry's sleep — and
+ * that is the thing to fix, not the limit.
  * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `tests/helpers/latency.ts`.
  */
 const LATENCY_FACTOR = latencyFactor(process.env)
@@ -68,10 +69,12 @@ const LATENCY_FACTOR = latencyFactor(process.env)
  * `config` and `kit-only` have no database, but they drive the kit's own tooling END TO END
  * through child processes — `pnpm plugin add|upgrade`, the bootstrap, the bundle, `tsx` scripts —
  * and a child process is CPU-bound work that slows with everything else the gate runs beside it
- * (a 2 s plugin upgrade measured 6 s under the full suite), so they get three times the base. Their limit is a project setting, not a
- * per-test number, and it still scales with the factor.
+ * (a 2 s plugin upgrade measured 6 s under the full suite; the slowest kit-only test, 12 s). Their
+ * limit, for tests AND hooks, is a project setting, not a per-test number, and it still scales
+ * with the factor: a hook there builds a git fixture or a TypeScript program over the whole
+ * repository (up to 10.7 s under the full suite, past the default 10 s hook limit).
  */
-const PROCESS_TEST_TIMEOUT = 60_000 * LATENCY_FACTOR
+const PROCESS_TEST_TIMEOUT = 20_000 * LATENCY_FACTOR
 
 // Forks are capped because each holds its own Postgres connections (test DB runs
 // max_connections=300). Floor 3 = what a 2-vCPU CI runner gets; ceiling 10 measured ~10 s off
@@ -146,6 +149,7 @@ const configProject = (name: 'config' | 'config-isolated') => ({
   test: {
     name,
     testTimeout: PROCESS_TEST_TIMEOUT,
+    hookTimeout: PROCESS_TEST_TIMEOUT,
     environment: 'node' as const,
     isolate: name === 'config-isolated',
     setupFiles: [
@@ -164,9 +168,9 @@ export default defineConfig({
     watch: false,
     pool: 'forks',
     maxWorkers: MAX_WORKERS,
-    testTimeout: 20_000 * LATENCY_FACTOR,
-    hookTimeout: 30_000 * LATENCY_FACTOR,
-    teardownTimeout: 20_000 * LATENCY_FACTOR,
+    testTimeout: 5_000 * LATENCY_FACTOR,
+    hookTimeout: 10_000 * LATENCY_FACTOR,
+    teardownTimeout: 5_000 * LATENCY_FACTOR,
     coverage: {
       provider: 'v8',
       reporter: ['text', 'html', 'json-summary', 'lcov'],
@@ -248,6 +252,7 @@ export default defineConfig({
               test: {
                 name: 'kit-only',
                 testTimeout: PROCESS_TEST_TIMEOUT,
+                hookTimeout: PROCESS_TEST_TIMEOUT,
                 environment: 'node',
                 setupFiles: ['./tests/test-app.ts', './tests/kit-only/setup.ts'],
                 include: ['tests/kit-only/**/*.{test,spec}.ts'],
