@@ -1,0 +1,41 @@
+{
+  "name": "@rocketflare/kit-mcp",
+  "version": "0.52.3",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./admin": "./src/admin.ts",
+    "./config": "./src/config.ts",
+    "./internal/database": "./src/internal/database.ts",
+    "./internal/settings": "./src/internal/settings.ts",
+    "./internal/tokens": "./src/internal/tokens.ts",
+    "./mcp-router": "./src/mcp-router.ts",
+    "./oauth-router": "./src/oauth-router.ts",
+    "./schema": "./src/schema.ts",
+    "./unit": "./src/unit.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "@rocketflare/kit-agents": "workspace:*",
+    "@rocketflare/kit-ai": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-core": "workspace:*",
+    "hono-pino": "^0.10.3"
+  },
+  "peerDependencies": {
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.16",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.16",
+    "typescript": "^7.0.2",
+    "zod": "^4.6.7"
+  }
+}
