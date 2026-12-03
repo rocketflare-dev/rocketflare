@@ -19,12 +19,12 @@ import { execFileSync } from 'node:child_process'
 import { lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { ADDED_PLUGINS } from './added-plugins'
 import {
   kitOnlyGlobs,
   matchesAny,
   stripKitOnlyWiring,
 } from '../../../../scripts/lib/upgrade-lib.mjs'
+import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO, '.rocketflare.json'), 'utf8'))
