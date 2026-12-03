@@ -36,6 +36,13 @@ notes in `docs/upgrades/`. So delete freely in §2 below: an upgrade never recre
 
 Keep `.rocketflare.json`. Deleting it is the one thing that costs you the upgrade path.
 
+**Examples and scaffold.** Two words for what the kit gives you. **Examples** are demo content
+you delete or replace: the example domains, the example agents and CLI commands, the reference
+plugin `example-feature`, and a plugin's sample data. Removing them is meant to be one step, the
+examples command (being built); until it lands, §2 says what to delete. The **scaffold** is the
+routes, pages and assembly files (`src/kit.ts`, `api/index.ts`, `App.tsx`): yours to keep and
+edit. `docs/CONCEPTS.md` §13 (D45) defines both and says where 1.0 takes them.
+
 ## 1. Rename (exact find/replace targets)
 
 Pick an app slug (`myapp`, lowercase, digits, hyphens; starts with a letter), a package scope
@@ -55,7 +62,7 @@ CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.de
 `<slug>.example.com`), `.rocketflare` → `.<slug>`, the Postgres owner `rocketflare` → `<snake>`,
 `rocketflare_` → `<snake>_`, `rocketflare-` → `<slug>-` (except the two fixed theme names), `Rocketflare` → the display name, bare
 `rocketflare` → `<slug>` — refuses a dirty tree without `--force`, then runs `pnpm install`,
-`node scripts/plugin-api-doc.mjs` (the surface's entry labels carry the package name) and
+`node scripts/plugin-api-doc.mjs` (the plugin API's entry labels carry the package name) and
 `biome check --write` (`--skip-install` to defer all three). Exit `0` ok · `1` error · `2` usage. Delete
 `apps/web/.provision.json` (the git-ignored provisioning cache) when re-adapting a copy that was
 already provisioned — the rename never rewrites it (`.dev.vars` is the only git-ignored file it

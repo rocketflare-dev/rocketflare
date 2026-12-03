@@ -461,7 +461,7 @@ the operator's record of what it spent is lost with the organisation.
 
 ## 2. Auth
 
-- **Where it lives: the routes are examples, the checks are not.** `api/routes/auth/*` only read
+- **Where it lives: the routes are scaffold, the checks are not.** `api/routes/auth/*` only read
   the request and apply an answer; every security decision is in the identity layer, `api/auth/`
   (the future `kit-identity`), so an app that rewrites a login route keeps it by calling the same
   functions: `oauth-sign-in.ts` (the flow cookie, the state check, account linking, IdP-managed
@@ -800,7 +800,7 @@ path); no per-PR previews.
   `packages/shared/src/gate.ts`; `schema` rises only when an existing field changes meaning, so a
   reader tolerates a new step or field. There is no generated-files step: `typecheck` regenerates
   `worker-configuration.d.ts` and compiles against it (commit what changes); the
-  plugin surface diff (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check
+  plugin API diff (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check
   (`kit.yml`), since a copy publishes no plugin API; `pnpm plugin check` runs at the end of `plugin add|upgrade --apply` (exit 8 when the written
   tree fails it) and in `plugin-ci.yml`.
 - **`pnpm gate --changed[=<ref>]`, the local inner loop** (`scripts/lib/gate-changed.mjs`, a pure
@@ -2710,6 +2710,78 @@ moving `src/kit/` into a package also re-points those imports.
 
 ## 13. Upgrading a copy
 
+**Rocketflare 1.0 is sealed building blocks plus a scaffold the app owns (D45).** Decided on
+2026-12-01. The preparation (Phase A) is built in this kit; the move into packages (Phase B) is
+not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit repository).
+
+- **What 1.0 is.** The kit's code splits in two. **Building blocks** (engines, services,
+  middleware, hooks, components, table definitions) go into twelve workspace packages,
+  `packages/kit-*`. They are vendored into each app as source, identical in every app, sealed
+  (checked against the hash recorded for the kit version) and replaced whole on upgrade. The
+  **scaffold** (every route, page and their tests, and the files that assemble the app:
+  `src/kit.ts`, `api/index.ts`, `worker.ts`, `App.tsx`, the CLI entry) is copied into the app once
+  and is the app's from then on. 1.0 is the first release with a declared public API and a promise
+  about it (§21).
+- **Why.** Between releases most kit change lands in code copies never edit (MCP, uploads,
+  observability, the units machinery). Copies edit registries, wiring and routes, where kit lines
+  and app lines share a file. Porting every release as a diff made each upgrade a merge, and most
+  of its rejects were mechanical: format drift, an old upgrader running the hop, generated files
+  patched instead of regenerated, the app's look caught in a merge. Sealing the code copies leave
+  alone, and handing over the code they change, removes the merge.
+- **What exists now.** The twelve packages are folder groups inside today's tree, each with the
+  modules it offers, and the kit holds its own imports to those lines. Routes and pages are thin
+  callers, so the security checks sit in the blocks (`.claude/rules/kit/api.md`). `src/kit.ts`
+  assembles the app. The public API has a ledger and a deprecation rule (§21,
+  `docs/KIT-API.md`). Kit guidance is split from the app's (`KIT.md` beside each `CLAUDE.md`,
+  below). The role matrix is app data (`docs/ROLES.md`). A plugin manifest sorts its files into
+  engine and `scaffold` (§16). **Not built:** the `packages/kit-*` directories, seals and hashes,
+  copy-out, patch and eject, the new upgrader, and the replant. Until then the upgrader below
+  still ports diffs.
+- **For an app.** The scaffold is yours to edit, rewrite or delete. A block is used through its
+  public API. When a block does not fit, the plan gives four levels: use it, copy one piece out,
+  record a patch, or eject the whole package (it stops being swapped). Migrations stay in the
+  app's one journal; a kit release adds SQL supplements for what `db:generate` cannot write.
+  Existing copies stay on a pre-1.0 maintenance line (security and serious fixes) and cross to
+  1.0 by a **replant** (re-created on 1.0, their own code carried over), not by `kit:upgrade`.
+- **For a plugin.** A plugin is a unit with two parts: a sealed **engine**
+  (`packages/plugin-<id>`: tables, services, tools, jobs, hooks, components) and a **scaffold**
+  (its routes, pages, nav and tests, copied into `apps/web/src/<id>/` and the app's from then on).
+  The manifest's `scaffold` and `entries` keys record the split today, and `plugin check` warns
+  about what must change before the move (§16). A plugin's sample content, such as the analytics
+  plugin's sample dashboards, is an example delivered through its scaffold.
+- **For upgrades.** The upgrader never merges. Blocks are swapped whole and their patches
+  re-applied; generated files are regenerated; a scaffold file the app has not touched is
+  replaced; a scaffold file the app changed is left alone and the kit's change reported; the
+  app's own files are never touched; the database takes `db:generate` plus supplements. The first
+  step of every upgrade swaps the upgrader itself to the target release.
+
+**D45 decisions** (the plan's §17 has all 29, numbered as here):
+
+| # | Choice | Rejected, and why |
+|---|---|---|
+| — | Blocks are vendored as source, npm-shaped, with the kit's names inside | Real npm packages now: a build, a registry and coordinated releases. Translated names: every app's blocks would differ, and drift returns |
+| — | Routes and pages are never sealed | Mountable route modules: routes are what an app changes most |
+| 1 | Eject unseals one package in place; a partial eject is allowed at any layer | Ejecting upward in a cascade: a low-level eject costs everything |
+| 2 | A ledger with signature hashes, a one-minor deprecation, one version for every package | No contract: every release breaks every app. Per-package semver: a maintainer burden |
+| 4 | One migration journal, the app's; supplements from the kit | Two journals: unproven in drizzle-kit, a baseline on live databases, split ownership |
+| 6 | Cross to 1.0 at once; existing copies replant | Sealing piece by piece with an in-place upgrader: months of half-and-half |
+| 8 | A plugin is a sealed engine plus a scaffold | Sealing plugin pages: plugin UI is nearly always changed |
+| 11 | The upgrader never merges | Keeping the three-way merge: the source of the field reports |
+| 14 | The only sealed routes are protocol endpoints an outside specification defines (§8.12 of the plan) | No exception: stale copies of security-critical endpoints |
+| 18 | A plugin's dashboards and similar content are examples, scaffolded and app-owned | Sealing them in the engine: they are the app's content |
+| 20 | Twelve packages | Seventeen: every cross-package import becomes ledgered API |
+| 27 | The role matrix is app data | Subtracting with CASL `cannot`: measured not to work |
+
+**The words** (used this way in the kit's documents):
+
+| Word | Means | Not |
+|---|---|---|
+| **example** | Demo content an app deletes or replaces: the example domains (`example-hr`, `example-sales`), the example agents and CLI commands, the reference plugin `example-feature`, a plugin's sample data (the analytics plugin's sample dashboards). Removing them is meant to be one step, the examples command (being built) | the routes and pages an app keeps and edits |
+| **scaffold** | Files copied into the app that the app then owns and edits: the kit's routes, pages and assembly files, and a plugin's (its manifest's `scaffold`) | demo content |
+| **surface** | A replaceable part listed in `.rocketflare.json` (`example`, `optional-feature`, `plugin`, …) that the upgrader ports or skips | the names a package exports |
+| **public API** | The names a kit package exports and promises (`docs/KIT-API.md`, the ledger) | a manifest surface |
+| **building block** | Code in a sealed package, called by the app, edited only by copy-out, patch or eject | scaffold |
+
 **A renamed copy with deleted examples still absorbs later kit releases (D27).**
 
 - **`.rocketflare.json`**: kit `{id, repo, version, commit}`, the app's names (`app === null` means
@@ -3124,7 +3196,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   are there, the one in the inserted run after the edit's anchor is the one that goes. `upgrade`
   also drops from `run_worker_first` the API prefixes the release no longer declares and no other
   plugin needs (`pruneWorkerFirst`; one entry of a kit-owned path stays). **A change that only
-  adds to the kit's declared plugin surface ships as an ordinary kit release. Plugins never carry
+  adds to the kit's declared plugin API ships as an ordinary kit release. Plugins never carry
   core changes; dev wiring a plugin needs goes through the `dev` block.** A plugin whose recorded `repo` cannot be reached (an
   app's own in-tree plugin) makes `upgrade` stop with exit 3 before any clone, saying it lives only
   in this app. Never a hand edit. Crons go in `plugin.json` `crons`, written into both tomls by
@@ -3140,15 +3212,15 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   with `--local` it goes in the git-ignored `.rocketflare.local.json`. A kit diff never touches
   plugin-owned files. A vendored plugin (`example-feature`) upgrades with the kit: `kit:upgrade`
   ports its files as core, and `plugin upgrade` refuses it and points there.
-- **Compatibility is OBSERVED (decision 5c)**: the kit emits its surface as
+- **Compatibility is OBSERVED (decision 5c)**: the kit emits its plugin API as
   `docs/plugin-surface.json` (#182: every declared entry's exported names and kinds, the expanded
   context members, the moved-symbol map, and the `@rf/*` alias of `@/plugins/api/*`), generated by
   `node scripts/plugin-api-doc.mjs` with a parser (`oxc-parser`, `scripts/lib/module-exports.mjs`),
-  no type checker and no signatures; `kit.yml` diff-checks it. It is the only surface: `readLedger`
+  no type checker and no signatures; `kit.yml` diff-checks it. It is the only plugin API list: `readLedger`
   reads the JSON alone (the `## Surface ledger` block `docs/plugin-api.md` carried until 0.48 is
   gone, and a host older than 0.47.0, which has only that, reads as no ledger), and
   `docs/plugin-api.md` is the human-readable page of entries. A plugin's `uses` is **derived** from
-  its imports (parsed with `oxc-parser`, like the surface) by `pnpm plugin export`, and compatibility is the set difference `uses \ ledger`, checked before
+  its imports (parsed with `oxc-parser`, like the plugin API) by `pnpm plugin export`, and compatibility is the set difference `uses \ ledger`, checked before
   any file is copied. The one surviving number is a top-level `minKit` floor, compared with the
   HOST's kit version (`hostKitVersion` in `scripts/lib/manifest.mjs`): `.rocketflare.json`
   `kit.version` in a copy, whose root `package.json` is the app's own, and the root `package.json`
@@ -3280,7 +3352,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   compiles and passes the tests and only breaks at the next upgrade, where the check stops it first.
 - **The shape before the split** (`scripts/lib/plugin-shape.mjs`): `plugin check` also WARNS,
   under `<id>:shape:<rule>:<file>`, about what a plugin must change before plugins become sealed
-  packages with copied examples. The rules are:
+  packages with a copied scaffold. The rules are:
   - `fat-route`: the thin-route rule of `.claude/rules/api.md` as code (`routeReasons` in
     `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
     helpers, or runs long. A handler is found whatever its path is written as (a string, a
@@ -3307,7 +3379,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
 - **The engine / scaffold sort** (`scripts/lib/plugin-sort.mjs`): two optional manifest keys say
   which files become the plugin's sealed package (the ENGINE) and which are copied into the app
-  as an example domain (the SCAFFOLD) when plugins move into packages. `scaffold { files, tests,
+  as an app domain (the SCAFFOLD) when plugins move into packages. `scaffold { files, tests,
   mounts { server, ui }, hashes }` and `entries { server, ui, contracts, cli }`. Every file under
   `paths` is engine unless `scaffold.files` / `scaffold.tests` matches it; `mounts` are the only
   two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
@@ -3866,7 +3938,7 @@ assessment are in `docs/CONNECTORS.md`.
 It ships as plugins, not core: the `connectors` base plugin (installations, connections, sync
 cursors, the settings tab, the sync job and cron) and one provider plugin each (`m365` first,
 `google-workspace` next), registered through `extensions.connectorProviders`. The kit's part is
-four generic seams on the plugin surface (§16): public mounts at `/api/hooks/<id>`, `signState` /
+four generic seams on the plugin API (§16): public mounts at `/api/hooks/<id>`, `signState` /
 `verifyState`, `ingestDocument` with an `externalId` upsert (§9), and `features(tenantId)` off the
 request.
 

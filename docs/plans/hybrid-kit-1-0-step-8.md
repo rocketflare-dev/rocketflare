@@ -3,7 +3,7 @@
 The working design for step 8 of `hybrid-kit-1-0.md` (§10, §14, §18 spike 3 items 4 and 5,
 §8.11). Written 2026-12-02 from a read of `kit/1.0-phase-a` at `3437b646` (step 12 slice 1
 merged). It covers six items: the ledger, the deprecation rule, the actor rule, one carrier in
-place of `units` and `contracts`, what narrows before the surface freezes, and the conformance
+place of `units` and `contracts`, what narrows before the public API freezes, and the conformance
 tests. A slice plan follows, with how it interleaves with step 12's slices 2 to 6.
 
 **Paths** are relative to the repository root. Server paths under `apps/web/src/` are written from
@@ -41,7 +41,7 @@ CLI api 30, `@/db/schema/kit` 12, the CLI types 5, `/peers` 4. By kind: member 2
 interface 180, type 114, const 37, class 25.
 
 It records no shapes. Step 6 S8's "as built" shows what that costs: `CommandContext` gained a
-required `names`, the surface check said "up to date", and the plugin matrix found the break.
+required `names`, the plugin API check said "up to date", and the plugin matrix found the break.
 The earlier `typescript6` version recorded `entry :: kind :: name :: signature` as printed text and
 was dropped in #182 because the printed text churned.
 
@@ -197,7 +197,7 @@ ships together. Within a public entry, a name nothing outside imports is unexpor
   its modules directly (`@rocketflare/shared/groups`, `tenants`, `pagination`, `errors`, `jobs`,
   `ai/*`), outside the 11 ledgered entries.
 - **kit-core**: 67 modules reached from the app, 27 by the app alone (`admin-console` 18 names,
-  `group-admin` 13, `invitation-admin` 6, `tenant-admin` 7: the Example routes' services). 60 are
+  `group-admin` 13, `invitation-admin` 6, `tenant-admin` 7: the scaffold routes' services). 60 are
   kit-only and become internal.
 - **kit-ui**: 118 entries, 344 of 631 names. §5 N-UI.
 - **kit-sdk**: 329 of 387 is intended (it is the plugin API). One gap: sites imports
@@ -213,7 +213,7 @@ note marks that row breaking). A manifest with name-only `uses` (every manifest 
 before; the hash check starts at the plugin's next export. The manifest holds the hashes, not a kit
 version: a plugin host has no git history of the kit to look one up in.
 
-**A plugin's own public surface.** The same generator runs in a plugin repository over the
+**A plugin's own public API.** The same generator runs in a plugin repository over the
 plugin's four published entries and writes `plugins/<id>/ledger.json`; `release-plugin.mjs`
 diffs it as the kit's release does. A plugin that requires another reads its hashes the same way.
 Measured: no published plugin requires or imports another (`requires.plugins` is empty in all
@@ -647,8 +647,8 @@ and an agent run started from the UI that completes.
 
 ## 5. What narrows before freezing
 
-The 1.0.0 ledger is the first promise. Whatever is public then stays for a major. So the surface
-narrows first, and the narrowing is cheap now: a name nothing outside imports has no caller to
+The 1.0.0 ledger is the first promise. Whatever is public then stays for a major. So the public
+API narrows first, and the narrowing is cheap now: a name nothing outside imports has no caller to
 edit outside its package.
 
 | Item | Today | After | Caller edits |
@@ -664,7 +664,7 @@ edit outside its package.
 
 The kit-ui table from step 7 (§5 of `hybrid-kit-1-0-step-7.md`) is the start of N-UI. Of its 118
 modules: 43 have one importer, a page; 39 more are imported by pages only; 15 by the shell only;
-the rest by the SDK, the testkit, the shell and pages together. Pages and the shell are Example
+the rest by the SDK, the testkit, the shell and pages together. Pages and the shell are scaffold
 code, copied out, so a module they import stays public. Narrowing kit-ui is therefore about
 grouping and names, not removing modules: one entry per area, and a name no page imports
 unexported.
@@ -693,7 +693,7 @@ unexports, and the kit's own tests count as inside the package (see "Claims not 
 - **Unit hooks**: `tests/config/units*.test.ts` cover dispatch, grants and import order over the
   composed app; no hook has a marked contract.
 - **Routes called by sealed code**: kit-ui's hooks call 99 distinct route paths from 36 files;
-  kit-cli's commands 28 from 17 files. Those routes are Example code, copied out and editable. No
+  kit-cli's commands 28 from 17 files. Those routes are scaffold code, copied out and editable. No
   route has a contract object, a marker or a test a copy runs; the paths are string literals.
 
 ### The design
@@ -1916,7 +1916,7 @@ The merges showed the pin working: step 12 slice 2 changed `usePermissions`, `Ap
 `rulesFor` and added `ShapedSubject`, and the example's recorded hashes moved with exactly those
 on regeneration.
 
-**Surface and ledger.** `docs/plugin-surface.json` 851 → 855 members (+`AgentContext`,
+**Plugin API and ledger.** `docs/plugin-surface.json` 851 → 855 members (+`AgentContext`,
 `AgentToolContext`, `ChatModelContext`, `DefinedTool` on `@/plugins/api`), nothing removed. Of
 the package ledgers only kit-tools changed (new exports of `surface.mjs` and `plugin-lib.mjs`);
 the plugin ledger is new. The Worker, UI and CLI builds are byte-identical with and without the
@@ -3000,7 +3000,7 @@ contract:
 
 **Rejected:** a contract object holding a typed `fetch` (`route.call(client)`: kit-contracts is
 bundled for the browser and must not know either client); extending `ApiClient` with a
-`call(route)` method (it is in the plugin surface; `callRoute` beside it changes nothing a plugin
+`call(route)` method (it is in the plugin API; `callRoute` beside it changes nothing a plugin
 sees); a route built FROM its contract (`contractRouter(route, handler)`: a copy edits its routes
 freely, and the suite already proves they meet the contract); one schema per role; pre-validating
 the request in the caller (two refusals for one mistake, and the CLI's messages would change);
@@ -3334,7 +3334,7 @@ each under 0.1 s.
 **Published signatures kept.** A converted mutation's `mutationFn` returned the contract's parsed
 type where it had returned `Promise<unknown>`; 27 mutation functions in 15 hook files say
 `: Promise<unknown>` again, so the kit-ui ledger moves only where it should: `useUpdateMemberRole`
-(it parsed a whole member and failed every time, change 1 below; not in the plugin surface), and
+(it parsed a whole member and failed every time, change 1 below; not in the plugin API), and
 the new rows of `hooks/usePendingInvitations`. `useProfile`'s `GET /api/me` keeps its `userSchema`
 view (`options.schema`), so its data has no `preferences`, as before. `useEnterSupport` and
 `useCreateTenant` read their `unknown` answers through a typed cast with a comment.
@@ -3434,7 +3434,7 @@ clean): kit-contracts gains the new contracts, `routes/session`, `routes/pending
 `linked-providers`, the pending-invitation schemas, and the additive `RouteAuth`, `RouteContract`
 and `defineRoute` changes; kit-testkit the new suites and `RouteHost`'s optional members; kit-ui
 ~1 changed (`useUpdateMemberRole`) and +3 (`hooks/usePendingInvitations`); nothing removed,
-nothing deprecated. The plugin surface unchanged (859 members with A2's); the example plugin's
+nothing deprecated. The plugin API unchanged (859 members with A2's); the example plugin's
 hashes regenerated.
 
 **Plugins, on the merged tree in a scratch clone** (installed as kit.yml does, `db:generate` per
@@ -3477,7 +3477,7 @@ reaches no actor. After: **18 reached from the app**, 7 named exemptions, 307 fa
 | Function (reached from the app) | Decision | How |
 |---|---|---|
 | `recordActivity` | deprecated; new form `recordActivityAs(db, input, actor)` | published (6 plugins use it): old form unchanged, records null columns |
-| `recordAudit` | takes | `AuditInput.actor` required (not on the plugin surface) |
+| `recordAudit` | takes | `AuditInput.actor` required (not on the plugin API) |
 | `recordUsage` | EXEMPT | a meter: `userId` is who is billed and whose cap it counts; who acted is on the activity or audit row of the same work (the design said take; no migration on `ai_usage`) |
 | `notify`, `notifyMany` | EXEMPT | a message TO `userId`, no actor columns; the act is the caller's own row |
 | 8 admin-console functions (and the other 12 in the file) | takes | `AdminActor` picks `'actor'`; passed to every plain op that records |
@@ -3600,7 +3600,7 @@ bodies.
 **Commits:** `fef34b15` the 16 app-reached scopes · `d8d5ae81` `plugin check` warns on a
 deprecated form by name · `2c9c8618` `ToolCtx.actor`, `Actor` exported · `c3074bb0` the rule as a
 check · `c6fceec8` docs and the porting note (`actor-sdk`) · two merges of `kit/1.0-phase-a`
-(the second brings C3c; ledger, example hashes, baselines and the plugin surface regenerated by
+(the second brings C3c; ledger, example hashes, baselines and the plugin API list regenerated by
 their commands, none moved) and this note.
 
 **The measure** (`pnpm kit:ledger --actors`). Before: 18 failing functions reached from the app,
@@ -3875,7 +3875,7 @@ the three schema slices public. Every kit-internal module has an importer in ano
   `fn(ref:AnswerDeps,{…})` became `fn(interface extends interface{agents:ref:AgentDirectory;…}{defer:…;
   realtime:…;runs:…},{…})`, the members `AnswerDeps` declares. Outside the three packages: kit-sdk 5
   rows (`./ai#Tool`, `ToolLoopResult`, `AgentContext`, `AgentDefinition`, `recordUsage`, the same
-  declarations re-exported) and kit-tools 1 (`toolEgressReport`); the plugin surface lost nothing
+  declarations re-exported) and kit-tools 1 (`toolEgressReport`); the plugin API lost nothing
   (865 members); the example plugin's recorded hashes of `Tool`, `ToolLoopResult` and
   `AgentContext` moved with them (`plugin export --in-place`).
 - **Deprecated names removed: none.** None of the three packages had one.
@@ -3974,7 +3974,7 @@ commands' option types and 10 constants and schemas. Tools: `ReplayApp`, `SeedAp
 **Deprecated, removed** (no published plugin names them, nothing in the app uses them):
 `AUDIT_EXPORT_PATH`, `NON_MEMBER_ROLES`, `confirmUploadPath`; `ROLE_LABELS` unexported (its one
 test reads `roleLabel`). Kept, deprecated: `roleLabel` (kit-ui and the shell's Home read it), the
-SDK's `isAdminLevel` (on the plugin surface), `recordActivity` and `dispatchScheduled` (plugins).
+SDK's `isAdminLevel` (on the plugin API), `recordActivity` and `dispatchScheduled` (plugins).
 **N-SDK's deep path:** `@/plugins/api` already re-exports every name of `@/plugins/api/ai` (L4);
 `ai` stays on kit-sdk's public list with a comment saying it is the deprecated deep path sites
 0.13.1's tests take `AgentContext` from, which `PUBLISHED_PLUGIN_CROSSINGS` records. No
@@ -4081,7 +4081,7 @@ private sibling (no clean cut).
 signature already named but no plugin could import are re-exported, types only — `ToolCallInfo`,
 `EgressGuard`, `InterruptRequest`, `ToolLoopExhaustion`, `ToolLoopStep`, `ToolCallToAuthorize`,
 `ToolAuthorization`, `StreamingToolCall`, `ChatMessage`, `StopReason`, `AgentEvent`, `OnceOptions`,
-`MapOptions`, `UsageInput`, `PluginEmailMessage`, `SearchKnowledgeContext`. Surface 865 → 881
+`MapOptions`, `UsageInput`, `PluginEmailMessage`, `SearchKnowledgeContext`. Plugin API 865 → 881
 members, none lost; ledger kit-ai +7, kit-agents +1, kit-sdk +15 rows. Left unnameable on purpose
 (runtime plumbing a plugin never writes): `ToolLoopJournal`, `ToolLoopAdmission`, `AgentRunEnv`,
 `MeteredCall`, `ChatClient` and the recorded-turn types.
@@ -4149,7 +4149,7 @@ corrected). Every number below is from the command named beside it, run on this 
 | 965 modules: 430 public, 130 kit-internal, 405 private; 0 internal imports; 39 of 39 contracts covered; 33 actor-baseline lines, 8 exemptions; 3 known violations, 1 context crossing; Host pairs 0 | `pnpm kit:boundaries` (its table summed) |
 | Actor baseline 33: kit-core 9, kit-ai 14, kit-agents 10 | `scripts/kit-actor-baseline.txt`, counted by file |
 | 161 route contracts | `grep -c "= defineRoute("` over `packages/shared/src/routes/*.ts` |
-| Plugin surface 881 members | `node scripts/plugin-api-doc.mjs --check` |
+| Plugin API 881 members | `node scripts/plugin-api-doc.mjs --check` |
 
 **The `exports` rule, rehearsed** (a scratch clone of this branch, tagged `1.0.0`, deleted after):
 an optional `hint` added to `RouteError` failed `node scripts/release-check.mjs --unreleased --base

@@ -994,7 +994,7 @@ audience (`nudgeSubject` → `runAudience(db, run, kitRoles)`): its 13 callers h
 so under an app matrix that removes admin's run powers an admin could still receive a bare
 `entity.changed` naming a run's subject (no data; the client re-queries through visibility).
 
-**Surfaces.** Plugin API only grew: `seesAllRows` added to `@/plugins/api` (and the
+**Public API.** Plugin API only grew: `seesAllRows` added to `@/plugins/api` (and the
 `kit-sdk/auth` entry); `isAdminLevel` deprecated there with `@deprecated Use seesAllRows…`.
 Ledger: added `holdsIn`, `roleIn`, `rolePropertiesOf`, `rolesOf`, `seesAllRows`,
 `RoleProperties`, `abilityRoles`, `roleMatrixIfAny`, `organisationAdmins`, `roleHolds`,
@@ -1171,7 +1171,7 @@ run, so an added role hears what `canSeeRun` shows it. `cancelRunAs` (public) ke
 | the picker offering owner to an admin | ui: two cases |
 | the nudge on `kitRoles` | api: nudge (`requestCancel` and `cancelRunAs` without `units`) |
 
-**Ledger and surface.**
+**Ledger and public API.**
 - Rows: 71 added (the `kit/roles` module, the `*SchemaFor` builders, `withAppRoles`,
   `roleContractsOf`, `declaredRole`, `KIT_ROLE_CONTRACTS`, `unknownRoleOf`,
   `requestRoleContracts`, `validateFor`, `useRoleLabel`, `activityGroupSentenceIn`, `APP_ROLES`),
@@ -1181,7 +1181,7 @@ run, so an added role hears what `canSeeRun` shows it. `cancelRunAs` (public) ke
 - `--registries` needed a fix in `scripts/lib/ledger-hash.mjs`. An app's registration spells the
   union `RoleKeyFrom<…>`, so a union named by an alias in `kit/registry.ts` is now written by that
   alias (`ref:RegisteredRole`) whatever alias the checker kept. Result: 0 rows differ, 0 exempt.
-- The plugin surface is unchanged (861 members); the example's hashes are refreshed.
+- The plugin API is unchanged (861 members); the example's hashes are refreshed.
 - Kit checks: `kit:boundaries` passes (37 of 38 covered; the actor-rule baseline stays at 50),
   `kit:thin-pages` reports 0 of 78, and `design:lint` passes.
 

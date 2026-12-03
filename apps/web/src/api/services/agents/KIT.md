@@ -98,7 +98,7 @@ Rules:
   **the same** `executeToolUses` — never fork it, or the gate is bypassed on resume. Pass
   `approvals: ctx.approvals` and `runApproved: ctx.once`, or the gate is re-asked and the approved
   call runs twice. `ctx.steering()` delivers notes exactly once; fold them in through `beforeTurn`.
-- **An access rule lives in a service, never in `routes/agents.ts`**: the route is an example an
+- **An access rule lives in a service, never in `routes/agents.ts`**: the route is scaffold an
   app may rewrite, so visibility, who may start/cancel/steer/answer, answer validation, list
   queries and the stream cursor are applied by `run-reads.ts`, `run-actions.ts`, `asks.ts`,
   `interrupts.ts` and `run-stream.ts`, and tested there (`tests/api/agent-run-rules.test.ts`).
