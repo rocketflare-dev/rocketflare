@@ -2576,7 +2576,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   reads the JSON alone (the `## Surface ledger` block `docs/plugin-api.md` carried until 0.48 is
   gone, and a host older than 0.47.0, which has only that, reads as no ledger), and
   `docs/plugin-api.md` is the human-readable page of entries. A plugin's `uses` is **derived** from
-  its imports (parsed with `oxc-parser`, like the surface) by `pnpm plugin export`, and compatibility is the set difference `uses \ ledger`, checked before
+  its imports (parsed with `oxc-parser`, like the surface) by `pnpm plugin export`, which writes the
+  release manifest and the anchor copy in the exported tree as the same Biome-formatted bytes (the
+  anchor used to keep the `uses` it was installed with), and compatibility is the set difference `uses \ ledger`, checked before
   any file is copied. The one surviving number is a top-level `minKit` floor, compared with the
   HOST's kit version (`hostKitVersion` in `scripts/lib/manifest.mjs`): `.rocketflare.json`
   `kit.version` in a copy, whose root `package.json` is the app's own, and the root `package.json`
@@ -2641,7 +2643,20 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   assertion) or human** — a printed instruction is not a mechanism. The host generates the
   migration (`db:generate --name plugin-<id>-<version>`). `pnpm provision cloudflare <env>` writes
   a plugin's bindings (`kv|queue|r2|workflow|durable_object|images`), crons, prefixes and vars into BOTH
-  tomls. DO migration tags `plugin-<id>-vN` are append-only.
+  tomls. DO migration tags `plugin-<id>-vN` are append-only. A file the new release no longer
+  ships (deleted, or moved: a move is a delete and an add) is REMOVED by `upgrade --apply` when it
+  is unchanged since install (its bytes the installed release's, as `add` wrote them, translated
+  and formatted), and the directories it leaves empty go with it; one the app changed is listed and
+  left in place, never deleted. The plan shows both lists (`--json`: `removed`,
+  `removedButEdited`). By the same test, a file the release CHANGES is replaced whole with the
+  target's bytes when it is unchanged since install (`replaced`), so an app that edited nothing
+  upgrades with no reject even when the release's bytes are not formatted as `add` leaves them;
+  only a file the app changed is patched. The anchor is never patched: it is written from the
+  target's `rocketflare-plugin.json` and formatted, exactly as `add` writes it. The plugin's
+  unversioned notes (`README.md`, `unreleased.md`) follow the target, as `add` copies them. A mirror
+  fetches the remote's branches onto its own heads (`+refs/heads/*:refs/heads/*`, set on every
+  fetch), so `--to <branch>` reads the branch where it is now, and a ref naming both a tag and a
+  branch at different commits is refused (pass `refs/tags/<x>` or `refs/heads/<x>`).
 - **`plugin check` is an exhaustive oracle**: manifest fields, `minKit`, ledger diff, barrel lines,
   `*.rej`, migration tag, host dependencies (present, at a range inside the declared one —
   `add` writes the declared range, never pnpm's `^<resolved>`; `upgrade` installs what a release

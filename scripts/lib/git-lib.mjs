@@ -125,19 +125,18 @@ export function ensureMirror(
         throw Object.assign(new Error(`cannot clone ${repo}`), { exitCode: 3 })
       }
     }
-    makeGit(cwd).git([
-      '-C',
-      dir,
-      'config',
-      'remote.origin.fetch',
-      '+refs/heads/*:refs/remotes/origin/*',
-    ])
   } else {
     const url = makeGit(cwd).quiet(['-C', dir, 'remote', 'get-url', 'origin']).out.trim()
     if (url && url !== repo) {
       throw new Error(`${dir} points at ${url}, not ${repo} — delete it and re-run`)
     }
   }
+  // **A branch is read where the fetch moves it: the mirror's own heads.** A bare clone copies the
+  // remote's branches into `refs/heads/*` once; an earlier kit then fetched into
+  // `refs/remotes/origin/*`, so `--to <branch>` (and `HEAD`) resolved to the heads frozen at clone
+  // time and a second upgrade to a branch that had moved read the old commit. Set on every run, so
+  // a mirror an earlier kit cloned is corrected by its next fetch.
+  makeGit(cwd).quiet(['-C', dir, 'config', '--replace-all', 'remote.origin.fetch', MIRROR_REFSPEC])
   disableCommitGraph(cwd, dir)
   if (fetch) {
     const fetched = makeGit(cwd).quiet(
@@ -162,6 +161,9 @@ export function ensureMirror(
  * repairs a mirror cached by an older kit.
  */
 const NO_COMMIT_GRAPH = ['-c', 'core.commitGraph=false', '-c', 'fetch.writeCommitGraph=false']
+
+/** What a mirror fetches: the remote's branches onto its own heads, pruned with them. */
+export const MIRROR_REFSPEC = '+refs/heads/*:refs/heads/*'
 
 function disableCommitGraph(cwd, dir) {
   const { quiet } = makeGit(cwd)
@@ -202,6 +204,25 @@ function fetchMissing(quiet, oids) {
     ],
     { input: `${missing.join('\n')}\n` }
   )
+}
+
+/**
+ * Throws when `ref` names both a tag and a branch of the mirror at different commits: git would
+ * pick the tag with only a warning on stderr, and the person may have meant the branch.
+ */
+function refuseAmbiguous(quiet, dir, ref) {
+  if (ref.startsWith('refs/')) return
+  const at = kind => {
+    const r = quiet(['rev-parse', '--verify', '--quiet', `refs/${kind}/${ref}^{commit}`])
+    return r.ok ? r.out.trim() : null
+  }
+  const tag = at('tags')
+  const branch = at('heads')
+  if (tag && branch && tag !== branch) {
+    throw new Error(
+      `'${ref}' names both a tag and a branch in ${dir}, at different commits — pass refs/tags/${ref} or refs/heads/${ref}`
+    )
+  }
 }
 
 /** The read-only handle onto a bare mirror: everything either script asks of one. */
@@ -305,6 +326,7 @@ export function mirror(dir) {
      * else (a lockstep tag, a branch, a sha, a per-plugin tag) is returned as it is.
      */
     releaseRef: (id, ref) => {
+      if (ref) refuseAmbiguous(quiet, dir, ref)
       if (!id || !ref || !BARE_VERSION.test(ref)) return ref
       const own = pluginReleaseTag(id, ref)
       return quiet(['rev-parse', '--verify', '--quiet', `refs/tags/${own}^{commit}`]).ok ? own : ref
