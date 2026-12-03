@@ -2,7 +2,7 @@
  * `PublicSiteSwitches` over the `RATE_LIMIT_KV` namespace: each unit's value under
  * `public-site-switch:<unit id>`, unexpiring. The key is a stored format — a deployed app's values
  * were written under it — so it never changes. KV is eventually consistent, which the switch
- * allows (`services/public-site-switch.ts`).
+ * allows (`packages/kit-core/src/org/public-site-switch.ts`).
  */
 import type { PublicSiteSwitches } from '@rocketflare/kit-core/platform/types'
 import type { RateLimitBindings } from './rate-limits'

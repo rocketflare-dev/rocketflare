@@ -55,7 +55,7 @@ export type SchemaDatabase<S extends DatabaseSchema> = PgDatabase<PgQueryResultH
  * again over the narrow type. The app's `Database`, and a transaction's `tx`, are assignable to it
  * with no cast (`tests/config/kit-database.test.ts`). Schema maps are type aliases, never
  * interfaces. A `with:` over a relation only the shell declares does not type-check here: compose
- * the relation in a part instead (`db/schema/pkg/*-relations.ts`).
+ * the relation in a part instead (each package's `relations.ts`).
  */
 export type KitDatabase<S extends DatabaseSchema = CoreSchema> = Omit<
   SchemaDatabase<S>,
@@ -102,7 +102,7 @@ export interface DatabaseHandle<S extends DatabaseSchema = RegisteredSchema> {
 }
 
 export interface CreateDatabaseOptions {
-  /** Connections per client. 1 in the Worker (Hyperdrive / Neon pool), 5 for scripts/tests. */
+  /** Connections per client. 1 in the Worker (Hyperdrive / Neon pool), 5 for scripts and tests. */
   max?: number
 }
 
@@ -115,8 +115,9 @@ export interface DatabaseEnv {
   DATABASE_DRIVER?: string
   /**
    * The runtime's connection pooler in front of Postgres, when it has one: on Cloudflare,
-   * Hyperdrive's connection string (`platform/cloudflare/database.ts` fills it from the binding).
-   * Lower case on purpose: it is never an environment variable a script's `process.env` carries.
+   * Hyperdrive's connection string (`@rocketflare/kit-platform-cloudflare/database` fills it from
+   * the binding). Lower case on purpose: it is never an environment variable a script's
+   * `process.env` carries.
    */
   poolerUrl?: string
   PREVIEW_DATABASE_URL?: string
@@ -362,7 +363,7 @@ export function isUniqueViolation(err: unknown): boolean {
   return pgErrorCode(err) === '23505'
 }
 
-// ---- Node-side (scripts/tests) -------------------------------------------------------------
+// ---- Node-side (scripts, tests) ------------------------------------------------------------
 
 /**
  * Every handle from `getScriptDatabase`, per schema and then per driver and URL, so

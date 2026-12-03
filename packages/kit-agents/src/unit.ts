@@ -1,8 +1,8 @@
 /**
- * kit-agents as a unit of the app's `kit.units` (`api/units.ts`): the agents' cron tasks, the
- * agents part of Home, one event subscriber per agent trigger, what suspending an organisation
- * does to its runs, and the prompts of the app's own agents. A factory, because the sweep, the
- * reminders, Home and the triggers read the app's agents, which only the app assembles
+ * kit-agents as a unit of the app's `kit.units` (`@rocketflare/kit-core/units/units`): the agents'
+ * cron tasks, the agents part of Home, one event subscriber per agent trigger, what suspending an
+ * organisation does to its runs, and the prompts of the app's own agents. A factory, because the
+ * sweep, the reminders, Home and the triggers read the app's agents, which only the app assembles
  * (`services/agents/registry.ts`'s `agentDirectory` and `AGENT_PROMPTS`); `src/kit.ts` calls it
  * once. An app without the agent runtime leaves the call out of its unit list.
  *
@@ -15,14 +15,10 @@ import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/schedule
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AgentDirectory, AnyAgentDefinition } from './definition'
+import { runPruneAuditEvents } from './governance/audit-retention'
 import { homeAgents } from './runs/home'
 import { cancelIdleRuns } from './runs/internal/runs'
-import {
-  runPruneAgentTurns,
-  runPruneAuditEvents,
-  runSendReminders,
-  runSweepLostRuns,
-} from './runs/sweeps'
+import { runPruneAgentTurns, runSendReminders, runSweepLostRuns } from './runs/sweeps'
 import { agentTriggerSubscribers } from './runs/triggers'
 
 /** Nightly retention for the tool-loop journal. */

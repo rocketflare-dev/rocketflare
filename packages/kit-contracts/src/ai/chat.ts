@@ -48,7 +48,8 @@ export const conversationSchema = z.object({
   domain: z.string().optional(),
   /**
    * Who may see the thread beyond the usual rule, stored at creation from its unit's access mode
-   * (`@rocketflare/shared/domain-grants`). Optional like `domain`: absent means `tenant`.
+   * (`@rocketflare/kit-contracts/org/domain-grants`). Optional like `domain`: absent means
+   * `tenant`.
    */
   visibility: rowVisibilitySchema.optional(),
 })

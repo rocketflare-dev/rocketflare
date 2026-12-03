@@ -13,8 +13,8 @@
  *   decision re-read on a resume. `UNIQUE (tenant_id, dedupe_key)`; NULL for a row that is a new
  *   event every time (each tool execution is one).
  *
- * `type` is text over `AUDIT_EVENT_TYPES` (`@rocketflare/shared/ai/audit`), so a new event type is
- * a contract change, not a migration.
+ * `type` is text over `AUDIT_EVENT_TYPES` (`@rocketflare/kit-contracts/ai/audit`), so a new event
+ * type is a contract change, not a migration.
  */
 import type { AuditEventData, AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
@@ -39,9 +39,9 @@ export const auditEvents = pgTable(
     dedupeKey: text('dedupe_key'),
     at: timestamp('at', { withTimezone: true }).notNull().defaultNow(),
     /**
-     * Who it acted as (`permissions/actor.ts`): `person`, `system` or `public`; with the unit of a
-     * system actor and the credential of a person. NULL for a row written before the columns
-     * existed, or by a writer handed no actor.
+     * Who it acted as (`@rocketflare/kit-core/permissions/internal/actor`): `person`, `system` or
+     * `public`; with the unit of a system actor and the credential of a person. NULL for a row
+     * written before the columns existed, or by a writer handed no actor.
      */
     actorKind: text('actor_kind').$type<ActorKind>(),
     actorUnit: text('actor_unit'),

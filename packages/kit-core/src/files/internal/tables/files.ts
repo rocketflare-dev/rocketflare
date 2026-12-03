@@ -5,6 +5,7 @@
  * uploads by purpose (`avatars` is the built-in example; `documents` holds knowledge-base originals
  * owned by a `documents` row); `key` is unique because it embeds a UUID.
  */
+import { FILE_SCOPES } from '@rocketflare/kit-contracts/files'
 import { relations } from 'drizzle-orm'
 import { index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef } from '../../../db/internal/columns'
@@ -12,9 +13,8 @@ import { tenantIsolation } from '../../../db/internal/rls'
 import { users } from '../../../identity/tables/users'
 import { tenants } from '../../../org/tables/tenants'
 
-/** Mirrors `FILE_SCOPES` in `@rocketflare/shared/files` — the DB enum and the contract must agree. */
-export const FILE_SCOPES = ['avatars', 'uploads', 'documents'] as const
-export type FileScope = (typeof FILE_SCOPES)[number]
+/** The contract's list (`@rocketflare/kit-contracts/files`): the column's enum is that list. */
+export { FILE_SCOPES, type FileScope } from '@rocketflare/kit-contracts/files'
 
 export const files = pgTable(
   'files',

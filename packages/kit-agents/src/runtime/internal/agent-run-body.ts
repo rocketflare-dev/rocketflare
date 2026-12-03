@@ -1,10 +1,11 @@
 /**
- * The agent run's durable body — written against the neutral `Step` (`src/platform/types.ts`),
- * so any run engine can drive it: Cloudflare Workflows adapts its `WorkflowStep` in `agent-run.ts`
- * (`AgentRunWorkflow`, the class `worker.ts` exports), and Rocketpod's OpenWorkflow adapter calls
- * the same function. The instance id starts as the run id (`enqueueRun` creates it after the
- * `agent_runs` row exists) and becomes `<runId>-r1`, `-r2`… if a park has to be restarted
- * on a lost instance (`nudgeOrRestartInstance`). The steps — the engine checkpoints between them:
+ * The agent run's durable body — written against the neutral `Step`
+ * (`@rocketflare/kit-core/platform/types`), so any run engine can drive it: Cloudflare Workflows
+ * adapts its `WorkflowStep` in `@rocketflare/kit-platform-cloudflare/agent-run`
+ * (`AgentRunWorkflow`, the class `worker.ts` exports), and another runtime's run engine calls the
+ * same function. The instance id starts as the run id (`enqueueRun` creates it after the
+ * `agent_runs` row exists) and becomes `<runId>-r1`, `-r2`… if a park has to be restarted on a lost
+ * instance (`nudgeOrRestartInstance`). The steps — the engine checkpoints between them:
  *   claim       → `claimRun` (row is the gate; a cancelled-while-queued run exits here)
  *   execute#N   → the whole tool loop INSIDE one step (`retries: 2`, `timeout: 10 minutes`); the
  *                 runtime rethrows only faults a retry can fix, and the retry re-claims through the

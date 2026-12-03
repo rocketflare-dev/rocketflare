@@ -395,9 +395,10 @@ export function validateDocumentFile(
 /**
  * `GET /api/ai/documents/:id/content?offset=&maxChars=` — a character window over the document's
  * text (pasted text, or the converted markdown of an upload). The same shape the `get_document`
- * agent tool returns, minus its `hint`: one service builds both (`services/ai/document-content.ts`).
- * A document with no text yet is a 409 (`document_not_converted` / `document_conversion_failed`),
- * never an empty window — "no text" and "an empty document" are different answers.
+ * agent tool returns, minus its `hint`: one service builds both
+ * (`packages/kit-ai/src/knowledge/documents/document-content.ts`). A document with no text yet is a
+ * 409 (`document_not_converted` / `document_conversion_failed`), never an empty window — "no text"
+ * and "an empty document" are different answers.
  */
 export const documentContentSchema = z.object({
   documentId: z.string().uuid(),
@@ -547,7 +548,7 @@ export const KNOWLEDGE_TOOLS = {
   search: 'search_knowledge',
   get: 'get_document',
   list: 'list_documents',
-  /** Knowledge facts (D43) — offered only to a tenant with the `knowledge-facts` flag. */
+  /** Knowledge facts — offered only to a tenant with the `knowledge-facts` flag. */
   facts: 'lookup_facts',
 } as const
 

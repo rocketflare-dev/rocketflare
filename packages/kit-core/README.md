@@ -42,7 +42,7 @@ and the route helpers read what it set), so it is divided into folders, not into
 | `db/` | the database client, tenant scoping, row-level security, the column helpers every table uses |
 | `email/` | outbound transactional email, the inbound email dispatcher, recipient addresses |
 | `events/` | plugin events: the registry, emit, subscribers and delivery |
-| `features/` | feature flags: where a flag comes from and the stored half |
+| `features/` | feature flags: the one check a gate makes, where a flag comes from, the stored half |
 | `files/` | stored files and uploads: the files index, upload targets, the storage service |
 | `home/` | the signed-in Home: the summary that gathers each unit’s sections |
 | `http/` | the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types |
@@ -89,7 +89,7 @@ This package's public modules, by folder:
 
 - root: `unit`, `config`, `schema`, `relations`
 - `activity/`: `activity` · `admin/`: `admin-console` · `config/`: `build`, `registry` · `db/`:
-  `client` · `events/`: `registry` · `files/`: `upload-targets`, `uploads` · `home/`: `home` ·
+  `client` · `events/`: `registry` · `features/`: `flags` · `files/`: `upload-targets`, `uploads` · `home/`: `home` ·
   `jobs/`: `validated-jobs` · `notifications/`: `notifications` · `observability/`: `logger` ·
   `realtime/`: `ws-router` · `units/`: `live-record`, `units` · `platform/`: `host`, `types`
 - `http/`: `api-prefixes`, `errors`, `pagination`, `route-helpers`, `router`, `types`, `validate`;
@@ -99,7 +99,7 @@ This package's public modules, by folder:
   `oauth-providers`; `identity/sessions/`: `cookies`, `session-actions`; `identity/sign-in/`:
   `cli-login`, `dev-login`, `login`, `magic-link-sign-in`, `oauth-sign-in`, `sso-policy`
 - `org/`: `domain-grant-admin`, `group-admin`, `invitation-admin`, `invitations`, `members`,
-  `tenant-admin`, `tables/tenants`
+  `tenancy` (`requireMultiTenant`), `tenant-admin`, `tables/tenants`
 - `permissions/`: `roles`, `roles-table`, `unit-grants`
 
 ## How it works
@@ -237,6 +237,9 @@ Emit after the transaction commits (`acceptInvitation` defers its two nudges pas
 
 **Feature flags** (`features/`).
 
+- **One check**: `hasFeature(auth, name)` (`features/flags.ts`, public) reads the request's
+  resolved `features`, never the CASL ability. `@rocketflare/kit-sdk/auth` and the plugin API
+  re-export this same function.
 - **One seam**: `resolveFeatures(cfg, host, flagRows, { tenantId, userId })`
   (`features/internal/resolve.ts`) is the only place the two layers combine:
   `deploymentFeatures(cfg, units)` (`FEATURES_ENABLED` plus each unit's own
@@ -275,7 +278,7 @@ loaded with it:
 - `src/permissions/README.md`: the role matrix, an app's own roles, conditions and the actor, the
   matrix table, domain grants, row visibility, adding a subject.
 - `src/db/README.md`: opening a database, schema slices and views, the driver seam, row-level
-  security, adding a kit table, and the registry of every kit table.
+  security, adding a kit table. `src/db/TABLES.md`: every kit table, by owning package.
 - `src/http/middleware/README.md`: the middleware order and what each step sets, the error codes,
   adding a middleware.
 - `src/jobs/README.md`: the producer and consumer, adding a job type, the handler contract, cron,

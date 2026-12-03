@@ -1,12 +1,14 @@
 /**
  * Autonomy limits: an organisation LOWERING how far one agent, or every agent of one unit, may act
- * (`autonomy_limits`, `@rocketflare/shared/ai/governance`, docs/CONCEPTS.md §9 "Autonomy tier").
+ * (`autonomy_limits`, `@rocketflare/kit-contracts/ai/governance`, docs/CONCEPTS.md §9 "Autonomy
+ * tier").
  *
  * The code says how far an agent may go (its tools' computed tier, held to any `maxAutonomy`); a
  * tenant admin may only tighten that, never loosen it:
  *
  * - `approve` — every tool in the agent's loops that writes or sends data out asks a person first,
- *   whatever the tool declares (`tightenTools` in `tools/governance.ts`, applied in the tool loop);
+ *   whatever the tool declares (`tightenTools` in
+ *   `@rocketflare/kit-ai/tool-loop/internal/governance`, applied in the tool loop);
  * - `suggest` — a loop handed any such tool is refused before its first turn with
  *   `agent_autonomy_exceeded`, the same refusal `maxAutonomy` gives.
  *

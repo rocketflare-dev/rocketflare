@@ -2,8 +2,8 @@
  * The checks a SERVICE makes for itself, with no Hono context: the caller's CASL action, and a
  * path id's shape. A service a route calls asserts its own action from the `ability` it is passed,
  * so a route that is rewritten — or forgets — cannot skip it. `guardPermission`
- * (`middleware/permissions.ts`) throws through {@link assertCan}, so the 403 is the same text
- * wherever it is raised.
+ * (`http/middleware/internal/permissions.ts`) throws through {@link assertCan}, so the 403 is the
+ * same text wherever it is raised.
  */
 import { detectSubjectType } from '@casl/ability'
 import type {
@@ -35,8 +35,8 @@ export function requireUuid(value: string | undefined, name: string): string {
 
 /**
  * 403 `forbidden` unless `ability` allows `action` on this INSTANCE (`subject(type, fields)`, from
- * `permissions/subjects.ts`). The check for any subject a matrix cell may condition: a name-only
- * check answers "yes" whenever some rule could match.
+ * `permissions/internal/subjects.ts`). The check for any subject a matrix cell may condition: a
+ * name-only check answers "yes" whenever some rule could match.
  */
 export function assertCanOn(
   ability: Pick<AppAbility, 'can'>,

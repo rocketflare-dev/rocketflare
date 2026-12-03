@@ -1,5 +1,5 @@
 /**
- * `plugin_events` — one row per event a plugin emitted (D42): `sites.form.submitted`, with its
+ * `plugin_events` — one row per event a plugin emitted: `sites.form.submitted`, with its
  * validated payload, for one tenant. The row is the DURABLE half of `ctx.emit`: it is written
  * before any delivery is queued, each delivery job carries only its id, and a handler re-reads the
  * payload from here under the tenant predicate — so the payload never travels through a queue

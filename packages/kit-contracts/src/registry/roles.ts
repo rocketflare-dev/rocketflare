@@ -3,7 +3,7 @@
  * be given it and where, and the role facts the browser needs — the kit's four (`owner`, `admin`,
  * `member`, `support`) and the roles an app adds beside them.
  *
- * An app adds a role in ONE place, its shared composition (`../units.ts`):
+ * An app adds a role in ONE place, its shared composition (`packages/shared/src/units.ts`):
  *
  *     export const APP_ROLES = defineRoles({
  *       reviewer: { label: 'Reviewer', rank: 150, like: 'member' },
@@ -21,7 +21,7 @@
  * a role is the matrix (`manage Invitation`, `manage TenantMember`) and the owner backstops in code.
  *
  * Generic: zod only. With no role added the contracts are the kit's four, and every schema built
- * from them accepts exactly what the static schemas in `../tenants.ts` accept.
+ * from them accepts exactly what the static schemas in `../org/tenants.ts` accept.
  */
 import { z } from 'zod'
 import type { RegisteredRole } from './registry'

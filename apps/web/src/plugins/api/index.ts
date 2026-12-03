@@ -143,8 +143,11 @@ export {
 export type { HookCtx, SeedCtx, Tenant } from '@rocketflare/kit-sdk/db'
 export {
   affected,
+  containsPattern,
+  escapeLike,
   isUniqueViolation,
   pgErrorCode,
+  prefixPattern,
   rows,
   transaction,
 } from '@rocketflare/kit-sdk/db'

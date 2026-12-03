@@ -2,9 +2,10 @@
  * Feature flags, the generic half: what a flag IS (`FeatureDefinition`, its states and rollout
  * units), the kit's own flags, `featureBucket`, the evaluator over a registry it is HANDED
  * (`evaluateFlagIn` / `evaluateFeaturesIn`), and two builders. `buildFeatures(units)` merges every
- * unit's flags in and answers the composed registry and `featureNameSchema` (`../permissions.ts`
- * calls it for `FEATURES`); `buildFeatureContracts(units)` adds every contract that embeds
- * `featureNameSchema` and the evaluator bound to that registry (`../features.ts` calls it).
+ * unit's flags in and answers the composed registry and `featureNameSchema`
+ * (`packages/shared/src/permissions.ts` calls it for `FEATURES`); `buildFeatureContracts(units)`
+ * adds every contract that embeds `featureNameSchema` and the evaluator bound to that registry
+ * (`packages/shared/src/features.ts` calls it).
  *
  * A flag is configuration, not a permission: nothing here touches CASL.
  */

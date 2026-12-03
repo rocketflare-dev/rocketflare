@@ -1,6 +1,6 @@
 /**
  * The Cloudflare side of the neutral `Step` (`src/platform/types.ts`): a Workflows `WorkflowStep`
- * adapted, for the agent run's Workflow class (`api/workflows/agent-run.ts`) and for a plugin's
+ * adapted, for the agent run's Workflow class (`agent-run.ts`) and for a plugin's
  * own Workflow (`workflowCtx`, the shell barrel `plugins/api/index.ts`). Here rather than beside
  * the agent run's class so a plugin's workflow keeps it when an app deletes the agents feature.
  */

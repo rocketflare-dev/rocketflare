@@ -1,5 +1,5 @@
 /**
- * The units' hooks that are PART of an operation (`UnitHooks` in `api/units.ts`): run at a fixed
+ * The units' hooks that are PART of an operation (`UnitHooks` in `units/units.ts`): run at a fixed
  * point inside it, unit by unit in list order, with no try/catch — a throw fails the operation, as
  * it would if the work were written inline. This is how kit-core's org services reach the work of
  * the packages above it (the agents' runs, the MCP server's connections) without importing them:

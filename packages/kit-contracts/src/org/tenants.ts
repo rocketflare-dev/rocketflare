@@ -3,7 +3,7 @@
  * ASSIGN (`tenantRoleSchema`: never `support`) or what a membership row may HOLD
  * (`membershipRoleSchema`: `support` too, minted only from /admin).
  *
- * **The role set is the app's**: the kit's four and the roles it adds (`./kit/roles.ts`,
+ * **The role set is the app's**: the kit's four and the roles it adds (`../registry/roles.ts`,
  * `contracts.roles`). The two static schemas here are the kit's four alone; every contract that
  * embeds a role is built over the app's set by a `…For(roles)` function below, which a route
  * contract calls with the contracts slice it is handed (`KitContractsSlice<'roles'>`). The static
@@ -149,8 +149,8 @@ export const deleteTenantRequestSchema = z.object({
 /**
  * One row of the roster. `userId`, `name` and `role` are always present; every other field is the
  * role's to read (the role matrix's field rule on `TenantMember`, `TENANT_MEMBER_FIELDS` in
- * `./kit/subjects`) and is ABSENT, never null, where the reader's role does not read it. The kit's
- * default matrix lets every role read every field.
+ * `../registry/subjects`) and is ABSENT, never null, where the reader's role does not read it. The
+ * kit's default matrix lets every role read every field.
  */
 export const memberSchema = z.object({
   userId: z.string().uuid(),

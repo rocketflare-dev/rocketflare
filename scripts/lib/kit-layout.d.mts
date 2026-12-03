@@ -14,6 +14,8 @@ export interface PackageLayout {
   rules: readonly LayoutRule[]
   large: Readonly<Record<string, string>>
   single: Readonly<Record<string, string>>
+  /** Modules made after the move, with no 0.x path: their path under `src/` → why they exist. */
+  added?: Readonly<Record<string, string>>
 }
 
 export const LAYOUT_PACKAGES: readonly string[]
@@ -33,3 +35,9 @@ export function layoutDestination(
   layout?: Readonly<Record<string, PackageLayout>>
 ): string | null
 export function layoutSubpath(dest: string): string
+export function layoutOrigin(
+  id: string,
+  dest: string,
+  known: ReadonlySet<string>,
+  layout?: Readonly<Record<string, PackageLayout>>
+): string | null

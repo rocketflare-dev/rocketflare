@@ -82,8 +82,8 @@ router.post('/', validate('json', createThingSchema), async c => {
 (create an organisation, pending invitations, access requests) and refuses an API key with 403
 `insufficient_scope` — a key acts only within its organisation. Both also return `cfg`, `logger`, `realtime`
 (`{ defer, hub }`, the hub being `platformOf(c).realtime` — hand it to a service that nudges) and `tracer` (the request's span
-recorder, or `noopTracer` when no sink exists, for `withAgentTrace` / `traceChatClient`). `requireMultiTenant(cfg)` → 404
-`tenancy_mode_single`. `uuidParam(c, 'id')` → 404 for a non-UUID `:id` (never a DB error).
+recorder, or `noopTracer` when no sink exists, for `withAgentTrace` / `traceChatClient`). `requireMultiTenant(cfg)` (from
+`@rocketflare/kit-core/org/tenancy`, not the route helpers) → 404 `tenancy_mode_single`. `uuidParam(c, 'id')` → 404 for a non-UUID `:id` (never a DB error).
 `streamDatabase(c)` → a second `{ db, close }` for the body of an SSE stream.
 
 New endpoint checklist: schema in `packages/shared/src/` → `validate(...)` → auth seam + permission

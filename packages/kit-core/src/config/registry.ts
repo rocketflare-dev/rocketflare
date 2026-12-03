@@ -3,7 +3,7 @@
  * type its composition parses to, as `src/env.ts` fills `DatabaseRegistry` with its schema. Kit code
  * imports `AppConfig` from here, never the app's `config.ts`.
  *
- *     declare module './kit-config/registry' {
+ *     declare module '@rocketflare/kit-core/config/registry' {
  *       interface ConfigRegistry {
  *         config: AppConfigOf<typeof slices>
  *       }

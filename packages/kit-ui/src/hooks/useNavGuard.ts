@@ -22,14 +22,16 @@ export type NavGuard =
    * A feature flag: satisfied by `session.features`, NEVER by the ability. A global admin
    * holds `manage all`, which in CASL covers `access` on every `Feature:` subject, so an ability
    * check would show them a surface the deployment does not ship — and the server, which reads the
-   * same array, would 404 the routes underneath it. See `src/permissions/features.ts`.
+   * same array, would 404 the routes underneath it. See
+   * `@rocketflare/kit-core/features/internal/resolve`.
    */
   | { feature: string }
   /**
    * A unit (app domain or plugin) the reader may open here: satisfied by `session.domains`, never
    * by the ability — so a global admin's `manage all` does not open a unit restricted to groups or
-   * turned off. The UI assembly ANDs it into every door a unit's UI offers (`createKitUi`, `lib/kit-ui.tsx`); a unit
-   * page need not write it. An older server's session without `domains` opens every unit.
+   * turned off. The UI assembly ANDs it into every door a unit's UI offers (`createKitUi`,
+   * `kit-ui.tsx`); a unit page need not write it. An older server's session without `domains` opens
+   * every unit.
    */
   | { domain: string }
   /**

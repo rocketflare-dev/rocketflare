@@ -2,12 +2,12 @@
  * The platform seam: every capability the kit takes from its runtime, as a neutral interface.
  * Routes, services, queue handlers, cron tasks and the agent-run body depend on THESE types, never
  * on a Cloudflare binding. The app's `src/kit.ts` maps its bindings to one `Platform`
- * (`platform/cloudflare/platform.ts`); a request reads it with `c.get('platform')`, and a
- * background invocation is handed one built for it. No Cloudflare type appears in this file.
+ * (`@rocketflare/kit-platform-cloudflare/platform`); a request reads it with `c.get('platform')`,
+ * and a background invocation is handed one built for it. No Cloudflare type appears in this file.
  *
- * The names and shapes are Rocketpod's (`rocketpod/apps/web/src/platform/types.ts`) — keep them
- * identical, so a change above the seam ports between the two kits without a hand edit. Members
- * Rocketpod lacks are marked kit-only.
+ * Keep the names and shapes stable: a runtime other than Cloudflare implements this same interface,
+ * so a change above the seam ports to it without a hand edit. Members only this kit's runtime
+ * needs are marked kit-only.
  *
  * Every member is nullable: a missing capability is a configuration state the callers already
  * handle (a no-op nudge, no rate limit, 503 `storage_not_configured`), never a crash. A member the
@@ -48,8 +48,8 @@ export type JobContracts = KitContracts['jobs']
  * The producer every caller is handed (`platform.jobs`): a transport with the app's job contracts,
  * which validates every message against the composed envelope schema BEFORE any of it reaches the
  * transport — a batch whole, then in transport-sized chunks — and resolves to the envelopes it
- * sent, as parsed. Built by `jobsWithContracts` (`./validated-jobs.ts`) where the app builds its
- * platform, so a raw transport does not type where a platform's queue is expected.
+ * sent, as parsed. Built by `jobsWithContracts` (`../jobs/validated-jobs.ts`) where the app builds
+ * its platform, so a raw transport does not type where a platform's queue is expected.
  */
 export interface ValidatedJobs extends JobsQueue {
   /** The contracts every send is validated against. */
@@ -162,8 +162,8 @@ export interface StorageService {
   /** Every object under a prefix, accumulated. Fine for a bounded prefix; `listPage` otherwise. */
   list(prefix: string): Promise<StoredObjectMeta[]>
   /**
-   * A URL a client `PUT`s ONE object to directly. Optional (kit-only; Rocketpod's is required):
-   * absent when the deployment cannot sign, and the caller uses the Worker upload fallback.
+   * A URL a client `PUT`s ONE object to directly. Optional (kit-only; another runtime may require
+   * it): absent when the deployment cannot sign, and the caller uses the Worker upload fallback.
    */
   presignPut?(key: string, options: PresignPutOptions): Promise<PresignedPut>
 }
@@ -324,7 +324,7 @@ export interface Locks {
 
 /**
  * Kit-only: the value each public-site unit's kill switch last took, kept where a cached page can
- * be answered without a database (`services/public-site-switch.ts`). Read on every cacheable public
+ * be answered without a database (`org/public-site-switch.ts`). Read on every cacheable public
  * request and written when the unit is switched off or on for any organisation; eventually
  * consistent is enough, since the value only has to change, not to be the same everywhere at once.
  */
@@ -338,7 +338,7 @@ export interface PublicSiteSwitches {
 
 /**
  * Kit-only: the platform's hosted models (Workers AI) — embeddings, rerank, chat. The adapters
- * that shape their inputs and answers live in `services/ai/`.
+ * that shape their inputs and answers live in kit-ai's `models/`.
  */
 export interface ModelRuntime {
   run(model: string, inputs: Record<string, unknown>): Promise<unknown>
@@ -411,12 +411,12 @@ export interface OutgoingEmail {
  * The runtime's own transactional sender (on Cloudflare, Email Sending through a `send_email`
  * binding), used when `EMAIL_SENDER` names it; Resend is kit-core's over `fetch` and needs no
  * platform. `send` resolves with the message id once the runtime accepted the message and REJECTS
- * on any refusal (an unverified sender or recipient, a limit) — `services/email.ts` reports it and
+ * on any refusal (an unverified sender or recipient, a limit) — `email/outbound.ts` reports it and
  * the `email.send` job retries. Absent = the deployment has no such sender: under
  * `EMAIL_SENDER=cloudflare` mail is then logged, never sent.
  *
- * Rocketpod's `Mailer` has the same `send`; its `provider` names its two (`resend | ses`), and its
- * `OutgoingEmail` carries extra `headers` no kit caller sends.
+ * Another runtime's `Mailer` may name other providers in `provider` and carry fields on
+ * `OutgoingEmail` no kit caller sends; `send` is the same.
  */
 export interface Mailer {
   /** Which sender this is — what a log line names. */

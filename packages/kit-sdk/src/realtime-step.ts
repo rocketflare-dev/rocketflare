@@ -1,10 +1,10 @@
 /**
  * A nudge from somewhere with no `waitUntil` — a queue handler, a cron task, a Workflow step.
  *
- * `services/realtime.ts` sends through a `Realtime`'s `defer`, which is `waitUntil` on the request
- * path. A background context has no such thing: the invocation ends when the handler returns, so
- * anything handed to a `defer` that resolves to "await it inline" must actually BE awaited, and
- * anything handed to one that drops it is lost.
+ * `@rocketflare/kit-core/realtime/internal/realtime` sends through a `Realtime`'s `defer`, which is
+ * `waitUntil` on the request path. A background context has no such thing: the invocation ends when
+ * the handler returns, so anything handed to a `defer` that resolves to "await it inline" must
+ * actually BE awaited, and anything handed to one that drops it is lost.
  *
  * So this builds a `Realtime` whose `defer` collects, and awaits the collection — the core runtime
  * does the same thing for Workflow steps (`createStepRealtime`), and this is the plugin-facing
@@ -13,8 +13,9 @@
  *
  * It takes the hub itself — `ctx.platform.realtime` of the context that is nudging, built once by
  * the invocation — never bindings: this file names no runtime. `createStepRealtimeFor(env)`, the
- * published spelling that takes a plugin's `env`, is the shell barrel's (`./index.ts`): building a
- * hub from bindings is the app's choice of platform, not the SDK's.
+ * published spelling that takes a plugin's `env`, is the shell barrel's
+ * (`apps/web/src/plugins/api/index.ts`): building a hub from bindings is the app's choice of
+ * platform, not the SDK's.
  */
 
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'

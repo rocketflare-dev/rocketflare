@@ -12,7 +12,7 @@
  * 1. the deployment gate — 404 unless the deployment ships the `mcp` feature;
  * 2. the Origin rule — absent is fine (every non-browser client), present must be ours;
  * 3. POST only — 405 for GET and DELETE (no SSE stream, no session to end);
- * 4. the caller (`services/mcp/caller.ts`) — 401 with the challenge, or 403 with the reason;
+ * 4. the caller (`caller.ts`) — 401 with the challenge, or 403 with the reason;
  * 5. one message per request — a JSON-RPC batch is refused (-32600) in every protocol era, so
  *    every call passes the call limits one at a time;
  * 6. the caller's tools: `toolsFor('mcp')` built from THEIR access scope and CASL grant, then

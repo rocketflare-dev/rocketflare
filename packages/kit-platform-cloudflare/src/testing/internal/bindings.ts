@@ -211,7 +211,7 @@ function onlyIfAbsent(cond: R2Conditional | Headers): boolean {
   return keys.length === 1 && cond.etagDoesNotMatch === '*'
 }
 
-/** Enough of R2Bucket for `platform/cloudflare/storage.ts`: put/get/head/delete/list. */
+/** Enough of R2Bucket for `storage.ts`: put/get/head/delete/list. */
 export class MemoryR2Bucket {
   readonly objects = new Map<string, R2Entry>()
 
@@ -542,7 +542,7 @@ export interface RecordedConversion {
   size: number
 }
 
-/** The platform's `ConversionResponse` shape (see `services/ai/types.ts` `MarkdownConversion`). */
+/** The platform's `ConversionResponse` shape (see `@rocketflare/kit-ai/models/types` `MarkdownConversion`). */
 export type FakeConversion =
   | {
       id: string
@@ -879,7 +879,7 @@ export function testRateLimiter(kv: MemoryKV): RateLimiter {
 /**
  * The env overrides that put a neutral model runtime where the `AI` binding goes, for a test (or an
  * eval) that answers model calls with something other than the recording fake. `platform.ai` is
- * the binding itself (`platform/cloudflare/ai.ts`), so it is exactly this runtime.
+ * the binding itself (`ai.ts`), so it is exactly this runtime.
  */
 export function withWorkersAi(runtime: ModelRuntime): Partial<TestEnv> {
   return { AI: runtime as unknown as Ai }

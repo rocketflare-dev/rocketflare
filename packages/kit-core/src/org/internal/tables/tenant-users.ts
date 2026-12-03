@@ -12,8 +12,8 @@
  * declares builds the empty ability.
  *
  * `source`: `manual` (every kit path) or `idp` — managed by the OIDC issuer under
- * `OIDC_MANAGED_TENANCY` (`api/services/idp-tenancy.ts`): reconciled from its claims on each
- * sign-in and changed by its identity events. An `idp` row is read-only in the app (409
+ * `OIDC_MANAGED_TENANCY` (`identity/idp/internal/idp-tenancy.ts`): reconciled from its claims on
+ * each sign-in and changed by its identity events. An `idp` row is read-only in the app (409
  * `idp_managed`) and is deleted when its org leaves the claims. Text + TS enum, like `role`.
  * `idpSyncedAt` is when the issuer last spoke about the row (sign-in or event `occurredAt`); an
  * older event is skipped, so events apply in any order.

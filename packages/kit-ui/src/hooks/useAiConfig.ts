@@ -4,8 +4,9 @@
  * chat/embeddings WOULD resolve to), `POST /` upsert on (scope, label), `POST /test` (saved row
  * or inline candidate) and `DELETE /:id`. Members hold `read AiConfig`, admins `manage`.
  *
- * Each request is built from its contract (`@rocketflare/shared/routes/ai`). The providers catalog's
- * schemas live in `@rocketflare/shared/ai/config`; its row type is re-exported here.
+ * Each request is built from its contract (`@rocketflare/kit-contracts/routes/ai`). The providers
+ * catalog's schemas live in `@rocketflare/kit-contracts/ai/config`; its row type is re-exported
+ * here.
  */
 import type {
   AiConfig,

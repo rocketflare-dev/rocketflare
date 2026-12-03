@@ -1,17 +1,18 @@
 /**
  * `JOBS_QUEUE` consumer: a plain `(batch, deps)` function over the neutral `JobBatch`
  * (`platform/types.ts`), so tests call it with a hand-built batch and the Cloudflare entry
- * (`platform/cloudflare/queue.ts`, `queueHandler`) adapts the platform's. Per message: parse the
- * envelope (invalid → log + `ack()`, a poison message must never retry), dispatch on `type` to
- * `handlers/*`, `ack()` on success, `retry({ delaySeconds })` with exponential backoff on failure
- * (the platform stops after the toml's `max_retries`). Each message gets its own DB client, closed
- * in `finally` — there is no `waitUntil` in a queue consumer, everything is awaited.
+ * (`@rocketflare/kit-platform-cloudflare/queue`, `queueHandler`) adapts the platform's. Per
+ * message: parse the envelope (invalid → log + `ack()`, a poison message must never retry),
+ * dispatch on `type` to `handlers/*`, `ack()` on success, `retry({ delaySeconds })` with
+ * exponential backoff on failure (the platform stops after the toml's `max_retries`). Each message
+ * gets its own DB client, closed in `finally` — there is no `waitUntil` in a queue consumer,
+ * everything is awaited.
  *
  * That loop is `dispatchJobMessage`, which takes the composed envelope schema and the handler
  * table as ARGUMENTS (a host slice) and reads no module-level app list; `processMessage` is this
  * app's host for it. The handler table is derived from the units the consumer is GIVEN
  * (`deps.units`, the app's `kit.units`) once per batch — the kit's own units first, so the kit's
- * handlers live with their packages (`api/kit-unit.ts`, `services/ai/kit-unit.ts`) — and nothing
+ * handlers live with their packages (`unit.ts`, `@rocketflare/kit-ai/unit`) — and nothing
  * here reads a unit list at import.
  */
 
@@ -82,11 +83,11 @@ export interface JobContext {
    */
   contracts: KitContracts
   /**
-   * Who this job acts for, from its envelope's stamp (`services/job-actor.ts`): the system actor of
-   * the unit that enqueued it, or the person who did — re-derived NOW in the job's tenant. Absent
-   * when the envelope carries no stamp (enqueued before stamps existed, or by a producer outside
-   * the kit's contexts), which is dispatched exactly as before. Whatever it is, the jobs this
-   * handler enqueues through `platform.jobs` carry its unit's system stamp.
+   * Who this job acts for, from its envelope's stamp (`jobs/internal/job-actor.ts`): the system
+   * actor of the unit that enqueued it, or the person who did — re-derived NOW in the job's tenant.
+   * Absent when the envelope carries no stamp (enqueued before stamps existed, or by a producer
+   * outside the kit's contexts), which is dispatched exactly as before. Whatever it is, the jobs
+   * this handler enqueues through `platform.jobs` carry its unit's system stamp.
    */
   actor?: Actor
 }
@@ -108,8 +109,8 @@ export interface JobsConsumerDeps {
   contracts: KitContracts
   /**
    * Opens one message's database handle: the app's `kit.database` over the batch's bindings and
-   * config (`platform/cloudflare/queue.ts`), or a test's own handle. Each message's is closed in
-   * the consumer's `finally`, after everything its handler awaited.
+   * config (`@rocketflare/kit-platform-cloudflare/queue`), or a test's own handle. Each message's
+   * is closed in the consumer's `finally`, after everything its handler awaited.
    */
   createDb: () => DatabaseHandle
   /** What a person-stamped job whose person lost access does; the kit's `LOST_ACCESS_POLICY`. */
@@ -203,7 +204,7 @@ async function tenantMayRun(db: DatabaseHandle['db'], job: JobEnvelope): Promise
   return row?.status === 'active'
 }
 
-/** Who a job runs as, or why it does not run (`services/job-actor.ts`). */
+/** Who a job runs as, or why it does not run (`jobs/internal/job-actor.ts`). */
 export type JobActorResolution =
   | { readonly run: true; readonly actor?: Actor }
   | { readonly run: false; readonly userId: string; readonly via: ActorVia }
@@ -286,9 +287,9 @@ export type QueueMessage = JobMessage
 
 /**
  * One handler per job type the app knows, over a context the host chooses. Typed with the kit's
- * REGISTERED unions (`@rocketflare/shared/kit/jobs`), which inside this app are exactly the composed
- * ones — so a missing handler is a compile error where the host ASSEMBLES the table, and the
- * dispatch below never switches over types it cannot know.
+ * REGISTERED unions (`@rocketflare/kit-contracts/registry/jobs`), which inside this app are exactly
+ * the composed ones — so a missing handler is a compile error where the host ASSEMBLES the table,
+ * and the dispatch below never switches over types it cannot know.
  */
 export type JobHandlers<Ctx> = {
   [T in JobType]: (job: JobOf<T>, ctx: Ctx) => Promise<void>

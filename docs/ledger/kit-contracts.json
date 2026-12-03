@@ -439,6 +439,7 @@
     "kit-contracts/./files#AVATAR_MIME_TYPES": { "kind": "const", "tier": "public", "hash": "ee46bf21a77c", "refs": [] },
     "kit-contracts/./files#EMBEDDABLE_IMAGE_MIME_TYPES": { "kind": "const", "tier": "public", "hash": "ee46bf21a77c", "refs": [] },
     "kit-contracts/./files#EMBEDDABLE_MIME_TYPES": { "kind": "const", "tier": "public", "hash": "619016927ade", "refs": [] },
+    "kit-contracts/./files#FILE_SCOPES": { "kind": "const", "tier": "public", "hash": "83555b802999", "refs": [] },
     "kit-contracts/./files#FileScope": { "kind": "type", "tier": "public", "hash": "600c9ffe3745", "refs": [] },
     "kit-contracts/./files#INLINE_MIME_TYPES": { "kind": "const", "tier": "public", "hash": "289489598169", "refs": [] },
     "kit-contracts/./files#MAX_UPLOAD_BYTES": { "kind": "const", "tier": "public", "hash": "601307f02c40", "refs": [] },

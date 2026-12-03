@@ -1,4 +1,4 @@
-/** The CLI's `members list [--page] [--page-size]` — `listMembersRoute` (`@rocketflare/shared/routes/members`). */
+/** The CLI's `members list [--page] [--page-size]` — `listMembersRoute` (`@rocketflare/kit-contracts/routes/members`). */
 // One of the three read-list commands that document the pattern. The command is the kit's; its
 // registration in `src/cli.ts` is an example (surface `example-cli-commands` in .rocketflare.json),
 // which `pnpm examples remove example-cli-commands` takes out, leaving this file.

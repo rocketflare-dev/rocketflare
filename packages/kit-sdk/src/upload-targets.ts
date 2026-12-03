@@ -1,13 +1,13 @@
 /**
  * A plugin's (or a domain's) declared upload target, adapted to the kit's own `UploadTarget`
- * (`api/services/uploads/targets.ts`): its permission checked before `prepare`, its `RequestCtx`,
- * its `fields` schema, its key rule, and `confirm` handed the stored object's store. The kit's
- * upload service and target list see only the adapted shape; the app applies this where it
- * assembles its units (`src/units/server.ts`), so nothing below the SDK imports the plugin API.
+ * (`@rocketflare/kit-core/files/upload-targets`): its permission checked before `prepare`, its
+ * `RequestCtx`, its `fields` schema, its key rule, and `confirm` handed the stored object's store.
+ * The kit's upload service and target list see only the adapted shape; the app applies this where
+ * it assembles its units (`src/units/server.ts`), so nothing below the SDK imports the plugin API.
  *
  * `confirm`'s deprecated `bucket` is the runtime's own bucket object, which this file cannot name
  * how to reach: the app hands in the resolver (`RawUploadBucket`), the Cloudflare one in
- * `src/platform/cloudflare/storage.ts`.
+ * `@rocketflare/kit-platform-cloudflare/storage`.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'

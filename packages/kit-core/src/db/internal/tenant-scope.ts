@@ -1,7 +1,7 @@
 /**
  * Tenant scoping. `off` (default): predicates-only, `fn` gets the handle it was given.
  * `enforce`: run `fn` inside a transaction that first sets the transaction-local GUC
- * `app.tenant_id`, so RLS policies (schema/rls.ts) apply on a connection that is NOT the
+ * `app.tenant_id`, so RLS policies (db/internal/rls.ts) apply on a connection that is NOT the
  * table owner. Transaction-local because both paths are transaction-mode poolers (Hyperdrive,
  * Neon's pooled endpoint) — session state does not survive between statements. Under
  * `neon` the transaction runs on the handle's WebSocket pool.

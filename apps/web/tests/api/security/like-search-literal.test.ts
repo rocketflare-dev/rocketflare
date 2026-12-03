@@ -10,9 +10,11 @@ import {
   listAdminTenants,
   listAdminUsers,
 } from '@rocketflare/kit-core/admin/internal/admin'
-import { containsPattern, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
+import { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
+import * as sdkDb from '@rocketflare/kit-sdk/db'
 import { describe, expect, it } from 'vitest'
 import { accessRequests } from '@/db/schema'
+import * as pluginApi from '@/plugins/api'
 import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 
@@ -25,6 +27,15 @@ describe('the LIKE pattern helpers', () => {
     expect(containsPattern('a_b')).toBe('%a\\_b%')
     expect(containsPattern('c:\\dir')).toBe('%c:\\\\dir%')
     expect(prefixPattern('acme_')).toBe('acme\\_%')
+    expect(escapeLike('50%_')).toBe('50\\%\\_')
+  })
+
+  it('are the same functions an app (kit-sdk/db) and a plugin (@/plugins/api) import', () => {
+    for (const api of [sdkDb, pluginApi]) {
+      expect(api.containsPattern).toBe(containsPattern)
+      expect(api.prefixPattern).toBe(prefixPattern)
+      expect(api.escapeLike).toBe(escapeLike)
+    }
   })
 })
 

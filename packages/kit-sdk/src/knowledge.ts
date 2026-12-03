@@ -2,9 +2,10 @@
  * Putting text into the knowledge base from a plugin — how a connector makes a
  * synced message, event or file something chat and agents can retrieve.
  *
- * These are the core ingest paths (`services/ai/ingest.ts`) behind a plugin-shaped signature:
- * a `PluginContext` rather than `(db, cfg, env, …, deps)`, so they work the same from a route, a
- * job, a cron task or a public webhook. Three things they add over a plain insert:
+ * These are the core ingest paths (`@rocketflare/kit-ai/knowledge/documents/ingest`) behind a
+ * plugin-shaped signature: a `PluginContext` rather than `(db, cfg, env, …, deps)`, so they work
+ * the same from a route, a job, a cron task or a public webhook. Three things they add over a plain
+ * insert:
  *
  * - **`externalId` makes ingest idempotent.** The same `(tenantId, source, externalId)` again
  *   UPDATES the row — text, title, owner, visibility and grants — and re-indexes it, so a sync can
@@ -84,7 +85,7 @@ interface IngestCommon {
   domain?: string
   /**
    * The person who connected the integration: they are asked about the doubtful knowledge facts
-   * read from what it syncs (D43). Omit and the document's owner (`userId`) is asked, else the
+   * read from what it syncs. Omit and the document's owner (`userId`) is asked, else the
    * tenant's admins. Facts from a plugin's sync always carry `integration` trust.
    */
   reviewerUserId?: string | null
@@ -402,9 +403,10 @@ export interface SearchKnowledgeResult {
 /**
  * What `searchKnowledge` reads of its context. `platform` is the context's own (every context the
  * kit builds carries it); a context a plugin assembled by hand from `db`, `config` and `env` has
- * none, and the shell barrel's `searchKnowledge` (`./index.ts`) supplies the app's in its place.
- * `actor` is who reads, carried with the `scope` it reads by: every context the kit builds has it
- * (`RequestCtx`, `ToolCtx`, `DetachedCtx`), and it is optional only as the contexts' own is.
+ * none, and the shell barrel's `searchKnowledge` (`apps/web/src/plugins/api/index.ts`) supplies the
+ * app's in its place. `actor` is who reads, carried with the `scope` it reads by: every context the
+ * kit builds has it (`RequestCtx`, `ToolCtx`, `DetachedCtx`), and it is optional only as the
+ * contexts' own is.
  */
 export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env' | 'actor'> &
   Partial<Pick<PluginContext, 'platform'>> & { scope: AccessScope }
@@ -414,7 +416,8 @@ export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env'
  * `AccessScope` may read them (narrowed by `sources`), plus — only when named — the platform
  * documents of `platformSources`. Works from any context carrying a scope (`RequestCtx`, `ToolCtx`,
  * `DetachedCtx`). A missing embedder degrades to keyword search (`semantic: 'unavailable'`)
- * rather than a 503. Published as `searchKnowledge` (`./index.ts`), which hands this the platform.
+ * rather than a 503. Published as `searchKnowledge` (`apps/web/src/plugins/api/index.ts`), which
+ * hands this the platform.
  */
 export async function searchKnowledgeWith(
   ctx: Pick<PluginContext, 'db' | 'config' | 'actor'> & {
@@ -425,8 +428,9 @@ export async function searchKnowledgeWith(
 ): Promise<SearchKnowledgeResult> {
   for (const source of input.platformSources ?? []) sourceNamespace(source)
   const limit = Math.min(Math.max(Math.trunc(input.limit ?? 10), 1), SEARCH_MAX_LIMIT)
-  // Loaded at CALL time: `retrieval.ts` reaches the plugin barrel through `../access`, and a static
-  // import here would put the barrel on `@/plugins/api`'s load path (see `ai/fusion.ts`).
+  // Loaded at CALL time: kit-ai's `knowledge/internal/retrieval.ts` reaches the plugin barrel
+  // through kit-core's `permissions/internal/access.ts`, and a static import here would put the
+  // barrel on `@/plugins/api`'s load path (see `@rocketflare/kit-ai/knowledge/internal/fusion`).
   const { searchKnowledgeChunks } = await import('@rocketflare/kit-ai/knowledge/internal/retrieval')
   const { hits, semantic, rerank } = await searchKnowledgeChunks(
     ctx.db,

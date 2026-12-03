@@ -98,8 +98,9 @@ export const MODEL_PRICES: Partial<Record<AiProvider, Record<string, ModelPrice>
   // Workers AI publishes its own rates, so these are transcribed from `wrangler ai models list`
   // rather than a vendor page: each model's `price` property carries per-M input, output and (where
   // the model has a cache tier) cached-input figures. Chat models are the ones the picker offers
-  // (`services/ai/providers.ts`), plus the three it used to offer — a config naming one of those
-  // still works, and dropping its price would make old `ai_usage` rows read as `unpricedCalls`.
+  // (`packages/kit-ai/src/models/providers.ts`), plus the three it used to offer — a config naming
+  // one of those still works, and dropping its price would make old `ai_usage` rows read as
+  // `unpricedCalls`.
   workers_ai: {
     '@cf/zai-org/glm-4.7-flash': { input: 0.0605, output: 0.4 },
     '@cf/zai-org/glm-5.3-flash': { input: 0.15, output: 0.5, cacheRead: 0.03 },

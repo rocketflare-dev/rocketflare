@@ -48,15 +48,13 @@ import {
   auditEvents,
   tenants,
 } from '@/db/schema'
+import { runPruneAuditEvents } from '../../../../packages/kit-agents/src/governance/audit-retention'
 import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
 } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import {
-  runPruneAgentTurns,
-  runPruneAuditEvents,
-} from '../../../../packages/kit-agents/src/runs/sweeps'
+import { runPruneAgentTurns } from '../../../../packages/kit-agents/src/runs/sweeps'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import {
   createTestSession,

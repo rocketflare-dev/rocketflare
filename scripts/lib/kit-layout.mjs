@@ -74,6 +74,12 @@ export const FOLDER_LIMIT = 20
 /**
  * Per package: its purpose (one line), the folder map (one line per folder: what belongs there),
  * the placement rules, and the listed reasons for folders outside the size limits.
+ *
+ * **Since the move the rules are history, kept true.** A rule maps a file's 0.x path to where it
+ * sits NOW, so a stub at a 0.x path is checked against it and the reviewed tree shows each module's
+ * 0.x name. Moving a module later edits its rule's `to` (or moves the rule to another package);
+ * a module that never had a 0.x path is listed in `added` (`{ '<path under src/>': reason }`).
+ * The recipe is in docs/plans/hybrid-kit-1-0-phase-b1.md, "How to move a module after the move".
  */
 export const LAYOUT = Object.freeze({
   'kit-contracts': {
@@ -140,7 +146,8 @@ export const LAYOUT = Object.freeze({
       db: 'the database client, tenant scoping, row-level security, the column helpers every table uses',
       email: 'outbound transactional email, the inbound email dispatcher, recipient addresses',
       events: 'plugin events: the registry, emit, subscribers and delivery',
-      features: 'feature flags: where a flag comes from and the stored half',
+      features:
+        'feature flags: the one check a gate makes, where a flag comes from, the stored half',
       files: 'stored files and uploads: the files index, upload targets, the storage service',
       home: 'the signed-in Home: the summary that gathers each unit’s sections',
       http: 'the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types',
@@ -386,6 +393,10 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
+    },
+    added: {
+      'features/flags.ts':
+        'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
     },
   },
 
@@ -642,6 +653,10 @@ export const LAYOUT = Object.freeze({
     ],
     large: {},
     single: {},
+    added: {
+      'governance/audit-retention.ts':
+        "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
+    },
   },
 
   'kit-mcp': {
@@ -941,4 +956,39 @@ export function layoutSubpath(dest) {
   const rel = dest.replace(MODULE_EXT, '')
   const module = rel === 'index' ? '' : rel.replace(/\/index$/, '')
   return module === '' ? '.' : `./${module}`
+}
+
+/**
+ * The inverse of the rules, for a file already moved: the 0.x path whose placement is `dest` (a
+ * path under `packages/<id>/src/`), its tier read from the path, or null for a module made after
+ * the move (`LAYOUT[id].added`). The rules alone cannot answer it: a catch-all or flattening folder
+ * rule places paths that never existed (`apps/cli/src/utils/` and `apps/cli/src/` both flatten
+ * into the root). So the answer is taken among `known`, the 0.x paths that existed (the reviewed
+ * tree's old column: history, which a later move never changes). Two known answers throw. A folder
+ * rule is inverted only where it is the rule that places the path, so the answer agrees with
+ * `layoutDestination` both ways.
+ */
+export function layoutOrigin(id, dest, known, layout = LAYOUT) {
+  const found = new Set()
+  // The path names the tier (rule 3): `internal/` in it is kit-internal, and the tier put it there.
+  const segments = dest.split('/')
+  const tier = segments.includes('internal') ? 'kit-internal' : null
+  const placesAt = from => layoutDestination(id, from, tier, layout) === dest
+  const bare = tier
+    ? segments.flatMap((s, i) =>
+        s === 'internal' ? [[...segments.slice(0, i), ...segments.slice(i + 1)].join('/')] : []
+      )
+    : [dest]
+  for (const [index, [from, to]] of (layout[id]?.rules ?? []).entries()) {
+    const candidates = from.endsWith('/')
+      ? bare.filter(b => to === '' || b.startsWith(to)).map(b => `${from}${b.slice(to.length)}`)
+      : [from]
+    for (const old of candidates) {
+      if (known.has(old) && layoutRule(id, old, layout)?.index === index && placesAt(old)) {
+        found.add(old)
+      }
+    }
+  }
+  if (found.size > 1) throw new Error(`layout: ${id} ${dest} traces to ${[...found].join(' and ')}`)
+  return [...found][0] ?? null
 }

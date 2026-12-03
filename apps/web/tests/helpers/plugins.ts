@@ -86,9 +86,6 @@ const UI_ENTRY_ALLOWED = [
   // The WIRING half of the UI kit: the nav/route/guard vocabulary and nothing that renders. Its
   // components half (`@/plugins/api/ui`) is deliberately absent — that is for a lazy PAGE.
   '@/plugins/api/ui-wiring',
-  '@/ui/components/SideNav',
-  '@/ui/hooks/useNavGuard',
-  '@/ui/lib/feature-guards',
 ]
 
 // ---- pure helpers ------------------------------------------------------------------------------

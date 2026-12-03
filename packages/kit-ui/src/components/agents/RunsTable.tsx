@@ -3,7 +3,7 @@
  * `fixedAgentKey`, which drops the agent filter and column). Status filters and paging live in the
  * URL (`useSearchParams`), so `/agents/runs?awaiting=1` is a link the badges can point at, and every
  * row is a real `<Link>`, so a run opens in a new tab. Below `sm` each row stacks (agent, then
- * status and when) — `lib/stacked-table.ts`.
+ * status and when) — `styles/stacked-table.ts`.
  */
 import { CpuChipIcon } from '@heroicons/react/24/outline'
 import {

@@ -18,7 +18,7 @@ export const userSessions = pgTable(
     userId: uuid('user_id')
       .notNull()
       .references(() => users.id, { onDelete: 'cascade' }),
-    /** SHA-256 hex of the cookie token (`hashToken` in api/utils/core/hash.ts). */
+    /** SHA-256 hex of the cookie token (`hashToken` in crypto/internal/hash.ts). */
     tokenHash: text('token_hash').notNull().unique(),
     selectedTenantId: uuid('selected_tenant_id').references(() => tenants.id, {
       onDelete: 'set null',

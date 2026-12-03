@@ -50,7 +50,7 @@ import type { PluginContext } from './types'
 /** The prefix every public mount lives under; the plugin's id is the next segment. */
 export const PUBLIC_MOUNT_ROOT = '/api/hooks'
 
-/** See `api/middleware/public-sites.ts`: a page's own additions to the public CSP. */
+/** See `@rocketflare/kit-core/http/middleware/public-sites`: a page's own additions to the public CSP. */
 export { PUBLIC_SITE_PAGE_CSP_HEADER } from '@rocketflare/kit-core/http/middleware/public-sites'
 
 export interface PublicCtx extends PluginContext, BackgroundMethods {

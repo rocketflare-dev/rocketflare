@@ -5,7 +5,7 @@
  * in `agent-run-body.ts`, written against the neutral `Step` (`src/platform/types.ts`); this file
  * turns a `WorkflowStep` into one and hands the body the config and platform the app's host builds
  * once per `run()`. The starting side (`create`, `get` → `status` / `terminate` / `sendEvent`) is
- * `platform.runs` (`src/platform/cloudflare/runs.ts`).
+ * `platform.runs` (`runs.ts`).
  *
  * `src/worker.ts` declares the class: `export class AgentRunWorkflow extends
  * createAgentRunWorkflow(host) {}` — a CLASS declaration under the toml's `class_name`, never

@@ -1,8 +1,8 @@
 /**
  * `POST /api/identity/events` — the OIDC issuer's identity events under IdP-managed tenancy
  * (`OIDC_MANAGED_TENANCY` + `IDENTITY_WEBHOOK_SECRET`, docs/CONCEPTS.md §2). Public: the
- * Standard Webhooks signature is the authentication (`auth/standard-webhooks.ts`), checked against
- * the raw body before anything is parsed.
+ * Standard Webhooks signature is the authentication (`identity/idp/standard-webhooks.ts`), checked
+ * against the raw body before anything is parsed.
  *
  * Answers:
  * - 204 — applied, already applied, stale (something newer is in place), about a person or org

@@ -1,8 +1,8 @@
 /**
  * What an agent IS, as the runtime reads it: an `AgentDefinition` = the shared `AgentMeta` (key,
  * title, schemas, promptKey, exclusive) + a server-side `run(ctx)`, and the `AgentContext` that
- * `run()` receives. The runtime (`runtime.ts`, driven by `workflows/agent-run-body.ts`) owns the
- * lifecycle — claim, trace, client, cancellation, persistence, events — so an agent is a
+ * `run()` receives. The runtime (`runtime.ts`, driven by `runtime/internal/agent-run-body.ts`) owns
+ * the lifecycle — claim, trace, client, cancellation, persistence, events — so an agent is a
  * declarative meta and one async function that reads `ctx.input`, calls the model through
  * `ctx.chat` (with `ctx.tools`), emits progress and returns its output.
  *
@@ -328,7 +328,7 @@ export interface AgentContext<Input = unknown> {
 interface AgentEntry<Input = unknown, Output = unknown> {
   meta: AgentMeta<Input, Output>
   /**
-   * Plugin events that START this agent on their own (D42) — `eventTrigger(event, { where?, input })`
+   * Plugin events that START this agent on their own — `eventTrigger(event, { where?, input })`
    * from `@/plugins/api`. Each matching event is one run through `enqueueRun` (input validated, the
    * exclusive slot, the active-run cap, the daily budget), idempotent per (event, agent), with no
    * requester (`requestedByUserId` NULL, so the knowledge tools read tenant-visible documents only)
@@ -336,7 +336,7 @@ interface AgentEntry<Input = unknown, Output = unknown> {
    */
   triggers?: readonly AgentEventTrigger<EventName, Input>[]
   /**
-   * Plugin events this agent OPTS IN to being started by when a subject names it (D42) — an editor
+   * Plugin events this agent OPTS IN to being started by when a subject names it — an editor
    * pointing a form block at it. Never started by the event alone: the subject's own handler calls
    * `EventCtx.startBoundAgent(key)`, which re-checks this list. `GET /api/agents/bindable?event=`
    * is the picker's source.

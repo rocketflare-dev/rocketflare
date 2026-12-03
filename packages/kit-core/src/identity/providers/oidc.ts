@@ -19,7 +19,8 @@
  *   `OIDC_TRUST_EMAIL=true`, and an explicit `false` is always refused by the router.
  * - **`groups`** is read into the profile and deliberately not stored (docs/CONCEPTS.md §2 gaps).
  * - **The verified payload** rides on the profile as `idTokenClaims`, for IdP-managed tenancy
- *   (`OIDC_MANAGED_TENANCY` reads the orgs claim from it in the callback — `services/idp-tenancy.ts`).
+ *   (`OIDC_MANAGED_TENANCY` reads the orgs claim from it in the callback —
+ *   `identity/idp/internal/idp-tenancy.ts`).
  */
 import {
   createRemoteJWKSet,

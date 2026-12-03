@@ -1,5 +1,5 @@
 /**
- * The pieces every knowledge-facts surface (D43) shows a fact with — the entity page, the review
+ * The pieces every knowledge-facts surface shows a fact with — the entity page, the review
  * list on the Knowledge page, and (the badge alone) the chat's entity cards:
  *
  * - `FactStateBadge` — the state, in `.status-badge` tones;

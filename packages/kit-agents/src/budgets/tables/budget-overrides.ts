@@ -1,6 +1,6 @@
 /**
  * `budget_overrides` — a tenant admin LOWERING one agent's or one unit's caps for their own
- * organisation (`@rocketflare/shared/budgets`). One row per (tenant, scope, key): `scope` is
+ * organisation (`@rocketflare/kit-contracts/budgets`). One row per (tenant, scope, key): `scope` is
  * `agent` (key = the agent key) or `domain` (key = a unit id). A null axis has no override, and the
  * code or config ceiling applies. The route refuses a value above the ceiling, and the chain takes
  * the lower of the two anyway, so a row can never raise a cap.

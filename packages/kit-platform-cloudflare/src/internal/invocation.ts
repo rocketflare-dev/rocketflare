@@ -1,8 +1,9 @@
 /**
  * One Worker invocation outside a request — a cron tick, an inbound message — as kit-core's
  * `Invocation`: config and platform built once from the app's host, the host's database opener,
- * and the execution context's `waitUntil` behind a tracker (`platform/deferred.ts`), so the
- * handle the dispatch opens closes only after every promise the invocation deferred has settled.
+ * and the execution context's `waitUntil` behind a tracker
+ * (`@rocketflare/kit-core/platform/internal/deferred`), so the handle the dispatch opens closes
+ * only after every promise the invocation deferred has settled.
  */
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { EnvHost, Invocation } from '@rocketflare/kit-core/platform/host'

@@ -172,7 +172,7 @@ const CORE_QUERY_KEYS = {
     facets: ['documents', 'facets'] as const,
   },
   /**
-   * `/api/knowledge/*` — knowledge facts (D43): the review list, entity pages and the browse
+   * `/api/knowledge/*` — knowledge facts: the review list, entity pages and the browse
    * views (the nav badge's count is `knowledgeReviewCount`, below). ONE root on purpose: every review action and every
    * extraction run nudges `entity.changed { entity: 'knowledge' }`, and `access.changed` names it
    * too (a fact is read through its document), so all of it refreshes with no socket code here.
@@ -196,7 +196,7 @@ const CORE_QUERY_KEYS = {
    * → `pagination.total`). Its OWN root on purpose: every member has the badge mounted, so under
    * `['knowledge']` the tenant-wide nudge would refetch it for every member on every settle. The
    * server nudges `entity.changed { entity: 'knowledge-review-count' }` to the reviewers whose
-   * items moved only (`services/knowledge/notify.ts`). Never polled.
+   * items moved only (`packages/kit-ai/src/knowledge/facts/notify.ts`). Never polled.
    */
   knowledgeReviewCount: {
     all: ['knowledge-review-count'] as const,

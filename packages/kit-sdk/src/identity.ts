@@ -4,7 +4,8 @@
  * identity provider (a SAML assertion, a SCIM call, a per-tenant OIDC connection) PROVES who the
  * person is; this module does everything after that, through the same functions the kit's own
  * OIDC sign-in runs: `admitUser`, a provider link, the `idp` membership primitives of
- * `services/idp-tenancy.ts`, and `establishSession` (`api/auth/login.ts`).
+ * `@rocketflare/kit-core/identity/idp/internal/idp-tenancy`, and `establishSession`
+ * (`@rocketflare/kit-core/identity/sign-in/login`).
  *
  * **Why a function of `(c, pluginId)` rather than a field on `PublicCtx`.** `signIn` sets a cookie
  * and answers a redirect, so it needs the Hono context — it cannot live on a context-free object
@@ -42,12 +43,13 @@
  * per plugin: a plugin with several connections makes it unique across them itself, e.g.
  * `<connectionId>|<nameId>` — two IdPs may both call somebody `jane`.
  *
- * **SSO required applies here as well** (`ServerPlugin.ssoPolicy`, `api/auth/sso-policy.ts`):
- * `signIn` for an address some plugin's connection claims passes only when THIS plugin is one of
- * the claimers; another plugin's IdP asserting it is refused with `sso_required`, exactly like the
- * kit's own methods. The policy arrives as a value, the `SsoCheck` the caller binds to the app's
- * unit list (the app's `@/plugins/api` barrel binds it from `units/sso.ts`, as the sign-in routes
- * do): this module never imports the unit list. `provisionFor` mints no session and is not checked.
+ * **SSO required applies here as well** (`ServerPlugin.ssoPolicy`,
+ * `@rocketflare/kit-core/identity/sign-in/sso-policy`): `signIn` for an address some plugin's
+ * connection claims passes only when THIS plugin is one of the claimers; another plugin's IdP
+ * asserting it is refused with `sso_required`, exactly like the kit's own methods. The policy
+ * arrives as a value, the `SsoCheck` the caller binds to the app's unit list (the app's
+ * `@/plugins/api` barrel binds it from `units/sso.ts`, as the sign-in routes do): this module never
+ * imports the unit list. `provisionFor` mints no session and is not checked.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'

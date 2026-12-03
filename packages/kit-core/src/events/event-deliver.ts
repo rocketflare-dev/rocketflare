@@ -1,5 +1,5 @@
 /**
- * `event.deliver` (D42): hand ONE recorded plugin event to ONE subscriber. `ctx.emit` queued one of
+ * `event.deliver`: hand ONE recorded plugin event to ONE subscriber. `ctx.emit` queued one of
  * these per subscriber, so a failure here retries this subscriber and nobody else.
  *
  * The payload is re-read from `plugin_events` under the job's tenant and re-validated against the

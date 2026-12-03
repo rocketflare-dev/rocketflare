@@ -40,8 +40,8 @@ export interface CoreConfigDefaults {
   /**
    * `APP_SLUG` when the env sets none: the app's machine name. The kit has no default for it, so an
    * app cannot compose the core slice without naming itself. The jobs queue the Worker consumes
-   * (`<slug>-jobs…`, `services/jobs.ts`) and the prefix of the API keys it issues
-   * (`<slug as snake>_`, `utils/core/hash.ts`) are derived from it.
+   * (`<slug>-jobs…`, `jobs/internal/producer.ts`) and the prefix of the API keys it issues
+   * (`<slug as snake>_`, `crypto/internal/hash.ts`) are derived from it.
    */
   readonly APP_SLUG: string
   /** `APP_NAME` when the env sets none. */
@@ -102,7 +102,7 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    * Consulted only with `APP_ENV=development` and an `http:` `APP_URL`; undeclared in the tomls.
    * `port` (missing): the auth cookies are named for the port (`dev-session-3000`) and not
    * `Secure`, so two local apps keep separate sessions and Safari keeps one at all. `host`: the
-   * deployed `__Host-` names and `Secure`, as everywhere else (`api/auth/cookies.ts`).
+   * deployed `__Host-` names and `Secure`, as everywhere else (`identity/sessions/cookies.ts`).
    */
   DEV_COOKIE_SCOPE: z.enum(['port', 'host']).default('port'),
   /**
@@ -144,7 +144,7 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   /** Days of `ai_spans` the nightly prune keeps. */
   OBSERVABILITY_SPAN_RETENTION_DAYS: optionalPositiveInt(14),
   /**
-   * Days of `plugin_events` the nightly prune keeps (D42). Short on purpose: a payload may hold
+   * Days of `plugin_events` the nightly prune keeps. Short on purpose: a payload may hold
    * personal data (a form's fields), and a delivery's retries end within the hour.
    */
   EVENTS_RETENTION_DAYS: optionalPositiveInt(7),
@@ -200,12 +200,13 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
    */
   OIDC_TRUST_EMAIL: optionalBoolean(false),
   /**
-   * `true` → the OIDC issuer manages tenancy (IdP-managed tenancy, `api/services/idp-tenancy.ts`,
-   * docs/CONCEPTS.md §2): every OIDC sign-in reconciles tenants, memberships and the global-admin
-   * flag from the verified id_token, admission comes from those claims rather than `SIGNUP_MODE`,
-   * an OIDC session ends `OIDC_SESSION_MAX_AGE_DAYS` after sign-in however active it is, and the
-   * issuer's identity events are applied between sign-ins (`IDENTITY_WEBHOOK_SECRET`). Requires
-   * `OIDC_ISSUER` + `OIDC_CLIENT_ID` and `TENANCY_MODE=multi`.
+   * `true` → the OIDC issuer manages tenancy (IdP-managed tenancy,
+   * `identity/idp/internal/idp-tenancy.ts`, docs/CONCEPTS.md §2): every OIDC sign-in reconciles
+   * tenants, memberships and the global-admin flag from the verified id_token, admission comes from
+   * those claims rather than `SIGNUP_MODE`, an OIDC session ends `OIDC_SESSION_MAX_AGE_DAYS` after
+   * sign-in however active it is, and the issuer's identity events are applied between sign-ins
+   * (`IDENTITY_WEBHOOK_SECRET`). Requires `OIDC_ISSUER` + `OIDC_CLIENT_ID` and
+   * `TENANCY_MODE=multi`.
    */
   OIDC_MANAGED_TENANCY: optionalBoolean(false),
   /** The id_token claim holding the person's orgs: `[{ id, name, slug?, role }]`. */
@@ -305,7 +306,7 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   ),
   RESEND_API_KEY: optionalString,
   /**
-   * Direct-to-storage uploads (`services/uploads`): the account whose R2 S3 API signs the `PUT`
+   * Direct-to-storage uploads (`files/uploads.ts`): the account whose R2 S3 API signs the `PUT`
    * URLs, and the S3 name of the `FILES` bucket (the binding cannot tell the Worker its own name).
    * Both are `[vars]`; the key pair is a secret, from an R2 API token scoped to the app's buckets.
    * Without all four, uploads go through a `PUT` on the Worker itself (`/api/upload-content/:id`)

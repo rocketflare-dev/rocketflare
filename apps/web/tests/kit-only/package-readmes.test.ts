@@ -3,7 +3,8 @@
  * in one shape (the same headings in the same order), and a `CLAUDE.md` that is exactly
  * `@README.md`, so a person and an agent read one text. An area with more to say than its
  * package README holds has an area guide, `src/<area>/README.md`, with the same one-line
- * `CLAUDE.md` beside it.
+ * `CLAUDE.md` beside it. A long lookup an area guide sends you to (`src/db/TABLES.md`) sits beside
+ * it as its own file, which no `CLAUDE.md` loads; the package README names it.
  *
  * The test holds the READMEs to the package map, not to memory: the Folders table names every
  * top-level folder under `src/` and no folder that is missing, and a folder's line is the layout's
@@ -61,18 +62,25 @@ function section(text: string, heading: string): string {
 }
 
 /** Every area guide of a package: `README.md` files under its `src/`. */
-function areaGuides(id: string): string[] {
+function areaGuides(
+  id: string,
+  name: (file: string) => boolean = f => f === 'README.md'
+): string[] {
   const out: string[] = []
   const walk = (dir: string) => {
     for (const e of readdirSync(path.join(REPO, dir), { withFileTypes: true })) {
       const rel = `${dir}/${e.name}`
       if (e.isDirectory()) walk(rel)
-      else if (e.name === 'README.md') out.push(rel)
+      else if (name(e.name)) out.push(rel)
     }
   }
   walk(`packages/${id}/src`)
   return out.sort()
 }
+
+/** A reference beside an area guide (`db/TABLES.md`): looked up, never loaded by a `CLAUDE.md`. */
+const references = (id: string) =>
+  areaGuides(id, f => f.endsWith('.md') && f !== 'README.md' && f !== 'CLAUDE.md')
 
 /** Problems with the names a guidance file gives: subpaths, repository paths, decision numbers. */
 function nameProblems(rel: string, text: string, exportsOf: Map<string, Set<string>>): string[] {
@@ -177,6 +185,13 @@ describe('the kit packages’ READMEs', () => {
           if (!existsSync(path.join(REPO, claude)) || read(claude) !== '@README.md\n')
             problems.push(`${claude} must be exactly @README.md`)
           problems.push(...nameProblems(guide, body, exportsOf))
+        }
+        for (const ref of references(id)) {
+          const body = read(ref)
+          const local = ref.slice(`packages/${id}/`.length)
+          if (!text.includes(`\`${local}\``)) problems.push(`${readme} does not name ${local}`)
+          if (body.length > CAP) problems.push(`${ref} is over ${CAP} characters`)
+          problems.push(...nameProblems(ref, body, exportsOf))
         }
         expect(problems).toEqual([])
       })

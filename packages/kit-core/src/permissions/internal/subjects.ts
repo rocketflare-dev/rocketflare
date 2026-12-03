@@ -51,7 +51,7 @@ export function tenantInstance<S extends ShapedSubjectType>(
 /**
  * The roster fields `ability` lets its holder read: the union of every `read TenantMember` rule's
  * fields (a rule with none reads them all), always with `TENANT_MEMBER_ALWAYS`. Empty when no rule
- * reads the roster. The member list projects each row through it (`services/members.ts`), so a
+ * reads the roster. The member list projects each row through it (`org/members.ts`), so a
  * withheld field never leaves the server.
  */
 export function rosterFieldsOf(

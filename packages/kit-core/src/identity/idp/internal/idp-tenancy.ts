@@ -6,7 +6,8 @@
  * - **On every sign-in** the OIDC callback runs `reconcileIdpClaims`, before `completeLogin` — it
  *   cannot live in `admitUser`, because a user who already has a provider link never reaches it.
  * - **Between sign-ins** `applyIdentityEvent` applies the issuer's signed identity events
- *   (`routes/identity-events.ts`), each doing the part of a reconcile that event describes.
+ *   (`identity/idp/identity-events-router.ts`), each doing the part of a reconcile that event
+ *   describes.
  *
  * What a reconcile does, idempotently:
  * - **Tenants.** Each org in the orgs claim (`OIDC_ORGS_CLAIM`) is the tenant whose
@@ -311,7 +312,8 @@ async function findOrgTenant(db: KitDatabase, externalOrgId: string): Promise<Te
  * inserted again, since the caller grants it.
  *
  * Tenant-explicit and trusting: the CALLER has proved the issuer's right to name this tenant (the
- * OIDC reconcile from verified claims, a plugin from its own connection — `plugins/api/identity.ts`).
+ * OIDC reconcile from verified claims, a plugin from its own connection —
+ * `@rocketflare/kit-sdk/identity`).
  */
 export async function upsertIdpMembership(
   db: KitDatabase,
@@ -650,8 +652,8 @@ export type IdentityEventOutcome = 'applied' | 'stale' | 'unknown_person' | 'unk
 
 /**
  * The user an event's person ref names: the OIDC provider link by `sub` (stored as
- * `<issuer>|<sub>`, `auth/providers/oidc.ts`), else the email. An event carrying a `sub` that no
- * link matches can still reach an account by email, but only one this issuer has never signed in
+ * `<issuer>|<sub>`, `identity/providers/oidc.ts`), else the email. An event carrying a `sub` that
+ * no link matches can still reach an account by email, but only one this issuer has never signed in
  * under a subject: an account linked to another subject is someone else. An event with no `sub`
  * has only the email to go on, which is how an issuer names a person before their first sign-in.
  */

@@ -1,5 +1,5 @@
 /**
- * The shapes of the plugin event seam (D42), type-only so every side can name them without
+ * The shapes of the plugin event seam, type-only so every side can name them without
  * importing a module that reads a barrel: `plugins/types.ts` (`ServerPlugin.eventHandlers`), the
  * agent registry (`triggers`, `bindable`), the subscriber registry and the delivery job.
  */

@@ -24,11 +24,11 @@
  * `/login?error=sso_required&method=<plugin id>:<method id>`. Link mode is not a sign-in and is not
  * checked.
  *
- * **`OIDC_MANAGED_TENANCY`** (`services/idp-tenancy.ts`): after the identity is resolved and
- * BEFORE the session, every `oidc` sign-in reconciles tenants, memberships and global admin from
- * the verified id_token's claims — here, not in `admitUser`, because a linked user never reaches
- * `admitUser`. A new person the claims admit is created whatever `SIGNUP_MODE` says. A reconcile
- * that fails signs nobody in (`oauth_failed`).
+ * **`OIDC_MANAGED_TENANCY`** (`identity/idp/internal/idp-tenancy.ts`): after the identity is
+ * resolved and BEFORE the session, every `oidc` sign-in reconciles tenants, memberships and global
+ * admin from the verified id_token's claims — here, not in `admitUser`, because a linked user never
+ * reaches `admitUser`. A new person the claims admit is created whatever `SIGNUP_MODE` says. A
+ * reconcile that fails signs nobody in (`oauth_failed`).
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'

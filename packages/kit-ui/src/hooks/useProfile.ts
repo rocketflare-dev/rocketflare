@@ -3,8 +3,8 @@
  * providers, and the avatar upload (the `avatars` target of `/api/uploads`). Profile edits also
  * refresh the session (name/avatar live there too).
  *
- * Each request is its route's contract (`@rocketflare/shared/routes/me`, `routes/auth` for the
- * linked providers).
+ * Each request is its route's contract (`@rocketflare/kit-contracts/routes/me`, `routes/auth` for
+ * the linked providers).
  */
 
 import {

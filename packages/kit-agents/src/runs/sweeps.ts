@@ -1,7 +1,8 @@
 /**
- * The agents' cron work, run by kit-agents' unit (`kit-unit.ts`) from the app's `kit.units`: the
- * nightly retention of the tool-loop journal and the audit record, and the hourly sweep of lost
- * runs and the ask reminders. Each spans every tenant in one statement or one batch.
+ * The runs' cron work, run by kit-agents' unit (`../unit.ts`) from the app's `kit.units`: the
+ * nightly retention of the tool-loop journal, and the hourly sweep of lost runs and the ask
+ * reminders. Each spans every tenant in one statement or one batch. The audit record's retention
+ * is governance's (`../governance/audit-retention.ts`).
  */
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/kit-contracts/registry/agents'
 import { affected } from '@rocketflare/kit-core/db/client'
@@ -10,7 +11,6 @@ import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abiliti
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
 import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
-import { auditEvents } from '../governance/tables/audit-events'
 import type { AgentsDatabase } from '../internal/database'
 import { claimReminder, notifyApprovers } from '../interrupts/hitl'
 import { agentRunInterrupts } from '../interrupts/tables/agent-run-interrupts'
@@ -48,22 +48,6 @@ export async function runPruneAgentTurns(
     )
   )
   return { turns, cutoff: cutoff.toISOString() }
-}
-
-/**
- * Drop audit events older than `AGENT_AUDIT_RETENTION_DAYS` (190). ONE statement across every
- * tenant, like the span prune: the cutoff is answered from the `(tenant_id, at)` index, and one
- * DELETE per tenant would cost a round trip each under `neon`. Nightly — the window is months, so
- * an hourly prune would only wake an idle compute for nothing.
- */
-export async function runPruneAuditEvents(
-  db: AgentsDatabase,
-  retentionDays: number,
-  now = new Date()
-) {
-  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
-  const events = affected(await db.delete(auditEvents).where(lt(auditEvents.at, cutoff)))
-  return { events, cutoff: cutoff.toISOString() }
 }
 
 /**

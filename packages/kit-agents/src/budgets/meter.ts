@@ -5,7 +5,7 @@
  *   check   before the call, as a chain, tightest first: the run's tokens and cost so far
  *           against its budget (`meta.budget` over `AGENT_RUN_MAX_TOKENS` /
  *           `AGENT_RUN_MAX_COST_USD`), then — only where a cap is set — the agent's and its
- *           domain's spend today (`services/budgets.ts` resolves those caps, overrides
+ *           domain's spend today (`budgets/budgets.ts` resolves those caps, overrides
  *           included), then the tenant's agent spend today against
  *           `AGENT_TENANT_DAILY_COST_USD`. Over → throw
  *           `AgentBudgetExceededError`, which the runtime settles `failed` with event code
@@ -13,9 +13,9 @@
  *   record  after the call — one `ai_usage` row carrying the run id and the run's domain, AWAITED
  *           (the next check must see it), and added to the meter's running total.
  *
- * The meter starts from `runTreeSpend` (`./run-spend.ts`) — every attempt's rows, and every run the
- * run spawned — so a retried or resumed `execute` step carries the budget across attempts rather
- * than starting it again.
+ * The meter starts from `runTreeSpend` (`./internal/run-spend.ts`) — every attempt's rows, and
+ * every run the run spawned — so a retried or resumed `execute` step carries the budget across
+ * attempts rather than starting it again.
  *
  * A budget is checked BEFORE a call, so a run can overshoot by what its last call cost — and, under
  * `ctx.map`, by the calls already in flight. It is a brake, not an invoice. TypeSafe decisions are

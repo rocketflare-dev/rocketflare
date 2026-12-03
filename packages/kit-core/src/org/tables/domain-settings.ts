@@ -1,13 +1,13 @@
 /**
  * `domain_settings` — per organisation and unit (an app domain or a plugin): who may open it and
- * whether it is on (`@rocketflare/shared/domain-grants`).
+ * whether it is on (`@rocketflare/kit-contracts/org/domain-grants`).
  *
  * With no row a unit is open to the whole organisation (or to its declared default,
  * `defineDomain({ access })`) and on, so an organisation that never touches Settings → Domains
  * resolves exactly as before. `access` NULL means "the unit's default"; `enabled = false` is the
  * kill switch, which stops the unit's routes, tools, agents, jobs, crons and public functions for
- * this organisation. Read in the session query (`auth/sessions.ts`) and by
- * `services/domain-settings.ts` for every other credential and for work nobody requested.
+ * this organisation. Read in the session query (`identity/sessions/internal/sessions.ts`) and by
+ * `org/internal/domain-settings.ts` for every other credential and for work nobody requested.
  *
  * `domain` is a unit id with no foreign key, like `domain_grants.domain`: a row naming a unit
  * that is no longer installed is inert.

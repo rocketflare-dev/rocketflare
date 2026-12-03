@@ -12,8 +12,8 @@
  * `createKitUi` returns a value and sets nothing. It gates every door a unit offers with its
  * domain (`gateUnit`) and splices each unit's nav groups into the app's nav (`composeNav`); both
  * are read on every access, so a test that swaps the plugin barrel sees its own units. It merges
- * the query families once, when it is called (`./query-key-merge`): the kit's, the app's own and
- * every unit's, refusing a root two of them declare.
+ * the query families once, when it is called (`./api/query-key-merge`): the kit's, the app's own
+ * and every unit's, refusing a root two of them declare.
  */
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'

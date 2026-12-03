@@ -2,9 +2,10 @@
  * `WorkflowCtx` — a plugin's half of a durable multi-step run.
  *
  * **Unexercised.** No plugin registers a workflow step yet, so everything here is derived from
- * the core `AgentRunWorkflow` (`api/workflows/agent-run.ts`) rather than from a plugin that needed
- * it. It is deliberately minimal: what the core workflow demonstrably needs, and nothing speculative beyond it. Widen it when a second workflow exists to
- * widen it FOR, not before.
+ * the core `AgentRunWorkflow` (`@rocketflare/kit-platform-cloudflare/agent-run`) rather than from a
+ * plugin that needed it. It is deliberately minimal: what the core workflow demonstrably needs, and
+ * nothing speculative beyond it. Widen it when a second workflow exists to widen it FOR, not
+ * before.
  *
  * It exists at all because three of the rules below are things a plugin would otherwise get wrong
  * once, in production, in a way that reads as an application bug:
@@ -28,8 +29,8 @@
  * This file is the neutral half: `workflowCtxOn(step, invocation)` over the platform's `Step`
  * (`src/platform/types.ts`), with the invocation's config, platform and database opener handed
  * in. The published `workflowCtx(step, env, config, logger)` — a Cloudflare `WorkflowStep` — is the
- * shell barrel's (`./index.ts`): it adapts the step and builds the invocation the way the app's
- * host builds the agent run's, once per `run()`.
+ * shell barrel's (`apps/web/src/plugins/api/index.ts`): it adapts the step and builds the
+ * invocation the way the app's host builds the agent run's, once per `run()`.
  */
 
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'

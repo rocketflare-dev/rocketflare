@@ -1,16 +1,16 @@
 /**
  * Cron dispatcher: tasks are registered per cron EXPRESSION by the units — the kit's own
- * (`kind: 'kit'`, `api/units.ts`), then every installed plugin's and app domain's — and looked up
+ * (`kind: 'kit'`, `units/units.ts`), then every installed plugin's and app domain's — and looked up
  * by the tick's cron, so adding a schedule is one entry in `[triggers] crons` (wrangler.toml — both
  * files) and one task in a unit's `scheduledTasks`. Every task is try/caught and logged
  * individually; one failing task never blocks the others. The Worker's `scheduled` entry
- * (`platform/cloudflare/scheduled.ts`) builds the invocation — config validated the same way
- * `fetch` does it, the platform, the database opener — and calls `dispatchScheduled` with the app's
- * host; the tick's handle closes after everything a task deferred. Nothing here reads a unit list
- * at import: the table is derived from `host.units` on every tick.
+ * (`@rocketflare/kit-platform-cloudflare/scheduled`) builds the invocation — config validated the
+ * same way `fetch` does it, the platform, the database opener — and calls `dispatchScheduled` with
+ * the app's host; the tick's handle closes after everything a task deferred. Nothing here reads a
+ * unit list at import: the table is derived from `host.units` on every tick.
  *
  * The kit-core tasks live here; the agents' and the MCP server's live in their own packages'
- * units (`services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`).
+ * units (`@rocketflare/kit-agents/unit`, `@rocketflare/kit-mcp/unit`).
  */
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
@@ -201,7 +201,7 @@ export const pruneAiSpans: ScheduledTask = {
 }
 
 /**
- * Drop `plugin_events` older than `EVENTS_RETENTION_DAYS` (D42). A payload may hold personal data —
+ * Drop `plugin_events` older than `EVENTS_RETENTION_DAYS`. A payload may hold personal data —
  * a form's fields — so the window is short (7 days) and this runs nightly; one DELETE across every
  * tenant from the `(tenant_id, created_at)` index, for the reason `runPruneAiSpans` gives. A
  * delivery still retrying past the cutoff (it cannot be: the backoff ends within the hour) finds no

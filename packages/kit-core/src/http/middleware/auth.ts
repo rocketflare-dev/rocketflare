@@ -5,9 +5,9 @@
  *     GROUPS too, re-read per request)
  *   - `__Host-session` cookie → `resolveSession` (one LATERAL query), sliding expiry via waitUntil
  * Builds `AuthContext` (`buildAbility({ role, isGlobalAdmin, features, domainRoles })`, the features
- * resolved by `permissions/features.ts` from `[vars]` plus the tenant's rollout rows, the domain
- * roles by `permissions/domains.ts` from the grants the person's groups hold) and `c.set('auth')`.
- * Errors are envelopes: 401 `unauthorized`; 403 `blocked` / `tenant_suspended` /
+ * resolved by `features/internal/resolve.ts` from `[vars]` plus the tenant's rollout rows, the
+ * domain roles by `permissions/internal/domains.ts` from the grants the person's groups hold) and
+ * `c.set('auth')`. Errors are envelopes: 401 `unauthorized`; 403 `blocked` / `tenant_suspended` /
  * `insufficient_scope` (a Bearer key whose scopes do not allow the method). A valid session
  * with NO tenant passes with `tenantId: null` — `withAuthAndDb` turns that into 403 `no_tenant` /
  * `pending_approval`, while tenant-free routes (`withAuth`) keep working.
@@ -353,8 +353,8 @@ function bearerToken(c: AppContext): string | undefined {
 
 /**
  * The request is authenticated: its auth context, and from here on a `platform` whose `jobs` stamps
- * every job this request enqueues with its person (`services/job-actor.ts`), so the consumer runs
- * the job as that person — re-derived when it runs — or refuses it once they have lost access.
+ * every job this request enqueues with its person (`jobs/internal/job-actor.ts`), so the consumer
+ * runs the job as that person — re-derived when it runs — or refuses it once they have lost access.
  */
 function setAuth(c: AppContext, auth: AuthContext): void {
   c.set('auth', auth)

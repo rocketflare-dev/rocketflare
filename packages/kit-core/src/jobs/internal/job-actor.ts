@@ -9,9 +9,9 @@
  * does a platform somebody built by hand: those envelopes carry no stamp, as every envelope did
  * before.
  *
- * **Consuming** (`api/queues/jobs.ts`). No stamp: dispatched exactly as before, with no actor on
- * the context. A system stamp: the named unit's system actor. A person stamp: that person as they
- * are NOW in the job's own tenant (`currentEnqueuer`), and when they have lost access the
+ * **Consuming** (`jobs/internal/consumer.ts`). No stamp: dispatched exactly as before, with no
+ * actor on the context. A system stamp: the named unit's system actor. A person stamp: that person
+ * as they are NOW in the job's own tenant (`currentEnqueuer`), and when they have lost access the
  * {@link LOST_ACCESS_POLICY} decides.
  */
 import type { JobActorStamp, JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'

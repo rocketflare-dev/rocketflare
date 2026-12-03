@@ -6,12 +6,15 @@
  * this file only measures it and prints the reviewed tree.
  *
  *   node scripts/codemod/layout.mjs --tree      the reviewed tree (docs/plans/hybrid-kit-1-0-phase-b1-tree.md)
+ *   node scripts/codemod/layout.mjs --write     write what the layout and the lists decide: the
+ *                                               reviewed tree and the nine packages' `exports`
  *   node scripts/codemod/layout.mjs --sizes     modules per folder, with the folders over the limit
  *   node scripts/codemod/layout.mjs --graph     imports between the top-level folders of each package
  *                                               (before the move only: it reads the planner)
  *
- * Once the nine have moved, the files are read back from the reviewed tree and checked against
- * the folders (`movedFiles`), so every report and the tree itself still come from the same data.
+ * Once the nine have moved, the files are read from the packages' folders and each is traced back
+ * to its 0.x path through the rules (`layoutOrigin`), or to `LAYOUT[id].added` (`movedFiles`), so
+ * a module moved later is one rule edit and `--write`, never a hand edit of the tree.
  *
  * Kit repository only (`kitOnly`).
  */
@@ -23,13 +26,14 @@ import {
   LAYOUT,
   LAYOUT_PACKAGES,
   layoutDestination,
+  layoutOrigin,
   layoutRule,
   layoutSubpath,
 } from '../lib/kit-layout.mjs'
-import { entryTier, isMoved } from '../lib/kit-packages.mjs'
+import { entryTier, expectedExports, isMoved, packageFolder } from '../lib/kit-packages.mjs'
 
 export { FOLDER_LIMIT, LAYOUT, LAYOUT_PACKAGES, STANDARD_ROOT_FILES } from '../lib/kit-layout.mjs'
-export { layoutDestination, layoutRule, layoutSubpath }
+export { layoutDestination, layoutOrigin, layoutRule, layoutSubpath }
 
 const W = 'apps/web/src'
 
@@ -75,6 +79,7 @@ export const PREFIX_ROOTS = Object.freeze({
 
 /** The subpath a file of the nine had before the layout (`PREFIX_ROOTS`), or null. */
 export function subpathBeforeLayout(id, file) {
+  if (file === null) return null
   const roots = [...(PREFIX_ROOTS[id] ?? [])].sort((a, b) => b[0].length - a[0].length)
   const root = roots.find(([from]) => file.startsWith(from))
   if (!root) return null
@@ -98,13 +103,22 @@ export const areaOf = dest => {
  * Every placement: `files` is `[{ pkg, file, tier, lines }]` (the planner's list, tier `public`,
  * `kit-internal` or `private`). Returns `{ placed: [{ …, dest, subpath, rule }], problems }`,
  * where a problem is a file no rule places, a destination two files share, or a rule that places
- * nothing.
+ * nothing. A module made after the move has no 0.x path (`file: null`) and is placed where it is
+ * (`dest`), by its `added` entry.
  */
 export function placeAll(files, layout = LAYOUT) {
   const placed = []
   const problems = []
   const used = new Map()
   for (const f of files) {
+    if (f.file === null) {
+      const reason = layout[f.pkg]?.added?.[f.dest]
+      if (reason === undefined)
+        problems.push(`${f.pkg}: ${f.dest} has no 0.x path and is not added`)
+      const rule = { index: -1, from: null, to: f.dest, reason }
+      placed.push({ ...f, subpath: layoutSubpath(f.dest), rule })
+      continue
+    }
     const tier = f.tier === 'private' ? null : f.tier
     const rule = layoutRule(f.pkg, f.file, layout)
     if (!rule) {
@@ -299,7 +313,8 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
         p.tier === 'private'
           ? ''
           : `\`@rocketflare/${id}${p.subpath === '.' ? '' : `/${p.subpath.slice(2)}`}\``
-      push(`| \`${p.dest}\` | \`${p.file}\` | ${TIER_WORD[p.tier]} | ${imp} |`)
+      const old = p.file === null ? '(added)' : `\`${p.file}\``
+      push(`| \`${p.dest}\` | ${old} | ${TIER_WORD[p.tier]} | ${imp} |`)
     }
     push('', '</details>', '')
     const judged = def.rules.filter(r => r[2])
@@ -308,18 +323,29 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
       for (const [from, to, reason] of judged) push(`- \`${from}\` → \`${to || './'}\`: ${reason}.`)
       push('')
     }
+    const added = Object.entries(def.added ?? {})
+    if (added.length > 0) {
+      push('Added after the move (no 0.x path):', '')
+      for (const [dest, reason] of added) push(`- \`${dest}\`: ${reason}.`)
+      push('')
+    }
   }
   push('## Public subpaths, before and after', '')
-  const changed = pub.filter(p => before(p) !== p.subpath)
+  const isNew = p => before(p) === null
+  const changed = pub.filter(p => !isNew(p) && before(p) !== p.subpath)
+  const made = pub.filter(isNew)
   push(
-    `${pub.length} public modules become ${pub.length} public subpaths (the 1.0 promise). ${changed.length} change; ${pub.length - changed.length} keep today's subpath. Kit-internal modules (${internal.length}) are listed in each package's table above.`,
+    `${pub.length} public modules become ${pub.length} public subpaths (the 1.0 promise). ${changed.length} change; ${pub.length - changed.length - made.length} keep today's subpath${made.length > 0 ? `; ${made.length} had none (added after the move)` : ''}. Kit-internal modules (${internal.length}) are listed in each package's table above.`,
     ''
   )
   push('| Package | Public modules | Subpath changed | Unchanged |', '|---|---:|---:|---:|')
   for (const id of LAYOUT_PACKAGES) {
     const mine = pub.filter(p => p.pkg === id)
-    const ch = mine.filter(p => before(p) !== p.subpath).length
-    push(`| ${id} | ${mine.length} | ${ch} | ${mine.length - ch} |`)
+    const ch = mine.filter(p => !isNew(p) && before(p) !== p.subpath).length
+    const nw = mine.filter(isNew).length
+    push(
+      `| ${id} | ${mine.length} | ${ch} | ${mine.length - ch - nw}${nw > 0 ? ` (+${nw} new)` : ''} |`
+    )
   }
   push('')
   for (const id of LAYOUT_PACKAGES) {
@@ -328,7 +354,8 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
     for (const p of mine) {
       const b = before(p)
       const name = s => `@rocketflare/${id}${s === '.' ? '' : `/${s.slice(2)}`}`
-      push(`| \`${name(b)}\` | ${b === p.subpath ? '(same)' : `\`${name(p.subpath)}\``} |`)
+      const was = b === null ? '(added)' : `\`${name(b)}\``
+      push(`| ${was} | ${b === p.subpath ? '(same)' : `\`${name(p.subpath)}\``} |`)
     }
     push('', '</details>', '')
   }
@@ -345,7 +372,8 @@ const WRITTEN_BY_THE_MOVE = new Set(['registry.test-d.ts'])
 
 /**
  * The reviewed tree's file rows: `{ pkg, dest, file, tier }` per `| new | old | tier | import |`
- * row under each package's heading, in the tree's order.
+ * row under each package's heading, in the tree's order; `file` is null for a module added after
+ * the move.
  */
 export function treeRows(text) {
   const rows = []
@@ -353,68 +381,92 @@ export function treeRows(text) {
   for (const line of text.split('\n')) {
     const h = /^## (kit-[a-z-]+)$/.exec(line)
     if (h) pkg = LAYOUT_PACKAGES.includes(h[1]) ? h[1] : null
-    const r = /^\| `([^`]+)` \| `([^`]+)` \| (public|kit-internal|private) \|/.exec(line)
-    if (r && pkg) rows.push({ pkg, dest: r[1], file: r[2], tier: r[3] })
+    const r = /^\| `([^`]+)` \| (?:`([^`]+)`|\(added\)) \| (public|kit-internal|private) \|/.exec(
+      line
+    )
+    if (r && pkg) rows.push({ pkg, dest: r[1], file: r[2] ?? null, tier: r[3] })
   }
   return rows
 }
 
 const treeOf = root => treeRows(fs.readFileSync(path.join(root, TREE_DOC), 'utf8'))
 
-/**
- * Once the nine have moved, the planner has nothing to place: the files are the reviewed tree's
- * rows, each by its old path, its tier read from the map at the file's place now.
- */
-export function movedFiles(root) {
-  return treeOf(root).map(r => {
-    const at = `packages/${r.pkg}/src/${r.dest}`
-    const text = fs.readFileSync(path.join(root, at), { encoding: 'utf8', flag: 'r' })
-    return {
-      pkg: r.pkg,
-      file: r.file,
-      tier: entryTier(r.pkg, at) ?? 'private',
-      lines: text.split('\n').length,
-    }
-  })
-}
-
-/**
- * What differs between the reviewed tree and the folders after the move: a row whose file is not
- * at its place, a file in a package's `src/` no row names (beyond what the move writes itself),
- * and a row whose tier is not the map's.
- */
-export function movedProblems(root) {
-  const rows = treeOf(root)
-  const problems = []
-  const named = new Set(rows.map(r => `${r.pkg}/${r.dest}`))
-  for (const r of rows) {
-    const at = `packages/${r.pkg}/src/${r.dest}`
-    if (!fs.existsSync(path.join(root, at))) {
-      problems.push({ file: r.file, error: `not at ${at}` })
-    } else if ((entryTier(r.pkg, at) ?? 'private') !== r.tier) {
-      problems.push({
-        file: r.file,
-        error: `the tree says ${r.tier}, the map ${entryTier(r.pkg, at) ?? 'private'}`,
-      })
-    }
-  }
+/** Every module file under package `id`'s `src/`: not an area guide, not what the move wrote. */
+function packageModules(root, id) {
+  const src = `packages/${id}/src`
   const walk = rel =>
     fs
       .readdirSync(path.join(root, rel), { withFileTypes: true })
       .flatMap(e => (e.isDirectory() ? walk(`${rel}/${e.name}`) : [`${rel}/${e.name}`]))
-  for (const id of LAYOUT_PACKAGES) {
-    const src = `packages/${id}/src`
-    for (const f of walk(src)) {
+  return (
+    walk(src)
       // An area guide (README.md and its CLAUDE.md) is guidance, not a module: the tree lists code.
-      if (f.endsWith('.md')) continue
-      const dest = f.slice(src.length + 1)
-      if (!named.has(`${id}/${dest}`) && !WRITTEN_BY_THE_MOVE.has(dest)) {
-        problems.push({ file: f, error: 'in no row of the reviewed tree' })
+      .filter(f => !f.endsWith('.md'))
+      .map(f => f.slice(src.length + 1))
+      .filter(dest => !WRITTEN_BY_THE_MOVE.has(dest))
+      .sort()
+  )
+}
+
+/**
+ * Once the nine have moved, the files are the packages' folders: each module with its tier read
+ * from the map at its place, and its 0.x path traced back through the rules (`layoutOrigin`), or
+ * `file: null` when `LAYOUT[id].added` lists it. A module the rules cannot trace, traces to two
+ * 0.x paths, or that the map's tier would put elsewhere is a problem; so is an `added` entry with
+ * no file.
+ */
+function movedPlan(root, layout = LAYOUT) {
+  const files = []
+  const problems = []
+  // The 0.x paths that existed: the reviewed tree's old column, history a later move never edits.
+  const known = new Set(treeOf(root).flatMap(r => (r.file === null ? [] : [r.file])))
+  for (const id of LAYOUT_PACKAGES) {
+    const added = layout[id].added ?? {}
+    const here = packageModules(root, id)
+    for (const dest of here) {
+      const at = `packages/${id}/src/${dest}`
+      const tier = entryTier(id, at) ?? 'private'
+      const lines = fs.readFileSync(path.join(root, at), 'utf8').split('\n').length
+      let origin
+      try {
+        origin = layoutOrigin(id, dest, known, layout)
+      } catch (e) {
+        problems.push({ file: at, error: e.message })
+        continue
+      }
+      if (dest in added) {
+        if (origin !== null)
+          problems.push({ file: at, error: `listed as added, but a rule places ${origin} here` })
+        files.push({ pkg: id, file: null, dest, tier, lines })
+      } else if (origin !== null) {
+        const want = layoutDestination(id, origin, tier === 'private' ? null : tier, layout)
+        if (want !== dest) {
+          problems.push({ file: at, error: `the map says ${tier}, which places it at ${want}` })
+        }
+        files.push({ pkg: id, file: origin, tier, lines })
+      } else {
+        problems.push({
+          file: at,
+          error: `no rule places a 0.x path here: point its rule's \`to\` here, or list it in LAYOUT['${id}'].added`,
+        })
       }
     }
+    for (const dest of Object.keys(added)) {
+      if (!here.includes(dest))
+        problems.push({
+          file: `packages/${id}/src/${dest}`,
+          error: 'listed as added, but no such file',
+        })
+    }
   }
-  return problems
+  return { files, problems }
 }
+
+/** After the move: the planner's file list, read from the packages' folders. */
+export const movedFiles = root => movedPlan(root).files
+
+/** After the move: what the rules, the lists and the folders disagree on. */
+export const movedProblems = root => movedPlan(root).problems
 
 // ---------------------------------------------------------------- the CLI
 
@@ -456,11 +508,26 @@ async function main(argv) {
   })
   const { placed, problems } = placeAll(files)
   const all = [...planProblems.map(p => `${p.file}: ${p.error}`), ...problems]
+  const tree = () => `${renderTree(placed, { before: p => subpathBeforeLayout(p.pkg, p.file) })}\n`
   if (argv.includes('--tree')) {
-    process.stdout.write(
-      `${renderTree(placed, { before: p => subpathBeforeLayout(p.pkg, p.file) })}\n`
-    )
+    process.stdout.write(tree())
     return all.length > 0 ? 1 : 0
+  }
+  if (argv.includes('--write')) {
+    if (all.length > 0) {
+      console.error(`layout: nothing written, ${all.length} problem(s):\n  ${all.join('\n  ')}`)
+      return 1
+    }
+    fs.writeFileSync(path.join(root, TREE_DOC), tree())
+    // `exports` is the lists' copy (`expectedExports`), in the order `exportsDrift` reads it.
+    for (const id of LAYOUT_PACKAGES.filter(i => isMoved(i, root))) {
+      const file = path.join(root, packageFolder(id), 'package.json')
+      const manifest = JSON.parse(fs.readFileSync(file, 'utf8'))
+      manifest.exports = expectedExports(id, { repoRoot: root })
+      fs.writeFileSync(file, `${JSON.stringify(manifest, null, 2)}\n`)
+    }
+    console.log(`Wrote ${TREE_DOC} and the exports of the moved packages.`)
+    return 0
   }
   console.log(`${placed.length} files placed in ${LAYOUT_PACKAGES.length} packages.`)
   if (argv.includes('--sizes')) {

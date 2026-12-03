@@ -1,5 +1,5 @@
 /**
- * Knowledge facts (D43): the review list (`GET /api/knowledge/review`), the count of MY open
+ * Knowledge facts: the review list (`GET /api/knowledge/review`), the count of MY open
  * items for the Knowledge nav badge, an entity page (`GET /entities/:type/:id`), the browse reads
  * (a document's facts, `GET /documents/:id/facts`; the Facts view, `GET /entities`), and the actions
  * that settle an item — `POST /facts/:id/review { confirm | reject | prefer }`, and

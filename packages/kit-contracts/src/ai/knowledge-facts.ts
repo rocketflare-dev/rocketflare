@@ -1,5 +1,5 @@
 /**
- * Knowledge facts (D43): typed facts extracted from documents and attached to the app's own
+ * Knowledge facts: typed facts extracted from documents and attached to the app's own
  * domain rows, or to a staging entity until a row exists.
  *
  * This file is the contract every consumer shares: what an app or plugin DECLARES about an entity

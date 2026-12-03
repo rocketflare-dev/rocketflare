@@ -4,9 +4,9 @@
  * planner assigns to the nine is placed exactly once and no two share a destination; the tier
  * decides `internal/`; the standard root files carry their names; no folder is outside the size
  * limits without a listed reason; and the reviewed tree (docs/plans/hybrid-kit-1-0-phase-b1-tree.md)
- * is the generator's output. Since the move the files are the tree's rows read back
- * (`movedFiles`), each checked to be at its place with the map's tier and no other file in a
- * package's `src/`, so the same checks hold the folders to the reviewed tree.
+ * is the generator's output. Since the move the files are the packages' folders (`movedFiles`),
+ * each traced back to its 0.x path through the rules (`layoutOrigin`) or listed as added after
+ * the move, so a later move is a rule edit plus `layout.mjs --write`, held by the same checks.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -17,6 +17,7 @@ import {
   LAYOUT,
   LAYOUT_PACKAGES,
   layoutDestination,
+  layoutOrigin,
   layoutSubpath,
   type PackageLayout,
   type PlacedFile,
@@ -87,7 +88,7 @@ describe('the B1 layout over this checkout', () => {
       /\/kit-unit\.ts$|\/db\/schema\/pkg\/|^apps\/web\/src\/kit-config\/core\.ts$|\/services\/(ai|agents|mcp)\/config\.ts$/
     const atRoot = placed.filter(p => ['', 'internal'].includes(folderOf(p.dest)))
     const impostors = atRoot.filter(
-      p => standard.has(path.posix.basename(p.dest)) && !source.test(p.file)
+      p => standard.has(path.posix.basename(p.dest)) && !source.test(p.file ?? '')
     )
     // Two packages hold no slice and use the word for their own thing: kit-cli's `config.ts` is
     // the CLI's stored config (`~/.rocketflare/config.json`), and each kit-platform-cloudflare
@@ -97,7 +98,9 @@ describe('the B1 layout over this checkout', () => {
       'kit-platform-cloudflare:database.ts',
     ])
     // A database view below the root is one of kit-ai's contexts' (spend, models, knowledge).
-    const views = placed.filter(p => p.file.endsWith('-database.ts')).map(p => `${p.pkg}:${p.dest}`)
+    const views = placed
+      .filter(p => p.file?.endsWith('-database.ts'))
+      .map(p => `${p.pkg}:${p.dest}`)
     expect(views.sort()).toEqual([
       'kit-agents:internal/database.ts',
       'kit-ai:internal/database.ts',
@@ -106,12 +109,12 @@ describe('the B1 layout over this checkout', () => {
       'kit-ai:spend/internal/database.ts',
       'kit-mcp:internal/database.ts',
     ])
-    const unitFiles = placed.filter(p => /\/kit-unit\.ts$/.test(p.file))
+    const unitFiles = placed.filter(p => /\/kit-unit\.ts$/.test(p.file ?? ''))
     expect(unitFiles.map(p => `${p.pkg}:${p.dest}`).sort()).toEqual(
       ['kit-agents', 'kit-ai', 'kit-core', 'kit-mcp'].map(id => `${id}:unit.ts`)
     )
-    for (const p of placed.filter(x => /db\/schema\/pkg\//.test(x.file))) {
-      const base = path.posix.basename(p.file, '.ts')
+    for (const p of placed.filter(x => /db\/schema\/pkg\//.test(x.file ?? ''))) {
+      const base = path.posix.basename(p.file ?? '', '.ts')
       const kind = base.endsWith('-database')
         ? 'database.ts'
         : base.endsWith('-relations')
@@ -119,7 +122,7 @@ describe('the B1 layout over this checkout', () => {
           : base.endsWith('-supplements')
             ? 'supplements.ts'
             : 'schema.ts'
-      expect(path.posix.basename(p.dest), p.file).toBe(kind)
+      expect(path.posix.basename(p.dest), p.file ?? '').toBe(kind)
     }
     const slices = [
       'kit-config/core.ts',
@@ -128,7 +131,7 @@ describe('the B1 layout over this checkout', () => {
       'services/mcp/config.ts',
     ]
     for (const s of slices) {
-      const p = placed.find(x => x.file.endsWith(s))
+      const p = placed.find(x => x.file?.endsWith(s))
       expect(p?.dest, s).toBe('config.ts')
     }
   })
@@ -159,10 +162,12 @@ describe('the B1 layout over this checkout', () => {
   })
 
   it("is the map's one placement: movedPathOf and subpathOf give every file its layout place", () => {
+    // A module added after the move has no 0.x path to place.
     const wrong = placed.filter(
       p =>
-        movedPathOf(p.pkg, p.file) !== `packages/${p.pkg}/src/${p.dest}` ||
-        subpathOf(p.pkg, p.file) !== p.subpath
+        p.file !== null &&
+        (movedPathOf(p.pkg, p.file) !== `packages/${p.pkg}/src/${p.dest}` ||
+          subpathOf(p.pkg, p.file) !== p.subpath)
     )
     expect(wrong.map(p => `${p.file} → ${p.dest}`)).toEqual([])
     // Only the three packages that move later keep folder roots; the nine have none.
@@ -176,7 +181,8 @@ describe('the B1 layout over this checkout', () => {
     for (const p of placed) {
       expect(listed(PACKAGE_ENTRIES, p), `${p.file} public`).toBe(p.tier === 'public')
       expect(listed(INTERNAL_ENTRIES, p), `${p.file} kit-internal`).toBe(p.tier === 'kit-internal')
-      expect(entryTier(p.pkg, p.file) ?? 'private', p.file).toBe(p.tier)
+      const at = p.file ?? `packages/${p.pkg}/src/${p.dest}`
+      expect(entryTier(p.pkg, at) ?? 'private', at).toBe(p.tier)
     }
   })
 
@@ -223,6 +229,50 @@ describe('layoutDestination', () => {
       'area/internal/tables/g.ts'
     )
     expect(layoutDestination('kit-x', 'src/t/g.ts', null, layout)).toBe('area/tables/g.ts')
+  })
+  it('traces a moved file back to the one 0.x path that existed and places it there', () => {
+    const known = new Set(['src/a/c/d.ts', 'src/a/b.ts', 'src/t/g.ts', 'src/root.ts'])
+    expect(layoutOrigin('kit-x', 'area/c/d.ts', known, layout)).toBe('src/a/c/d.ts')
+    expect(layoutOrigin('kit-x', 'area/c/internal/d.ts', known, layout)).toBe('src/a/c/d.ts')
+    expect(layoutOrigin('kit-x', 'other/renamed.ts', known, layout)).toBe('src/a/b.ts')
+    expect(layoutOrigin('kit-x', 'area/internal/tables/g.ts', known, layout)).toBe('src/t/g.ts')
+    expect(layoutOrigin('kit-x', 'internal/unit.ts', known, layout)).toBe('src/root.ts')
+    // A file rule shadows the folder rule: `area/b.ts` is not where src/a/b.ts went.
+    expect(layoutOrigin('kit-x', 'area/b.ts', known, layout)).toBeNull()
+    // A path the rules could place but that never existed is not an origin: a module added later.
+    expect(layoutOrigin('kit-x', 'area/new.ts', known, layout)).toBeNull()
+    // Two rules flattening into one folder: only the path that existed answers, and two throw.
+    const flat: Record<string, PackageLayout> = {
+      'kit-x': {
+        ...layout['kit-x'],
+        rules: [
+          ['src/u/', ''],
+          ['src/', ''],
+        ],
+      },
+    }
+    expect(layoutOrigin('kit-x', 'c.ts', new Set(['src/c.ts']), flat)).toBe('src/c.ts')
+    expect(layoutOrigin('kit-x', 'c.ts', new Set(['src/u/c.ts']), flat)).toBe('src/u/c.ts')
+    expect(() => layoutOrigin('kit-x', 'c.ts', new Set(['src/c.ts', 'src/u/c.ts']), flat)).toThrow(
+      /traces to/
+    )
+  })
+  it('places a module added after the move where it is, by its listed reason', () => {
+    const added: Record<string, PackageLayout> = {
+      'kit-x': { ...layout['kit-x'], added: { 'area/new.ts': 'split from area/c/d.ts' } },
+    }
+    const out = placeAll(
+      [
+        { pkg: 'kit-x', file: null, dest: 'area/new.ts', tier: 'private' },
+        { pkg: 'kit-x', file: null, dest: 'area/stray.ts', tier: 'private' },
+      ],
+      added
+    )
+    expect(out.placed.map(p => [p.dest, p.subpath, p.rule.reason])).toEqual([
+      ['area/new.ts', './area/new', 'split from area/c/d.ts'],
+      ['area/stray.ts', './area/stray', undefined],
+    ])
+    expect(out.problems).toContain('kit-x: area/stray.ts has no 0.x path and is not added')
   })
   it('names a module by its place, a folder index by the folder', () => {
     expect(layoutSubpath('org/members.ts')).toBe('./org/members')

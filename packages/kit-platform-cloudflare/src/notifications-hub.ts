@@ -7,13 +7,13 @@
  * `{"type":"ping"}` without waking the object. Stateless: no `ctx.storage`, so migrations are free.
  *
  * `fetch()` handles ONLY the WebSocket upgrade `accept` forwards (`./realtime.ts`, called by
- * `routes/ws.ts`). It trusts the `HUB_HEADERS` because the object is reachable solely via the
- * `NOTIFICATIONS_HUB` binding and `accept` builds a fresh request carrying only the upgrade and
- * the identity the route resolved (cookie → session → membership). The headers are private to this
- * folder. Publishing is RPC (`broadcast`, `broadcastToUser`, `broadcastToUsers`,
- * `connectionCount`), never fetch dispatch; `./realtime.ts` is the only caller. So is closing: `closeUser`,
- * `closeSession` and `closeAll` end an admitted socket when the membership or session behind it
- * is gone, with close code `SOCKET_REVOKED_CODE`.
+ * `@rocketflare/kit-core/realtime/ws-router`). It trusts the `HUB_HEADERS` because the object is
+ * reachable solely via the `NOTIFICATIONS_HUB` binding and `accept` builds a fresh request carrying
+ * only the upgrade and the identity the route resolved (cookie → session → membership). The headers
+ * are private to this folder. Publishing is RPC (`broadcast`, `broadcastToUser`,
+ * `broadcastToUsers`, `connectionCount`), never fetch dispatch; `./realtime.ts` is the only caller.
+ * So is closing: `closeUser`, `closeSession` and `closeAll` end an admitted socket when the
+ * membership or session behind it is gone, with close code `SOCKET_REVOKED_CODE`.
  */
 
 import { DurableObject } from 'cloudflare:workers'

@@ -58,9 +58,10 @@ export interface PublicSiteCsp {
 }
 
 /**
- * A public website answered from the Worker on its own hostnames (`api/middleware/public-sites.ts`).
- * The host owns the request's order: cache lookup, rate limit (misses only), router, cache put. It
- * does NOT resolve a tenant, render anything or know what a page is: all of that is the router's.
+ * A public website answered from the Worker on its own hostnames
+ * (`http/middleware/public-sites.ts`). The host owns the request's order: cache lookup, rate limit
+ * (misses only), router, cache put. It does NOT resolve a tenant, render anything or know what a
+ * page is: all of that is the router's.
  */
 export interface PublicSitesDeclaration {
   /**

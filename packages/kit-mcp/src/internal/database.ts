@@ -1,6 +1,6 @@
 /**
  * kit-mcp's view of the database: every lower package's tables, and its own (`./mcp.ts`).
- * `./ai-database.ts` says how it is used.
+ * `@rocketflare/kit-ai/internal/database` says how it is used.
  */
 
 import type { AgentsSchema } from '@rocketflare/kit-agents/internal/database'

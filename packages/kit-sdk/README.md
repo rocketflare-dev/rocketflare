@@ -10,7 +10,7 @@ needs. "SDK" here means exactly that: the software a unit is written against.
 `kit-ai`, `kit-agents` and `kit-ui`, which do the work); the contracts a unit declares
 (`kit-contracts`, and the app's `packages/shared`); the app's own half of the plugin API, which
 needs things only the app has (`apps/web/src/plugins/api/`, below). Writing a plugin:
-`apps/web/src/plugins/KIT.md`. Writing a domain: `docs/CONCEPTS.md` §20. The importable members,
+`apps/web/src/plugins/KIT.md`, and for its UI `.claude/rules/kit/plugin-ui.md`. Writing a domain: `docs/CONCEPTS.md` §20. The importable members,
 generated from source: `docs/plugin-api.md`.
 
 ## Where it sits
@@ -41,7 +41,7 @@ one. The modules:
 | `types.ts` | the base every execution context extends, and the handful of types a unit must be able to name rather than receive |
 | `http.ts` | `RequestCtx`: everything a route handler needs, as one injected object (`requestCtx(c)`) |
 | `public.ts` | `PublicCtx`: a public route (`ServerPlugin.publicMounts`, at `/api/hooks/<id>/…`): no session, no API key |
-| `db.ts` | database access and the lifecycle contexts that have a `db` but no request (`HookCtx`, `SeedCtx`). One client per unit of work, closed by whoever opened it; a unit never opens one |
+| `db.ts` | database access and the lifecycle contexts that have a `db` but no request (`HookCtx`, `SeedCtx`). One client per unit of work, closed by whoever opened it; a unit never opens one. Also the driver-seam readers (`rows`, `affected`, `pgErrorCode`) and the escaped `LIKE` patterns (`containsPattern`, `prefixPattern`, `escapeLike`) |
 | `jobs.ts` | `JobCtx` for a queue handler, `CronCtx` for a scheduled task. Await everything: there is no `waitUntil` in a queue consumer |
 | `email.ts` | `EmailCtx` for an inbound email handler |
 | `emit.ts` | `ctx.emit` and `EventCtx`: unit events, durable, declared and tenant-scoped, that other units and agents subscribe to |

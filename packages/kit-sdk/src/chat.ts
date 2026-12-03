@@ -1,11 +1,12 @@
 /**
  * `streamChat` — a scoped, streamed chat turn for a plugin route, in AG-UI.
  *
- * The kit's own chat (`services/ai/chat-turn.ts`) is bound to a conversation row: it persists both
- * turns, compacts history and offers the knowledge tools. A plugin that answers a question in its
- * own surface ("Ask the Guide") wants none of that, and it must not rebuild the parts it DOES want —
- * the resolve seam, the streaming tool loop, the AG-UI encoder, usage and tracing — because a copy
- * of those is the thing that drifts. This is those parts, with the plugin's prompt and its tools:
+ * The kit's own chat (`@rocketflare/kit-ai/chat/chat-turn`) is bound to a conversation row: it
+ * persists both turns, compacts history and offers the knowledge tools. A plugin that answers a
+ * question in its own surface ("Ask the Guide") wants none of that, and it must not rebuild the
+ * parts it DOES want — the resolve seam, the streaming tool loop, the AG-UI encoder, usage and
+ * tracing — because a copy of those is the thing that drifts. This is those parts, with the
+ * plugin's prompt and its tools:
  *
  * ```
  * RUN_STARTED → STATE_SNAPSHOT { provider, model, tools[] } [→ CUSTOM kit.notice…]
@@ -36,7 +37,8 @@
  * - **Cancellation emits nothing**; a failure closes open messages and emits `RUN_ERROR` — the
  *   same terminal conventions as the kit's chat.
  *
- * `services/prompts` (the registry, and `promptOwner` over it) and `services/budgets` are reached through a FUNCTION-SCOPE
+ * `@rocketflare/kit-ai/prompts/internal/registry` (the registry, and `promptOwner` over it) and
+ * `@rocketflare/kit-agents/budgets/budgets` are reached through a FUNCTION-SCOPE
  * `await import(...)`: it reads the plugin barrel at module scope, which imports every plugin,
  * which imports this module — the cycle `http.ts` documents.
  */
@@ -224,7 +226,8 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   const featureIssue = usageFeatureIssue(pluginId, options.feature)
   if (featureIssue) throw new Error(`streamChat: ${featureIssue}`)
   // The unit's own daily cap (code, or a lower override): 429 `ai_budget_exceeded`, scope `domain`.
-  // Function-scope import for the same cycle as `services/prompts` above (it reads the registry).
+  // Function-scope import for the same cycle as `@rocketflare/kit-ai/prompts/internal/registry`
+  // above (it reads the registry).
   const { assertDomainSpend } = await import('@rocketflare/kit-agents/budgets/budgets')
   await assertDomainSpend(db, units, tenantId, pluginId)
 

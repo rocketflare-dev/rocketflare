@@ -230,7 +230,7 @@ export interface EnqueueRunInput {
    * so a redelivered message cannot start the same work twice.
    */
   idempotencyKey?: string
-  /** The plugin event that started the run (D42), stored as `trigger_event` / `trigger_event_id`. */
+  /** The plugin event that started the run, stored as `trigger_event` / `trigger_event_id`. */
   trigger?: { event: string; eventId: string }
   /**
    * The person named by `userId` typed `input` (the API routes only) — `input_from_requester`, which
@@ -355,7 +355,7 @@ async function assertUnitOn(
 }
 
 /**
- * The gates every enqueue passes, as a chain (`services/budgets.ts`): the agent's and then its
+ * The gates every enqueue passes, as a chain (`budgets/budgets.ts`): the agent's and then its
  * domain's caps where any is set (active runs, counting the runs this call would ADD, then spend
  * today), then the two tenant-wide ones — the active-run cap and the daily agent spend. All are
  * counted then inserted, not locked — a burst of simultaneous requests can overshoot a cap by a

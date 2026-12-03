@@ -272,8 +272,8 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
 - **A realtime event type:** the enum (`realtimeEventTypeSchema`) and its roots in
   `CORE_REALTIME_INVALIDATIONS`, both in `registry/realtime.ts` (a UI test checks every root is a
   `queryKeys` family).
-- **A file scope:** `FILE_SCOPES` in `files.ts` and the mirrored enum in kit-core's
-  `files/internal/tables/files.ts`.
+- **A file scope:** `FILE_SCOPES` in `files.ts`, the one list: kit-core's `files` table takes its
+  `scope` enum from it.
 - **Making a resource restrictable:** `visibility` and `groups: z.array(groupRefSchema)` on its
   schema here; a `visibility` column, a junction table and a `visible<Resource>(scope)` predicate
   in a `VisibilityResource` on the owning unit, server-side. Never infer "restricted" from the

@@ -47,9 +47,9 @@ export function availableInEnvironment(
 
 /**
  * The rollout state for one tenant, in the shape `resolveFeatures` evaluates. Mirrors the LATERAL
- * in `auth/sessions.ts` — if you change one, change both; `feature-flags.test.ts` asserts the two
- * paths agree for the same tenant. Every stored row: one whose key has left the registry is inert,
- * because evaluation iterates the registry, not the rows.
+ * in `identity/sessions/internal/sessions.ts` — if you change one, change both;
+ * `feature-flags.test.ts` asserts the two paths agree for the same tenant. Every stored row: one
+ * whose key has left the registry is inert, because evaluation iterates the registry, not the rows.
  */
 export async function listFeatureFlagRows(
   db: KitDatabase,

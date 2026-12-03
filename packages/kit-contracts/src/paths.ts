@@ -1,7 +1,7 @@
 /**
  * The one rule for what counts as a same-origin return path, shared by the server guard
  * (`redirectToSchema` → `safeRedirectPath`), the SPA (`safeReturnUrl`) and any plugin that takes a
- * return path of its own (re-exported from `@rocketflare/shared/plugins/api`).
+ * return path of its own (re-exported from `@rocketflare/kit-contracts/plugins/api`).
  *
  * Browsers strip tabs and newlines while parsing a URL and treat `\` like `/`, so a value that looks
  * like a path to a regular expression can navigate as `//other-host`. The rule therefore rejects

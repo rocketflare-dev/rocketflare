@@ -1,5 +1,5 @@
 /**
- * Agents started by plugin events (D42): an agent's `triggers` (automatic) and `bindable`
+ * Agents started by plugin events: an agent's `triggers` (automatic) and `bindable`
  * (opt-in, started only when a subject names the agent).
  *
  * Both paths end in the route's own `enqueueRun`, so everything `POST /api/agents/runs` enforces

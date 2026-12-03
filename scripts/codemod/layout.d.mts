@@ -11,6 +11,7 @@ export {
   LAYOUT,
   LAYOUT_PACKAGES,
   layoutDestination,
+  layoutOrigin,
   layoutRule,
   layoutSubpath,
   STANDARD_ROOT_FILES,
@@ -19,18 +20,20 @@ export {
 /** The folder-prefix roots the nine packages were placed by before the layout. */
 export const PREFIX_ROOTS: Readonly<Record<string, readonly (readonly [string, string])[]>>
 /** The subpath a file of the nine had before the layout, or null. */
-export function subpathBeforeLayout(id: string, file: string): string | null
+export function subpathBeforeLayout(id: string, file: string | null): string | null
 
 export interface PlannedFile {
   pkg: string
-  file: string
+  /** Its 0.x path; null for a module added after the move, which carries its `dest`. */
+  file: string | null
+  dest?: string
   tier: Tier
   lines?: number
 }
 export interface PlacedFile extends PlannedFile {
   dest: string
   subpath: string
-  rule: { index: number; from: string; to: string; reason?: string }
+  rule: { index: number; from: string | null; to: string; reason?: string }
 }
 
 export function folderOf(dest: string): string
@@ -58,7 +61,9 @@ export function renderTree(
 /** The reviewed tree, repo-relative. */
 export const TREE_DOC: string
 /** The reviewed tree's file rows. */
-export function treeRows(text: string): { pkg: string; dest: string; file: string; tier: Tier }[]
+export function treeRows(
+  text: string
+): { pkg: string; dest: string; file: string | null; tier: Tier }[]
 /** After the move: the tree's rows as the planner's files, tiers from the map. */
 export function movedFiles(root: string): PlannedFile[]
 /** After the move: where the tree and the folders differ. */

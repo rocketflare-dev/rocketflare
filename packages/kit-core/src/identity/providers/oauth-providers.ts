@@ -14,8 +14,8 @@ import type { OAuthProfile, OAuthTokenSet } from './types'
 
 /**
  * A plugin's identities are stored beside the built-in providers' under `plugin:<id>`
- * (`plugins/api/identity.ts`), so `(provider, provider_user_id)` stays the one uniqueness rule and
- * no plugin can collide with `google`, `oidc` or another plugin.
+ * (`@rocketflare/kit-sdk/identity`), so `(provider, provider_user_id)` stays the one uniqueness
+ * rule and no plugin can collide with `google`, `oidc` or another plugin.
  */
 export type PluginProviderKey = `plugin:${string}`
 export type ProviderKey = OAuthProviderName | PluginProviderKey

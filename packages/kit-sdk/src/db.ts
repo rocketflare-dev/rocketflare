@@ -27,6 +27,14 @@ import type { PluginContext } from './types'
  * session advisory locks) outside `transaction()`.
  */
 export { affected, isUniqueViolation, pgErrorCode, rows } from '@rocketflare/kit-core/db/client'
+
+/**
+ * A `LIKE` / `ILIKE` pattern built from input, escaped: `%`, `_` and `\` match themselves, so a
+ * search for `100%` finds a percent sign rather than every row starting `100`. `containsPattern(q)`
+ * is `%q%`, `prefixPattern(q)` is `q%`, and `escapeLike(q)` is the escaped text for a pattern of
+ * your own (`% ${escapeLike(q)}%`, a word start). The kit's own searches use the same three.
+ */
+export { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
 export type { Tenant } from '@rocketflare/kit-core/schema'
 
 /**

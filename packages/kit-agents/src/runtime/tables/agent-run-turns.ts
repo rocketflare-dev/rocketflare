@@ -43,7 +43,7 @@ export const agentRunTurnStatus = pgEnum('agent_run_turn_status', AGENT_RUN_TURN
 
 /**
  * What a row holds. The blocks are the loop's own `ContentBlock`/`ChatMessage` shapes, stored as
- * jsonb and parsed back field by field (`services/agents/turns.ts`), so the type here is loose on
+ * jsonb and parsed back field by field (`runtime/turns.ts`), so the type here is loose on
  * purpose: a row written by an older build must degrade to "not recorded", never to a throw.
  */
 export type AgentRunTurnContent =

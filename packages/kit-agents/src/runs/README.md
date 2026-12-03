@@ -23,7 +23,7 @@ sweeps. How a run executes is `src/runtime/README.md`. How it works: `docs/CONCE
 | `artifacts.ts` | `upsertArtifact`: **`key` is the upsert key** (a redraft replaces itself, safe on a retry); validated against the shared contract HERE, since the size caps keep a jsonb column bounded |
 | `stats.ts` | per-agent stats for the agents page: runs, outcomes, tokens, cost and mean duration over a window, in three grouped queries whatever the number of agents; scoped by `visibleRunsSql` exactly as the runs list |
 | `home.ts` | the agents part of Home: top-level runs per day by outcome and agent, and the newest runs; scoped exactly as the runs list |
-| `sweeps.ts` | the agents' cron work, run by the package's unit: the nightly retention of the tool-loop journal (`AGENT_TRANSCRIPT_RETENTION_DAYS`) and of the audit record (`runPruneAuditEvents`, `AGENT_AUDIT_RETENTION_DAYS`), and the hourly sweep of lost runs (`sweepRun` per row) and the ask reminders |
+| `sweeps.ts` | the runs' cron work, run by the package's unit: the nightly retention of the tool-loop journal (`AGENT_TRANSCRIPT_RETENTION_DAYS`), and the hourly sweep of lost runs (`sweepRun` per row) and the ask reminders. The audit record's retention is governance's (`../governance/audit-retention.ts`) |
 | `run-actor.ts` | who a run acts as, and so what its own rows are written as: a system actor standing in for whoever asked for the run |
 | `tables/` | `agent_runs`, `agent_run_events`, `agent_run_artifacts` |
 

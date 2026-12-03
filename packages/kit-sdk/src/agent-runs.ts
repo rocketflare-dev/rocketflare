@@ -159,7 +159,7 @@ export function agentRunStarter({
   }
 }
 
-// ---- Agents started by plugin events (D42) -----------------------------------------------------
+// ---- Agents started by plugin events -----------------------------------------------------------
 
 /**
  * Declare an AUTOMATIC start in an agent definition: `triggers: [eventTrigger('sites.form.submitted',

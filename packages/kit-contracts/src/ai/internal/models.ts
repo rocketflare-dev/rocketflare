@@ -2,8 +2,8 @@
  * What a model id implies about the request body. Providers change the rules per model, not
  * per provider: Claude 4.7+ refuses `temperature`, Opus 5.5 refuses `thinking: disabled` and a
  * forced `tool_choice`, Sonnet 5.5 turns thinking down with `between_tools` instead. The adapters
- * (`services/ai/client.ts`) build bodies from these traits and the settings form reads them to
- * decide which thinking controls to show, so the two cannot disagree.
+ * (`@rocketflare/kit-ai/models/internal/client`) build bodies from these traits and the settings
+ * form reads them to decide which thinking controls to show, so the two cannot disagree.
  *
  * Pure parsing of the id, no network. A model the parser does not recognise as an older one is
  * treated as the NEWEST generation — the most restrictive shape, which every current model accepts

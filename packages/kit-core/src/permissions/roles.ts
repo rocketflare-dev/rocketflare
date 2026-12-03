@@ -3,9 +3,9 @@
  * on that subject. `kitRoles` is the kit's default; the app passes the matrix it wants as
  * `kit.roles` (`src/kit.ts`): `kitRoles` itself, or a copy with some cells replaced through
  * {@link withCells}. The app's composition hands it to kit-core's unit, so `buildAbility` reads it
- * from the unit list every caller already passes (`./abilities.ts`), and every surface — the
- * session, an API key, an MCP token, an agent run's requester, a plugin's `memberCan` — compiles
- * the same one.
+ * from the unit list every caller already passes (`./internal/abilities.ts`), and every surface —
+ * the session, an API key, an MCP token, an agent run's requester, a plugin's `memberCan` —
+ * compiles the same one.
  *
  * **A role is narrowed by replacing a cell, never by appending `cannot`.** CASL lets a later rule
  * undo an earlier one and a `cannot` leaves `manage` answering yes, so the compile emits no
@@ -27,8 +27,9 @@
  * **A cell may carry conditions and field rules** (`./conditions.ts`): a member's `update`/`delete
  * Document` when they added it (`{ ownerUserId: actorRef('userId') }`), their `AgentRun`s, the roster
  * fields a role reads. A condition names only the fields its subject declares
- * (`@rocketflare/shared/kit/subjects`), in forms the list interpreter translates; the check refuses
- * anything else at startup. Every check that may meet a conditional rule passes the INSTANCE.
+ * (`@rocketflare/kit-contracts/registry/subjects`), in forms the list interpreter translates; the
+ * check refuses anything else at startup. Every check that may meet a conditional rule passes the
+ * INSTANCE.
  *
  * Pure data and pure functions: no logger, no database.
  */
@@ -270,7 +271,8 @@ export const kitRoles: RoleMatrix<BuiltInRole> = deepFreeze({
         // Chat is for everyone; ownership is the service's user filter.
         Conversation: manage,
         // Anyone may start a run; a member sees, answers and cancels the runs they requested
-        // (an admin IN the run's unit sees every one: `services/agents/visibility.ts`).
+        // (an admin IN the run's unit sees every one:
+        // `packages/kit-agents/src/runs/visibility.ts`).
         AgentRun: [
           { actions: ['create'] },
           { actions: ['manage'], when: { requestedByUserId: me } },

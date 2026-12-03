@@ -1,8 +1,9 @@
 /**
  * Domain settings — per organisation and unit: who may open it (`tenant` | `groups`) and whether
- * it is on (`db/schema/domain-settings.ts`, docs/CONCEPTS.md §1 "Domain access and the kill switch").
+ * it is on (`org/tables/domain-settings.ts`, docs/CONCEPTS.md §1 "Domain access and the kill
+ * switch").
  *
- * Three readers, one rule (`resolveOpenDomains` in `permissions/domains.ts`):
+ * Three readers, one rule (`resolveOpenDomains` in `permissions/internal/domains.ts`):
  *
  * - a PERSON's credential — the cookie session reads the rows in its one query; an API key, an MCP
  *   token and an agent run's requester read them here (`listDomainSettings`) — folds them into

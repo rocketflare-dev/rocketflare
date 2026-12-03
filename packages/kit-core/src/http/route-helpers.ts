@@ -12,8 +12,8 @@
  * Never `c.get('auth' | 'db')` by hand in a route. `defer(fn)` runs a side effect through
  * `waitUntil` (awaited inline when there is no ExecutionContext — tests, Node tooling) and logs
  * instead of throwing, so an email or activity write can never fail the response. `realtime`
- * bundles that `defer` with the platform's hub for `services/realtime.ts` nudges — routes pass
- * it to services, never address the hub themselves. `tracer` is the request's
+ * bundles that `defer` with the platform's hub for `realtime/internal/realtime.ts` nudges — routes
+ * pass it to services, never address the hub themselves. `tracer` is the request's
  * Langfuse batcher (or the no-op) for `withAgentTrace` / `traceChatClient`.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -111,9 +111,6 @@ export function withAuthAndDb(c: AppContext): RouteContext {
   }
   return { ...ctx, tenantId: ctx.tenantId }
 }
-
-/** Routes that only make sense multi-tenant answer 404 `tenancy_mode_single` in `single`. */
-export { requireMultiTenant } from '../org/tenancy'
 
 /**
  * A `:id`-style param that must be a UUID; anything else is a 404 (never a DB error). A service

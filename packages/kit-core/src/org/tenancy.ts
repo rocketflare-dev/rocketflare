@@ -1,7 +1,8 @@
 /**
- * The tenancy mode as a check a SERVICE makes for itself, with no Hono context. What only makes
- * sense with several organisations — create or delete one, the admin list, a per-organisation
- * flag override — answers 404 `tenancy_mode_single` in `single` mode, wherever it is asked.
+ * The tenancy mode as a check a service or a route makes for itself, with no Hono context. What
+ * only makes sense with several organisations — create or delete one, the admin list, a
+ * per-organisation flag override — answers 404 `tenancy_mode_single` in `single` mode, wherever it
+ * is asked. Its one public home.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { CoreConfig } from '../config'

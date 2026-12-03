@@ -1,5 +1,5 @@
 /**
- * Domain grants — "group X holds role R in unit D" (`db/schema/domain-grants.ts`).
+ * Domain grants — "group X holds role R in unit D" (`org/tables/domain-grants.ts`).
  *
  * Two halves. The READ every non-cookie credential needs (`listUserDomainGrants`: an API key, an
  * MCP token, an agent run's requester — the cookie path gets the same rows from `resolveSession`'s

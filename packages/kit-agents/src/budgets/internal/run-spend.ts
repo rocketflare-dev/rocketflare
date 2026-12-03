@@ -1,8 +1,8 @@
 /**
  * Which runs a spend read sums, said by the package that owns `agent_runs`. kit-ai's ledger
- * (`../ai/usage.ts`) sums whatever runs it is handed, as a subquery of run ids; the runs
- * themselves are this package's to know, so the subqueries are built here and handed down, and
- * each read stays one statement.
+ * (`@rocketflare/kit-ai/spend/usage`) sums whatever runs it is handed, as a subquery of run ids;
+ * the runs themselves are this package's to know, so the subqueries are built here and handed down,
+ * and each read stays one statement.
  *
  * - **A run's tree**: the run and every run it spawned, and theirs (`agent_runs.parent_run_id`),
  *   inside its tenant. The run budget meters the tree (a child's budget is carved from its

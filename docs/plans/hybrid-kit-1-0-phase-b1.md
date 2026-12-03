@@ -1741,3 +1741,127 @@ behaviour changed: four doc comments, three comment paths); the "Testing it" com
 package typecheck scripts' existence; every carried-over constant and per-mount detail against the
 code (identifiers were grepped, values not all re-traced); CONCEPTS read end to end for prose
 that went false without naming a path.
+
+## As built: structure fixes (`kit/b1-structure`, 2026-12-03)
+
+Phase 1 of the structure fixes the move left: every item outside kit-ai. kit-ai's share (the
+document-file service, `autonomy_limits`, the budget error, its comment sweep, its two
+`hasFeature(auth.features, …)` callers) waits for Phase 2. No behaviour changed; one commit per
+fix.
+
+### How to move a module after the move
+
+The layout rules are history: each maps a module's 0.x path to where it sits now, so a stub at a
+0.x path is still checked, and the reviewed tree still shows each module's 0.x name. The reviewed
+tree is generated from the packages' folders, so it is never edited by hand.
+
+1. `git mv` the file to its new place in the package (or to another package).
+2. In `scripts/lib/kit-layout.mjs`, edit the rule that places it: change its `to`, or move the
+   rule to the other package's `rules`. A module with no 0.x path (split out of another, or new)
+   instead gets a line in that package's `added`: `'<path under src/>': '<why it exists>'`.
+3. Public or kit-internal: add or rename its subpath in `PACKAGE_ENTRIES` / `INTERNAL_ENTRIES`
+   (`scripts/lib/kit-packages.mjs`). A path with `/internal/` is kit-internal; one with neither is
+   private.
+4. Fix the imports (`rg` the old subpath and the old relative path).
+5. `node scripts/codemod/layout.mjs --write` (the reviewed tree and every moved package's
+   `exports`; it refuses while the plan has problems), then `pnpm kit:ledger`, and
+   `node scripts/plugin-api-doc.mjs` if a plugin-API member moved. A ledger row may be re-keyed;
+   a member never vanishes.
+6. A public name that changes keeps working: leave a stub at the old subpath
+   (`export * from '<new>'`) or re-export the member from its old module, and say which in the
+   porting note.
+7. Update the package README: the folder's line (its words are the layout's `folders` words,
+   which `package-readmes.test.ts` compares), any row naming the module, and the area guide.
+8. Run `pnpm kit:ledger --check`, `pnpm kit:boundaries`, `node scripts/plugin-api-doc.mjs --check`,
+   the kit-only layout and README tests, and the suites for the code touched.
+
+Before this slice step 5 was a hand edit of the generated tree followed by a regeneration that
+read the tree back, and a module created after the move could not be listed at all. Now the tree
+comes from the files (`layoutOrigin` inverts the rules, choosing only among the 0.x paths the tree
+records and throwing on two answers), `added` lists the new modules, and `--write` writes the
+tree and the `exports` in one step. Regenerating with no change was byte-identical.
+
+### The items
+
+- **(a) Audit prune.** `runPruneAuditEvents` moved from kit-agents `runs/sweeps.ts` to the new
+  private `governance/audit-retention.ts` (listed in `added`). Same cron, same task order;
+  `agent-audit.test.ts` imports it from the new module; the unscoped allow-list key is re-keyed.
+- **(b) `requireMultiTenant`** has one home, `@rocketflare/kit-core/org/tenancy` (now a public
+  entry); kit-core `http/route-helpers` no longer re-exports it. Its one importer, the app's
+  `auth/session.ts` route, imports the new subpath. The ledger row is re-keyed with the same hash.
+  Plugins: none import it (the public plugin repository and the private one, counted only).
+- **(c) `hasFeature`.** One definition, public at `@rocketflare/kit-core/features/flags` (listed in
+  `added`), taking the auth object; kit-sdk `auth` re-exports it instead of defining its own, and
+  `@/plugins/api` keeps exporting it. The two definitions were the same `includes` over the same
+  array; they differed only in the first parameter (the auth object or its `features` array) and
+  the name's type (`string` or the registered `FeatureName`). The kit-only array form stays in
+  `features/internal/resolve.ts` for kit-ai's two callers until Phase 2. The plugin-entry hash of
+  `hasFeature` changed (the definition moved); the signature a plugin sees did not.
+- **(d) LIKE helpers.** `escapeLike`, `containsPattern`, `prefixPattern` are exported by
+  `@rocketflare/kit-sdk/db` and `@/plugins/api` (plugin surface 882 → 885 members);
+  `.claude/rules/kit/database.md` now sends app and plugin code there.
+  `like-search-literal.test.ts` proves both routes give the kit's functions. Two published
+  plugins carry their own copy of `escapeLike`; they can drop it at their next release.
+- **(e) `FILE_SCOPES`** is defined once, in `@rocketflare/kit-contracts/files`; the kit-core
+  `files` table imports it and re-exports it and `FileScope` for existing importers.
+  `pnpm db:generate`: "No schema changes".
+- **(f) `BudgetExceededError`: recommendation only, not moved.** It lives in kit-ai
+  `spend/internal/budgets.ts`, extends kit-core's `ApiError`, is kit-internal and on no plugin
+  entry. kit-ai's chat budget throws it; kit-agents' agent and domain budgets throw it; kit-agents'
+  `TenantBudgetExceededError` subclasses it. Nothing in source catches it by class (one test
+  does); the error envelope serves it as an `ApiError`. It cannot go to kit-contracts (zod only,
+  below kit-core), and its wire shape is already there (`budgetExceededDetailsSchema`,
+  `ERROR_CODES.aiBudgetExceeded`, `BudgetScope`). Moving it to kit-core would put an AI-spend
+  error in the core for one subclass's sake. **Recommendation: leave it in kit-ai `spend/`**;
+  Phase 2 fixes the stale paths in its doc comment.
+- **(g) Comment sweep, outside kit-ai.** Measured by the permanent test below (it also counts a
+  comment naming a 0.x stub of `@rocketflare/shared` where the package module is meant): 340
+  findings in 173 files before, 0 after; kit-ai 100 in 64 files, left for Phase 2. My first
+  scanner, without the stub check, counted 285 in 158 files (235 paths, 38 decision numbers,
+  2 fork mentions, 10 false hits on "S3"). Comments only: no code line changed. The new kit-only
+  test `source-comment-paths.test.ts` parses every kit package source file (8,186 comments,
+  about 790 paths checked) and fails on a path that resolves nowhere, a kit subpath not in
+  `exports`, a `@rocketflare/shared` stub name, a decision number or the fork's name. kit-ai is
+  held to a ceiling of exactly 100, which Phase 2 lowers to 0. Floors: over 5,000 comments, over
+  700 paths. A planted stale path, decision number, stub name and missing subpath each failed it.
+  Example code inside a comment (`import('./ui/pages/X')`) is not checked.
+- **(h) `UI_ENTRY_ALLOWED`** (`apps/web/tests/helpers/plugins.ts`) drops three `@/ui/...` paths
+  that no longer exist. No plugin imports them at any tag (public repository; the private one,
+  counted only).
+- **(i) Guidance splits.**
+  - `apps/web/src/plugins/KIT.md` 39,915 → 35,029: its UI section is now
+    `.claude/rules/kit/plugin-ui.md` (5,478), loaded for `apps/web/src/plugins/*/ui/**`.
+  - kit-core `src/db/README.md` 34,827 → 10,131: the table registry is now `src/db/TABLES.md`
+    (25,092), a lookup no `CLAUDE.md` loads. `package-readmes.test.ts` holds such a reference to
+    the guide checks (named by the package README, under the cap, every path and subpath real).
+  - `.claude/rules/kit/testing.md` 40,197 → 23,091, split by test kind: `testing-api.md`
+    (11,720; background work, producers, uploads, what every API test includes; loaded for
+    `apps/web/tests/api/**`, the helpers, kit `testing/` modules and a plugin's `tests/api/**`) and
+    `testing-plugins.md` (6,835; a plugin's tests, `@testkit`, the host's plugin suites).
+    `testing.md` now also loads for a plugin's tests, which it did not before. Its inner-loop
+    example had a path from the repository root, which runs nothing; it is now from `apps/web`.
+
+### Numbers
+
+- Worker bundle (`dist/api/worker.js`, unminified): 5,755,622 → 5,756,352 bytes (+730). A diff
+  of the two shows only comment text, which the unminified bundle keeps. Upload 5,620.72 →
+  5,621.44 KiB, gzip 1,100.93 → 1,101.06 KiB.
+- UI: start-up 189.2 kB JS gzip (+1.0 kB of plugins), 37.5 kB CSS, and Home 25.8 kB, the same
+  before and after.
+- Plugin surface 882 → 885 members (the three LIKE helpers). Ledger 5,024 rows; three rows
+  re-keyed or re-hashed (`requireMultiTenant` re-keyed, same hash; `hasFeature` and `FileScope`
+  re-hashed because their definitions moved), none removed.
+
+### Not verified
+
+- The full gate (the orchestrator runs it); `pnpm test` was run in full twice. The first run failed one kit-only test: the example-feature manifest did not record `FILE_SCOPES`, fixed by `pnpm plugin export example-feature --in-place`. The second run passed every step: cli 283, evals 50, api 2,222, the other web projects 6,695, and the driver suite under neon 20.
+- Phase 2 items (above).
+- The private plugin repository was searched for the changed names (counts only); a published
+  plugin built against the 0.x names was not installed and run.
+- The split rules were checked by `rule-paths.test.ts` (every glob matches a file) and the
+  agent-docs check (no new finding), not by watching which rules a session loads.
+
+Commits: `04e5ac4a` (layout tooling), `c3d0a2d9` (a), `3bd6cc51` (b), `4474aa27` (c), `866b713a`
+(d), `95d44490` (e), `8eaa0f84` (h), `bef14a0b` (g, comments), `a9c04727` (g, test), `22865af4`,
+`5f2989af` and `94d65825` (i), `0e17f98f` (porting note), `91518e3e` (example-feature manifest),
+and this entry.

@@ -1,6 +1,6 @@
 /**
  * The theme tokens the kit's UI reads, each with the fallback it takes when the app's theme does
- * not declare it. The app declares them per theme in `ui/theme.css`; `ui/styles/kit.css` opens
+ * not declare it. The app declares them per theme in `ui/theme.css`; `styles/kit.css` opens
  * with a zero-specificity `:where(:root)` block holding exactly these fallbacks, so any
  * `[data-theme]` block wins over them, and a token a theme leaves out degrades to its fallback
  * instead of breaking the page.

@@ -1,6 +1,6 @@
 /**
- * The member rules (`lib/member-access.ts`) bound to the signed-in person: what People, Invite and
- * General may offer. One place decides; a screen asks.
+ * The member rules (`components/permissions/member-access.ts`) bound to the signed-in person: what
+ * People, Invite and General may offer. One place decides; a screen asks.
  */
 import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import { useMemo } from 'react'

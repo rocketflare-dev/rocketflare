@@ -2,7 +2,7 @@
  * Invitations: the tenant's outgoing list (admin), the public accept flow keyed by
  * token, and MY pending invitations across tenants (banner).
  *
- * Each request is its route's contract (`@rocketflare/shared/routes/invitations`). A pending
+ * Each request is its route's contract (`@rocketflare/kit-contracts/routes/invitations`). A pending
  * invitation may carry the accept `token` and the organisation's name; the banner degrades (no
  * link) when they are absent.
  */

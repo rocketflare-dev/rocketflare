@@ -26,7 +26,7 @@ export const tenants = pgTable(
   {
     id: uuid('id').primaryKey().defaultRandom(),
     name: text('name').notNull(),
-    /** URL-safe identifier (`slugSchema` in src/shared/tenants.ts). */
+    /** URL-safe identifier (`slugSchema` in `@rocketflare/kit-contracts/org/tenants`). */
     slug: text('slug').notNull().unique(),
     status: tenantStatusEnum('status').notNull().default('active'),
     externalOrgId: text('external_org_id').unique(),

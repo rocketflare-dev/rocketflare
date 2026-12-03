@@ -160,7 +160,7 @@ export type RuntimeEnv = AgentRunEnv
 
 /**
  * The run's capabilities: the platform its engine built once for this `run()` and handed to every
- * step (`workflows/agent-run-body.ts`). `realtime` takes the step's nudges, `ai` answers the
+ * step (`runtime/internal/agent-run-body.ts`). `realtime` takes the step's nudges, `ai` answers the
  * agent's models when no keyed provider does, `runs` starts and wakes other runs (`ctx.spawn`, a
  * version `rerun`, a parent woken by its child), `versionId` is recorded on the row, and `storage`
  * and `jobs` answer the agent's plugin context (`storage()`, `emit`). Each is required and may be
@@ -389,7 +389,7 @@ export async function takeSteeringNotes(
   return notes
 }
 
-/** Who a run acts as (`./run-actor.ts`). */
+/** Who a run acts as (`../../runs/run-actor.ts`). */
 export { runActor }
 
 function spawnOf(spawner: ReturnType<typeof createSpawn> | undefined) {
