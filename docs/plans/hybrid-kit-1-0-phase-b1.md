@@ -1383,3 +1383,109 @@ with its reason.
 fix, which changes two globs of one package's type-test programs). No published plugin was
 installed on the moved tree. The commercial plugins were scanned for imports of the 55 rows, not
 built.
+
+## As built: package guidance and docs
+
+S3, on `kit/b1-docs` from `kit/1.0-phase-b` at `981bbfd8`.
+
+**The README shape.** Every `packages/kit-<name>/README.md` opens `# @rocketflare/kit-<name>`, a
+purpose paragraph and a **Not here** line (which sibling owns the neighbouring thing), then exactly
+these headings in this order: *Where it sits* (an `Imports:` line and an `Imported by:` line naming
+kit packages, then the order rule); *Folders* (a table, one row per folder: `(root)` and every
+top-level folder, sub-areas where the layout names them; a folder the layout describes carries the
+layout's own words); *Public, kit-internal and private* (the three tiers, the rule that an app or
+a plugin imports public subpaths only, the package's public modules); *How it works*; *Where a new
+thing goes* (§1.4's decision rules made concrete); *Rules you must not break* (each with its
+guarding test); *Testing it* (tests still in `apps/web/tests` and `apps/cli/tests` until they
+follow their packages, with real commands). `CLAUDE.md` beside it is exactly `@README.md`. An area
+with more to say has an **area guide**, `src/<area>/README.md` with the same one-line `CLAUDE.md`,
+named from the package README; there are ten: kit-core `permissions/`, `db/`, `http/middleware/`,
+`jobs/`; kit-ai `models/`, `tool-loop/`, `knowledge/`, `knowledge/facts/`; kit-agents `runtime/`,
+`runs/`. Sizes: 9 READMEs 8.1–25.9k characters, area guides 8.4–34.8k (kit-core's `db/` is the
+largest, mostly the table registry), 320k in all.
+
+`apps/web/tests/kit-only/package-readmes.test.ts` holds all nine (46 tests): the title and headings
+in order; under 40,000 characters; every top-level folder under `src/` has a row and every row
+names a folder that exists; a folder row's words equal the layout's; `Imports` and `Imported by`
+equal the `package.json` workspace dependencies both ways; every `@rocketflare/kit-*/<subpath>`
+named is in that package's `exports`; every repository path named exists; every area guide is
+named, capped and paired; no decision or slice number. Mutated (a renamed folder row and a
+non-exported subpath in kit-agents' README): two tests failed.
+
+**`KIT.md` files: 22 → 11.** Deleted with their `CLAUDE.md`, folded first: `api/services`,
+`services/ai`, `services/knowledge`, `services/mcp`, `api/middleware`, `permissions`, `db`,
+`db/schema`, `ui/lib`, `api/workflows`, `api/queues`. Where each went:
+
+- `api/services` → kit-core README "How it works" (a service's shape, entry points, the
+  organisation's life cycle, realtime, feature flags); Visibility → `permissions/README.md`.
+- `api/middleware` → `http/middleware/README.md` (the order table, codes, adding one); the mount
+  order also stays in `.claude/rules/kit/api.md`.
+- `permissions` → `permissions/README.md`, section for section.
+- `db` → `db/README.md` (slices and views, the driver seam).
+- `db/schema` → `db/README.md` (the table registry, now by package and complete; conventions; RLS,
+  with the revoked and excluded lists corrected against the code), and `.claude/rules/kit/database.md`
+  (the schema barrel, conventions for every table, the adding-a-table checklist, domain first).
+- `api/queues` → `jobs/README.md`.
+- `services/ai` → kit-ai README and its `models/`, `tool-loop/`, `knowledge/` guides.
+- `services/knowledge` → `knowledge/facts/README.md`; ingest and retrieval rules → `knowledge/README.md`.
+- `services/mcp` → kit-mcp README.
+- `ui/lib` → kit-ui README (one row per destination folder: `api/`, `streams/`, `navigation/`,
+  `display/`, `styles/`, the component folders).
+- `api/workflows` → the run body to `runtime/README.md`; the Cloudflare adapter and its tests to
+  the kit-platform-cloudflare README.
+- `services/agents` (kept: the folder holds the app's registry and examples) → runtime and runs
+  rules to kit-agents' README and guides; the file is now a short guide to the registry, the
+  examples and adding an agent.
+
+Kept and brought up to date: root `KIT.md`, `apps/web/src/{ui,plugins}`, `ui/pages/{agents,chat,
+documents,settings}`, `api/routes`, `apps/cli`, `packages/shared` (31k → 6k: the kit contracts went
+to kit-contracts' README), `tests/driver`. Dropped as kit-only: the `binding-read` ratchet
+paragraph. Corrected rather than copied: the RLS lists, the token-encryption module and column,
+two helpers that are now private.
+
+**Rules.** Every `.claude/rules/kit/*.md` `paths:` re-pointed: four globs matched nothing after the
+move (`kit-config/**`, `api/scheduled.ts`, `platform/cloudflare/**`, `services/ai/tools/**`).
+`apps/web/tests/kit-only/rule-paths.test.ts` fails a glob that matches no file and a kit package
+source file that loads no rule beyond code quality; on the previous globs it failed both.
+
+**Stale paths.** A scratch scanner over the guidance files (docs, rules, skills, every `KIT.md`,
+`CLAUDE.md` and `README.md`, the guard's rules): 269 stale paths in 41 files before; 64 in 15
+after, of which none is a moved file: 10 are the guard's match lists (below), 2 are
+package-relative names the scanner misreads, the rest are `apps/web/scripts/` paths written
+relative, gitignored or generated files, placeholders and paths inside a plugin's tree.
+`rf-agent-docs`' `check.mjs`: rule-glob failures 4 → 0, warnings 295 → 48 (all generated
+`docs/design/` paths and line-count targets); the two `/rf-replant` failures predate this.
+
+**Root and the copy's developer.** `KIT.md`'s Architecture block draws the tree as it is (the
+scaffold under `apps/web/src`, the nine packages with one line each, a paragraph on tiers and the
+import order); "Changing the core" says the packages are sealed (extended through seams, replaced
+whole by an upgrade) and that the guard still steers an edit to one. `docs/ADAPTING.md` §3 and
+`rf-how-do-i` say the same. The guard's advice no longer names moved files (`permissions/abilities.ts`,
+`coreHandlers`), its package rule says "sealed", and its session text says so first.
+
+**Gaps in the guard, reported, not changed:**
+- `packages/kit-*/**` is the `steer` tier (refused once, then allowed and recorded); §13 of the plan
+  wants a `sealed` tier whose refusal names copy-out, patch and eject (B2).
+- `packages/kit-*/**/CLAUDE.md` matches `app-guidance` (`**/CLAUDE.md`, the open tier, matched
+  before steer), so an edit to a package's `CLAUDE.md` passes as the app's own guidance; the 0.x
+  upgrader would also call it app-owned. The package READMEs were not added to `guidance.kit`:
+  they are sealed package files, covered by `core` and the `kit-packages` rule, not co-owned
+  guidance with an app half.
+- Seven steer rules match only moved paths (`auth` partly, `middleware`, `tenancy-seam`,
+  `permissions`, `queue-dispatch`, `observability`, `ui-primitives`), so their specific advice
+  never shows; package files get the generic package advice. Re-point them at the package paths,
+  ahead of `kit-packages`.
+
+**Structure findings** (for the owner before 1.0 freezes the paths): see the slice report; in
+short, `knowledge/documents/files.ts` is file service; budgets are split across kit-ai `spend/`
+and kit-agents `budgets/` with a shared error; `autonomy_limits` lives in kit-ai but is
+administered only by kit-agents; `runs/sweeps.ts` holds the audit prune; `requireMultiTenant` has
+two public homes; `features/` has no public subpath; LIKE escaping has no public subpath;
+`FILE_SCOPES` is defined in kit-contracts and mirrored in kit-core; 85 source comments in 70
+package files still name old paths.
+
+**Not verified:** the full gate (the orchestrator runs it); the API and UI suites (no code
+behaviour changed: four doc comments, three comment paths); the "Testing it" commands beyond the
+package typecheck scripts' existence; every carried-over constant and per-mount detail against the
+code (identifiers were grepped, values not all re-traced); CONCEPTS read end to end for prose
+that went false without naming a path.
