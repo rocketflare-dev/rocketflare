@@ -2,10 +2,6 @@
 export const KIT_PACKAGE_IDS: readonly string[]
 /** Where the files of each package placed by folder sit before it moves: `[folder, prefix]` pairs. */
 export const IN_PLACE_ROOTS: Readonly<Record<string, ReadonlyArray<readonly [string, string]>>>
-/** The in-place table's file, repo-relative. */
-export const IN_PLACE_TABLE: string
-/** Where each file of the packages placed file by file sits before its package moves. */
-export const IN_PLACE_FILES: Readonly<Record<string, Readonly<Record<string, string>>>>
 /** `'kit-core/db/client'` → `{ id: 'kit-core', subpath: 'db/client' }`. */
 export function parseKitKey(key: string): { id: string; subpath: string }
 /** True when package `id` has its own folder with a `package.json`. */
