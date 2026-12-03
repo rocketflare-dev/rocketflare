@@ -263,7 +263,7 @@ export function pairSites(file, text) {
  * The one file that may build a host from the two request helpers, `hostOf` itself: by package and
  * subpath (`./kit-files.mjs`).
  */
-export const HOST_OF_FILE = 'kit-core/middleware/host'
+export const HOST_OF_FILE = 'kit-core/http/middleware/host'
 
 /**
  * The call sites over the kit's packages and the shell (an installed plugin's files are its own

@@ -47,25 +47,25 @@ const webRelative = (repoRelative: string) =>
  * the package is.
  */
 const CORE_UNSCOPED_ALLOWLIST: Record<string, string> = {
-  'kit-core/auth/api-keys':
+  'kit-core/identity/api-keys/internal/api-keys':
     'touchApiKeyUsage stamps last_used_at by primary key on a key that has already authenticated (and which carries its own tenantId)',
-  'kit-core/services/auth':
+  'kit-core/identity/admission':
     'the pre-tenant login path: hasPendingInvitation looks an invitation up by email before any membership exists, and membershipCount counts a user across every tenant — that is the "has no memberships" gate',
-  'kit-core/services/storage':
+  'kit-core/files/internal/storage':
     'deleteStoredFile removes a row by primary key that its caller already resolved under the tenant predicate',
-  'kit-core/services/invitations':
+  'kit-core/org/invitations':
     "pruneInvitations is the nightly cron: expired invitations are deleted across every tenant, which is the job; revokeEveryInvitationIssuedBy ends a blocked person's pending invitations in every tenant, because a block withdraws their authority everywhere",
-  'kit-core/scheduled':
+  'kit-core/jobs/internal/scheduled':
     'runPruneAiSpans is the nightly trace-store retention: spans past the cutoff are deleted across every tenant in ONE statement, which Postgres answers from the (tenant_id, started_at) index — one DELETE per tenant cost a round trip each under neon; runPruneEvents is the same for plugin_events past EVENTS_RETENTION_DAYS (D42), from its (tenant_id, created_at) index',
-  'kit-agents/services/agents/sweeps':
+  'kit-agents/runs/sweeps':
     'the kit:agents nightly retention, like the span prune: runPruneAgentTurns deletes the agent_run_turns journal of runs settled past AGENT_TRANSCRIPT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, updated_at) index; runPruneAuditEvents the same for audit_events past AGENT_AUDIT_RETENTION_DAYS, from its (tenant_id, at) index; the hourly sweeps pick due runs and asks across every tenant and then act on each row under its own tenantId',
-  'kit-core/utils/db/tenant-helpers':
+  'kit-core/org/internal/tenant-creation':
     'assertMayOwnAnother counts the organisations ONE person owns across every tenant — that is the MAX_OWNED_TENANTS_PER_USER ceiling, read under a lock on the user row',
-  'kit-mcp/services/mcp/retention':
+  'kit-mcp/retention':
     'runPruneMcp is the nightly MCP retention: calls past MCP_CALL_RETENTION_DAYS, tokens past their own expiry and spent refresh tokens past the retry grace and grants whose code was never redeemed are cleared across every tenant in one statement each, like the span prune; a stale client metadata cache row goes only when no grant in any tenant names its client',
-  'kit-core/services/uploads/service':
+  'kit-core/files/uploads':
     "receiveLocalUpload is the Worker's own stand-in for R2's presigned PUT, served whenever the R2 key pair is not set (development, and a deployed Worker up to 10 MB): it runs before any session, so the upload id names the row and the token hash stored on it is the credential, exactly as a signature is on R2; prunePendingUploads is the nightly cron deleting upload reservations past their confirm deadline across every tenant, from the (tenant_id, expires_at) index, and looking the confirmed ones' keys up in files by key alone (a key embeds its tenant's prefix and is unique)",
-  'kit-core/observability/span-store':
+  'kit-core/observability/internal/span-store':
     'insertSpans is an INSERT, never a read: every row carries the tenant_id of the trace that recorded it (a span without one is dropped by toSpanRow), and one flush may hold spans from more than one tenant',
 }
 

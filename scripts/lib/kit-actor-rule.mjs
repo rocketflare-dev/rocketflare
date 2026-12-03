@@ -77,7 +77,7 @@ export const PLUGIN_ENTRIES = Object.freeze([
 export const PLUGIN_ENTRY_GROUP = 'plugin-entries'
 
 /** Where `Actor` and its kinds are declared: package and subpath (`./kit-files.mjs`). */
-export const ACTOR_FILE = 'kit-core/permissions/actor'
+export const ACTOR_FILE = 'kit-core/permissions/internal/actor'
 export const ACTOR_TYPES = Object.freeze(['Actor', 'PersonActor', 'SystemActor', 'PublicActor'])
 
 /** The baseline of judged functions that fail: may only shrink. */
@@ -108,40 +108,40 @@ export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-des
  */
 export const ACTOR_EXEMPT = Object.freeze([
   Object.freeze({
-    file: 'kit-core/services/activity',
+    file: 'kit-core/activity/activity',
     name: 'recordActivity',
     kind: 'deprecated',
     reason: `${DEPRECATED_REASON}: the old form of \`recordActivityAs\`, which six published plugins call; handed no context, it records no actor (the three columns stay null, as every row before them)`,
   }),
   Object.freeze({
-    file: 'kit-core/services/notifications',
+    file: 'kit-core/notifications/notifications',
     name: 'notify',
     kind: 'by-design',
     reason:
       'a notification is a message TO `userId`, with no actor columns; the act that caused it is recorded by the caller’s own activity or audit row',
   }),
   Object.freeze({
-    file: 'kit-core/services/notifications',
+    file: 'kit-core/notifications/notifications',
     name: 'notifyMany',
     kind: 'by-design',
     reason: 'as `notify`: messages to people, the act recorded by the caller’s own row',
   }),
   Object.freeze({
-    file: 'kit-ai/services/ai/usage',
+    file: 'kit-ai/spend/usage',
     name: 'recordUsage',
     kind: 'by-design',
     reason:
       'a meter: `userId` is who is billed and whose daily cap it counts against, `domain` the unit; who acted is on the activity or audit row of the same work',
   }),
   Object.freeze({
-    file: 'kit-core/services/domain-switch',
+    file: 'kit-core/org/internal/domain-switch',
     name: 'requireUnitOn',
     kind: 'read-only',
     reason:
       'a guard whose answer is the same for every caller by design: a unit switched off runs no code whoever calls',
   }),
   Object.freeze({
-    file: 'kit-ai/services/ai/ingest',
+    file: 'kit-ai/knowledge/documents/ingest',
     name: 'ingestText',
     kind: 'by-design',
     reason:
@@ -155,7 +155,8 @@ export const ACTOR_EXEMPT = Object.freeze([
       'its answer is the organisation’s configuration (is a chat model set up?): the same for every caller',
   }),
   Object.freeze({
-    file: 'kit-sdk',
+    // The app's plugin API barrel (shell), not a kit-sdk module.
+    file: 'apps/web/src/plugins/api/index.ts',
     name: 'chatModelAvailable',
     kind: 'read-only',
     reason: 'the published form of `chatModelAvailableWith`, over the app’s platform: as it',

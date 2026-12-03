@@ -8,6 +8,7 @@
  */
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { packageEntries } from '../../../../scripts/lib/ledger-entries.mjs'
 import {
   createLedgerHasher,
@@ -521,6 +522,21 @@ describe('kit types that depend on the app’s registry', () => {
     expect(swapped).toContain('bindings: { readonly LEDGER_FIXTURE_BINDING: string }')
     expect(swapped).toContain("roles: 'owner' | 'admin' | 'member' | 'support' | 'ledger-auditor'")
     expect(swapped).not.toContain('AppBindings')
+  })
+
+  it('names the schema and config modules by kit key, wherever the package sits', () => {
+    const swapped = fixtureRegistrySource(
+      ts,
+      'env.ts',
+      "declare module './kit/registry' {\n  interface DatabaseRegistry {\n    schema: S\n  }\n  interface ConfigRegistry {\n    config: C\n  }\n}\n",
+      REPO_ROOT
+    )
+    expect(swapped).toContain(
+      `schema: typeof import('${REPO_ROOT}/${kitFile('kit-core/schema').replace(/\.ts$/, '')}')`
+    )
+    expect(swapped).toContain(
+      `config: import('${REPO_ROOT}/${kitFile('kit-core/config').replace(/\.ts$/, '')}').CoreConfig`
+    )
   })
 })
 

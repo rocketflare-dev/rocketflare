@@ -33,6 +33,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
+import { kitFile } from './kit-files.mjs'
 
 const require = createRequire(import.meta.url)
 
@@ -59,8 +60,10 @@ export function hashShape(shape) {
 
 /**
  * The interfaces an app fills by module augmentation, and what the FIXTURE registry puts in each
- * key instead (`--registries`). `{abs}` is the repository root. A key the fixture does not know is
- * replaced by a one-member object, so any key an app adds is still swapped.
+ * key instead (`--registries`). `{abs}` is the repository root; `{kit:<key>}` is the module a kit
+ * key names (`kit-core/schema`), wherever its package sits, without its extension. A key the
+ * fixture does not know is replaced by a one-member object, so any key an app adds is still
+ * swapped.
  */
 export const REGISTRY_INTERFACES = Object.freeze([
   'KitRegistry',
@@ -74,10 +77,18 @@ const FIXTURE_KEYS = Object.freeze({
   emailMessage: '{ readonly ledgerFixtureMessage: true }',
   objectBucket: '{ readonly ledgerFixtureBucket: true }',
   roles: "'owner' | 'admin' | 'member' | 'support' | 'ledger-auditor'",
-  schema: "typeof import('{abs}/apps/web/src/db/schema/pkg/core')",
-  config:
-    "import('{abs}/apps/web/src/kit-config/core').CoreConfig & { readonly LEDGER_FIXTURE: string }",
+  schema: "typeof import('{kit:kit-core/schema}')",
+  config: "import('{kit:kit-core/config}').CoreConfig & { readonly LEDGER_FIXTURE: string }",
 })
+
+/** A fixture key's type text for the repository at `repoRoot`. */
+const fixtureKey = (text, repoRoot) =>
+  text
+    .replaceAll('{abs}', repoRoot)
+    .replace(
+      /\{kit:([^}]+)\}/g,
+      (_, key) => `${repoRoot}/${kitFile(key, { repoRoot }).replace(/\.[cm]?[jt]sx?$/, '')}`
+    )
 
 /**
  * `text` with every augmentation of a registry interface (`declare module '…' { interface
@@ -105,7 +116,7 @@ export function fixtureRegistrySource(ts, fileName, text, repoRoot) {
         .filter(Boolean)
         .map(
           k =>
-            `    ${k}: ${(FIXTURE_KEYS[k] ?? `{ readonly ledgerFixture_${k}: true }`).replaceAll('{abs}', repoRoot)}`
+            `    ${k}: ${fixtureKey(FIXTURE_KEYS[k] ?? `{ readonly ledgerFixture_${k}: true }`, repoRoot)}`
         )
         .join('\n')
       edits.push({ start: node.members.pos, end: node.members.end, text: `\n${body}\n  ` })

@@ -17,7 +17,7 @@ const configsIn = (source: string) =>
 
 describe('SEARCH_TEXT_CONFIG', () => {
   it('the schema generates search_vector with the same text-search configuration', () => {
-    const schema = readKitFile('kit-ai/db/schema/chunks')
+    const schema = readKitFile('kit-ai/knowledge/tables/chunks')
     const configs = configsIn(schema)
     expect(configs.length).toBeGreaterThan(0)
     for (const config of configs) expect(config).toBe(SEARCH_TEXT_CONFIG)

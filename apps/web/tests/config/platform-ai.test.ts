@@ -159,25 +159,32 @@ describe('the neutral side over the neutral fakes', () => {
 const REPO = path.resolve(__dirname, '../../../..')
 const ts_ = { match: /\.ts$/ }
 
+/** kit-core's job handlers, each in the area that owns its job (kit-ai's are in the package). */
+const CORE_JOB_HANDLERS = [
+  'kit-core/activity/activity-record',
+  'kit-core/email/email-send',
+  'kit-core/events/event-deliver',
+  'kit-core/org/tenant-purge',
+].map(key => kitFile(key))
+
 /**
  * Every kit file that reads the hosted models or the converter, or hands them on, repo-relative:
  * kit files by package and subpath (`scripts/lib/kit-files.mjs`), the app's routes by path.
  */
 const NEUTRAL_FILES = [
   kitFile('kit-core/platform/types'),
-  ...kitFiles('kit-ai/services/ai', ts_),
-  ...kitFiles('kit-ai/services/knowledge', ts_),
-  kitFile('kit-agents/services/agents/definition'),
-  kitFile('kit-agents/services/agents/runtime'),
-  kitFile('kit-agents/services/agents/replay'),
-  kitFile('kit-agents/services/agents/inventory'),
-  kitFile('kit-core/services/home'),
-  kitFile('kit-mcp/services/mcp/tools'),
-  kitFile('kit-mcp/services/mcp/authorization'),
-  kitFile('kit-core/services/uploads/targets'),
-  kitFile('kit-agents/workflows/agent-run-body'),
-  ...kitFiles(['kit-core/queues/handlers', 'kit-ai/queues/handlers'], ts_),
-  kitFile('kit-ai/routes/agui'),
+  // All of kit-ai: its services, the knowledge tools, its job handlers and the AG-UI router.
+  ...kitFiles('kit-ai', ts_),
+  kitFile('kit-agents/definition'),
+  kitFile('kit-agents/runtime/internal/runtime'),
+  kitFile('kit-agents/runtime/internal/replay'),
+  kitFile('kit-agents/governance/inventory'),
+  kitFile('kit-core/home/home'),
+  kitFile('kit-mcp/tools'),
+  kitFile('kit-mcp/authorization'),
+  kitFile('kit-core/files/upload-targets'),
+  kitFile('kit-agents/runtime/internal/agent-run-body'),
+  ...CORE_JOB_HANDLERS,
   'apps/web/src/api/routes/chat.ts',
   'apps/web/src/api/routes/ai-config.ts',
   'apps/web/src/api/routes/ai-documents.ts',

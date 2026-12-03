@@ -3,23 +3,23 @@
  * exports there; `apps/web/tests/kit-only/codemod-layout.test.ts` typechecks against this.
  */
 
-export type Tier = 'public' | 'kit-internal' | 'private'
+import type { PackageLayout, Tier } from '../lib/kit-layout.mjs'
 
-/** `[from, to, reason?]`: a repo path (a file, or a folder ending in `/`) → a path under `src/`. */
-export type LayoutRule = readonly [string, string] | readonly [string, string, string]
+export type { LayoutRule, PackageLayout, Tier } from '../lib/kit-layout.mjs'
+export {
+  FOLDER_LIMIT,
+  LAYOUT,
+  LAYOUT_PACKAGES,
+  layoutDestination,
+  layoutRule,
+  layoutSubpath,
+  STANDARD_ROOT_FILES,
+} from '../lib/kit-layout.mjs'
 
-export interface PackageLayout {
-  purpose: string
-  folders: Readonly<Record<string, string>>
-  rules: readonly LayoutRule[]
-  large: Readonly<Record<string, string>>
-  single: Readonly<Record<string, string>>
-}
-
-export const LAYOUT_PACKAGES: readonly string[]
-export const STANDARD_ROOT_FILES: Readonly<Record<string, string>>
-export const FOLDER_LIMIT: number
-export const LAYOUT: Readonly<Record<string, PackageLayout>>
+/** The folder-prefix roots the nine packages were placed by before the layout. */
+export const PREFIX_ROOTS: Readonly<Record<string, readonly (readonly [string, string])[]>>
+/** The subpath a file of the nine had before the layout, or null. */
+export function subpathBeforeLayout(id: string, file: string): string | null
 
 export interface PlannedFile {
   pkg: string
@@ -33,22 +33,6 @@ export interface PlacedFile extends PlannedFile {
   rule: { index: number; from: string; to: string; reason?: string }
 }
 
-export function layoutRule(
-  id: string,
-  file: string,
-  layout?: Readonly<Record<string, PackageLayout>>
-): { index: number; from: string; to: string; reason?: string } | null
-export function layoutDestination(
-  id: string,
-  file: string,
-  tier: 'public' | 'kit-internal' | null,
-  layout?: Readonly<Record<string, PackageLayout>>
-): string | null
-export function layoutSubpath(dest: string): string
-/** The layout as the map's `movedPathOf` table: the nine by the layout, the rest by `PACKAGE_ROOTS`. */
-export function layoutRoots(
-  layout?: Readonly<Record<string, PackageLayout>>
-): (id: string, oldPath: string) => string | null
 export function folderOf(dest: string): string
 export function areaOf(dest: string): string
 export function placeAll(
@@ -71,6 +55,11 @@ export function renderTree(
   placed: readonly PlacedFile[],
   options: { before: (p: PlacedFile) => string | null; layout?: Readonly<Record<string, PackageLayout>> }
 ): string
+/** The in-place table `kit-files.mjs` reads, from the placements. */
+export function inPlaceTable(placed: readonly PlacedFile[]): {
+  generatedBy: string
+  packages: Record<string, Record<string, string>>
+}
 export function plannedFiles(
   root: string,
   options?: { edges?: boolean }

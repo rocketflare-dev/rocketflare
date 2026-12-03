@@ -102,18 +102,18 @@ const REPO = path.resolve(__dirname, '../../../..')
 const NEUTRAL_FILES = [
   'kit-core/platform/types',
   'kit-core/platform/host',
-  'kit-agents/workflows/agent-run-body',
-  'kit-agents/services/agents/runs',
-  'kit-agents/services/agents/runtime',
-  'kit-agents/services/agents/children',
-  'kit-agents/services/agents/versions',
-  'kit-agents/services/agents/definition',
-  'kit-agents/services/agents/asks',
-  'kit-agents/services/agents/run-reads',
-  'kit-agents/services/agents/run-actions',
-  'kit-agents/services/agents/triggers',
-  'kit-core/services/admin',
-  'kit-core/services/admin-console',
+  'kit-agents/runtime/internal/agent-run-body',
+  'kit-agents/runs/internal/runs',
+  'kit-agents/runtime/internal/runtime',
+  'kit-agents/runtime/children',
+  'kit-agents/runtime/versions',
+  'kit-agents/definition',
+  'kit-agents/interrupts/asks',
+  'kit-agents/runs/run-reads',
+  'kit-agents/runs/run-actions',
+  'kit-agents/runs/triggers',
+  'kit-core/admin/internal/admin',
+  'kit-core/admin/admin-console',
   'apps/web/src/api/routes/agents.ts',
   'apps/web/src/api/routes/admin.ts',
 ]
@@ -174,7 +174,7 @@ describe('the run engine is platform-neutral', () => {
     const cf = referencesOf('kit-platform-cloudflare/runs')
     expect(cf.types).toContain('Workflow')
     expect(cf.reads.length).toBeGreaterThan(0)
-    const adapter = referencesOf('kit-platform-cloudflare/workflows/agent-run')
+    const adapter = referencesOf('kit-platform-cloudflare/agent-run')
     expect(adapter.modules).toContain('cloudflare:workers')
     expect(adapter.types).toContain('WorkflowStep')
   })

@@ -1,7 +1,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { kitDir, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { UI_PACKAGES } from '../../../../scripts/lib/source-roots.mjs'
 import { uiWatchIgnored } from '../../vite.config'
 
@@ -153,22 +153,12 @@ function unscannedFiles(
   return files.filter(f => !globs.some(g => path.posix.matchesGlob(f, g)))
 }
 
-/**
- * kit-ui's folders, in place (`src/ui`) or moved (the package's `src/`): every subfolder but the
- * app's, which only sit beside it in place: its pages, public assets, its brand (`brand/`, scanned
- * by the app's `index.css`), and the stylesheets themselves.
- */
-const APP_UI_FOLDERS = new Set(['brand', 'pages', 'public', 'styles'])
-
 describe("the kit's UI is scanned by the kit's own stylesheet", () => {
   it('every .ts/.tsx of kit-ui, outside the pages, is under a kit.css glob', () => {
     const REPO = path.resolve(WEB, '../..')
-    const root = kitDir('kit-ui')
-    const folders = readdirSync(path.join(REPO, root)).filter(
-      n => !APP_UI_FOLDERS.has(n) && isDir(path.join(REPO, root, n))
-    )
-    expect(folders).toEqual(expect.arrayContaining(['components', 'hooks', 'lib']))
-    const files = folders.flatMap(n => kitFiles(`kit-ui/${n}`, { match: /\.tsx?$/ }))
+    // kit-ui's own files, in place or moved; never the app's pages, brand or stylesheets.
+    const files = kitFiles('kit-ui', { match: /\.tsx?$/ })
+    expect(files.length).toBeGreaterThan(150)
     const kitCss = kitFile('kit-ui/styles/kit.css')
     const text = readFileSync(path.join(REPO, kitCss), 'utf8')
     expect(unscannedFiles(files, [{ path: kitCss, text }])).toEqual([])

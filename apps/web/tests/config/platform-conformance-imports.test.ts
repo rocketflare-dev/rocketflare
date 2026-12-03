@@ -24,17 +24,17 @@ const LIBRARIES = new Set(['vitest', 'zod'])
  * the list holds wherever the packages are and however the import is spelled.
  */
 const ALLOWED_MODULES = [
-  'kit-contracts/kit/jobs',
+  'kit-contracts/registry/jobs',
   'kit-contracts/ai/config',
   'kit-contracts/ai/embeddings',
-  'kit-contracts/kit/realtime',
+  'kit-contracts/registry/realtime',
   'kit-core/platform/types',
   // The kit's Workers AI adapters: written against `ModelRuntime` alone (`platform-ai.test.ts`
   // holds them to it), they are how every caller reads a hosted model's answer.
-  'kit-ai/services/ai/client',
-  'kit-ai/services/ai/errors',
-  'kit-ai/services/ai/rerank',
-  'kit-ai/services/ai/types',
+  'kit-ai/models/internal/client',
+  'kit-ai/models/internal/errors',
+  'kit-ai/models/internal/rerank',
+  'kit-ai/models/types',
 ]
 /** The suites' own marker module, beside them. */
 const ALLOWED = new Set([

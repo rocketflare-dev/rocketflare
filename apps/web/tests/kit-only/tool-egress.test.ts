@@ -99,7 +99,7 @@ describe('plugin check — egress', () => {
     const problems = egressProblems(report, declarations)
     expect(problems.map(p => `${p.severity}:${p.unit}:${p.tool}:${p.file}`)).toEqual([
       'fail:gamma:gamma_list:g.ts',
-      `fail:core:app_tool:${kitFile('kit-ai/services/ai/tools')}`,
+      `fail:core:app_tool:${kitFile('kit-ai/knowledge/tools')}`,
       'fail:delta:delta_send:d.ts',
     ])
     expect(problems[0]?.fix).toMatch(/send your data outside your organisation/)

@@ -65,8 +65,9 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
+import { globToRegExp } from './lib/gate-changed.mjs'
 import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from './lib/git-lib.mjs'
-import { kitDir, kitFile } from './lib/kit-files.mjs'
+import { kitDir, kitFile, kitFiles, kitKeyOf } from './lib/kit-files.mjs'
 import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { MANIFEST_FILE, readManifest } from './lib/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
@@ -194,59 +195,64 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
  * seams, and how the model is handed tools. A release touching one prints a WARNING, never a
  * failure, recommending a diff-scoped `standard` audit (`/rf-security standard <prev>..HEAD`).
  *
- * A kit package's files are named by package and subpath (`kit-core/auth/**`,
+ * A kit package's files are named by package and subpath (`kit-core/identity/**`,
  * `./lib/kit-files.mjs`), so the list follows the packages when they move; the app's own by path.
  */
 export const AUDIT_CADENCE_GLOBS = Object.freeze([
-  // Authentication: sessions, keys, magic links, OAuth/OIDC providers, the auth routes
-  'kit-core/auth/**',
+  // Authentication: sign-in, sessions, keys, magic links, OAuth/OIDC providers, IdP-managed
+  // tenancy and admission, the auth routes
+  'kit-core/identity/**',
   'apps/web/src/api/routes/auth/**',
   'apps/web/src/units/sso.ts',
-  'kit-core/middleware/auth',
-  'kit-core/middleware/csrf',
-  'kit-core/middleware/permissions',
-  'kit-core/middleware/public-mounts',
-  'kit-core/services/auth',
-  // Tenancy, roles and row-level security
+  'kit-core/http/middleware/auth',
+  'kit-core/http/middleware/csrf',
+  'kit-core/http/middleware/internal/permissions',
+  'kit-core/http/middleware/public-mounts',
+  // Tenancy, roles, row visibility and row-level security
   'kit-core/permissions/**',
+  'kit-core/features/internal/resolve',
   'packages/shared/src/permissions.ts',
-  'kit-core/services/access',
-  'kit-core/services/access-sql',
-  'kit-core/services/member-ability',
-  'kit-core/services/idp-tenancy',
-  'kit-core/db/tenant-scope',
-  'kit-core/db/schema/rls',
+  'kit-core/db/internal/tenant-scope',
+  'kit-core/db/internal/rls',
   // The identity and plugin seams
   'kit-sdk/identity*',
   'kit-sdk/auth',
   'kit-sdk/access',
   'kit-sdk/secrets',
   'kit-sdk/types',
-  'kit-sdk/plugins/types',
+  'kit-sdk/plugin-types',
   'kit-contracts/plugins/types',
   // AI tool binding and the agent loop
-  'kit-ai/services/ai/tools/**',
-  'kit-agents/services/agents/runtime',
-  'kit-ai/services/ai/agent-loop',
-  'kit-ai/services/ai/chat-turn',
+  'kit-ai/tool-loop/**',
+  'kit-ai/knowledge/tools/**',
+  'kit-agents/runtime/internal/runtime',
+  'kit-ai/chat/chat-turn',
 ])
 
 /**
- * A cadence entry as a repo-path glob: a kit key's file or folder where the package is now (the
- * part before the first segment with a `*` is the key), or an app path as written.
+ * A cadence entry as repo-path globs: a kit key's file, or a glob over keys (the part before the
+ * first segment with a `*` is the key of a folder) as the folder where the package is now with the
+ * rest of the glob; or an app path as written. A folder the layout gathers from several today
+ * (`kit-core/identity`, before kit-core moves) is not one folder: its files whose keys match are
+ * listed instead.
  */
-export function cadenceGlob(entry, { repoRoot } = {}) {
-  if (!/^kit-[a-z-]+(?:\/|$)/.test(entry)) return entry
+export function cadenceGlobs(entry, { repoRoot } = {}) {
+  if (!/^kit-[a-z-]+(?:\/|$)/.test(entry)) return [entry]
   const segments = entry.split('/')
   const wild = segments.findIndex(s => s.includes('*'))
-  if (wild === -1) return kitFile(entry, { repoRoot })
+  if (wild === -1) return [kitFile(entry, { repoRoot })]
   const head = segments.slice(0, wild).join('/')
-  return `${kitDir(head, { repoRoot })}/${segments.slice(wild).join('/')}`
+  try {
+    return [`${kitDir(head, { repoRoot })}/${segments.slice(wild).join('/')}`]
+  } catch {
+    const pattern = globToRegExp(entry)
+    return kitFiles(head, { repoRoot }).filter(f => pattern.test(kitKeyOf(f, { repoRoot }) ?? ''))
+  }
 }
 
 /** `AUDIT_CADENCE_GLOBS` as repo-path globs over the checkout at `repoRoot` (this one by default). */
 export function auditCadenceGlobs({ repoRoot } = {}) {
-  return AUDIT_CADENCE_GLOBS.map(e => cadenceGlob(e, { repoRoot }))
+  return AUDIT_CADENCE_GLOBS.flatMap(e => cadenceGlobs(e, { repoRoot }))
 }
 
 /** The changed paths a security audit should look at before the release, in input order. */

@@ -12,10 +12,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   FOLDER_LIMIT,
   folderOf,
+  inPlaceTable,
   LAYOUT,
   LAYOUT_PACKAGES,
   layoutDestination,
-  layoutRoots,
   layoutSubpath,
   type PackageLayout,
   type PlacedFile,
@@ -24,9 +24,19 @@ import {
   plannedFiles,
   renderTree,
   STANDARD_ROOT_FILES,
+  subpathBeforeLayout,
   unexplainedSizes,
 } from '../../../../scripts/codemod/layout.mjs'
-import { movedPathOf, subpathOf } from '../../../../scripts/lib/kit-packages.mjs'
+import { compareLedgers } from '../../../../scripts/codemod/rekey-check.mjs'
+import { IN_PLACE_TABLE } from '../../../../scripts/lib/kit-files.mjs'
+import {
+  entryTier,
+  INTERNAL_ENTRIES,
+  movedPathOf,
+  PACKAGE_ENTRIES,
+  PACKAGE_ROOTS,
+  subpathOf,
+} from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const TREE = 'docs/plans/hybrid-kit-1-0-phase-b1-tree.md'
@@ -148,8 +158,39 @@ describe('the B1 layout over this checkout', () => {
     }
   })
 
+  it("is the map's one placement: movedPathOf and subpathOf give every file its layout place", () => {
+    const wrong = placed.filter(
+      p =>
+        movedPathOf(p.pkg, p.file) !== `packages/${p.pkg}/src/${p.dest}` ||
+        subpathOf(p.pkg, p.file) !== p.subpath
+    )
+    expect(wrong.map(p => `${p.file} → ${p.dest}`)).toEqual([])
+    // Only the three packages that move later keep folder roots; the nine have none.
+    expect(Object.keys(PACKAGE_ROOTS).sort()).toEqual(['kit-evals', 'kit-testkit', 'kit-tools'])
+    for (const id of LAYOUT_PACKAGES) expect(PACKAGE_ROOTS, id).not.toHaveProperty(id)
+  })
+
+  it('lists every public and kit-internal module of the nine by its layout subpath', () => {
+    const listed = (list: Readonly<Record<string, readonly string[]>>, p: PlacedFile) =>
+      (list[p.pkg] ?? []).includes(p.subpath === '.' ? '.' : p.subpath.slice(2))
+    for (const p of placed) {
+      expect(listed(PACKAGE_ENTRIES, p), `${p.file} public`).toBe(p.tier === 'public')
+      expect(listed(INTERNAL_ENTRIES, p), `${p.file} kit-internal`).toBe(p.tier === 'kit-internal')
+      expect(entryTier(p.pkg, p.file) ?? 'private', p.file).toBe(p.tier)
+    }
+  })
+
+  it('commits the in-place table kit-files reads (`layout.mjs --in-place`)', () => {
+    const committed = JSON.parse(readFileSync(path.join(REPO_ROOT, IN_PLACE_TABLE), 'utf8'))
+    expect(committed, 'run node scripts/codemod/layout.mjs --in-place').toEqual(
+      inPlaceTable(placed)
+    )
+  })
+
   it('commits the generator output as the reviewed tree', () => {
-    const tree = renderTree(placed, { before: (p: PlacedFile) => subpathOf(p.pkg, p.file) })
+    const tree = renderTree(placed, {
+      before: (p: PlacedFile) => subpathBeforeLayout(p.pkg, p.file),
+    })
     expect(readFileSync(path.join(REPO_ROOT, TREE), 'utf8')).toBe(`${tree}\n`)
   })
 })
@@ -190,17 +231,47 @@ describe('layoutDestination', () => {
     )
     expect(layoutDestination('kit-x', 'src/t/g.ts', null, layout)).toBe('area/tables/g.ts')
   })
-  it("is the map's movedPathOf table under --layout: the nine by the layout, the rest by the roots", () => {
-    const roots = layoutRoots()
-    expect(roots('kit-ui', 'apps/web/src/ui/lib/kit-ui.tsx')).toBe('packages/kit-ui/src/kit-ui.tsx')
-    expect(subpathOf('kit-ui', 'apps/web/src/ui/lib/kit-ui.tsx', roots)).toBe('./kit-ui')
-    expect(roots('kit-testkit', 'apps/web/tests/kit/integration.ts')).toBe(
-      movedPathOf('kit-testkit', 'apps/web/tests/kit/integration.ts')
-    )
-  })
   it('names a module by its place, a folder index by the folder', () => {
     expect(layoutSubpath('org/members.ts')).toBe('./org/members')
     expect(layoutSubpath('identity/providers/index.ts')).toBe('./identity/providers')
     expect(layoutSubpath('index.ts')).toBe('.')
+  })
+})
+
+describe('the ledger re-key check', () => {
+  const row = (hash: string) => ({ kind: 'const', tier: 'public', hash, refs: [] })
+  const map = new Map([
+    ['kit-x/./old/a', 'kit-x/./new/a'],
+    ['kit-x/./old/b', 'kit-x/./new/b'],
+  ])
+  it('maps every old row to one new row with the same value', () => {
+    const r = compareLedgers(
+      { 'kit-x/./old/a#f': row('1'), 'kit-x/./same#g': row('2') },
+      { 'kit-x/./new/a#f': row('1'), 'kit-x/./same#g': row('2') },
+      map
+    )
+    expect(r).toMatchObject({
+      oldRows: 2,
+      mapped: 2,
+      renamed: 1,
+      changed: [],
+      dropped: [],
+      added: [],
+    })
+  })
+  it('names a changed hash, a dropped, an added and a merged row', () => {
+    const r = compareLedgers(
+      {
+        'kit-x/./old/a#f': row('1'),
+        'kit-x/./old/b#f': row('2'),
+        'kit-x/./new/a#f': row('3'),
+      },
+      { 'kit-x/./new/a#f': row('9'), 'kit-x/./extra#h': row('4') },
+      map
+    )
+    expect(r.changed).toEqual(['kit-x/./old/a#f → kit-x/./new/a#f'])
+    expect(r.dropped).toEqual(['kit-x/./old/b#f → kit-x/./new/b#f'])
+    expect(r.merged).toEqual(['kit-x/./old/a#f and kit-x/./new/a#f → kit-x/./new/a#f'])
+    expect(r.added).toEqual(['kit-x/./extra#h'])
   })
 })

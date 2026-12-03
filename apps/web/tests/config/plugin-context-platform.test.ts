@@ -115,7 +115,7 @@ describe('the plugin SDK names no runtime', () => {
   const SDK = [
     ...new Set([
       ...kitFiles('kit-sdk', { match: /\.tsx?$/ }).filter(f => !APP_ENTRIES.has(f)),
-      kitFile('kit-sdk/plugins/types'),
+      kitFile('kit-sdk/plugin-types'),
     ]),
   ]
 

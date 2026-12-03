@@ -95,11 +95,11 @@ import {
   isOwnHostFile,
   KIT_PACKAGES,
   movedPackages,
-  movedPathOf,
   PACKAGE_ENTRIES,
   PACKAGE_ROOTS,
   PLUGIN_SHELL_ENTRIES,
   PUBLISHED_PLUGIN_CROSSINGS,
+  placeInPackage,
   SCOPE,
   SHELL,
   SPLIT,
@@ -182,9 +182,12 @@ const PROBES = [
  *
  * **A moved package** (`packages/<id>/package.json` exists in the checkout at `repoRoot`, or `id`
  * is in `moved`) is claimed by its folder alone: its globs claim nothing (`include` is empty) and
- * are kept as `old`, the paths its files left, where only a stub may stand (`classifyFile`). Its
- * contexts' globs are relocated with the package (`movedPathOf`). Without `repoRoot` or `moved`,
- * nothing has moved: the map never reads a tree it was not handed.
+ * are kept as `old`, the paths its files left, where only a stub may stand (`classifyFile`).
+ * Without `repoRoot` or `moved`, nothing has moved: the map never reads a tree it was not handed.
+ *
+ * **Contexts** claim folders of the package's tree after the move (`folders`, paths under `src/`),
+ * so the same claim judges a moved file by where it sits and an unmoved one by where
+ * `movedPathOf` (through `roots`) puts it.
  */
 export function compileMap({
   packages = KIT_PACKAGES,
@@ -198,17 +201,8 @@ export function compileMap({
     include: files.filter(g => !g.startsWith('!')).map(globToRegExp),
     exclude: files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1))),
   })
-  // A context glob names today's path; once the package moves, the same glob under its folder.
-  const relocate = (id, glob) => {
-    const neg = glob.startsWith('!') ? '!' : ''
-    const body = glob.slice(neg.length)
-    return `${neg}${movedPathOf(id, body, roots) ?? body}`
-  }
   const compile = (group, kind, rank) => {
     const gone = kind === 'package' && movedIds.has(group.id)
-    const contexts = gone
-      ? group.contexts?.map(c => ({ ...c, files: c.files.map(g => relocate(group.id, g)) }))
-      : group.contexts
     return {
       id: group.id,
       kind,
@@ -216,7 +210,10 @@ export function compileMap({
       ...(gone
         ? { include: [], exclude: [], moved: true, old: globs(group.files) }
         : globs(group.files)),
-      ...(contexts && { contexts: contexts.map((c, i) => compile(c, 'context', i)) }),
+      ...(group.contexts && {
+        contexts: group.contexts.map((c, i) => ({ id: c.id, rank: i, folders: c.folders })),
+        place: file => placeInPackage(group.id, file, roots),
+      }),
     }
   }
   return [...packages.map((p, i) => compile(p, 'package', i)), compile(shell, 'shell', null)]
@@ -225,9 +222,17 @@ export function compileMap({
 const matches = (g, file) =>
   g.include.some(re => re.test(file)) && !g.exclude.some(re => re.test(file))
 
+/**
+ * True when `rel` (a path under a package's `src/`) is in a context's claim: a folder (`chat/`, or
+ * `''` for the whole tree) holds everything under it, a file only itself.
+ */
+const inFolders = (folders, rel) =>
+  rel !== null && folders.some(f => (f === '' || f.endsWith('/') ? rel.startsWith(f) : rel === f))
+
 /** The one context of a package with contexts that claims the file, or an error. */
 function contextOf(group, file) {
-  const hits = group.contexts.filter(c => matches(c, file))
+  const rel = group.place(file)
+  const hits = group.contexts.filter(c => inFolders(c.folders, rel))
   if (hits.length === 1) return { context: hits[0].id, contextRank: hits[0].rank }
   return {
     error: hits.length === 0 ? `in no ${group.id} context` : `in two ${group.id} contexts`,

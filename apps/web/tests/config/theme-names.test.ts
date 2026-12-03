@@ -20,7 +20,7 @@ const [LIGHT, DARK] = THEMES
 
 /** The files allowed to name a theme, repo-relative, and what each must say. */
 const THEME_TOKENS = 'apps/web/src/shared/theme-tokens.css'
-const THEME_TOGGLE = kitFile('kit-ui/components/ThemeToggle.tsx')
+const THEME_TOGGLE = kitFile('kit-ui/components/shell/ThemeToggle.tsx')
 const INDEX_HTML = 'apps/web/src/ui/index.html'
 const THEME_INIT = 'apps/web/src/ui/public/assets/theme-init.js'
 const THEME_CSS = 'apps/web/src/ui/theme.css'

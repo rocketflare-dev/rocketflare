@@ -63,7 +63,7 @@ const FIXED: Record<string, string> = {
 /** Names the rename still translates: a copy holds data under its own spelling. */
 const STOPPED: readonly { file: string; text: string; reason: string }[] = [
   {
-    file: kitFile('kit-core/db/schema/rls'),
+    file: kitFile('kit-core/db/internal/rls'),
     text: 'rocketflare_app',
     reason:
       'the RLS role: a copy’s database (and its enforce-mode APP_DATABASE_URL) holds `<snake>_app`, ' +
@@ -142,10 +142,10 @@ const FILES: Record<string, string> = {
   'apps/web/scripts/provision/cloudflare-dns.ts': 'provisioning tooling',
   'apps/web/scripts/provision/patch-toml.ts': 'provisioning tooling',
   // Owned by concurrent slices: reworded when they land.
-  [kitFile('kit-ui/components/ai/FeedbackThumbs')]: 'a doc comment; the UI is another slice’s',
+  [kitFile('kit-ui/components/chat/FeedbackThumbs')]: 'a doc comment; the UI is another slice’s',
   [kitFile('kit-ui/hooks/useFeedback')]: 'a doc comment; the UI is another slice’s',
-  [kitFile('kit-ai/services/ai/chat-turn')]: 'a doc comment; services/ai is another slice’s',
-  [kitFile('kit-ai/services/ai/tracing')]: 'a doc comment; services/ai is another slice’s',
+  [kitFile('kit-ai/chat/chat-turn')]: 'a doc comment; services/ai is another slice’s',
+  [kitFile('kit-ai/models/internal/tracing')]: 'a doc comment; services/ai is another slice’s',
 }
 
 interface Allow {
@@ -227,7 +227,7 @@ describe('the guard, on fixtures', () => {
 
   it('passes a stopped name only in its own file, and flags it once its entry is gone', () => {
     const text = "export const APP_ROLE = 'rocketflare_app'"
-    const rls = kitFile('kit-core/db/schema/rls')
+    const rls = kitFile('kit-core/db/internal/rls')
     expect(offenders([{ file: rls, text }], ALLOW)).toEqual([])
     expect(offenders([{ file, text }], ALLOW)).toHaveLength(1)
     expect(offenders([{ file: rls, text }], { ...ALLOW, stopped: [] })).toHaveLength(1)

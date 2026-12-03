@@ -708,6 +708,8 @@
     "scripts/lib/kit-conformance-contracts.d.mts",
     "scripts/lib/kit-packages.mjs",
     "scripts/lib/kit-packages.d.mts",
+    "scripts/lib/kit-layout.mjs",
+    "scripts/lib/kit-layout.d.mts",
     "scripts/kit-thin-pages.mjs",
     "scripts/kit-thin-pages-baseline.txt",
     "scripts/lib/kit-thin-pages.mjs",

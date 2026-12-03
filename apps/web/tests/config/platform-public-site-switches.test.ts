@@ -55,7 +55,7 @@ describe('the kill switch service', () => {
   })
 
   it('names no KV and reads no binding', () => {
-    const source = readKitFile('kit-core/services/public-site-switch')
+    const source = readKitFile('kit-core/org/public-site-switch')
     expect(source).not.toMatch(/RATE_LIMIT_KV|KVNamespace|AppBindings/)
   })
 })

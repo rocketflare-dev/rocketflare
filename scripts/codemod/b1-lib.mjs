@@ -21,11 +21,11 @@ const posix = path.posix
 export const MODULE_EXT = /\.(?:d\.mts|d\.ts|tsx|ts|mts|cts|mjs|cjs|jsx|js)$/
 
 /**
- * Where `file` (repo-relative, a file of package `id`) goes: `packages/<id>/src/<to><rest>`, from
- * the longest `[from, to]` root of `roots[id]` (`PACKAGE_ROOTS`) that prefixes it. The extension and
- * the folder layout are kept, so a file's future subpath (`subpathOf`) is unchanged. Null when no
- * root holds the file: the map claims a file its roots cannot place, which stops the move. The
- * map's `movedPathOf`, so the layout is decided in one place.
+ * Where `file` (repo-relative, a file of package `id`) goes: `packages/<id>/src/<path>`, the map's
+ * `movedPathOf` (the layout for the nine packages that move first, folder roots for the rest; a
+ * fixture's `roots` place its own packages), so the layout is decided in one place and a moved
+ * file's subpath (`subpathOf`) is the one the lists and the ledger already carry. Null when no
+ * rule places the file: the map claims a file it cannot place, which stops the move.
  */
 export function destinationOf(id, file, roots) {
   return movedPathOf(id, file, roots)

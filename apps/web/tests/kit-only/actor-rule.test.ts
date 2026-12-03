@@ -224,8 +224,8 @@ describe('the baseline only shrinks', () => {
 
   it('keys a baseline line by package and subpath, so a moved file keeps its line', () => {
     const before = 'apps/web/src/api/services/agents/audit.ts#exportAudit'
-    const after = 'packages/kit-agents/src/services/agents/audit.ts#exportAudit'
-    expect(actorLineKey(before)).toBe('kit-agents/services/agents/audit#exportAudit')
+    const after = 'packages/kit-agents/src/governance/audit.ts#exportAudit'
+    expect(actorLineKey(before)).toBe('kit-agents/governance/audit#exportAudit')
     expect(actorLineKey(after)).toBe(actorLineKey(before))
     const measure = {
       functions: [{ file: after.split('#')[0], name: 'exportAudit', judged: true, fails: true }],
