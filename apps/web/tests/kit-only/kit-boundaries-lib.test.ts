@@ -622,6 +622,9 @@ describe('binding reads', () => {
     [`${SRC}/app.ts`]: 'export const app = (env: Env) => env.FILES',
     [`${SRC}/low/reads.ts`]: 'export const send = (env: Env) => env.JOBS_QUEUE.send(1)',
     [`${SRC}/low/passes.ts`]: 'export const pass = (c: Ctx) => run({ env: c.env })',
+    // Type tests assert what the registry gives a program; they read no binding at run time.
+    [`${SRC}/low/type-tests/alone.ts`]: "export type Q = Assert<Equal<Env['JOBS_QUEUE'], unknown>>",
+    [`${SRC}/low/registry.test-d.ts`]: "export type A = Pick<Env, 'AI'>",
     [`${SRC}/platform/cf.ts`]: 'export const ai = (env: Env) => env.AI',
     [`${SRC}/plugins/demo/index.ts`]: 'export const d = (ctx: Ctx) => ctx.env.JOBS_QUEUE',
     [`${SRC}/plugins/demo/plugin.json`]: JSON.stringify({ id: 'demo', bindings: [] }),
@@ -637,7 +640,7 @@ describe('binding reads', () => {
     analyse(repo(tree), options({ bindingNames: BINDINGS, pluginBindings: undefined }))
   const readLines = (rs: BindingRead[]) => rs.map(bindingReadLine)
 
-  it('counts package files and a plugin reading a kit binding, never the shell, the platform package or a plugin’s own', () => {
+  it('counts package files and a plugin reading a kit binding, never the shell, the platform package, a plugin’s own or a type test', () => {
     const result = run()
     expect(readLines(result.bindingReads)).toEqual([
       `${SRC}/low/reads.ts -> JOBS_QUEUE [binding-read: low]`,
@@ -1338,10 +1341,11 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
       ['./conflict-chat', 'public', 'apps/evals/kit/conflict-chat.ts'],
       ['./facts', 'public', 'apps/evals/kit/facts.ts'],
     ])
+    // A moved package's entries are read from its folder.
     expect(packageEntries('kit-mcp').find(r => r.subpath === './internal/tokens')).toEqual({
       subpath: './internal/tokens',
       tier: 'kit-internal',
-      file: `${SRC}/api/services/mcp/tokens.ts`,
+      file: 'packages/kit-mcp/src/internal/tokens.ts',
     })
     // In a repository without the files, every entry names none.
     expect(() => packageEntries('kit-evals', { repoRoot: repo({ 'x.ts': '' }) })).toThrow(
