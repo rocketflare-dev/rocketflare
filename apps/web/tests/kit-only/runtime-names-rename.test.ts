@@ -90,16 +90,10 @@ describe('a renamed copy: the kit’s names stay', () => {
 
   it('the signed-state label, the eval targets, the tooling switches and the themes', () => {
     expect(renamed('kit-sdk/secrets')).toContain("STATE_KEY_INFO = 'rocketflare:signed-state:v1'")
-    expect(renamed('packages/kit-evals/src/judge-harness.ts')).toContain(
-      "name: 'rocketflare-judge'"
-    )
+    expect(renamed('kit-evals/judge-harness')).toContain("name: 'rocketflare-judge'")
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
-    expect(renamed('packages/kit-evals/src/agent-target.ts')).toContain(
-      '`rocketflare-agent:${agentKey}`'
-    )
-    expect(renamed('packages/kit-evals/src/skill-target.ts')).toContain(
-      'a copy of the Rocketflare kit'
-    )
+    expect(renamed('kit-evals/agent-target')).toContain('`rocketflare-agent:${agentKey}`')
+    expect(renamed('kit-evals/skill-target')).toContain('a copy of the Rocketflare kit')
     expect(renamed('packages/kit-tools/bin/guard.mjs')).toContain('ROCKETFLARE_GUARD=0')
     expect(renamed('kit-ui/components/shell/ThemeToggle')).toContain(
       "THEMES = ['rocketflare-light', 'rocketflare-dark']"
