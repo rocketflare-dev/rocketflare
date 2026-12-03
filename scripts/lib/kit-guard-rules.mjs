@@ -207,7 +207,7 @@ export const GUARD_RULES = [
     paths: ['apps/web/src/permissions/**'],
     why: 'The CASL role matrix the server enforces and the UI mirrors.',
     instead:
-      "A new noun: `SharedPlugin.subjects` + `ServerPlugin.grants` (per role), a domain has the same slots. What a role may do: `withCells` in `apps/web/src/kit.ts` (docs/ROLES.md). The matrix itself is in the sealed `@rocketflare/kit-core` package.",
+      'A new noun: `SharedPlugin.subjects` + `ServerPlugin.grants` (per role), a domain has the same slots. What a role may do: `withCells` in `apps/web/src/kit.ts` (docs/ROLES.md). The matrix itself is in the sealed `@rocketflare/kit-core` package.',
   },
   {
     id: 'plugin-seam',
@@ -277,7 +277,7 @@ export const GUARD_RULES = [
     paths: ['apps/web/src/platform/cloudflare/queue.ts'],
     why: 'The queue entry: routes a batch to the jobs consumer, whose retries, acknowledgement and dispatch serve every job type.',
     instead:
-      "A job: `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, a domain has the same slots. There is no seam for changing dispatch itself.",
+      'A job: `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, a domain has the same slots. There is no seam for changing dispatch itself.',
   },
   {
     id: 'observability',
