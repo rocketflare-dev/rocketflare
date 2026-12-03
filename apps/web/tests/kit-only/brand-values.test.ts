@@ -4,20 +4,13 @@
  * `kit-ui` package, which no rename translates — names none of them, so a copy's brand is never a
  * value inside the kit. Kit-only: it names the kit's own values.
  */
-import { readdirSync, readFileSync, statSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BRAND } from '@/brand'
+import { kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 
-const UI = path.resolve(__dirname, '../../src/ui')
-const KIT_UI_FOLDERS = ['components', 'hooks', 'lib', 'stores', 'styles']
-
-function walk(dir: string): string[] {
-  return readdirSync(dir).flatMap(name => {
-    const file = path.join(dir, name)
-    return statSync(file).isDirectory() ? walk(file) : [file]
-  })
-}
+const REPO = path.resolve(__dirname, '../../../..')
 
 describe("the kit's brand values", () => {
   it('are the kit’s in src/brand.ts', () => {
@@ -31,12 +24,10 @@ describe("the kit's brand values", () => {
 
   it("appear in no file of the kit's UI", () => {
     const values = [BRAND.name, BRAND.tagline, BRAND.devAccountDomain]
-    const hits = KIT_UI_FOLDERS.flatMap(folder => walk(path.join(UI, folder)))
-      .filter(file => /\.(tsx?|css)$/.test(file))
-      .flatMap(file => {
-        const text = readFileSync(file, 'utf8')
-        return values.filter(v => text.includes(v)).map(v => `${path.relative(UI, file)}: ${v}`)
-      })
+    const hits = kitFiles('kit-ui', { match: /\.(tsx?|css)$/ }).flatMap(file => {
+      const text = readFileSync(path.join(REPO, file), 'utf8')
+      return values.filter(v => text.includes(v)).map(v => `${file}: ${v}`)
+    })
     expect(hits).toEqual([])
   })
 })
