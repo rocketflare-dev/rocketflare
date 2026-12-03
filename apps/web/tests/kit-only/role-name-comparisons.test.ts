@@ -10,14 +10,15 @@
  * authority decision; (p) the platform's role, fixed by `checkMatrix`; (v) not a membership role
  * at all — a grant's role, an agent's `approvers` policy, a nav guard's key, the IdP's mapping.
  *
- * Scanned: `src/` without the installed plugins' trees (their own repositories), comments out.
+ * Scanned: `src/` without the installed plugins' trees (their own repositories), and every kit
+ * package's `src/`, comments out.
  * A comparison is `=== 'owner'` / `!== 'owner'` (either side), `IN ('owner'`, `includes('owner'`,
  * `eq(column, 'owner'`, or `owner: <number>` (a rank or a count keyed by role).
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fileOf, IN_PLACE_ROOTS } from '../../../../scripts/lib/kit-files.mjs'
+import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
 import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
 
 const REPO = path.join(import.meta.dirname, '../../../..')
@@ -80,6 +81,16 @@ const ALLOWED: Record<string, Allowed> = {
     count: 1,
     fate: 'p',
     reason: 'checkMatrix: only support may hold a platform subject (its `access all`)',
+  },
+  'kit-contracts/registry/roles: admin': {
+    count: 1,
+    fate: 'v',
+    reason: 'a declared role’s `like` names the built-in it is based on; only admin or member',
+  },
+  'kit-contracts/registry/roles: member': {
+    count: 1,
+    fate: 'v',
+    reason: 'a declared role’s `like` names the built-in it is based on; only admin or member',
   },
   'kit-core/home/home: owner': {
     count: 1,
@@ -161,16 +172,9 @@ function comparisons(sources: Iterable<[string, string]>): Record<string, number
   return counts
 }
 
-/** Packages whose files sit in `src/` before they move: the ones this rule reads. */
-const FROM_SRC = Object.entries(IN_PLACE_ROOTS)
-  .filter(([, roots]) => roots.some(([from]) => from.startsWith('apps/web/src/')))
-  .map(([id]) => id)
-
-/** `src/` as above, and each of those packages once it has its own folder: repo-relative paths. */
+/** `src/` as above, and every kit package that has its own folder: repo-relative paths. */
 function* kitSources(): Generator<[string, string]> {
-  const moved = listPackages(REPO, { kinds: ['kit'] })
-    .filter(p => FROM_SRC.includes(p.name))
-    .map(p => path.join(REPO, p.dir, 'src'))
+  const moved = listPackages(REPO, { kinds: ['kit'] }).map(p => path.join(REPO, p.dir, 'src'))
   for (const file of [SRC, ...moved].flatMap(walk)) {
     yield [path.relative(REPO, file).split(path.sep).join('/'), readFileSync(file, 'utf8')]
   }
