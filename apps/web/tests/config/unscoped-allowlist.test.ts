@@ -103,7 +103,17 @@ interface Finding {
 
 /** Every drizzle query on a tenant table whose enclosing statement never mentions the tenant. */
 function unscopedQueries(tables: Set<string>, root: string = WEB_ROOT): Finding[] {
-  const found: Finding[] = []
+  return tenantQueries(tables, root)
+    .filter(f => !f.scoped)
+    .map(({ file, table, line }) => ({ file, table, line }))
+}
+
+/** Every drizzle query on a tenant table, each with whether its enclosing function names a tenant. */
+function tenantQueries(
+  tables: Set<string>,
+  root: string = WEB_ROOT
+): Array<Finding & { scoped: boolean }> {
+  const found: Array<Finding & { scoped: boolean }> = []
   for (const rel of sourceFiles(root)) {
     const text = readFileSync(path.join(root, rel), 'utf8')
     const sf = ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true)
@@ -111,13 +121,12 @@ function unscopedQueries(tables: Set<string>, root: string = WEB_ROOT): Finding[
     const visit = (node: ts.Node): void => {
       const table = queriedTable(node, tables)
       if (table) {
-        if (!SCOPED.test(scopeOf(node).getText(sf))) {
-          found.push({
-            file: rel,
-            table,
-            line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
-          })
-        }
+        found.push({
+          file: rel,
+          table,
+          line: sf.getLineAndCharacterOfPosition(node.getStart(sf)).line + 1,
+          scoped: SCOPED.test(scopeOf(node).getText(sf)),
+        })
       }
       ts.forEachChild(node, visit)
     }
@@ -180,6 +189,19 @@ describe('cross-tenant query allow-list', () => {
     expect(tables).toContain('files')
     // `users` is global — a person belongs to many tenants — so it must NOT be in here.
     expect(tables).not.toContain('users')
+  })
+
+  it('examines the tenant queries of the app and of every kit package', () => {
+    // A scan that lost a package after a move would pass with its queries out of sight. 529
+    // queries on a tenant table in 110 files, 97 of them in kit packages, when this floor was set.
+    const queries = tenantQueries(tables)
+    expect(queries.length).toBeGreaterThan(300)
+    for (const id of ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp']) {
+      expect(
+        queries.filter(q => q.file.startsWith(`../../packages/${id}/src/`)).length,
+        id
+      ).toBeGreaterThan(5)
+    }
   })
 
   it('reads real source: every allow-listed file exists and every path is relative to apps/web', () => {
