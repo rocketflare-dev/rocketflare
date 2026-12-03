@@ -1,5 +1,5 @@
 ---
-breaking: false
+breaking: true
 migrations: []
 areas: [ui, api, tests, docs]
 touches_surfaces: []
