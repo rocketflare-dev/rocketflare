@@ -1,7 +1,8 @@
 /**
  * The names the CLI runs under: its command, the prefix of its environment variables, the
- * directory its config lives in, and the prefix the server gives an API key. They are the APP's,
- * not the kit's: the entry (`cli.ts`) passes them, and nothing below it names the app.
+ * directory its config lives in, the prefix the server gives an API key, and the version it
+ * reports. They are the APP's, not the kit's: the entry (`cli.ts`) passes them, and nothing below
+ * it names the app or reads the app's `package.json`.
  */
 export interface CliNames {
   /** The command a person types, and the `package.json` `bin` key (`my-app`). */
@@ -12,6 +13,8 @@ export interface CliNames {
   readonly configDir: string
   /** The prefix of the server's API keys (`my_app_`): a redacted key shows it and four more. */
   readonly apiKeyPrefix: string
+  /** The app's CLI version (its `package.json` `version`): `--version` and the User-Agent. */
+  readonly version: string
 }
 
 /** The environment variables the CLI reads, under the app's prefix. */

@@ -125,7 +125,13 @@ describe('the CLI names', () => {
 })
 
 describe('another app’s names, passed by its entry', () => {
-  const acme = { bin: 'acme', envPrefix: 'ACME', configDir: '.acme', apiKeyPrefix: 'acme_' }
+  const acme = {
+    bin: 'acme',
+    envPrefix: 'ACME',
+    configDir: '.acme',
+    apiKeyPrefix: 'acme_',
+    version: '1.2.3',
+  }
 
   it('are the directory, the env variables, the User-Agent, the redaction and the hints', async () => {
     const headers: Record<string, string>[] = []
@@ -150,7 +156,7 @@ describe('another app’s names, passed by its entry', () => {
     expect(ctx.config).toMatchObject({ apiKey: 'acme_0123456789', serverUrl: url })
     await runStatus(ctx)
     expect(JSON.parse(out.content())).toMatchObject({ apiKey: 'acme_0123…' })
-    expect(headers[0]?.['User-Agent']).toMatch(/^acme-cli\//)
+    expect(headers[0]?.['User-Agent']).toBe('acme-cli/1.2.3')
     const anonymous = await createContext({ names: acme, env: { HOME: home }, contracts })
     expect(() => requireClient(anonymous)).toThrow(NotLoggedInError)
     try {
@@ -181,7 +187,7 @@ describe('a context built by hand, without names', () => {
     const error = await requireClient(handBuilt)
       .get('/api/me')
       .catch((e: unknown) => e)
-    expect(headers[0]?.['User-Agent']).toMatch(/^acme-cli\//)
+    expect(headers[0]?.['User-Agent']).toBe('acme-cli')
     expect((error as { hint?: string }).hint).toBe(
       'Is the server running? Check the URL with `--server`.'
     )

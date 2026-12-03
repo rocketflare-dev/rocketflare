@@ -1330,7 +1330,6 @@ const CLI_ENTRIES = Object.freeze([
   'config',
   'context',
   'errors',
-  'package-info',
   'utils/logger',
   'utils/output',
   // The generic commands the app registers.
