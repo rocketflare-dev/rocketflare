@@ -11,7 +11,7 @@ The tenant-scope mode and the RLS runbook: `docs/RLS.md`. The two drivers: `docs
 | `internal/tenant-scope.ts` | `withTenantScope(db, tenantId, fn)`: tenant-scoped work under `TENANT_SCOPE_MODE` (`docs/RLS.md`) |
 | `internal/rls.ts` | `tenantIsolation()`, `membershipIsolation()`, `platformReadable()`, `RLS_REVOKED_TABLES`, `RLS_EXCLUDED_TABLES` |
 | `internal/columns.ts` | the column helpers every table uses: `tenantRef()`, `platformTenantRef()`, `timestamps()`, `RESOURCE_VISIBILITY_VALUES` |
-| `internal/like.ts` | `containsPattern` / `prefixPattern`: a `LIKE` pattern from input, escaped |
+| `internal/like.ts` | `containsPattern` / `prefixPattern` / `escapeLike`: a `LIKE` pattern from input, escaped. An app or a plugin imports them from `@rocketflare/kit-sdk/db` |
 | `internal/text.ts` | text helpers for SQL |
 
 An app or a plugin reaches the table helpers through `@rocketflare/kit-sdk/schema-symbols` (the

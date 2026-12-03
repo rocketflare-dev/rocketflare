@@ -322,10 +322,11 @@ These hold for every table: a kit package's, a domain's and a plugin's.
 - **Driver errors through `pgErrorCode()` / `isUniqueViolation()`** (same modules as `rows()`):
   never `err.code === '23505'`, because drizzle wraps each driver's error differently. The guard
   fails it
-- **A `LIKE`/`ILIKE` pattern from input is escaped**: kit code uses `containsPattern` /
-  `prefixPattern` (`packages/kit-core/src/db/internal/like.ts`), which escape `%`, `_` and `\`;
-  never `%${q}%` by hand, where a typed `%` matches every row. App code escapes the same three
-  characters itself (the helpers are kit-internal)
+- **A `LIKE`/`ILIKE` pattern from input is escaped**: `containsPattern(q)` (`%q%`),
+  `prefixPattern(q)` (`q%`) or `escapeLike(q)` for a pattern of your own, which escape `%`, `_`
+  and `\`; never `%${q}%` by hand, where a typed `%` matches every row. App and plugin code
+  import them from `@rocketflare/kit-sdk/db` (a plugin: `@/plugins/api`); kit code from
+  `packages/kit-core/src/db/internal/like.ts`
 - **Session state only inside a transaction**: neon-http runs each query on a fresh connection, so
   a statement `SET`, `set_config(…, false)`, `pg_advisory_lock` or `CREATE TEMP TABLE` outside
   `db.transaction(…)` / `withTenantScope(…)` works locally and is gone by the next query deployed.
