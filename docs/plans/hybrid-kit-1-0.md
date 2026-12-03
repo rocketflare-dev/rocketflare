@@ -2033,6 +2033,22 @@ shown, file by file, before the move (S2) runs.
   relative imports into private kit modules from 154 test files. Open: `gate --changed` misses 7
   of 73 repository-reading tests (the full gate runs them); secrets, routes-enqueue and the
   network guard have no path-scoped guard.
+- **Package guidance and docs are merged (2026-12-03, `kit/b1-docs`).** Each of the nine
+  packages has a `README.md` in one shape (and a `CLAUDE.md` of `@README.md`), ten areas have
+  their own guide, and a kit-only test holds the shape, the folder rows, the import lines and
+  every named path and subpath to the tree. Eleven `KIT.md` files of emptied folders are folded
+  in and removed. Rule `paths:` globs follow the packages, with a test that fails on a glob
+  matching nothing. Stale paths in guidance: 269 → 64, none a moved file. `plugin check`'s
+  advice answers both the package paths and the paths an earlier plugin climbs to.
+- **Open after B1, for the owner before 1.0 freezes the paths** (design doc, "As built: package
+  guidance and docs", structure findings 1–12): the file service inside kit-ai's knowledge
+  folder; budgets in two packages; the `autonomy_limits` table in kit-ai but administered by
+  kit-agents; the audit prune in `runs/sweeps`; `requireMultiTenant` public twice; no public
+  `features` subpath; LIKE-pattern helpers not public; `FILE_SCOPES` defined twice; 85 source
+  comments naming old paths.
+- **Guard gaps, for the guard's own slice:** `packages/kit-*` is steered, not sealed (the plan
+  wants a sealed tier naming copy-out, patch and eject); a package's `CLAUDE.md` matches the
+  app-guidance glob and passes silently; six steer rules match only moved paths.
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
