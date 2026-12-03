@@ -1905,6 +1905,28 @@ Also left:
 - `DEV_COOKIE_SCOPE` (`port` by default, `host` in the test environment) is accepted.
 - The two in-operation hooks (`onTenantSuspended`, `onMembershipEnded`) are for kit units only.
 
+### Decided and done on 2026-12-03
+
+- **Words settled** (D45): example, scaffold, surface, public API. Step 1 is written.
+- **Removing examples is one command:** `pnpm examples` lists them, `pnpm examples remove <id…> | --all`
+  plans, `--apply` does it. Each example surface in `.rocketflare.json` carries a `remove` recipe;
+  `kit.yml` has an `examples-removed` job. Not tested: a later kit upgrade into a copy that
+  removed its examples, which may conflict in the registry files the command edited.
+- **Kit 0.52.2 is released** from `main`: the toml patcher's commented-cron bug and the plugin
+  upgrade, add and export fixes, backported from this branch. `--rehearse`, the manifest sort
+  and the hash checks stay 1.0-only. `main` is merged back into this branch.
+- **All four narrowing notes are `breaking: true`.**
+- **`AGENTS.md` stays a symlink** to `CLAUDE.md`, which names `KIT.md` in plain words.
+- **Analytics' three read routes** (`GET /pages`, `/pages/:id`, `/templates`) stay without a
+  role check: members read dashboards.
+- **Plugins:** all eleven are prepared on local `prep/all` branches, notes lead with
+  "take kit 0.52.2, then upgrade"; sites ships once, as 0.17.0. Each upgrades from its published
+  tag with zero rejects on 0.52.2. Publishing waits on one test defect: with all eleven
+  installed, cron-firing tests of one plugin pay for another plugin's per-tenant task on the
+  same cron and time out.
+- **Known, not fixed:** `plugin upgrade --to <branch>` records the old `source.version` (tags are
+  right); the plugin tooling's message "is not in this kit's surface" still uses the old word.
+
 ### Open
 
 - **Not yet agreed:** pushing the integration branch with one draft pull request so the
