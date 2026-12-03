@@ -1919,11 +1919,18 @@ Also left:
 - **`AGENTS.md` stays a symlink** to `CLAUDE.md`, which names `KIT.md` in plain words.
 - **Analytics' three read routes** (`GET /pages`, `/pages/:id`, `/templates`) stay without a
   role check: members read dashboards.
-- **Plugins:** all eleven are prepared on local `prep/all` branches, notes lead with
-  "take kit 0.52.2, then upgrade"; sites ships once, as 0.17.0. Each upgrades from its published
-  tag with zero rejects on 0.52.2. Publishing waits on one test defect: with all eleven
-  installed, cron-firing tests of one plugin pay for another plugin's per-tenant task on the
-  same cron and time out.
+- **Plugins: all eleven are published.** Public: analytics 3.18.0, connectors 3.17.0, freeagent
+  3.18.0, inbox 3.17.0, guide 3.17.0, global-search 3.15.0, web-knowledge 3.18.0, issue-reports
+  3.15.0, m365 3.15.0. Commercial: sso 0.12.0 and sites 0.17.0 (0.14.0 to 0.16.0 are never
+  tagged). Each note leads with "take kit 0.52.2, then upgrade"; each upgrades from its previous
+  tag with zero rejects on 0.52.2; the full gate with all eleven installed passed three times on
+  0.52.2 and three times on this branch. The kit's CI plugins point at the new tags.
+- **Cron tests were paying for every organisation in the test database** (a per-organisation task
+  runs for all of them), which timed out at 5 s on 0.52 and hid under this branch's 20 s limit.
+  Each plugin's cron tests now run only their own task for their own organisation. To do in the
+  kit: let `runCron` take the tasks and organisations to run, then lower the limit again.
+- **Left for Phase B:** the three sites entries in `PUBLISHED_PLUGIN_CROSSINGS`. Three tests are
+  built on them, and removing them fails `plugin check` for an app still on sites 0.13.1.
 - **Known, not fixed:** `plugin upgrade --to <branch>` records the old `source.version` (tags are
   right); the plugin tooling's message "is not in this kit's surface" still uses the old word.
 
