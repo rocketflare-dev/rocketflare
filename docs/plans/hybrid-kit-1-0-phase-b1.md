@@ -31,7 +31,7 @@ package (`@rocketflare/kit-core/<subpath>`).
   `@rocketflare/kit-ai/services/ai/retrieval`, `@rocketflare/kit-core/db/schema/pkg/core`,
   `@rocketflare/kit-contracts/kit/jobs`. A reader cannot guess them, and the same kind of file
   (a package's unit, its tables, its config slice, its database view) sits in a different place in
-  every package. So: **one package shape everywhere** (§1.4), capability folders inside the three
+  every package. So: **one package shape everywhere** (§1.4), capability folders inside the four
   wide packages, flat inside the narrow ones.
 - **This is the cheapest moment to change subpaths.** No release has shipped a ledger (0.52.0
   shipped none), so re-keying the ledger breaks no promise. The deprecation rule bites from the
@@ -53,10 +53,10 @@ public ledger rows, public and kit-internal modules).
 | `kit-contracts` | 85 files, 12.2k lines; 1103 public rows; 77 public + 5 internal modules | The wire shapes: zod schemas and types for every kit route, event and job, plus the builders that turn an app's units into closed unions | **Right.** History: the `kit/` folder (builders and the registry) stutters as `kit-contracts/kit/jobs`; rename it `registry/`. `gate.ts` is only a kit-only test's helper. |
 | `kit-core` | 178 files, 26.1k lines; 648 rows; 71 + 69 | The multi-tenant server foundation every app runs: database, HTTP middleware, identity, organisations, permissions, jobs and cron, events, email, files, observability, the platform interface | **Right boundary, vague name, flat-by-history inside.** It is one strongly connected component (§1.2), so it cannot be split without new seams, but a reader cannot find "members" in `services/` beside forty unrelated files. Fix: one folder per area. |
 | `kit-ai` | 105 files, 24.2k lines; 228 rows; 22 + 29 | Models and the tool loop, spend, knowledge (documents, retrieval, facts) and chat | **Right boundary (decision 24); folders should be its contexts.** The four contexts are lint globs today; they should be folders (`spend/`, `models/`, `knowledge/`, `chat/`), so the context rule reads a path. |
-| `kit-agents` | 56 files, 14.1k lines; 139 rows; 20 + 8 | Durable agent runs: the runtime, run access and queries, decisions, budgets above the engine, the audit record | **Right.** History: `services/agents/` adds nothing inside a package named agents. Also here because they read runs: traces, feedback and evals readers. Say so in its README. |
-| `kit-mcp` | 20 files, 3.8k lines; 34 rows; 6 + 3 | The MCP server and the OAuth authorisation server it needs | **Right.** Flatten `services/mcp/`. |
+| `kit-agents` | 56 files, 14.1k lines; 139 rows; 20 + 8 | Durable agent runs: the runtime, run access and queries, decisions, budgets above the engine, the audit record | **Right.** History: `services/agents/` adds nothing inside a package named agents, and 37 modules flat at one level is too many to scan: six folders (§1.9). Also here because they read runs: traces, feedback and evals readers (`evals/`). Say so in its README. |
+| `kit-mcp` | 20 files, 3.8k lines; 34 rows; 6 + 3 | The MCP server and the OAuth authorisation server it needs | **Right.** Flatten `services/mcp/` (15 modules at the root). |
 | `kit-platform-cloudflare` | 21 files, 2.2k lines; 20 rows; 10 + 3 | Cloudflare's implementation of kit-core's `Platform` interface, and the two classes Cloudflare constructs | **Right.** Already flat. |
-| `kit-ui` | 181 files, 17.6k lines; 566 rows; 120 + 0 | React building blocks: primitives, shell renderers, hooks, API and stream clients, feature components, the kit stylesheet | **Right.** `components/ hooks/ lib/ stores/ styles/` is the layout every React developer expects; keep it. |
+| `kit-ui` | 181 files, 17.6k lines; 566 rows; 120 + 0 | React building blocks: primitives, shell renderers, hooks, API and stream clients, feature components, the kit stylesheet | **Right.** `components/ hooks/ lib/` is the layout every React developer expects; keep it, with the 25 loose components in feature folders and the API, stream and navigation modules out of `lib/` (§1.9). |
 | `kit-sdk` | 28 files, 5.3k lines; 391 rows; 27 + 0 | What a domain or a plugin is handed: the context family (`ctx.db`, jobs, events, AI, knowledge, runs), the plugin slot types and the build-time table symbols | **Right, with an honest README.** "SDK" is a fair word for "what you build a unit against". Not renamed (§1.7 Q2). |
 | `kit-cli` | 29 files, 2.9k lines; 111 rows; 26 + 0 | The CLI framework and the generic commands as factories | **Right.** One problem: three commands the manifest calls examples (`members`, `keys`, `activity`) are in it (§3, S0c). |
 | `kit-tools` | 194 files, 62.1k lines; 6 rows; 3 + 7 | The bins an app runs: dev servers, database, seed, gate, guard, plugin, bootstrap, upgrade | **Wrong today, fixed in B2.** 47 files (12.9k lines) are kit-only maintainer tooling and cannot be in a byte-identical package. `scripts/lib` is 113 files flat. The app's own `vite.config.ts` and `vitest.config.ts` import five of its private modules. |
@@ -68,9 +68,9 @@ Things a reader would look for in the wrong place, and the fix for each:
 | A reader looks for | Finds it in | Fix |
 |---|---|---|
 | File uploads | `kit-core` (`uploads`, the `files` table) **and** `kit-ai` (`services/ai/files.ts`, documents) | Name both: `kit-core/files/` stores bytes and the files index; `kit-ai/knowledge/` makes documents from files. One line in each README. |
-| Budgets | `kit-ai` (`ai/budgets.ts`, the engine) and `kit-agents` (`services/budgets.ts`, the run, agent and domain levels) | `kit-ai/spend/budgets` and `kit-agents/budgets`; the README says which is which. |
+| Budgets | `kit-ai` (`ai/budgets.ts`, the engine) and `kit-agents` (`services/budgets.ts`, the run, agent and domain levels) | `kit-ai/spend/internal/budgets` (the engine) and `kit-agents/budgets/budgets` with the run's meter beside it (`budgets/meter`); the README says which is which. |
 | Traces | `kit-core/observability` writes spans, `kit-agents/traces` reads them | It is in kit-agents because it joins spans to runs. Keep it; README. |
-| A package's tables | `db/schema/<table>.ts`, the slice in `db/schema/pkg/<pkg>.ts`, its database view in `db/schema/pkg/<pkg>-database.ts` | Standard files (§1.4): `schema.ts`, `database.ts`, `relations.ts`, tables under `<area>/tables/`. |
+| A package's tables | `db/schema/<table>.ts`, the slice in `db/schema/pkg/<pkg>.ts`, its database view in `db/schema/pkg/<pkg>-database.ts` | Standard files (§1.4): `schema.ts`, `database.ts` (`internal/database.ts` where kit-internal), `relations.ts`, tables under `<area>/tables/`. |
 | A package's unit (jobs, crons, grants) | `api/kit-unit.ts` (core), `services/ai/kit-unit.ts`, `services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts` | `unit.ts` at every package root. |
 | A package's config keys | `kit-config/core.ts`, `services/ai/config.ts`, `services/agents/config.ts` | `config.ts` at every package root. |
 | The example agents' prompts | `kit-ai/services/prompts.ts` (`CORE_PROMPT_REGISTRY`) | They are the app's: S0b moves them to the shell. A recipe that edits a sealed file cannot work. |
@@ -167,85 +167,140 @@ packages/kit-<name>/
     unit.ts           the package's kind:'kit' unit: jobs, crons, grants, features, prompts
     config.ts         its config slice
     schema.ts         its schema slice: every table it owns, re-exported
-    database.ts       its database view (KitDatabase / AiDatabase / …)
+    database.ts       its database view (KitDatabase / AiDatabase / …); internal/database.ts when
+                      kit-internal (kit-ai, kit-agents, kit-mcp)
     relations.ts      the relation parts the shell's relations() spreads
+    supplements.ts    SQL its table files cannot declare (kit-agents only)
     registry.test-d.ts  the test-only type registration for its alone typecheck (above kit-core)
     <area>/           a capability, a noun: org/, identity/, knowledge/, runs/
       <module>.ts     one concept per module: members.ts, invitations.ts
+      <job-type>.ts   a job handler, in the area that owns the job, named after it (tenant-purge.ts)
+      <name>-router.ts  a router the app mounts (ws-router.ts, agui-router.ts)
+      internal/       its kit-internal modules: another kit package may import them, an app may not;
+                      its kit-internal tables too, in internal/tables/ (one internal/ per area)
       tables/<t>.ts   the area's tables, one file per table (as today)
-      internal/       modules other kit packages may import and an app may not (kit-internal)
+      <sub-area>/     only where the area is too big to scan (identity/sign-in, knowledge/facts)
     testing/          fakes the package ships for others' tests (kit-core, platform-cloudflare)
   tests/              its own tests (B2: tests follow their package)
 ```
 
 Rules:
 
-1. **A package that holds one capability is flat** (`kit-agents`, `kit-mcp`, `kit-sdk`, `kit-cli`,
-   `kit-platform-cloudflare`, `kit-evals`). **A package that holds several has one folder per
-   capability** (`kit-core`, `kit-ai`, `kit-contracts`). `kit-ui` keeps the React layout.
+1. **A package small enough to scan is flat; a bigger one has a folder per capability.** Flat:
+   `kit-mcp` (15 modules at the root), `kit-platform-cloudflare` (18), `kit-cli` (10, plus
+   `commands/`), `kit-sdk` (28, a listed exception: one module per member of the context family).
+   Folders: `kit-core`, `kit-ai`, `kit-agents`, `kit-contracts`. `kit-ui` keeps the React layout by
+   kind (`components/`, `hooks/`), with feature folders inside `components/`; its assembly,
+   `kit-ui.tsx` (`createKitUi`), sits at the root as `unit.ts` does in a server package, and it
+   has no `lib/` (§1.9, the refinements).
 2. **Folder names are nouns for what the code is about**, never layers inherited from the app
-   (`services/`, `api/`, `db/schema/pkg/`). `http/` is kit-core's one technical area: the
-   middleware.
-3. **A module's tier is visible in its path.** Public: anywhere but `internal/`. Kit-internal:
-   under `internal/`. Private: not in `exports`. Today a copy cannot read a module's tier
-   (step 8 D's note). With this rule, an app import containing `/internal/` is visibly wrong, to a
-   person and to an agent.
-4. **Standard root files** are present when the package has that kind of thing, and never named
-   otherwise.
+   (`services/`, `api/`, `db/schema/pkg/`), and never a grab-bag (`misc`, `utils`, `common`,
+   `helpers`). `http/` is kit-core's one technical area: the middleware and the route helpers.
+3. **A module's tier is visible in its path, decided by the tier, not by hand.** **Everything
+   kit-internal in an area is under that area's `internal/`.** A module the map lists as
+   kit-internal lands in the `internal/` folder directly below the area its layout rule names
+   (`org/groups.ts` → `org/internal/groups.ts`; a root `database.ts` → `internal/database.ts`),
+   and an area's tables are part of the area, so a kit-internal table is
+   `org/internal/tables/groups.ts`, never `org/tables/internal/`. A sub-area a rule names
+   (`http/middleware/`, `identity/sign-in/`, `knowledge/facts/`) is an area, with its own
+   `internal/`. A public or private module never does. Private modules sit beside the
+   public ones: what makes them private is that `exports` does not list them. Today a copy cannot
+   read a module's tier (step 8 D's note); with this rule an app import containing `/internal/` is
+   visibly wrong, to a person and to an agent.
+4. **Standard root files** are present when the package has that kind of thing, and named as
+   above. kit-ai's context database views are `<context folder>/internal/database.ts`.
 5. **Names:** packages `kit-<noun>`; files kebab-case for modules, PascalCase for components,
-   `useX` for hooks (as today); tables keep their file names.
+   `useX` for hooks (as today); tables keep their file names. **A file keeps its basename** through
+   the move; it is renamed only to take a standard name, to keep two files apart in one folder
+   (`queues/jobs.ts` and `services/jobs.ts` become `jobs/consumer.ts` and `jobs/producer.ts`), when
+   its name names a layer or nothing (`service.ts`, `_helpers.ts`, `auth.ts` inside `identity/`),
+   or to mark a router (`-router`). 21 renames besides the standard names, each listed with its
+   reason in the tree. A
+   basename that repeats its folder (`activity/activity`) is kept (§1.9, question 1).
+6. **Size:** at most about 20 modules at one level (a folder's `internal/` counted with it), and
+   at least 2 files in a folder, or a reason listed in the data (`large`, `single`). Measured, and
+   pinned by `codemod-layout.test.ts`.
 
-The resulting trees, two levels deep (module counts are today's files; the table at the end of
-§1.5 maps every old folder):
+The resulting trees, top-level folders with their file counts (every file is in
+`hybrid-kit-1-0-phase-b1-tree.md`, generated from `scripts/codemod/layout.mjs`):
 
 ```
-kit-contracts/src/   registry/ (12: builders, the type registry)  ai/ (17)  routes/ (30)
-                     plugins/ (2)  <area>.ts ×24 (access-requests, auth, errors, pagination…)
-kit-core/src/        unit config schema database relations types units
-                     db/ (client, tenant-scope, rls, helpers)       http/ (middleware ×20, route utils ×5)
-                     identity/ (auth ×23, keys, sessions, idp, the identity-events router)
-                     org/ (members, tenants, invitations, groups, grants, settings, access,
-                           activity, notifications, admin, home; tables/ ×11)
-                     permissions/ (×11 + member-ability, rules-sql, access-sql)
-                     jobs/ (queue dispatch, cron, tenant tasks, job actor, handlers)
-                     events/ (×4)  email/ (×3)  realtime/ (service, ws router)  features/
-                     files/ (uploads ×2, storage, files tables)  observability/ (×9, span table)
-                     platform/ (interface ×4)  testing/ (×8 fakes)
-kit-ai/src/          unit config schema database relations
-                     spend/ (budgets, tokens, usage, home-spend, ledger table)
-                     models/ (client, providers, resolve, configs, egress-guard, errors, tracing,
-                              rerank, decisions/, prompts/, agui; tables)
-                     tools/ (agent-loop, surfaces, egress, governance, context…)
-                     knowledge/ (documents, chunking, retrieval, ingest, files, facts/, handlers; tables)
-                     chat/ (chat-turn, history, conversations, stats, compact, agui-route; tables)
-kit-agents/src/      unit config schema database relations
-                     runtime definition runs run-stream visibility timeline replay decisions …
-                     (the 37 modules of services/agents, flat)  budgets feedback evals traces
-                     workflow-body  tables/ (×14)  internal/
-kit-mcp/src/         unit schema database  server authorization tools tokens settings …  routers/
-kit-platform-cloudflare/src/  as today (database, queue, storage, notifications-hub, workflows…)
-kit-ui/src/          components/ hooks/ lib/ stores/ styles/   (as today)
-kit-sdk/src/         as today, flat (agent-runs, ai, db, jobs, knowledge, ui-kit, ui-wiring…)
-                     plugin-types (was plugins/types)  schema-symbols (was db/schema/kit)
-kit-cli/src/         as today (commands/, plugins/, utils/)
+kit-contracts/src/   errors pagination paths gate activity admin branding budgets files home
+                     notifications uploads mcp oauth (14 at the root)
+                     registry/ (12: the generic halves, the type registry; was kit/)
+                     routes/ (30, one per app router)  ai/ (17)  org/ (4)  identity/ (6)  plugins/ (2)
+kit-core/src/        unit config schema relations
+                     activity/ (4)  admin/ (2)  config/ (3: builder, registry, vars)  crypto/ (3)
+                     db/ (6: client, tenant scope, rls, columns, like, text)
+                     email/ (5: outbound, inbound, addresses, mailbox, email-send)
+                     events/ (6)  features/ (3)  files/ (5: uploads, upload targets, storage)
+                     home/ (1)  http/ (7 + middleware/ 20)
+                     identity/ (admission, profile; tables/ 6; sign-in/ 9, sessions/ 3,
+                                api-keys/ 3, providers/ 8, idp/ 3)
+                     jobs/ (6: producer, consumer, scheduled, job actor, tenant tasks, validated jobs)
+                     notifications/ (2)  observability/ (11)
+                     org/ (25: tenants, members, invitations, groups, domain grants and settings,
+                           tenancy, tenant creation, tenant-purge; tables/ 10)
+                     permissions/ (15: roles, abilities, actors, access and row SQL, member ability)
+                     platform/ (3)  realtime/ (2)  units/ (3)  testing/ (8 fakes)
+kit-ai/src/          unit config schema relations internal/database
+                     spend/ (6: usage, budgets, tokens, Home's spend; context: spend)
+                     models/ (15: client, providers, resolve, configs, agent models, errors,
+                              tracing, usage tap, rerank, embeddings stand-in)   ┐
+                     prompts/ (4: registry, admin, visibility)                  │ context:
+                     decisions/ (3: Jev, the chat-model fallback)                 │ inference
+                     tool-loop/ (10: the loop, egress, governance, surfaces)     ┘
+                     knowledge/ (retrieval, fusion, Home's part; documents/ 15, facts/ 20,
+                                 tools/ 7, tables/ 6; context: knowledge)
+                     chat/ (10: turn, history, compact, stats, conversations, AG-UI, home
+                            sections; context: conversation)
+kit-agents/src/      unit config schema relations supplements internal/database definition
+                     runtime/ (14: step bodies, decide, spawn, fanout, journal, cancel, keys,
+                               recording, versions, replay, the Workflow body)
+                     runs/ (18: lifecycle, reads, actions, stream, AG-UI projection, visibility,
+                            subject, settle, artifacts, timeline, stats, Home, sweeps, triggers)
+                     interrupts/ (4: asks, interrupts, hitl)  budgets/ (4: budgets, meter, run spend)
+                     governance/ (5: audit, autonomy limits, inventory, loop admission)
+                     evals/ (4: traces, feedback, evals)
+kit-mcp/src/         flat: unit config schema internal/database, mcp-router oauth-router, server
+                     tools caller listing admin connections authorization cimd seal retention,
+                     internal/ (settings, tokens), tables/ (mcp, oauth)
+kit-platform-cloudflare/src/  flat: one adapter per Platform capability, agent-run (the Workflow
+                     class), notifications-hub; testing/internal/ (2 binding fakes)
+kit-ui/src/          kit-ui (the assembly, createKitUi)
+                     components/ (shell 16, guards 4, plugins 4, identity 5, shared 24, agents 27,
+                                  chat 5, documents 4, knowledge 4, mcp 1, permissions 5)
+                     hooks/ (57)  api/ (6)  streams/ (5)  navigation/ (6)  display/ (4)
+                     styles/ (3: the stylesheet, theme tokens, stacked-table classes)
+kit-sdk/src/         flat (28): agent-runs ai auth chat db … workflow, plugin-types (was
+                     plugins/types), schema-symbols (was db/schema/kit)
+kit-cli/src/         flat (9: cli-names config context errors api auth routes logger output)
+                     commands/ (17)  plugins/ (2)
 ```
 
-The exact old-folder → new-folder table is data, not prose (`LAYOUT` in `kit-packages.mjs`,
-written in S0h and reviewed there). The trees above are the proposal it implements. Where a file's
-area is ambiguous, the tie-break is "where would the README for that area send a reader".
+The exact old path → new path table is data, not prose: `LAYOUT` in `scripts/codemod/layout.mjs`
+(§1.9), which S0h copies into `kit-packages.mjs`. Where a file's area is ambiguous, the tie-break
+is "where would the README for that area send a reader".
 
 ### 1.5 Where do I find / where do I put
 
 | Task | Where |
 |---|---|
 | Add a domain | `apps/web/src/<id>/` (scaffold, as today; CONCEPTS §20). Imports: `@rocketflare/kit-sdk/*`, `@rocketflare/kit-core/<area>/*` public modules, its contracts from `@rocketflare/kit-contracts/*` |
-| Add a route and its page | Route in `apps/web/src/api/routes/` or the domain's `server/`; page in `ui/pages/` or the domain's `ui/`. Logic in a service the route calls; UI parts from `@rocketflare/kit-ui/components/*` |
-| Add an agent or a tool | The domain's `server/agents/`; types from `@rocketflare/kit-agents/definition`, tools from `@rocketflare/kit-ai/tools/*` |
+| Add a route and its page | Route in `apps/web/src/api/routes/` or the domain's `server/`; page in `ui/pages/` or the domain's `ui/`. Logic in a service the route calls; UI parts from `@rocketflare/kit-ui/components/<feature>/*` |
+| Add an agent or a tool | The domain's `server/agents/` (an agent) or its unit's `tools` (a tool: a tool lives with what it serves, as the kit's own knowledge tools are `@rocketflare/kit-ai/knowledge/tools`); types from `@rocketflare/kit-agents/definition`. `kit-ai/tool-loop/` is the loop that calls tools and what it checks first (egress, autonomy tiers), not where a tool goes |
+| Find date formatting or an activity sentence | `@rocketflare/kit-ui/display/*`: pure functions a page shows kit data with |
 | Change what a role may do | `apps/web/src/kit.ts` (`withCells`), roles from `packages/shared/src/units.ts` (`docs/ROLES.md`) |
-| Find how members are listed | `@rocketflare/kit-core/org/members` (service), `kit-contracts/routes/members` (contract), `kit-ui/hooks/useMembers`, `kit-cli/commands/members` |
+| Find how members are listed | `@rocketflare/kit-core/org/members` (service), `kit-contracts/routes/members` (contract; the records in `kit-contracts/org/tenants`), `kit-ui/hooks/useMembers`, `kit-cli/commands/members` |
+| Find how a person signs in | `kit-core/identity/sign-in/*` (flows), `identity/sessions/*`, `identity/providers` (the registry); `kit-contracts/identity/auth`, `routes/auth`; `kit-ui/hooks/useAuth`, `components/identity/*` |
+| Find a run, or how one executes | `kit-agents/runs/*` (as people read and act on runs), `kit-agents/runtime/*` (executing one), `kit-agents/interrupts/*` (asks) |
+| Find a model, a prompt or a decision engine | `kit-ai/models/*`, `kit-ai/prompts/*`, `kit-ai/decisions/*` |
+| Find a job's handler | In the area that owns the job, named after its type: `email.send` → `kit-core/email/email-send`, `document.index` → `kit-ai/knowledge/documents/document-index`. The unit that registers it: `<package>/src/unit.ts` |
+| Find a router the app mounts | `<area>/<name>-router.ts`: `kit-core/realtime/ws-router`, `kit-ai/chat/agui-router`, `kit-mcp/mcp-router` |
 | Find a kit table | `<package>/src/schema.ts` lists them; the file is `<area>/tables/<table>.ts` |
 | Find a package's jobs or crons | `<package>/src/unit.ts` |
 | Find a config key | `<package>/src/config.ts` (the slice); the app composes them in `apps/web/src/config.ts` |
+| Tell whether an app may import a module | A path with `/internal/` is kit-internal (no); otherwise public if the package's `exports` lists it |
 | Change one kit component | `kit:copy-out kit-ui/components/X` (B2) into `ui/components/`; until then, a recorded local edit |
 | Write a test against the kit | `@testkit/integration` and `@testkit/unit` (the alias stays, pointed at the test kit's package in B2) |
 
@@ -280,7 +335,7 @@ measured or pinned:
 
 | Phase A artefact | Cost of D | Where |
 |---|---|---|
-| `PACKAGE_ROOTS` (folder-prefix map) | Becomes `LAYOUT`, old folder or file → new subpath; `subpathOf` reads it | S0h |
+| `PACKAGE_ROOTS` (folder-prefix map) | Becomes `LAYOUT` (written and tested in `scripts/codemod/layout.mjs`, §1.9), old folder or file → new path; `subpathOf` reads it through `layoutDestination` | S0h |
 | `PACKAGE_ENTRIES` / `INTERNAL_ENTRIES` (430 + 130 strings) | Rewritten through the key map, generated, diffed | S0h |
 | Ledgers (`docs/ledger/*.json`, 5012 rows) | Re-keyed. Proof: every old row maps to exactly one new row with the same hash. The dry run showed hashes do not move with paths (Part 8.1) | S0h |
 | `kit-ai` context globs | Become folder claims (simpler) | S0h |
@@ -304,6 +359,187 @@ applies to it unchanged.
 6. **B1 moves nine packages; kit-tools, kit-testkit and kit-evals move in B2 with the upgrader and the tests?** Recommend yes.
 7. **`scripts/` becomes the kit-only maintainer folder plus the permanent 0.x refuser `scripts/upgrade.mjs`?** Recommend yes.
 8. **`kit-contracts/kit/` renamed `registry/`?** Recommend yes; plugins name it only from their 1.0 majors.
+
+### 1.9 The exact layout, as data (written 2026-12-03, for sign-off)
+
+The owner agreed §1.0–1.8 on one condition: three layouts tightened and the whole tree written out
+file by file before anything moves. That is:
+
+- **`scripts/codemod/layout.mjs`** (kit-only): `LAYOUT`, per package a purpose line, a folder map
+  (one line per folder) and ordered rules `[from, to, reason?]` from today's path to the path under
+  `packages/<pkg>/src/`; `layoutDestination(pkg, file, tier)` applies them and inserts `internal/`
+  by tier. S0h copies `LAYOUT` and `layoutDestination` into `kit-packages.mjs` unchanged.
+  `layoutRoots()` hands the layout to the map's one seam, `movedPathOf` (which accepts its table
+  as a function), so `destinationOf` and `subpathOf` read it with no second path.
+  `--sizes` and `--graph` measure it; `--tree` prints the reviewed tree.
+- **`hybrid-kit-1-0-phase-b1-tree.md`**: every one of the 702 files (703 before S0a deleted
+  `package-info.ts`) as `new ← old`, its tier and
+  the import a copy writes, and every public subpath before and after. Generated; a test compares.
+- **`apps/web/tests/kit-only/codemod-layout.test.ts`** pins: every file the planner assigns to the
+  nine is placed exactly once, by one rule, and every rule places a file; no two files share a
+  destination and no two modules a subpath; kit-internal ⇔ an `internal/` folder; the standard
+  root files; the size limits; no grab-bag folder; a description for every folder; the tree file.
+- **`b1.mjs --layout`** plans, graphs and applies with it (Part 8.4).
+
+**Reservation 1: `kit-core/org/` carried too much.** It now holds the organisation's structure
+only: the tenant (`tenants`, `tenant-admin`, `tenancy`, `tenant-creation`, the `tenant-purge`
+job), who belongs (`members`, `invitations`, `invitation-admin`), how they are grouped (`groups`,
+`group-admin`) and what each group may do per domain (`domain-grants`, `domain-settings`,
+`domain-switch`, `public-site-switch`, `domain-grant-admin`): 15 modules and 10 tables. Activity,
+notifications and the admin console have their own folders; Home has `home/` (one file, listed);
+the person's profile went to `identity/`, sign-up admission (`services/auth.ts`, now
+`identity/admission`) with it. **Access, grants and groups:** the measured import graph splits
+them. Row visibility (`access`, `access-sql`, `rules-sql`) and the ability a member holds now
+(`member-ability`) are authorisation and sit in `permissions/`, beside the pure `domains.ts`
+(per-unit roles from grant rows). The grant and group *records*, which tenant admins administer,
+stay in `org/`. With that cut, org → permissions is 15 imports (services checking abilities) and
+permissions → org is 4 (`access` reads groups; `member-ability` reads grants, settings and
+groups). Moving grants and groups into `permissions/` instead would pull their admin services,
+tables and the `users` joins with them and make permissions import org's tables both ways.
+*Rejected:* `org/` with sub-folders (`org/members/`, `org/groups/`…): two- and three-file folders
+and `kit-core/org/members/members`; one top-level folder per concept (`tenants/`, `members/`,
+`groups/`…): 26 top-level folders in kit-core.
+
+**Reservation 2: `kit-agents` flat with 37 modules.** Six folders, cut along the import graph and
+the words the docs use:
+
+- `runtime/` (14): executing a run: the step bodies (`runtime`, `agent-run-body`), the primitives
+  an agent's `run()` is handed (`decisions`, `fanout`, `children`, `cancel`, `keys`, `recording`,
+  `turns`, `versions`) and `replay`, which drives those primitives over a past run.
+- `runs/` (18): runs as people read and act on them: `runs` (the lifecycle), `run-reads`,
+  `run-actions`, `run-stream`, `agui-projection`, `visibility`, `subject`, `settled`,
+  `artifacts`, `timeline`, `stats`, `home`, `sweeps`, `triggers`, `run-actor`.
+- `interrupts/` (4): asks: `asks`, `interrupts`, `hitl`. `budgets/` (4): `budgets`, the run's
+  `meter` (was `budget.ts`), `run-spend`. `governance/` (5): `audit`, `autonomy-limits`,
+  `inventory`, `loop-admission`. `evals/` (4): `traces`, `feedback`, `evals`.
+- At the root: the standard files and `definition` (what an agent is), which every folder imports.
+
+*Measured:* runtime → runs 17 imports and runs → runtime 3 (reading recorded decisions, and the
+sweep pruning turns); before `replay` moved to `runtime/` it was 9. runs ↔ interrupts stays
+two-way (9 and 6): an ask is part of a run, and both are read together. *Rejected:* the owner's
+starting guess of a `decisions/` and an `audit/` folder: `decisions.ts` is one module (ctx.decide
+is a runtime primitive like spawn and fanout), and `audit` sits with the three other modules that
+decide or record what an agent may do; `interrupts` merged into `runs/` (21 modules, over the
+limit, and "where are asks?" has no answer).
+
+**Reservation 3: `kit-ai/models/` was a grab-bag.** Split into four folders of the inference
+context, each one noun: `models/` (which model a tenant gets and what wraps a call: `client`,
+`providers`, `resolve`, `configs`, `agent-models`, `errors`, `tracing`, `usage-tap`, `rerank`,
+`connection-test`, `deterministic-embedding`, `types`), `prompts/` (the registry, admin,
+visibility), `decisions/` (the engines behind `ctx.decide`) and `tool-loop/` (the loop that calls
+tools, and what it checks before each call: egress and its guard, governance, surfaces, the
+autonomy-limits table; named so that "where do I add a tool?" does not land there). The built-in knowledge tools move to
+`knowledge/tools/` (the knowledge context already holds them). `agui.ts` moves to `chat/` with its
+router: inside kit-ai only `chat-turn` imports it, so it leaves the inference context for
+conversation, and the context lint keeps passing (S0h makes contexts folder claims:
+spend = `spend/` + `config.ts`; inference = `models/ prompts/ decisions/ tool-loop/`; knowledge =
+`knowledge/`; conversation = `chat/` + the other root files). *Rejected:* an `inference/` umbrella
+(`kit-ai/inference/models/client`: one level deeper for no reader); an `agui/` folder of one file.
+
+**The same test, applied to every folder** (more than about 20 modules at one level, or one file):
+
+| Folder | Was | Now |
+|---|---|---|
+| `kit-contracts` root | 24 files | 14: `org/` (tenants, tenant settings, groups, domain grants) and `identity/` (auth, API keys, user settings, access requests, linked providers, idp) mirror kit-core |
+| `kit-contracts/routes` | 30 | kept, listed: one contract per app router, named like it |
+| `kit-core/http` | 20 middleware + 7 | `http/` 7 and `http/middleware/` 20 (18 + 2 internal) |
+| `kit-core/identity` | ~36 in the design's proposal | root 2 + `tables/` 6, and `sign-in/` 9, `sessions/` 3, `api-keys/` 3, `providers/` 8, `idp/` 3 |
+| `kit-ai/knowledge` | ~57 | `documents/` 15, `facts/` 20 (18 + 2 internal), `tools/` 7, root 4, `tables/` 6 |
+| `kit-ui/components` root | 25 | `shell/` 15, `guards/` 4, `plugins/` 3, `identity/` 3; `RoleBadge` to `permissions/`, `icons/` (1) to `identity/`, `ai/` renamed `chat/` |
+| `kit-ui/lib` | 31 | no `lib/`: `api/` 6, `streams/` 5 (with the one store), `navigation/` 6; the rest beside what it serves or in `display/` 4 (the refinements below) |
+| `kit-ui/hooks` | 57 | kept, listed: `use<Concept>` carries the area; question 3 |
+| `kit-ui/components/shared` | 24 | kept, listed: one public barrel, every file behind it private |
+| `kit-sdk` root | 28 | kept, listed: one module per member of the context family |
+| `kit-cli/utils` | 2 | folded into the root (10 modules) |
+| single-file folders | — | `kit-core/home`, `kit-ui/components/mcp`, each with its reason (`kit-ui/styles` now holds 3) |
+
+**The folder graph** (`layout.mjs --graph`, imports between top-level folders, type-only
+included). kit-core keeps the one strongly connected component §1.2 measured; the folders show its
+layers rather than hide them. Bases, imported widely and importing almost nothing: `db` (by 16
+folders, imports 1), `platform` (14, 3), `config` (9, 1), `crypto` (4, 1), `observability` (9, 4).
+Services, importing widely and imported by few: `org` (imports 16, 143 imports; imported by 14,
+61, of which `identity` 15 and the schema slice 16), `identity` (13), `admin` (15, imported by
+none), `files`, `jobs`. One folder both imports and is imported by 13: `units/`, because `CoreUnit`
+names one type from each capability and every capability reads the unit list. It is the contract
+between kit-core and every unit, so the hub is that contract, not a wrong cut. The two-way pairs
+that matter are identity ↔ org (15 and 13: sign-up creates tenants; members end sessions) and
+http ↔ permissions/identity (the middleware authenticates; route helpers read the auth context).
+kit-ai's folders follow its contexts, lowest first, with two-way pairs only inside inference
+(models ↔ prompts, models ↔ decisions, models ↔ tool-loop) and the one pinned crossing
+(`models/configs` → `knowledge/documents/reindex`). kit-agents: above. kit-ui: `api/` is the base
+(imported 84 times, imports 1); `hooks/` and `components/` import each other (a hook renders a
+toast; a component calls a hook), as in any React app. kit-contracts: `routes/` and `plugins/` are
+leaves; `registry/` and `org/` are the bases.
+
+**One word for one concept** across kit-core (or the package that serves it), kit-contracts, kit-ui
+and kit-cli. Where they disagree:
+
+| Concept | Server | Contract | UI | CLI | Verdict |
+|---|---|---|---|---|---|
+| members, invitations | `kit-core/org/members`, `org/invitations` | `routes/members`, `routes/invitations`; the records in `org/tenants` | `useMembers`, `useInvitations` | `commands/members` | Keep: the records file is one module ("tenant, membership and invitation contracts"); splitting it is a module change, not a move |
+| API keys | `identity/api-keys/` | `identity/api-keys`, `routes/keys` | `useApiKeys` | `commands/keys` | Keep: `keys` is the URL (`/api/keys`) and the command (`rocketflare keys`), which are behaviour |
+| sign-in and the session | `identity/` | `identity/auth`, `routes/auth`, `routes/session` | `useAuth`, `components/identity` | `auth.ts`, `commands/login` | Keep: "identity" is the area everywhere; "auth" names the session bootstrap (`/auth/session`) inside it |
+| the person's profile | `identity/profile` | `identity/user-settings`, `routes/me` | `useProfile` | — | Moved the contract into `identity/` (was going to `org/`); names differ by file, question 5 |
+| "access" | `permissions/access` (who may read a row) | `identity/access-requests`, `routes/access` (the sign-up queue) | `useAccessRequests`, `useMemberAccess`, `AccessPicker` | — | Two concepts share the word. Propose (not done): `routes/access` → `routes/access-requests` when the next route-contract change lands |
+| documents | `kit-ai/knowledge/documents` | `ai/embeddings` (documents and search), `routes/documents` | `useDocuments`, `components/documents` | `commands/docs` | Propose (not done): rename `ai/embeddings` → `ai/documents`; question 4 |
+| facts | `kit-ai/knowledge/facts` | `ai/knowledge-facts`, `routes/knowledge` | `useKnowledge`, `components/knowledge` | `commands/facts` | Keep: `knowledge` is the route and page name for facts |
+| governance | `kit-ai/tool-loop/internal/governance` (judging a tool SET: the autonomy tier, the trifecta) and `kit-agents/governance/` (applying that to agents: audit, autonomy-limit admin, inventory, loop admission) | — | — | `agents inventory`, `agents audit` | Keep: one concept, tool governance, at two levels; kit-agents' folder calls the kit-ai module |
+| evals | `kit-agents/evals/` (traces, thumbs feedback, promoting a run to an eval case) and the `kit-evals` package (running eval suites) | — | — | `traces`, `evals promote` | Keep: the two halves of one loop. Promotion writes the cases `kit-evals` runs, and the CLI already calls it `evals`; `feedback/` would mis-file traces, `review/` collides with facts review |
+| chat | `kit-ai/chat` | `ai/chat`, `routes/chat` | `useChat`, `components/chat` (was `components/ai`) | — | Fixed |
+| live updates | `kit-core/realtime` | `registry/realtime` | `streams/` (WebSocket and AG-UI streams) | — | Keep: kit-ui's folder holds both kinds of stream |
+| files | `kit-core/files` (bytes, uploads) and `kit-ai/knowledge/documents/files` (reading a stored file as a person) | `files`, `uploads`, `routes/uploads` | `api/upload-routes` | — | Known (§1.1): kit-ai's `files.ts` decides `routes/files`; question 6 |
+
+**Public subpaths, before and after** (the 1.0 promise): 378 public modules in the nine packages;
+185 change subpath, 193 keep it. kit-contracts 19 of 77 change, kit-core 65 of 71, kit-ai 22 of
+22, kit-agents 20 of 20, kit-mcp 6 of 6, kit-platform-cloudflare 1 of 10, kit-ui 48 of 120, kit-sdk
+2 of 27, kit-cli 2 of 25. 117 kit-internal subpaths all gain `/internal/`. Every one is listed in
+the tree file.
+
+**Questions for the owner**, each with a recommendation:
+
+1. A basename that repeats its folder (`kit-core/activity/activity`, `kit-agents/budgets/budgets`,
+   `kit-ai/chat/chat-turn`): keep the file's name (recommended: names stay grep-able and history
+   readable, and nothing is invented), or make a folder's main module its `index.ts` so the import
+   is `kit-core/activity` (shorter, but many files named `index.ts`, and an index that is not a
+   barrel).
+2. `kit-core/config.ts` (the slice) beside `kit-core/config/` (the builder every package uses):
+   keep (recommended), or name the folder `config-slices/`.
+3. `kit-ui/hooks/` flat at 57: keep (recommended; `use<Concept>` is the index), or one folder per
+   feature as `components/` has.
+4. Rename `kit-contracts/ai/embeddings` → `ai/documents` now (cheap before 1.0: plugins keep
+   `@rocketflare/shared/ai/embeddings` through its stub)? Recommended yes, as its own small change
+   after sign-off; not in this layout.
+5. `kit-core/identity/profile` and `kit-contracts/identity/user-settings` name one concept twice.
+   Recommended: leave until a module change touches them.
+6. kit-ai's `files.ts` (reading and deleting a stored file, `routes/files`) is file service, not
+   knowledge. Recommended: leave it in `knowledge/documents/` for B1 (it reads documents'
+   visibility) and record it for a later move to kit-core.
+7. `kit-agents/evals/` holds traces, feedback and evals ("reading AI traffic to improve it"),
+   beside a `kit-evals` package. Recommended: keep the name; promotion writes the cases
+   `kit-evals` runs, so they are one loop, and `quality/`, `feedback/` or `review/` is no easier
+   to guess (one-word table).
+
+**Refinements after the first read** (the coordinator's, 2026-12-03, applied as data):
+
+- **One `internal/` per area.** Kit-internal tables were `<area>/tables/internal/<t>.ts`, which
+  made `tables/` look tiered; they are now `<area>/internal/tables/<t>.ts` (5 tables: activity,
+  events, files, and org's two). Rule 3 (§1.4) states it; the test pins it.
+- **kit-ai `tools/` → `tool-loop/`.** kit-ai had two `tools/` folders: the loop with its checks,
+  and `knowledge/tools/`, the built-in tools. `tool-loop` is the code's own noun (`runToolLoop`,
+  "the tool loop, the egress check and every tool builder" in `context.ts`); the 10 files keep
+  their names. No public subpath count changes (`agent-loop`, its one public module, was moving
+  already).
+- **kit-ui `lib/` dissolved** (15 files). `kit-ui.tsx` to the root (the assembly, as `unit.ts`);
+  `tokens` and `stacked-table` (class names, not a component) to `styles/`; `dev-accounts` and
+  `dev-account-label` to `components/identity/` (the sign-in page offers them); `environment` to
+  `components/shell/` beside `EnvironmentBadge`; `highlight` and `knowledge-search` (the search
+  page's pure parts) to `components/documents/`; `home-runs` to `components/agents/`;
+  `plugin-extensions` to `components/plugins/`; `member-access` to `components/permissions/`.
+  Four remain, the view logic of pages the app owns, with no kit component folder to sit beside:
+  `format`, `activity-words`, `group-in-use`, `domain-flows`, in `display/` ("pure functions
+  that turn kit data into what a page shows, tested without a browser"). No single-file folder was
+  made. kit-ui's public subpaths that change: 36 → 48 (the 12 public modules of `lib/`); no
+  basename changes, so the 40 renames stand.
 
 ---
 
@@ -445,7 +681,7 @@ S2 completes it.
 | Biome import order and JSON format after the rewrite (21 diagnostics) | `pnpm lint:fix` over the changed files as the last step |
 | Guidance files (`KIT.md`, `CLAUDE.md`) in emptied folders are ignored by the map | S3: each package gets README/CLAUDE.md; emptied folders' guidance is folded in and the stubs deleted |
 | `.rocketflare.json` globs (`core`, `guidance`, surfaces) name old paths | Rewritten by the path map; surfaces per S0c |
-| `PACKAGE_ROOTS` folds folders by prefix | `LAYOUT` (S0h) |
+| `PACKAGE_ROOTS` folds folders by prefix | `LAYOUT` (`layout.mjs`, §1.9; `b1.mjs --layout` already plans and applies with it; S0h moves it into the map) |
 
 ### 3.3 Stubs: which, for how long, for whom
 
@@ -460,8 +696,8 @@ an import path the kit itself uses (S2 adds a check).
 |---|---|---|
 | `@/plugins/api`, `@/plugins/api/peers`, `@/plugins/api/ui` | none needed: they are shell files and stay; their own imports are rewritten | 343, 28, 103 |
 | `@/plugins/api/ui-wiring` | `apps/web/src/plugins/api/ui-wiring.ts` → `@rocketflare/kit-sdk/ui-wiring` | 20 |
-| `@/plugins/types` | `apps/web/src/plugins/types.ts` → `@rocketflare/kit-sdk/plugins/types` | 1 |
-| `@/db/schema/kit` | `apps/web/src/db/schema/kit.ts` → `@rocketflare/kit-sdk/db/schema/kit` | 44 |
+| `@/plugins/types` | `apps/web/src/plugins/types.ts` → `@rocketflare/kit-sdk/plugin-types` | 1 |
+| `@/db/schema/kit` | `apps/web/src/db/schema/kit.ts` → `@rocketflare/kit-sdk/schema-symbols` | 44 |
 | `@rocketflare/shared/<module>` (every public kit-contracts module: declared "every shared module") | `packages/shared/src/<module>.ts` → `@rocketflare/kit-contracts/<module>`, 77 stubs | 10 distinct modules used (`plugins/api`, `pagination`, `errors`, `tenants`, `groups`, `ai/agents`, `ai/embeddings`, `ai/prompts`, `ai/interrupts`, `ai/config`, `ai/evals`) |
 | CLI `'../api'`, `'../types'` from `apps/cli/src/plugins/<id>/` | `apps/cli/src/plugins/{api,types}.ts` → `@rocketflare/kit-cli/plugins/*` | 10 |
 | `@testkit/*` | **no stub**: the alias is re-pointed when the test kit moves (B2); in B1 it does not move | 89, 23 |
@@ -535,7 +771,7 @@ run (working rules, §22).
 | **S0e** kit-ui without Vite types | `import.meta.env.DEV` (2 sites) becomes a prop or a kit-ui flag set by `createKitUi` | 3 files | Low |
 | **S0f** kit-contracts' type tests | `packages/shared/{tsconfig.kit*.json,type-tests/}` belong to kit-contracts; make their paths package-relative so the codemod moves them | ~6 files | Low |
 | **S0g** The map knows a moved package | Folder claim, `packageEntries` by folder, stub classification, `subpathOf` for moved files; fixtures in `kit-boundaries-lib.test.ts`; `repoRoot` threaded (the dry-run patch read the real tree under fixtures and broke two fixture tests) | `kit-packages.mjs` + tests | Low |
-| **S0h** The layout (if Part 1 D is approved) | `LAYOUT` data and `subpathOf` over it; entry lists re-keyed; ledgers re-keyed with a hash-equality check through the key map; kit-ai contexts as folders; `KIT-API.md` examples | ~10 files, 560 entry strings, 12 ledgers | Medium: every subpath changes. Before 1.0, nothing published depends on them |
+| **S0h** The layout (if Part 1 D is approved) | `LAYOUT` data (copied from `scripts/codemod/layout.mjs` once signed off, §1.9) and `subpathOf` over it; entry lists re-keyed; ledgers re-keyed with a hash-equality check through the key map; kit-ai contexts as folders; `KIT-API.md` examples | ~10 files, 560 entry strings, 12 ledgers | Medium: every subpath changes. Before 1.0, nothing published depends on them |
 | **S0i** Path-independent guards | Tests that read kit files by computed paths (`path.resolve(__dirname, '../../src/ui') + 'styles/kit.css'`) go through one helper over the map, so the move needs no hand edits. *Measured:* 16 test files failed this way in the dry runs; the scan counts 254 mentions in 94 code files for the nine | ~40 files | Low |
 | **S1** — | No empty-package scaffolding slice: the codemod writes manifests with the files, and an empty package proves nothing the dry run did not | — | — |
 | **S2** The move | Run `b1.mjs --apply` on the integration branch's tip for the nine. Commit 1: moves and rewrites. Commit 2: stubs, manifests, workspace links, `pnpm install`, `lint:fix`, baselines rewritten through the path map, generated files regenerated. Then the gate | ~1,226 files rewritten, 703 moved; about 4k inserted lines with copy detection | High by size, low by kind; revert the merge commit, re-run on a later base |
@@ -649,8 +885,8 @@ Risks:
   on the three moved packages' rows being identical.
 - Only the analytics plugin was installed on the moved tree; web-knowledge (the second CI plugin)
   and the commercial plugins were not.
-- The `LAYOUT` trees in §1.4 are a proposal from folder and file names, not from reading every
-  module.
+- The layout (§1.9) was placed from each module's header comment and the measured import graph,
+  not from reading every module through. It was applied for three packages only (Part 8.4).
 
 ---
 
@@ -714,6 +950,25 @@ Node 26, the shared test Postgres on :5433 (a database per checkout). Deleted af
 | Cannot resolve by name | 589 (581 from tests; 3 escapes) | 236 test imports of private modules (made relative); 2 escapes (S0a) |
 | Text naming a moved file by path | 4,070 mentions | 1,534: code 254 in 94 files; guidance 140 in 34; manifests 171 in 4; other 44; history 825 and plans 100, never rewritten |
 | Cycles | none | none |
+
+### 8.4 Run 3: the layout (§1.9), planned for nine and applied for three
+
+`node scripts/codemod/b1.mjs --layout` on `kit/b1-layout` (from `kit/1.0-phase-b` at `ca1672d2`).
+
+- **Plan, the nine:** 703 files placed, no problem. 6,902 specifiers rewritten in 1,290 files,
+  against 5,949 in 1,226 without the layout. The difference is relative imports inside a package
+  (655 → 1,591, plus 15 `import()` types and 3 dynamic), whose folders now change. Imports by name
+  (4,942), the 236 test imports of private modules and the 2 escapes are unchanged.
+- **Graph:** the package graph is the same as §1.2, with no cycle. A layout moves files inside a
+  package, never across one.
+- **Applied** (`--apply --packages kit-contracts,kit-cli,kit-ui --private-relative` on a scratch
+  clone, deleted afterwards): 295 files moved, 926 rewritten, 79 stubs, 6.8 s. kit-ui alone needed
+  the dev types Run 2 found (`@types/react`, `@types/react-dom`, Vite's client types, §3.2). Then
+  `pnpm typecheck` over the workspace passed with **0 errors**. UI tests: 106 of 109 files pass;
+  the 3 that fail read kit-ui files by path (`contrast`, `dev-accounts`, `kit-tokens`), the same
+  3 as Run 2 (S0i). CLI tests: 282 of 282.
+- **Not run on it:** lint, build, the API and config suites, and any of the six server packages
+  applied.
 
 ---
 
@@ -871,3 +1126,34 @@ and a test failed each time).
   now: the longest 265 ms alone, 434 ms under a concurrent `config ui` run.
 - **Not verified:** a move of the six server packages; the gate on a moved tree; `kit-files` in a
   renamed copy (it carries no kit-only import, and its callers there are the guards a copy keeps).
+
+---
+
+## As built: the exact layout (kit/b1-layout, 2026-12-03)
+
+Built: `scripts/codemod/layout.mjs` (the layout as data, with `--tree`, `--sizes`, `--graph`),
+`b1.mjs --layout` and `planMove`'s `placementOnly`, `apps/web/tests/kit-only/codemod-layout.test.ts`
+(10 tests), the generated `hybrid-kit-1-0-phase-b1-tree.md`, and §1.1, §1.4, §1.5, §1.7, §1.9,
+§3.2, §3.3, §4.2 and Part 7 brought in line with the data.
+
+Measured: 703 files in 9 packages (379 public, 117 kit-internal, 207 private), placed by
+308 rules; 40 files renamed, 19 of them to a standard root name; 173 of 379 public subpaths
+change. Every folder is inside 2–20 modules at one level except the 7 listed with a reason. The
+three reservations are resolved as §1.9 says.
+
+Not verified: the six server packages applied with the layout (planned only); lint and build on
+the applied tree; whether S0h's ledger re-keying through the layout keeps every row's hash (the
+claim rests on Run 1). Nothing moved on the branch, and no ledger was re-keyed.
+
+**Refined the same day** (§1.9, "Refinements after the first read"), after merging
+`kit/1.0-phase-b` (S0a, S0e–S0g, 0.52.3): one `internal/` per area (kit-internal tables in
+`<area>/internal/tables/`), kit-ai `tools/` renamed `tool-loop/`, kit-ui's `lib/` dissolved into
+the root assembly, `styles/`, five component folders and `display/`. `b1.mjs --layout` now goes
+through the map's one seam: `movedPathOf` accepts its table as a function, and
+`layout.mjs`'s `layoutRoots()` is that function. Measured: 702 files (378 public, 117 kit-internal,
+207 private) placed by 323 rules; 40 renames unchanged; 185 of 378 public subpaths change. The plan
+for the nine: 6,905 specifiers in 1,291 files. Applied for kit-contracts, kit-cli and kit-ui on a
+scratch clone (304 moved, 928 rewritten, 79 stubs): workspace typecheck 0 errors with kit-ui's
+React types added by hand (§3.2); UI tests 106 of 109 files, the same 3 path readers; CLI 282 of
+282. The full gate was not run for the refinement (the machine was saturated; CI runs it on the
+integration branch).

@@ -34,6 +34,8 @@ export const KIT_UI_ENTRIES: readonly string[]
 export const KIT_UI_STYLESHEET: string
 /** Per package: `[from, to]` pairs, a folder today and the folder under its future `src/`. */
 export type PackageRoots = Readonly<Record<string, readonly (readonly [string, string])[]>>
+/** An explicit old → new table as a function (the codemod's layout): a path, or null. */
+export type MovedPath = (id: string, oldPath: string) => string | null
 /** Per package: modules as future subpaths without `./` (`services/jobs`; `.` is the root). */
 export type EntryLists = Readonly<Record<string, readonly string[]>>
 /** A listed module's tier: `public` (the app, its domains, its plugins) or `kit-internal`. */
@@ -62,12 +64,20 @@ export const PACKAGE_ROOTS: PackageRoots
  * Where a file (or a glob) at an old path of package `id` goes when the package moves
  * (`packages/<id>/src/…`), or null if no root holds it. The one seam the layout plugs into.
  */
-export function movedPathOf(id: string, oldPath: string, roots?: PackageRoots): string | null
+export function movedPathOf(
+  id: string,
+  oldPath: string,
+  roots?: PackageRoots | MovedPath
+): string | null
 /**
  * A file's subpath in package `id` (`./services/jobs`, `.`), or null if the package cannot hold
  * it: read under `packages/<id>/src/` for a moved file, through `movedPathOf` for one not moved.
  */
-export function subpathOf(id: string, file: string, roots?: PackageRoots): string | null
+export function subpathOf(
+  id: string,
+  file: string,
+  roots?: PackageRoots | MovedPath
+): string | null
 /** Each package's public modules: the shell, its domains and its plugins may import these. */
 export const PACKAGE_ENTRIES: EntryLists
 /** Each package's kit-internal modules: only another kit package may import these. */

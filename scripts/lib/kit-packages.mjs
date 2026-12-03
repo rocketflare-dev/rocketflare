@@ -807,9 +807,11 @@ function moduleSubpath(rel) {
  * **This is the one seam the layout plugs into.** `subpathOf` and the codemod's `destinationOf`
  * both go through it, so replacing the prefix fold with an explicit old → new path table changes
  * this function's body and nothing that calls it. A glob has no row in such a table: contexts
- * then become folder claims rather than relocated globs.
+ * then become folder claims rather than relocated globs. `roots` may also be that table as a
+ * function, `(id, oldPath) => path | null` (the codemod's `--layout`, `layoutRoots`).
  */
 export function movedPathOf(id, oldPath, roots = PACKAGE_ROOTS) {
+  if (typeof roots === 'function') return roots(id, oldPath)
   const sorted = [...(roots[id] ?? [])].sort((a, b) => b[0].length - a[0].length)
   const root = sorted.find(([from]) => oldPath.startsWith(from))
   if (!root) return null
