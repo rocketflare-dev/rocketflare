@@ -15,8 +15,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import {
   type AnalyseOptions,
   analyse,
+  buildMatrix,
   classifyFile,
   compileMap,
+  entriesReport,
   scopeFiles,
   stubTarget,
   violationLine,
@@ -379,7 +381,7 @@ describe('a stub at an old path', () => {
     expect(stubTarget('x.css', "export * from '@rocketflare/kit-low/api'")).toBeNull()
   })
 
-  it('is shell: never a package file, never an entry, never a crossing', () => {
+  it('is shell: never a package file, never an entry, never a crossing, never an importer', () => {
     const root = repo(LOW_MOVED)
     const result = analyse(root, options(root))
     expect(result.files.find(f => f.file === `${SRC}/low/api.ts`)).toMatchObject({
@@ -392,6 +394,10 @@ describe('a stub at an old path', () => {
     )
     expect(result.violations).toEqual([])
     expect(result.internalViolations).toEqual([])
+    // The package's importers from the shell are the app file alone, not the stub.
+    const low = entriesReport(result, LISTS).find(r => r.package === 'kit-low')
+    expect(low).toMatchObject({ modules: 4, public: 2, 'kit-internal': 1, private: 1 })
+    expect(low?.importers).toEqual({ shell: 1, domain: 0, plugin: 0, package: 1 })
   })
 
   it('is the declared entry it replaces for a plugin, and never a kit package’s import', () => {
@@ -406,6 +412,16 @@ describe('a stub at an old path', () => {
     const result = analyse(root, options(root, { vendored: ['orders'] }))
     expect(result.problems).toEqual([])
     expect(result.violations.map(violationLine)).toEqual([])
+    // In the matrix, the plugin imports kit-low, legally; the stub itself imports nothing.
+    const { groups, cells } = buildMatrix(result, PACKAGES)
+    const cell = (from: string, to: string) => cells[groups.indexOf(from)][groups.indexOf(to)]
+    expect(cell('plugin:orders', 'kit-low')).toEqual({ count: 1, typeOnly: 0, illegal: false })
+    expect(cell('plugin:orders', 'shell').count).toBe(0)
+    expect(cell('shell', 'kit-low').count).toBe(1)
+    // The plugin still counts as kit-low's importer, through the stub.
+    expect(entriesReport(result, LISTS).find(r => r.package === 'kit-low')?.importers.plugin).toBe(
+      1
+    )
     // The kit file reaching the app's alias is an escape, the stronger refusal.
     expect(result.escapes.map(e => `${e.file} ${e.specifier}`)).toEqual([
       'packages/kit-low/src/back.ts @/low/api',

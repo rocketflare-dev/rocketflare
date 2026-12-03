@@ -1350,7 +1350,7 @@ export function entriesReport(
         plugin: new Set(),
         package: new Set(),
       }
-      for (const e of result.edges) {
+      for (const e of reportEdges(result)) {
         if (e.toGroup !== p.id || e.fromGroup === p.id || e.to.includes('#')) continue
         importers[importerKind(byFile.get(e.from), e.fromGroup)].add(e.from)
       }
@@ -1380,6 +1380,22 @@ export function formatEntries(rows) {
     )
   }
   return out
+}
+
+/**
+ * The edges as the reports count them. A stub is its module's old name: an edge into one is an
+ * edge into the module it re-exports, and the stub's own re-export is not counted, so a move
+ * leaves every count where it was.
+ */
+function reportEdges(result) {
+  const stubs = new Set(result.files.filter(f => f.stub).map(f => f.file))
+  if (stubs.size === 0) return result.edges
+  const target = new Map(result.edges.filter(e => stubs.has(e.from)).map(e => [e.from, e]))
+  return result.edges.flatMap(e => {
+    if (stubs.has(e.from)) return []
+    const t = target.get(e.to)
+    return t ? [{ ...e, to: t.to, toGroup: t.toGroup }] : [e]
+  })
 }
 
 function buildInventory(result, { packages = KIT_PACKAGES, split = SPLIT } = {}) {
@@ -1413,7 +1429,7 @@ function buildInventory(result, { packages = KIT_PACKAGES, split = SPLIT } = {})
     targets.set(v.to, t)
   }
   const surface = new Map()
-  for (const e of result.edges) {
+  for (const e of reportEdges(result)) {
     if (e.fromGroup === e.toGroup || !packages.some(p => p.id === e.toGroup)) continue
     const s = surface.get(e.toGroup) ?? { files: new Set(), importers: new Set() }
     s.files.add(e.to)
@@ -1497,7 +1513,7 @@ export function buildMatrix(result, packages = KIT_PACKAGES) {
   const groups = [...packages.map(p => p.id), 'shell', ...plugins]
   const index = new Map(groups.map((g, i) => [g, i]))
   const cells = groups.map(() => groups.map(() => ({ count: 0, typeOnly: 0, illegal: false })))
-  for (const e of result.edges) {
+  for (const e of reportEdges(result)) {
     const i = index.get(e.fromGroup)
     const j = index.get(e.toGroup)
     if (i === undefined || j === undefined) continue
