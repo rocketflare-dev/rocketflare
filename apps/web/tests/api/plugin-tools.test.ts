@@ -7,16 +7,16 @@
  */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { fullAccessScope } from '@/api/services/access'
-import { buildAgentTools, toolsFor } from '@/api/services/ai/tools'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import { buildAgentTools, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { defineTool, openSecret, sealSecret } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const ENABLED_TENANT = '00000000-0000-4000-8000-00000000000a'
 

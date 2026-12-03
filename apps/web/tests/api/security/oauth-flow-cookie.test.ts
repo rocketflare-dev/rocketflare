@@ -6,12 +6,12 @@
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
-import { OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import { OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { oauthProviders } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const realFetch = globalThis.fetch

@@ -4,7 +4,7 @@
  * retry (poison never loops); provider failure → `retry({ delaySeconds })` with backoff;
  * `activity.record` → row. Every message gets and closes its own DB handle.
  */
-import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -13,17 +13,17 @@ import {
   BACKOFF_MAX_SECONDS,
   backoffSeconds,
   processJobsBatch,
-} from '@/api/queues/jobs'
-import { buildJobEnvelope } from '@/api/services/jobs'
-import type { CoreUnit } from '@/api/units'
-import type { Logger } from '@/api/utils/core/logger'
+} from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, RecordingSendEmail } from '../mocks/bindings'
+import { createTestEnv, RecordingSendEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

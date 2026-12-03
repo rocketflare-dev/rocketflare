@@ -7,12 +7,12 @@ export type {
   AgentModelEntry,
   AgentModelSource,
   UpsertAgentModelRequest,
-} from './agent-models'
+} from '@rocketflare/kit-contracts/ai/agent-models'
 export {
   agentModelAssignmentSchema,
   agentModelsListResponseSchema,
   upsertAgentModelRequestSchema,
-} from './agent-models'
+} from '@rocketflare/kit-contracts/ai/agent-models'
 export type {
   AgentBudget,
   AgentErrorEventData,
@@ -140,7 +140,7 @@ export type {
   KitAguiEvent,
   KitCustomEventName,
   KitNoticeCode,
-} from './agui'
+} from '@rocketflare/kit-contracts/ai/agui'
 export {
   AguiEventType,
   agentRunAguiResponseSchema,
@@ -153,8 +153,8 @@ export {
   parseKitCustom,
   readRunAgentTail,
   toAguiInterrupt,
-} from './agui'
-export type { AgentArtifact, AgentArtifactData, AgentArtifactInput } from './artifacts'
+} from '@rocketflare/kit-contracts/ai/agui'
+export type { AgentArtifact, AgentArtifactData, AgentArtifactInput } from '@rocketflare/kit-contracts/ai/artifacts'
 export {
   AGENT_ARTIFACT_KINDS,
   ARTIFACT_JSON_MAX_CHARS,
@@ -162,7 +162,7 @@ export {
   agentArtifactEventDataSchema,
   agentArtifactInputSchema,
   agentArtifactSchema,
-} from './artifacts'
+} from '@rocketflare/kit-contracts/ai/artifacts'
 export type {
   ChatRole,
   CompactConversationResponse,
@@ -177,7 +177,7 @@ export type {
   Message,
   TokenUsage,
   ToolCallRecord,
-} from './chat'
+} from '@rocketflare/kit-contracts/ai/chat'
 export {
   CHAT_COMPACTION_MIN_CHARS,
   CHAT_HISTORY_MAX_MESSAGES,
@@ -193,7 +193,7 @@ export {
   MAX_MESSAGE_LENGTH,
   sendMessageRequestSchema,
   tokenUsageSchema,
-} from './chat'
+} from '@rocketflare/kit-contracts/ai/chat'
 export type {
   AiConfig,
   AiProvider,
@@ -208,7 +208,7 @@ export type {
   TestAiConfigResponse,
   ThinkingSetting,
   UpsertAiConfigRequest,
-} from './config'
+} from '@rocketflare/kit-contracts/ai/config'
 export {
   ADAPTIVE_THINKING_MIN_MAX_TOKENS,
   aiConfigListResponseSchema,
@@ -234,7 +234,7 @@ export {
   upsertAiConfigRequestSchema,
   WORKERS_AI_CHAT_MODEL,
   WORKERS_AI_RERANK_MODEL,
-} from './config'
+} from '@rocketflare/kit-contracts/ai/config'
 export type {
   ContextualizeBackfillResponse,
   Document,
@@ -258,7 +258,7 @@ export type {
   SearchRequest,
   SearchResponse,
   UploadDocumentFields,
-} from './embeddings'
+} from '@rocketflare/kit-contracts/ai/embeddings'
 export {
   CONTEXTUALIZE_BACKFILL_MAX,
   contextualizeBackfillResponseSchema,
@@ -296,7 +296,7 @@ export {
   uploadDocumentFieldsSchema,
   validateDocumentFile,
   windowStart,
-} from './embeddings'
+} from '@rocketflare/kit-contracts/ai/embeddings'
 export type {
   CreateFeedbackRequest,
   EvalCase,
@@ -312,7 +312,7 @@ export type {
   FeedbackListResponse,
   FeedbackRating,
   FeedbackTarget,
-} from './evals'
+} from '@rocketflare/kit-contracts/ai/evals'
 export {
   createFeedbackRequestSchema,
   EVAL_TRAJECTORY_MODES,
@@ -325,7 +325,7 @@ export {
   feedbackMineResponseSchema,
   feedbackSchema,
   feedbackTargetParamSchema,
-} from './evals'
+} from '@rocketflare/kit-contracts/ai/evals'
 export type {
   AutonomyLimit,
   AutonomyLimitScope,
@@ -339,7 +339,7 @@ export type {
   ToolSetAssessment,
   TrifectaResult,
   UnitInventoryResponse,
-} from './governance'
+} from '@rocketflare/kit-contracts/ai/governance'
 export {
   autonomyLimitParamsSchema,
   autonomyLimitSchema,
@@ -349,7 +349,7 @@ export {
   maxAutonomySchema,
   setAutonomyLimitRequestSchema,
   unitInventoryResponseSchema,
-} from './governance'
+} from '@rocketflare/kit-contracts/ai/governance'
 export type {
   AgentApprovers,
   AgentInterruptSpec,
@@ -364,7 +364,7 @@ export type {
   InterruptInboxQuery,
   JsonSchema,
   ResolveInterruptRequest,
-} from './interrupts'
+} from '@rocketflare/kit-contracts/ai/interrupts'
 export {
   AGENT_INTERRUPT_KINDS,
   AGENT_INTERRUPT_STATUSES,
@@ -392,7 +392,7 @@ export {
   resolveInterruptRequestSchema,
   STEERING_MAX_CHARS,
   steeringNoteDataSchema,
-} from './interrupts'
+} from '@rocketflare/kit-contracts/ai/interrupts'
 export type {
   ChatEntityCard,
   DocumentFactGroup,
@@ -423,7 +423,7 @@ export type {
   PossibleMatchCandidate,
   PromoteCandidatesResponse,
   SourceKind,
-} from './knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 export {
   ANSWERABLE_FACT_STATES,
   CHAT_ENTITY_CARD_MAX_FACTS,
@@ -468,21 +468,21 @@ export {
   SOURCE_KIND_LABELS,
   SOURCE_TRUST,
   trustRank,
-} from './knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 export {
   estimateCostMicrocents,
   MICROCENTS_PER_USD,
   MODEL_PRICES,
   PRICES_UPDATED,
   priceFor,
-} from './pricing'
+} from '@rocketflare/kit-contracts/ai/pricing'
 export type {
   PromptDefinition,
   PromptKey,
   PromptRegistry,
   PromptWithResolved,
   UpdatePromptRequest,
-} from './prompts'
+} from '@rocketflare/kit-contracts/ai/prompts'
 export {
   interpolatePrompt,
   PROMPT_MAX_LENGTH,
@@ -490,11 +490,11 @@ export {
   promptListResponseSchema,
   promptWithResolvedSchema,
   updatePromptRequestSchema,
-} from './prompts'
-export type { AiUsage, AiUsageRowSummary, AiUsageSummary, KnowledgeUsageFeature } from './usage'
+} from '@rocketflare/kit-contracts/ai/prompts'
+export type { AiUsage, AiUsageRowSummary, AiUsageSummary, KnowledgeUsageFeature } from '@rocketflare/kit-contracts/ai/usage'
 export {
   aiUsageSchema,
   aiUsageSummaryQuerySchema,
   aiUsageSummarySchema,
   KNOWLEDGE_USAGE_FEATURES,
-} from './usage'
+} from '@rocketflare/kit-contracts/ai/usage'

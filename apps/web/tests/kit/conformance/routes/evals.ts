@@ -7,8 +7,8 @@
  * - E3 PROMISED: a plain member is refused with its declared 403.
  * - E4 PROMISED: it refuses a request with no credentials.
  */
-import { startAgentRunRoute } from '@rocketflare/shared/routes/agents'
-import { exportEvalCaseRoute } from '@rocketflare/shared/routes/evals'
+import { startAgentRunRoute } from '@rocketflare/kit-contracts/routes/agents'
+import { exportEvalCaseRoute } from '@rocketflare/kit-contracts/routes/evals'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import {

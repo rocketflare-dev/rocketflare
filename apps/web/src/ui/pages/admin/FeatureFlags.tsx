@@ -18,9 +18,9 @@ import type {
   FeatureRolloutUnit,
 } from '@rocketflare/shared/features'
 import { useState } from 'react'
-import { EmptyState, SectionPanel, SkeletonRows, showToast } from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useFeatureFlags, useUpdateFeatureFlag } from '@/ui/hooks/useFeatureFlags'
+import { EmptyState, SectionPanel, SkeletonRows, showToast } from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useFeatureFlags, useUpdateFeatureFlag } from '@rocketflare/kit-ui/hooks/useFeatureFlags'
 import { FlagOverrides } from './FlagOverrides'
 
 const STATES: { value: FeatureFlagState; label: string; hint: string }[] = [

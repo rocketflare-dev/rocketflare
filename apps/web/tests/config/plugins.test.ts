@@ -24,7 +24,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
 import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
-import { KIT_NAME } from '@rocketflare/shared/kit/name'
+import { KIT_NAME } from '@rocketflare/kit-contracts/registry/internal/name'
 import type { Subjects } from '@rocketflare/shared/permissions'
 import {
   type AgentKeyOf,
@@ -41,23 +41,23 @@ import {
   loginMethodIssue,
   type PluginLoginMethodDeclaration,
   pluginLoginMethods,
-} from '@/api/auth/plugin-login-methods'
+} from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
 import {
   evaluateSsoPolicy,
   evaluateSsoPolicyForAll,
   ssoAllows,
   ssoRequiredLoginPath,
-} from '@/api/auth/sso-policy'
+} from '@rocketflare/kit-core/identity/sign-in/sso-policy'
 import {
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
   MAX_PUBLIC_MOUNT_BODY_BYTES,
-} from '@/api/middleware/body-limit'
+} from '@rocketflare/kit-core/http/middleware/body-limit'
 import { AGENTS } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
 import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
-import { queryKeys } from '@/ui/lib/query-keys'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import { serverUnits } from '@/units/server'
 import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
@@ -86,7 +86,7 @@ import {
   uploadPathIssues,
   uploadTargetIssues,
 } from '../helpers/plugins'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

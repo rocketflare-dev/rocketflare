@@ -10,17 +10,17 @@ import {
   decisionRequestSchema,
   noulConfidence,
   scoreConfidence,
-} from '@rocketflare/shared/ai/decisions'
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { describe, expect, it, vi } from 'vitest'
-import { PICK_NONE, pickRequest, questionsHash, siftRequest } from '@/api/services/agents/decisions'
+import { PICK_NONE, pickRequest, questionsHash, siftRequest } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
   createLlmDecisionClient,
   judgmentSchema,
   renderDecisionPrompt,
   toAnswer,
-} from '@/api/services/ai/decisions/llm'
-import { createTypesafeClient, TYPESAFE_BASE_URL } from '@/api/services/ai/decisions/typesafe'
-import { AiError } from '@/api/services/ai/errors'
+} from '../../../../packages/kit-ai/src/decisions/llm'
+import { createTypesafeClient, TYPESAFE_BASE_URL } from '../../../../packages/kit-ai/src/decisions/typesafe'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { FakeChatClient } from '../helpers/ai'
 
 const noul = { type: 'noul' as const, instructions: 'Is it a greeting?' }

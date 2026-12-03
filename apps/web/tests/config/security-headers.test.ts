@@ -11,12 +11,12 @@ import {
   EMBEDDABLE_IMAGE_MIME_TYPES,
   EMBEDDABLE_MIME_TYPES,
   INLINE_MIME_TYPES,
-} from '@rocketflare/shared/files'
+} from '@rocketflare/kit-contracts/files'
 import { describe, expect, it } from 'vitest'
 import {
   CONTENT_SECURITY_POLICY,
   EMBEDDABLE_CONTENT_SECURITY_POLICY,
-} from '@/api/middleware/security-headers'
+} from '@rocketflare/kit-core/http/middleware/security-headers'
 
 const directives = (policy: string) => policy.split('; ').map(d => d.trim())
 

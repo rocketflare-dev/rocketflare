@@ -4,9 +4,9 @@
  * count; in single mode "Organisations" collapses to the one tenant (see TenantList).
  */
 import { NavLink, Outlet } from 'react-router'
-import { PageHeader } from '@/ui/components/shared'
-import { useAdminAccessRequests } from '@/ui/hooks/useAdminAccessRequests'
-import { useAuth } from '@/ui/hooks/useAuth'
+import { PageHeader } from '@rocketflare/kit-ui/components/shared'
+import { useAdminAccessRequests } from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 
 export default function AdminLayout() {
   const { tenancyMode } = useAuth()

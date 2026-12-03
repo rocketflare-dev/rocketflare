@@ -5,7 +5,7 @@
  *   with the request, which parses.
  * - Q2 PROMISED: it refuses a request with no credentials.
  */
-import { createAccessRequestRoute } from '@rocketflare/shared/routes/access'
+import { createAccessRequestRoute } from '@rocketflare/kit-contracts/routes/access'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, type RouteHost, required } from './host'

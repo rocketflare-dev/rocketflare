@@ -6,7 +6,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { devAccounts } from '@/ui/lib/dev-accounts'
+import { devAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import { seedAccounts } from '../../scripts/lib/seed'
 
 const read = (rel: string) => readFileSync(resolve(__dirname, '../../scripts', rel), 'utf8')

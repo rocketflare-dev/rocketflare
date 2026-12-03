@@ -3,18 +3,18 @@
  * role `countsAsMember` there — the kit's support does not, an added role does unless the app says
  * otherwise — and a stored role the matrix no longer holds still counts, as it always did.
  */
-import { buildRoleContracts } from '@rocketflare/shared/kit/roles'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { getAdminTenant } from '@/api/services/admin'
-import { getAdminTenantAs } from '@/api/services/admin-console'
-import { KIT_UNIT_IDS } from '@/api/units'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { getAdminTenant } from '@rocketflare/kit-core/admin/internal/admin'
+import { getAdminTenantAs } from '@rocketflare/kit-core/admin/admin-console'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { tenantUsers } from '@/db/schema'
-import { buildAbility, kitRoles, withAppRoles } from '@/permissions'
+import { buildAbility, kitRoles, withAppRoles } from '@rocketflare/kit-core/permissions/internal'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

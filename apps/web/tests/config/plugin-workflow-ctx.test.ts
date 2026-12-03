@@ -5,13 +5,13 @@
  * the app's units. No database: the opener is a spy.
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loggerFor } from '@/api/utils/core/logger'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
-import type { DatabaseHandle } from '@/db/client'
+import type { DatabaseHandle } from '@rocketflare/kit-core/db/client'
 import { kit } from '@/kit'
 import { workflowCtx } from '@/plugins/api'
-import { createTestEnv } from '../mocks/bindings'
-import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 
 afterEach(() => {
   vi.restoreAllMocks()

@@ -15,12 +15,12 @@
  */
 import { type ComponentType, Suspense } from 'react'
 import { Link } from 'react-router'
-import { ErrorBoundary } from '@/ui/components/ErrorBoundary'
-import { PluginHomeCards } from '@/ui/components/PluginHomeCards'
-import { SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useNavGuard } from '@/ui/hooks/useNavGuard'
-import { useKitUi } from '@/ui/lib/kit-ui'
+import { ErrorBoundary } from '@rocketflare/kit-ui/components/shell/ErrorBoundary'
+import { PluginHomeCards } from '@rocketflare/kit-ui/components/plugins/PluginHomeCards'
+import { SectionPanel, SectionPanelSkeleton } from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { useKitUi } from '@rocketflare/kit-ui/kit-ui'
 import type { QuickLink } from './home-links'
 import { HOME_SECTIONS, type HomePlacement, type HomeSection, sectionsFor } from './home-sections'
 

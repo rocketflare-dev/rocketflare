@@ -8,9 +8,9 @@ import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { expect } from 'vitest'
-import { WebSocketProvider } from '@/ui/components/WebSocketProvider'
-import { websocketClient } from '@/ui/lib/websocketClient'
-import { useWebSocketStore } from '@/ui/stores/websocketStore'
+import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
+import { websocketClient } from '../../../../../packages/kit-ui/src/streams/websocketClient'
+import { useWebSocketStore } from '../../../../../packages/kit-ui/src/streams/websocketStore'
 import { IDS, makeSession, renderWithProviders } from './renderWithProviders'
 
 class FakeSocket {

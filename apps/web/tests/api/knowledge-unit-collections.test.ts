@@ -10,11 +10,11 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { toolsFor } from '@/api/services/ai/tools'
-import { runRequester } from '@/api/services/member-ability'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { loadConfig } from '@/config'
 import {
   documents,
@@ -38,7 +38,7 @@ import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => {

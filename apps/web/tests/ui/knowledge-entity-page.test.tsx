@@ -9,7 +9,7 @@
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import EntityPage, { groupFactsByKey } from '@/ui/pages/knowledge/EntityPage'
 import {
   errorResponse,

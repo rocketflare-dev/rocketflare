@@ -16,18 +16,18 @@ import {
   type McpConnectionListResponse,
   type McpRevokeAllResponse,
   mcpConnectionListQuerySchema,
-} from '@rocketflare/shared/oauth'
-import { unitsOf } from '../middleware/units'
+} from '@rocketflare/kit-contracts/oauth'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import {
   listMyMcpConnectionsAs,
   listTenantMcpConnectionsAs,
   revokeAllTenantMcpConnectionsAs,
   revokeMyMcpConnectionAs,
   revokeTenantMcpConnectionAs,
-} from '../services/mcp/admin'
-import { withAuth, withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-mcp/admin'
+import { withAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const mcpConnectionsRouter = createRouter()
 

@@ -7,11 +7,11 @@
  * without the binding); no embeddings provider → 503 `ai_not_configured` and NO row; list /
  * get / delete (cascade, owner-or-admin); 401 anon; member 403 deleting another's.
  */
-import { documentSchema, searchResponseSchema } from '@rocketflare/shared/ai/embeddings'
+import { documentSchema, searchResponseSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { INLINE_CHUNK_LIMIT, ingestText } from '@/api/services/ai/ingest'
-import { JobsQueueNotConfiguredError } from '@/api/services/jobs'
+import { INLINE_CHUNK_LIMIT, ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { JobsQueueNotConfiguredError } from '@rocketflare/kit-core/jobs/internal/producer'
 import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
 import {
@@ -26,7 +26,7 @@ import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -32,10 +32,10 @@ import type { AgentInfo, AgentRunWithEvents } from '@rocketflare/shared/ai/agent
 import { isRunActive } from '@rocketflare/shared/ai/agents'
 import { useMemo, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ActionRequiredPanel } from '@/ui/components/agents/interrupts/ActionRequiredPanel'
-import { RunInputSummary } from '@/ui/components/agents/RunInputSummary'
-import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
-import { RunTimeline } from '@/ui/components/agents/timeline/RunTimeline'
+import { ActionRequiredPanel } from '@rocketflare/kit-ui/components/agents/interrupts/ActionRequiredPanel'
+import { RunInputSummary } from '@rocketflare/kit-ui/components/agents/RunInputSummary'
+import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
+import { RunTimeline } from '@rocketflare/kit-ui/components/agents/timeline/RunTimeline'
 import {
   buildTimeline,
   type RunLayoutSplit,
@@ -43,15 +43,15 @@ import {
   selectArtifacts,
   selectPendingInterrupts,
   selectWorkStats,
-} from '@/ui/components/agents/timeline/timelineModel'
-import { instanceOf } from '@/ui/components/permissions/AbilityContext'
-import { EmptyState, PageHeader, SectionPanel, SkeletonRows, URLTabs } from '@/ui/components/shared'
-import { useAgentList, useAgentRun, useCreateAgentRun } from '@/ui/hooks/useAgents'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useLiveRun } from '@/ui/hooks/useLiveRun'
-import { useMayAnswer } from '@/ui/hooks/useMayAnswer'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { eventLabel, runWaitMs } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
+import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
+import { EmptyState, PageHeader, SectionPanel, SkeletonRows, URLTabs } from '@rocketflare/kit-ui/components/shared'
+import { useAgentList, useAgentRun, useCreateAgentRun } from '@rocketflare/kit-ui/hooks/useAgents'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useLiveRun } from '@rocketflare/kit-ui/hooks/useLiveRun'
+import { useMayAnswer } from '@rocketflare/kit-ui/hooks/useMayAnswer'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { eventLabel, runWaitMs } from '@rocketflare/kit-ui/display/format'
 import { outputFor } from './outputs'
 import { RunArtifactsTab } from './run/output/RunArtifactsTab'
 import { RunInspectTab } from './run/output/RunInspectTab'

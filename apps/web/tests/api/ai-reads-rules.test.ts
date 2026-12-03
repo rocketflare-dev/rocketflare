@@ -13,26 +13,26 @@
  */
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { noopTracer } from '@/api/observability/tracer'
-import { usageSummaryAs } from '@/api/services/ai/usage'
-import { exportEvalCaseAs } from '@/api/services/evals'
+import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import { usageSummaryAs } from '@rocketflare/kit-ai/spend/usage'
+import { exportEvalCaseAs } from '@rocketflare/kit-agents/evals/evals'
 import {
   listFeedbackAs,
   myFeedbackAs,
   recordFeedbackAs,
   withdrawFeedbackAs,
-} from '@/api/services/feedback'
-import { getTraceAs, listTracesAs } from '@/api/services/traces'
+} from '@rocketflare/kit-agents/evals/feedback'
+import { getTraceAs, listTracesAs } from '@rocketflare/kit-agents/evals/traces'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { agentRuns, aiFeedback, conversations, messages } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

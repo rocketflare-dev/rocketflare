@@ -3,10 +3,10 @@
  * production the link is never written to the logs.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { requestLogPath } from '@/api/middleware/request-logger'
-import { sendEmail } from '@/api/services/email'
+import { requestLogPath } from '@rocketflare/kit-core/http/middleware/request-logger'
+import { sendEmail } from '../../../../../packages/kit-core/src/email/outbound'
 import { loadConfig } from '@/config'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const LINK = 'https://app.example/auth/magic-link/verify?token=secret-token-value'
 const message = { to: 'a@example.test', subject: 'Sign in', html: '', text: '', link: LINK }

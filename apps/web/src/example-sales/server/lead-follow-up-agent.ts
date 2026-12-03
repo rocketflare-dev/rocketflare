@@ -20,7 +20,7 @@ import {
   leadFollowUpInputSchema,
   leadFollowUpOutputSchema,
 } from '@rocketflare/shared/example-sales/index'
-import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/shared/plugins/api'
+import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
 import type { z } from 'zod'
 import type { PluginAgent } from '@/plugins/api'
 import { agentCtx, eventTrigger } from '@/plugins/api'

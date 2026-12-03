@@ -15,7 +15,7 @@ import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
 import { withKitDefaultRoles } from '../../helpers/roles'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

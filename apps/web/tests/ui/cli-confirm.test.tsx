@@ -5,7 +5,7 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as navigation from '@/ui/lib/navigation'
+import * as navigation from '@rocketflare/kit-ui/navigation/navigation'
 import CliConfirm from '@/ui/pages/CliConfirm'
 import {
   errorResponse,

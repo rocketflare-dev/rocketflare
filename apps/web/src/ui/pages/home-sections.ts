@@ -10,7 +10,7 @@
  * renders `null` when its part is `null` (the reader may not see it).
  */
 import { type ComponentType, lazy } from 'react'
-import type { NavGuard } from '@/ui/hooks/useNavGuard'
+import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { HomeActivity } from './home/HomeActivity'
 import { HomeSpend } from './home/HomeSpend'
 import { HomeTeam } from './home/HomeTeam'

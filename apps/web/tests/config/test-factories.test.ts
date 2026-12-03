@@ -4,7 +4,7 @@
  * `test-org-mfx1_ab12` failed the kit's own `SLUG_RE` for a reason that had nothing to do with the
  * test that sent it. Pure: no database.
  */
-import { SLUG_RE, slugify } from '@rocketflare/shared/tenants'
+import { SLUG_RE, slugify } from '@rocketflare/kit-contracts/org/tenants'
 import { describe, expect, it } from 'vitest'
 import { testTenantSlug, uniqueId } from '../helpers/auth'
 

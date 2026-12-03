@@ -4,7 +4,7 @@
  * 2013-05-24): if the canonical request, scope or HMAC chain drift, the signature differs.
  */
 import { describe, expect, it } from 'vitest'
-import { presignUrl, uriEncode } from '@/platform/cloudflare/sigv4'
+import { presignUrl, uriEncode } from '../../../../packages/kit-platform-cloudflare/src/sigv4'
 
 describe('presignUrl', () => {
   it('reproduces the AWS documented signature', async () => {

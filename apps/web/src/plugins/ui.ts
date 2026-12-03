@@ -14,11 +14,11 @@
  * of every plugin `ui.ts` for exactly that.
  */
 import { exampleFeatureUi } from './example-feature/ui'
-import type { AnyUiPlugin } from './types'
+import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 
 export const UI_PLUGINS = [exampleFeatureUi] as const satisfies readonly AnyUiPlugin[]
 
 /** The barrel as a plain list. Iterate this; `UI_PLUGINS` is for type derivation. */
 export const uiPlugins: readonly AnyUiPlugin[] = UI_PLUGINS
 
-export type { AnyUiPlugin, UiPlugin } from './types'
+export type { AnyUiPlugin, UiPlugin } from '@rocketflare/kit-sdk/plugin-types'

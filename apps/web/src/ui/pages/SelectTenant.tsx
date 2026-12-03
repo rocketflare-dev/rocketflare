@@ -11,14 +11,14 @@ import {
   type CreateTenantRequest,
   createTenantRequestSchema,
   slugify,
-} from '@rocketflare/shared/tenants'
+} from '@rocketflare/kit-contracts/org/tenants'
 import { useState } from 'react'
 import { Navigate, useNavigate, useSearchParams } from 'react-router'
-import { AuthCard, SignedInAs } from '@/ui/components/AuthCard'
-import { RoleBadge } from '@/ui/components/RoleBadge'
-import { EmptyState, FieldError, fieldErrorFor } from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useCreateTenant } from '@/ui/hooks/useTenant'
+import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
+import { EmptyState, FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useCreateTenant } from '@rocketflare/kit-ui/hooks/useTenant'
 
 export default function SelectTenant() {
   const navigate = useNavigate()

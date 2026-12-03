@@ -4,7 +4,7 @@
  * activity, invitations or spend; spend appears only with a daily budget set.
  */
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { homeSummarySchema } from '@rocketflare/shared/home'
+import { homeSummarySchema } from '@rocketflare/kit-contracts/home'
 import { describe, expect, it } from 'vitest'
 import { activityEvents, agentRuns, aiUsage, documents } from '@/db/schema'
 import {
@@ -16,7 +16,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 /** An opaque key no registry knows: Home falls back to the key as the title. */

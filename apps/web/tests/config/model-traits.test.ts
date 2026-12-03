@@ -9,7 +9,7 @@ import {
   openAiLowestEffort,
   openAiModelTraits,
   parseClaudeModel,
-} from '@rocketflare/shared/ai/models'
+} from '@rocketflare/kit-contracts/ai/internal/models'
 import { describe, expect, it } from 'vitest'
 
 describe('parseClaudeModel', () => {

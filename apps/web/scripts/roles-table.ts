@@ -15,7 +15,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { kit } from '@/kit'
-import { ROLES_TABLE_FILE, rolesTable } from '@/permissions/roles-table'
+import { ROLES_TABLE_FILE, rolesTable } from '@rocketflare/kit-core/permissions/roles-table'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const target = path.join(REPO_ROOT, ROLES_TABLE_FILE)

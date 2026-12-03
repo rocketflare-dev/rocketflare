@@ -1,0 +1,557 @@
+/**
+ * Agent tools and agents, as a plugin writes them.
+ *
+ * `AgentCtx` is derived from the core `AgentContext` (`services/agents/registry.ts`) and from
+ * what agents demonstrably use, and nothing speculative is added beyond that. It was first widened
+ * for a plugin that holds a conversation with a person (`interrupt`, `chatModel`): widen it again
+ * when a plugin exists to widen it for.
+ *
+ * Two core rules carry over and matter more inside a plugin, because a plugin's author is
+ * further from the runtime that enforces them:
+ *
+ * - **A tool is bound to the RUN, never to the model.** The tenant comes from `ctx.scope`, which
+ *   the runtime built at EXECUTE time from the run's requester — current membership, not a
+ *   snapshot from enqueue. A `tenantId` argument on a tool's input schema is the model choosing its
+ *   own tenant, which is the whole game.
+ * - **A dead end is still information.** A tool that answers only "nothing found" makes a model
+ *   invent. Answer with an `error`/`hint` it can act on, and where it helps, what DOES exist.
+ *
+ * This module names `services/agents/**` and `services/ai/agent-loop`, the agent runtime — the same
+ * dependency `plugins/types.ts` already carries and for the same reason: the real types are what make a registration an exhaustiveness check rather than a
+ * shape a plugin can get subtly wrong.
+ */
+
+import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
+import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
+import type { AgentKey, RunSubject } from '@rocketflare/kit-contracts/registry/agents'
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import type { AgentDecide } from '@rocketflare/kit-agents/runtime/internal/decisions'
+import {
+  type AgentContext,
+  type AgentDefinition,
+  type AgentDirectory,
+  type AgentInterruptAnswer,
+  type AgentInterruptAsk,
+  agentDefinitions,
+} from '@rocketflare/kit-agents/definition'
+import type {
+  CallStructuredToolOptions,
+  RunToolLoopOptions,
+  Tool,
+  ToolLoopResult,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import {
+  callStructuredTool,
+  runToolLoop,
+  ToolLoopAdmission,
+  toolInputSchema,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
+import { noRequesterUrls } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
+import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
+import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
+import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
+import type { AbilityCheck } from './auth'
+import { tenantEmitter } from './emit'
+import { filesStorage } from './storage'
+import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
+
+export type {
+  AgentDecide,
+  Decision,
+  PickOptions,
+  PickResult,
+  SiftOptions,
+  SiftResult,
+} from '@rocketflare/kit-agents/runtime/internal/decisions'
+export type {
+  AgentContext,
+  AgentEvent,
+  AgentInterruptAnswer,
+  AgentInterruptAsk,
+  OnceOptions,
+} from '@rocketflare/kit-agents/definition'
+export type { MapOptions } from '@rocketflare/kit-agents/runtime/fanout'
+// The types a tool's, a loop's or an agent's own signatures name: a plugin writing one names
+// them too (the call a handler is told about, a loop's steps, asks and limits, the authoriser).
+export type {
+  InterruptRequest,
+  McpToolAnnotations,
+  McpToolScope,
+  StreamingToolCall,
+  Tool,
+  ToolApproval,
+  ToolAuthorization,
+  ToolCallInfo,
+  ToolCallToAuthorize,
+  ToolLoopCheckpoint,
+  ToolLoopExhaustion,
+  ToolLoopResult,
+  ToolLoopStep,
+  ToolMcpOptions,
+  ToolSurface,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
+/**
+ * The retrieval primitives, for a plugin that searches a corpus of its own the way the kit
+ * searches `chunks`: `anyTermTsquery` (the lexical half's ANY-word tsquery), `candidatePoolSize`
+ * ("retrieve wide, fuse narrow") and `fuseByRank` (Reciprocal Rank Fusion, `k = 60`). Pure.
+ */
+export type { FusedItem } from '@rocketflare/kit-ai/knowledge/internal/fusion'
+export { anyTermTsquery, candidatePoolSize, fuseByRank } from '@rocketflare/kit-ai/knowledge/internal/fusion'
+export type { ChatMessage, StopReason } from '@rocketflare/kit-ai/models/types'
+export type { UsageInput } from '@rocketflare/kit-ai/spend/usage'
+/**
+ * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
+ * publishes it. Every context the kit builds carries `platform`; a plugin that assembles one by
+ * hand (a test calling its own builder) may leave it out, and `toolCtx` from `@/plugins/api` then
+ * supplies the app's.
+ */
+export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units' | 'contracts'> & {
+  /**
+   * What the kit's tools run on. Always present on a context the kit built.
+   *
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles; pass it (the
+   * testkit's `makeToolCtx` does). It becomes required at 1.0.
+   */
+  platform?: CoreAgentToolContext['platform']
+  /**
+   * The app's units. Always present on a context the kit built.
+   *
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   */
+  units?: CoreAgentToolContext['units']
+  /**
+   * The app's contracts. Always present on a context the kit built.
+   *
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   */
+  contracts?: CoreAgentToolContext['contracts']
+}
+export type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+/** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
+/** Ledger one model call (`ai_usage`). `feature` is `<plugin id>:<what>` or `agent:<key>`. */
+/** 503 `ai_not_configured` — throw it BEFORE any row is written or any stream opens. */
+export { AiNotConfiguredError, recordUsage, toolInputSchema }
+
+/**
+ * What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the
+ * runtime's internal shape.
+ *
+ * `scope` and not `tenantId`: the scope carries the tenant AND what this particular requester may
+ * read. Passing it to a query is how a plugin's tool answers the same rows the person who
+ * started the run would see, rather than everything in the organisation.
+ */
+export interface ToolCtx {
+  db: Database
+  config: PluginConfig
+  env: PluginBindings
+  scope: AccessScope
+  /** The run's tenant — `scope.tenantId`, surfaced because every query needs it. */
+  tenantId: string
+  /**
+   * Does the requester hold this CASL grant now? Offer a tool that writes only when they hold your
+   * subject's manage (`ctx.can('manage', MY_SUBJECT)`) — never decide that from `scope.bypass`,
+   * which is the row-visibility flag and is true for roles your grants treat as read-only. A run
+   * with no requester holds nothing.
+   */
+  can: AbilityCheck
+  /** The CALLER's budget for one document window, in characters. An agent run's is far larger than a chat turn's. */
+  maxDocumentChars?: number
+  /**
+   * The http(s) URLs the person behind this call wrote themselves, normalised with `new URL()` and
+   * no fragment: the chat person's own messages, or an agent run's input when a person submitted it
+   * through the API. Never text from a tool result, a page, a document, an email, the model, or a run
+   * a plugin or event started (empty there). A tool that fetches the web reads a URL only when it is
+   * in here or its own search returned it — compare `new URL(x)` with its hash cleared, `toString()`.
+   */
+  requesterUrls: ReadonlySet<string>
+  /**
+   * R2 (the `FILES` bucket), or a 503 `storage_not_configured` — the same service every other
+   * context's `storage()` returns. Read and write under `tenants/<ctx.tenantId>/<plugin id>/…`;
+   * the tenant is the RUN's, never one the model named.
+   */
+  storage(): StorageService
+  /**
+   * The feature keys the run's organisation has — what `ctx.features(tenantId)` answers in a job.
+   * A plugin whose tool belongs to a flagged surface returns `[]` when the flag is off, so a dark
+   * feature costs no prompt tokens and the model never sees a tool it could only fail with.
+   */
+  features(): Promise<readonly string[]>
+  /**
+   * The person behind this call — their role, the admin-level flag (owner, admin, support or a
+   * global admin) and their groups with each group's TYPE name — or `null` for a run nobody
+   * started. Their own facts, already resolved by the caller; use them to SCOPE (a semantic
+   * layer's security context), and gate on `can` rather than on `role`.
+   */
+  requester: ToolRequester | null
+  /**
+   * The requester's role inside the unit whose `tools(ctx)` builder this is — their tenant role,
+   * raised by a domain grant one of their groups holds here. `null` for a run nobody started.
+   */
+  unitRole: MembershipRole | null
+  /** Admin-level inside this unit (a global admin always is); `false` with no requester. */
+  isUnitAdmin: boolean
+  /**
+   * Who the tools act for: the chatting person, the MCP client's person, or the run's actor (its
+   * requester while they still hold access, else its unit's system actor). Pass it on to what
+   * records (`recordActivityAs`) or reads as the caller (`searchKnowledgeAs`). Read it; never build
+   * one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; every context the kit builds for tools that run carries it. It becomes
+   * required at 1.0.
+   */
+  actor?: Actor
+}
+
+/** One lazy read, shared by every call of the returned function. */
+function once<T>(read: () => Promise<T>): () => Promise<T> {
+  let value: Promise<T> | undefined
+  return () => {
+    value ??= read()
+    return value
+  }
+}
+
+/**
+ * Adapt the runtime's tool context. The only place a plugin's tools name a core internal. The
+ * context must carry its `platform`: `toolCtx` from `@/plugins/api` fills a hand-built one's.
+ */
+export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
+  return {
+    db: ctx.db,
+    config: ctx.cfg,
+    env: ctx.env as PluginBindings,
+    scope: ctx.scope,
+    tenantId: ctx.scope.tenantId,
+    can: ctx.can ?? (() => false),
+    ...(ctx.maxDocumentChars !== undefined && { maxDocumentChars: ctx.maxDocumentChars }),
+    requesterUrls: ctx.requesterUrls ?? noRequesterUrls(),
+    storage: () => filesStorage(ctx.platform.storage),
+    // The caller's resolved flags when it has them (chat, MCP); otherwise the tenant's, read once.
+    features: ctx.features
+      ? async () => ctx.features as readonly string[]
+      : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId)),
+    requester: ctx.requester ?? null,
+    ...unitRoleFor(ctx),
+    ...(ctx.actor !== undefined && { actor: ctx.actor }),
+  }
+}
+
+/**
+ * The requester's role in `ctx.unitId`, and whether it sees every row there (`seesAllRows` of that
+ * role in the app's matrix; a requester's `isAdmin` already folds in a global admin). The kit's
+ * default matrix answers a hand-built context with no units.
+ */
+function unitRoleFor(ctx: CoreAgentToolContext): {
+  unitRole: MembershipRole | null
+  isUnitAdmin: boolean
+} {
+  const requester = ctx.requester
+  if (!requester) return { unitRole: null, isUnitAdmin: false }
+  const unitRole = unitRoleOf(requester.role, requester.domainRoles, ctx.unitId)
+  const roles = roleMatrixIfAny(ctx.units) ?? kitRoles
+  const isUnitAdmin = requester.isAdmin || roleProperties(roles, unitRole).seesAllRows
+  return { unitRole, isUnitAdmin }
+}
+
+/** A tool as {@link defineTool} takes it: `egress` answered, never left out. */
+export type DefinedTool<Input> = Tool<Input> & { egress: boolean }
+
+/**
+ * Declare a tool. A thin helper, and its only job is to be the thing a plugin imports instead of
+ * the `Tool` type from a core path — but it is also where the two rules in this file's header can
+ * be stated where somebody is looking.
+ *
+ * A tool with **no handler is TERMINAL**: its validated input is the agent's answer, and the loop
+ * stops when the model calls it.
+ *
+ * **Where it is offered**: `surfaces` (`'chat' | 'agents' | 'mcp'`, absent = all). On the MCP
+ * server a tool needs a handler and no approval gate, and `mcp` shapes how a client sees it:
+ * `scope` (`mcp:read`, or `mcp:write` for a `sideEffects` tool), `annotations` (defaulted from
+ * `sideEffects`/`durable`), `title`, `outputSchema`. Whether a tenant exposes it is the tenant's.
+ *
+ * **Answer `egress`** — can this tool send your data outside your organisation, by email, a
+ * webhook, a web request, or by publishing a page? It is required, here and at run time — and
+ * `readsContent` (see `Tool`). Write them in this call: the check reads the values `tools(ctx)`
+ * returns, and falls back to this call's text when your builder queries before it builds.
+ */
+export function defineTool<Input>(tool: DefinedTool<Input>): Tool<Input> {
+  return tool
+}
+
+/**
+ * What a plugin's `run(ctx)` is handed.
+ *
+ * `toolLoop` and `structured` are methods rather than imports because both need the resolved
+ * client, the model and the token ceiling that the RUNTIME chose for this run — per-agent model
+ * assignment applies, so an agent that built its own client would quietly ignore the tenant's
+ * configuration. They also wire the approval plumbing (`approvals`, `runApproved`) that a gated
+ * tool needs and that is easy to forget: without the first an answered gate is asked again, and
+ * without the second an approved write repeats on a step retry.
+ */
+export interface AgentCtx<Input = unknown> {
+  db: Database
+  config: PluginConfig
+  env: PluginBindings
+  logger: AgentContext['logger']
+  tenantId: string
+  runId: string
+  /** Who asked; null for a system-triggered run. */
+  userId: string | null
+  /**
+   * Who the run acts as: the person who asked while they still hold access, else its unit's
+   * system actor. Read it; never build one.
+   *
+   * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
+   * still compiles; the runtime always sets it. It becomes required at 1.0.
+   */
+  actor?: Actor
+  /**
+   * The record the run is about (`{ type, id }`), named when it was started; null for none. The
+   * kit nudges it on each state change of the run, to the people who may see the run.
+   */
+  subject: RunSubject | null
+  /** Already validated against the agent's own `inputSchema`, twice: at enqueue and before `run()`. */
+  input: Input
+  /**
+   * Refresh this organisation's screens of one of YOUR entities — `entity.changed { entity, id }`,
+   * sent at once. `entity` is in your unit's namespace (`<id>:<name>`, the query-key root); any
+   * other throws, as a bug. Carries no data: the screens re-query.
+   */
+  nudge(entity: string, id?: string): void
+  /** The built-in knowledge tools plus every installed plugin's, bound to this run's scope. */
+  tools: Tool[]
+  /**
+   * R2 (the `FILES` bucket), or a 503 `storage_not_configured` — the same service every other
+   * context's `storage()` returns. Read and write under `tenants/<ctx.tenantId>/<plugin id>/…`. A
+   * write is a side effect, so it goes through `once` like any other.
+   */
+  storage(): StorageService
+  /**
+   * Emit a declared plugin event (D42) in the run's organisation. A side effect: wrap it in
+   * `once`, and derive its `idempotencyKey` from `runId`, so a retried step emits once.
+   */
+  emit: TenantEmit
+  /** The system prompt for this agent's `promptKey`, with `appName`/`tenantName` filled in. */
+  prompt(vars?: Record<string, string | undefined>): Promise<string>
+  /** A durable timeline row. Never throws — progress must not be able to fail a run. */
+  step(
+    key: string,
+    label: string,
+    status: 'running' | 'done' | 'error',
+    detail?: string
+  ): Promise<void>
+  /** Throws when the run was asked to stop. Call it between model turns. */
+  checkCancelled(): Promise<void>
+  /**
+   * Aborts when the run is asked to stop. `toolLoop` and `structured` already pass it; hand it to
+   * your own `fetch`es so a cancel reaches them in flight.
+   */
+  signal: AbortSignal
+  /**
+   * Run `fn` at most once per `key` across every attempt, replaying its recorded result after.
+   *
+   * **Anything with a side effect goes through here** — an ingest, a ledger write, an outbound
+   * call — because a retry re-enters `run()` from the TOP, and so does a resume after a human
+   * answered. `key` is yours and must be stable across attempts, and **the same key twice in one
+   * attempt throws** — a call that repeats with different arguments passes them as
+   * `options.inputs`, which become part of the key (`label#<hash>`). The result is stored as
+   * jsonb, so return ids and scalars, never rows.
+   */
+  once<T>(key: string, fn: () => Promise<T>, options?: { inputs?: unknown }): Promise<T>
+  /**
+   * Start another agent (a kit one or a plugin's) as a CHILD run and resolve with its output.
+   * This run parks while the child runs and is woken when it settles; a failed or cancelled child
+   * throws. `key` must be stable across attempts. Its budget is what this run could still spend.
+   */
+  spawn<Output = unknown>(key: string, agentKey: AgentKey, input: unknown): Promise<Output>
+  /**
+   * The agentic loop, with this run's client, model, ceiling, approval plumbing and journal
+   * already bound: a retried attempt is served the turns and tool results it already recorded,
+   * so it is never billed twice and never re-runs a finished tool. Mark a tool that writes
+   * `sideEffects: true` (and `durable: true` if it passes `call.idempotencyKey` on); give a
+   * second loop in the same run its own `key`.
+   */
+  toolLoop(options: PluginToolLoopOptions): Promise<ToolLoopResult>
+  /** One forced tool call, zod-validated, one retry with the issues fed back. */
+  structured<T>(options: PluginStructuredOptions<T>): Promise<T>
+  /**
+   * Typed questions answered with probabilities: `decide(key, { state, questions })`,
+   * `decide.sift(key, …)`, `decide.pick(key, …)`. The tenant's decisions engine answers —
+   * TypeSafe's Jev, or the chat model's uncalibrated fallback — and every call is recorded once per
+   * `key`, so `key` must be stable across attempts, exactly like `once`.
+   */
+  decide: AgentDecide
+  /**
+   * Ask the person a question and park the run until they answer — `approval`,
+   * `choice`, `input` or `form`. The SECOND time this line runs (the run resumed after the answer,
+   * re-entering `run()` from the top) it returns the answer instead of asking again, which is why
+   * **`key` must be stable across attempts**: derive it from a step or a round number your code
+   * controls, never from model output that may differ on the replay. Everything after the call is
+   * on the far side of a deploy, so a side effect there still goes through `once`.
+   *
+   * A declined `approval` throws (the run is cancelled); a declined `choice` / `input` / `form` comes
+   * back as `status: 'cancelled'` for the agent to handle. Parse `payload` with
+   * `interruptPayloadSchema(spec)` from `@rocketflare/shared/ai/interrupts`.
+   */
+  interrupt(ask: AgentInterruptAsk): Promise<AgentInterruptAnswer>
+  /**
+   * The provider and model this run resolved to (per-agent `agent_models` assignment applied) —
+   * what `recordUsage` needs to ledger a `structured` call's `onUsage`. Read-only: the client
+   * itself stays with the runtime.
+   */
+  readonly chatModel: { readonly provider: AiProvider; readonly model: string }
+}
+
+/** `runToolLoop` minus what the runtime supplies. */
+export type PluginToolLoopOptions = Omit<
+  RunToolLoopOptions,
+  'model' | 'maxTokens' | 'approvals' | 'runApproved' | 'journal' | 'admission'
+> & { maxTokens?: number }
+
+/** `callStructuredTool` minus what the runtime supplies. */
+export type PluginStructuredOptions<T> = Omit<
+  CallStructuredToolOptions<T>,
+  'model' | 'maxTokens'
+> & {
+  maxTokens?: number
+}
+
+/** What {@link agentCtx} does with a context the runtime did not build. */
+interface AgentCtxOptions {
+  /**
+   * The admission for a context that carries none (`ctx.admission` is not one the runtime built):
+   * a real judgement of the loop's tools, never an open one. Without it such a loop is refused
+   * (`tool_loop_unadmitted`). The app's `agentCtx` (`@/plugins/api`) supplies it.
+   */
+  admitOutsideRuntime?: () => Promise<ToolLoopAdmission>
+}
+
+/**
+ * Adapt the runtime's `AgentContext`.
+ *
+ * Note what is NOT forwarded: `chat` (the raw client), `emit` (the untyped event writer), `tracer`
+ * and `cfg`. An agent that needs the raw client is an agent doing something the loop does not
+ * cover, and that is a conversation to have rather than a field to expose by default.
+ */
+export function agentCtx<Input>(
+  ctx: AgentContext<Input>,
+  options: AgentCtxOptions = {}
+): AgentCtx<Input> {
+  // The run's own admission when the runtime built this context; otherwise the caller's judgement
+  // of the loop, or none at all, which `runToolLoop` refuses before anything runs.
+  const admission = async (): Promise<ToolLoopAdmission> => {
+    const given: unknown = ctx.admission
+    if (ToolLoopAdmission.is(given) || !options.admitOutsideRuntime) return ctx.admission
+    return options.admitOutsideRuntime()
+  }
+  return {
+    db: ctx.db,
+    config: ctx.cfg,
+    env: ctx.env as PluginBindings,
+    logger: ctx.logger,
+    tenantId: ctx.tenantId,
+    runId: ctx.runId,
+    userId: ctx.userId,
+    ...(ctx.actor && { actor: ctx.actor }),
+    subject: ctx.subject ?? null,
+    input: ctx.input,
+    nudge: (entity, id) => ctx.nudge(entity, id),
+    tools: ctx.tools,
+    storage: () => filesStorage(ctx.platform.storage),
+    emit: tenantEmitter(
+      { db: ctx.db, logger: ctx.logger, platform: ctx.platform, units: ctx.units },
+      ctx.tenantId
+    ),
+    prompt: vars => ctx.prompt(vars),
+    step: (key, label, status, detail) => ctx.step(key, label, status, detail),
+    checkCancelled: () => ctx.checkCancelled(),
+    signal: ctx.signal,
+    once: (key, fn, options) =>
+      ctx.once(key, fn, options?.inputs !== undefined ? { inputs: options.inputs } : undefined),
+    decide: ctx.decide,
+    spawn: (key, agentKey, input) => ctx.spawn(key, agentKey, input),
+    interrupt: ask => ctx.interrupt(ask),
+    // Read when asked, never here: an agent that calls no model runs with no provider at all.
+    get chatModel() {
+      return { provider: ctx.chat.client.provider, model: ctx.chat.model }
+    },
+    toolLoop: async loop =>
+      runToolLoop(ctx.chat.client, {
+        ...loop,
+        model: ctx.chat.model,
+        maxTokens: loop.maxTokens ?? ctx.chat.maxOutputTokens,
+        approvals: ctx.approvals,
+        runApproved: ctx.once,
+        journal: ctx.journal,
+        admission: await admission(),
+        signal: loop.signal ?? ctx.signal,
+      }),
+    structured: call =>
+      callStructuredTool(ctx.chat.client, {
+        ...call,
+        model: ctx.chat.model,
+        maxTokens: call.maxTokens ?? ctx.chat.maxOutputTokens,
+        signal: call.signal ?? ctx.signal,
+      }),
+  }
+}
+
+/**
+ * Would a chat model resolve for this prompt key and tenant? Answers the same question
+ * `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up
+ * front instead of failing inside a run. A function-scope import, for the barrel cycle `./agent-runs`
+ * explains: `services/ai/resolve` reads the prompt registry, which reads the plugin barrel.
+ */
+export async function chatModelAvailableWith(
+  ctx: Pick<PluginContext, 'db' | 'config'> & { platform: Pick<PluginPlatform, 'ai'> },
+  tenantId: string,
+  promptKey: string
+): Promise<boolean> {
+  const { planChat, platformChat } = await import('@rocketflare/kit-ai/models/internal/resolve')
+  const { config: row } = await planChat(ctx.db, tenantId, promptKey as PromptKey)
+  return row !== undefined || platformChat(ctx.config, ctx.platform) !== null
+}
+
+/**
+ * What `chatModelAvailable` reads of its context: as `searchKnowledge`'s (`./knowledge`), its own
+ * `platform` when the kit built it, the app's in its place when a plugin assembled it by hand.
+ */
+export type ChatModelContext = Pick<PluginContext, 'db' | 'config' | 'env'> &
+  Partial<Pick<PluginContext, 'platform'>>
+
+/** A plugin's agent, as `ServerPlugin.agents` takes it. */
+export type PluginAgent<Input = unknown, Output = unknown> = AgentDefinition<Input, Output>
+
+/** One registered agent, as a catalogue lists it: no schemas, nothing tenant-specific. */
+export interface AgentSummary {
+  key: string
+  title: string
+  description: string
+}
+
+/**
+ * Every agent of a directory — the kit's and every installed plugin's — as `{ key, title,
+ * description }`, the same catalogue `GET /api/agents` serves. Published as `listAgents()` by the
+ * shell barrel (`./index.ts`), which hands it the app's directory; the caller decides who may see
+ * it (`read AgentRun` is the kit's guard).
+ */
+export function listAgentsIn(agents: AgentDirectory): readonly AgentSummary[] {
+  return agentDefinitions(agents).map(({ meta }) => ({
+    key: meta.key,
+    title: meta.title,
+    description: meta.description,
+  }))
+}

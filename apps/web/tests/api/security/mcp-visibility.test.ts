@@ -10,10 +10,10 @@
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { accessScopeForUser } from '@/api/services/access'
-import { CORE_TOOL_NAMES, toolsFor } from '@/api/services/ai/tools'
-import { setTenantOverride } from '@/api/services/features'
-import { MCP_GET_DOCUMENT_MAX_CHARS } from '@/api/services/mcp/server'
+import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { CORE_TOOL_NAMES, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { MCP_GET_DOCUMENT_MAX_CHARS } from '../../../../../packages/kit-mcp/src/server'
 import { loadConfig } from '@/config'
 import { documents, groupMembers, groups, groupTypes } from '@/db/schema'
 import {
@@ -29,7 +29,7 @@ import { seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '../../helpers/mcp'
 import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
-import { stubs } from '../../mocks/bindings'
+import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

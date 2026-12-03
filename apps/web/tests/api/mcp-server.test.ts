@@ -23,7 +23,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { KIT_NAME } from '../helpers/kit-name'
 import { connectMcp, enableMcp, mcpClient, mcpPost, mcpTestEnv, toolJson } from '../helpers/mcp'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

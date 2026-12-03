@@ -11,14 +11,14 @@ import {
   describeEmail,
   type EmailImplementation,
 } from '@testkit/conformance/platform/email'
-import type { EmailHandler } from '@/api/email'
-import type { CoreUnit } from '@/api/units'
+import type { EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { emailHandler } from '@/platform/cloudflare/email'
-import type { InboundEmail } from '@/platform/types'
-import { createExecutionContext, createTestEnv, MemoryForwardableEmail } from '../mocks/bindings'
-import { MemoryInboundEmail } from '../mocks/email'
+import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
+import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
+import { createExecutionContext, createTestEnv, MemoryForwardableEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { MemoryInboundEmail } from '@rocketflare/kit-core/testing/internal/email'
 
 const cloudflare: EmailImplementation = {
   name: 'Cloudflare Email Routing',

@@ -8,28 +8,28 @@
  * documents every member can open.
  */
 
-import { entityCardSchema } from '@rocketflare/shared/ai/knowledge-facts'
+import { entityCardSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
-} from '@/api/services/ai/resolve'
-import { buildAgentTools } from '@/api/services/ai/tools'
-import { setTenantOverride } from '@/api/services/features'
-import { extractDocumentFacts, type FactCandidate } from '@/api/services/knowledge/extract'
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { extractDocumentFacts, type FactCandidate } from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
 import type {
   EntityQuestion,
   JudgeAnswer,
   KnowledgeJudge,
   ValueQuestion,
-} from '@/api/services/knowledge/judge'
-import { overrideKnowledgeEntityTypesForTests } from '@/api/services/knowledge/registry'
-import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
+} from '../../../../../packages/kit-ai/src/knowledge/facts/judge'
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, knowledgeEntities } from '@/db/schema'
 import { FakeChatClient } from '../../helpers/ai'
@@ -45,7 +45,7 @@ import { testHost } from '../../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, type TestEnv } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: FakeChatClient | null; types: EntityTypeRegistration[] } = {
   client: null,

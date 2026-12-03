@@ -18,7 +18,7 @@
 import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { setTenantOverride } from '@/api/services/features'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { aiConfigs, conversations, users } from '@/db/schema'
 import {
   createTestSession,
@@ -31,7 +31,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { mcpTestEnv } from '../helpers/mcp'
 import { request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

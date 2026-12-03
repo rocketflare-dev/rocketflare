@@ -7,7 +7,7 @@
 import { render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { PageHeader } from '@/ui/components/shared/PageHeader'
+import { PageHeader } from '../../../../packages/kit-ui/src/components/shared/PageHeader'
 
 const classesOf = (el: HTMLElement) => el.className.split(/\s+/)
 

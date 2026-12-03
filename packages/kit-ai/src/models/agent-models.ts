@@ -1,0 +1,155 @@
+/**
+ * Per-prompt model assignment (`agent_models`), as a person reads and administers it — everything
+ * `routes/ai-agent-models.ts` answers. Each entry point asserts its own CASL action from the
+ * `auth.ability` it is handed, first: `read AiConfig` (every member) for the list, `manage
+ * AiConfig` (admin-level) to pin or revert. Then the key (an unknown one is 404
+ * `prompt_not_found`, after the 403), and a pinned config is looked up in the auth context's
+ * tenant only, so another tenant's id is the same 404 `ai_config_not_found` as an absent one.
+ *
+ * The list's `effective` pick is computed by `planChat`, the function `resolveChat` uses, so the
+ * page can never disagree with the runtime. A pin and a revert record their activity row through
+ * the caller's `defer`; a revert of nothing is still a success (idempotent) and records none.
+ */
+import type {
+  AgentModelAssignment,
+  AgentModelEntry,
+  UpsertAgentModelRequest,
+} from '@rocketflare/kit-contracts/ai/agent-models'
+import { and, eq } from 'drizzle-orm'
+import { type AgentModelRow, agentModels } from './tables/agent-models'
+import type { AiInferenceDatabase } from './internal/database'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { type PromptUnit, promptRegistry, type RegistryPromptKey } from '../prompts/internal/registry'
+import type { AiConfig } from '../config'
+import { requirePromptKey } from '../prompts/prompt-admin'
+import { findChatConfigById, planChat, platformChat } from './internal/resolve'
+
+/** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
+interface AgentModelScope {
+  db: AiInferenceDatabase
+  /** The app's units (`unitsOf(c)`): whose prompt keys the registry holds. */
+  units: readonly PromptUnit[]
+  tenantId: string
+  /** Only its `ability` (asserted) and, for a write's activity row, `user.id` are read. */
+  auth: Pick<AuthContext, 'ability' | 'actor'> & { user: { id: string } }
+}
+
+function toAssignment(row: AgentModelRow): AgentModelAssignment {
+  return {
+    promptKey: row.promptKey,
+    aiConfigId: row.aiConfigId,
+    model: row.model,
+    updatedAt: row.updatedAt,
+  }
+}
+
+/** `GET /api/ai/agent-models`: `read AiConfig`; every registry key with what would answer it. */
+export async function listAgentModelsAs(
+  deps: AgentModelScope & { cfg: AiConfig; platform: Pick<Platform, 'ai'> }
+): Promise<{ items: AgentModelEntry[] }> {
+  const { db, units, tenantId, auth, cfg } = deps
+  assertCan(auth.ability, 'read', 'AiConfig')
+  const platform = platformChat(cfg, deps.platform)
+  const items: AgentModelEntry[] = []
+  const registry = promptRegistry(units)
+  for (const key of Object.keys(registry) as RegistryPromptKey[]) {
+    const { assignment, config, model } = await planChat(db, tenantId, key)
+    items.push({
+      promptKey: key,
+      title: registry[key].title,
+      assignment: assignment ? toAssignment(assignment) : null,
+      effective: config
+        ? {
+            source: assignment ? 'assignment' : 'tenant',
+            provider: config.provider,
+            model: model ?? config.model,
+            configId: config.id,
+          }
+        : platform
+          ? {
+              source: assignment ? 'assignment' : 'platform',
+              provider: platform.provider,
+              model: model ?? platform.model,
+            }
+          : { source: 'none' },
+    })
+  }
+  return { items }
+}
+
+/**
+ * `PUT /api/ai/agent-models/:promptKey`: `manage AiConfig`, the key, the pinned chat config in
+ * THIS tenant (404 `ai_config_not_found`), then the upsert.
+ */
+export async function assignAgentModelAs(
+  deps: AgentModelScope & { defer: Defer },
+  rawKey: string | undefined,
+  request: UpsertAgentModelRequest
+): Promise<AgentModelAssignment> {
+  const { db, units, tenantId, auth, defer } = deps
+  assertCan(auth.ability, 'manage', 'AiConfig')
+  const promptKey = requirePromptKey(units, rawKey)
+  const aiConfigId = request.aiConfigId ?? null
+  const model = request.model ?? null
+  if (aiConfigId && !(await findChatConfigById(db, tenantId, aiConfigId))) {
+    throw new NotFoundError('AI chat config not found', 'ai_config_not_found')
+  }
+  const [row] = await db
+    .insert(agentModels)
+    .values({ tenantId, promptKey, aiConfigId, model })
+    .onConflictDoUpdate({
+      target: [agentModels.tenantId, agentModels.promptKey],
+      set: { aiConfigId, model, updatedAt: new Date() },
+    })
+    .returning()
+  if (!row) throw new Error('agent_models: upsert returned no row')
+  defer(() =>
+    recordActivityAs(
+      db,
+      {
+        tenantId,
+        userId: auth.user.id,
+        type: 'agent_model.assigned',
+        subjectType: 'Prompt',
+        subjectId: promptKey,
+        metadata: { aiConfigId: aiConfigId ?? undefined, model: model ?? undefined },
+      },
+      auth.actor
+    )
+  )
+  return toAssignment(row)
+}
+
+/** `DELETE /api/ai/agent-models/:promptKey`: `manage AiConfig`, the key, then the revert. */
+export async function revertAgentModelAs(
+  deps: AgentModelScope & { defer: Defer },
+  rawKey: string | undefined
+): Promise<void> {
+  const { db, units, tenantId, auth, defer } = deps
+  assertCan(auth.ability, 'manage', 'AiConfig')
+  const promptKey = requirePromptKey(units, rawKey)
+  const deleted = await db
+    .delete(agentModels)
+    .where(and(eq(agentModels.tenantId, tenantId), eq(agentModels.promptKey, promptKey)))
+    .returning({ promptKey: agentModels.promptKey })
+  if (deleted.length > 0) {
+    defer(() =>
+      recordActivityAs(
+        db,
+        {
+          tenantId,
+          userId: auth.user.id,
+          type: 'agent_model.reverted',
+          subjectType: 'Prompt',
+          subjectId: promptKey,
+        },
+        auth.actor
+      )
+    )
+  }
+}

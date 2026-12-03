@@ -6,8 +6,8 @@
 
 import { contracts } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
-import { useMemberAccess } from '@/ui/hooks/useMemberAccess'
-import { canRemoveMember, type MemberActor, memberRoleLocked } from '@/ui/lib/member-access'
+import { useMemberAccess } from '@rocketflare/kit-ui/hooks/useMemberAccess'
+import { canRemoveMember, type MemberActor, memberRoleLocked } from '../../../../packages/kit-ui/src/components/permissions/member-access'
 import { makeSession, renderWithProviders } from './helpers/renderWithProviders'
 
 const actor = (over: Partial<MemberActor> = {}): MemberActor => ({

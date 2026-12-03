@@ -10,11 +10,11 @@
  * `rocketflare.eval=true`. The AG-UI stream comes back as a transcript: the answer, the tool calls,
  * what retrieval returned, usage from the `ai_usage` ledger.
  */
-import { conversationSchema } from '@rocketflare/shared/ai/chat'
-import type { EvalCase } from '@rocketflare/shared/ai/evals'
+import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
+import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
 import { createHarness, type Harness } from 'vitest-evals'
-import { withEvalScope } from '@/api/observability/context'
-import { getPrompt } from '@/api/services/prompts'
+import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
+import { getPrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { aguiFrames } from '../../web/tests/helpers/ai'
 import { testHost } from '../../web/tests/helpers/entry-points'
 import { request } from '../../web/tests/helpers/request'

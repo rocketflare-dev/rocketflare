@@ -23,8 +23,8 @@ import {
   type Tool,
   type ToolApproval,
   type ToolLoopCheckpoint,
-} from '@/api/services/ai/agent-loop'
-import type { ChatMessage } from '@/api/services/ai/types'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
 import { ADMIT_ALL, FakeChatClient, type FakeScript, type FakeTurn } from '../helpers/ai'
 
 /**

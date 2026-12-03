@@ -5,15 +5,15 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { AvatarStack, avatarStackLabel } from '@/ui/components/shared/AvatarStack'
+import { AvatarStack, avatarStackLabel } from '../../../../packages/kit-ui/src/components/shared/AvatarStack'
 import {
   type ChartSeries,
   chartDayDescription,
   chartScale,
   chartSummary,
   RunsChart,
-} from '@/ui/components/shared/RunsChart'
-import { TrendLine, trendPoints } from '@/ui/components/shared/TrendLine'
+} from '../../../../packages/kit-ui/src/components/shared/RunsChart'
+import { TrendLine, trendPoints } from '../../../../packages/kit-ui/src/components/shared/TrendLine'
 
 const SERIES: ChartSeries[] = [
   { key: 'ok', label: 'succeeded', color: '--series-1' },

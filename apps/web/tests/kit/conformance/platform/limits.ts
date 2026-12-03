@@ -64,7 +64,7 @@
  * two checks racing for the last slot are both allowed; the neutral files name no KV.
  */
 import { expect, it } from 'vitest'
-import type { Locks, RateLimiter } from '@/platform/types'
+import type { Locks, RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** A fresh limiter and lock store, empty, over one clock the suite moves. */

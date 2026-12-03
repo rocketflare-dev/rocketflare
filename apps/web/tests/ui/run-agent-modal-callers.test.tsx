@@ -7,7 +7,7 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { queryKeys } from '@/ui/lib/query-keys'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import AgentPage from '@/ui/pages/agents/AgentPage'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import { formFor } from '@/ui/pages/agents/forms'

@@ -4,13 +4,13 @@
  */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { Tool } from '@/api/services/ai/agent-loop'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   mcpToolProfile,
   mcpUnavailableReason,
   offeredOn,
   toolSurfaces,
-} from '@/api/services/ai/tools/surfaces'
+} from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 
 const tool = (extra: Partial<Tool> = {}): Tool => ({
   name: 'a_tool',

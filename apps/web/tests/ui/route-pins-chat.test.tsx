@@ -14,9 +14,9 @@ import {
   useCreateConversation,
   useDeleteConversation,
   useSendMessage,
-} from '@/ui/hooks/useChat'
-import { AiNotConfiguredError, isAiNotConfigured, runChatTurn } from '@/ui/lib/aguiStream'
-import { ApiError, setUnauthorizedHandler } from '@/ui/lib/api-client'
+} from '@rocketflare/kit-ui/hooks/useChat'
+import { AiNotConfiguredError, isAiNotConfigured, runChatTurn } from '@rocketflare/kit-ui/streams/aguiStream'
+import { ApiError, setUnauthorizedHandler } from '@rocketflare/kit-ui/api/api-client'
 import { envelope, type PinCase, pinRequests, recordFetch } from './helpers/route-pins'
 import { aguiRun, sseResponse } from './helpers/sse'
 

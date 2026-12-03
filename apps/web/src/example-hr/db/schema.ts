@@ -5,7 +5,7 @@
  * Imported relatively, like every table file: drizzle-kit bundles it and resolves no tsconfig path.
  */
 import { date, index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
-import { tenantIsolation, tenantRef, tenants, timestamps, users } from '../../db/schema/kit'
+import { tenantIsolation, tenantRef, tenants, timestamps, users } from '@rocketflare/kit-sdk/schema-symbols'
 
 export const exampleLeaveRequests = pgTable(
   'example_leave_requests',

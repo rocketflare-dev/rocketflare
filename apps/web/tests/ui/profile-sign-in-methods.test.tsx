@@ -4,7 +4,7 @@
  */
 import { fireEvent, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { overrideHardNavigateForTests } from '@/ui/lib/navigation'
+import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import Profile from '@/ui/pages/Profile'
 import {
   makeSession,

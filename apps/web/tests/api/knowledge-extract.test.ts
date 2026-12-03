@@ -9,36 +9,36 @@
  * `tests/config/knowledge-extraction.test.ts`.
  */
 
-import { preferredFact } from '@rocketflare/shared/ai/knowledge-facts'
+import { preferredFact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { handleDocumentIndex } from '@/api/queues/handlers/document-index'
-import { handleKnowledgeExtract } from '@/api/queues/handlers/knowledge-extract'
-import type { JobContext } from '@/api/queues/jobs'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
+import { handleDocumentIndex } from '../../../../packages/kit-ai/src/knowledge/documents/document-index'
+import { handleKnowledgeExtract } from '../../../../packages/kit-ai/src/knowledge/facts/knowledge-extract'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
-} from '@/api/services/ai/resolve'
-import { setTenantOverride } from '@/api/services/features'
-import { buildJobEnvelope } from '@/api/services/jobs'
-import { extractDocumentFacts, type FactCandidate } from '@/api/services/knowledge/extract'
-import type { ReviewReader } from '@/api/services/knowledge/facts-read'
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import { extractDocumentFacts, type FactCandidate } from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import type { ReviewReader } from '../../../../packages/kit-ai/src/knowledge/facts/facts-read'
 import type {
   EntityQuestion,
   JudgeAnswer,
   KnowledgeJudge,
   ValueQuestion,
-} from '@/api/services/knowledge/judge'
-import { overrideKnowledgeEntityTypesForTests } from '@/api/services/knowledge/registry'
-import { reviewFact } from '@/api/services/knowledge/review'
-import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
-import { valueKey } from '@/api/services/knowledge/values'
-import { collectingRealtime } from '@/api/services/realtime'
+} from '../../../../packages/kit-ai/src/knowledge/facts/judge'
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import { reviewFact } from '../../../../packages/kit-ai/src/knowledge/facts/review'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { valueKey } from '../../../../packages/kit-ai/src/knowledge/facts/values'
+import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { loadConfig } from '@/config'
 import {
   aiUsage,
@@ -48,13 +48,13 @@ import {
   knowledgeValueJudgements,
 } from '@/db/schema'
 import { kit } from '@/kit'
-import { EMPTY_PLATFORM } from '@/platform/types'
+import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs, type TestEnv, testHub } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: {
   client: FakeChatClient | null
@@ -1133,7 +1133,7 @@ describe('a key that names an entity (refs)', () => {
   })
 
   it('a ref to an unregistered type, or on a non-string key, does not compose', async () => {
-    const { entityTypeIssues } = await import('@/api/services/knowledge/registry')
+    const { entityTypeIssues } = await import('@rocketflare/kit-ai/knowledge/facts/internal/registry')
     expect(entityTypeIssues([{ owner: 'crm', types: [client] }]).join('\n')).toMatch(
       /names crm\.person, which is not registered/
     )

@@ -18,7 +18,7 @@ import {
   usePromoteEntity,
   useReviewFact,
   useReviewItems,
-} from '@/ui/hooks/useKnowledge'
+} from '@rocketflare/kit-ui/hooks/useKnowledge'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const ID = 'ent/1 ?'

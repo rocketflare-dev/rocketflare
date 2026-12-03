@@ -17,25 +17,25 @@ import {
   assignAgentModelAs,
   listAgentModelsAs,
   revertAgentModelAs,
-} from '@/api/services/ai/agent-models'
+} from '@rocketflare/kit-ai/models/agent-models'
 import {
   getPromptAs,
   listPromptsAs,
   overridePromptAs,
   revertPromptAs,
-} from '@/api/services/ai/prompt-admin'
+} from '@rocketflare/kit-ai/prompts/prompt-admin'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { activityEvents, agentModels, aiConfigs } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -11,16 +11,16 @@ import {
   AgentBudgetExceededError,
   createRunMeter,
   type RunBudget,
-} from '@/api/services/agents/budget'
+} from '../../../../../packages/kit-agents/src/budgets/meter'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { runTimeline } from '@/api/services/agents/timeline'
-import type { Logger } from '@/api/utils/core/logger'
+import { runTimeline } from '../../../../../packages/kit-agents/src/runs/timeline'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentRuns, aiUsage } from '@/db/schema'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

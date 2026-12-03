@@ -17,15 +17,15 @@
  * Plugins first, so a collision the boundary check refuses resolves the way it did before domains.
  */
 
-import { type CoreUnit, checkedUnits } from '../api/units'
+import { type CoreUnit, checkedUnits } from '@rocketflare/kit-core/units/units'
 import { APP_DOMAINS } from '../app'
-import { r2UploadBucket } from '../platform/cloudflare/storage'
-import { adaptPluginUploadTarget } from '../plugins/api/upload-targets'
+import { r2UploadBucket } from '@rocketflare/kit-platform-cloudflare/storage'
+import { adaptPluginUploadTarget } from '@rocketflare/kit-sdk/upload-targets'
 import { serverPlugins } from '../plugins/server'
-import type { AnyServerPlugin, ServerUnit } from '../plugins/types'
+import type { AnyServerPlugin, ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
 import { liveList } from './live-list'
 
-export type { ServerUnit } from '../plugins/types'
+export type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
 
 /**
  * One entry of the app's whole list (`kit.units`) as the shell reads it: a kit unit, which has

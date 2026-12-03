@@ -7,19 +7,19 @@
  * slug confirmation, the lock, the activity rows and the nudges are the service's.
  */
 
-import { updateTenantSettingsRequestSchema } from '@rocketflare/shared/tenant-settings'
-import { deleteTenantRequestSchema, updateTenantRequestSchema } from '@rocketflare/shared/tenants'
-import { platformOf } from '../middleware/platform'
+import { updateTenantSettingsRequestSchema } from '@rocketflare/kit-contracts/org/tenant-settings'
+import { deleteTenantRequestSchema, updateTenantRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import {
   deleteCurrentTenant,
   getCurrentTenant,
   getCurrentTenantSettings,
   updateCurrentTenant,
   updateCurrentTenantSettings,
-} from '../services/tenant-admin'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-core/org/tenant-admin'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const tenantRouter = createRouter()
 

@@ -15,7 +15,7 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { recordAudit } from '@/api/services/agents/audit'
+import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import { activityEvents, auditEvents, autonomyLimits, users } from '@/db/schema'
 import {
   bearerHeader,
@@ -28,7 +28,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

@@ -9,9 +9,9 @@ import {
   listInterrupts,
   requestInterrupt,
   resolveInterrupt,
-} from '@/api/services/agents/interrupts'
-import { runOnce } from '@/api/services/agents/runs'
-import { InterruptRequested, runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
+} from '../../../../../packages/kit-agents/src/interrupts/interrupts'
+import { runOnce } from '@rocketflare/kit-agents/runs/internal/runs'
+import { InterruptRequested, runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { agentRuns } from '@/db/schema'
 import { ADMIT_ALL, FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'

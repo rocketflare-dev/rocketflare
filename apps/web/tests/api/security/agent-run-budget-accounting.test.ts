@@ -5,8 +5,8 @@
  * unpriced model the deployment pays for is refused before the call; a tenant's own key is not.
  * `ctx.decide`'s chat fallback is metered the same way, call by call, on who pays for ITS model.
  */
-import { DEFAULT_MODELS } from '@rocketflare/shared/ai/config'
-import { priceFor } from '@rocketflare/shared/ai/pricing'
+import { DEFAULT_MODELS } from '@rocketflare/kit-contracts/ai/config'
+import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -15,18 +15,18 @@ import {
   budgetFor,
   createRunMeter,
   meterChatClient,
-} from '@/api/services/agents/budget'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+} from '../../../../../packages/kit-agents/src/budgets/meter'
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { DECIDE_TOOL } from '@/api/services/ai/decisions/llm'
-import { resolveChat } from '@/api/services/ai/resolve'
-import { runSpend } from '@/api/services/ai/usage'
-import type { Logger } from '@/api/utils/core/logger'
+import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { DECIDE_TOOL } from '../../../../../packages/kit-ai/src/decisions/llm'
+import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
+import { runSpend } from '@rocketflare/kit-ai/spend/usage'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentModels, agentRuns, aiUsage } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient, scriptPlatformChat } from '../../helpers/ai'
 import {
   createTestSession,
@@ -38,7 +38,7 @@ import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { testPlatform } from '../../helpers/platform'
 import { request } from '../../helpers/request'
-import { createTestEnv, type TestEnv, testRuns } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 function fakeLogger() {

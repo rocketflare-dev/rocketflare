@@ -56,7 +56,7 @@ import {
   StorageObjectExistsError,
   type StorageService,
   type StoredObjectMeta,
-} from '@/platform/types'
+} from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** The named stores a runtime's `bucket()` answers (kit-only). */

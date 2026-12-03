@@ -14,10 +14,10 @@ import {
   THINKING_ANSWER_HEADROOM,
   THINKING_MAX_BUDGET,
   THINKING_MIN_BUDGET,
-} from '@rocketflare/shared/ai/config'
-import { FieldError, Modal } from '@/ui/components/shared'
-import type { AiProviderInfo } from '@/ui/hooks/useAiConfig'
-import { OTHER_MODEL, useAiConfigForm } from '@/ui/hooks/useAiConfigForm'
+} from '@rocketflare/kit-contracts/ai/config'
+import { FieldError, Modal } from '@rocketflare/kit-ui/components/shared'
+import type { AiProviderInfo } from '@rocketflare/kit-ui/hooks/useAiConfig'
+import { OTHER_MODEL, useAiConfigForm } from '@rocketflare/kit-ui/hooks/useAiConfigForm'
 
 const SCOPE_LABEL: Record<AiScope, string> = {
   chat: 'chat',

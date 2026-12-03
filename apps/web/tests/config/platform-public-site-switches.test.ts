@@ -8,13 +8,13 @@
  * and the kit-core service writes a fresh value each time and reads back null with no store.
  */
 import { describe, expect, it } from 'vitest'
-import { bumpPublicSiteSwitch, readPublicSiteSwitch } from '@/api/services/public-site-switch'
+import { bumpPublicSiteSwitch, readPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import { EMPTY_PLATFORM } from '@/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { createTestEnv, MemoryKV } from '../mocks/bindings'
+import { createTestEnv, MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 describe('Cloudflare: the platform builder', () => {
   it('yields the switches whenever RATE_LIMIT_KV is bound, and none without it', () => {

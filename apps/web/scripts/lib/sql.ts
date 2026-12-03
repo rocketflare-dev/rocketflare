@@ -15,7 +15,7 @@ import {
   type DatabaseDriver,
   databaseDriver,
   routeNeonThroughProxy,
-} from '../../src/db/client'
+} from '@rocketflare/kit-core/db/client'
 
 export type Query = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>
 

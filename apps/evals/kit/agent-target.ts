@@ -11,30 +11,30 @@
  * projection read.
  */
 
-import { decisionAnswerLabel } from '@rocketflare/shared/ai/decisions'
-import type { EvalCase } from '@rocketflare/shared/ai/evals'
-import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import { decisionAnswerLabel } from '@rocketflare/kit-contracts/ai/internal/decisions'
+import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
+import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import { and, asc, eq } from 'drizzle-orm'
 import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
-import { withEvalScope } from '@/api/observability/context'
-import { listDecisions } from '@/api/services/agents/decisions'
+import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
+import { listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
   type AgentDirectory,
   type AnyAgentDefinition,
   agentOf,
-} from '@/api/services/agents/definition'
-import { enqueueRun, getRun } from '@/api/services/agents/runs'
+} from '@rocketflare/kit-agents/definition'
+import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import {
   claimStep,
   EXECUTE_RETRIES,
   type ExecuteOutcome,
   executeRun,
   finishStep,
-} from '@/api/services/agents/runtime'
-import { getPrompt } from '@/api/services/prompts'
-import { loggerFor } from '@/api/utils/core/logger'
-import { agentRunEvents } from '@/db/schema/pkg/agents'
-import { roleMatrixOf } from '@/permissions'
+} from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { getPrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { agentRunEvents } from '@rocketflare/kit-agents/schema'
+import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/helpers/platform'
 import { caseWorld } from './fixtures'

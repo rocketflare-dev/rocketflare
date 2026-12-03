@@ -1,0 +1,810 @@
+/**
+ * Invitations: create/bulk/resend/revoke inside a tenant, public details by token,
+ * and the transactional accept. The URL token is 32 random bytes; only its SHA-256 is stored, so
+ * "resend" mints a new token (the old link dies). Accept never demotes an existing higher role.
+ */
+
+import { roleIn, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
+import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import type {
+  Invitation,
+  InvitationDetails,
+  InvitationStatus,
+  MembershipRole,
+  TenantRole,
+} from '@rocketflare/kit-contracts/org/tenants'
+import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
+import type { KitDatabase } from '../db/client'
+import {
+  type InvitationRole,
+  invitationSendCounters,
+  type TeamInvitation,
+  teamInvitations,
+  tenants,
+  tenantUsers,
+  type User,
+  userSessions,
+  users,
+} from '../schema'
+import type { CoreConfig } from '../config'
+import type { Actor } from '../permissions/internal/actor'
+import {
+  organisationAdmins,
+  type RoleMatrix,
+  roleContractsOf,
+  roleHolds,
+  roleProperties,
+} from '../permissions/roles'
+import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
+import {
+  ApiError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  RateLimitedError,
+} from '../http/errors'
+import { hashToken } from '../crypto/internal/hash'
+import { randomToken } from '../crypto/internal/ids'
+import type { Logger } from '../observability/logger'
+import { assertMayOwnAnother } from './internal/tenant-creation'
+import { asCount, pageWindow } from '../http/pagination'
+import { recordActivityAs } from '../activity/activity'
+import { invitationEmail } from '../email/outbound'
+import { enqueueJob, type ValidatedJobs } from '../jobs/internal/producer'
+import { notify, notifyMany } from '../notifications/notifications'
+import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+
+const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
+
+/** How long after an invitation email another can be sent for the same invitation. */
+const INVITATION_RESEND_COOLDOWN_SECONDS = 300
+
+function invitationStatus(
+  row: Pick<TeamInvitation, 'acceptedAt' | 'revokedAt' | 'expiresAt'>
+): InvitationStatus {
+  if (row.acceptedAt) return 'accepted'
+  if (row.revokedAt) return 'revoked'
+  if (row.expiresAt.getTime() < Date.now()) return 'expired'
+  return 'pending'
+}
+
+function acceptUrl(cfg: CoreConfig, token: string): string {
+  return new URL(`/invite/${token}`, cfg.APP_URL).toString()
+}
+
+function toInvitation(
+  row: TeamInvitation,
+  invitedByName: string | null,
+  tenantName?: string
+): Invitation {
+  return {
+    id: row.id,
+    tenantId: row.tenantId,
+    email: row.email,
+    role: row.role,
+    status: invitationStatus(row),
+    invitedByUserId: row.invitedByUserId,
+    invitedByName,
+    expiresAt: row.expiresAt,
+    acceptedAt: row.acceptedAt,
+    revokedAt: row.revokedAt,
+    createdAt: row.createdAt,
+    ...(tenantName !== undefined ? { tenantName } : {}),
+  }
+}
+
+const pendingWhere = (tenantId: string) =>
+  and(
+    eq(teamInvitations.tenantId, tenantId),
+    isNull(teamInvitations.acceptedAt),
+    isNull(teamInvitations.revokedAt),
+    sql`${teamInvitations.expiresAt} > now()`
+  )
+
+export async function listInvitations(db: KitDatabase, tenantId: string, query: PaginationQuery) {
+  const { limit, offset } = pageWindow(query)
+  const [rows, [count]] = await Promise.all([
+    db
+      .select({ invitation: teamInvitations, invitedByName: users.name })
+      .from(teamInvitations)
+      .leftJoin(users, eq(users.id, teamInvitations.invitedByUserId))
+      .where(pendingWhere(tenantId))
+      .orderBy(desc(teamInvitations.createdAt))
+      .limit(limit)
+      .offset(offset),
+    db.select({ count: sql`count(*)` }).from(teamInvitations).where(pendingWhere(tenantId)),
+  ])
+  return {
+    items: rows.map(r => toInvitation(r.invitation, r.invitedByName)),
+    total: asCount(count?.count),
+  }
+}
+
+export interface InviteInput {
+  tenantId: string
+  email: string
+  role: TenantRole
+  inviter: User
+  /** Whose authority the invitation is issued under; only owner-level may issue `owner`. */
+  actor: RoleView
+  realtime?: Realtime
+}
+
+/** `owner` is assigned only by an owner-level actor, the same rule as a role change. */
+function assertMayIssueRole(actor: RoleView, role: string): void {
+  if (role === 'owner' && !isOwnerLevel(actor)) {
+    throw new ForbiddenError('Only an owner can invite an owner')
+  }
+}
+
+/**
+ * Whether a member holding `issuerRole` could issue an invitation for `role` — the rule accept
+ * re-checks and a demotion revokes by: the role holds `manage Invitation` in `roles` (owner and
+ * admin in the kit's matrix) and is not a platform role (support is a global admin, checked
+ * separately), and `owner` needs an owner — the owner backstop, code whatever the matrix says.
+ */
+function roleMayIssue(
+  roles: RoleMatrix<string>,
+  issuerRole: string | null | undefined,
+  role: InvitationRole
+): boolean {
+  if (!issuerRole || roleProperties(roles, issuerRole).platform) return false
+  if (!isAssignable(roles, role)) return false
+  if (!roleHolds(roles, issuerRole, 'manage', 'Invitation')) return false
+  return role !== 'owner' || issuerRole === 'owner'
+}
+
+/**
+ * Whether `role` may be given at all: a role the app declares with `invite` (the kit's owner,
+ * admin and member; an added role unless it says otherwise), never the platform's.
+ */
+function isAssignable(roles: RoleMatrix<string>, role: string): boolean {
+  const contract = roleIn(roleContractsOf(roles), role)
+  return !!contract && contract.invite && !contract.platform
+}
+
+/** The invitation roles a member holding `role` could no longer issue — what a demotion ends. */
+export function rolesNotIssuableBy(roles: RoleMatrix<string>, role: string): InvitationRole[] {
+  return roleContractsOf(roles).keys.filter(
+    r => isAssignable(roles, r) && !roleMayIssue(roles, role, r as InvitationRole)
+  ) as InvitationRole[]
+}
+
+/** Seconds until the next UTC day, when the send counters start again. */
+function secondsToNextUtcDay(): number {
+  const now = Date.now()
+  return Math.max(1, Math.ceil((86_400_000 - (now % 86_400_000)) / 1000))
+}
+
+/**
+ * Count one invitation email against the sender and the tenant, or refuse it with a 429. An upsert
+ * per scope is the atomic claim: the conditional update takes the row lock, so simultaneous sends
+ * cannot pass the limit. Runs inside the caller's transaction, so a refused or failed send leaves
+ * both counters where they were.
+ */
+async function chargeInvitationEmail(
+  tx: KitDatabase,
+  cfg: CoreConfig,
+  input: { tenantId: string; userId: string }
+): Promise<void> {
+  const scopes = [
+    { scope: `user:${input.userId}`, limit: cfg.INVITATION_EMAILS_PER_USER_PER_DAY },
+    { scope: `tenant:${input.tenantId}`, limit: cfg.INVITATION_EMAILS_PER_TENANT_PER_DAY },
+  ]
+  for (const { scope, limit } of scopes) {
+    const [counted] = await tx
+      .insert(invitationSendCounters)
+      .values({ scope, sent: 1 })
+      .onConflictDoUpdate({
+        target: [invitationSendCounters.scope, invitationSendCounters.day],
+        set: { sent: sql`${invitationSendCounters.sent} + 1` },
+        setWhere: sql`${invitationSendCounters.sent} < ${limit}`,
+      })
+      .returning({ sent: invitationSendCounters.sent })
+    if (!counted) {
+      throw new RateLimitedError(
+        'The daily limit on invitation emails has been reached',
+        secondsToNextUtcDay()
+      )
+    }
+  }
+}
+
+/** Nightly prune: counters from before yesterday can no longer limit anything. */
+export async function pruneInvitationSendCounters(db: KitDatabase): Promise<number> {
+  const rows = await db
+    .delete(invitationSendCounters)
+    .where(sql`${invitationSendCounters.day} < (now() at time zone 'utc')::date - 1`)
+    .returning({ scope: invitationSendCounters.scope })
+  return rows.length
+}
+
+type InviteLogger = Pick<Logger, 'info' | 'warn' | 'error'>
+
+/**
+ * Invitation emails go through `JOBS_QUEUE`: the route answers as soon as the row exists and
+ * the consumer retries delivery. The magic-link email deliberately stays INLINE
+ * (api/auth/magic-link-sign-in.ts) — a person is waiting on that one, so its latency matters more than
+ * offloading it. A missing binding throws `JobsQueueNotConfiguredError`, never silently drops mail.
+ */
+async function queueInvitationEmail(
+  jobs: ValidatedJobs | null,
+  cfg: CoreConfig,
+  input: {
+    to: string
+    tenantId: string
+    tenantName: string
+    inviterName: string
+    role: string
+    token: string
+  }
+): Promise<void> {
+  const message = invitationEmail(cfg, input.to, {
+    tenantName: input.tenantName,
+    inviterName: input.inviterName,
+    role: input.role,
+    acceptUrl: acceptUrl(cfg, input.token),
+  })
+  await enqueueJob(jobs, {
+    type: 'email.send',
+    payload: {
+      to: message.to,
+      subject: message.subject,
+      html: message.html,
+      text: message.text,
+      link: message.link,
+      tenantId: input.tenantId,
+      reason: 'invitation',
+    },
+  })
+}
+
+async function tenantName(db: KitDatabase, tenantId: string): Promise<string> {
+  const row = await db.query.tenants.findFirst({
+    columns: { name: true },
+    where: eq(tenants.id, tenantId),
+  })
+  return row?.name ?? 'your organisation'
+}
+
+/** Insert the row and queue the email. Throws 409 when the address is a member or already invited. */
+export async function createInvitation(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  _logger: InviteLogger,
+  jobs: ValidatedJobs | null,
+  input: InviteInput
+): Promise<{ invitation: Invitation; token: string }> {
+  assertMayIssueRole(input.actor, input.role)
+  const email = input.email.toLowerCase()
+  const member = await db
+    .select({ userId: tenantUsers.userId })
+    .from(tenantUsers)
+    .innerJoin(users, eq(users.id, tenantUsers.userId))
+    .where(and(eq(tenantUsers.tenantId, input.tenantId), sql`lower(${users.email}) = ${email}`))
+    .limit(1)
+  if (member.length > 0)
+    throw new ConflictError('Already a member of this organisation', 'already_member')
+
+  const pending = await db.query.teamInvitations.findFirst({
+    where: and(pendingWhere(input.tenantId), sql`lower(${teamInvitations.email}) = ${email}`),
+  })
+  if (pending)
+    throw new ConflictError('An invitation is already pending for this address', 'already_invited')
+
+  const token = randomToken(32)
+  const tokenHash = await hashToken(token)
+  const row = await db.transaction(async tx => {
+    await chargeInvitationEmail(tx, cfg, {
+      tenantId: input.tenantId,
+      userId: input.inviter.id,
+    })
+    // A stale (expired) pending row would violate the partial unique index; revoke it first.
+    await tx
+      .update(teamInvitations)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(teamInvitations.tenantId, input.tenantId),
+          sql`lower(${teamInvitations.email}) = ${email}`,
+          isNull(teamInvitations.acceptedAt),
+          isNull(teamInvitations.revokedAt)
+        )
+      )
+    const [row] = await tx
+      .insert(teamInvitations)
+      .values({
+        tenantId: input.tenantId,
+        email,
+        role: input.role,
+        tokenHash,
+        invitedByUserId: input.inviter.id,
+        expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+      })
+      .returning()
+    if (!row) throw new Error('createInvitation: insert returned no row')
+    return row
+  })
+
+  await queueInvitationEmail(jobs, cfg, {
+    to: email,
+    tenantId: input.tenantId,
+    tenantName: await tenantName(db, input.tenantId),
+    inviterName: input.inviter.name,
+    role: input.role,
+    token,
+  })
+  nudge(input.realtime, realtimeEvent('invitation.changed', input.tenantId, { id: row.id }))
+  return { invitation: toInvitation(row, input.inviter.name), token }
+}
+
+export interface BulkInviteOutcome {
+  email: string
+  status: 'invited' | 'skipped' | 'failed'
+  reason?: string
+  invitationId?: string
+}
+
+export async function bulkInvite(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  logger: InviteLogger,
+  jobs: ValidatedJobs | null,
+  input: { tenantId: string; emails: string[]; role: TenantRole; inviter: User; actor: RoleView }
+): Promise<BulkInviteOutcome[]> {
+  assertMayIssueRole(input.actor, input.role)
+  const results: BulkInviteOutcome[] = []
+  const seen = new Set<string>()
+  let stopped = false
+  for (const raw of input.emails) {
+    const email = raw.toLowerCase()
+    if (stopped) {
+      results.push({ email, status: 'failed', reason: 'send_limit' })
+      continue
+    }
+    if (seen.has(email)) {
+      results.push({ email, status: 'skipped', reason: 'duplicate' })
+      continue
+    }
+    seen.add(email)
+    try {
+      const { invitation } = await createInvitation(db, cfg, logger, jobs, { ...input, email })
+      results.push({ email, status: 'invited', invitationId: invitation.id })
+    } catch (err) {
+      if (err instanceof ConflictError) {
+        results.push({ email, status: 'skipped', reason: err.code ?? 'conflict' })
+      } else if (err instanceof RateLimitedError) {
+        // Nothing queued at all is the refusal; otherwise report what went out and what did not.
+        if (!results.some(r => r.status === 'invited')) throw err
+        results.push({ email, status: 'failed', reason: 'send_limit' })
+        stopped = true
+      } else {
+        logger.error({ err, email }, 'bulk invite failed for one address')
+        results.push({ email, status: 'failed', reason: 'error' })
+      }
+    }
+  }
+  return results
+}
+
+/** New token + fresh 7-day expiry, email re-queued. Only pending invitations can be resent. */
+export async function resendInvitation(
+  db: KitDatabase,
+  cfg: CoreConfig,
+  _logger: InviteLogger,
+  jobs: ValidatedJobs | null,
+  input: { tenantId: string; id: string; inviter: User; actor: RoleView }
+): Promise<Invitation> {
+  const existing = await db.query.teamInvitations.findFirst({
+    where: and(eq(teamInvitations.id, input.id), eq(teamInvitations.tenantId, input.tenantId)),
+  })
+  if (!existing) throw new NotFoundError('Invitation not found')
+  if (existing.acceptedAt || existing.revokedAt) {
+    throw new ConflictError('Only pending invitations can be resent', 'invitation_not_pending')
+  }
+  assertMayIssueRole(input.actor, existing.role)
+  const token = randomToken(32)
+  const tokenHash = await hashToken(token)
+  const row = await db.transaction(async tx => {
+    // The conditional update is the claim: of simultaneous resends exactly one matches.
+    const [row] = await tx
+      .update(teamInvitations)
+      .set({
+        tokenHash,
+        expiresAt: new Date(Date.now() + INVITATION_TTL_MS),
+        lastSentAt: new Date(),
+      })
+      .where(
+        and(
+          eq(teamInvitations.id, existing.id),
+          lte(
+            teamInvitations.lastSentAt,
+            new Date(Date.now() - INVITATION_RESEND_COOLDOWN_SECONDS * 1000)
+          )
+        )
+      )
+      .returning()
+    if (!row) {
+      const elapsedSeconds = Math.floor((Date.now() - existing.lastSentAt.getTime()) / 1000)
+      throw new RateLimitedError(
+        'This invitation was sent a moment ago. Try again shortly.',
+        Math.max(1, INVITATION_RESEND_COOLDOWN_SECONDS - elapsedSeconds)
+      )
+    }
+    await chargeInvitationEmail(tx, cfg, {
+      tenantId: input.tenantId,
+      userId: input.inviter.id,
+    })
+    return row
+  })
+  await queueInvitationEmail(jobs, cfg, {
+    to: row.email,
+    tenantId: input.tenantId,
+    tenantName: await tenantName(db, input.tenantId),
+    inviterName: input.inviter.name,
+    role: row.role,
+    token,
+  })
+  return toInvitation(row, input.inviter.name)
+}
+
+export async function revokeInvitation(
+  db: KitDatabase,
+  tenantId: string,
+  id: string,
+  realtime?: Realtime
+): Promise<Invitation> {
+  const row = await revokeRow(db, tenantId, id)
+  nudge(realtime, realtimeEvent('invitation.changed', tenantId, { id }))
+  return row
+}
+
+/**
+ * A person whose membership has ended takes their pending invitations in this tenant with them, in
+ * the caller's transaction; `roles` narrows it to the invitations of those roles (a demotion ends
+ * only what the new role could not issue). A global admin's stay: their authority is the platform
+ * flag, which the membership never held. Returns the ids revoked, for the caller's nudge after
+ * commit.
+ */
+export async function revokeInvitationsIssuedBy(
+  tx: KitDatabase,
+  input: { tenantId: string; userId: string; roles?: readonly InvitationRole[] }
+): Promise<string[]> {
+  if (input.roles?.length === 0) return []
+  const revoked = await tx
+    .update(teamInvitations)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(teamInvitations.tenantId, input.tenantId),
+        eq(teamInvitations.invitedByUserId, input.userId),
+        input.roles ? inArray(teamInvitations.role, [...input.roles]) : undefined,
+        isNull(teamInvitations.acceptedAt),
+        isNull(teamInvitations.revokedAt),
+        sql`NOT EXISTS (SELECT 1 FROM ${users} WHERE ${users.id} = ${input.userId} AND ${users.isGlobalAdmin})`
+      )
+    )
+    .returning({ id: teamInvitations.id })
+  return revoked.map(row => row.id)
+}
+
+/**
+ * A blocked person's authority is gone everywhere, so every pending invitation they issued goes,
+ * in every tenant and whatever their platform flag, in the block's transaction. Unblocking
+ * restores none. Returns the revoked rows, for the caller's nudges after commit.
+ */
+export async function revokeEveryInvitationIssuedBy(
+  tx: KitDatabase,
+  userId: string
+): Promise<{ id: string; tenantId: string }[]> {
+  return tx
+    .update(teamInvitations)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(teamInvitations.invitedByUserId, userId),
+        isNull(teamInvitations.acceptedAt),
+        isNull(teamInvitations.revokedAt)
+      )
+    )
+    .returning({ id: teamInvitations.id, tenantId: teamInvitations.tenantId })
+}
+
+async function revokeRow(db: KitDatabase, tenantId: string, id: string): Promise<Invitation> {
+  const [row] = await db
+    .update(teamInvitations)
+    .set({ revokedAt: new Date() })
+    .where(
+      and(
+        eq(teamInvitations.id, id),
+        eq(teamInvitations.tenantId, tenantId),
+        isNull(teamInvitations.acceptedAt),
+        isNull(teamInvitations.revokedAt)
+      )
+    )
+    .returning()
+  if (!row) throw new NotFoundError('Pending invitation not found')
+  return toInvitation(row, null)
+}
+
+async function findByToken(db: KitDatabase, token: string) {
+  if (!token || token.length > 256) return undefined
+  const tokenHash = await hashToken(token)
+  const [row] = await db
+    .select({
+      invitation: teamInvitations,
+      tenant: { name: tenants.name, slug: tenants.slug },
+      invitedByName: users.name,
+    })
+    .from(teamInvitations)
+    .innerJoin(tenants, eq(tenants.id, teamInvitations.tenantId))
+    .leftJoin(users, eq(users.id, teamInvitations.invitedByUserId))
+    .where(eq(teamInvitations.tokenHash, tokenHash))
+    .limit(1)
+  return row
+}
+
+/** What the public accept page may see. Null → 404. */
+export async function getInvitationDetails(
+  db: KitDatabase,
+  token: string
+): Promise<InvitationDetails | null> {
+  const row = await findByToken(db, token)
+  if (!row) return null
+  return {
+    email: row.invitation.email,
+    role: row.invitation.role,
+    status: invitationStatus(row.invitation),
+    tenant: row.tenant,
+    invitedByName: row.invitedByName,
+    expiresAt: row.invitation.expiresAt,
+  }
+}
+
+/**
+ * What decides whether an invitation's issuer still holds its authority: their user row and their
+ * membership, if any, in the invitation's tenant.
+ */
+export interface IssuerStanding {
+  blockedAt: Date | null
+  isGlobalAdmin: boolean
+  /** Their role in the invitation's tenant; null without a membership there. */
+  role: string | null
+}
+
+/**
+ * THE rule an invitation is honoured by, wherever it is honoured — accept, and admission at
+ * sign-up (`hasPendingInvitation`): the issuer exists, is not blocked, and is a global admin or a
+ * member of the invitation's tenant whose role could issue its role (`roleMayIssue`).
+ */
+export function issuerMayIssue(
+  roles: RoleMatrix<string>,
+  issuer: IssuerStanding | undefined,
+  role: InvitationRole
+): boolean {
+  if (!issuer || issuer.blockedAt !== null) return false
+  return issuer.isGlobalAdmin || roleMayIssue(roles, issuer.role, role)
+}
+
+/** `issuerMayIssue` over the issuer's rows as they are now. */
+async function issuerMayStillIssue(
+  tx: KitDatabase,
+  roles: RoleMatrix<string>,
+  inv: TeamInvitation
+): Promise<boolean> {
+  const [issuer] = await tx
+    .select({
+      blockedAt: users.blockedAt,
+      isGlobalAdmin: users.isGlobalAdmin,
+      role: tenantUsers.role,
+    })
+    .from(users)
+    .leftJoin(
+      tenantUsers,
+      and(eq(tenantUsers.userId, users.id), eq(tenantUsers.tenantId, inv.tenantId))
+    )
+    .where(eq(users.id, inv.invitedByUserId))
+  return issuerMayIssue(roles, issuer, inv.role)
+}
+
+/**
+ * Accept: ONE transaction — membership upsert (never demoting), `acceptedAt`, session points at
+ * the tenant. The signed-in user's email must match the invitation (403 `invitation_email_mismatch`),
+ * and its issuer must still hold the authority to issue it (`issuerMayStillIssue`) — otherwise the
+ * invitation is marked revoked, committed, and the answer is 410 `invitation_revoked`.
+ */
+export async function acceptInvitation(
+  db: KitDatabase,
+  input: {
+    token: string
+    user: User
+    sessionId: string | null
+    /**
+     * The person accepting (`auth.actor`), what `member.joined` is written as. Their actor names
+     * another organisation (or none): they are not a member here until this commits.
+     */
+    actor: Actor | null | undefined
+    /** The app's matrix (`roleMatrixOf(units)`): whether the issuer may still issue is read from it. */
+    roles: RoleMatrix<string>
+    realtime?: Realtime
+    /**
+     * `MAX_OWNED_TENANTS_PER_USER`: an owner invitation that would make the person an owner is
+     * refused (403 `tenant_limit_reached`, the invitation left pending) when they already own
+     * that many. Omitted, no ceiling.
+     */
+    maxOwnedTenants?: number
+  }
+): Promise<{
+  tenantId: string
+  tenantName: string
+  role: MembershipRole
+  invitation: TeamInvitation
+  joined: boolean
+}> {
+  const row = await findByToken(db, input.token)
+  if (!row) throw new NotFoundError('Invitation not found')
+  const inv = row.invitation
+  const status = invitationStatus(inv)
+  if (status !== 'pending') {
+    throw new ApiError(410, `This invitation is ${status}`, `invitation_${status}`)
+  }
+  if (inv.email.toLowerCase() !== input.user.email.toLowerCase()) {
+    throw new ForbiddenError(
+      'This invitation was sent to a different email address',
+      'invitation_email_mismatch'
+    )
+  }
+
+  const result = await db.transaction(async tx => {
+    // The invitation is only as good as its issuer's authority NOW: a role change, a block or a
+    // lost global-admin flag since it was sent ends it here, and the row says so once committed.
+    // So does a role the app no longer declares: nobody joins holding a role with no meaning.
+    const ranks = roleContractsOf(input.roles)
+    if (
+      !Object.hasOwn(ranks.definitions, inv.role) ||
+      !(await issuerMayStillIssue(tx, input.roles, inv))
+    ) {
+      await tx
+        .update(teamInvitations)
+        .set({ revokedAt: new Date() })
+        .where(and(eq(teamInvitations.id, inv.id), isNull(teamInvitations.revokedAt)))
+      return null
+    }
+    const existing = await tx.query.tenantUsers.findFirst({
+      where: and(eq(tenantUsers.tenantId, inv.tenantId), eq(tenantUsers.userId, input.user.id)),
+    })
+    let joined = false
+    // An `idp` row follows the issuer; the invitation is accepted and the row stays as it is.
+    const role = existing?.source === 'idp' ? existing.role : inv.role
+    const becomesOwner = role === 'owner' && existing?.role !== 'owner'
+    if (becomesOwner && input.maxOwnedTenants !== undefined) {
+      await assertMayOwnAnother(tx, input.user.id, input.maxOwnedTenants)
+    }
+    if (!existing) {
+      await tx.insert(tenantUsers).values({
+        tenantId: inv.tenantId,
+        userId: input.user.id,
+        role: inv.role,
+        invitedByUserId: inv.invitedByUserId,
+      })
+      joined = true
+    } else if (
+      existing.source !== 'idp' &&
+      // Accepting never lowers a membership: rank is the app's (`contracts.roles`); a role the
+      // app no longer declares ranks below every real one, so an invitation repairs it.
+      roleRankIn(ranks, inv.role) > roleRankIn(ranks, existing.role)
+    ) {
+      await tx
+        .update(tenantUsers)
+        .set({ role: inv.role })
+        .where(and(eq(tenantUsers.tenantId, inv.tenantId), eq(tenantUsers.userId, input.user.id)))
+    }
+    await tx
+      .update(teamInvitations)
+      .set({ acceptedAt: new Date() })
+      .where(eq(teamInvitations.id, inv.id))
+    if (input.sessionId) {
+      await tx
+        .update(userSessions)
+        .set({ selectedTenantId: inv.tenantId })
+        .where(eq(userSessions.id, input.sessionId))
+    }
+    await recordActivityAs(
+      tx,
+      {
+        tenantId: inv.tenantId,
+        userId: input.user.id,
+        type: 'member.joined',
+        subjectType: 'TenantMember',
+        subjectId: input.user.id,
+        metadata: { via: 'invitation', invitationId: inv.id, role },
+      },
+      input.actor
+    )
+    if (joined) {
+      await notify(
+        tx,
+        {
+          tenantId: inv.tenantId,
+          userId: inv.invitedByUserId,
+          type: 'invitation_accepted',
+          title: `${input.user.name} accepted your invitation`,
+          body: `${input.user.email} joined ${row.tenant.name} as ${inv.role}.`,
+          data: { userId: input.user.id, invitationId: inv.id },
+        },
+        input.realtime
+      )
+      const admins = await tx
+        .select({ userId: tenantUsers.userId })
+        .from(tenantUsers)
+        .where(
+          and(
+            eq(tenantUsers.tenantId, inv.tenantId),
+            inArray(tenantUsers.role, organisationAdmins(input.roles) as MembershipRole[]),
+            sql`${tenantUsers.userId} <> ${inv.invitedByUserId}`,
+            sql`${tenantUsers.userId} <> ${input.user.id}`
+          )
+        )
+      await notifyMany(
+        tx,
+        admins.map(a => a.userId),
+        {
+          tenantId: inv.tenantId,
+          type: 'member_joined',
+          title: `${input.user.name} joined ${row.tenant.name}`,
+          body: `${input.user.email} joined as ${inv.role}.`,
+          data: { userId: input.user.id },
+        },
+        input.realtime
+      )
+    }
+    return {
+      tenantId: inv.tenantId,
+      tenantName: row.tenant.name,
+      role,
+      invitation: inv,
+      joined,
+    }
+  })
+  // Two nudges, deliberately: the People page lists members AND pending invitations, and accept
+  // changes both. Deferred, so they fire after the transaction has committed.
+  nudge(input.realtime, realtimeEvent('invitation.changed', inv.tenantId, { id: inv.id }))
+  if (!result) throw new ApiError(410, 'This invitation is revoked', 'invitation_revoked')
+  if (result.joined) {
+    nudge(input.realtime, realtimeEvent('member.changed', inv.tenantId, { id: input.user.id }))
+  }
+  return result
+}
+
+/** Pending invitations addressed to `email` across every tenant (cross-tenant by nature). */
+export async function listPendingForEmail(db: KitDatabase, email: string): Promise<Invitation[]> {
+  const rows = await db
+    .select({ invitation: teamInvitations, tenantName: tenants.name, invitedByName: users.name })
+    .from(teamInvitations)
+    .innerJoin(tenants, eq(tenants.id, teamInvitations.tenantId))
+    .leftJoin(users, eq(users.id, teamInvitations.invitedByUserId))
+    .where(
+      and(
+        sql`lower(${teamInvitations.email}) = ${email.toLowerCase()}`,
+        isNull(teamInvitations.acceptedAt),
+        isNull(teamInvitations.revokedAt),
+        sql`${teamInvitations.expiresAt} > now()`
+      )
+    )
+    .orderBy(desc(teamInvitations.createdAt))
+  return rows.map(r => toInvitation(r.invitation, r.invitedByName, r.tenantName))
+}
+
+/** Nightly prune: expired, never-accepted invitations older than 30 days. */
+export async function pruneInvitations(db: KitDatabase): Promise<number> {
+  const rows = await db
+    .delete(teamInvitations)
+    .where(
+      and(
+        isNull(teamInvitations.acceptedAt),
+        sql`${teamInvitations.expiresAt} < now() - interval '30 days'`
+      )
+    )
+    .returning({ id: teamInvitations.id })
+  return rows.length
+}

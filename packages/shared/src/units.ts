@@ -12,11 +12,11 @@
  */
 import { exampleAgentsUnit } from './ai/example-agents'
 import { SHARED_DOMAINS, sharedDomains } from './app'
-import { buildKitContracts } from './kit/contracts'
-import { defineRoles, type RoleKeyFrom } from './kit/roles'
-import type { ContractUnit } from './kit/units'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { defineRoles, type RoleKeyFrom } from '@rocketflare/kit-contracts/registry/roles'
+import type { ContractUnit } from '@rocketflare/kit-contracts/registry/units'
 import { SHARED_PLUGINS } from './plugins/index'
-import type { SharedPlugin } from './plugins/types'
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 
 /**
  * The example agents' keys and input/output schemas, re-exported for `ai/agents.ts`, which
@@ -72,7 +72,7 @@ export const contracts = buildKitContracts(CONTRACT_UNITS, APP_ROLES)
  * cannot disagree. Types only; it lives in this module because every composer imports it, so any
  * program that sees a composed schema sees the registry filled.
  */
-declare module './kit/registry' {
+declare module '@rocketflare/kit-contracts/registry/registry' {
   interface KitRegistry {
     units: typeof CONTRACT_UNITS
     roles: RoleKeyFrom<typeof APP_ROLES>

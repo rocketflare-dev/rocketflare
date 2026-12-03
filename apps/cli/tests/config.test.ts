@@ -9,7 +9,7 @@ import {
   redactConfig,
   redactKey,
   resolveConfigDir,
-} from '../src/config'
+} from '@rocketflare/kit-cli/config'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const cleanups: (() => Promise<void>)[] = []

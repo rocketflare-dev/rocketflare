@@ -1,6 +1,6 @@
 /** `safeReturnUrl` applies the server's same-origin path rule. */
 import { describe, expect, it } from 'vitest'
-import { safeReturnUrl } from '@/ui/lib/navigation'
+import { safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
 
 describe('safeReturnUrl', () => {
   it.each([

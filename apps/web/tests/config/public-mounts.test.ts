@@ -20,20 +20,20 @@ import {
   MAX_PUBLIC_MOUNT_BODY_BYTES,
   MULTIPART_OVERHEAD_BYTES,
   pluginUploadLimits,
-} from '@/api/middleware/body-limit'
-import { errorHandler } from '@/api/middleware/error-handler'
-import { platformMiddleware } from '@/api/middleware/platform'
+} from '@rocketflare/kit-core/http/middleware/body-limit'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platform'
 import {
   mountPublicRoutes,
   PUBLIC_MOUNT_RATE_LIMIT,
   publicBodyLimitOverrides,
-} from '@/api/middleware/public-mounts'
-import type { AppEnv } from '@/api/types'
-import { createRouter } from '@/api/utils/routes/router'
-import { cloudflareRateLimiter } from '@/platform/cloudflare/rate-limits'
-import { EMPTY_PLATFORM } from '@/platform/types'
-import type { PluginPublicMount } from '@/plugins/types'
-import { MemoryKV } from '../mocks/bindings'
+} from '@rocketflare/kit-core/http/middleware/public-mounts'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { cloudflareRateLimiter } from '../../../../packages/kit-platform-cloudflare/src/rate-limits'
+import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
+import type { PluginPublicMount } from '@rocketflare/kit-sdk/plugin-types'
+import { MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 /** What a non-JSON body beneath a deprecated `uploadPaths` prefix may carry (the module's own). */
 const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES

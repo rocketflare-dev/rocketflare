@@ -5,7 +5,7 @@
  * everything beneath `/api`: the 1 MB JSON limit, before auth and before any database work.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { MAX_JSON_BODY_BYTES } from '@/api/middleware/body-limit'
+import { MAX_JSON_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
 import { request } from '../../helpers/request'
 
 vi.mock('@/plugins/server', async importOriginal => {

@@ -6,11 +6,11 @@
  * plugin UI barrel is.
  */
 import { APP_DOMAIN_UIS } from '../app-ui'
-import type { AnyUiPlugin, UiUnit } from '../plugins/types'
+import type { AnyUiPlugin, UiUnit } from '@rocketflare/kit-sdk/plugin-types'
 import { type UI_PLUGINS, uiPlugins } from '../plugins/ui'
 import { liveList } from './live-list'
 
-export type { UiUnit } from '../plugins/types'
+export type { UiUnit } from '@rocketflare/kit-sdk/plugin-types'
 
 /**
  * A unit as the app installed it: every slot typed as `UiUnit` types it, and `queryKeys` exactly as

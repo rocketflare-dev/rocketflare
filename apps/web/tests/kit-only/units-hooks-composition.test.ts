@@ -16,7 +16,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { eventSubscribersOf } from '@/api/services/events/subscribers'
+import { eventSubscribersOf } from '@rocketflare/kit-core/events/internal/subscribers'
 import { kit } from '@/kit'
 import { shippedUnits } from './added-plugins'
 

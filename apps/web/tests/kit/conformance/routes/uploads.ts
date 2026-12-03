@@ -15,7 +15,7 @@ import {
   confirmUploadRoute,
   createUploadRoute,
   uploadContentRoute,
-} from '@rocketflare/shared/routes/uploads'
+} from '@rocketflare/kit-contracts/routes/uploads'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

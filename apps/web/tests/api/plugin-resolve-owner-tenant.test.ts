@@ -5,12 +5,12 @@
  */
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import type { Tenant } from '@/db/schema'
 import { resolveOwnerTenant } from '@/plugins/api'
 import { createTestTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const single = loadConfig(createTestEnv({ TENANCY_MODE: 'single' }))

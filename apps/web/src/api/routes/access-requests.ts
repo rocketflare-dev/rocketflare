@@ -6,11 +6,11 @@
  *
  * Thin: `requestAccessAs` (`services/auth.ts`) owns the session check, the email and the answer.
  */
-import { createAccessRequestSchema } from '@rocketflare/shared/access-requests'
-import { requestAccessAs } from '../services/auth'
-import { withAccountAuth } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { createAccessRequestSchema } from '@rocketflare/kit-contracts/identity/access-requests'
+import { requestAccessAs } from '@rocketflare/kit-core/identity/admission'
+import { withAccountAuth } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const accessRequestsRouter = createRouter()
 

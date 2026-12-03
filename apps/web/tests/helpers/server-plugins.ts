@@ -18,7 +18,7 @@
  * the worker. A test that needs a fixture in one of them cannot use this.
  */
 import { afterAll, beforeAll } from 'vitest'
-import { knowledgeEntityTypes } from '@/api/services/knowledge/registry'
+import { knowledgeEntityTypes } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import { testHost } from './entry-points'
 import { loadTestApp } from './test-app'
 

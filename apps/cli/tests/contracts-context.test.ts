@@ -7,19 +7,19 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { contracts } from '@rocketflare/shared/contracts'
-import { buildKitContracts, type KitContracts } from '@rocketflare/shared/kit/contracts'
+import { buildKitContracts, type KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { afterEach, describe, expect, it } from 'vitest'
-import type { FetchLike } from '../src/api'
+import type { FetchLike } from '../../../packages/kit-cli/src/api'
 import {
   runAgentRunsList,
   runAgentsInspect,
   runAgentsList,
   runAgentsRun,
-} from '../src/commands/agents'
-import { runFeaturesList } from '../src/commands/features'
-import { type CommandContext, createContext } from '../src/context'
-import { EXIT_ERROR, exitCodeFor } from '../src/errors'
+} from '@rocketflare/kit-cli/commands/agents'
+import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
+import { type CommandContext, createContext } from '@rocketflare/kit-cli/context'
+import { EXIT_ERROR, exitCodeFor } from '@rocketflare/kit-cli/errors'
 import {
   captureError,
   jsonResponse,

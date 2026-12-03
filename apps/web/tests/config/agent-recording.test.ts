@@ -8,22 +8,22 @@
  */
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { AgentEvent } from '@/api/services/agents/definition'
-import { attemptKeys } from '@/api/services/agents/keys'
+import type { AgentEvent } from '@rocketflare/kit-agents/definition'
+import { attemptKeys } from '../../../../packages/kit-agents/src/runtime/keys'
 import {
   answerShape,
   loopEventSink,
   RECORDED_INPUT_CHARS,
   recordingChatClient,
-} from '@/api/services/agents/recording'
+} from '../../../../packages/kit-agents/src/runtime/recording'
 import {
   runToolLoop,
   type Tool,
   type ToolLoopEvent,
   type ToolLoopJournal,
-} from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import type { ChatParams } from '@/api/services/ai/types'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import type { ChatParams } from '@rocketflare/kit-ai/models/types'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 function recorder() {

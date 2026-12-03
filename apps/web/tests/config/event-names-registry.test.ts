@@ -4,7 +4,7 @@
  * kit's type registry. The `expectTypeOf` lines are checked by `pnpm typecheck`; the run-time
  * half checks the table is built from the unit list it is handed.
  */
-import { KIT_EVENTS } from '@rocketflare/shared/kit/agents'
+import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
 import type { EventNameOf, EventPayloadOf } from '@rocketflare/shared/plugins'
 import type { SHARED_UNITS } from '@rocketflare/shared/units'
 import { describe, expect, expectTypeOf, it } from 'vitest'
@@ -17,7 +17,7 @@ import {
   isEventName,
   KIT_EVENT_SOURCE_ID,
   type PluginEventName,
-} from '@/api/services/events/registry'
+} from '@rocketflare/kit-core/events/registry'
 
 type KitSource = { id: 'kit'; label: string; events: typeof KIT_EVENTS }
 type Before = EventNameOf<(typeof SHARED_UNITS)[number] | KitSource>

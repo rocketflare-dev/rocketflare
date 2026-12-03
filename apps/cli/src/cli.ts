@@ -6,42 +6,42 @@
  * the app's names (its command, env prefix, config directory and API-key prefix) and its
  * contracts to every command's context.
  */
-import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/audit'
+import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import { contracts } from '@rocketflare/shared/contracts'
 import { Command, InvalidArgumentError } from 'commander'
 import pkg from '../package.json'
 import { APP_COMMANDS } from './app'
-import { type CliNames, envNames } from './cli-names'
-import { runActivityList } from './commands/activity'
+import { type CliNames, envNames } from '@rocketflare/kit-cli/cli-names'
+import { runActivityList } from '@rocketflare/kit-cli/commands/activity'
 import {
   runAgentRunsList,
   runAgentsInspect,
   runAgentsInventory,
   runAgentsList,
   runAgentsRun,
-} from './commands/agents'
-import { runAuditExport, runAuditList } from './commands/agents-audit'
-import { runConfigGet, runConfigPath, runConfigSet } from './commands/config'
-import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from './commands/docs'
-import { runEvalsPromote } from './commands/evals'
-import { runFactsReview, runFactsSettle } from './commands/facts'
-import { runFeaturesList } from './commands/features'
-import { runFeedbackList } from './commands/feedback'
-import { runGroupGrants, runGroupMembers, runGroupsList } from './commands/groups'
-import { runKeysList } from './commands/keys'
-import { runLogin } from './commands/login'
-import { runLogout } from './commands/logout'
-import { runMembersList } from './commands/members'
-import { runStatus } from './commands/status'
-import { runTracesList, runTracesShow } from './commands/traces'
-import { runWhoami } from './commands/whoami'
-import { CONFIG_KEYS, DEFAULT_SERVER_URL } from './config'
-import { type CommandContext, createContext } from './context'
-import { CliError, exitCodeFor } from './errors'
+} from '@rocketflare/kit-cli/commands/agents'
+import { runAuditExport, runAuditList } from '@rocketflare/kit-cli/commands/agents-audit'
+import { runConfigGet, runConfigPath, runConfigSet } from '@rocketflare/kit-cli/commands/config'
+import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from '@rocketflare/kit-cli/commands/docs'
+import { runEvalsPromote } from '@rocketflare/kit-cli/commands/evals'
+import { runFactsReview, runFactsSettle } from '@rocketflare/kit-cli/commands/facts'
+import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
+import { runFeedbackList } from '@rocketflare/kit-cli/commands/feedback'
+import { runGroupGrants, runGroupMembers, runGroupsList } from '@rocketflare/kit-cli/commands/groups'
+import { runKeysList } from '@rocketflare/kit-cli/commands/keys'
+import { runLogin } from '@rocketflare/kit-cli/commands/login'
+import { runLogout } from '@rocketflare/kit-cli/commands/logout'
+import { runMembersList } from '@rocketflare/kit-cli/commands/members'
+import { runStatus } from '@rocketflare/kit-cli/commands/status'
+import { runTracesList, runTracesShow } from '@rocketflare/kit-cli/commands/traces'
+import { runWhoami } from '@rocketflare/kit-cli/commands/whoami'
+import { CONFIG_KEYS, DEFAULT_SERVER_URL } from '@rocketflare/kit-cli/config'
+import { type CommandContext, createContext } from '@rocketflare/kit-cli/context'
+import { CliError, exitCodeFor } from '@rocketflare/kit-cli/errors'
 import { cliPlugins } from './plugins'
-import type { AnyCliPlugin } from './plugins/types'
-import { createLogger } from './utils/logger'
-import { formatJson } from './utils/output'
+import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
+import { createLogger } from '@rocketflare/kit-cli/logger'
+import { formatJson } from '@rocketflare/kit-cli/output'
 
 // `pnpm cli …` runs this from apps/cli; a path the person typed (`--batch ./runs.jsonl`, a plugin's
 // bundle directory) means their own directory, which pnpm passes as INIT_CWD.

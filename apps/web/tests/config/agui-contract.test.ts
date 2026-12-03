@@ -16,10 +16,10 @@ import {
   parseKitCustom,
   readRunAgentTail,
   toAguiInterrupt,
-} from '@rocketflare/shared/ai/agui'
-import type { AgentRunInterrupt } from '@rocketflare/shared/ai/interrupts'
+} from '@rocketflare/kit-contracts/ai/agui'
+import type { AgentRunInterrupt } from '@rocketflare/kit-contracts/ai/interrupts'
 import { describe, expect, it } from 'vitest'
-import { createAguiEncoder, PROTO_UNSUPPORTED_EVENTS } from '@/api/services/ai/agui'
+import { createAguiEncoder, PROTO_UNSUPPORTED_EVENTS } from '@rocketflare/kit-ai/chat/internal/agui'
 
 const THREAD = '11111111-1111-4111-8111-111111111111'
 const RUN = '22222222-2222-4222-8222-222222222222'

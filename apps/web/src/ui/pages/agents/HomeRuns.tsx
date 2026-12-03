@@ -12,11 +12,11 @@
  */
 import { CheckIcon, CpuChipIcon, PlayIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { AgentInfo } from '@rocketflare/shared/ai/agents'
-import type { HomeAgentLine, HomeRun } from '@rocketflare/shared/home'
+import type { HomeAgentLine, HomeRun } from '@rocketflare/kit-contracts/home'
 import { useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
-import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
+import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
+import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
 import {
   Avatar,
   ChartLegend,
@@ -28,11 +28,11 @@ import {
   SectionPanelSkeleton,
   SkeletonRows,
   TrendLine,
-} from '@/ui/components/shared'
-import { useAgentList, useAgentRuns } from '@/ui/hooks/useAgents'
-import { useHomeSummary } from '@/ui/hooks/useHome'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { timeAgoShort } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { useAgentList, useAgentRuns } from '@rocketflare/kit-ui/hooks/useAgents'
+import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
 import {
   chartDays,
   dayBounds,
@@ -41,7 +41,7 @@ import {
   runMeta,
   runSummary,
   statusOf,
-} from '@/ui/lib/home-runs'
+} from '@rocketflare/kit-ui/components/agents/home-runs'
 import { formFor } from './forms'
 
 /**

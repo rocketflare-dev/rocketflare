@@ -21,21 +21,21 @@
 
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { agentRunSchema, agentRunWithEventsSchema } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
-import { interruptInboxItemSchema } from '@rocketflare/shared/ai/interrupts'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import { interruptInboxItemSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { upsertArtifact } from '@/api/services/agents/artifacts'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
-import { listInterrupts, requestInterrupt } from '@/api/services/agents/interrupts'
+import { upsertArtifact } from '../../../../packages/kit-agents/src/runs/artifacts'
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { listInterrupts, requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, listEvents, parkRun } from '@/api/services/agents/runs'
-import { AiError } from '@/api/services/ai/errors'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
+import { enqueueRun, getRun, listEvents, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import { loadConfig } from '@/config'
 import { agentRunInterrupts, agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
@@ -58,8 +58,8 @@ import {
   stubs,
   type TestEnv,
   testRuns,
-} from '../mocks/bindings'
-import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

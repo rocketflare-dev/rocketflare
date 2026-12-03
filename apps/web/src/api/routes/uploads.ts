@@ -13,11 +13,11 @@
  * `MAX_WORKER_UPLOAD_BYTES`, 10 MB, there). Mounted outside the authed table
  * (`/api/upload-content/:id?token=`): the token is its credential.
  */
-import { createUploadRequestSchema } from '@rocketflare/shared/uploads'
-import { confirmUpload, createUpload, receiveLocalUpload } from '../services/uploads/service'
-import { uuidParam } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { createUploadRequestSchema } from '@rocketflare/kit-contracts/uploads'
+import { confirmUpload, createUpload, receiveLocalUpload } from '@rocketflare/kit-core/files/uploads'
+import { uuidParam } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const uploadsRouter = createRouter()
 

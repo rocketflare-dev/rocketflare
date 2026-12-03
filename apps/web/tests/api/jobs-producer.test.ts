@@ -16,7 +16,7 @@ import {
   isJobsQueue,
   JobsQueueNotConfiguredError,
   jobsQueuePrefix,
-} from '@/api/services/jobs'
+} from '@rocketflare/kit-core/jobs/internal/producer'
 import { teamInvitations } from '@/db/schema'
 import {
   createTestSession,
@@ -27,7 +27,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const TENANT = '11111111-1111-4111-8111-111111111111'

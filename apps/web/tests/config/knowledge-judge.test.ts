@@ -4,17 +4,17 @@
  * (`undefined`) — and `decideFactState` reading a judged pair. The database half (stored verdicts,
  * linking, `new`) is `tests/api/knowledge-extract.test.ts`.
  */
-import type { DecisionRequest } from '@rocketflare/shared/ai/decisions'
+import type { DecisionRequest } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { describe, expect, it } from 'vitest'
-import type { ResolvedDecisions } from '@/api/services/ai/resolve'
+import type { ResolvedDecisions } from '@rocketflare/kit-ai/models/internal/resolve'
 import {
   createKnowledgeJudge,
   type EntityQuestion,
   JUDGE_MIN_PROBABILITY,
   type ValueQuestion,
-} from '@/api/services/knowledge/judge'
-import { decideFactState, type HeldFact } from '@/api/services/knowledge/state'
-import type { Database } from '@/db/client'
+} from '../../../../packages/kit-ai/src/knowledge/facts/judge'
+import { decideFactState, type HeldFact } from '../../../../packages/kit-ai/src/knowledge/facts/state'
+import type { Database } from '@rocketflare/kit-core/db/client'
 
 type Answers = Record<string, { choice: string; p: number }>
 

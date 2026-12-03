@@ -11,8 +11,8 @@ import {
   OAuthClientError,
   REDIRECT_NOT_REGISTERED,
   resolveOAuthClient,
-} from '@/api/services/mcp/cimd'
-import { runPruneMcp } from '@/api/services/mcp/retention'
+} from '../../../../../packages/kit-mcp/src/cimd'
+import { runPruneMcp } from '../../../../../packages/kit-mcp/src/retention'
 import { loadConfig } from '@/config'
 import { oauthClients, oauthRequests } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'

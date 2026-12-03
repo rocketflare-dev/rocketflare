@@ -8,8 +8,8 @@ import {
   exampleSalesShared,
   leadListResponseSchema,
 } from '@rocketflare/shared/example-sales/index'
-import type { CliPlugin, CommandContext } from '../plugins/api'
-import { formatPagination, renderTable, requireClient } from '../plugins/api'
+import type { CliPlugin, CommandContext } from '@rocketflare/kit-cli/plugins/api'
+import { formatPagination, renderTable, requireClient } from '@rocketflare/kit-cli/plugins/api'
 
 export interface LeadListOptions {
   page?: string

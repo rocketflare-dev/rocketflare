@@ -20,20 +20,20 @@ import {
   RECIPIENT_MAIL_MAX,
   RECIPIENT_MAIL_WINDOW_SECONDS,
   recipientMailAllowed,
-} from '@/api/auth/magic-link-sign-in'
-import { errorHandler } from '@/api/middleware/error-handler'
-import { platformMiddleware } from '@/api/middleware/platform'
-import { enforceRateLimit, operationLock, rateLimit } from '@/api/middleware/rate-limit'
-import { AI_CONFIG_TEST_RATE_LIMIT, testAiConfigAs } from '@/api/services/ai/configs'
-import { createRouter } from '@/api/utils/routes/router'
+} from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platform'
+import { enforceRateLimit, operationLock, rateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import { AI_CONFIG_TEST_RATE_LIMIT, testAiConfigAs } from '@rocketflare/kit-ai/models/configs'
+import { createRouter } from '@rocketflare/kit-core/http/router'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
-import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { kvLocks, kvRateLimiter } from '../../../../packages/kit-platform-cloudflare/src/rate-limits'
+import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
-import { createTestEnv, MemoryKV } from '../mocks/bindings'
-import { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
+import { createTestEnv, MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 

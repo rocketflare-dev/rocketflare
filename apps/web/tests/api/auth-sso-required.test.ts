@@ -12,17 +12,17 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
   requestMagicLink,
   requestSignInEmail as sendSignInEmail,
-} from '@/api/auth/magic-link-sign-in'
-import { configMiddleware } from '@/api/middleware/config'
-import { errorHandler } from '@/api/middleware/error-handler'
-import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { createRouter } from '@/api/utils/routes/router'
+} from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
+import { createRouter } from '@rocketflare/kit-core/http/router'
 import { type AppConfig, loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
@@ -31,10 +31,10 @@ import { createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 vi.mock('@/units/sso', async () => {
-  const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
+  const { evaluateSsoPolicyForAll } = await import('@rocketflare/kit-core/identity/sign-in/sso-policy')
   const fixtures = [
     {
       shared: { id: 'acme' },

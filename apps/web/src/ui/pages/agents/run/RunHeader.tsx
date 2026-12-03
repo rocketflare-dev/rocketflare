@@ -15,8 +15,8 @@
  */
 import type { AgentRun } from '@rocketflare/shared/ai/agents'
 import { isRunActive } from '@rocketflare/shared/ai/agents'
-import { useCancelAgentRun } from '@/ui/hooks/useAgents'
-import { formatDuration } from '@/ui/lib/format'
+import { useCancelAgentRun } from '@rocketflare/kit-ui/hooks/useAgents'
+import { formatDuration } from '@rocketflare/kit-ui/display/format'
 
 export function RunHeader({
   run,

@@ -5,7 +5,7 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { createTenantForUser } from '@/api/utils/db/tenant-helpers'
+import { createTenantForUser } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { loadConfig } from '@/config'
 import { accessRequests, tenants, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
@@ -20,7 +20,7 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, stubs } from '../../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

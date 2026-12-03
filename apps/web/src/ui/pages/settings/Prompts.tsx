@@ -16,8 +16,8 @@ import {
   PROMPT_MAX_LENGTH,
   type PromptWithResolved,
   updatePromptRequestSchema,
-} from '@rocketflare/shared/ai/prompts'
-import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/shared/domain-grants'
+} from '@rocketflare/kit-contracts/ai/prompts'
+import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
 import { type FormEvent, useRef, useState } from 'react'
 import {
   ConfirmModal,
@@ -27,11 +27,11 @@ import {
   Modal,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { useClearPrompt, usePrompts, useUpdatePrompt } from '@/ui/hooks/usePrompts'
-import { formatDateTime } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { useClearPrompt, usePrompts, useUpdatePrompt } from '@rocketflare/kit-ui/hooks/usePrompts'
+import { formatDateTime } from '@rocketflare/kit-ui/display/format'
 
 export default function PromptsSettings() {
   const { can } = usePermissions()

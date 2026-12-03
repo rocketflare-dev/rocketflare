@@ -15,7 +15,7 @@ import { migrate as migrateNeon } from 'drizzle-orm/neon-serverless/migrator'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
 import { migrate as migratePostgres } from 'drizzle-orm/postgres-js/migrator'
 import postgres from 'postgres'
-import { createNeonPool } from '../src/db/client'
+import { createNeonPool } from '@rocketflare/kit-core/db/client'
 import {
   isNeonUrl,
   openScriptSql,

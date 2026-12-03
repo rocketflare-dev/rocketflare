@@ -19,29 +19,29 @@ import {
   enqueueJob,
   JobsQueueNotConfiguredError,
   requireJobsQueue,
-} from '@/api/services/jobs'
-import { createLogger } from '@/api/utils/core/logger'
+} from '@rocketflare/kit-core/jobs/internal/producer'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { kit } from '@/kit'
-import { cloudflareJobs } from '@/platform/cloudflare/jobs'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
+import { cloudflareJobs } from '../../../../packages/kit-platform-cloudflare/src/jobs'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import {
   EMPTY_PLATFORM,
   type JobSendRequest,
   type JobsQueue,
   type Platform,
   type ValidatedJobs,
-} from '@/platform/types'
+} from '@rocketflare/kit-core/platform/types'
 import {
   jobsWithContracts,
   platformWithContracts,
   SEND_BATCH_LIMIT,
-} from '@/platform/validated-jobs'
-import { jobCtx } from '@/plugins/api/jobs'
+} from '@rocketflare/kit-core/jobs/validated-jobs'
+import { jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const ping = (n: number) => ({
   type: 'email.send' as const,

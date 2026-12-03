@@ -21,9 +21,9 @@ import {
   type Tool,
   type ToolLoopCheckpoint,
   ToolLoopExhaustedError,
-} from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import type { ChatMessage, ContentBlock } from '@/api/services/ai/types'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import type { ChatMessage, ContentBlock } from '@rocketflare/kit-ai/models/types'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 const search = (handler = vi.fn(async ({ q }: { q: string }) => `found ${q}`)) =>

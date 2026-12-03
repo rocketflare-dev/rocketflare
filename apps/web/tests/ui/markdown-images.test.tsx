@@ -4,7 +4,7 @@
  */
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { Markdown } from '@/ui/components/ai/Markdown'
+import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
 import { renderWithProviders } from './helpers/renderWithProviders'
 
 describe('Markdown images', () => {

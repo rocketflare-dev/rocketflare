@@ -24,10 +24,10 @@
  * {@link testAppKitUi} reads it. An api test never loads the browser half.
  */
 import type { Hono } from 'hono'
-import type { AppEnv } from '@/api/types'
-import type { RegisteredSchema } from '@/db/client'
-import type { CoreHost, EnvHost } from '@/platform/host'
-import type { KitUi } from '@/ui/lib/kit-ui'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import type { RegisteredSchema } from '@rocketflare/kit-core/db/client'
+import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
+import type { KitUi } from '@rocketflare/kit-ui/kit-ui'
 
 /** What the app hands the test kit (see the file header). */
 interface TestApp {

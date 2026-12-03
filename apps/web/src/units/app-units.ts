@@ -11,8 +11,8 @@
  * because `kit` imports every plugin and every plugin imports `@/plugins/api`. Shell: no kit
  * package imports it.
  */
-import type { CoreUnit } from '../api/units'
-import type { CoreHost, EnvHost } from '../platform/host'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import { liveList } from './live-list'
 
 let provided: readonly CoreUnit[] | null = null

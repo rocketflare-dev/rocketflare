@@ -14,9 +14,9 @@
  */
 import type { AgentRun } from '@rocketflare/shared/ai/agents'
 import { Link } from 'react-router'
-import { humaniseToolName, type RunWorkStats } from '@/ui/components/agents/timeline/timelineModel'
-import { Row, Section } from '@/ui/components/ai/StatRows'
-import { formatDateTime, formatDuration, runDuration } from '@/ui/lib/format'
+import { humaniseToolName, type RunWorkStats } from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
+import { Row, Section } from '@rocketflare/kit-ui/components/chat/StatRows'
+import { formatDateTime, formatDuration, runDuration } from '@rocketflare/kit-ui/display/format'
 
 export function RunUsageTab({
   run,

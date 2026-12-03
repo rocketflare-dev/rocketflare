@@ -15,6 +15,6 @@
  */
 import { exampleHr } from './example-hr'
 import { exampleSales } from './example-sales'
-import type { AnyServerDomain } from './plugins/types'
+import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
 
 export const APP_DOMAINS = [exampleHr, exampleSales] as const satisfies readonly AnyServerDomain[]

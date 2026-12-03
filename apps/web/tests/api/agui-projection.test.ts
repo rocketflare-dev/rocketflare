@@ -9,11 +9,11 @@ import {
   KIT_CUSTOM_EVENTS,
   kitAguiEventSchema,
   parseKitCustom,
-} from '@rocketflare/shared/ai/agui'
-import type { AgentArtifact } from '@rocketflare/shared/ai/artifacts'
-import type { AgentRunInterrupt } from '@rocketflare/shared/ai/interrupts'
+} from '@rocketflare/kit-contracts/ai/agui'
+import type { AgentArtifact } from '@rocketflare/kit-contracts/ai/artifacts'
+import type { AgentRunInterrupt } from '@rocketflare/kit-contracts/ai/interrupts'
 import { describe, expect, it } from 'vitest'
-import { createRunProjector, projectRunToAgui } from '@/api/services/agents/agui-projection'
+import { createRunProjector, projectRunToAgui } from '../../../../packages/kit-agents/src/runs/agui-projection'
 import { agentRunEvents, agentRuns } from '@/db/schema'
 import { aguiTypes, customEvent, customEvents } from '../helpers/ai'
 import {

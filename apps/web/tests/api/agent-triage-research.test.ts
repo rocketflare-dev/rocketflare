@@ -5,31 +5,31 @@
  * `answerable` escalates to `research-topic`. The `ctx.decide` contract itself is
  * `agent-decisions.test.ts`.
  */
-import type { DecisionAnswers, DecisionRequest } from '@rocketflare/shared/ai/decisions'
+import type { DecisionAnswers, DecisionRequest } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { listArtifacts } from '@/api/services/agents/artifacts'
-import { listDecisions } from '@/api/services/agents/decisions'
+import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
+import { listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { AiError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
+import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
-} from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentRunDecisions } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 

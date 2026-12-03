@@ -4,8 +4,8 @@ import {
   embeddingInput,
   SITUATING_CONTEXT_MAX_CHARS,
   storedEmbeddingInput,
-} from '@/api/services/ai/chunking'
-import { CONTEXT_WINDOW_CHARS, cleanContext, contextWindow } from '@/api/services/ai/contextualize'
+} from '@rocketflare/kit-ai/knowledge/documents/internal/chunking'
+import { CONTEXT_WINDOW_CHARS, cleanContext, contextWindow } from '@rocketflare/kit-ai/knowledge/documents/internal/contextualize'
 
 describe('contextWindow', () => {
   it('is the whole document when it fits', () => {

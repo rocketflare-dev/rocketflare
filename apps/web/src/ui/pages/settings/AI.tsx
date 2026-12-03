@@ -14,7 +14,7 @@ import {
   type AiScopeReadiness,
   shortModelName,
   type TestAiConfigResponse,
-} from '@rocketflare/shared/ai/config'
+} from '@rocketflare/kit-contracts/ai/config'
 import { useState } from 'react'
 import {
   ConfirmModal,
@@ -22,7 +22,7 @@ import {
   SectionPanel,
   SectionPanelSkeleton,
   SkeletonRows,
-} from '@/ui/components/shared'
+} from '@rocketflare/kit-ui/components/shared'
 import {
   type AiProviderInfo,
   configsForScope,
@@ -32,8 +32,8 @@ import {
   useDeleteAiConfig,
   useTestAiConfig,
   useUpsertAiConfig,
-} from '@/ui/hooks/useAiConfig'
-import { usePermissions } from '@/ui/hooks/usePermissions'
+} from '@rocketflare/kit-ui/hooks/useAiConfig'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { AiConfigModal, TestVerdict } from './AiConfigModal'
 
 const SCOPES: { scope: AiScope; title: string; description: string }[] = [

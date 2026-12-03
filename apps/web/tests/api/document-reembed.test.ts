@@ -13,18 +13,18 @@ import {
   documentsHealthSchema,
   reembedResponseSchema,
   retryDocumentResponseSchema,
-} from '@rocketflare/shared/ai/embeddings'
+} from '@rocketflare/kit-contracts/ai/embeddings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { createTracer, type RecordedSpan } from '@/api/observability/recorder'
-import { withAgentTrace } from '@/api/observability/tracing'
-import { handleDocumentReembed } from '@/api/queues/handlers/document-reembed'
-import { processJobsBatch } from '@/api/queues/jobs'
-import { AiError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
-import { REEMBED_BATCH_CHUNKS } from '@/api/services/ai/reindex'
-import { buildJobEnvelope } from '@/api/services/jobs'
-import type { Logger } from '@/api/utils/core/logger'
+import { createTracer, type RecordedSpan } from '../../../../packages/kit-core/src/observability/recorder'
+import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import { handleDocumentReembed } from '../../../../packages/kit-ai/src/knowledge/documents/document-reembed'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { REEMBED_BATCH_CHUNKS } from '../../../../packages/kit-ai/src/knowledge/documents/reindex'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { aiConfigs, chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
@@ -40,7 +40,7 @@ import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

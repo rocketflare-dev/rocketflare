@@ -8,10 +8,10 @@ import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflar
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { tenantFeatures } from '@/api/services/features'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loadConfig } from '@/config'
 import { tenantFeatureOverrides } from '@/db/schema'
-import type { AnyServerPlugin, PluginSeedContext } from '@/plugins/types'
+import type { AnyServerPlugin, PluginSeedContext } from '@rocketflare/kit-sdk/plugin-types'
 import {
   applySeedFeatures,
   runPluginSeedHooks,
@@ -20,7 +20,7 @@ import {
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

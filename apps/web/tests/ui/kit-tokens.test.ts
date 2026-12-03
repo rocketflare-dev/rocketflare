@@ -10,7 +10,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { KIT_TOKENS } from '@/ui/lib/tokens'
+import { KIT_TOKENS } from '../../../../packages/kit-ui/src/styles/tokens'
 import {
   checkTheme,
   declarations,

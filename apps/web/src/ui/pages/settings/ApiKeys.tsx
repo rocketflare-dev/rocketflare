@@ -4,7 +4,7 @@
  */
 
 import { ClipboardIcon, KeyIcon, PlusIcon } from '@heroicons/react/24/outline'
-import { type ApiKey, apiKeyScopeSchema } from '@rocketflare/shared/api-keys'
+import { type ApiKey, apiKeyScopeSchema } from '@rocketflare/kit-contracts/identity/api-keys'
 import { useState } from 'react'
 import {
   ConfirmModal,
@@ -14,11 +14,11 @@ import {
   PaginationControls,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useApiKeys, useCreateApiKeyForm, useRevokeApiKey } from '@/ui/hooks/useApiKeys'
-import { useFlash } from '@/ui/hooks/useFlash'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { formatDate, timeAgo } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { useApiKeys, useCreateApiKeyForm, useRevokeApiKey } from '@rocketflare/kit-ui/hooks/useApiKeys'
+import { useFlash } from '@rocketflare/kit-ui/hooks/useFlash'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
 
 export default function ApiKeys() {
   const { can } = usePermissions()

@@ -10,13 +10,13 @@
  * Thin: every rule above is `services/tenant-admin.ts` (`listMyTenants`, `createTenantAs`).
  */
 
-import { createTenantRequestSchema } from '@rocketflare/shared/tenants'
-import { hostOf } from '../middleware/host'
-import { platformOf } from '../middleware/platform'
-import { createTenantAs, listMyTenants } from '../services/tenant-admin'
-import { withAccountAuth, withAuth } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { createTenantRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { createTenantAs, listMyTenants } from '@rocketflare/kit-core/org/tenant-admin'
+import { withAccountAuth, withAuth } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const tenantsRouter = createRouter()
 

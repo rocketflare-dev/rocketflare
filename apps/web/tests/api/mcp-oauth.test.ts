@@ -9,8 +9,8 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { listMcpConnections } from '@/api/services/mcp/connections'
-import { runPruneMcp } from '@/api/services/mcp/retention'
+import { listMcpConnections } from '../../../../packages/kit-mcp/src/connections'
+import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import { loadConfig } from '@/config'
 import { activityEvents, mcpGrants, mcpTokens, oauthRequests } from '@/db/schema'
 import {
@@ -38,7 +38,7 @@ import {
   validAuthorize,
 } from '../helpers/oauth'
 import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -531,7 +531,7 @@ describe('refresh', () => {
   })
 
   it('a grant made under IdP-managed tenancy ends with the IdP session cap', async () => {
-    const { grantExpiry } = await import('@/api/services/mcp/authorization')
+    const { grantExpiry } = await import('../../../../packages/kit-mcp/src/authorization')
     const capped = loadConfig(
       mcpTestEnv({
         OIDC_ISSUER: 'https://idp.example.com',

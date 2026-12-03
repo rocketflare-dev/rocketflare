@@ -14,7 +14,7 @@
  * - `'none'`: no panel at all, the form alone, centred. The choice for an app with no artwork.
  */
 import { BRAND } from '@/brand'
-import type { KitBrand } from '@/ui/lib/kit-ui'
+import type { KitBrand } from '@rocketflare/kit-ui/kit-ui'
 import { BrandMark } from './BrandMark'
 import { LoginArt } from './LoginArt'
 

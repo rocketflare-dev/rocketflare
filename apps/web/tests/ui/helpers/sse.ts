@@ -4,9 +4,9 @@
  * `ReadableStream`, optionally split at arbitrary byte offsets to exercise reassembly.
  */
 
-import { AguiEventType, KIT_CUSTOM_EVENTS, type KitAguiEvent } from '@rocketflare/shared/ai/agui'
-import { documentCardsFromToolResult } from '@rocketflare/shared/ai/embeddings'
-import { entityCardsFromToolResult } from '@rocketflare/shared/ai/knowledge-facts'
+import { AguiEventType, KIT_CUSTOM_EVENTS, type KitAguiEvent } from '@rocketflare/kit-contracts/ai/agui'
+import { documentCardsFromToolResult } from '@rocketflare/kit-contracts/ai/embeddings'
+import { entityCardsFromToolResult } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 
 export function encodeSseFrame(event: KitAguiEvent): string {
   return `data: ${JSON.stringify(event)}\n\n`

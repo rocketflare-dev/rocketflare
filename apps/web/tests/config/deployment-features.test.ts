@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import type { AppConfig } from '@/config'
 import { kit } from '@/kit'
-import { deploymentFeatures } from '@/permissions/features'
+import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
 
 vi.mock('@/plugins/server', () => ({
   serverPlugins: [

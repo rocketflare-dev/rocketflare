@@ -9,15 +9,15 @@
 import {
   agentModelAssignmentSchema,
   agentModelsListResponseSchema,
-} from '@rocketflare/shared/ai/agent-models'
+} from '@rocketflare/kit-contracts/ai/agent-models'
 import {
   aiConfigSchema,
   DEFAULT_MODELS,
   WORKERS_AI_CHAT_MODEL,
-} from '@rocketflare/shared/ai/config'
+} from '@rocketflare/kit-contracts/ai/config'
 import { describe, expect, it } from 'vitest'
-import { resolveChat } from '@/api/services/ai/resolve'
-import { CORE_PROMPT_REGISTRY } from '@/api/services/prompts'
+import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
+import { CORE_PROMPT_REGISTRY } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { loadConfig } from '@/config'
 import {
   createTestSession,
@@ -30,7 +30,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

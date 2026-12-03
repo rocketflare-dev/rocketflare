@@ -33,14 +33,14 @@
  * holding it are never called.
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { recordActivity } from '@/api/services/activity'
-import { getRun, lastEventSeq } from '@/api/services/agents/runs'
-import { recordUsage } from '@/api/services/ai/usage'
-import { isUnitOff } from '@/api/services/domain-switch'
-import { reviewersOfFacts } from '@/api/services/knowledge/notify'
-import { getMcpSettings } from '@/api/services/mcp/settings'
-import { getPromptOverride } from '@/api/services/prompts'
-import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
+import { recordActivity } from '@rocketflare/kit-core/activity/activity'
+import { getRun, lastEventSeq } from '@rocketflare/kit-agents/runs/internal/runs'
+import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
+import { isUnitOff } from '@rocketflare/kit-core/org/internal/domain-switch'
+import { reviewersOfFacts } from '../../../../packages/kit-ai/src/knowledge/facts/notify'
+import { getMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import { getPromptOverride } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import {
   asAppDatabase,
   type CoreSchema,
@@ -48,28 +48,28 @@ import {
   type Database,
   type KitDatabase,
   type RegisteredSchema,
-} from '@/db/client'
+} from '@rocketflare/kit-core/db/client'
 import type * as appSchema from '@/db/schema'
-import type { AgentsDatabase } from '@/db/schema/pkg/agents-database'
-import { documents } from '@/db/schema/pkg/ai'
-import type { AiDatabase } from '@/db/schema/pkg/ai-database'
-import type { AiInferenceDatabase } from '@/db/schema/pkg/ai-inference-database'
-import type { AiKnowledgeDatabase } from '@/db/schema/pkg/ai-knowledge-database'
-import type { AiSpendDatabase } from '@/db/schema/pkg/ai-spend-database'
-import { users } from '@/db/schema/pkg/core'
-import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
-import { withTenantScope } from '@/db/tenant-scope'
-import type { CoreConfig } from '@/kit-config/core'
-import type { AppConfig } from '@/kit-config/registry'
-import type * as cloudflareDb from '@/platform/cloudflare/database'
-import type * as cloudflare from '@/platform/cloudflare/platform'
-import type * as secrets from '@/plugins/api/secrets'
+import type { AgentsDatabase } from '@rocketflare/kit-agents/internal/database'
+import { documents } from '@rocketflare/kit-ai/schema'
+import type { AiDatabase } from '@rocketflare/kit-ai/internal/database'
+import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
+import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
+import type { AiSpendDatabase } from '@rocketflare/kit-ai/spend/internal/database'
+import { users } from '@rocketflare/kit-core/schema'
+import type { McpDatabase } from '@rocketflare/kit-mcp/internal/database'
+import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
+import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import type * as cloudflareDb from '@rocketflare/kit-platform-cloudflare/database'
+import type * as cloudflare from '@rocketflare/kit-platform-cloudflare/platform'
+import type * as secrets from '@rocketflare/kit-sdk/secrets'
 import type * as agentRuns from '../helpers/agent-runs'
 import type * as auth from '../helpers/auth'
 import type * as testDb from '../helpers/db'
 import type * as facts from '../helpers/knowledge-facts'
 import type * as mcpHelpers from '../helpers/mcp'
-import type { TestEnv } from '../mocks/bindings'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 describe('the database seam', () => {
   it('queries exactly the schema it was handed', async () => {

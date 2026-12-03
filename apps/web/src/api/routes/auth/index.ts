@@ -3,8 +3,8 @@
  * `/auth/session` is never mistaken for a provider. Rate limits (`authRateLimit`, 10/min/IP) sit
  * here on the login-shaped routes — never inside a handler.
  */
-import { authRateLimit } from '../../middleware/rate-limit'
-import { createRouter } from '../../utils/routes/router'
+import { authRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import { createRouter } from '@rocketflare/kit-core/http/router'
 import { cliAuthRouter } from './cli'
 import { devLoginRouter } from './dev-login'
 import { magicLinkRouter } from './magic-link'

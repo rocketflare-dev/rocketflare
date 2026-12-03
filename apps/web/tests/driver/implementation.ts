@@ -10,12 +10,12 @@
  */
 import type { DatabaseImplementation } from '@testkit/conformance/database'
 import { loadConfig } from '@/config'
-import { type DatabaseEnv, databaseDriver, openDatabase } from '@/db/client'
+import { type DatabaseEnv, databaseDriver, openDatabase } from '@rocketflare/kit-core/db/client'
 import * as appSchema from '@/db/schema'
 import { runMigrations } from '../../scripts/migrate'
 import { testDatabaseUrl } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 /** An address nothing listens on. */
 const DEAD = 'postgresql://nobody:nothing@127.0.0.1:1/nowhere'

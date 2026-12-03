@@ -5,9 +5,9 @@
  * reported and skipped, an unnamespaced or `kit:` source reported and dropped.
  */
 import { describe, expect, it } from 'vitest'
-import { fullAccessScope } from '@/api/services/access'
-import { pluginKnowledgeSources } from '@/api/services/ai/tools'
-import type { AnyServerPlugin } from '@/plugins/types'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import { pluginKnowledgeSources } from '@rocketflare/kit-ai/knowledge/tools'
+import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 
 type Fixture = Pick<AnyServerPlugin, 'shared' | 'knowledgeSources'> & { id: string }
 const plugin = (id: string, knowledgeSources?: Fixture['knowledgeSources']): Fixture =>

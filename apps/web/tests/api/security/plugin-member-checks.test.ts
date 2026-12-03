@@ -8,9 +8,9 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { accessScopeForUser } from '@/api/services/access'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { buildAgentTools } from '@/api/services/ai/tools'
+import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { loadConfig } from '@/config'
 import { tenants, tenantUsers, users } from '@/db/schema'
 import { memberCan, toolCtx } from '@/plugins/api'
@@ -29,7 +29,7 @@ import { testHost } from '../../helpers/entry-points'
 import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv } from '../../mocks/bindings'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const FIXTURE_SUBJECT = 'MemberChecksFixtureNote'
 const SUBJECT = FIXTURE_SUBJECT as never
@@ -105,7 +105,7 @@ describe('a plugin tool sees the requester’s grant', () => {
 
   it('in a run: the requester’s current role, and no requester holds nothing', async () => {
     const { user, tenant } = await createTestTenantWithUser(db, 'admin')
-    const { requesterCan } = await import('@/api/services/member-ability')
+    const { requesterCan } = await import('@rocketflare/kit-core/permissions/internal/member-ability')
     const can = await requesterCan(db, config, testHost, tenant.id, user.id)
     expect(can('manage', SUBJECT)).toBe(true)
     await db

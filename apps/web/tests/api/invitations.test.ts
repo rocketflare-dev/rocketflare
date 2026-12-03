@@ -2,11 +2,11 @@
  * Invitations end to end: create / bulk / resend / revoke, public details, transactional
  * accept (email must match; never demotes), pending list across tenants, prune.
  */
-import type { SessionResponse } from '@rocketflare/shared/auth'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
-import { createInvitation } from '@/api/services/invitations'
+import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import { createInvitation } from '@rocketflare/kit-core/org/invitations'
 import { loadConfig } from '@/config'
 import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 import {
@@ -21,7 +21,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { RecordingJobsQueue } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())
@@ -312,8 +312,8 @@ describe('POST /api/invite/:token/accept', () => {
     const second = await createTestUser(db)
     await linkUserToTenant(db, second.id, tenant.id, 'owner')
     // an invitation for a member who is already an owner cannot be created via the API (409), so insert directly
-    const { hashToken } = await import('@/api/utils/core/hash')
-    const { randomToken } = await import('@/api/utils/core/ids')
+    const { hashToken } = await import('@rocketflare/kit-core/crypto/internal/hash')
+    const { randomToken } = await import('@rocketflare/kit-core/crypto/internal/ids')
     const token = randomToken(32)
     await db.insert(teamInvitations).values({
       tenantId: tenant.id,

@@ -76,7 +76,7 @@
  * `AGENT_RESUME_EVENT` matches Workflows' event-type pattern (`config/agent-interrupts.test.ts`).
  */
 import { expect, it } from 'vitest'
-import type { RunEngine, Step } from '@/platform/types'
+import type { RunEngine, Step } from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** A durable run's body, as the suite writes them: its params and its steps. */

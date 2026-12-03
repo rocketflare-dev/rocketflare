@@ -6,7 +6,7 @@
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
 import { lazy } from 'react'
-import type { NavGuard } from '@/ui/hooks/useNavGuard'
+import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 
 const page = (id: string) =>
   lazy(async () => ({ default: () => <div data-testid={`page-${id}`}>{id} page</div> }))

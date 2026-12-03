@@ -14,7 +14,7 @@ import {
   parseValueRef,
   SOURCE_TRUST,
   trustRank,
-} from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -23,10 +23,10 @@ import {
   type EntityTypeSource,
   entityTypeIssues,
   knowledgeEntityTypes,
-} from '@/api/services/knowledge/registry'
-import { registrationTableIssues, resolverFor } from '@/api/services/knowledge/resolve'
-import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
-import { valueRefOf } from '@/api/services/knowledge/values'
+} from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import { registrationTableIssues, resolverFor } from '@rocketflare/kit-ai/knowledge/facts/resolve'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { valueRefOf } from '../../../../packages/kit-ai/src/knowledge/facts/values'
 import { serverUnits } from '@/units/server'
 import { testHost } from '../helpers/entry-points'
 

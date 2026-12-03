@@ -9,12 +9,12 @@
  * says so, because a website pretending to be a desktop app is the phishing case.
  */
 import { ExclamationTriangleIcon, LinkIcon } from '@heroicons/react/24/outline'
-import type { ConsentDetails } from '@rocketflare/shared/oauth'
+import type { ConsentDetails } from '@rocketflare/kit-contracts/oauth'
 import { useSearchParams } from 'react-router'
-import { AuthCard, SignedInAs } from '@/ui/components/AuthCard'
-import { LoadingIndicator } from '@/ui/components/LoadingIndicator'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useConsentDecision, useConsentDetails } from '@/ui/hooks/useOAuthConsent'
+import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useConsentDecision, useConsentDetails } from '@rocketflare/kit-ui/hooks/useOAuthConsent'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

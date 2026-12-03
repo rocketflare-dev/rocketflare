@@ -7,11 +7,11 @@
  * copy, so a plugin's handler can use a member the neutral type does not name (`reply`).
  */
 import { describe, expect, it } from 'vitest'
-import type { EmailHandler } from '@/api/email'
+import type { EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
 import { kit } from '@/kit'
-import { emailHandler } from '@/platform/cloudflare/email'
-import type { InboundEmail } from '@/platform/types'
-import { createExecutionContext, createTestEnv, MemoryForwardableEmail } from '../mocks/bindings'
+import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
+import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
+import { createExecutionContext, createTestEnv, MemoryForwardableEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 describe('Cloudflare: the email entry', () => {
   it('hands the handler the runtime’s own message, its own members reachable', async () => {

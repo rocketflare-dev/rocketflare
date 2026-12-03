@@ -5,16 +5,16 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { accessScopeForUser } from '@/api/services/access'
-import { ingestText } from '@/api/services/ai/ingest'
-import { searchChunks } from '@/api/services/ai/retrieval'
+import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import { loadConfig } from '@/config'
 import { chunks } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { testPlatform } from '../../helpers/platform'
-import { createTestEnv, stubs } from '../../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

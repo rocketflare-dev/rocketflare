@@ -28,12 +28,12 @@ import {
   summarizeTextInputSchema,
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { approvalPayloadSchema } from '@rocketflare/shared/ai/interrupts'
-import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
+import { approvalPayloadSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import { z } from 'zod'
-import { callStructuredTool } from '../../ai/agent-loop'
-import { ingestText } from '../../ai/ingest'
-import type { AgentDefinition } from '../definition'
+import { callStructuredTool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import type { AgentDefinition } from '@rocketflare/kit-agents/definition'
 
 /**
  * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an

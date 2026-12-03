@@ -8,7 +8,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { SEARCH_TEXT_CONFIG } from '@/api/services/ai/retrieval'
+import { SEARCH_TEXT_CONFIG } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const WEB = path.resolve(import.meta.dirname, '../..')

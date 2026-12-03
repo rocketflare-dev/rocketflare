@@ -13,12 +13,12 @@ import {
   AUDIT_EXPORT_CONTENT_TYPE,
   type AuditExportLine,
   auditExportQuerySchema,
-} from '@rocketflare/shared/ai/audit'
+} from '@rocketflare/kit-contracts/ai/audit'
 import { stream } from 'hono/streaming'
-import { exportAuditAs } from '../services/agents/audit'
-import { streamDatabase, withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { exportAuditAs } from '@rocketflare/kit-agents/governance/audit'
+import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const agentsAuditRouter = createRouter()
 

@@ -23,7 +23,7 @@ import {
   PUBLIC_SITES_WORKER_FIRST,
   workerFirstPatterns,
   workerFirstPatternsOf,
-} from '@/api/utils/routes/api-prefixes'
+} from '@rocketflare/kit-core/http/api-prefixes'
 import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
 import {
   imagesBindingProblems,

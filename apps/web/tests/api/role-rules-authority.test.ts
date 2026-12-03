@@ -8,10 +8,10 @@
  */
 import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, describe, it } from 'vitest'
-import { hashToken } from '@/api/utils/core/hash'
-import { randomToken } from '@/api/utils/core/ids'
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import {
   createTestSession,
   createTestTenant,
@@ -23,7 +23,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { pinFile } from '../helpers/pins'
 import { request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

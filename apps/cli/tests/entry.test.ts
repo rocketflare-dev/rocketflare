@@ -12,10 +12,10 @@ import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
 import { contracts } from '@rocketflare/shared/contracts'
-import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { envNames } from '../src/cli-names'
-import { EXIT_ERROR, EXIT_OK } from '../src/errors'
+import { envNames } from '@rocketflare/kit-cli/cli-names'
+import { EXIT_ERROR, EXIT_OK } from '@rocketflare/kit-cli/errors'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '..')

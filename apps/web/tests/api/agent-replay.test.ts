@@ -7,13 +7,13 @@
  */
 
 import type { TriageResearchInput } from '@rocketflare/shared/ai/agents'
-import type { DecisionAnswers, DecisionRequest } from '@rocketflare/shared/ai/decisions'
+import type { DecisionAnswers, DecisionRequest } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { count, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { decideWithShapes } from '@/api/services/agents/decisions'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { decideWithShapes } from '@rocketflare/kit-agents/runtime/internal/decisions'
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { triageResearchAgent } from '@/api/services/agents/examples/triage-research'
-import { effectKey } from '@/api/services/agents/keys'
+import { effectKey } from '../../../../packages/kit-agents/src/runtime/keys'
 import { agentDirectory } from '@/api/services/agents/registry'
 import {
   diffJson,
@@ -22,18 +22,18 @@ import {
   orderDriftOf,
   replayRun,
   verdictOf,
-} from '@/api/services/agents/replay'
-import { enqueueRun, getRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { AiError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
+} from '@rocketflare/kit-agents/runtime/internal/replay'
+import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
-} from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import { recordUsage } from '@/api/services/ai/usage'
-import type { Logger } from '@/api/utils/core/logger'
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import {
   agentRunArtifacts,
@@ -42,13 +42,13 @@ import {
   agentRunEvents,
   aiUsage,
 } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 

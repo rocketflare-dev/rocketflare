@@ -7,14 +7,14 @@
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { noopTracer } from '@/api/observability/tracer'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import type { McpCaller } from '@/api/services/mcp/caller'
+import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { McpCaller } from '../../../../../packages/kit-mcp/src/caller'
 import {
   MCP_RESULT_MAX_CHARS,
   type McpServerContext,
   runMcpToolCall,
-} from '@/api/services/mcp/server'
+} from '../../../../../packages/kit-mcp/src/server'
 import { loadConfig } from '@/config'
 import { mcpToolCalls } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
@@ -28,8 +28,8 @@ import {
   type TestMcpConnection,
   toolJson,
 } from '../../helpers/mcp'
-import type { TestEnv } from '../../mocks/bindings'
-import { stubs } from '../../mocks/bindings'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

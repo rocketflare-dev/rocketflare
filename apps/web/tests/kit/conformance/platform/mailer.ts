@@ -37,7 +37,7 @@
  * `{ name, email }` or a bare string, and its `messageId` is the answer's `id`.
  */
 import { expect, it } from 'vitest'
-import type { Mailer, OutgoingEmail } from '@/platform/types'
+import type { Mailer, OutgoingEmail } from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** One message as it reached the runtime, the sender as `{ name?, address }`. */

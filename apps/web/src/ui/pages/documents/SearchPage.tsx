@@ -39,11 +39,11 @@ import {
   type SearchHit,
   type SearchRequest,
   searchRequestSchema,
-} from '@rocketflare/shared/ai/embeddings'
-import { entityCardsFromFactGroups } from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/embeddings'
+import { entityCardsFromFactGroups } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { EntityFactsCard } from '@/ui/components/knowledge/EntityFactsCard'
+import { EntityFactsCard } from '@rocketflare/kit-ui/components/knowledge/EntityFactsCard'
 import {
   DocumentCard,
   EmptyState,
@@ -51,20 +51,20 @@ import {
   PageHeader,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
+} from '@rocketflare/kit-ui/components/shared'
 import {
   useContextualizeDocuments,
   useDocumentFacets,
   useDocuments,
   useReembedDocuments,
   useSearch,
-} from '@/ui/hooks/useDocuments'
-import { useMentionedFacts } from '@/ui/hooks/useKnowledge'
-import { useNavGuard } from '@/ui/hooks/useNavGuard'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
-import { formatDate } from '@/ui/lib/format'
-import { highlightMatches, stripMarkdown } from '@/ui/lib/highlight'
+} from '@rocketflare/kit-ui/hooks/useDocuments'
+import { useMentionedFacts } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
+import { formatDate } from '@rocketflare/kit-ui/display/format'
+import { highlightMatches, stripMarkdown } from '@rocketflare/kit-ui/components/documents/highlight'
 import {
   activeFilterCount,
   cardFor,
@@ -76,7 +76,7 @@ import {
   sourceOptions,
   tooCommonMessage,
   typeOptions,
-} from '@/ui/lib/knowledge-search'
+} from '@rocketflare/kit-ui/components/documents/knowledge-search'
 
 /** The URL parameters this page owns besides `q`. */
 const FILTER_PARAMS = ['documentId', 'source', 'type', 'from', 'to'] as const

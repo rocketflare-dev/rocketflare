@@ -6,7 +6,7 @@ import {
   type Tool,
   type ToolLoopEvent,
   ToolLoopExhaustedError,
-} from '@/api/services/ai/agent-loop'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))

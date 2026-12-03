@@ -37,17 +37,17 @@ import {
   setTenantSuspendedAs,
   setUserBlockedAs,
   updateFeatureFlagAs,
-} from '@/api/services/admin-console'
-import type { Realtime } from '@/api/services/realtime'
-import type { AuthContext } from '@/api/types'
+} from '@rocketflare/kit-core/admin/admin-console'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { EMPTY_PLATFORM } from '@/platform/types'
+import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { RecordingJobsQueue } from '../helpers/platform'
-import { createTestEnv, MemoryKV, stubs, testHub, testLocks } from '../mocks/bindings'
+import { createTestEnv, MemoryKV, stubs, testHub, testLocks } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

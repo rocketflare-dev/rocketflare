@@ -5,17 +5,17 @@
 import { ArrowLeftIcon, UserIcon } from '@heroicons/react/24/outline'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { RoleBadge } from '@/ui/components/RoleBadge'
+import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import {
   ConfirmModal,
   EmptyState,
   PageHeader,
   SectionPanel,
   SectionPanelSkeleton,
-} from '@/ui/components/shared'
-import { useAdminUser, useBlockUser, useSetGlobalAdmin } from '@/ui/hooks/useAdminUsers'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { formatDate, timeAgo } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { useAdminUser, useBlockUser, useSetGlobalAdmin } from '@rocketflare/kit-ui/hooks/useAdminUsers'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
 
 export default function UserDetail() {
   const { id = '' } = useParams()

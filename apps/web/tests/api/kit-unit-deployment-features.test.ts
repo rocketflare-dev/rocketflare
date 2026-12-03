@@ -14,12 +14,12 @@ import type { FeatureName } from '@rocketflare/shared/permissions'
 import { featureSubject } from '@rocketflare/shared/permissions'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/api/index'
-import { onNoTenant } from '@/api/services/auth'
-import { resolveMcpMember } from '@/api/services/mcp/caller'
-import { updateMcpSettings } from '@/api/services/mcp/settings'
-import { runRequester } from '@/api/services/member-ability'
-import { type CoreUnit, isGovernedUnit } from '@/api/units'
-import { createLogger } from '@/api/utils/core/logger'
+import { onNoTenant } from '@rocketflare/kit-core/identity/admission'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import {
@@ -32,7 +32,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

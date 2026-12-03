@@ -11,7 +11,7 @@
  * `jobEnvelopeSchema`, `JobType` and `JOB_TYPES` are all DERIVED from one list (core + every
  * plugin's and domain's variants) rather than four hand-kept ones that can disagree.
  */
-import type { JobEnvelopeFrom, JobInputFrom } from './kit/jobs'
+import type { JobEnvelopeFrom, JobInputFrom } from '@rocketflare/kit-contracts/registry/jobs'
 import { type CONTRACT_UNITS, contracts } from './units'
 
 export {
@@ -37,7 +37,7 @@ export {
   knowledgeExtractPayloadSchema,
   type TenantPurgePayload,
   tenantPurgePayloadSchema,
-} from './kit/jobs'
+} from '@rocketflare/kit-contracts/registry/jobs'
 
 /**
  * Core first, then every unit's variants; `jobInputSchema` is what a caller hands to `enqueueJob`
@@ -57,4 +57,4 @@ export type JobType = JobEnvelope['type']
  * The envelope narrowed to one `type` — what a handler receives. The kit's own declaration: the
  * registered units are this app's, so it is this module's `JobType` and `JobEnvelope` exactly.
  */
-export type { JobOf } from './kit/jobs'
+export type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'

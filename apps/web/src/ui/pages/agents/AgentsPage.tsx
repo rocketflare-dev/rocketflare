@@ -17,13 +17,13 @@ import {
   formatTokens,
   formatUsd,
   runsSummary,
-} from '@/ui/components/agents/agentMetrics'
-import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
-import { RunStatusBadge } from '@/ui/components/agents/RunStatusBadge'
-import { ABOVE_ROW, LINK_ROW, ROW_LINK } from '@/ui/components/agents/rowLink'
-import { EmptyState, PageHeader, SectionPanel, SkeletonRows } from '@/ui/components/shared'
-import { useAgentList, useAgentStats, useAwaitingInterruptCount } from '@/ui/hooks/useAgents'
-import { timeAgo } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/agents/agentMetrics'
+import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
+import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
+import { ABOVE_ROW, LINK_ROW, ROW_LINK } from '@rocketflare/kit-ui/components/agents/rowLink'
+import { EmptyState, PageHeader, SectionPanel, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { useAgentList, useAgentStats, useAwaitingInterruptCount } from '@rocketflare/kit-ui/hooks/useAgents'
+import { timeAgo } from '@rocketflare/kit-ui/display/format'
 import {
   STACK_BODY,
   STACK_CELL,
@@ -33,7 +33,7 @@ import {
   STACK_LEAD,
   STACK_ROW,
   STACK_TABLE,
-} from '@/ui/lib/stacked-table'
+} from '@rocketflare/kit-ui/styles/stacked-table'
 import { formFor } from './forms'
 
 export const STATS_DAYS = 30

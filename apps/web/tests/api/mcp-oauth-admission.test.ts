@@ -8,7 +8,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { setUserBlocked } from '@/api/services/admin'
+import { setUserBlocked } from '@rocketflare/kit-core/admin/internal/admin'
 import { loadConfig } from '@/config'
 import { mcpGrants, users } from '@/db/schema'
 import { kit } from '@/kit'
@@ -34,7 +34,7 @@ import {
   validAuthorize,
 } from '../helpers/oauth'
 import { request } from '../helpers/request'
-import type { TestEnv } from '../mocks/bindings'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()
@@ -105,7 +105,7 @@ describe('which organisations are offered', () => {
 
   it('a connect policy of chosen groups admits members of those groups only', async () => {
     const { tenant, owner } = await org()
-    const { addGroupMembers, createGroup, createGroupType } = await import('@/api/services/groups')
+    const { addGroupMembers, createGroup, createGroupType } = await import('@rocketflare/kit-core/org/internal/groups')
     const type = await createGroupType(db, tenant.id, { name: 'Teams' })
     const group = await createGroup(db, tenant.id, { groupTypeId: type.id, name: 'Agents' })
     await enableMcp(db, tenant.id, owner.id, {

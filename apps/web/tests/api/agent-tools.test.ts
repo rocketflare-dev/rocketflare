@@ -10,27 +10,27 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { ingestText } from '@/api/services/ai/ingest'
-import { buildAgentTools } from '@/api/services/ai/tools'
-import { EVENT_PREVIEW_CHARS, summariseToolResult } from '@/api/services/ai/tools/event-summary'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { EVENT_PREVIEW_CHARS, summariseToolResult } from '@rocketflare/kit-ai/knowledge/tools/internal/event-summary'
 import {
   GET_DOCUMENT_DEFAULT_CHARS,
   GET_DOCUMENT_MAX_CHARS,
   GET_DOCUMENT_TOOL,
   type GetDocumentResult,
   getDocumentTool,
-} from '@/api/services/ai/tools/get-document'
+} from '../../../../packages/kit-ai/src/knowledge/tools/get-document'
 import {
   LIST_DOCUMENTS_TOOL,
   type ListDocumentsResult,
   listDocumentsTool,
-} from '@/api/services/ai/tools/list-documents'
+} from '../../../../packages/kit-ai/src/knowledge/tools/list-documents'
 import {
   PASSAGE_MAX_CHARS,
   SEARCH_KNOWLEDGE_TOOL,
   type SearchKnowledgeResult,
   searchKnowledgeTool,
-} from '@/api/services/ai/tools/search-knowledge'
+} from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
 import { loadConfig } from '@/config'
 import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
@@ -38,7 +38,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { makeAgentToolContext } from '../kit/unit'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

@@ -42,14 +42,14 @@ import {
   researchTopicInputSchema,
   researchTopicOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { choicePayloadSchema } from '@rocketflare/shared/ai/interrupts'
-import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
+import { choicePayloadSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import { z } from 'zod'
-import { runToolLoop, type Tool } from '../../ai/agent-loop'
-import { ingestText } from '../../ai/ingest'
-import { summariseToolResult } from '../../ai/tools'
-import type { ChatMessage } from '../../ai/types'
-import type { AgentContext, AgentDefinition } from '../definition'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { summariseToolResult } from '@rocketflare/kit-ai/knowledge/tools'
+import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
+import type { AgentContext, AgentDefinition } from '@rocketflare/kit-agents/definition'
 
 /**
  * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an

@@ -4,8 +4,8 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
-import { validateCliRedirectUri } from '@/api/auth/cli-login'
-import { API_KEY_HANDLE_CHARS } from '@/api/utils/core/hash'
+import { validateCliRedirectUri } from '@rocketflare/kit-core/identity/sign-in/cli-login'
+import { API_KEY_HANDLE_CHARS } from '@rocketflare/kit-core/crypto/internal/hash'
 import { apiKeys } from '@/db/schema'
 import {
   bearerHeader,

@@ -3,7 +3,7 @@
  * where the matrix is checked (`checkMatrix`): a built-in's name, the platform's role, a rank at or
  * above owner's, a cell governing the organisation, a definition without its three properties.
  */
-import { buildRoleContracts, RoleDeclarationError } from '@rocketflare/shared/kit/roles'
+import { buildRoleContracts, RoleDeclarationError } from '@rocketflare/kit-contracts/registry/roles'
 import { describe, expect, it } from 'vitest'
 import {
   checkMatrix,
@@ -12,7 +12,7 @@ import {
   RoleMatrixInvariantError,
   withAppRoles,
   withCells,
-} from '@/permissions'
+} from '@rocketflare/kit-core/permissions/internal'
 
 const REVIEWER = { label: 'Reviewer', rank: 150, like: 'member' } as const
 const added = () => withAppRoles(kitRoles, buildRoleContracts({ reviewer: REVIEWER }))

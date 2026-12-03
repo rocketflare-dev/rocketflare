@@ -1,7 +1,7 @@
 import { HomeIcon } from '@heroicons/react/24/outline'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav, { badgeValueFor } from '@/ui/components/SideNav'
+import SideNav, { badgeValueFor } from '@rocketflare/kit-ui/components/shell/SideNav'
 import {
   activeNavTarget,
   composeNav,
@@ -9,7 +9,7 @@ import {
   filterNavConfig,
   isPathActive,
   type NavConfig,
-} from '@/ui/lib/nav-config'
+} from '@rocketflare/kit-ui/navigation/nav-config'
 import {
   makeSession,
   makeUser,

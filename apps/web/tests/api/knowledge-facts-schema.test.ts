@@ -7,10 +7,10 @@
  * - deleting the last fact about a staging entity leaves the entity (no trigger);
  * - `pg_trgm` is installed, and the trigram index on `knowledge_entities.name` answers `%`.
  */
-import { EMBEDDING_DIM } from '@rocketflare/shared/ai/config'
+import { EMBEDDING_DIM } from '@rocketflare/kit-contracts/ai/config'
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { rows } from '@/db/client'
+import { rows } from '@rocketflare/kit-core/db/client'
 import { chunks, documents, knowledgeEntities, knowledgeFacts } from '@/db/schema'
 import { createTestTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

@@ -9,10 +9,10 @@ import {
   invitationEmail,
   magicLinkEmail,
   sendEmail,
-} from '@/api/services/email'
+} from '../../../../packages/kit-core/src/email/outbound'
 import { loadConfig } from '@/config'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, RecordingSendEmail } from '../mocks/bindings'
+import { createTestEnv, RecordingSendEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
 

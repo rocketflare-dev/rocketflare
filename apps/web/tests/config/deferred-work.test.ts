@@ -5,8 +5,8 @@
  * drives them against Postgres).
  */
 import { describe, expect, it, vi } from 'vitest'
-import { trackDeferred } from '@/platform/deferred'
-import type { WaitUntil } from '@/platform/types'
+import { trackDeferred } from '@rocketflare/kit-core/platform/internal/deferred'
+import type { WaitUntil } from '@rocketflare/kit-core/platform/types'
 
 /** A promise the test settles by hand. */
 function gate<T = void>() {

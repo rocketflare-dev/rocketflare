@@ -7,12 +7,12 @@
  */
 import { ClockIcon } from '@heroicons/react/24/outline'
 import { Link } from 'react-router'
-import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
-import { useArrivals } from '@/ui/hooks/useArrivals'
-import { useHomeSummary } from '@/ui/hooks/useHome'
-import { activityGroupSentenceIn, groupActivity } from '@/ui/lib/activity-words'
-import { timeAgoShort } from '@/ui/lib/format'
-import { useContracts } from '@/ui/lib/kit-ui'
+import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@rocketflare/kit-ui/components/shared'
+import { useArrivals } from '@rocketflare/kit-ui/hooks/useArrivals'
+import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
+import { activityGroupSentenceIn, groupActivity } from '@rocketflare/kit-ui/display/activity-words'
+import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
+import { useContracts } from '@rocketflare/kit-ui/kit-ui'
 
 export function HomeActivity() {
   const { data, isLoading } = useHomeSummary()

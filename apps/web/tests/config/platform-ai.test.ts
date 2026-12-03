@@ -17,24 +17,24 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { DOCUMENT_UPLOAD_TYPES } from '@rocketflare/shared/ai/embeddings'
+import { DOCUMENT_UPLOAD_TYPES } from '@rocketflare/kit-contracts/ai/embeddings'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { createChatClient, createEmbeddingsClient } from '@/api/services/ai/client'
-import { ConversionFailedError, canConvert, convertToText } from '@/api/services/ai/convert'
-import { createWorkersAiRerankClient, RerankError } from '@/api/services/ai/rerank'
+import { createChatClient, createEmbeddingsClient } from '@rocketflare/kit-ai/models/internal/client'
+import { ConversionFailedError, canConvert, convertToText } from '../../../../packages/kit-ai/src/knowledge/documents/convert'
+import { createWorkersAiRerankClient, RerankError } from '@rocketflare/kit-ai/models/internal/rerank'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import {
   cloudflareAi,
   cloudflareConverter,
   WORKERS_AI_CONVERTER_TYPES,
-} from '@/platform/cloudflare/ai'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import { EMPTY_PLATFORM } from '@/platform/types'
+} from '../../../../packages/kit-platform-cloudflare/src/ai'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
-import { createTestEnv, RecordingAi, stubs } from '../mocks/bindings'
-import { RecordingConverter, RecordingModelRuntime } from '../mocks/models'
+import { createTestEnv, RecordingAi, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { RecordingConverter, RecordingModelRuntime } from '@rocketflare/kit-core/testing/internal/models'
 
 describe('Cloudflare: the platform builder, ai and converter', () => {
   it('yields both from the AI binding, and ai is the binding itself', async () => {

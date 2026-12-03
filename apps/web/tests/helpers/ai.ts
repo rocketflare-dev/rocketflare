@@ -8,10 +8,10 @@ import {
   type KitAguiEvent,
   type KitCustomEventName,
   kitAguiEventSchema,
-} from '@rocketflare/shared/ai/agui'
-import type { TokenUsage } from '@rocketflare/shared/ai/chat'
-import type { AiProvider } from '@rocketflare/shared/ai/config'
-import { ToolLoopAdmission } from '@/api/services/ai/agent-loop'
+} from '@rocketflare/kit-contracts/ai/agui'
+import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
+import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
+import { ToolLoopAdmission } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type {
   ChatClient,
   ChatDelta,
@@ -19,7 +19,7 @@ import type {
   ChatResult,
   ContentBlock,
   StopReason,
-} from '@/api/services/ai/types'
+} from '@rocketflare/kit-ai/models/types'
 
 /**
  * For a test of the tool loop ITSELF, run outside an agent: an admission that judges nothing and
@@ -176,4 +176,4 @@ export {
   type PlatformChatCall,
   type PlatformChatTurn,
   scriptPlatformChat,
-} from '../mocks/bindings'
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'

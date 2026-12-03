@@ -17,13 +17,13 @@
  * delete with the example; nothing here depends on it.
  */
 import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { rootSpanIdForRun, traceIdForRun } from '@/api/observability/trace-ids'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
-import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
+import { rootSpanIdForRun, traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { listInterrupts, resolveInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   enqueueRun,
@@ -32,20 +32,20 @@ import {
   parkRun,
   resumeRun,
   runOnce,
-} from '@/api/services/agents/runs'
-import { finishStep } from '@/api/services/agents/runtime'
-import { callStructuredTool } from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import type { ChatClient, ChatParams } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
-import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
-import { withStepDatabase } from '@/api/workflows/agent-run-body'
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import { finishStep } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { callStructuredTool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient, ChatParams } from '@rocketflare/kit-ai/models/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import { withStepDatabase } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
 import { loadConfig } from '@/config'
-import * as dbClient from '@/db/client'
+import * as dbClient from '@rocketflare/kit-core/db/client'
 import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
-import { kitRoles } from '@/permissions/roles'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -58,8 +58,8 @@ import {
   stubs,
   type TestEnv,
   testRuns,
-} from '../mocks/bindings'
-import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '../mocks/cloudflare-workers'
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

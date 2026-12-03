@@ -19,7 +19,7 @@ import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import postgres from 'postgres'
-import { APP_ROLE } from '../src/db/schema/rls'
+import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import {
   describeMigrationFailure,
   droppedIndexIssues,

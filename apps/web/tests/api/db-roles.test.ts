@@ -7,7 +7,7 @@
  */
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { APP_ROLE } from '@/db/schema/rls'
+import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { applyDbRoles } from '../../scripts/db-roles'
 import { testDatabaseUrl } from '../helpers/db'
 import { isEphemeralTestRun } from '../helpers/db-safety'

@@ -4,7 +4,7 @@
  * content are cleaned before every write.
  */
 import { describe, expect, it } from 'vitest'
-import { stripControlChars, stripControlCharsDeep } from '@/api/utils/core/text'
+import { stripControlChars, stripControlCharsDeep } from '@rocketflare/kit-core/db/internal/text'
 
 describe('stripControlChars', () => {
   it('removes NUL and C0 controls, keeps tab, line feed and carriage return', () => {

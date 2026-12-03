@@ -14,7 +14,7 @@ import {
   getScriptDatabase,
   type KitDatabase,
   rows,
-} from '@/db/client'
+} from '@rocketflare/kit-core/db/client'
 import {
   checkoutComment,
   checkoutDatabaseName,

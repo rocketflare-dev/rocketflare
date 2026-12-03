@@ -23,18 +23,18 @@ import {
   deleteConversationAs,
   getConversationAs,
   listConversationsAs,
-} from '@/api/services/ai/conversations'
+} from '@rocketflare/kit-ai/chat/conversations'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { activityEvents, conversations, messages } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv({ CHAT_HISTORY_MAX_CHARS: '1000' })

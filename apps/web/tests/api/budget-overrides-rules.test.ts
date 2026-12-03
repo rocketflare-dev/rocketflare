@@ -16,18 +16,18 @@ import {
   budgetOverviewAs,
   removeBudgetOverrideAs,
   setBudgetOverrideAs,
-} from '@/api/services/budgets'
+} from '@rocketflare/kit-agents/budgets/budgets'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { activityEvents, auditEvents, budgetOverrides } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

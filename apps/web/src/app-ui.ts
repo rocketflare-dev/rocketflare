@@ -5,7 +5,7 @@
  */
 import { exampleHrUi } from './example-hr/ui'
 import { exampleSalesUi } from './example-sales/ui'
-import type { AnyUiDomain } from './plugins/types'
+import type { AnyUiDomain } from '@rocketflare/kit-sdk/plugin-types'
 
 export const APP_DOMAIN_UIS = [
   exampleHrUi,

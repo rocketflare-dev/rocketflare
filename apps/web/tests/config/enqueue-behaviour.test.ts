@@ -5,15 +5,15 @@
  * enqueue has no idempotency of its own. Written before the validation moved into the jobs
  * capability, so the move changes none of it.
  */
-import { buildJobSchemas } from '@rocketflare/shared/kit/jobs'
+import { buildJobSchemas } from '@rocketflare/kit-contracts/registry/jobs'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
-import { enqueueJob, enqueueJobs, JobsQueueNotConfiguredError } from '@/api/services/jobs'
-import type { JobContracts } from '@/platform/types'
+import { enqueueJob, enqueueJobs, JobsQueueNotConfiguredError } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { JobContracts } from '@rocketflare/kit-core/platform/types'
 import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
 import { testApp } from '../helpers/test-app'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const TENANT = '7d8f8a1e-4a8b-4c7e-9d3f-0a1b2c3d4e5f'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

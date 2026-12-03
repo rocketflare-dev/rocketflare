@@ -10,7 +10,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { signState, verifyState } from '@/plugins/api'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 describe('signState / verifyState', () => {
   const config = loadConfig(createTestEnv())

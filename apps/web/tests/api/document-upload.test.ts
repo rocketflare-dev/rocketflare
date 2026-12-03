@@ -10,7 +10,7 @@
  * the object and the `files` row; `DELETE /api/files/:id` on the original → 409 `owned_by_document`;
  * cross-tenant 404; anon 401.
  */
-import { documentSchema } from '@rocketflare/shared/ai/embeddings'
+import { documentSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { chunks, documents, files } from '@/db/schema'
@@ -25,7 +25,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { directUpload } from '../helpers/uploads'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -8,27 +8,27 @@
  * the default state.
  */
 
-import { KIT_EVENTS } from '@rocketflare/shared/kit/agents'
-import { unitEntityProblem } from '@rocketflare/shared/kit/realtime'
-import { eventNameProblem } from '@rocketflare/shared/plugins/types'
-import { UPLOAD_TARGET_PATTERN } from '@rocketflare/shared/uploads'
+import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
+import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
+import { eventNameProblem } from '@rocketflare/kit-contracts/plugins/types'
+import { UPLOAD_TARGET_PATTERN } from '@rocketflare/kit-contracts/uploads'
 import {
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
   MAX_PUBLIC_MOUNT_BODY_BYTES,
-} from '@/api/middleware/body-limit'
-import { PUBLIC_SITE_HOST } from '@/api/middleware/public-sites'
+} from '@rocketflare/kit-core/http/middleware/body-limit'
+import { PUBLIC_SITE_HOST } from '@rocketflare/kit-core/http/middleware/public-sites'
 import {
   isForbiddenCspSource,
   reachesAdminBundle,
   SITE_ASSETS_PATH,
-} from '@/api/middleware/security-headers'
-import type { AppConfig } from '@/kit-config/registry'
+} from '@rocketflare/kit-core/http/middleware/security-headers'
+import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import type {
   AnyServerPlugin,
   PluginPublicMountOptions,
   PublicSiteCsp,
   PublicSiteFormPath,
-} from '@/plugins/types'
+} from '@rocketflare/kit-sdk/plugin-types'
 import {
   DECLARED_ENTRIES,
   normaliseModulePath,

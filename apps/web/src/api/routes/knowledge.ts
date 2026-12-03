@@ -29,8 +29,8 @@ import {
   mergeEntityRequestSchema,
   promoteCandidatesQuerySchema,
   promoteEntityRequestSchema,
-} from '@rocketflare/shared/ai/knowledge-facts'
-import { unitsOf } from '../middleware/units'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import {
   documentFactsAs,
   entityCardAs,
@@ -42,11 +42,11 @@ import {
   promoteCandidatesAs,
   promoteEntityAs,
   reviewFactAs,
-} from '../services/knowledge/facts-admin'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-ai/knowledge/facts/facts-admin'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const knowledgeRouter = createRouter()
 

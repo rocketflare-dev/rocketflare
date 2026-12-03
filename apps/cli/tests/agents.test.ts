@@ -20,8 +20,8 @@ import {
   runAgentsInventory,
   runAgentsList,
   runAgentsRun,
-} from '../src/commands/agents'
-import { EXIT_ERROR, exitCodeFor } from '../src/errors'
+} from '@rocketflare/kit-cli/commands/agents'
+import { EXIT_ERROR, exitCodeFor } from '@rocketflare/kit-cli/errors'
 import {
   captureError,
   jsonResponse,

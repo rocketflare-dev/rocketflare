@@ -56,10 +56,10 @@
  * toml names); bodies are V8-serialised. The validated producer's own detail (kit-core): a producer
  * already holding the same contracts is not wrapped twice, so nothing is parsed twice.
  */
-import { buildJobSchemas, type JobEnvelope } from '@rocketflare/shared/kit/jobs'
+import { buildJobSchemas, type JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
 import { expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
-import type { JobBatch, ValidatedJobs } from '@/platform/types'
+import type { JobBatch, ValidatedJobs } from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** The contracts a producer validates against, as the interface names them. */

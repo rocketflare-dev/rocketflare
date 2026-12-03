@@ -38,22 +38,22 @@ import {
   magicLinkRequestSchema,
   type OAuthProviderName,
   type PluginLoginMethod,
-} from '@rocketflare/shared/auth'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+} from '@rocketflare/kit-contracts/identity/auth'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
-import { AuthCard } from '@/ui/components/AuthCard'
-import { PROVIDER_ICONS, providerLabel } from '@/ui/components/icons/ProviderIcons'
-import { LoadingIndicator } from '@/ui/components/LoadingIndicator'
-import { MagicLinkSentCard } from '@/ui/components/MagicLinkSentCard'
-import { FieldError, SkeletonRows } from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useAuthMethods } from '@/ui/hooks/useAuthMethods'
-import { useSignIn } from '@/ui/hooks/useSignIn'
-import { devAccountLabel } from '@/ui/lib/dev-account-label'
-import { isDevAccount } from '@/ui/lib/dev-accounts'
-import { useKitUi } from '@/ui/lib/kit-ui'
-import { hardNavigate, safeReturnUrl } from '@/ui/lib/navigation'
+import { AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { PROVIDER_ICONS, providerLabel } from '@rocketflare/kit-ui/components/identity/ProviderIcons'
+import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
+import { MagicLinkSentCard } from '@rocketflare/kit-ui/components/identity/MagicLinkSentCard'
+import { FieldError, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
+import { useSignIn } from '@rocketflare/kit-ui/hooks/useSignIn'
+import { devAccountLabel } from '@rocketflare/kit-ui/components/identity/dev-account-label'
+import { isDevAccount } from '@rocketflare/kit-ui/components/identity/dev-accounts'
+import { useKitUi } from '@rocketflare/kit-ui/kit-ui'
+import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
 
 /** Friendly copy per `?error=` code the auth routes redirect with. */
 export const LOGIN_ERROR_COPY: Record<string, string> = {

@@ -8,11 +8,11 @@
  * for the test to assert on. Each message is processed on its own, with the test's shared handle.
  */
 
-import { processJobsBatch } from '@/api/queues/jobs'
-import { createLogger } from '@/api/utils/core/logger'
-import type { Database } from '@/db/client'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { testPlatform } from '../helpers/platform'
-import { stubs, type TestEnv } from '../mocks/bindings'
+import { stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testHost } from './entry-points'
 
 export interface EventDelivery {

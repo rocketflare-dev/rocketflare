@@ -13,7 +13,7 @@ import { deleteIngestedDocument, ingestDocument, ingestDocumentFile } from '@/pl
 import { createTestTenant, createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { makeJobCtx } from '../kit/unit'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

@@ -11,10 +11,10 @@ import {
   type RealtimeImplementation,
 } from '@testkit/conformance/platform/realtime'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import type { RealtimeHub } from '@/platform/types'
-import { createTestEnv, type FakeWebSocket, HostedHubNamespace } from '../mocks/bindings'
-import { RecordingRealtimeHub } from '../mocks/realtime-hub'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import type { RealtimeHub } from '@rocketflare/kit-core/platform/types'
+import { createTestEnv, type FakeWebSocket, HostedHubNamespace } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
 
 const cloudflare: RealtimeImplementation = {
   name: 'Cloudflare Durable Object',

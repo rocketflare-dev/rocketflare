@@ -6,12 +6,12 @@
  * behind `KNOWLEDGE_FACTS_GUARD`; refreshed by the `['knowledge']` nudge, never polled.
  */
 import { CheckBadgeIcon } from '@heroicons/react/24/outline'
-import type { KnowledgeReviewItem } from '@rocketflare/shared/ai/knowledge-facts'
+import type { KnowledgeReviewItem } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { useState } from 'react'
-import { ReviewItem } from '@/ui/components/knowledge/ReviewItem'
-import { EmptyState, PaginationControls, SectionPanel, SkeletonRows } from '@/ui/components/shared'
-import { type ReviewFilters, useReviewItems } from '@/ui/hooks/useKnowledge'
-import { usePermissions } from '@/ui/hooks/usePermissions'
+import { ReviewItem } from '@rocketflare/kit-ui/components/knowledge/ReviewItem'
+import { EmptyState, PaginationControls, SectionPanel, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { type ReviewFilters, useReviewItems } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 
 export function ReviewList() {
   const { can } = usePermissions()

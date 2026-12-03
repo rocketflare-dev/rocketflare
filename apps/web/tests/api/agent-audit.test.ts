@@ -12,8 +12,8 @@
  * - the record outlives the transcript prune and the run itself; the nightly prune drops only what
  *   is past `AGENT_AUDIT_RETENTION_DAYS`; deleting the tenant removes it.
  */
-import { auditExportLineSchema } from '@rocketflare/shared/ai/audit'
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
+import { auditExportLineSchema } from '@rocketflare/kit-contracts/ai/audit'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -23,23 +23,23 @@ import {
   recordDecision,
   type ToolAuditDeps,
   UNRECORDED_TOOL_CALL,
-} from '@/api/services/agents/audit'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+} from '@rocketflare/kit-agents/governance/audit'
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
-} from '@/api/services/agents/interrupts'
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { runPruneAgentTurns, runPruneAuditEvents } from '@/api/services/agents/sweeps'
-import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
+import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { runPruneAgentTurns, runPruneAuditEvents } from '../../../../packages/kit-agents/src/runs/sweeps'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import {
   type AgentRunDecisionRow,
   agentRuns,
@@ -47,7 +47,7 @@ import {
   auditEvents,
   tenants,
 } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import {
   createTestSession,
@@ -61,7 +61,7 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => ({

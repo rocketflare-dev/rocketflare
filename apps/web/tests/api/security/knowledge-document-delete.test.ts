@@ -7,8 +7,8 @@
 import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { deleteExternalDocument } from '@/api/services/ai/ingest'
-import { setTenantOverride } from '@/api/services/features'
+import { deleteExternalDocument } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { documents, knowledgeFacts } from '@/db/schema'
 import {
   createTestSession,
@@ -20,7 +20,7 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { linkConflict, seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

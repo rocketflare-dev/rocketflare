@@ -19,20 +19,20 @@
  *   - retention: the nightly prune drops old events across tenants; a delivery after it is acked;
  *     a deleted tenant takes its events with it.
  */
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { processJobsBatch } from '@/api/queues/jobs'
-import { runPruneEvents } from '@/api/scheduled'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { runPruneEvents } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { bindableAgents } from '@/api/services/agents/triggers'
-import { emitEvent } from '@/api/services/events/emit'
-import type { Logger } from '@/api/utils/core/logger'
+import { bindableAgents } from '@rocketflare/kit-agents/runs/triggers'
+import { emitEvent } from '@rocketflare/kit-core/events/internal/emit'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
 import { kit } from '@/kit'
-import { eventCtx } from '@/plugins/api/emit'
+import { eventCtx } from '@rocketflare/kit-sdk/emit'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import {
@@ -48,7 +48,7 @@ import {
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

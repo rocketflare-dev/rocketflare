@@ -9,7 +9,7 @@ import {
   requesterUrlsForRun,
   requesterUrlsFromInput,
   requesterUrlsFromTexts,
-} from '@/api/services/ai/tools/requester-urls'
+} from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
 
 describe('requester URLs', () => {
   it('finds http(s) URLs in prose, drops sentence punctuation and the fragment', () => {

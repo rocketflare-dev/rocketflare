@@ -41,7 +41,7 @@
  * member the neutral type does not name (`reply`).
  */
 import { expect, it } from 'vitest'
-import type { InboundEmail } from '@/platform/types'
+import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** One inbound message as the suite describes it. */

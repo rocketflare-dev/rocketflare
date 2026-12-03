@@ -15,7 +15,7 @@
  */
 import { sql } from 'drizzle-orm'
 import { it } from 'vitest'
-import type { KitDatabase } from '@/db/client'
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 
 /** Arbitrary, fixed: the advisory lock key every sweep test shares. */
 const SWEEP_LOCK = 7_301_455

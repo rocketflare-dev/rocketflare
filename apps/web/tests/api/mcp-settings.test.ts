@@ -6,7 +6,7 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { runPruneMcp } from '@/api/services/mcp/retention'
+import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
 import {
   createTestSession,
@@ -18,7 +18,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { connectMcp, mcpClient, mcpTestEnv } from '../helpers/mcp'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

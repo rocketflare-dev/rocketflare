@@ -25,21 +25,21 @@ import {
   revokeMyMcpConnectionAs,
   revokeTenantMcpConnectionAs,
   updateMcpSettingsAs,
-} from '@/api/services/mcp/admin'
-import { DEFAULT_MCP_SETTINGS } from '@/api/services/mcp/settings'
-import type { AuthContext } from '@/api/types'
+} from '@rocketflare/kit-mcp/admin'
+import { DEFAULT_MCP_SETTINGS } from '@rocketflare/kit-mcp/internal/settings'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { connectMcp, mcpTestEnv } from '../helpers/mcp'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

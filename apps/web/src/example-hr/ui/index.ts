@@ -10,7 +10,7 @@ import {
   exampleHrShared,
 } from '@rocketflare/shared/example-hr/index'
 import { lazy } from 'react'
-import { defineDomainUi, type NavGuard } from '@/plugins/api/ui-wiring'
+import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { exampleHrQueryKeys } from './query-keys'
 
 const LeavePage = lazy(() => import('./pages/LeavePage'))

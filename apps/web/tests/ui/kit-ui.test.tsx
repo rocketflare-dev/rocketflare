@@ -4,13 +4,13 @@
  * (`SideNav`, the extension hook) over a fixture assembly from `testKitUi()`.
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
-import { CORE_FEATURES } from '@rocketflare/shared/kit/features'
+import { CORE_FEATURES } from '@rocketflare/kit-contracts/registry/features'
 import { render, screen, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav from '@/ui/components/SideNav'
-import type { NavGuard } from '@/ui/hooks/useNavGuard'
-import { KIT_NAV } from '@/ui/lib/kit-nav'
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
+import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
 import {
   createKitUi,
   KitUiMissingError,
@@ -19,8 +19,8 @@ import {
   useBrand,
   useContracts,
   useKitUi,
-} from '@/ui/lib/kit-ui'
-import { useUiExtensions } from '@/ui/lib/plugin-extensions'
+} from '@rocketflare/kit-ui/kit-ui'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import { makeSession, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 
 const OWN: NavGuard = { action: 'read', subject: 'Thing' }

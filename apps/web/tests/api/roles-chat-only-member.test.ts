@@ -14,13 +14,13 @@
  * visibility (a SQL predicate the rules do not reach yet), so `checkMatrix` refuses a condition on
  * `read Document` — asserted at the end.
  */
-import type { SessionResponse } from '@rocketflare/shared/auth'
-import type { AgentKey } from '@rocketflare/shared/kit/agents'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import { and, eq, inArray } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { KIT_UNIT_IDS } from '@/api/units'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { agentRuns, documents } from '@/db/schema'
 import { kit } from '@/kit'
 import {
@@ -30,7 +30,7 @@ import {
   type RoleMatrix,
   RoleMatrixInvariantError,
   withCells,
-} from '@/permissions'
+} from '@rocketflare/kit-core/permissions/internal'
 import {
   createTestSession,
   createTestTenant,
@@ -42,7 +42,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

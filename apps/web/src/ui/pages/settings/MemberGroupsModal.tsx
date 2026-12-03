@@ -3,10 +3,10 @@
  * whole set (`PUT /api/members/:userId/groups`). Editing from the person rather than from the
  * group is what makes "this new starter belongs in Finance and EMEA" one dialog.
  */
-import type { Member } from '@rocketflare/shared/tenants'
+import type { Member } from '@rocketflare/kit-contracts/org/tenants'
 import { useEffect, useState } from 'react'
-import { EmptyState, Modal, SkeletonRows } from '@/ui/components/shared'
-import { useGroups, useSetMemberGroups } from '@/ui/hooks/useGroups'
+import { EmptyState, Modal, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { useGroups, useSetMemberGroups } from '@rocketflare/kit-ui/hooks/useGroups'
 
 export function MemberGroupsModal({
   member,

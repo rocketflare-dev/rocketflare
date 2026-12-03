@@ -5,11 +5,11 @@
  * pins the kit's own placement; a copy adds its keys to its `appConfig`.
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { type AgentsSliceConfig, agentsConfig } from '@/api/services/agents/config'
-import { type AiSliceConfig, aiConfig } from '@/api/services/ai/config'
-import { type McpSliceConfig, mcpConfig } from '@/api/services/mcp/config'
+import { type AgentsSliceConfig, agentsConfig } from '@rocketflare/kit-agents/config'
+import { type AiSliceConfig, aiConfig } from '@rocketflare/kit-ai/config'
+import { type McpSliceConfig, mcpConfig } from '@rocketflare/kit-mcp/config'
 import type { AppConfig } from '@/config'
-import { type CoreConfig, coreConfig } from '@/kit-config/core'
+import { type CoreConfig, coreConfig } from '@rocketflare/kit-core/config'
 
 type CoreKeys =
   | 'APP_ENV'

@@ -3,12 +3,12 @@
  * `POST /auth/cli/confirm` (mint the CLI's key, answer the loopback URL). The loopback-only
  * `redirect_uri` rule, the key and its activity record are `api/auth/cli-login.ts`.
  */
-import { cliConfirmRequestSchema } from '@rocketflare/shared/auth'
-import { cliLoginStart, confirmCliLogin } from '../../auth/cli-login'
-import { resolveCookieAuth } from '../../middleware/auth'
-import { makeDefer } from '../../utils/routes/route-helpers'
-import { createRouter } from '../../utils/routes/router'
-import { validate } from '../../utils/routes/validate'
+import { cliConfirmRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
+import { cliLoginStart, confirmCliLogin } from '@rocketflare/kit-core/identity/sign-in/cli-login'
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
+import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const cliAuthRouter = createRouter()
 

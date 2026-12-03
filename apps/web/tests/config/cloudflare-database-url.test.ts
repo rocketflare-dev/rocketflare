@@ -5,8 +5,8 @@
  * never connected.
  */
 import { describe, expect, it } from 'vitest'
-import { resolveDatabaseUrl } from '@/db/client'
-import { cloudflareDatabaseEnv } from '@/platform/cloudflare/database'
+import { resolveDatabaseUrl } from '@rocketflare/kit-core/db/client'
+import { cloudflareDatabaseEnv } from '@rocketflare/kit-platform-cloudflare/database'
 
 type Case = {
   driver?: string

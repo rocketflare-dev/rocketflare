@@ -40,7 +40,7 @@ export type AppBindings = Cloudflare.Env & { HYPERDRIVE?: Hyperdrive; EMAIL?: Se
 // Augment the module that DECLARES `KitRegistry`: augmenting one that re-exports it is TS2664.
 // `emailMessage` is what a plugin's email handler receives: the runtime's message as it arrived;
 // `objectBucket` the raw bucket a plugin upload target's deprecated `bucket` still hands over.
-declare module '@rocketflare/shared/kit/registry' {
+declare module '@rocketflare/kit-contracts/registry/registry' {
   interface KitRegistry {
     bindings: AppBindings
     emailMessage: ForwardableEmailMessage
@@ -50,7 +50,7 @@ declare module '@rocketflare/shared/kit/registry' {
 
 // The app's whole schema, for `Database` (`db/client.ts`): the kit's tables, the app's domains' and
 // the installed plugins'. The value itself is handed to the openers (`kit.database`).
-declare module './db/client' {
+declare module '@rocketflare/kit-core/db/client' {
   interface DatabaseRegistry {
     schema: typeof import('./db/schema')
   }
@@ -58,7 +58,7 @@ declare module './db/client' {
 
 // The app's config type, for `AppConfig` (`kit-config/registry.ts`): what `src/config.ts`'s
 // composition of the packages' slices and the app's own parses to. The loader is `kit.config`.
-declare module './kit-config/registry' {
+declare module '@rocketflare/kit-core/config/registry' {
   interface ConfigRegistry {
     config: import('./config').ComposedConfig
   }

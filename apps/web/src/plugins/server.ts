@@ -14,11 +14,11 @@
  * reads the widened `serverPlugins` beside it.
  */
 import { exampleFeatureServer } from './example-feature'
-import type { AnyServerPlugin } from './types'
+import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 
 export const SERVER_PLUGINS = [exampleFeatureServer] as const satisfies readonly AnyServerPlugin[]
 
 /** The barrel as a plain list. Iterate this; `SERVER_PLUGINS` is for type derivation. */
 export const serverPlugins: readonly AnyServerPlugin[] = SERVER_PLUGINS
 
-export type { AnyServerPlugin, ServerPlugin } from './types'
+export type { AnyServerPlugin, ServerPlugin } from '@rocketflare/kit-sdk/plugin-types'

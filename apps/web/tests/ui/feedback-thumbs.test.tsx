@@ -5,7 +5,7 @@
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FeedbackThumbs } from '@/ui/components/ai/FeedbackThumbs'
+import { FeedbackThumbs } from '@rocketflare/kit-ui/components/chat/FeedbackThumbs'
 import {
   jsonResponse,
   renderWithProviders,

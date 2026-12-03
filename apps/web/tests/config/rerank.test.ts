@@ -22,7 +22,7 @@ import {
   rerankDialect,
   rerankFnOf,
   toUnitScores,
-} from '@/api/services/ai/rerank'
+} from '@rocketflare/kit-ai/models/internal/rerank'
 
 const COHERE = 'https://api.cohere.com/v2'
 const VOYAGE = 'https://api.voyageai.com/v1'

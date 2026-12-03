@@ -16,7 +16,7 @@ import { createAgentRunResponseSchema } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun } from '@/api/services/agents/runs'
+import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
@@ -25,7 +25,7 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, stubs, testRuns } from '../mocks/bindings'
+import { createTestEnv, stubs, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

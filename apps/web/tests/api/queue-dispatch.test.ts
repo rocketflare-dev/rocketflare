@@ -6,11 +6,11 @@
  * and attempts reach the platform's message unchanged, and a poison message is acked, never retried.
  */
 import { describe, expect, it, vi } from 'vitest'
-import { backoffSeconds } from '@/api/queues/jobs'
-import { buildJobEnvelope } from '@/api/services/jobs'
+import { backoffSeconds } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
 import { kit } from '@/kit'
-import { jobBatchOf, queueHandler } from '@/platform/cloudflare/queue'
-import { createExecutionContext, createTestEnv } from '../mocks/bindings'
+import { jobBatchOf, queueHandler } from '@rocketflare/kit-platform-cloudflare/queue'
+import { createExecutionContext, createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const TENANT = '11111111-1111-4111-8111-111111111111'
 

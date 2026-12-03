@@ -19,8 +19,8 @@
  */
 export * from '../../app-schema'
 export * from '../../plugins/schema'
-export * from './pkg/agents'
-export * from './pkg/ai'
-export * from './pkg/core'
-export * from './pkg/mcp'
+export * from '@rocketflare/kit-agents/schema'
+export * from '@rocketflare/kit-ai/schema'
+export * from '@rocketflare/kit-core/schema'
+export * from '@rocketflare/kit-mcp/schema'
 export * from './relations'

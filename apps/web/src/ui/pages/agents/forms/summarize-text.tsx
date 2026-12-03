@@ -9,8 +9,8 @@ import {
   type SummarizeTextInput,
   summarizeTextInputSchema,
 } from '@rocketflare/shared/ai/agents'
-import type { AgentForm, AgentFormProps } from '@/ui/components/agents/forms/types'
-import { FieldError, fieldErrorFor } from '@/ui/components/shared'
+import type { AgentForm, AgentFormProps } from '@rocketflare/kit-ui/components/agents/forms/types'
+import { FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 
 type Draft = { text: string; style: SummarizeTextInput['style']; index: boolean }
 

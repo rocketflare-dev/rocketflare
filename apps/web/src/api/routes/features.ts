@@ -12,8 +12,8 @@
  * and cannot disagree with the gate on any other route.
  */
 import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
-import { withAuth } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
+import { withAuth } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
 
 export const featuresRouter = createRouter()
 

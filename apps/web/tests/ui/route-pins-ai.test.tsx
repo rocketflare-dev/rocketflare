@@ -5,7 +5,7 @@
  * toasts and a read's does not.
  */
 import { afterEach, describe, expect, vi } from 'vitest'
-import { useAgentModels, useDeleteAgentModel, useUpsertAgentModel } from '@/ui/hooks/useAgentModels'
+import { useAgentModels, useDeleteAgentModel, useUpsertAgentModel } from '@rocketflare/kit-ui/hooks/useAgentModels'
 import {
   useAiConfigs,
   useAiProviders,
@@ -14,9 +14,9 @@ import {
   useDeleteAiConfig,
   useTestAiConfig,
   useUpsertAiConfig,
-} from '@/ui/hooks/useAiConfig'
-import { useAiUsageSummary } from '@/ui/hooks/useAiUsage'
-import { useClearPrompt, usePrompts, useUpdatePrompt } from '@/ui/hooks/usePrompts'
+} from '@rocketflare/kit-ui/hooks/useAiConfig'
+import { useAiUsageSummary } from '@rocketflare/kit-ui/hooks/useAiUsage'
+import { useClearPrompt, usePrompts, useUpdatePrompt } from '@rocketflare/kit-ui/hooks/usePrompts'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const mutate =

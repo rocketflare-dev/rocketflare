@@ -3,7 +3,7 @@
  */
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { API_KEY_HANDLE_CHARS } from '@/api/utils/core/hash'
+import { API_KEY_HANDLE_CHARS } from '@rocketflare/kit-core/crypto/internal/hash'
 import { apiKeys } from '@/db/schema'
 import {
   bearerHeader,

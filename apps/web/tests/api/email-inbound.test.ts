@@ -10,12 +10,12 @@ import {
   emailLocalPart,
   emailSubaddress,
   resolveEmailHandler,
-} from '@/api/email'
+} from '@rocketflare/kit-core/email/internal/inbound'
 import { kit } from '@/kit'
-import { emailHandler } from '@/platform/cloudflare/email'
+import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
 import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
 import { receiveEmail } from '../helpers/entry-points'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '../mocks/bindings'
+import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
 function fakeMessage(to: string, from = 'sender@example.com') {

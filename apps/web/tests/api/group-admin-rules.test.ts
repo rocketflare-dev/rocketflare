@@ -16,7 +16,7 @@
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { countGroupGrants } from '@/api/services/access'
+import { countGroupGrants } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   addGroupMembersAs,
   createGroupAs,
@@ -32,9 +32,9 @@ import {
   setMemberGroupsAs,
   updateGroupAs,
   updateGroupTypeAs,
-} from '@/api/services/group-admin'
-import { deleteGroup, groupIdsOfType } from '@/api/services/groups'
-import type { Realtime } from '@/api/services/realtime'
+} from '@rocketflare/kit-core/org/group-admin'
+import { deleteGroup, groupIdsOfType } from '@rocketflare/kit-core/org/internal/groups'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
   activityEvents,
   documentGroups,
@@ -43,13 +43,13 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, stubs, testHub } from '../mocks/bindings'
+import { createTestEnv, stubs, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

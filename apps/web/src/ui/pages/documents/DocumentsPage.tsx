@@ -28,13 +28,13 @@ import {
   documentPath,
   documentSourceLabel,
   documentTypeLabel,
-} from '@rocketflare/shared/ai/embeddings'
-import { filePath } from '@rocketflare/shared/files'
+} from '@rocketflare/kit-contracts/ai/embeddings'
+import { filePath } from '@rocketflare/kit-contracts/files'
 import { type ReactNode, useState } from 'react'
 import { Link, useSearchParams } from 'react-router'
-import { IngestTextForm } from '@/ui/components/documents/IngestTextForm'
-import { UploadDocumentForm } from '@/ui/components/documents/UploadDocumentForm'
-import { instanceOf } from '@/ui/components/permissions/AbilityContext'
+import { IngestTextForm } from '@rocketflare/kit-ui/components/documents/IngestTextForm'
+import { UploadDocumentForm } from '@rocketflare/kit-ui/components/documents/UploadDocumentForm'
+import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import {
   AccessBadge,
   ConfirmModal,
@@ -46,16 +46,16 @@ import {
   type TabConfig,
   URLTabs,
   VisibilityModal,
-} from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useDeleteDocument, useDocuments, useRetryDocument } from '@/ui/hooks/useDocuments'
-import { useSetDocumentVisibility } from '@/ui/hooks/useGroups'
-import { useMyReviewCount } from '@/ui/hooks/useKnowledge'
-import { useNavGuard } from '@/ui/hooks/useNavGuard'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { useShareableGroups } from '@/ui/hooks/useShareableGroups'
-import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
-import { formatDateTime, timeAgoShort } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useDeleteDocument, useDocuments, useRetryDocument } from '@rocketflare/kit-ui/hooks/useDocuments'
+import { useSetDocumentVisibility } from '@rocketflare/kit-ui/hooks/useGroups'
+import { useMyReviewCount } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { useShareableGroups } from '@rocketflare/kit-ui/hooks/useShareableGroups'
+import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
+import { formatDateTime, timeAgoShort } from '@rocketflare/kit-ui/display/format'
 import {
   STACK_BODY,
   STACK_CELL,
@@ -65,7 +65,7 @@ import {
   STACK_LEAD,
   STACK_ROW,
   STACK_TABLE,
-} from '@/ui/lib/stacked-table'
+} from '@rocketflare/kit-ui/styles/stacked-table'
 import { FACTS_VIEW_PARAMS, FactsBrowser } from './FactsBrowser'
 import { ReviewList } from './ReviewList'
 

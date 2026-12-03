@@ -5,7 +5,7 @@
  * Rows are returned as given, so a script names the columns the reader selects.
  */
 import { getTableName, type Table } from 'drizzle-orm'
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 
 export function scriptedDatabase(rows: Readonly<Record<string, readonly unknown[]>>): Database {
   const chain = (): unknown => {

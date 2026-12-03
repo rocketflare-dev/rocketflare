@@ -9,16 +9,16 @@
 import {
   markNotificationsReadRequestSchema,
   notificationListQuerySchema,
-} from '@rocketflare/shared/notifications'
+} from '@rocketflare/kit-contracts/notifications'
 import {
   countMyUnread,
   listMyNotifications,
   markMyNotificationsRead,
-} from '../services/notifications'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-core/notifications/notifications'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const notificationsRouter = createRouter()
 

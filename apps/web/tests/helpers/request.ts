@@ -6,13 +6,13 @@
  */
 
 import type { Hono } from 'hono'
-import type { AppEnv } from '@/api/types'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import {
   createExecutionContext,
   createTestEnv,
   type TestEnv,
   waitOnExecutionContext,
-} from '../mocks/bindings'
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { loadTestApp } from './test-app'
 
 /**

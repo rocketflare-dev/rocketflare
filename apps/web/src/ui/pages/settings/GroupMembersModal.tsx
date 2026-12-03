@@ -10,13 +10,13 @@
  * right. Adding is idempotent server-side, so a double-click costs nothing.
  */
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import type { Group } from '@rocketflare/shared/groups'
-import type { Member } from '@rocketflare/shared/tenants'
+import type { Group } from '@rocketflare/kit-contracts/org/groups'
+import type { Member } from '@rocketflare/kit-contracts/org/tenants'
 import { useMemo, useState } from 'react'
-import { EmptyState, Modal, SkeletonRows } from '@/ui/components/shared'
-import { useAddGroupMembers, useGroup, useRemoveGroupMember } from '@/ui/hooks/useGroups'
-import { useMembers } from '@/ui/hooks/useMembers'
-import { initials } from '@/ui/lib/format'
+import { EmptyState, Modal, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { useAddGroupMembers, useGroup, useRemoveGroupMember } from '@rocketflare/kit-ui/hooks/useGroups'
+import { useMembers } from '@rocketflare/kit-ui/hooks/useMembers'
+import { initials } from '@rocketflare/kit-ui/display/format'
 
 /** One page of people is enough to choose from; a big organisation searches rather than scrolls. */
 const PEOPLE_PAGE_SIZE = 100

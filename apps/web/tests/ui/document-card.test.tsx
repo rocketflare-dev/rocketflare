@@ -4,10 +4,10 @@
  * `indexed`). The constraint that lets it live in the EAGER `components/shared` barrel while
  * `Markdown` may not — no markdown import — is asserted in `tests/config/ui-bundle.test.ts`.
  */
-import type { DocumentCard as DocumentCardData } from '@rocketflare/shared/ai/embeddings'
+import type { DocumentCard as DocumentCardData } from '@rocketflare/kit-contracts/ai/embeddings'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { DocumentCard } from '@/ui/components/shared'
+import { DocumentCard } from '@rocketflare/kit-ui/components/shared'
 import { renderWithProviders } from './helpers/renderWithProviders'
 
 const DOC = '55555555-5555-4555-8555-555555555555'

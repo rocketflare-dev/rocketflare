@@ -8,12 +8,12 @@
  */
 import { describeRuns, type RunsImplementation } from '@testkit/conformance/platform/runs'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import { cloudflareStep } from '@/platform/cloudflare/step'
-import type { RunEngine } from '@/platform/types'
-import { createTestEnv, stubs } from '../mocks/bindings'
-import { workflowStepOf } from '../mocks/cloudflare-workers'
-import { RecordingRunEngine } from '../mocks/runs'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { cloudflareStep } from '@rocketflare/kit-platform-cloudflare/step'
+import type { RunEngine } from '@rocketflare/kit-core/platform/types'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { workflowStepOf } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
 
 const cloudflare: RunsImplementation = {
   name: 'Cloudflare Workflows',

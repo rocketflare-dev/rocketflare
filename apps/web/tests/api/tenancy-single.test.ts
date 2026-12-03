@@ -5,7 +5,7 @@
  */
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { getSingleTenant } from '@/api/utils/db/tenant-helpers'
+import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { tenants, tenantUsers, users } from '@/db/schema'
 import {
   createTestGlobalAdmin,
@@ -16,7 +16,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv({ TENANCY_MODE: 'single' })

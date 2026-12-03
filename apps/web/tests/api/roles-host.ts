@@ -10,10 +10,10 @@
 import type { RolesImplementation } from '@testkit/conformance/roles'
 import type { Hono } from 'hono'
 import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import type { AppEnv } from '@/api/types'
-import { type CoreUnit, KIT_UNIT_IDS } from '@/api/units'
-import { type RoleMatrix, roleContractsOf, roleMatrixOf } from '@/permissions'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { type RoleMatrix, roleContractsOf, roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import {
   createTestSession,
   createTestTenant,
@@ -24,7 +24,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 export function rolesImplementation(
   name: string,

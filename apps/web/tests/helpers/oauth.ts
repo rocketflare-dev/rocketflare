@@ -9,9 +9,9 @@
  */
 import { createHash, randomBytes } from 'node:crypto'
 import { expect } from 'vitest'
-import { oauthClients } from '@/db/schema/pkg/mcp'
-import type { McpDatabase } from '@/db/schema/pkg/mcp-database'
-import type { TestEnv } from '../mocks/bindings'
+import { oauthClients } from '@rocketflare/kit-mcp/schema'
+import type { McpDatabase } from '@rocketflare/kit-mcp/internal/database'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { sessionCookieHeader } from './auth'
 import { request } from './request'
 

@@ -7,18 +7,18 @@
 
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { configMiddleware } from '@/api/middleware/config'
-import { publicSitesMiddleware } from '@/api/middleware/public-sites'
-import type { PublicSiteUnit } from '@/api/middleware/public-types'
-import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { publicSiteCsp } from '@/api/middleware/security-headers'
-import { bumpPublicSiteSwitch } from '@/api/services/public-site-switch'
-import type { AppEnv } from '@/api/types'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { publicSitesMiddleware } from '@rocketflare/kit-core/http/middleware/public-sites'
+import type { PublicSiteUnit } from '@rocketflare/kit-core/http/middleware/internal/public-types'
+import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
+import { publicSiteCsp } from '@rocketflare/kit-core/http/middleware/security-headers'
+import { bumpPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
-import type { AnyServerPlugin, PublicSitesDeclaration } from '@/plugins/types'
+import type { AnyServerPlugin, PublicSitesDeclaration } from '@rocketflare/kit-sdk/plugin-types'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,
@@ -30,8 +30,8 @@ const state = vi.hoisted(() => ({
   dbTouches: 0,
 }))
 
-vi.mock('@/db/client', async importOriginal => {
-  const real = await importOriginal<typeof import('@/db/client')>()
+vi.mock('@rocketflare/kit-core/db/client', async importOriginal => {
+  const real = await importOriginal<typeof import('@rocketflare/kit-core/db/client')>()
   return {
     ...real,
     openDatabase: (...args: Parameters<typeof real.openDatabase>) => {

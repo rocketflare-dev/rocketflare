@@ -5,7 +5,7 @@
  * `ai_usage` rows — and a `lastRun` that is never a child (the page links straight to it).
  */
 import { agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
-import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
+import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import { describe, expect, it } from 'vitest'
 import { agentRuns, aiUsage } from '@/db/schema'
 import {
@@ -19,7 +19,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

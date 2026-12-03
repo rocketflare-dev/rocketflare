@@ -15,8 +15,8 @@
  *   forgot, or wrote inline instead of deferring, fails here whatever a route does around it.
  */
 
-import { documentContentQuerySchema } from '@rocketflare/shared/ai/embeddings'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { documentContentQuerySchema } from '@rocketflare/kit-contracts/ai/embeddings'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
@@ -34,11 +34,11 @@ import {
   retryDocument,
   searchDocuments,
   setDocumentVisibility,
-} from '@/api/services/ai/documents'
-import { ingestText } from '@/api/services/ai/ingest'
-import type { Realtime } from '@/api/services/realtime'
-import type { StorageService } from '@/api/services/storage'
-import type { AuthContext } from '@/api/types'
+} from '@rocketflare/kit-ai/knowledge/documents/documents'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
 import {
   activityEvents,
@@ -50,15 +50,15 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform, testStorage } from '../helpers/platform'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, stubs, testHub } from '../mocks/bindings'
+import { createTestEnv, stubs, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

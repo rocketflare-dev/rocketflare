@@ -53,7 +53,7 @@ export {
   stubs,
   type TestEnv,
   waitOnExecutionContext,
-} from '../mocks/bindings'
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // ---- a deterministic model --------------------------------------------------------------------
 
@@ -103,7 +103,7 @@ export {
  * plugin's failure cannot stop the kit's nightly prune. Asserting `'ok'` is therefore a real
  * assertion, not a formality.
  */
-export type { ScheduledTask, TaskReport } from '@/api/scheduled'
+export type { ScheduledTask, TaskReport } from '@rocketflare/kit-core/jobs/internal/scheduled'
 /**
  * Run one agent to its end in-process (claim → execute, the Workflow's own steps) and return the
  * outcome and the settled row: a real run, its tools built from every unit for the requester.

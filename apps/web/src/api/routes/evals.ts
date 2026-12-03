@@ -5,11 +5,11 @@
  * retrieved for it and the answer they got, tenant data, which the response says out loud
  * (`containsTenantData: true`) so no reader can forget it.
  */
-import { evalExportQuerySchema } from '@rocketflare/shared/ai/evals'
-import { exportEvalCaseAs } from '../services/evals'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { evalExportQuerySchema } from '@rocketflare/kit-contracts/ai/evals'
+import { exportEvalCaseAs } from '@rocketflare/kit-agents/evals/evals'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const evalsRouter = createRouter()
 

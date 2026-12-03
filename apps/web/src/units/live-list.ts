@@ -14,4 +14,4 @@
  * `build` keeps each unit's identity stable (`units/server.ts`). The implementation is kit-core's
  * (`api/utils/core/live-record.ts`), which kit modules use for the registries they still export.
  */
-export { liveList } from '../api/utils/core/live-record'
+export { liveList } from '@rocketflare/kit-core/units/live-record'

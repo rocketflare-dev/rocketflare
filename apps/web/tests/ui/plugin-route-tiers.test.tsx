@@ -4,12 +4,12 @@
  * still behind sign-in, a tenant and the route's guard.
  */
 
-import type { SessionResponse } from '@rocketflare/shared/auth'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/ui/App'
-import { queryClient } from '@/ui/lib/queryClient'
+import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import { makeSession, makeTenant, stubFetch, stubSessionFetch } from './helpers/renderWithProviders'
 
 vi.mock('@/plugins/ui', async () => {
@@ -43,7 +43,7 @@ vi.mock('@/plugins/ui', async () => {
   ]
   return { uiPlugins, UI_PLUGINS: uiPlugins }
 })
-vi.mock('@/ui/components/WebSocketProvider', () => ({
+vi.mock('@rocketflare/kit-ui/components/shell/WebSocketProvider', () => ({
   WebSocketProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 vi.mock('@/ui/pages/Home', () => ({ default: () => <div data-testid="home" /> }))

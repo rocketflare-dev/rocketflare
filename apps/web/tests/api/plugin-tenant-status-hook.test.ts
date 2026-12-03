@@ -5,9 +5,9 @@
  */
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CoreUnit } from '@/api/units'
-import type { Logger } from '@/api/utils/core/logger'
-import { runTenantStatusChangedHooks } from '@/api/utils/db/tenant-helpers'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { runTenantStatusChangedHooks } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { tenants } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
@@ -19,7 +19,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const heard: { tenantId: string; status: string; stored: string | undefined; hasKv: boolean }[] = []
 
@@ -35,7 +35,7 @@ const recorder = {
   shared: { id: 'status-recorder' },
   hooks: {
     onTenantStatusChanged: async (
-      db: import('@/db/client').Database,
+      db: import('@rocketflare/kit-core/db/client').Database,
       tenantId: string,
       status: string,
       env: TestEnv

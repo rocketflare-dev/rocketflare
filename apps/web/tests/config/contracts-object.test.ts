@@ -16,13 +16,13 @@ import type {
   JobType as ComposedJobType,
 } from '@rocketflare/shared/jobs'
 import * as jobs from '@rocketflare/shared/jobs'
-import type { AgentKey, AgentKeyFrom, AgentRun } from '@rocketflare/shared/kit/agents'
-import type { KitContracts, KitContractsFrom } from '@rocketflare/shared/kit/contracts'
-import type { FeatureName, FeatureNameFrom } from '@rocketflare/shared/kit/features'
-import type { JobEnvelope, JobInput, JobType } from '@rocketflare/shared/kit/jobs'
-import type { Subjects, SubjectsFrom } from '@rocketflare/shared/kit/permissions'
-import type { RealtimeEventType } from '@rocketflare/shared/kit/realtime'
-import type { RegisteredUnits } from '@rocketflare/shared/kit/registry'
+import type { AgentKey, AgentKeyFrom, AgentRun } from '@rocketflare/kit-contracts/registry/agents'
+import type { KitContracts, KitContractsFrom } from '@rocketflare/kit-contracts/registry/contracts'
+import type { FeatureName, FeatureNameFrom } from '@rocketflare/kit-contracts/registry/features'
+import type { JobEnvelope, JobInput, JobType } from '@rocketflare/kit-contracts/registry/jobs'
+import type { Subjects, SubjectsFrom } from '@rocketflare/kit-contracts/registry/permissions'
+import type { RealtimeEventType } from '@rocketflare/kit-contracts/registry/realtime'
+import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
 import type {
   FeatureName as ComposedFeature,
   Subjects as ComposedSubjects,

@@ -5,6 +5,6 @@
  * `kit:upgrade` never writes to it beyond creating it, empty, where it is missing.
  */
 import { exampleSalesCli } from './example-sales'
-import type { AnyCliPlugin } from './plugins/types'
+import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
 
 export const APP_COMMANDS = [exampleSalesCli] as const satisfies readonly AnyCliPlugin[]

@@ -50,11 +50,11 @@ import {
   startAgentRunBatchRoute,
   startAgentRunRoute,
   steerAgentRunRoute,
-} from '@rocketflare/shared/routes/agents'
+} from '@rocketflare/kit-contracts/routes/agents'
 import {
   agentRunAguiRoute,
   agentRunAguiStreamRoute,
-} from '@rocketflare/shared/routes/agents-stream'
+} from '@rocketflare/kit-contracts/routes/agents-stream'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

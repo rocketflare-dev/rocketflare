@@ -4,7 +4,7 @@
  */
 
 import { BuildingOffice2Icon, ChevronRightIcon } from '@heroicons/react/24/outline'
-import type { TenantStatus } from '@rocketflare/shared/tenants'
+import type { TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
 import { useState } from 'react'
 import { Link, Navigate } from 'react-router'
 import {
@@ -13,10 +13,10 @@ import {
   SearchInput,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useAdminTenants } from '@/ui/hooks/useAdminTenants'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { timeAgo } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { useAdminTenants } from '@rocketflare/kit-ui/hooks/useAdminTenants'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { timeAgo } from '@rocketflare/kit-ui/display/format'
 
 const FILTERS: { value: TenantStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },

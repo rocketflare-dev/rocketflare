@@ -9,7 +9,7 @@ export type {
   ApproveAccessRequest,
   CreateAccessRequest,
   DecideAccessRequest,
-} from './access-requests'
+} from '@rocketflare/kit-contracts/identity/access-requests'
 export {
   accessRequestListQuerySchema,
   accessRequestSchema,
@@ -18,14 +18,14 @@ export {
   decideAccessRequestSchema,
   decideAccessRequestSchemaFor,
   sessionAccessRequestSchema,
-} from './access-requests'
-export type { ActivityEvent, ActivityListQuery, ActivityMetadata } from './activity'
+} from '@rocketflare/kit-contracts/identity/access-requests'
+export type { ActivityEvent, ActivityListQuery, ActivityMetadata } from '@rocketflare/kit-contracts/activity'
 export {
   activityEventSchema,
   activityListQuerySchema,
   activityMetadataSchema,
   actorRecordFields,
-} from './activity'
+} from '@rocketflare/kit-contracts/activity'
 export type {
   AdminTenantDetail,
   AdminTenantListItem,
@@ -37,7 +37,7 @@ export type {
   SetGlobalAdminRequest,
   SetTenantExternalOrgRequest,
   SuspendTenantRequest,
-} from './admin'
+} from '@rocketflare/kit-contracts/admin'
 export {
   adminTenantDetailSchema,
   adminTenantListItemSchema,
@@ -49,7 +49,7 @@ export {
   setGlobalAdminRequestSchema,
   setTenantExternalOrgRequestSchema,
   suspendTenantRequestSchema,
-} from './admin'
+} from '@rocketflare/kit-contracts/admin'
 export type {
   AgentApprovers,
   AgentArtifact,
@@ -511,14 +511,14 @@ export type {
   ApiKeysListResponse,
   CreateApiKeyRequest,
   CreateApiKeyResponse,
-} from './api-keys'
+} from '@rocketflare/kit-contracts/identity/api-keys'
 export {
   apiKeySchema,
   apiKeyScopeSchema,
   apiKeysListResponseSchema,
   createApiKeyRequestSchema,
   createApiKeyResponseSchema,
-} from './api-keys'
+} from '@rocketflare/kit-contracts/identity/api-keys'
 export type {
   AuthMethods,
   CliConfirmRequest,
@@ -532,7 +532,7 @@ export type {
   TenancyMode,
   TenantSummary,
   User,
-} from './auth'
+} from '@rocketflare/kit-contracts/identity/auth'
 export {
   authMethodsSchema,
   cliConfirmRequestSchema,
@@ -546,11 +546,11 @@ export {
   selectTenantRequestSchema,
   sessionResponseSchema,
   userSchema,
-} from './auth'
-export type { Branding, LoginPanelArt } from './branding'
-export { brandAssetUrlSchema, brandingSchema, loginPanelArtSchema, taglineSchema } from './branding'
-export type { ApiErrorBody, ErrorCode } from './errors'
-export { apiErrorSchema, ERROR_CODES } from './errors'
+} from '@rocketflare/kit-contracts/identity/auth'
+export type { Branding, LoginPanelArt } from '@rocketflare/kit-contracts/branding'
+export { brandAssetUrlSchema, brandingSchema, loginPanelArtSchema, taglineSchema } from '@rocketflare/kit-contracts/branding'
+export type { ApiErrorBody, ErrorCode } from '@rocketflare/kit-contracts/errors'
+export { apiErrorSchema, ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 export type {
   EffectiveFeature,
   EffectiveFeaturesResponse,
@@ -589,7 +589,7 @@ export {
   tenantFeatureOverrideSchema,
   updateFeatureFlagRequestSchema,
 } from './features'
-export type { FileScope, StoredFile } from './files'
+export type { FileScope, StoredFile } from '@rocketflare/kit-contracts/files'
 export {
   AVATAR_MIME_TYPES,
   EMBEDDABLE_IMAGE_MIME_TYPES,
@@ -602,7 +602,7 @@ export {
   isInlineMimeType,
   MAX_UPLOAD_BYTES,
   uploadResponseSchema,
-} from './files'
+} from '@rocketflare/kit-contracts/files'
 export type {
   AddGroupMembersRequest,
   CreateGroupRequest,
@@ -618,7 +618,7 @@ export type {
   SetVisibilityRequest,
   UpdateGroupRequest,
   UpdateGroupTypeRequest,
-} from './groups'
+} from '@rocketflare/kit-contracts/org/groups'
 export {
   addGroupMembersRequestSchema,
   createGroupRequestSchema,
@@ -638,7 +638,7 @@ export {
   setVisibilityRequestSchema,
   updateGroupRequestSchema,
   updateGroupTypeRequestSchema,
-} from './groups'
+} from '@rocketflare/kit-contracts/org/groups'
 export type {
   HomeAgentLine,
   HomeAgents,
@@ -649,8 +649,8 @@ export type {
   HomeSpendScope,
   HomeSummary,
   HomeTeam,
-} from './home'
-export { HOME_RUN_DAYS, HOME_SPEND_DAYS, homeSummarySchema, lastUtcDays, runSubject } from './home'
+} from '@rocketflare/kit-contracts/home'
+export { HOME_RUN_DAYS, HOME_SPEND_DAYS, homeSummarySchema, lastUtcDays, runSubject } from '@rocketflare/kit-contracts/home'
 export type {
   ActivityRecordPayload,
   ChatCompactPayload,
@@ -690,20 +690,20 @@ export type {
   Notification,
   NotificationData,
   NotificationListQuery,
-} from './notifications'
+} from '@rocketflare/kit-contracts/notifications'
 export {
   markNotificationsReadRequestSchema,
   notificationListQuerySchema,
   notificationSchema,
   unreadCountSchema,
-} from './notifications'
-export type { PaginationMeta, PaginationQuery } from './pagination'
+} from '@rocketflare/kit-contracts/notifications'
+export type { PaginationMeta, PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 export {
   paginatedResponse,
   paginationMeta,
   paginationMetaSchema,
   paginationQuerySchema,
-} from './pagination'
+} from '@rocketflare/kit-contracts/pagination'
 export type {
   Actions,
   AppAbility,
@@ -743,8 +743,8 @@ export type {
   TenantSettings,
   TenantSettingsJson,
   UpdateTenantSettingsRequest,
-} from './tenant-settings'
-export { tenantSettingsSchema, updateTenantSettingsRequestSchema } from './tenant-settings'
+} from '@rocketflare/kit-contracts/org/tenant-settings'
+export { tenantSettingsSchema, updateTenantSettingsRequestSchema } from '@rocketflare/kit-contracts/org/tenant-settings'
 export type {
   BulkInviteRequest,
   CreateTenantRequest,
@@ -761,7 +761,7 @@ export type {
   TenantStatus,
   UpdateMemberRoleRequest,
   UpdateTenantRequest,
-} from './tenants'
+} from '@rocketflare/kit-contracts/org/tenants'
 export {
   BULK_INVITE_MAX,
   bulkInviteRequestSchema,
@@ -788,24 +788,24 @@ export {
   updateMemberRoleRequestSchema,
   updateMemberRoleRequestSchemaFor,
   updateTenantRequestSchema,
-} from './tenants'
-export type { CreateUploadRequest, CreateUploadResponse } from './uploads'
+} from '@rocketflare/kit-contracts/org/tenants'
+export type { CreateUploadRequest, CreateUploadResponse } from '@rocketflare/kit-contracts/uploads'
 export {
   CORE_UPLOAD_TARGETS,
   createUploadRequestSchema,
   createUploadResponseSchema,
   UPLOAD_TARGET_PATTERN,
   UPLOAD_URL_TTL_SECONDS,
-} from './uploads'
+} from '@rocketflare/kit-contracts/uploads'
 export type {
   TenantUserSettings,
   UpdateProfileRequest,
   UpdateTenantUserSettingsRequest,
   UserPreferences,
-} from './user-settings'
+} from '@rocketflare/kit-contracts/identity/user-settings'
 export {
   meResponseSchema,
   tenantUserSettingsSchema,
   updateProfileRequestSchema,
   updateTenantUserSettingsRequestSchema,
-} from './user-settings'
+} from '@rocketflare/kit-contracts/identity/user-settings'

@@ -3,11 +3,11 @@
  * the tenant, default last 30 days. Thin: `usageSummaryAs` (`services/ai/usage.ts`) asserts
  * `manage AiConfig` (admin-level: usage is a cost concern, not a member one), then the range.
  */
-import { aiUsageSummaryQuerySchema } from '@rocketflare/shared/ai/usage'
-import { usageSummaryAs } from '../services/ai/usage'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { aiUsageSummaryQuerySchema } from '@rocketflare/kit-contracts/ai/usage'
+import { usageSummaryAs } from '@rocketflare/kit-ai/spend/usage'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const aiUsageRouter = createRouter()
 

@@ -6,14 +6,14 @@
 import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { useState } from 'react'
 import { Link, Navigate, useNavigate, useParams } from 'react-router'
-import { AuthCard, SignedInAs } from '@/ui/components/AuthCard'
-import { LoadingIndicator } from '@/ui/components/LoadingIndicator'
-import { RoleBadge } from '@/ui/components/RoleBadge'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useAcceptInvitation, useInvitationDetails } from '@/ui/hooks/useInvitations'
-import { ApiError } from '@/ui/lib/api-client'
-import { formatDate } from '@/ui/lib/format'
-import { loginUrl } from '@/ui/lib/navigation'
+import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
+import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useAcceptInvitation, useInvitationDetails } from '@rocketflare/kit-ui/hooks/useInvitations'
+import { ApiError } from '@rocketflare/kit-ui/api/api-client'
+import { formatDate } from '@rocketflare/kit-ui/display/format'
+import { loginUrl } from '@rocketflare/kit-ui/navigation/navigation'
 
 export default function InviteAccept() {
   const { token = '' } = useParams()

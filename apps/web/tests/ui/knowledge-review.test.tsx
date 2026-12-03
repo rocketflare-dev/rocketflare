@@ -7,7 +7,7 @@
  */
 import { screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav from '@/ui/components/SideNav'
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
 import { withoutRepeatedConflicts } from '@/ui/pages/documents/ReviewList'
 import {

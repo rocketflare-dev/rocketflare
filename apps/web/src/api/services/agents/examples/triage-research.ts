@@ -31,13 +31,13 @@ import {
   triageResearchInputSchema,
   triageResearchOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
-import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
+import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import { z } from 'zod'
-import { callStructuredTool } from '../../ai/agent-loop'
-import type { SearchKnowledgeResult } from '../../ai/tools/search-knowledge'
-import type { AgentContext, AgentDefinition } from '../definition'
-import { withFanout } from '../fanout'
+import { callStructuredTool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { SearchKnowledgeResult } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import type { AgentContext, AgentDefinition } from '@rocketflare/kit-agents/definition'
+import { withFanout } from '@rocketflare/kit-agents/runtime/fanout'
 import { researchTopicAgent } from './research-topic'
 
 /**

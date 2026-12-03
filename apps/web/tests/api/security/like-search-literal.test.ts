@@ -5,8 +5,8 @@
  * search for `%` lists every row, and a pattern of wildcards is an unbounded scan.
  */
 import { describe, expect, it } from 'vitest'
-import { listAccessRequests, listAdminTenants, listAdminUsers } from '@/api/services/admin'
-import { containsPattern, prefixPattern } from '@/api/utils/db/like'
+import { listAccessRequests, listAdminTenants, listAdminUsers } from '@rocketflare/kit-core/admin/internal/admin'
+import { containsPattern, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
 import { accessRequests } from '@/db/schema'
 import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'

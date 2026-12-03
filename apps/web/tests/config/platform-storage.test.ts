@@ -22,12 +22,12 @@ import { fileURLToPath } from 'node:url'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import { cloudflareBucket, cloudflareStorage, createR2Storage } from '@/platform/cloudflare/storage'
-import { StorageObjectExistsError } from '@/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { cloudflareBucket, cloudflareStorage, createR2Storage } from '@rocketflare/kit-platform-cloudflare/storage'
+import { StorageObjectExistsError } from '@rocketflare/kit-core/platform/types'
 import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
-import { createTestEnv, MemoryR2Bucket, stubs } from '../mocks/bindings'
-import { MemoryStorage } from '../mocks/storage'
+import { createTestEnv, MemoryR2Bucket, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
 
 const SIGNING = {
   R2_ACCOUNT_ID: 'acct123',

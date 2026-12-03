@@ -6,13 +6,13 @@
  * `auth` and the raw path id, and answers. `manage ApiKey`, the tenant and the redaction (the
  * prefix only, after creation) are the service's.
  */
-import { createApiKeyRequestSchema } from '@rocketflare/shared/api-keys'
-import { paginationQuerySchema } from '@rocketflare/shared/pagination'
-import { createApiKeyAs, listApiKeys, revokeApiKeyAs } from '../services/api-keys'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { createApiKeyRequestSchema } from '@rocketflare/kit-contracts/identity/api-keys'
+import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
+import { createApiKeyAs, listApiKeys, revokeApiKeyAs } from '@rocketflare/kit-core/identity/api-keys/api-key-admin'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const keysRouter = createRouter()
 

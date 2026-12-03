@@ -12,38 +12,38 @@
  *   - cancel reaches the model call IN FLIGHT: a request settles the run `cancelled` while the
  *     call is still hanging, without waiting for it — and never as a retryable failure.
  */
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { abortableChatClient, watchCancel } from '@/api/services/agents/cancel'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
+import { abortableChatClient, watchCancel } from '../../../../packages/kit-agents/src/runtime/cancel'
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { replayRun } from '@/api/services/agents/replay'
+import { replayRun } from '@rocketflare/kit-agents/runtime/internal/replay'
 import {
   AgentCancelledError,
   enqueueRun,
   getRun,
   listEvents,
   requestCancel,
-} from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { runPruneAgentTurns } from '@/api/services/agents/sweeps'
-import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { runPruneAgentTurns } from '../../../../packages/kit-agents/src/runs/sweeps'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, agentRunTurns, aiUsage } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
+import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 

@@ -15,7 +15,7 @@
  * - C5 PROMISED: each refuses a request with no credentials.
  */
 
-import type { AnyRouteContract } from '@rocketflare/shared/routes/contract'
+import type { AnyRouteContract } from '@rocketflare/kit-contracts/routes/contract'
 import {
   getMcpSettingsRoute,
   listMcpConnectionsRoute,
@@ -25,7 +25,7 @@ import {
   revokeMcpConnectionRoute,
   revokeMyMcpConnectionRoute,
   updateMcpSettingsRoute,
-} from '@rocketflare/shared/routes/mcp'
+} from '@rocketflare/kit-contracts/routes/mcp'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

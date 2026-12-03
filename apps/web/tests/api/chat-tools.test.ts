@@ -10,14 +10,14 @@
  * sequence reaches the client, `messages.toolCalls` is persisted, `CHAT_KNOWLEDGE_TOOLS=false`
  * sends no tools at all, and the Workers AI notice.
  */
-import { KIT_CUSTOM_EVENTS } from '@rocketflare/shared/ai/agui'
-import { CHAT_MAX_TOOL_TURNS, conversationSchema } from '@rocketflare/shared/ai/chat'
+import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
+import { CHAT_MAX_TOOL_TURNS, conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { SEARCH_KNOWLEDGE_TOOL } from '@/api/services/ai/tools/search-knowledge'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { SEARCH_KNOWLEDGE_TOOL } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
 import { loadConfig } from '@/config'
 import { aiSpans, messages } from '@/db/schema'
 import { aguiFrames, aguiTypes, customEvent, FakeChatClient, type FakeScript } from '../helpers/ai'
@@ -26,7 +26,7 @@ import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: {
   client: FakeChatClient | null

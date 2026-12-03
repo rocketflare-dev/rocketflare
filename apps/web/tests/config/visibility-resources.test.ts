@@ -9,8 +9,8 @@ import {
   type VisibilityUnit,
   visibilityResourceFor,
   visibilityResources,
-} from '@/api/services/access'
-import { kitAiUnit } from '@/api/services/ai/kit-unit'
+} from '@rocketflare/kit-core/permissions/internal/access'
+import { kitAiUnit } from '@rocketflare/kit-ai/unit'
 
 const resource = (key: string) =>
   ({ key, noun: key, usageKey: key }) as unknown as VisibilityResource

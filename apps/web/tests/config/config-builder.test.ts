@@ -7,20 +7,20 @@
  */
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
-import type { AgentsConfig, AgentsSliceConfig } from '@/api/services/agents/config'
-import type { AiConfig, AiSliceConfig } from '@/api/services/ai/config'
-import type { McpConfig, McpSliceConfig } from '@/api/services/mcp/config'
+import type { AgentsConfig, AgentsSliceConfig } from '@rocketflare/kit-agents/config'
+import type { AiConfig, AiSliceConfig } from '@rocketflare/kit-ai/config'
+import type { McpConfig, McpSliceConfig } from '@rocketflare/kit-mcp/config'
 import { type AppConfig, type ComposedConfig, ConfigError, loadConfig } from '@/config'
 import {
   buildConfig,
   type ConfigOf,
   ConfigSliceCollisionError,
   configSlice,
-} from '@/kit-config/build'
-import type { CoreConfig } from '@/kit-config/core'
-import type { AppConfig as RegisteredAppConfig } from '@/kit-config/registry'
+} from '@rocketflare/kit-core/config/build'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
+import type { AppConfig as RegisteredAppConfig } from '@rocketflare/kit-core/config/registry'
 import { testHost } from '../helpers/entry-points'
-import type { TestEnv } from '../mocks/bindings'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const low = configSlice(
   { LOW_NAME: z.string().default('low'), LOW_ON: z.enum(['yes', 'no']).default('no') },

@@ -8,10 +8,10 @@
  */
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
-import { KIT_NAV, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
-import { createKitUi, type KitUiUnit } from '@/ui/lib/kit-ui'
-import { type QueryFamilies, QueryKeyRootCollisionError } from '@/ui/lib/query-key-merge'
-import { queryKeys } from '@/ui/lib/query-keys'
+import { KIT_NAV, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import { createKitUi, type KitUiUnit } from '@rocketflare/kit-ui/kit-ui'
+import { type QueryFamilies, QueryKeyRootCollisionError } from '../../../../packages/kit-ui/src/api/query-key-merge'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 
 const unit = (id: string, families: QueryFamilies): KitUiUnit => ({
   id,

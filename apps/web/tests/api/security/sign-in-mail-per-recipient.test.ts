@@ -5,12 +5,12 @@
  */
 import { inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { canonicalMailbox } from '@/api/utils/core/mailbox'
+import { canonicalMailbox } from '../../../../../packages/kit-core/src/email/mailbox'
 import { magicLinkTokens } from '@/db/schema'
 import { uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const recipient = () => `recipient_${uniqueId().toLowerCase()}@example.test`

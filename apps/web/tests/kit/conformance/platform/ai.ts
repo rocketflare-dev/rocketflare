@@ -44,13 +44,13 @@
  * Cloudflare details (`tests/config/platform-ai.test.ts`, "Cloudflare: …"): `platform.ai` IS the
  * `AI` binding (the toml's `[ai]`), `null` without it (the zero-spend switch, `DEV_WORKERS_AI=off`).
  */
-import { EMBEDDING_DIM, WORKERS_AI_CHAT_MODEL } from '@rocketflare/shared/ai/config'
+import { EMBEDDING_DIM, WORKERS_AI_CHAT_MODEL } from '@rocketflare/kit-contracts/ai/config'
 import { expect, it } from 'vitest'
-import { createChatClient, createEmbeddingsClient } from '@/api/services/ai/client'
-import { AiError } from '@/api/services/ai/errors'
-import { createWorkersAiRerankClient } from '@/api/services/ai/rerank'
-import type { ChatDelta, ChatParams } from '@/api/services/ai/types'
-import type { ModelRuntime } from '@/platform/types'
+import { createChatClient, createEmbeddingsClient } from '@rocketflare/kit-ai/models/internal/client'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { createWorkersAiRerankClient } from '@rocketflare/kit-ai/models/internal/rerank'
+import type { ChatDelta, ChatParams } from '@rocketflare/kit-ai/models/types'
+import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** One answer of a scripted chat model. */

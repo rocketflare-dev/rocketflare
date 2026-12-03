@@ -12,7 +12,7 @@
 import {
   accessRequestListQuerySchema,
   decideAccessRequestSchemaFor,
-} from '@rocketflare/shared/access-requests'
+} from '@rocketflare/kit-contracts/identity/access-requests'
 import {
   adminTenantListQuerySchema,
   adminUserListQuerySchema,
@@ -20,18 +20,18 @@ import {
   setGlobalAdminRequestSchema,
   setTenantExternalOrgRequestSchema,
   suspendTenantRequestSchema,
-} from '@rocketflare/shared/admin'
+} from '@rocketflare/kit-contracts/admin'
 import {
   setTenantOverrideRequestSchema,
   updateFeatureFlagRequestSchema,
 } from '@rocketflare/shared/features'
-import { deleteTenantRequestSchema, type TenantRole } from '@rocketflare/shared/tenants'
+import { deleteTenantRequestSchema, type TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { z } from 'zod'
-import { resolveCookieAuth } from '../middleware/auth'
-import { contractsOf } from '../middleware/contracts'
-import { hostOf } from '../middleware/host'
-import { platformOf } from '../middleware/platform'
-import { requestRoleContracts, unitsOf } from '../middleware/units'
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
+import { contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { requestRoleContracts, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
@@ -51,11 +51,11 @@ import {
   setTenantSuspendedAs,
   setUserBlockedAs,
   updateFeatureFlagAs,
-} from '../services/admin-console'
-import { paginated } from '../utils/routes/pagination'
-import { withAuth } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate, validateFor } from '../utils/routes/validate'
+} from '@rocketflare/kit-core/admin/admin-console'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuth } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate, validateFor } from '@rocketflare/kit-core/http/validate'
 
 export const adminRouter = createRouter()
 

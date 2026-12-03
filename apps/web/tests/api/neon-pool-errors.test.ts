@@ -14,7 +14,7 @@
  *   tests/setup.ts makes, now waits on it too.
  */
 import { afterEach, describe, expect, it } from 'vitest'
-import { createNeonPool, routeNeonThroughProxy } from '@/db/client'
+import { createNeonPool, routeNeonThroughProxy } from '@rocketflare/kit-core/db/client'
 import { applyDbRoles } from '../../scripts/db-roles'
 import { waitForDatabase } from '../../scripts/lib/sql'
 import { type PgRelay, relay } from '../helpers/ws-pg-relay'

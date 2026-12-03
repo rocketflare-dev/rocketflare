@@ -5,7 +5,7 @@
  * - A2 PROMISED: a plain member is refused with its declared 403.
  * - A3 PROMISED: it refuses a request with no credentials.
  */
-import { listActivityRoute } from '@rocketflare/shared/routes/activity'
+import { listActivityRoute } from '@rocketflare/kit-contracts/routes/activity'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import {

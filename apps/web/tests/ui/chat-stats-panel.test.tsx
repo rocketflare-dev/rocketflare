@@ -7,10 +7,10 @@
 import type {
   ConversationCompactionStats,
   ConversationContextStats,
-} from '@rocketflare/shared/ai/chat'
+} from '@rocketflare/kit-contracts/ai/chat'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ChatStatsPanel, compactionState } from '@/ui/components/ai/ChatStatsPanel'
+import { ChatStatsPanel, compactionState } from '@rocketflare/kit-ui/components/chat/ChatStatsPanel'
 import { makeSession, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 
 const CONVERSATION_ID = '11111111-1111-4111-8111-111111111111'

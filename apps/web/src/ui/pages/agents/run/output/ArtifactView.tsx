@@ -7,13 +7,13 @@
  * only correct thing to do with them.
  */
 import { ArrowDownTrayIcon, DocumentMagnifyingGlassIcon } from '@heroicons/react/24/outline'
-import type { AgentArtifact } from '@rocketflare/shared/ai/artifacts'
-import { documentPath } from '@rocketflare/shared/ai/embeddings'
-import { filePath } from '@rocketflare/shared/files'
+import type { AgentArtifact } from '@rocketflare/kit-contracts/ai/artifacts'
+import { documentPath } from '@rocketflare/kit-contracts/ai/embeddings'
+import { filePath } from '@rocketflare/kit-contracts/files'
 import { Link } from 'react-router'
-import { JsonDisclosure, pretty, truncate } from '@/ui/components/agents/timeline/toolResults'
-import { Markdown } from '@/ui/components/ai/Markdown'
-import { formatBytes } from '@/ui/lib/format'
+import { JsonDisclosure, pretty, truncate } from '@rocketflare/kit-ui/components/agents/timeline/toolResults'
+import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
+import { formatBytes } from '@rocketflare/kit-ui/display/format'
 
 export function ArtifactView({ artifact }: { artifact: AgentArtifact }) {
   return (

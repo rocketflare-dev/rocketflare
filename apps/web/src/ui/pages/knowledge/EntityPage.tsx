@@ -16,21 +16,21 @@ import {
   entityPath,
   type Fact,
   type FactState,
-} from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { useState } from 'react'
 import { Link, useParams } from 'react-router'
-import { FactItem, factKeyLabel, useCanSettle } from '@/ui/components/knowledge/FactParts'
-import { PossibleMatch } from '@/ui/components/knowledge/PossibleMatch'
-import { EmptyState, PageHeader, SectionPanel, SkeletonRows } from '@/ui/components/shared'
-import { useDebounce } from '@/ui/hooks/useDebounce'
+import { FactItem, factKeyLabel, useCanSettle } from '@rocketflare/kit-ui/components/knowledge/FactParts'
+import { PossibleMatch } from '@rocketflare/kit-ui/components/knowledge/PossibleMatch'
+import { EmptyState, PageHeader, SectionPanel, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { useDebounce } from '@rocketflare/kit-ui/hooks/useDebounce'
 import {
   isStaleItem,
   useEntityCard,
   usePromoteCandidates,
   usePromoteEntity,
   useReviewItems,
-} from '@/ui/hooks/useKnowledge'
-import { ApiError } from '@/ui/lib/api-client'
+} from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { ApiError } from '@rocketflare/kit-ui/api/api-client'
 
 /** Current first: the order a key's facts are listed in. History follows, newest first. */
 const CURRENT: readonly FactState[] = ['conflicting', 'unconfirmed', 'accepted']

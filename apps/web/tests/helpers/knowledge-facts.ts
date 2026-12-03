@@ -8,10 +8,10 @@ import type {
   FactState,
   PossibleMatchCandidate,
   SourceKind,
-} from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
-import { documentGroups, documents, knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
-import type { AiKnowledgeDatabase } from '@/db/schema/pkg/ai-knowledge-database'
+import { documentGroups, documents, knowledgeEntities, knowledgeFacts } from '@rocketflare/kit-ai/schema'
+import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
 
 export async function seedDocument(
   db: AiKnowledgeDatabase,

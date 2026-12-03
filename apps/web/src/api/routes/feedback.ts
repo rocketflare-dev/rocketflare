@@ -16,16 +16,16 @@ import {
   feedbackMineQuerySchema,
   feedbackMineResponseSchema,
   feedbackTargetParamSchema,
-} from '@rocketflare/shared/ai/evals'
+} from '@rocketflare/kit-contracts/ai/evals'
 import {
   listFeedbackAs,
   myFeedbackAs,
   recordFeedbackAs,
   withdrawFeedbackAs,
-} from '../services/feedback'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-agents/evals/feedback'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const feedbackRouter = createRouter()
 

@@ -5,18 +5,18 @@
  * agent needs nothing else; an agent that calls a model needs a scripted client
  * (`scriptPlatformChat`).
  */
-import type { RunSubject } from '@rocketflare/shared/kit/agents'
-import type { AgentDirectory, AnyAgentDefinition } from '@/api/services/agents/definition'
-import { agentDirectoryOf } from '@/api/services/agents/kit-unit'
-import { enqueueRun, getRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { announceRunSettled } from '@/api/services/agents/settled'
-import { loggerFor } from '@/api/utils/core/logger'
-import type { AgentsDatabase } from '@/db/schema/pkg/agents-database'
-import { kitRoles } from '@/permissions/roles'
+import type { RunSubject } from '@rocketflare/kit-contracts/registry/agents'
+import type { AgentDirectory, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { agentDirectoryOf } from '@rocketflare/kit-agents/unit'
+import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { announceRunSettled } from '@rocketflare/kit-agents/runs/internal/settled'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import type { AgentsDatabase } from '@rocketflare/kit-agents/internal/database'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { testPlatform } from '../helpers/platform'
-import type { TestEnv } from '../mocks/bindings'
-import { testRuns } from '../mocks/bindings'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testHost } from './entry-points'
 
 export interface RunAgentOptions {

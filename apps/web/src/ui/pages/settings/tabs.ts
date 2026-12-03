@@ -17,11 +17,11 @@ import {
   SparklesIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
-import { SETTINGS_GUARD } from '@/ui/lib/kit-nav'
-import type { SettingsTabInfo } from '@/ui/lib/kit-ui'
+import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 
-export type { SettingsTabInfo } from '@/ui/lib/kit-ui'
-export { settingsTabPath } from '@/ui/lib/settings-path'
+export type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
+export { settingsTabPath } from '@rocketflare/kit-ui/navigation/settings-path'
 
 export type CoreSettingsTabId =
   | 'general'

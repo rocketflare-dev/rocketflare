@@ -50,7 +50,7 @@ import type {
   AgentRunWithEvents as RegisteredAgentRunWithEvents,
   AgentStats as RegisteredAgentStats,
   CreateAgentRunRequest as RegisteredCreateAgentRunRequest,
-} from '@rocketflare/shared/kit/agents'
+} from '@rocketflare/kit-contracts/registry/agents'
 import {
   evaluateFeaturesIn,
   evaluateFlagIn,
@@ -59,17 +59,17 @@ import {
   type FeatureFlagEvaluation as RegisteredFeatureFlagEvaluation,
   type FeatureName as RegisteredFeatureName,
   type TenantFeatureOverride as RegisteredTenantFeatureOverride,
-} from '@rocketflare/shared/kit/features'
+} from '@rocketflare/kit-contracts/registry/features'
 import type {
   JobEnvelopeSchema,
   JobEnvelope as RegisteredJobEnvelope,
   JobType as RegisteredJobType,
-} from '@rocketflare/shared/kit/jobs'
+} from '@rocketflare/kit-contracts/registry/jobs'
 import type {
   CoreSubject,
   FeatureSubject,
   Subjects as RegisteredSubjects,
-} from '@rocketflare/shared/kit/permissions'
+} from '@rocketflare/kit-contracts/registry/permissions'
 import { FEATURES, type FeatureName, type Subjects } from '@rocketflare/shared/permissions'
 import {
   type AgentKeyOf,

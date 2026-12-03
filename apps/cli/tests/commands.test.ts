@@ -1,13 +1,13 @@
 /** Command tests: tables vs `--json`, not-logged-in / forbidden exits, env key, config commands. */
 import { afterEach, describe, expect, it } from 'vitest'
-import { runActivityList } from '../src/commands/activity'
-import { runConfigGet, runConfigPath, runConfigSet } from '../src/commands/config'
-import { runGroupGrants, runGroupMembers, runGroupsList } from '../src/commands/groups'
-import { runKeysList } from '../src/commands/keys'
-import { runMembersList } from '../src/commands/members'
-import { runStatus } from '../src/commands/status'
-import { runWhoami } from '../src/commands/whoami'
-import { EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN, exitCodeFor, NotLoggedInError } from '../src/errors'
+import { runActivityList } from '@rocketflare/kit-cli/commands/activity'
+import { runConfigGet, runConfigPath, runConfigSet } from '@rocketflare/kit-cli/commands/config'
+import { runGroupGrants, runGroupMembers, runGroupsList } from '@rocketflare/kit-cli/commands/groups'
+import { runKeysList } from '@rocketflare/kit-cli/commands/keys'
+import { runMembersList } from '@rocketflare/kit-cli/commands/members'
+import { runStatus } from '@rocketflare/kit-cli/commands/status'
+import { runWhoami } from '@rocketflare/kit-cli/commands/whoami'
+import { EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN, exitCodeFor, NotLoggedInError } from '@rocketflare/kit-cli/errors'
 import {
   captureError,
   headersOf,

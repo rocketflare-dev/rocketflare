@@ -5,12 +5,12 @@
  * Thin: it validates, calls `listActivity` (`services/activity.ts`) with the caller's `auth`, and
  * answers. Who may read the feed and the tenant scope are the service's.
  */
-import { activityListQuerySchema } from '@rocketflare/shared/activity'
-import { listActivity } from '../services/activity'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { activityListQuerySchema } from '@rocketflare/kit-contracts/activity'
+import { listActivity } from '@rocketflare/kit-core/activity/activity'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const activityRouter = createRouter()
 

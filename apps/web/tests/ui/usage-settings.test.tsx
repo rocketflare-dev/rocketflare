@@ -6,7 +6,7 @@
  */
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { usageWindow } from '@/ui/hooks/useAiUsage'
+import { usageWindow } from '@rocketflare/kit-ui/hooks/useAiUsage'
 import UsageSettings from '@/ui/pages/settings/Usage'
 import { makeSession, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 

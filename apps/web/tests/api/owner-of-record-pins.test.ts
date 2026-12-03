@@ -12,11 +12,11 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { deleteDocument, listDocuments, setDocumentVisibility } from '@/api/services/ai/documents'
-import { deleteFile } from '@/api/services/ai/files'
-import { resolveMcpMember } from '@/api/services/mcp/caller'
-import type { StorageService } from '@/api/services/storage'
-import type { AuthContext } from '@/api/types'
+import { deleteDocument, listDocuments, setDocumentVisibility } from '@rocketflare/kit-ai/knowledge/documents/documents'
+import { deleteFile } from '@rocketflare/kit-ai/knowledge/documents/files'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
+import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { documents, files } from '@/db/schema'
 import {
   bearerHeader,
@@ -33,7 +33,7 @@ import { enableMcp, mcpTestEnv } from '../helpers/mcp'
 import { testStorage } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

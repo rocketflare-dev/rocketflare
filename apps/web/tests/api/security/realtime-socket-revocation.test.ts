@@ -5,11 +5,11 @@
  * (`WebSocketPair`, the Response) are stand-ins, since Node cannot carry a 101.
  */
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { applyIdentityEvent } from '@/api/services/idp-tenancy'
-import type { Realtime } from '@/api/services/realtime'
+import { applyIdentityEvent } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
+import { createNotificationsHub } from '@rocketflare/kit-platform-cloudflare/notifications-hub'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -20,7 +20,7 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
-import { createTestEnv, testHub } from '../../mocks/bindings'
+import { createTestEnv, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

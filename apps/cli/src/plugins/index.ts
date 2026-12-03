@@ -9,11 +9,11 @@
  * built-in commands, so `rocketflare --help` lists them together.
  */
 import { exampleFeatureCli } from './example-feature'
-import type { AnyCliPlugin } from './types'
+import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
 
 export const CLI_PLUGINS = [exampleFeatureCli] as const satisfies readonly AnyCliPlugin[]
 
 /** The barrel as a plain list. Iterate this; `CLI_PLUGINS` is for type derivation. */
 export const cliPlugins: readonly AnyCliPlugin[] = CLI_PLUGINS
 
-export type { ActionWrapper, AnyCliPlugin, CliPlugin } from './types'
+export type { ActionWrapper, AnyCliPlugin, CliPlugin } from '@rocketflare/kit-cli/plugins/types'

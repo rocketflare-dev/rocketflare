@@ -16,14 +16,14 @@
  */
 import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { KIT_UNIT_IDS } from '@/api/units'
-import { hashToken } from '@/api/utils/core/hash'
-import { randomToken } from '@/api/utils/core/ids'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import { teamInvitations } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { kitRoles, withCells } from '@/permissions'
+import { kitRoles, withCells } from '@rocketflare/kit-core/permissions/internal'
 import {
   createTestSession,
   createTestTenant,
@@ -33,7 +33,7 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

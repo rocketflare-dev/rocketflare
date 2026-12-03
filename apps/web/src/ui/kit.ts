@@ -11,7 +11,7 @@
  * it must import no page — the two `pages/` modules here are data.
  */
 import { contracts } from '@rocketflare/shared/contracts'
-import { createKitUi } from '@/ui/lib/kit-ui'
+import { createKitUi } from '@rocketflare/kit-ui/kit-ui'
 import { uiUnits } from '@/units/ui'
 import { brand } from './brand'
 import { NAV } from './nav'

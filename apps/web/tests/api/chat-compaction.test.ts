@@ -8,14 +8,14 @@
  * compare-and-set that makes two concurrent runs safe, the min-chars floor that stops a model call
  * per turn, and that a tenant with no provider degrades to "forgets" rather than a failing job.
  */
-import { KIT_CUSTOM_EVENTS } from '@rocketflare/shared/ai/agui'
-import { CHAT_COMPACTION_MIN_CHARS } from '@rocketflare/shared/ai/chat'
+import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
+import { CHAT_COMPACTION_MIN_CHARS } from '@rocketflare/kit-contracts/ai/chat'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { handleChatCompact } from '@/api/queues/handlers/chat-compact'
-import type { JobContext } from '@/api/queues/jobs'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
+import { handleChatCompact } from '../../../../packages/kit-ai/src/chat/chat-compact'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { loadConfig } from '@/config'
 import { conversations, messages } from '@/db/schema'
 import { kit } from '@/kit'
@@ -24,7 +24,7 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
+import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

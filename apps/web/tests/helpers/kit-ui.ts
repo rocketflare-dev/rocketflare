@@ -8,8 +8,8 @@
  * kit's merged with each unit's (and any `queryKeys` override), typed as `createKitUi` types them.
  */
 
-import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
-import { KIT_NAV, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { KIT_NAV, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 import {
   type AppQueryKeys,
   createKitUi,
@@ -18,7 +18,7 @@ import {
   type KitUiUnit,
   type MergedQueryKeys,
   type UiContracts,
-} from '@/ui/lib/kit-ui'
+} from '@rocketflare/kit-ui/kit-ui'
 
 /** The kit's items, grouped as a new app starts with them. */
 const FIXTURE_NAV = [

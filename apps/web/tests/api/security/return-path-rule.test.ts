@@ -2,15 +2,15 @@
  * The same-origin path rule shared by the server guard and the SPA: a return path may not contain
  * a control character or a backslash anywhere, and must resolve on the same origin.
  */
-import { isSameOriginPath, redirectToSchema } from '@rocketflare/shared/auth'
+import { isSameOriginPath, redirectToSchema } from '@rocketflare/kit-contracts/identity/auth'
 import { describe, expect, it } from 'vitest'
-import { safeRedirectPath } from '@/api/auth/login-redirects'
-import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
+import { safeRedirectPath } from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
+import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { loadConfig } from '@/config'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const OFF_ORIGIN_PATHS = [

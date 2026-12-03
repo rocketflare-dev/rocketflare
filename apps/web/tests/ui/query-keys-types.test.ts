@@ -7,12 +7,12 @@
  */
 import { testKitUi } from '@testkit/integration'
 import { describe, expectTypeOf, it } from 'vitest'
-import { defineDomainUi } from '@/plugins/api/ui-wiring'
+import { defineDomainUi } from '@rocketflare/kit-sdk/ui-wiring'
 import { kitUi } from '@/ui/kit'
-import { KIT_NAV, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
-import { createKitUi, type KitUiUnit } from '@/ui/lib/kit-ui'
-import type { UnitQueryKeys } from '@/ui/lib/query-key-merge'
-import { type KitQueryKeys, queryKeys } from '@/ui/lib/query-keys'
+import { KIT_NAV, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
+import { createKitUi, type KitUiUnit } from '@rocketflare/kit-ui/kit-ui'
+import type { UnitQueryKeys } from '../../../../packages/kit-ui/src/api/query-key-merge'
+import { type KitQueryKeys, queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import { type AppUiUnit, uiUnits } from '@/units/ui'
 
 const assembly = {

@@ -21,11 +21,11 @@ import {
   useCreateAgentRun,
   useResolveInterrupt,
   useSendSteering,
-} from '@/ui/hooks/useAgents'
-import { useRunStream } from '@/ui/hooks/useRunStream'
-import { useSetAutonomyLimit, useUnitInventory } from '@/ui/hooks/useUnitInventory'
-import { ApiError, setUnauthorizedHandler } from '@/ui/lib/api-client'
-import { streamRunAgui } from '@/ui/lib/runAguiStream'
+} from '@rocketflare/kit-ui/hooks/useAgents'
+import { useRunStream } from '../../../../packages/kit-ui/src/hooks/useRunStream'
+import { useSetAutonomyLimit, useUnitInventory } from '@rocketflare/kit-ui/hooks/useUnitInventory'
+import { ApiError, setUnauthorizedHandler } from '@rocketflare/kit-ui/api/api-client'
+import { streamRunAgui } from '../../../../packages/kit-ui/src/streams/runAguiStream'
 import { envelope, type PinCase, pinRequests, recordFetch } from './helpers/route-pins'
 
 const RUN = 'run/1 ?x'

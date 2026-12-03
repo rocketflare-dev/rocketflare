@@ -7,7 +7,7 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { Modal } from '@/ui/components/shared/Modal'
+import { Modal } from '../../../../packages/kit-ui/src/components/shared/Modal'
 
 const FOCUSABLE =
   'button:not([tabindex="-1"]), input, select, textarea, [tabindex]:not([tabindex="-1"])'

@@ -22,7 +22,7 @@ import {
   packRules,
   roleProperties,
   unpackRules,
-} from '@/permissions'
+} from '@rocketflare/kit-core/permissions/internal'
 
 /** Every role the app registers: the kit's four and any its `APP_ROLES` adds. */
 const ROLES = kit.contracts.roles.keys

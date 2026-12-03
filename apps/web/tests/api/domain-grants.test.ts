@@ -14,17 +14,17 @@
 
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { authMiddleware, unitMiddleware } from '@/api/middleware/auth'
-import { configMiddleware } from '@/api/middleware/config'
-import { isAdminLevel } from '@/api/middleware/permissions'
-import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { pluginTools } from '@/api/services/ai/tools'
-import { authRequester, runRequester } from '@/api/services/member-ability'
-import type { AppEnv } from '@/api/types'
+import { authMiddleware, unitMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { isAdminLevel } from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
+import { pluginTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { authRequester, runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
 import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { abilityFromPackedRules, buildAbility, packRules } from '@/permissions'
+import { abilityFromPackedRules, buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
 import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
@@ -46,7 +46,7 @@ import {
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv } from '../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

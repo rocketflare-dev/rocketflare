@@ -29,7 +29,7 @@ import {
   DocumentTextIcon,
   ListBulletIcon,
 } from '@heroicons/react/24/outline'
-import { EMBEDDING_DIM } from '@rocketflare/shared/ai/config'
+import { EMBEDDING_DIM } from '@rocketflare/kit-contracts/ai/config'
 import {
   DOCUMENT_UPLOAD_TYPES,
   DOCUMENT_WINDOW_CHARS,
@@ -38,11 +38,11 @@ import {
   documentTypeLabel,
   isDocumentUploadMimeType,
   windowStart,
-} from '@rocketflare/shared/ai/embeddings'
-import { filePath, isEmbeddableMimeType } from '@rocketflare/shared/files'
+} from '@rocketflare/kit-contracts/ai/embeddings'
+import { filePath, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useParams, useSearchParams } from 'react-router'
-import { Markdown } from '@/ui/components/ai/Markdown'
+import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
 import {
   EmptyState,
   PageHeader,
@@ -51,13 +51,13 @@ import {
   SkeletonRows,
   type TabConfig,
   URLTabs,
-} from '@/ui/components/shared'
-import { useDocument, useDocumentContent, useDocumentPassages } from '@/ui/hooks/useDocuments'
-import { useNavGuard } from '@/ui/hooks/useNavGuard'
-import { ApiError } from '@/ui/lib/api-client'
-import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
-import { formatBytes, formatDateTime } from '@/ui/lib/format'
-import { highlightMatches, looksLikeMarkdown } from '@/ui/lib/highlight'
+} from '@rocketflare/kit-ui/components/shared'
+import { useDocument, useDocumentContent, useDocumentPassages } from '@rocketflare/kit-ui/hooks/useDocuments'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { ApiError } from '@rocketflare/kit-ui/api/api-client'
+import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
+import { formatBytes, formatDateTime } from '@rocketflare/kit-ui/display/format'
+import { highlightMatches, looksLikeMarkdown } from '@rocketflare/kit-ui/components/documents/highlight'
 import { DocumentFactsPanel } from './DocumentFactsPanel'
 
 /** Content types whose converted text is markdown, so it renders rather than sits in a `<pre>`. */

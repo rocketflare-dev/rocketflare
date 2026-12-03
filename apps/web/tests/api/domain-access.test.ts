@@ -22,24 +22,24 @@ import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@/api/middleware/auth'
-import { configMiddleware } from '@/api/middleware/config'
-import { errorHandler } from '@/api/middleware/error-handler'
-import { mountPublicRoutes } from '@/api/middleware/public-mounts'
-import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { jobDispatchOf, unitMayRun } from '@/api/queues/jobs'
-import { type ScheduledTask, UnitTaskUndeclaredError } from '@/api/scheduled'
-import { recipientsFor } from '@/api/services/agents/hitl'
-import { buildAgentTools } from '@/api/services/ai/tools'
-import { runUnitToggledHooks } from '@/api/services/domain-settings'
-import { authRequester, runRequester } from '@/api/services/member-ability'
-import { readPublicSiteSwitch } from '@/api/services/public-site-switch'
-import type { AppEnv } from '@/api/types'
-import { loggerFor } from '@/api/utils/core/logger'
+import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import { mountPublicRoutes } from '@rocketflare/kit-core/http/middleware/public-mounts'
+import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
+import { jobDispatchOf, unitMayRun } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { type ScheduledTask, UnitTaskUndeclaredError } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { runUnitToggledHooks } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { authRequester, runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { readPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { kitRoles, resolveOpenDomains } from '@/permissions'
+import { kitRoles, resolveOpenDomains } from '@rocketflare/kit-core/permissions/internal'
 import {
   createRouter,
   DomainUnavailableError,
@@ -80,7 +80,7 @@ import {
   createTestEnv,
   stubs,
   waitOnExecutionContext,
-} from '../mocks/bindings'
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

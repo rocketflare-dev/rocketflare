@@ -16,7 +16,7 @@ import {
   removeMemberRoute,
   setMemberGroupsRoute,
   updateMemberRoleRoute,
-} from '@rocketflare/shared/routes/members'
+} from '@rocketflare/kit-contracts/routes/members'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

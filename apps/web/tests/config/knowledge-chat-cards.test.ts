@@ -5,15 +5,15 @@
  * `lookup_facts` and `search_knowledge`'s `facts` block; nothing for any other tool or shape;
  * at most `CHAT_ENTITY_CARD_MAX_FACTS` facts a card; one card per entity across calls.
  */
-import { KIT_CUSTOM_EVENTS, type KitAguiEvent } from '@rocketflare/shared/ai/agui'
+import { KIT_CUSTOM_EVENTS, type KitAguiEvent } from '@rocketflare/kit-contracts/ai/agui'
 import {
   CHAT_ENTITY_CARD_MAX_FACTS,
   entityCardsFromToolCalls,
   entityCardsFromToolResult,
   entityPath,
-} from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { describe, expect, it } from 'vitest'
-import { aguiToolEvents } from '@/api/services/ai/agui'
+import { aguiToolEvents } from '@rocketflare/kit-ai/chat/internal/agui'
 
 const ENTITY = { kind: 'staging', type: 'crm.customer', id: 'e-1', name: 'Harbour View Dental' }
 const DOC = '55555555-5555-4555-8555-555555555555'

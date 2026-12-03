@@ -10,11 +10,11 @@
  */
 import type { RawRuleOf } from '@casl/ability'
 import type { PackRule } from '@casl/ability/extra'
-import type { FeatureNameFrom } from './kit/features'
-import type { AppAbilityFrom, SubjectsFrom, UnitSubject } from './kit/permissions'
+import type { FeatureNameFrom } from '@rocketflare/kit-contracts/registry/features'
+import type { AppAbilityFrom, SubjectsFrom, UnitSubject } from '@rocketflare/kit-contracts/registry/permissions'
 import { type CONTRACT_UNITS, contracts } from './units'
 
-export { CORE_FEATURES } from './kit/features'
+export { CORE_FEATURES } from '@rocketflare/kit-contracts/registry/features'
 export {
   ACTIONS,
   type Actions,
@@ -28,7 +28,7 @@ export {
   packedRulesSchema,
   type Role,
   roleSchema,
-} from './kit/permissions'
+} from '@rocketflare/kit-contracts/registry/permissions'
 
 /**
  * Core feature keys plus every unit's, core first (`FEATURE_FLAGS` in `features.ts` is the same

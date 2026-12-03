@@ -13,10 +13,10 @@ import {
   ShieldCheckIcon,
   UserCircleIcon,
 } from '@heroicons/react/24/outline'
-import type { QuickLink } from '@/ui/components/plugin-slots'
-import { ACTIVITY_GUARD, ADMIN_GUARD, SETTINGS_GUARD } from '@/ui/lib/kit-nav'
+import type { QuickLink } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
+import { ACTIVITY_GUARD, ADMIN_GUARD, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 
-export type { QuickLink } from '@/ui/components/plugin-slots'
+export type { QuickLink } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 
 export const CORE_QUICK_LINKS: QuickLink[] = [
   {

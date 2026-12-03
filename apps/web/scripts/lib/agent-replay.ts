@@ -9,9 +9,9 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { AgentKey } from '@rocketflare/shared/kit/agents'
-import type { KitContracts } from '@rocketflare/shared/kit/contracts'
-import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
+import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { count, desc, eq, or } from 'drizzle-orm'
 import { devWorkersAiMode } from '../../../../scripts/lib/dev-ai.mjs'
 import { readDevVarsFile } from '../../../../scripts/lib/dev-ports.mjs'
@@ -20,7 +20,7 @@ import {
   type AnyAgentDefinition,
   agentOf,
   isInstalledAgent,
-} from '../../src/api/services/agents/definition'
+} from '@rocketflare/kit-agents/definition'
 import {
   exportRunRecording,
   listReplayableRuns,
@@ -28,15 +28,15 @@ import {
   type ReplayMode,
   type ReplayResult,
   replayRun,
-} from '../../src/api/services/agents/replay'
-import type { RuntimeEnv } from '../../src/api/services/agents/runtime'
-import type { CoreUnit } from '../../src/api/units'
-import { loggerFor } from '../../src/api/utils/core/logger'
-import { closeAllDatabases, type Database } from '../../src/db/client'
-import { agentRuns } from '../../src/db/schema/pkg/agents'
-import { tenants } from '../../src/db/schema/pkg/core'
-import type { AppConfig } from '../../src/kit-config/registry'
-import type { Platform } from '../../src/platform/types'
+} from '@rocketflare/kit-agents/runtime/internal/replay'
+import type { RuntimeEnv } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { closeAllDatabases, type Database } from '@rocketflare/kit-core/db/client'
+import { agentRuns } from '@rocketflare/kit-agents/schema'
+import { tenants } from '@rocketflare/kit-core/schema'
+import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
 
 /**
  * What a replay needs from the app, handed in by its entry (`scripts/agent-replay.ts`): the agents

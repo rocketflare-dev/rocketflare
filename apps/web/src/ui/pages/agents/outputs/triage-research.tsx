@@ -7,9 +7,9 @@ import {
   type TriageResearchOutput,
   triageResearchOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { Markdown } from '@/ui/components/ai/Markdown'
-import { Provenance } from '@/ui/components/shared'
-import { useCitationSources } from '@/ui/hooks/useCitationSources'
+import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
+import { Provenance } from '@rocketflare/kit-ui/components/shared'
+import { useCitationSources } from '@rocketflare/kit-ui/hooks/useCitationSources'
 import type { AgentOutput, AgentOutputProps } from './types'
 
 const ROUTE_LABEL: Record<TriageResearchOutput['route'], string> = {

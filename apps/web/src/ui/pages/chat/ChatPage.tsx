@@ -17,31 +17,31 @@ import {
   StopIcon,
   TrashIcon,
 } from '@heroicons/react/24/outline'
-import type { KitNoticeCode } from '@rocketflare/shared/ai/agui'
-import type { Conversation } from '@rocketflare/shared/ai/chat'
-import { documentCardsFromToolCalls } from '@rocketflare/shared/ai/embeddings'
-import { entityCardsFromToolCalls } from '@rocketflare/shared/ai/knowledge-facts'
+import type { KitNoticeCode } from '@rocketflare/kit-contracts/ai/agui'
+import type { Conversation } from '@rocketflare/kit-contracts/ai/chat'
+import { documentCardsFromToolCalls } from '@rocketflare/kit-contracts/ai/embeddings'
+import { entityCardsFromToolCalls } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
-import { ChatBubble } from '@/ui/components/ai/ChatBubble'
-import { ChatStatsPanel } from '@/ui/components/ai/ChatStatsPanel'
-import { FeedbackThumbs } from '@/ui/components/ai/FeedbackThumbs'
-import { ConfirmModal, EmptyState, PaginationControls, SkeletonRows } from '@/ui/components/shared'
-import { useChatReadiness } from '@/ui/hooks/useAiConfig'
+import { ChatBubble } from '@rocketflare/kit-ui/components/chat/ChatBubble'
+import { ChatStatsPanel } from '@rocketflare/kit-ui/components/chat/ChatStatsPanel'
+import { FeedbackThumbs } from '@rocketflare/kit-ui/components/chat/FeedbackThumbs'
+import { ConfirmModal, EmptyState, PaginationControls, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { useChatReadiness } from '@rocketflare/kit-ui/hooks/useAiConfig'
 import {
   useConversation,
   useConversations,
   useCreateConversation,
   useDeleteConversation,
   useSendMessage,
-} from '@/ui/hooks/useChat'
-import { useMyFeedback } from '@/ui/hooks/useFeedback'
-import { useHandOverMessage } from '@/ui/hooks/useHandOver'
-import { useNavGuard } from '@/ui/hooks/useNavGuard'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { isAiNotConfigured } from '@/ui/lib/aguiStream'
-import { KNOWLEDGE_FACTS_GUARD } from '@/ui/lib/feature-guards'
-import { timeAgo } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/hooks/useChat'
+import { useMyFeedback } from '@rocketflare/kit-ui/hooks/useFeedback'
+import { useHandOverMessage } from '@rocketflare/kit-ui/hooks/useHandOver'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'
+import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
+import { timeAgo } from '@rocketflare/kit-ui/display/format'
 
 /** Whether the inspector was left open. Remembered, because it is a working posture, not a task. */
 const STATS_PREFERENCE_KEY = 'chat:stats'

@@ -6,9 +6,9 @@
 import { CommandLineIcon } from '@heroicons/react/24/outline'
 import { useMemo } from 'react'
 import { useSearchParams } from 'react-router'
-import { AuthCard, SignedInAs } from '@/ui/components/AuthCard'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { loopbackPort, useCliSignIn } from '@/ui/hooks/useCliSignIn'
+import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { loopbackPort, useCliSignIn } from '@rocketflare/kit-ui/hooks/useCliSignIn'
 
 export default function CliConfirm() {
   const [searchParams] = useSearchParams()

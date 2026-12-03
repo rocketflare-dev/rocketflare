@@ -7,7 +7,7 @@
  * ranks are carried, ties break deterministically).
  */
 
-import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/shared/ai/embeddings'
+import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { describe, expect, it } from 'vitest'
 import {
   CHARS_PER_TOKEN,
@@ -21,7 +21,7 @@ import {
   normalizeLineEndings,
   overlapTail,
   type TextChunk,
-} from '@/api/services/ai/chunking'
+} from '@rocketflare/kit-ai/knowledge/documents/internal/chunking'
 import {
   anyTermTsquery,
   candidatePoolSize,
@@ -29,7 +29,7 @@ import {
   LEXICAL_MAX_TERMS,
   RRF_K,
   vectorLiteral,
-} from '@/api/services/ai/retrieval'
+} from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 
 const words = (n: number, w = 'lorem') => Array.from({ length: n }, (_, i) => `${w}${i}`).join(' ')
 

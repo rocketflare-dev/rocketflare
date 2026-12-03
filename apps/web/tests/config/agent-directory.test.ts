@@ -13,27 +13,27 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { assertAutonomyTarget } from '@/api/services/agents/autonomy-limits'
+import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
 import {
   type AnyAgentEntry,
   agentDefinitions,
   agentOf,
   createAgentDirectory,
   isInstalledAgent,
-} from '@/api/services/agents/definition'
+} from '@rocketflare/kit-agents/definition'
 import {
   AgentDirectoryMissingError,
   agentDirectoryOf,
   createKitAgentsUnit,
-} from '@/api/services/agents/kit-unit'
+} from '@rocketflare/kit-agents/unit'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { agentTriggerSubscribers, bindableAgents } from '@/api/services/agents/triggers'
-import { approversFor } from '@/api/services/agents/visibility'
-import { assertBudgetTarget } from '@/api/services/budgets'
-import { KIT_UNIT_IDS } from '@/api/units'
+import { agentTriggerSubscribers, bindableAgents } from '@rocketflare/kit-agents/runs/triggers'
+import { approversFor } from '../../../../packages/kit-agents/src/runs/visibility'
+import { assertBudgetTarget } from '@rocketflare/kit-agents/budgets/budgets'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { importTarget, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { testHost } from '../helpers/entry-points'
 

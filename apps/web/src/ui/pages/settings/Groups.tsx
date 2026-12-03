@@ -8,9 +8,9 @@
  * changes who can see content and the user should not discover that afterwards.
  */
 import { PlusIcon, TrashIcon, UserGroupIcon, UsersIcon } from '@heroicons/react/24/outline'
-import type { Group, GroupType } from '@rocketflare/shared/groups'
+import type { Group, GroupType } from '@rocketflare/kit-contracts/org/groups'
 import { useState } from 'react'
-import { ConfirmModal, EmptyState, SectionPanel, SkeletonRows } from '@/ui/components/shared'
+import { ConfirmModal, EmptyState, SectionPanel, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import {
   useCreateGroup,
   useCreateGroupType,
@@ -18,9 +18,9 @@ import {
   useDeleteGroupType,
   useGroups,
   useGroupTypes,
-} from '@/ui/hooks/useGroups'
-import { useInUseDelete } from '@/ui/hooks/useInUseDelete'
-import { describeInUse } from '@/ui/lib/group-in-use'
+} from '@rocketflare/kit-ui/hooks/useGroups'
+import { useInUseDelete } from '@rocketflare/kit-ui/hooks/useInUseDelete'
+import { describeInUse } from '@rocketflare/kit-ui/display/group-in-use'
 import { GroupMembersModal } from './GroupMembersModal'
 
 export default function GroupsSettings() {

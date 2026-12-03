@@ -9,7 +9,7 @@ import {
   loadConfig,
   oauthRedirectUri,
 } from '@/config'
-import { RecordingMailer } from '../mocks/email'
+import { RecordingMailer } from '@rocketflare/kit-core/testing/internal/email'
 
 const base = {
   APP_ENV: 'development',

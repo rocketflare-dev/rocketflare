@@ -10,15 +10,15 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CliApiError } from '../src/api'
+import { CliApiError } from '../../../packages/kit-cli/src/api'
 import {
   runAgentsInspect,
   runAgentsInventory,
   runAgentsList,
   runAgentsRun,
-} from '../src/commands/agents'
-import { runFeaturesList } from '../src/commands/features'
-import { EXIT_ERROR, exitCodeFor } from '../src/errors'
+} from '@rocketflare/kit-cli/commands/agents'
+import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
+import { EXIT_ERROR, exitCodeFor } from '@rocketflare/kit-cli/errors'
 import {
   captureError,
   jsonResponse,

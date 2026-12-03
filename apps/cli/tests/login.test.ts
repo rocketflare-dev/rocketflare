@@ -7,8 +7,8 @@ import {
   loginFlow,
   logoutFlow,
   startCallbackServer,
-} from '../src/auth'
-import { createMemoryLogger } from '../src/utils/logger'
+} from '../../../packages/kit-cli/src/auth'
+import { createMemoryLogger } from '@rocketflare/kit-cli/logger'
 import {
   jsonResponse,
   mockFetch,

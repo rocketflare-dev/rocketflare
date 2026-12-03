@@ -25,13 +25,13 @@ import {
   promoteEntityAs,
   reviewFactAs,
   reviewReaderOf,
-} from '@/api/services/knowledge/facts-admin'
-import type { AuthContext } from '@/api/types'
-import type { Database } from '@/db/client'
+} from '@rocketflare/kit-ai/knowledge/facts/facts-admin'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { activityEvents } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'

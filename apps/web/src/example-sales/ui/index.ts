@@ -6,7 +6,7 @@ import {
   exampleSalesShared,
 } from '@rocketflare/shared/example-sales/index'
 import { lazy } from 'react'
-import { defineDomainUi, type NavGuard } from '@/plugins/api/ui-wiring'
+import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import { exampleSalesQueryKeys } from './query-keys'
 
 const LeadsPage = lazy(() => import('./pages/LeadsPage'))

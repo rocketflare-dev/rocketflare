@@ -7,12 +7,12 @@
  *
  * Rows are left in the test database, as the test suites leave theirs (`.claude/rules/kit/testing.md`).
  */
-import type { EvalCase } from '@rocketflare/shared/ai/evals'
+import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
 import { and, eq } from 'drizzle-orm'
-import { contextualizeDocument } from '@/api/services/ai/contextualize'
-import { ingestText } from '@/api/services/ai/ingest'
-import { setTenantOverride } from '@/api/services/features'
-import { agentModels, documents, messages } from '@/db/schema/pkg/ai'
+import { contextualizeDocument } from '@rocketflare/kit-ai/knowledge/documents/internal/contextualize'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { agentModels, documents, messages } from '@rocketflare/kit-ai/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -21,7 +21,7 @@ import {
 import { setupTestDatabase } from '../../web/tests/helpers/db'
 import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/helpers/platform'
-import type { TestEnv } from '../../web/tests/mocks/bindings'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { Corpus } from './corpus'
 import {
   EVAL_CONTEXT,

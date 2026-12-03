@@ -15,13 +15,13 @@
 import {
   autonomyLimitParamsSchema,
   setAutonomyLimitRequestSchema,
-} from '@rocketflare/shared/ai/governance'
-import { unitsOf } from '../middleware/units'
-import { removeAutonomyLimitAs, setAutonomyLimitAs } from '../services/agents/autonomy-limits'
+} from '@rocketflare/kit-contracts/ai/governance'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { removeAutonomyLimitAs, setAutonomyLimitAs } from '@rocketflare/kit-agents/governance/autonomy-limits'
 import { agentDirectory } from '../services/agents/registry'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const agentsAutonomyRouter = createRouter()
 

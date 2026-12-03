@@ -5,7 +5,7 @@
  * "never widened to string" asserts it of this type, which is a key no string can be when there is
  * nothing to narrow to. Types only.
  */
-import type { AgentKey, DeclaredAgentKeyFrom } from '@rocketflare/shared/kit/agents'
+import type { AgentKey, DeclaredAgentKeyFrom } from '@rocketflare/kit-contracts/registry/agents'
 import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 
 /** Whether the app's units declare at least one agent. */

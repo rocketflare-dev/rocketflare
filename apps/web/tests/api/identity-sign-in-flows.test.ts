@@ -14,30 +14,30 @@
  */
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cliLoginStart, confirmCliLogin, validateCliRedirectUri } from '@/api/auth/cli-login'
-import { type CookieJar, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { establishSession } from '@/api/auth/login'
-import { safeRedirectPath } from '@/api/auth/login-redirects'
-import { issueMagicLinkToken } from '@/api/auth/magic-link'
-import { verifyMagicLinkSignIn } from '@/api/auth/magic-link-sign-in'
+import { cliLoginStart, confirmCliLogin, validateCliRedirectUri } from '@rocketflare/kit-core/identity/sign-in/cli-login'
+import { type CookieJar, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { establishSession } from '@rocketflare/kit-core/identity/sign-in/login'
+import { safeRedirectPath } from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
+import { issueMagicLinkToken } from '../../../../packages/kit-core/src/identity/sign-in/magic-link'
+import { verifyMagicLinkSignIn } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import {
   decodeOAuthFlow,
   encodeOAuthFlow,
   finishOAuthSignIn,
   type OAuthFlowState,
   startOAuthSignIn,
-} from '@/api/auth/oauth-sign-in'
-import { selectSessionTenant } from '@/api/auth/session-actions'
-import { NOT_REQUIRED } from '@/api/auth/sso-policy'
-import { assertSameOrigin } from '@/api/middleware/csrf'
-import type { AuthContext } from '@/api/types'
-import { createLogger } from '@/api/utils/core/logger'
+} from '@rocketflare/kit-core/identity/sign-in/oauth-sign-in'
+import { selectSessionTenant } from '@rocketflare/kit-core/identity/sessions/session-actions'
+import { NOT_REQUIRED } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
+import { assertSameOrigin } from '@rocketflare/kit-core/http/middleware/csrf'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, testHub } from '../mocks/bindings'
+import { createTestEnv, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const logger = createLogger({ level: 'silent' })

@@ -8,10 +8,10 @@ import {
   PaginationControls,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useMarkNotificationsRead, useNotifications } from '@/ui/hooks/useNotifications'
-import { formatDateTime } from '@/ui/lib/format'
-import { notificationLink } from '@/ui/lib/notificationLink'
+} from '@rocketflare/kit-ui/components/shared'
+import { useMarkNotificationsRead, useNotifications } from '@rocketflare/kit-ui/hooks/useNotifications'
+import { formatDateTime } from '@rocketflare/kit-ui/display/format'
+import { notificationLink } from '@rocketflare/kit-ui/navigation/notificationLink'
 
 export default function Notifications() {
   const [unreadOnly, setUnreadOnly] = useState(false)

@@ -14,11 +14,11 @@ import {
   PUBLIC_ACTOR,
   personActor,
   type SystemActor,
-} from '@/permissions'
-import { type AbilityContext, buildAbility as buildAbilityDirect } from '@/permissions/abilities'
-import { resolveCondition } from '@/permissions/conditions'
-import { instanceOf } from '@/permissions/subjects'
-import { SystemActorUnitError, systemActor } from '@/permissions/system-actor'
+} from '@rocketflare/kit-core/permissions/internal'
+import { type AbilityContext, buildAbility as buildAbilityDirect } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { resolveCondition } from '../../../../packages/kit-core/src/permissions/conditions'
+import { instanceOf } from '@rocketflare/kit-core/permissions/internal/subjects'
+import { SystemActorUnitError, systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 
 const ME = '00000000-0000-4000-8000-0000000000aa'
 const person = personActor('session', { userId: ME, tenantId: 't', role: 'member', groupIds: [] })

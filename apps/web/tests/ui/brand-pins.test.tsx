@@ -9,7 +9,7 @@
 import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav from '@/ui/components/SideNav'
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import Login from '@/ui/pages/Login'
 import {
   type FetchLike,

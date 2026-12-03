@@ -4,11 +4,11 @@
  * JSON answer is parsed with the contract's response schema (resolved from the app's contracts
  * when the contract is a function of them).
  */
-import { defineRoute } from '@rocketflare/shared/routes/contract'
+import { defineRoute } from '@rocketflare/kit-contracts/routes/contract'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { ApiError } from '@/ui/lib/api-client'
-import { callRoute, routeUrl } from '@/ui/lib/route-call'
+import { ApiError } from '@rocketflare/kit-ui/api/api-client'
+import { callRoute, routeUrl } from '../../../../packages/kit-ui/src/api/route-call'
 import { errorResponse, jsonResponse } from './helpers/renderWithProviders'
 
 const thing = z.object({ id: z.string(), at: z.coerce.date() })

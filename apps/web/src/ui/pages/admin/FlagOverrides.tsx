@@ -9,13 +9,13 @@
 import { TrashIcon } from '@heroicons/react/24/outline'
 import type { FeatureFlag } from '@rocketflare/shared/features'
 import { useState } from 'react'
-import { showToast } from '@/ui/components/shared'
-import { useAdminTenants } from '@/ui/hooks/useAdminTenants'
+import { showToast } from '@rocketflare/kit-ui/components/shared'
+import { useAdminTenants } from '@rocketflare/kit-ui/hooks/useAdminTenants'
 import {
   useClearTenantOverride,
   useFlagOverrides,
   useSetTenantOverride,
-} from '@/ui/hooks/useFeatureFlags'
+} from '@rocketflare/kit-ui/hooks/useFeatureFlags'
 
 export function FlagOverrides({ flag }: { flag: FeatureFlag }) {
   const [open, setOpen] = useState(false)

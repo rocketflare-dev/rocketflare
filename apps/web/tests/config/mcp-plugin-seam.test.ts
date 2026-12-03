@@ -7,13 +7,13 @@
  * the script's copies of the rules to this app's TypeScript originals; what `pnpm plugin check`
  * reads out of a plugin's source is the kit's tooling, `tests/kit-only/plugin-check-mcp.test.ts`.
  */
-import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
-import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/shared/mcp'
+import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
+import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/kit-contracts/mcp'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import { admittedPluginTools, CORE_TOOL_NAMES } from '@/api/services/ai/tools'
-import { isReservedPath } from '@/api/utils/routes/api-prefixes'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { admittedPluginTools, CORE_TOOL_NAMES } from '@rocketflare/kit-ai/knowledge/tools'
+import { isReservedPath } from '@rocketflare/kit-core/http/api-prefixes'
 import {
   isReservedPluginPath,
   CORE_TOOL_NAMES as LIB_CORE_TOOL_NAMES,

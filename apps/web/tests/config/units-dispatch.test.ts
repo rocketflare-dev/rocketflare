@@ -11,14 +11,14 @@
  */
 import { JOB_TYPES } from '@rocketflare/shared/jobs'
 import { describe, expect, it } from 'vitest'
-import { jobDispatchOf } from '@/api/queues/jobs'
-import type { ScheduledTask } from '@/api/scheduled'
-import { declaresTenancy, scheduledTasksOf } from '@/api/scheduled'
-import { grantableUnits } from '@/api/services/domain-grants'
-import { unitAccessDefaults } from '@/api/services/domain-settings'
-import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS, ownerUnitId } from '@/api/units'
+import { jobDispatchOf } from '@rocketflare/kit-core/jobs/internal/consumer'
+import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { declaresTenancy, scheduledTasksOf } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { grantableUnits } from '@rocketflare/kit-core/org/internal/domain-grants'
+import { unitAccessDefaults } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS, ownerUnitId } from '@rocketflare/kit-core/units/units'
 import { kit } from '@/kit'
-import type { AnyServerPlugin, DomainDefinition } from '@/plugins/types'
+import type { AnyServerPlugin, DomainDefinition } from '@rocketflare/kit-sdk/plugin-types'
 import { serverUnits } from '@/units/server'
 
 const KIT_IDS: readonly string[] = Object.values(KIT_UNIT_IDS)

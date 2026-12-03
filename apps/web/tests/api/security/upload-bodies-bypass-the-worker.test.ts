@@ -6,9 +6,9 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { MAX_JSON_BODY_BYTES } from '@/api/middleware/body-limit'
-import { MAX_WORKER_UPLOAD_BYTES } from '@/api/services/uploads/service'
-import { uploadTargets } from '@/api/services/uploads/targets'
+import { MAX_JSON_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
+import { MAX_WORKER_UPLOAD_BYTES } from '@rocketflare/kit-core/files/uploads'
+import { uploadTargets } from '@rocketflare/kit-core/files/upload-targets'
 import { kit } from '@/kit'
 import {
   createTestSession,
@@ -17,7 +17,7 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

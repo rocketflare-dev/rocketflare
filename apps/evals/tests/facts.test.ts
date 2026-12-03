@@ -6,7 +6,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { entityTypeIssues } from '@/api/services/knowledge/registry'
+import { entityTypeIssues } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import { type Corpus, loadCorpus } from '../kit/corpus'
 import { DATASETS_DIR } from '../kit/dataset'
 import { corpusEntityTypes, type StoredFact, scoreConflicts } from '../kit/facts'

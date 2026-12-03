@@ -30,7 +30,7 @@ import {
   updatePromptRoute,
   upsertAgentModelRoute,
   upsertAiConfigRoute,
-} from '@rocketflare/shared/routes/ai'
+} from '@rocketflare/kit-contracts/routes/ai'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

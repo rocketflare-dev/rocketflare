@@ -11,7 +11,7 @@ import {
   setResourceGroups,
   visibilityResourceFor,
   visibilityResources,
-} from '@/api/services/access'
+} from '@rocketflare/kit-core/permissions/internal/access'
 import { documentGroups, documents, groups, groupTypes } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

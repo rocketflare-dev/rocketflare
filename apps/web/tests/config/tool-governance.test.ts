@@ -13,16 +13,16 @@ import { fileURLToPath } from 'node:url'
 import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/definition'
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import {
   buildInventory,
   governanceFindings,
   inventoryAgent,
   inventoryTool,
-} from '@/api/services/agents/inventory'
+} from '@rocketflare/kit-agents/governance/inventory'
 import { agentDirectory } from '@/api/services/agents/registry'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { readToolEgress, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import {
   AgentAutonomyExceededError,
   AgentTrifectaError,
@@ -31,10 +31,10 @@ import {
   autonomyTier,
   refuseChatTrifecta,
   surfaceToolSet,
-} from '@/api/services/ai/tools/governance'
-import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
+} from '@rocketflare/kit-ai/tool-loop/internal/governance'
+import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
 import { loadConfig } from '@/config'
-import type { ServerUnit } from '@/plugins/types'
+import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
 import { serverUnits } from '@/units/server'
 import {
   declaredToolEgress,

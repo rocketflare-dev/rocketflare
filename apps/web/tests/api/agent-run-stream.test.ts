@@ -14,17 +14,17 @@ import {
   RUN_STREAM_POLL_MS,
   RUN_STREAM_SLOW_MS,
 } from '@rocketflare/shared/ai/agents'
-import { kitAguiEventSchema } from '@rocketflare/shared/ai/agui'
+import { kitAguiEventSchema } from '@rocketflare/kit-contracts/ai/agui'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   type RunStreamSink,
   runStreamBody,
   runStreamTickMs,
   tailRunEvents,
-} from '@/api/services/agents/run-stream'
-import type { Database } from '@/db/client'
+} from '@rocketflare/kit-agents/runs/run-stream'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { type AgentRunRow, agentRunEvents, agentRuns } from '@/db/schema'
 import { splitSseFrames } from '../helpers/ai'
 import {
@@ -37,7 +37,7 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

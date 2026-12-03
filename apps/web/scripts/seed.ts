@@ -29,10 +29,10 @@ import {
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/example-agents'
 import { BRAND } from '../src/brand'
-import { getScriptDatabase } from '../src/db/client'
+import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
 import * as schema from '../src/db/schema'
 import { kit } from '../src/kit'
-import { devAccounts } from '../src/ui/lib/dev-accounts'
+import { devAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import { serverUnits } from '../src/units/server'
 import { runSeed } from './lib/seed'
 

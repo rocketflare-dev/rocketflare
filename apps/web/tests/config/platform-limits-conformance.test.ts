@@ -9,10 +9,10 @@
 import { describeLimits, type LimitsImplementation } from '@testkit/conformance/platform/limits'
 import { afterEach, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
-import type { Locks, RateLimiter } from '@/platform/types'
-import { createTestEnv } from '../mocks/bindings'
-import { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import type { Locks, RateLimiter } from '@rocketflare/kit-core/platform/types'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 

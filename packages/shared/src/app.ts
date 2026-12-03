@@ -17,7 +17,7 @@
  */
 import { exampleHrShared } from './example-hr/index'
 import { exampleSalesShared } from './example-sales/index'
-import type { SharedDomain } from './plugins/types'
+import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 
 export const SHARED_DOMAINS = [
   exampleHrShared,

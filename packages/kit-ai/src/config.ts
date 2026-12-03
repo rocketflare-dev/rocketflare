@@ -1,0 +1,87 @@
+/**
+ * kit-ai's config slice: the model and tool-loop limits, the chat, knowledge and agent spend caps
+ * per tenant and person, retrieval's reranking knobs, chat's history and tools, and the platform's
+ * provider keys.
+ *
+ * The app composes it in its `src/config.ts`. `AiConfig` is this slice's keys and those of the
+ * packages below it: what a kit-ai function reads.
+ */
+import { z } from 'zod'
+import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
+import {
+  optionalBoolean,
+  optionalCap,
+  optionalPositiveInt,
+  optionalString,
+} from '@rocketflare/kit-core/config/internal/vars'
+
+export const aiConfig = configSlice({
+  /** Per-call `max_tokens` when a tenant config sets none; and the tool-loop turn cap. */
+  AGENT_MAX_OUTPUT_TOKENS: optionalPositiveInt(16384),
+  AGENT_MAX_TURNS: optionalPositiveInt(30),
+  /**
+   * What one tenant's agent runs may spend per UTC day, in USD. Unset = no cap. Checked at
+   * enqueue (429 `ai_budget_exceeded`) and before every metered call of a run already going.
+   */
+  AGENT_TENANT_DAILY_COST_USD: optionalCap('number'),
+  /**
+   * What the kit's chat may spend per UTC day, in USD — per tenant, and per person in a tenant.
+   * Unset = no cap. Checked before a turn starts (429 `ai_budget_exceeded`, scope `chat` /
+   * `chat_user`); a unit's `streamChat` counts against its own domain instead, and agent runs
+   * never count here.
+   */
+  CHAT_TENANT_DAILY_COST_USD: optionalCap('number'),
+  CHAT_USER_DAILY_COST_USD: optionalCap('number'),
+  /**
+   * What one tenant's KNOWLEDGE work — document and query embeddings, reranking and (phase 2)
+   * fact extraction — may spend per UTC day, in USD. Unset = no cap. Only extraction pauses at it
+   * (`knowledgeExtractionAllowed`); indexing and search never do, because search must keep working.
+   */
+  KNOWLEDGE_TENANT_DAILY_COST_USD: optionalCap('number'),
+  /**
+   * Drop a reranked search hit whose reranker score (0–1, every reranker on that scale) is below
+   * this. Unset = off: the reranker reorders and nothing is dropped. No effect without a reranker.
+   */
+  /**
+   * How many fused candidates go to the reranker (5–100; unset = 20). The reranker's latency grows
+   * with it — on the kit fixture, qwen3-reranker-8b took a median 810 ms for 50 chunks and 465 ms
+   * for 20, at the same recall — and a corpus whose answers sit deeper in the fused order may want
+   * more; set it from `RERANK_CANDIDATES=… pnpm eval retrieval --rerank …` (docs/EVALS.md).
+   */
+  RERANK_CANDIDATES: z.preprocess(
+    value =>
+      value === undefined || value === null || String(value).trim() === '' ? undefined : value,
+    z.coerce.number().int().min(5).max(100).optional()
+  ),
+  RERANK_MIN_SCORE: z.preprocess(
+    value =>
+      value === undefined || value === null || String(value).trim() === '' ? undefined : value,
+    z.coerce.number().min(0).max(1).optional()
+  ),
+  /**
+   * Give the chat box the knowledge tools (`search_knowledge`, `get_document`,
+   * `list_documents`), so it answers from the workspace's own material. It costs more tokens per
+   * turn and, on Workers AI — which has no tool-call event stream — the reply stops arriving token
+   * by token. `false` is the operator's way back to a tool-free chat.
+   */
+  CHAT_KNOWLEDGE_TOOLS: optionalBoolean(true),
+  /**
+   * Characters of stored history a chat turn may replay. The real constraint is the model's
+   * context window and the tenant picks the model, so this is the knob rather than a message count
+   * — 24 000 chars is roughly 6 000 tokens, which leaves room on the 24k-token Workers AI floor.
+   * Raise it for a long-context provider. Anything older is trimmed and folded into the thread's
+   * rolling summary by the `chat.compact` job.
+   */
+  CHAT_HISTORY_MAX_CHARS: optionalPositiveInt(24_000),
+  ANTHROPIC_API_KEY: optionalString,
+  EMBEDDINGS_API_KEY: optionalString,
+  /** Platform TypeSafe (Jev) key for `ctx.decide`; tenants may set their own in Settings → AI. */
+  TYPESAFE_API_KEY: optionalString,
+})
+
+/** This slice's keys alone, as they parse. */
+export type AiSliceConfig = SliceConfig<typeof aiConfig>
+
+/** What a kit-ai function reads: this slice and the slices of the packages below it. */
+export type AiConfig = CoreConfig & AiSliceConfig
