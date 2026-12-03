@@ -509,6 +509,24 @@ export const ALONE_REGISTRATIONS = Object.freeze({
 })
 
 /**
+ * The bindings a package compiled alone registers, in place of an app's `Cloudflare.Env`: the
+ * test and eval kits hand the test env (`TestEnv`, the registered bindings plus secrets) to the
+ * platform's file store and the agent runtime, whose binding types are all optional. Against the
+ * read-only record of unknowns that a package alone sees otherwise, that is TypeScript's weak-type
+ * error (TS2559); registered, it is the bindings those two read.
+ */
+export const ALONE_BINDINGS = Object.freeze({
+  'kit-testkit': [
+    ['kit-platform-cloudflare/storage', 'StorageBindings'],
+    ['kit-agents/definition', 'AgentRunEnv'],
+  ],
+  'kit-evals': [
+    ['kit-platform-cloudflare/storage', 'StorageBindings'],
+    ['kit-agents/definition', 'AgentRunEnv'],
+  ],
+})
+
+/**
  * The registrations package `id` compiles against: those of the highest of `ALONE_REGISTRATIONS`'
  * packages among itself and `deps` (the kit packages it imports), or null when it reaches none.
  */
@@ -526,14 +544,14 @@ export const ALONE_REGISTRY_FILE = 'registry.test-d.ts'
  * (`aloneRegistrationsOf`), or null for none. A module of its own package is imported relatively
  * (from `src/`), another package's by name; package names first, as the lint sorts them.
  */
-export function aloneRegistrySource(id, reg) {
+export function aloneRegistrySource(id, reg, bindings = ALONE_BINDINGS[id] ?? []) {
   if (!reg) return null
   const spec = key => {
     const [pkg, ...rest] = key.split('/')
     return pkg === id ? `./${rest.join('/')}` : `@rocketflare/${key}`
   }
   const imports = new Map()
-  for (const [key, name] of [...reg.schema, ...reg.config]) {
+  for (const [key, name] of [...reg.schema, ...reg.config, ...bindings]) {
     const s = spec(key)
     imports.set(s, [...(imports.get(s) ?? []), name])
   }
@@ -562,6 +580,16 @@ export function aloneRegistrySource(id, reg) {
     '  }',
     '}',
     '',
+    ...(bindings.length > 0
+      ? [
+          "declare module '@rocketflare/kit-contracts/registry/registry' {",
+          '  interface KitRegistry {',
+          `    bindings: ${bindings.map(([, n]) => n).join(' & ')}`,
+          '  }',
+          '}',
+          '',
+        ]
+      : []),
   ]
   return lines.join('\n')
 }

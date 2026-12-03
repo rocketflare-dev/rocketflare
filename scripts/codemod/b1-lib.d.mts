@@ -107,4 +107,10 @@ export function aloneRegistrationsOf(
   deps: Iterable<string>
 ): AloneRegistrations | null
 export const ALONE_REGISTRY_FILE: string
-export function aloneRegistrySource(id: string, reg: AloneRegistrations | null): string | null
+/** Per package: the `[key, type]` bindings it registers when compiled alone. */
+export const ALONE_BINDINGS: Readonly<Record<string, readonly (readonly [string, string])[]>>
+export function aloneRegistrySource(
+  id: string,
+  reg: AloneRegistrations | null,
+  bindings?: readonly (readonly [string, string])[]
+): string | null

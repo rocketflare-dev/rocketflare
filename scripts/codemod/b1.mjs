@@ -795,6 +795,40 @@ function writeRuntimeTypes(root, dir) {
 /** Packages with JSX: compiled `react-jsx`, against React's types. */
 const JSX_PACKAGES = new Set(['kit-ui', 'kit-sdk', 'kit-testkit'])
 
+/** Every package `id` reaches through its imports, itself excluded. */
+function reachOf(graph, id) {
+  const seen = new Set()
+  const walk = p => {
+    for (const d of graph.get(p) ?? []) {
+      if (seen.has(d)) continue
+      seen.add(d)
+      walk(d)
+    }
+  }
+  walk(id)
+  return seen
+}
+
+/**
+ * How package `id`'s own program compiles, from what it reaches: `react-jsx` against React's
+ * types when it or a package it reaches has JSX (its program reads that package's `.tsx`), and the
+ * Workers runtime types when it reaches the platform package without being it (it reads the
+ * platform's source, which names runtime types; a Node-typed one gets both, as the web app does).
+ */
+function programOf(graph, id) {
+  const reach = reachOf(graph, id)
+  const jsx = JSX_PACKAGES.has(id) || [...reach].some(p => JSX_PACKAGES.has(p))
+  const runtime = id === 'kit-platform-cloudflare'
+  const platform = !runtime && reach.has('kit-platform-cloudflare')
+  const types = runtime
+    ? [`./${RUNTIME_TYPES}`]
+    : [
+        ...(NODE_TYPED.has(id) ? ['node'] : []),
+        ...(platform ? [`../kit-platform-cloudflare/${RUNTIME_TYPES}`] : []),
+      ]
+  return { jsx, types }
+}
+
 function apply(root, plan, only) {
   const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version
   const versions = workspaceVersions(root)
@@ -875,6 +909,7 @@ function apply(root, plan, only) {
     if (!deps.has(e.from)) deps.set(e.from, new Set())
     deps.get(e.from).add(e.to)
   }
+  const graph = packageGraph(plan.pkgEdges)
   for (const id of only) {
     const dir = `packages/${id}`
     const entries = packageEntriesAfter(root, id, plan)
@@ -910,7 +945,7 @@ function apply(root, plan, only) {
       sideEffects: id === 'kit-ui' ? ['**/*.css'] : false,
       node: NODE_TYPED.has(id),
       programs,
-      reactTypes: JSX_PACKAGES.has(id)
+      reactTypes: programOf(graph, id).jsx
         ? {
             '@types/react': versions['@types/react'],
             '@types/react-dom': versions['@types/react-dom'],
@@ -920,9 +955,7 @@ function apply(root, plan, only) {
     fs.writeFileSync(path.join(root, dir, 'package.json'), json(pj))
     const drift = exportsDrift(id, { repoRoot: root })
     if (drift.length > 0) throw new Error(`${dir}/package.json exports: ${drift.join('; ')}`)
-    const types =
-      id === 'kit-platform-cloudflare' ? [`./${RUNTIME_TYPES}`] : NODE_TYPED.has(id) ? ['node'] : []
-    const jsx = JSX_PACKAGES.has(id)
+    const { types, jsx } = programOf(graph, id)
     // kit-tools' commands sit beside `src/` (`bin/`) and compile with it.
     const extraInclude = Object.values(LAYOUT[id]?.beside ?? {}).length > 0 ? ['bin/**/*'] : []
     fs.writeFileSync(
