@@ -45,6 +45,10 @@ export function layoutDestination(
   layout?: Readonly<Record<string, PackageLayout>>
 ): string | null
 export function layoutSubpath(dest: string): string
+/** The layout as the map's `movedPathOf` table: the nine by the layout, the rest by `PACKAGE_ROOTS`. */
+export function layoutRoots(
+  layout?: Readonly<Record<string, PackageLayout>>
+): (id: string, oldPath: string) => string | null
 export function folderOf(dest: string): string
 export function areaOf(dest: string): string
 export function placeAll(

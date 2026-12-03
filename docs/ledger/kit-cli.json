@@ -4,7 +4,7 @@
   "shapeVersion": 1,
   "package": "kit-cli",
   "rows": {
-    "kit-cli/./cli-names#CliNames": { "kind": "interface", "tier": "public", "hash": "6a6168da45d6", "refs": [] },
+    "kit-cli/./cli-names#CliNames": { "kind": "interface", "tier": "public", "hash": "2d844d9e538b", "refs": [] },
     "kit-cli/./cli-names#envNames": { "kind": "function", "tier": "public", "hash": "f63b5852cccc", "refs": ["CliNames"] },
     "kit-cli/./commands/activity#activityListSchema": { "kind": "const", "tier": "public", "hash": "c7452c0e0ec3", "refs": [] },
     "kit-cli/./commands/activity#runActivityList": { "kind": "function", "tier": "public", "hash": "8b29f55f4c62", "refs": ["CommandContext"] },
@@ -69,8 +69,6 @@
     "kit-cli/./errors#EXIT_OK": { "kind": "const", "tier": "public", "hash": "994de5cb3b0e", "refs": [] },
     "kit-cli/./errors#NotLoggedInError": { "kind": "class", "tier": "public", "hash": "8763e52a2f6c", "refs": ["CliError"] },
     "kit-cli/./errors#exitCodeFor": { "kind": "function", "tier": "public", "hash": "e0c82d6af1d2", "refs": [] },
-    "kit-cli/./package-info#PACKAGE_NAME": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
-    "kit-cli/./package-info#VERSION": { "kind": "const", "tier": "public", "hash": "f174e44e1ec3", "refs": [] },
     "kit-cli/./plugins/api#ActionWrapper": { "kind": "type", "tier": "public", "hash": "f81b73a63967", "refs": ["CommandContext"] },
     "kit-cli/./plugins/api#AnyCliPlugin": { "kind": "type", "tier": "public", "hash": "c2fbbea61fa7", "refs": ["CliPlugin","SharedPlugin"] },
     "kit-cli/./plugins/api#ApiClient": { "kind": "interface", "tier": "public", "hash": "65f7cc5042f1", "refs": ["ApiResponse","HttpMethod","RequestOptions","UploadFile","UploadOptions"], "deprecatedMembers": [{"member":"postForm","use":"upload"}] },

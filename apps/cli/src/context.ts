@@ -105,10 +105,13 @@ export function publicClient(ctx: CommandContext): ApiClient {
 
 /**
  * The names a client needs, from the context. `binName` is on every context; `names` is not on one
- * a plugin's test built by hand before it existed, so it is read as optional here and the hint then
- * names only `--server`.
+ * a plugin's test built by hand before it existed, so it is read as optional here: the hint then
+ * names only `--server`, and the User-Agent carries no version.
  */
-function clientNames(ctx: CommandContext): { bin: string; urlEnv?: string } {
+function clientNames(ctx: CommandContext): { bin: string; version?: string; urlEnv?: string } {
   const names = ctx.names as CliNames | undefined
-  return { bin: ctx.binName, ...(names ? { urlEnv: envNames(names).url } : {}) }
+  return {
+    bin: ctx.binName,
+    ...(names ? { version: names.version, urlEnv: envNames(names).url } : {}),
+  }
 }

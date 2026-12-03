@@ -9,6 +9,7 @@
 import { AUDIT_EVENT_TYPES, type AuditEventType } from '@rocketflare/shared/ai/audit'
 import { contracts } from '@rocketflare/shared/contracts'
 import { Command, InvalidArgumentError } from 'commander'
+import pkg from '../package.json'
 import { APP_COMMANDS } from './app'
 import { type CliNames, envNames } from './cli-names'
 import { runActivityList } from './commands/activity'
@@ -37,7 +38,6 @@ import { runWhoami } from './commands/whoami'
 import { CONFIG_KEYS, DEFAULT_SERVER_URL } from './config'
 import { type CommandContext, createContext } from './context'
 import { CliError, exitCodeFor } from './errors'
-import { VERSION } from './package-info'
 import { cliPlugins } from './plugins'
 import type { AnyCliPlugin } from './plugins/types'
 import { createLogger } from './utils/logger'
@@ -56,13 +56,15 @@ if (process.env.npm_lifecycle_event === 'cli' && process.env.INIT_CWD) {
 /**
  * The names this CLI runs under. `bin` is `package.json`'s `bin` key; `apiKeyPrefix` is the
  * server's (`apiKeyPrefix(APP_SLUG)`); the env prefix and the config directory are where a login
- * already lives, so changing either strands it.
+ * already lives, so changing either strands it. `version` is this package's, read here because the
+ * entry is the app's file: nothing below it reads a `package.json`.
  */
 const NAMES: CliNames = {
   bin: 'rocketflare',
   envPrefix: 'ROCKETFLARE',
   configDir: '.rocketflare',
   apiKeyPrefix: 'rocketflare_',
+  version: pkg.version,
 }
 const ENV = envNames(NAMES)
 
@@ -75,7 +77,7 @@ const program = new Command()
 program
   .name(NAMES.bin)
   .description(`Command-line interface for the ${NAMES.bin} server`)
-  .version(VERSION)
+  .version(NAMES.version)
   .option(
     '--server <url>',
     `server URL (default: $${ENV.url} or config, else ${DEFAULT_SERVER_URL})`

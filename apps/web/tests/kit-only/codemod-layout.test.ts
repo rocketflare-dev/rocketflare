@@ -15,6 +15,7 @@ import {
   LAYOUT,
   LAYOUT_PACKAGES,
   layoutDestination,
+  layoutRoots,
   layoutSubpath,
   type PackageLayout,
   type PlacedFile,
@@ -25,7 +26,7 @@ import {
   STANDARD_ROOT_FILES,
   unexplainedSizes,
 } from '../../../../scripts/codemod/layout.mjs'
-import { subpathOf } from '../../../../scripts/lib/kit-packages.mjs'
+import { movedPathOf, subpathOf } from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const TREE = 'docs/plans/hybrid-kit-1-0-phase-b1-tree.md'
@@ -60,11 +61,14 @@ describe('the B1 layout over this checkout', () => {
       p => (p.tier === 'kit-internal') !== /(^|\/)internal\//.test(p.dest)
     )
     expect(wrong.map(p => `${p.tier} ${p.file} → ${p.dest}`)).toEqual([])
-    // The internal/ folder sits directly below the folder the module's rule names.
+    // One internal/ per area, directly under the area: an area's tables/ is part of it, so a
+    // kit-internal table is `<area>/internal/tables/<t>.ts`, never `<area>/tables/internal/`.
     for (const p of placed.filter(x => x.tier === 'kit-internal')) {
       expect(p.dest.split('/').filter(s => s === 'internal')).toHaveLength(1)
-      expect(path.posix.basename(folderOf(p.dest))).toBe('internal')
+      const dir = folderOf(p.dest).replace(/\/tables$/, '')
+      expect(path.posix.basename(dir), p.dest).toBe('internal')
     }
+    expect(placed.filter(p => p.dest.includes('tables/internal/')).map(p => p.dest)).toEqual([])
   })
 
   it('names the standard root files as §1.4 does, and gives a root no other file by those names', () => {
@@ -158,6 +162,7 @@ describe('layoutDestination', () => {
       rules: [
         ['src/a/', 'area/'],
         ['src/a/deep/', 'deep/'],
+        ['src/t/', 'area/tables/'],
         ['src/a/b.ts', 'other/renamed.ts'],
         ['src/root.ts', 'unit.ts'],
       ],
@@ -177,6 +182,20 @@ describe('layoutDestination', () => {
     )
     expect(layoutDestination('kit-x', 'src/root.ts', 'kit-internal', layout)).toBe(
       'internal/unit.ts'
+    )
+  })
+  it("puts a kit-internal table in its area's internal/, a public one in the area's tables/", () => {
+    expect(layoutDestination('kit-x', 'src/t/g.ts', 'kit-internal', layout)).toBe(
+      'area/internal/tables/g.ts'
+    )
+    expect(layoutDestination('kit-x', 'src/t/g.ts', null, layout)).toBe('area/tables/g.ts')
+  })
+  it("is the map's movedPathOf table under --layout: the nine by the layout, the rest by the roots", () => {
+    const roots = layoutRoots()
+    expect(roots('kit-ui', 'apps/web/src/ui/lib/kit-ui.tsx')).toBe('packages/kit-ui/src/kit-ui.tsx')
+    expect(subpathOf('kit-ui', 'apps/web/src/ui/lib/kit-ui.tsx', roots)).toBe('./kit-ui')
+    expect(roots('kit-testkit', 'apps/web/tests/kit/integration.ts')).toBe(
+      movedPathOf('kit-testkit', 'apps/web/tests/kit/integration.ts')
     )
   })
   it('names a module by its place, a folder index by the folder', () => {

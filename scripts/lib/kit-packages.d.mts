@@ -34,6 +34,8 @@ export const KIT_UI_ENTRIES: readonly string[]
 export const KIT_UI_STYLESHEET: string
 /** Per package: `[from, to]` pairs, a folder today and the folder under its future `src/`. */
 export type PackageRoots = Readonly<Record<string, readonly (readonly [string, string])[]>>
+/** An explicit old → new table as a function (the codemod's layout): a path, or null. */
+export type MovedPath = (id: string, oldPath: string) => string | null
 /** Per package: modules as future subpaths without `./` (`services/jobs`; `.` is the root). */
 export type EntryLists = Readonly<Record<string, readonly string[]>>
 /** A listed module's tier: `public` (the app, its domains, its plugins) or `kit-internal`. */
@@ -58,8 +60,24 @@ export interface PluginCrossingRecord {
 
 /** Where each package's files go in Phase B: the one subpath mapping. */
 export const PACKAGE_ROOTS: PackageRoots
-/** A file's future subpath in package `id` (`./services/jobs`, `.`), or null if no root holds it. */
-export function subpathOf(id: string, file: string, roots?: PackageRoots): string | null
+/**
+ * Where a file (or a glob) at an old path of package `id` goes when the package moves
+ * (`packages/<id>/src/…`), or null if no root holds it. The one seam the layout plugs into.
+ */
+export function movedPathOf(
+  id: string,
+  oldPath: string,
+  roots?: PackageRoots | MovedPath
+): string | null
+/**
+ * A file's subpath in package `id` (`./services/jobs`, `.`), or null if the package cannot hold
+ * it: read under `packages/<id>/src/` for a moved file, through `movedPathOf` for one not moved.
+ */
+export function subpathOf(
+  id: string,
+  file: string,
+  roots?: PackageRoots | MovedPath
+): string | null
 /** Each package's public modules: the shell, its domains and its plugins may import these. */
 export const PACKAGE_ENTRIES: EntryLists
 /** Each package's kit-internal modules: only another kit package may import these. */
@@ -74,11 +92,48 @@ export function entryTier(
   file: string,
   lists?: { entries?: EntryLists; internal?: EntryLists; roots?: PackageRoots }
 ): EntryTier | null
+/** The lists and roots a reader of the map may inject, for fixtures. */
+export interface MapLists {
+  packages?: readonly MapGroup[]
+  entries?: EntryLists
+  internal?: EntryLists
+  roots?: PackageRoots
+}
+/** The tier of subpath `sub` in package `id`, or null when it is on neither list. */
+export function subpathTier(
+  id: string,
+  sub: string,
+  lists?: { entries?: EntryLists; internal?: EntryLists }
+): EntryTier | null
 /**
- * Package `id`'s listed modules, sorted by subpath, each with its tier and today's file. Throws
- * when an entry names no file of the package, or more than one.
+ * Package `id`'s listed modules, sorted by subpath, each with its tier and its file in the
+ * checkout at `repoRoot` (under `packages/<id>/src/` once moved). Throws when an entry names no
+ * file of the package, or more than one.
  */
-export function packageEntries(id: string, options?: { repoRoot?: string }): PackageEntry[]
+export function packageEntries(
+  id: string,
+  options?: { repoRoot?: string } & MapLists
+): PackageEntry[]
+/** `packages/<id>/`. */
+export function packageFolder(id: string): string
+/** `packages/<id>/src/`. */
+export function packageSrc(id: string): string
+/** True when `packages/<id>/package.json` exists in the checkout at `repoRoot`. */
+export function isMoved(id: string, repoRoot: string): boolean
+/** The ids of `packages` (default `KIT_PACKAGES`) that have moved in the checkout. */
+export function movedPackages(repoRoot: string, packages?: readonly MapGroup[]): Set<string>
+/** `exports` keys that are not modules (kit-ui's `./styles.css`), per package. */
+export const EXTRA_EXPORTS: Readonly<Record<string, Readonly<Record<string, string>>>>
+/** What moved package `id`'s `exports` must be: its listed modules plus `EXTRA_EXPORTS`. */
+export function expectedExports(
+  id: string,
+  options: { repoRoot: string; extra?: Record<string, Record<string, string>> } & MapLists
+): Record<string, string>
+/** How moved package `id`'s `exports` differs from its lists, a line each; empty if not moved. */
+export function exportsDrift(
+  id: string,
+  options: { repoRoot: string; extra?: Record<string, Record<string, string>> } & MapLists
+): string[]
 /** The app's composers, the timeline file and the two barrels of `packages/shared/src`: shell. */
 export const APP_CONTRACT_FILES: readonly string[]
 /** Where a plugin's seeded host files live (`@/host/<id>/…`): shell, importable by that plugin. */

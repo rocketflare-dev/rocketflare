@@ -17,6 +17,7 @@ export const TEST_NAMES: CliNames = {
   envPrefix: 'ROCKETFLARE',
   configDir: '.rocketflare',
   apiKeyPrefix: 'rocketflare_',
+  version: '0.0.0-test',
 }
 
 export async function tempStore(env: Record<string, string | undefined> = {}) {

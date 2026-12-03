@@ -8,6 +8,7 @@
 import { describe, expect, it } from 'vitest'
 import {
   applyReplacements,
+  companionOf,
   dependencyOrder,
   destinationClashes,
   destinationOf,
@@ -16,10 +17,13 @@ import {
   findCycles,
   packageGraph,
   packageJson,
+  programName,
   relativeSpecifier,
   requote,
   rewriteImport,
   stubSource,
+  typecheckScript,
+  withoutPrograms,
 } from '../../../../scripts/codemod/b1-lib.mjs'
 
 const ROOTS = {
@@ -53,6 +57,66 @@ describe('destinationOf', () => {
       { file: 'c/y.ts', dest: 'p/y.ts' },
     ])
     expect(clashes).toEqual([['p/x.ts', ['a/x.ts', 'b/x.ts']]])
+  })
+})
+
+describe('companions: files outside the map that move with a package', () => {
+  it('places kit-contracts’ type tests and programs beside its src/, layout kept', () => {
+    expect(companionOf('packages/shared/type-tests/kit-alone/alone.ts')).toEqual({
+      pkg: 'kit-contracts',
+      dest: 'packages/kit-contracts/type-tests/kit-alone/alone.ts',
+    })
+    expect(companionOf('packages/shared/tsconfig.kit-fixture.json')).toEqual({
+      pkg: 'kit-contracts',
+      dest: 'packages/kit-contracts/tsconfig.kit-fixture.json',
+    })
+    expect(companionOf('packages/shared/tsconfig.json')).toBeNull()
+    expect(companionOf('packages/shared/src/kit/agents.ts')).toBeNull()
+  })
+  it('keeps a type test’s import of its package relative, unchanged when the layout holds', () => {
+    const importer = {
+      file: 'packages/shared/type-tests/kit-alone/alone.ts',
+      dest: 'packages/kit-contracts/type-tests/kit-alone/alone.ts',
+      pkg: 'kit-contracts',
+    }
+    const target = {
+      file: 'packages/shared/src/kit/agents.ts',
+      dest: 'packages/kit-contracts/src/kit/agents.ts',
+      pkg: 'kit-contracts',
+    }
+    const tierOf = () => null
+    const subpathOf = () => './kit/agents'
+    expect(
+      rewriteImport({ importer, target, specifier: '../../src/kit/agents', tierOf, subpathOf })
+    ).toEqual({ specifier: '../../src/kit/agents', kind: 'unchanged' })
+    // A layout that renames the folder rewrites it between the new places, never by name.
+    const renamed = { ...target, dest: 'packages/kit-contracts/src/registry/agents.ts' }
+    expect(
+      rewriteImport({
+        importer,
+        target: renamed,
+        specifier: '../../src/kit/agents',
+        tierOf,
+        subpathOf,
+      })
+    ).toEqual({ specifier: '../../src/registry/agents', kind: 'relative' })
+  })
+  it('runs the programs that moved in, and the package they left stops running them', () => {
+    expect(programName('packages/kit-contracts/tsconfig.kit.json', 'packages/kit-contracts')).toBe(
+      'tsconfig.kit.json'
+    )
+    expect(
+      programName('packages/kit-contracts/type-tests/equal.ts', 'packages/kit-contracts')
+    ).toBeNull()
+    expect(typecheckScript(['tsconfig.kit.json', 'tsconfig.kit-fixture.json'])).toBe(
+      'tsc --noEmit && tsc --noEmit -p tsconfig.kit.json && tsc --noEmit -p tsconfig.kit-fixture.json'
+    )
+    expect(
+      withoutPrograms(
+        'tsc --noEmit && tsc --noEmit -p tsconfig.kit.json && tsc --noEmit -p tsconfig.kit-fixture.json',
+        ['tsconfig.kit.json', 'tsconfig.kit-fixture.json']
+      )
+    ).toBe('tsc --noEmit')
   })
 })
 

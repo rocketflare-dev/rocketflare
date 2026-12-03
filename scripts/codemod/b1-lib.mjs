@@ -13,6 +13,7 @@
  */
 
 import path from 'node:path'
+import { movedPathOf } from '../lib/kit-packages.mjs'
 
 const posix = path.posix
 
@@ -23,13 +24,61 @@ export const MODULE_EXT = /\.(?:d\.mts|d\.ts|tsx|ts|mts|cts|mjs|cjs|jsx|js)$/
  * Where `file` (repo-relative, a file of package `id`) goes: `packages/<id>/src/<to><rest>`, from
  * the longest `[from, to]` root of `roots[id]` (`PACKAGE_ROOTS`) that prefixes it. The extension and
  * the folder layout are kept, so a file's future subpath (`subpathOf`) is unchanged. Null when no
- * root holds the file: the map claims a file its roots cannot place, which stops the move.
+ * root holds the file: the map claims a file its roots cannot place, which stops the move. The
+ * map's `movedPathOf`, so the layout is decided in one place.
  */
 export function destinationOf(id, file, roots) {
-  const sorted = [...(roots[id] ?? [])].sort((a, b) => b[0].length - a[0].length)
-  const root = sorted.find(([from]) => file.startsWith(from))
-  if (!root) return null
-  return `packages/${id}/src/${root[1]}${file.slice(root[0].length)}`
+  return movedPathOf(id, file, roots)
+}
+
+/**
+ * Files outside the package map's scope that belong to a package and move into its folder BESIDE
+ * `src/`, as `[id, from, to]`: `from` a repo path (a folder ends in `/`), `to` the path under
+ * `packages/<id>/`. A code file among them is the package's own, so its imports into the package
+ * stay relative, rewritten between the new places; a `tsconfig.<name>.json` among them is a
+ * program the package's `typecheck` runs after its own (`typecheckScript`).
+ */
+export const COMPANIONS = Object.freeze([
+  // kit-contracts' type tests, and the two programs that compile them: the builders with nothing
+  // registered (`tsconfig.kit.json`) and against a fixture registry (`tsconfig.kit-fixture.json`).
+  Object.freeze(['kit-contracts', 'packages/shared/type-tests/', 'type-tests/']),
+  Object.freeze(['kit-contracts', 'packages/shared/tsconfig.kit.json', 'tsconfig.kit.json']),
+  Object.freeze([
+    'kit-contracts',
+    'packages/shared/tsconfig.kit-fixture.json',
+    'tsconfig.kit-fixture.json',
+  ]),
+])
+
+/** The package a companion file belongs to and where it goes, or null for any other file. */
+export function companionOf(file, companions = COMPANIONS) {
+  for (const [pkg, from, to] of companions) {
+    const folder = from.endsWith('/')
+    if (folder ? file.startsWith(from) : file === from) {
+      return { pkg, dest: `packages/${pkg}/${to}${folder ? file.slice(from.length) : ''}` }
+    }
+  }
+  return null
+}
+
+/** A program a package's `typecheck` runs: a `tsconfig.<name>.json` at the package's root. */
+export function programName(dest, pkgDir) {
+  const rel = posix.relative(pkgDir, dest)
+  return /^tsconfig\.[^/]+\.json$/.test(rel) ? rel : null
+}
+
+/** A package's `typecheck`: its own program, then each extra one (`-p <tsconfig>`). */
+export function typecheckScript(programs = []) {
+  return ['tsc --noEmit', ...programs.map(p => `tsc --noEmit -p ${p}`)].join(' && ')
+}
+
+/** A `typecheck` script without the programs that left its package. */
+export function withoutPrograms(script, programs) {
+  const gone = new Set(programs.map(p => `tsc --noEmit -p ${p}`))
+  return script
+    .split(' && ')
+    .filter(step => !gone.has(step.trim()))
+    .join(' && ')
 }
 
 /**
@@ -233,7 +282,17 @@ export function exportsMap(entries, pkgDir, extra = {}) {
  * that must be one installed copy (declared as peers, and as dev dependencies on the same version
  * for its own typecheck).
  */
-export function packageJson({ id, version, exports, deps, external, peers, sideEffects, node }) {
+export function packageJson({
+  id,
+  version,
+  exports,
+  deps,
+  external,
+  peers,
+  sideEffects,
+  node,
+  programs = [],
+}) {
   const sortObj = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
   const workspace = Object.fromEntries(deps.map(d => [`@rocketflare/${d}`, 'workspace:*']))
   const own = Object.fromEntries(Object.entries(external).filter(([n]) => !peers.includes(n)))
@@ -247,7 +306,7 @@ export function packageJson({ id, version, exports, deps, external, peers, sideE
     type: 'module',
     sideEffects,
     exports,
-    scripts: { typecheck: 'tsc --noEmit' },
+    scripts: { typecheck: typecheckScript(programs) },
     ...(Object.keys(workspace).length + Object.keys(own).length > 0 && {
       dependencies: sortObj({ ...workspace, ...own }),
     }),

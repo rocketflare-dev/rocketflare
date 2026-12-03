@@ -45,7 +45,9 @@
  * **SSO required applies here as well** (`ServerPlugin.ssoPolicy`, `api/auth/sso-policy.ts`):
  * `signIn` for an address some plugin's connection claims passes only when THIS plugin is one of
  * the claimers; another plugin's IdP asserting it is refused with `sso_required`, exactly like the
- * kit's own methods. `provisionFor` mints no session and is not checked.
+ * kit's own methods. The policy arrives as a value, the `SsoCheck` the caller binds to the app's
+ * unit list (the app's `@/plugins/api` barrel binds it from `units/sso.ts`, as the sign-in routes
+ * do): this module never imports the unit list. `provisionFor` mints no session and is not checked.
  */
 
 import { ERROR_CODES } from '@rocketflare/shared/errors'
@@ -65,7 +67,7 @@ import {
   linkPluginIdentity,
   type PluginProviderKey,
 } from '../../api/auth/oauth-providers'
-import { ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
+import { type SsoCheck, ssoAllows, ssoRequiredLoginPath } from '../../api/auth/sso-policy'
 import { hostOf } from '../../api/middleware/host'
 import { platformOf } from '../../api/middleware/platform'
 import { admitUser, findUserByEmail, isBootstrapAdmin } from '../../api/services/auth'
@@ -505,8 +507,12 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
   }
 }
 
-/** Both halves, bound to this request and this plugin's namespace. */
-export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
+/**
+ * Both halves, bound to this request and this plugin's namespace. `sso` answers the "SSO
+ * required" question for the addresses a sign-in involves, bound to the app's unit list; it is
+ * required, so no caller can sign anybody in without asking it.
+ */
+export function identityFor(c: AppContext, pluginId: string, sso: SsoCheck): PluginIdentity {
   const db = c.get('db')
   const config = c.get('config')
   const logger = c.get('logger')
@@ -562,14 +568,12 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
       // 1. The link wins; 2. else the verified email; 3. else admission.
       let user = await userBySubject(db, provider, input.subject)
       if (user?.blockedAt) return refuse('blocked')
-      // SSO required: only a plugin that claims the address may sign it in. Function-scope import:
-      // `units/sso` reads the unit list, which imports this module (see that file).
-      const { ssoDecisionFor } = await import('../../units/sso')
-      const sso = await ssoDecisionFor(db, config, [input.email, user?.email], logger)
-      if (!ssoAllows(sso, { pluginId, connectionId: input.connectionId })) {
+      // SSO required: only a plugin that claims the address may sign it in.
+      const decision = await sso([input.email, user?.email])
+      if (!ssoAllows(decision, { pluginId, connectionId: input.connectionId })) {
         logger.warn({ plugin: pluginId }, 'identity.signIn: another connection requires SSO here')
         const returnUrl = safeRedirectPath(input.redirectTo)
-        return c.redirect(ssoRequiredLoginPath(sso, { returnUrl }), 302)
+        return c.redirect(ssoRequiredLoginPath(decision, { returnUrl }), 302)
       }
       if (!user && !mayClaimEmail(config, input.email, input.linkByEmail)) {
         // No link yet and no right to claim the address: `admitUser` would hand back or create

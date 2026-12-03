@@ -10,6 +10,7 @@ import { ArrowPathIcon } from '@heroicons/react/24/outline'
 import type { ReactNode } from 'react'
 import { Navigate, useLocation } from 'react-router'
 import { noTenantRoute, useAuth } from '@/ui/hooks/useAuth'
+import { useDevBuild } from '@/ui/lib/kit-ui'
 import { loginUrl } from '@/ui/lib/navigation'
 import { LoadingIndicator } from './LoadingIndicator'
 
@@ -46,12 +47,13 @@ export function ProtectedRoute({ children, requireTenant = true }: ProtectedRout
 
 /** The session request failed for a reason other than "not signed in" — offer a retry. */
 function SessionUnavailable({ error, onRetry }: { error: Error; onRetry: () => void }) {
+  const dev = useDevBuild()
   return (
     <div role="alert" className="min-h-screen main-gradient flex items-center justify-center p-6">
       <div className="surface-panel max-w-md w-full text-center">
         <h2 className="text-lg font-semibold mb-1">Can't reach the server</h2>
         <p className="text-sm text-secondary mb-4">
-          {import.meta.env.DEV ? error.message : 'Please check your connection and try again.'}
+          {dev ? error.message : 'Please check your connection and try again.'}
         </p>
         <button type="button" className="btn btn-sm btn-primary gap-1.5" onClick={onRetry}>
           <ArrowPathIcon className="w-4 h-4" />

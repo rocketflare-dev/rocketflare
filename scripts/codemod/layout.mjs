@@ -17,12 +17,14 @@
  * belongs to is not decided here: that is the package map (`../lib/kit-packages.mjs`), read
  * through the boundary lint's classifier.
  *
- * **The tier decides `internal/`.** A rule names the folder; a module the map lists as
- * kit-internal (`INTERNAL_ENTRIES`) then lands in an `internal/` folder directly below it
- * (`org/groups.ts` → `org/internal/groups.ts`, `org/tables/groups.ts` →
- * `org/tables/internal/groups.ts`, a root `database.ts` → `internal/database.ts`). Public and
- * private modules never do. So a path names its tier: `/internal/` is kit-internal, anything else
- * is public when `exports` lists it and private when it does not.
+ * **The tier decides `internal/`: everything kit-internal in an area sits under that area's own
+ * `internal/`.** A rule names the area; a module the map lists as kit-internal
+ * (`INTERNAL_ENTRIES`) then lands in an `internal/` folder directly below it (`org/groups.ts` →
+ * `org/internal/groups.ts`, a root `database.ts` → `internal/database.ts`). An area's `tables/`
+ * is part of the area, not one of its own: `org/tables/groups.ts` → `org/internal/tables/groups.ts`.
+ * A sub-area a rule names (`http/middleware/`, `identity/sign-in/`) is an area, with its own
+ * `internal/`. Public and private modules never do. So a path names its tier: `/internal/` is
+ * kit-internal, anything else is public when `exports` lists it and private when it does not.
  *
  * **S0h copies this.** `LAYOUT` and `layoutDestination` move into `../lib/kit-packages.mjs` as they
  * stand (the map gains `LAYOUT`; `subpathOf` reads it through `layoutDestination`). Nothing else
@@ -32,6 +34,7 @@
  */
 
 import path from 'node:path'
+import { entryTier, movedPathOf, subpathOf } from '../lib/kit-packages.mjs'
 
 const W = 'apps/web/src'
 const A = `${W}/api`
@@ -404,8 +407,8 @@ export const LAYOUT = Object.freeze({
       prompts: 'the prompt registry, its overrides and who may read a prompt (context: inference)',
       decisions:
         'the decision engines behind `ctx.decide`: TypeSafe’s Jev and the chat-model fallback (context: inference)',
-      tools:
-        'the tool loop and its governance: tool context, egress, autonomy tiers, surfaces (context: inference)',
+      'tool-loop':
+        'the loop that calls tools, and what it checks before each call: the tool context, egress, autonomy tiers and limits, surfaces (context: inference). The tools themselves live with what they serve (knowledge/tools/, a domain, a plugin)',
       knowledge:
         'the knowledge base: retrieval, the Home part, the context database view (context: knowledge)',
       'knowledge/documents':
@@ -460,11 +463,15 @@ export const LAYOUT = Object.freeze({
       [`${SC}/prompt-overrides.ts`, 'prompts/tables/prompt-overrides.ts'],
       // decisions
       [`${S}/ai/decisions/`, 'decisions/'],
-      // tools: the loop and its governance
-      [`${S}/ai/agent-loop.ts`, 'tools/agent-loop.ts', 'the tool loop chat, agents and MCP share'],
+      // tool-loop: the loop and what it checks
+      [
+        `${S}/ai/agent-loop.ts`,
+        'tool-loop/agent-loop.ts',
+        'the tool loop chat, agents and MCP share',
+      ],
       [
         `${S}/ai/egress-guard.ts`,
-        'tools/egress-guard.ts',
+        'tool-loop/egress-guard.ts',
         "a tool's source rule: judged with the egress check beside it",
       ],
       ...[
@@ -475,10 +482,10 @@ export const LAYOUT = Object.freeze({
         'requester-urls',
         'surface-limits',
         'surfaces',
-      ].map(f => [`${S}/ai/tools/${f}.ts`, `tools/${f}.ts`]),
+      ].map(f => [`${S}/ai/tools/${f}.ts`, `tool-loop/${f}.ts`]),
       [
         `${SC}/autonomy-limits.ts`,
-        'tools/tables/autonomy-limits.ts',
+        'tool-loop/tables/autonomy-limits.ts',
         'read by the tool surfaces (surface-limits)',
       ],
       // knowledge
@@ -690,31 +697,38 @@ export const LAYOUT = Object.freeze({
     folders: {
       components: 'components by feature, each folder named for what it shows',
       'components/shell':
-        'the app chrome: layout, side nav, user menu, org switcher, bell, banners, theme',
+        'the app chrome: layout, side nav, user menu, org switcher, bell, banners, theme, the environment marker',
       'components/guards': 'route guards: signed in, admin, global admin, a feature guard',
-      'components/plugins': "the slots a plugin's UI renders into",
-      'components/identity': 'sign-in cards and provider icons',
+      'components/plugins': "the slots a plugin's UI renders into, and the UI extension registries",
+      'components/identity':
+        'sign-in cards, provider icons, the dev accounts the sign-in page offers locally',
       'components/shared':
         'the building blocks pages share, behind one barrel (`components/shared`)',
-      'components/agents': 'agent runs: tables, badges, forms, asks, the run timeline',
+      'components/agents':
+        "agent runs: tables, badges, forms, asks, the run timeline, Home's agents figures",
       'components/agents/fields': 'one form field per JSON-schema type',
       'components/agents/forms': "an agent's input form: from its schema, or a registered one",
       'components/agents/interrupts':
         'answering an ask: the panel, its fields, the tool-call preview',
       'components/agents/timeline': "a run's timeline: groups, rows, tool calls, results",
       'components/chat': 'chat bubbles, markdown, chat stats, thumbs feedback',
-      'components/documents': 'document upload and ingest forms',
+      'components/documents':
+        "document upload and ingest forms, search-hit highlighting, the search page's pure parts",
       'components/knowledge': 'knowledge facts and review items',
       'components/mcp': 'MCP connections',
-      'components/permissions': 'the ability context, IfCan, the role badge',
+      '': "the UI assembly, `createKitUi`: what the kit reads of the app (the UI counterpart of a server package's unit.ts)",
+      'components/permissions':
+        'the ability context, IfCan, the role badge, who may change which member',
       hooks: 'one hook per concept, `use<Concept>` (React Query over the kit routes, and UI state)',
       api: 'talking to the server: the fetch wrapper, the query client, query keys, route contracts, uploads',
       streams:
         'live data: AG-UI streams for chat and runs, SSE, the WebSocket client and its store',
       navigation:
         "the nav as data, the kit's nav items and guards, links out of notifications and settings",
-      lib: 'the UI assembly (`createKitUi`), pure view logic pages test without a browser, formatting, theme tokens, dev accounts',
-      styles: 'the kit stylesheet, exported as `./styles.css`',
+      display:
+        "pure functions that turn kit data into what a page shows, tested without a browser: dates and sizes, activity sentences, a delete's in-use counts, the domain-flow diagram. They serve pages the app owns, so no component folder of the kit is theirs to sit beside",
+      styles:
+        'the look: the kit stylesheet (exported as `./styles.css`), the theme tokens, the stacked-table classes',
     },
     rules: [
       [`${UI}/`, ''],
@@ -776,6 +790,52 @@ export const LAYOUT = Object.freeze({
         'notificationLink',
         'feature-guards',
       ].map(f => [`${UI}/lib/${f}.ts`, `navigation/${f}.ts`]),
+      // lib/, emptied: each module beside what it serves, the rest in display/
+      [
+        `${UI}/lib/kit-ui.tsx`,
+        'kit-ui.tsx',
+        "the package's assembly (`createKitUi`): at the root, as unit.ts is in a server package",
+      ],
+      [
+        `${UI}/lib/tokens.ts`,
+        'styles/tokens.ts',
+        'the theme tokens, beside the stylesheet that uses them',
+      ],
+      [
+        `${UI}/lib/stacked-table.ts`,
+        'styles/stacked-table.ts',
+        'class names for a table that stacks on a phone: styling, not a component',
+      ],
+      ...['dev-accounts', 'dev-account-label'].map(f => [
+        `${UI}/lib/${f}.ts`,
+        `components/identity/${f}.ts`,
+        'the dev accounts the sign-in page offers locally',
+      ]),
+      [
+        `${UI}/lib/environment.ts`,
+        'components/shell/environment.ts',
+        'the environment marker, beside EnvironmentBadge',
+      ],
+      ...['highlight', 'knowledge-search'].map(f => [
+        `${UI}/lib/${f}.ts`,
+        `components/documents/${f}.ts`,
+        'the documents search page’s pure parts',
+      ]),
+      [`${UI}/lib/home-runs.ts`, 'components/agents/home-runs.ts', "Home's agents figures"],
+      [
+        `${UI}/lib/plugin-extensions.ts`,
+        'components/plugins/plugin-extensions.ts',
+        'the UI extension registries, beside the plugin slots',
+      ],
+      [
+        `${UI}/lib/member-access.ts`,
+        'components/permissions/member-access.ts',
+        'who may change which member: the rules useMemberAccess binds',
+      ],
+      ...['format', 'activity-words', 'group-in-use', 'domain-flows'].map(f => [
+        `${UI}/lib/${f}.ts`,
+        `display/${f}.ts`,
+      ]),
     ],
     large: {
       hooks:
@@ -785,7 +845,6 @@ export const LAYOUT = Object.freeze({
     },
     single: {
       'components/mcp': "the MCP feature's one component, named for kit-mcp",
-      styles: 'the stylesheet, exported as `./styles.css`',
     },
   },
 
@@ -873,8 +932,15 @@ export function layoutDestination(id, file, tier, layout = LAYOUT) {
   const placed =
     rule.to.endsWith('/') || rule.to === '' ? `${rule.to}${file.slice(rule.from.length)}` : rule.to
   if (tier !== 'kit-internal') return placed
-  const dir = path.posix.dirname(placed)
-  return `${dir === '.' ? '' : `${dir}/`}internal/${path.posix.basename(placed)}`
+  // One internal/ per area: an area's tables/ is part of the area, so its kit-internal tables go
+  // under the area's internal/ (`org/internal/tables/groups.ts`), never `tables/internal/`.
+  const segments = path.posix
+    .dirname(placed)
+    .split('/')
+    .filter(d => d !== '.')
+  const at = segments.at(-1) === 'tables' ? segments.length - 1 : segments.length
+  segments.splice(at, 0, 'internal')
+  return [...segments, path.posix.basename(placed)].join('/')
 }
 
 /** A destination's subpath: `org/members.ts` → `./org/members`; `x/index.ts` → `./x`. */
@@ -882,6 +948,19 @@ export function layoutSubpath(dest) {
   const rel = dest.replace(MODULE_EXT, '')
   const module = rel === 'index' ? '' : rel.replace(/\/index$/, '')
   return module === '' ? '.' : `./${module}`
+}
+
+/**
+ * The layout as the map's `movedPathOf` table (`roots` given as a function): the nine B1
+ * packages are placed by `layoutDestination` at their tier today, the rest by `PACKAGE_ROOTS`.
+ * `b1.mjs --layout` hands it to `destinationOf` and `subpathOf`.
+ */
+export function layoutRoots(layout = LAYOUT) {
+  return (id, oldPath) => {
+    if (!LAYOUT_PACKAGES.includes(id)) return movedPathOf(id, oldPath)
+    const dest = layoutDestination(id, oldPath, entryTier(id, oldPath), layout)
+    return dest === null ? null : `packages/${id}/src/${dest}`
+  }
 }
 
 /** The folder a destination sits in (`''` for the package root). */
@@ -1018,6 +1097,14 @@ export function areaGraph(placed, fileEdges) {
 
 // ---------------------------------------------------------------- the reviewed tree
 
+/** What a `tables/` folder says: its area's tables, or its area's kit-internal ones. */
+const tablesOf = parent => {
+  const inner = path.posix.basename(parent) === 'internal'
+  const area = inner ? path.posix.dirname(parent) : parent
+  const where = area === '.' ? 'the package' : `\`${area}/\``
+  return `the ${inner ? 'kit-internal ' : ''}tables of ${where}, one file each`
+}
+
 const TIER_WORD = { public: 'public', 'kit-internal': 'kit-internal', private: 'private' }
 
 /**
@@ -1074,7 +1161,7 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
         (kind === 'internal'
           ? `kit-internal modules of ${parent === '.' ? 'the root' : `\`${parent}/\``}`
           : kind === 'tables'
-            ? `the tables of ${parent === '.' ? 'the package' : `\`${parent}/\``}, one file each`
+            ? tablesOf(parent)
             : '')
       const reason = def.large?.[f] ?? (sizes.get(f) === 1 ? def.single?.[f] : undefined)
       push(
@@ -1139,10 +1226,10 @@ const NINE = new Set(LAYOUT_PACKAGES)
  */
 export async function plannedFiles(root, { edges = false } = {}) {
   const { planMove } = await import('./b1.mjs')
-  const { entryTier } = await import('../lib/kit-packages.mjs')
   const plan = planMove(root, { placementOnly: !edges })
   const files = plan.moves
-    .filter(m => NINE.has(m.pkg))
+    // A companion (type tests, their tsconfigs) moves beside `src/`, outside the layout.
+    .filter(m => NINE.has(m.pkg) && m.dest.startsWith(`packages/${m.pkg}/src/`))
     .map(m => ({
       pkg: m.pkg,
       file: m.file,
@@ -1165,7 +1252,6 @@ async function main(argv) {
   const { placed, problems } = placeAll(files)
   const all = [...planProblems.map(p => `${p.file}: ${p.error}`), ...problems]
   if (argv.includes('--tree')) {
-    const { subpathOf } = await import('../lib/kit-packages.mjs')
     process.stdout.write(`${renderTree(placed, { before: p => subpathOf(p.pkg, p.file) })}\n`)
     return all.length > 0 ? 1 : 0
   }
