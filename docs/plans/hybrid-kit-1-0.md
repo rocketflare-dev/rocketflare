@@ -2005,6 +2005,15 @@ shown, file by file, before the move (S2) runs.
     the three large flat folders kept (UI `hooks/`, contract `routes/`, `kit-sdk`); `kit-agents/evals/`
     keeps its name; a file keeps its own name where it repeats its folder (no `index.ts`). Next:
     S0h (re-key the ledgers), then S2 (the move).
+- **The re-key is merged (2026-12-03, `kit/b1-rekey`).** The layout lives beside the map
+  (`scripts/lib/kit-layout.mjs`); `movedPathOf` is the one lookup. 302 entry strings re-keyed by
+  script (185 public, 117 kit-internal). The ledgers regenerate with every hash unchanged: 8394
+  rows equal through the key map, 2647 re-keyed (`scripts/codemod/rekey-check.mjs`). kit-ai's
+  contexts are folder claims. A scratch move of all nine regenerated the twelve ledgers
+  byte-identical. Open for the move: 55 plugin-entry rows of eight kit-internal or private shared
+  modules have no stub (dropped only if no published plugin imports them); the path-keyed
+  boundary baselines are re-keyed through the map after the move.
+- **The move (S2) started on `kit/b1-move`.**
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
