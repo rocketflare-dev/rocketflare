@@ -745,3 +745,8 @@ Node 26, the shared test Postgres on :5433 (a database per checkout). Deleted af
   The kit's own tests of the removed feature fail in such a copy (agents 63 files, knowledge 36,
   chat 13 + 6), as on 0.52; they move into the packages with S2.
 - `check-ui-bundle` asks for the `RunPage` chunk only when the app has the page.
+- The example prompts now follow the kit's seven in the registry (and in Settings → Prompts);
+  the composition fixture records it. The agent governance role matrix (90 requests in one test,
+  2.5–4.3 s alone under load, timing out in the gate) is one test per row.
+- Gates on the tip: the worktree's `pnpm gate`, and in scratch clones the `renamed` and
+  `examples-removed` jobs of `kit.yml`, all green.
