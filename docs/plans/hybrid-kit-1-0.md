@@ -1,4 +1,4 @@
-# Rocketflare 1.0: copied examples assembled from sealed building blocks
+# Rocketflare 1.0: a copied scaffold assembled from sealed building blocks
 
 Status: **in progress.** Phase A is under way on the local branch `kit/1.0-phase-a`; §22 says
 what is built and what is next. The rest of this paragraph is the plan's history.
@@ -20,7 +20,7 @@ code:
 - **Building blocks**: engines, services, middleware, hooks, components, table definitions. They
   live in workspace packages under `packages/kit-*`, vendored into each app, identical in every
   app, and replaced whole on upgrade. An app calls them and does not normally edit them.
-- **Examples**: every route, every page, and the files that assemble the app. They are copied, as
+- **Scaffold**: every route, every page, and the files that assemble the app. They are copied, as
   today, and the app owns them outright.
 
 An app can still open any block: copy one piece out, patch it, or take the whole package over. An
@@ -76,7 +76,7 @@ edit is where kit lines and app lines share a file.
 1. **Sealed packages hold building blocks only.** A package never exports a page, a mount table,
    a fixed middleware stack or an assembled app, and never a route, with one narrow exception:
    protocol endpoints whose paths and behaviour an external specification defines (§8.12).
-2. **Every route and page is a copied, editable example.** That includes chat, agents, settings,
+2. **Every route and page is copied, editable scaffold.** That includes chat, agents, settings,
    members, the auth screens and the MCP wiring. No default page is expected to survive in a real
    app. The copied `api/index.ts`, `App.tsx`, `worker.ts` and `cli.ts` do the assembling, in plain
    sight.
@@ -98,12 +98,18 @@ edit is where kit lines and app lines share a file.
 
 ## 4. Vocabulary
 
+Example, scaffold, surface and public API are the owner's settled words (open question 6a),
+recorded with the decision as D45 in `docs/CONCEPTS.md` §13.
+
 | Term | Meaning |
 |---|---|
 | **Block** | A sealed package: `packages/kit-*` or `packages/plugin-*`. |
 | **Sealed** | Matches the hash recorded for its kit version, after recorded patches. Swapped on upgrade. |
-| **Example** | A route, page, their test, or an assembly file. Shipped by the kit, owned by the app. |
-| **Shell** | Everything in the app that is not a block: examples, domains, config, theme, migrations. |
+| **Scaffold** | A route, page, their test, or an assembly file. Copied into the app by the kit or a plugin, then owned and edited by the app. |
+| **Example** | Demo content an app deletes or replaces: the example domains, agents and CLI commands, `example-feature`, a plugin's sample data such as dashboards. Not the scaffold. |
+| **Surface** | Only a replaceable part listed in `.rocketflare.json` that the upgrader ports or skips. |
+| **Public API** | The names a kit package exports and promises (§10, the ledger). Never "surface". |
+| **Shell** | Everything in the app that is not a block: scaffold, examples, domains, config, theme, migrations. |
 | **Unit** | One id with two parts: an **engine** (model, tables, services, invariants) and **screens** (routes, pages, nav, their tests). The id carries the grants, the kill switch, the table prefix and the `agent_runs.domain` stamp (§15). |
 | **Plugin** | A unit whose engine is sealed: `packages/plugin-<id>`. Its screens are the app's. |
 | **Domain** | A unit whose engine is the app's own (CONCEPTS §20): engine and screens both under `apps/web/src/<id>/`. |
@@ -140,7 +146,7 @@ acme-ops/
 │  ├─ migrations/               one journal
 │  └─ wrangler.toml  wrangler.staging.toml
 ├─ patches/                     recorded patches to blocks, if any
-└─ .rocketflare.json            kit version, block hashes, example hashes, ownership records
+└─ .rocketflare.json            kit version, block hashes, scaffold hashes, ownership records
 ```
 
 A picture of this, with the request flow, the ownership dial and the upgrade lanes, was drawn
@@ -262,7 +268,7 @@ and always owns the list of mounts.
 
 ### 8.2 Thin pages
 
-Pages are examples, so the reusable parts inside them (chat thread, run timeline, form builders,
+Pages are scaffold, so the reusable parts inside them (chat thread, run timeline, form builders,
 settings widgets) are pulled out into components first. A page is then layout and choices.
 
 **Rule, checked in CI:** a feature component in `kit-ui` imports only what an app could also
@@ -414,7 +420,7 @@ The rename currently writes brand and app names into kit files. Blocks must inst
 ### 8.9 Opt-out instead of deletion
 
 Today a copy removes an optional surface (chat, knowledge, core CLI commands) by deleting kit
-files. After: the app doesn't list the unit in `kit.ts`, and deletes the example page, route and
+files. After: the app doesn't list the unit in `kit.ts`, and deletes the scaffold page, route and
 command registration it owns.
 
 ### 8.10 The CLI
@@ -431,9 +437,9 @@ generic commands.
 - A plugin's engine exports its command factories; the barrel registers them.
 - The brand and binary names are read at runtime.
 
-### 8.11 Sealed callers and example routes
+### 8.11 Sealed callers and scaffold routes
 
-A sealed command (`members list`) or hook (`useMembers()`) calls an example route the app is free
+A sealed command (`members list`) or hook (`useMembers()`) calls a scaffold route the app is free
 to rewrite. If the app changes that route's path or response shape, the sealed caller breaks.
 
 Proposed rule:
@@ -464,12 +470,12 @@ behaviour. By that test:
 - the websocket upgrade.
 
 Each is mounted by a visible line in the app's `api/index.ts`. The app may leave it unmounted, and
-may copy it out. No page is sealed. Anything whose shape is a product choice stays a copied
-example: every `/api/...` resource route, the login flows, traces, uploads.
+may copy it out. No page is sealed. Anything whose shape is a product choice stays copied
+scaffold: every `/api/...` resource route, the login flows, traces, uploads.
 
 For the routes that stay copied, the review's two costs are answered differently:
 
-- **Noise for agents** (about 80 example files beside the app's domains): examples live in folders
+- **Noise for agents** (about 80 scaffold files beside the app's domains): scaffold lives in folders
   clearly separate from domains, and the kit's guidance says which is which.
 - **The cliff** (one edit opts a file out of future improvements): accepted as the price of
   ownership. Thinning keeps it small, because improvements land in the block a thin route calls.
@@ -511,11 +517,11 @@ type, with identical names, so changes above it port without edits.
   holds.
 - The patch record reuses the existing `localEdits` shape (`kind: fix | change`, a reason).
 
-## 10. The export surface
+## 10. The public API
 
 Once routes and pages are thin callers, every app calls package exports from code only it
-understands. A changed signature breaks that code with nothing for an upgrader to port. The export
-surface is therefore the product.
+understands. A changed signature breaks that code with nothing for an upgrader to port. The public
+API is therefore the product.
 
 - Packages expose only named entry points through `package.json` `exports`. Deep imports don't
   resolve. *As built in Phase A (step 8):* the entry lists exist (`PACKAGE_ENTRIES`,
@@ -534,13 +540,13 @@ surface is therefore the product.
   tags; a major lifts the age, never the declaration.
 - Before applying an upgrade, the upgrader scans the app and reports every changed or deprecated
   export it calls. *Not built:* a copy reads each release's exports table instead.
-- The plugin API and the app API are the same surface. `kit-sdk` stops being a special case.
+- The plugin API and the app API are the same public API. `kit-sdk` stops being a special case.
 - Each package gets generated API documentation from the ledger, so an agent working in an app can
   find the blocks. *Not built:* `docs/plugin-api.md` covers the plugin entries; `docs/KIT-API.md`
   states the rules, not the list.
 
-The cost: the kit's freedom to refactor shrinks to what sits behind the entry points. The surface
-must be kept deliberately small (§14).
+The cost: the kit's freedom to refactor shrinks to what sits behind the entry points. The public
+API must be kept deliberately small (§14).
 
 ## 11. Database
 
@@ -587,7 +593,7 @@ What an app's gate runs follows ownership:
 | Always | a short composition smoke each package exports, run against the app's own host and database |
 | Always | the app's own tests |
 
-Tests for example routes and pages are examples too. They ship beside what they test, and an app
+Tests for scaffold routes and pages are scaffold too. They ship beside what they test, and an app
 that rewrites a route rewrites or deletes its test. This is safe only because §8.1 has already
 moved every security-relevant check into the packages.
 
@@ -619,7 +625,7 @@ Built in step 9 (`hybrid-kit-1-0-step-9.md`, its "As built" says what and how).
 
 ## 14. What may enter a package
 
-New features land as example code in the shell: a route, a page, and their logic in a plain service
+New features land as scaffold code in the shell: a route, a page, and their logic in a plain service
 file. A piece is promoted into a package, in its own PR with a ledger entry, only when:
 
 1. **It encodes no business choice.** Labels, workflow, layout and policy defaults stay in the
@@ -665,12 +671,12 @@ screens folder, not a second unit.
   out. The screens stay where they are.
 
 - **Engine, sealed:** `packages/plugin-<id>` holds tables, services, tools, job handlers, hooks and
-  UI components. Kit-named, identical everywhere, swapped by `plugin upgrade`. Its public surface
+  UI components. Kit-named, identical everywhere, swapped by `plugin upgrade`. Its public API
   is on the ledger.
-- **Screens, the app's:** `plugin add` scaffolds the plugin's example routes, pages, nav and tests
+- **Screens, the app's:** `plugin add` scaffolds the plugin's routes, pages, nav and tests
   as an ordinary domain under `apps/web/src/<id>/`, listed in `src/app.ts`.
-- **Upgrade:** swap the engine; report the changed exports the app calls; show changed examples as
-  optional notes; offer to refresh a scaffolded file the app has not touched.
+- **Upgrade:** swap the engine; report the changed exports the app calls; show changed scaffold
+  files as optional notes; offer to refresh a scaffolded file the app has not touched.
 - **Building on a plugin:** any domain imports the plugin's public entry along a `dependsOn` edge
   (CONCEPTS §20). No new mechanism.
 - The six barrels wire only the engine. Routes, pages and nav arrive through the domain.
@@ -682,7 +688,7 @@ screens folder, not a second unit.
 This leaves two kinds of thing in an app: sealed blocks (kit or plugin) and app-owned domains
 (hand-written or scaffolded).
 
-Every existing plugin must be restructured into engine and examples for 1.0, not merely moved.
+Every existing plugin must be restructured into engine and scaffold for 1.0, not merely moved.
 
 ## 16. Upgrades after 1.0
 
@@ -692,12 +698,12 @@ The upgrader never merges.
 |---|---|
 | Sealed blocks | swapped whole; patches re-applied; hashes verified |
 | Generated files | regenerated |
-| Example the app has not touched (hash matches what shipped) | replaced whole |
-| Example the app changed | left alone; the kit's change reported |
+| Scaffold file the app has not touched (hash matches what shipped) | replaced whole |
+| Scaffold file the app changed | left alone; the kit's change reported |
 | App-owned files | never touched; reported if the kit needs an addition |
 | Database | `db:generate` into the app's journal, plus supplements |
 
-- `.rocketflare.json` records a hash for each example file as shipped, and for each block.
+- `.rocketflare.json` records a hash for each scaffold file as shipped, and for each block.
 - **The first step of every upgrade swaps `packages/kit-tools` to the target release and re-runs
   from it.** This ends the "old upgrader runs the hop" class of bug.
 - No three-way merge, no reject files, no translation of hunks, no half-applied tree. Most of
@@ -726,8 +732,8 @@ lint settings cannot fail files it may not edit. `kit:patch` must not let `lint:
 sealed file.
 
 Accepted costs:
-- An example the app has changed never receives improvements automatically. Porting notes become
-  the only channel for shell changes, so they must be good.
+- A scaffold file the app has changed never receives improvements automatically. Porting notes
+  become the only channel for shell changes, so they must be good.
 - Tooling can no longer be patched in place by a copy. That needs a fast kit patch-release path,
   or `kit:patch` on `kit-tools`.
 
@@ -746,12 +752,12 @@ acceptance check on the new upgrader (§19).
 | `--decide tool-egress` exists only after the target upgrader is applied; the old upgrader writes files under a deleted plugin | `kit-tools` is swapped to the target first. |
 | The drift checker fails on an older Biome, or on its fallback config | No drift check after the replant. `/rf-replant` runs it once, from the 1.0 tree, with the kit's Biome. |
 | `--continue` writes absent surfaces into `.rocketflare.json` | Surfaces are gone: what an app has is what `kit.ts` lists. |
-| A kept test loses fixtures the delete took; the report lists only some deletes | Tests and fixtures live in the package or beside the example. The upgrader deletes nothing the app owns. |
-| `theme-init.js` is never ported but the ported `index.html` loads it | Both are shell files, shipped together as examples. |
+| A kept test loses fixtures the delete took; the report lists only some deletes | Tests and fixtures live in the package or beside the scaffold file. The upgrader deletes nothing the app owns. |
+| `theme-init.js` is never ported but the ported `index.html` loads it | Both are shell files, shipped together as scaffold. |
 | The merge treats look as code | `theme.css` is the app's and is never touched; `kit-ui/styles.css` holds no look (§8.7). |
 | A plugin upgrade reverts a core edit, drops the app's edit to a plugin file, or rejects on the manifest header | The engine is swapped whole; screens are the app's; install state (`uses`) lives in `.rocketflare.json`, not in the plugin's manifest (§15). |
 | No path for a public route outside `/api/hooks/<id>` | `api/index.ts` is the app's: it mounts what it likes. |
-| The new home page arrives unannounced | The home page is an example; a changed example is reported, never applied. |
+| The new home page arrives unannounced | The home page is scaffold; a changed scaffold file is reported, never applied. |
 | `--decide tool-egress` misses tools | Nothing to decide: `egress` is required by the type. |
 
 **Answered only if a step does the work.** Each is now a requirement on the step named.
@@ -763,8 +769,8 @@ acceptance check on the new upgrader (§19).
 | The `definePublic` rule is checked only at the next plugin upgrade | The unit boundary check runs in every gate (§12, "always"). | 5, S12 |
 | An agent that builds its own tool loop without the journal is never admitted, so trifecta and autonomy checks never run | The loop moves into `kit-ai` sealed. Admission is not optional: a loop cannot be built without it. A security requirement, with a test. | 5, S11 |
 | A connection leaks when deferred work outlives the request (postgres.js 3.x); `scheduled` and `email` close directly | `kit.database` closes a handle only after every deferred promise of that context has settled, at all three entry points. Done in S8 (`platform/deferred.ts`). | 5, S8 |
-| Kit tests assume `TENANCY_MODE=multi` | A test that runs in an app (conformance, composition smoke, example tests) states the modes it needs; none reads the app's `.env.test` for them. A kit-only check runs those tests under `single`. | 12 tests; S15 |
-| Kit tests encode the kit's permission model | Package tests never run in an app. Conformance tests take actors and roles from the app's own role matrix through the testkit. Example tests are the app's. **Answered by step 12 (slices 1 to 6):** the matrix is app data (`kit.roles`, `APP_ROLES`); the roles conformance suite runs over the app's matrix; the kit's default cells are pinned in kit-only or per file (`withKitDefaultRoles()`, 51 DB-backed files), so the shipped suites passed unchanged under three non-default matrices; the app commits `docs/roles-table.md`; `docs/ROLES.md` is the one guide. **Remains:** the 51 pinned files still run in an app until Phase B makes them package tests; the route conformance suites encode the kit's member and should derive from the matrix; the fail-closed upgrade rule for a changed role (`reviewedAt`) and the upgrade report's Roles section are not built. | 12 tests; S15 |
+| Kit tests assume `TENANCY_MODE=multi` | A test that runs in an app (conformance, composition smoke, scaffold tests) states the modes it needs; none reads the app's `.env.test` for them. A kit-only check runs those tests under `single`. | 12 tests; S15 |
+| Kit tests encode the kit's permission model | Package tests never run in an app. Conformance tests take actors and roles from the app's own role matrix through the testkit. Scaffold tests are the app's. **Answered by step 12 (slices 1 to 6):** the matrix is app data (`kit.roles`, `APP_ROLES`); the roles conformance suite runs over the app's matrix; the kit's default cells are pinned in kit-only or per file (`withKitDefaultRoles()`, 51 DB-backed files), so the shipped suites passed unchanged under three non-default matrices; the app commits `docs/roles-table.md`; `docs/ROLES.md` is the one guide. **Remains:** the 51 pinned files still run in an app until Phase B makes them package tests; the route conformance suites encode the kit's member and should derive from the matrix; the fail-closed upgrade rule for a changed role (`reviewedAt`) and the upgrade report's Roles section are not built. | 12 tests; S15 |
 | `test-database.test.ts` fails when `DATABASE_URL` is supplied from outside | A kit-only test, or it says why. | S15 |
 | New prompts, flags and job types break an app's hand-written lists | The upgrade report lists every registry key added or removed, per kind. | Phase B, upgrader |
 | Kit components depend on `--rail-*`, `--flare` and bubble tokens no note names; `--add-missing-tokens` invents values, overrides a name the app already uses, and repeats a series colour | `kit-ui` declares the tokens it reads in one typed list, each with a fallback built from older tokens, so a missing one degrades and never breaks. The check reports a missing token and writes nothing over a name the app declares. Series must be distinct. | 7 |
@@ -967,7 +973,7 @@ destructive button, search input, page header truncation, a nullable field degra
 form, Escape in a modal).
 
 **Tests:** of 83 kit test files the copy edited, about 30 to 35 edits become unnecessary (package
-tests never run in an app), about 35 survive as the app's own example tests with no upgrade
+tests never run in an app), about 35 survive as the app's own scaffold tests with no upgrade
 conflict, and the rest wait on a seam or a bug fix.
 
 **Also found:** §13 does not say who owns `docs/CONCEPTS.md`, `SETUP.md`, `DEPLOY.md` and the
@@ -983,6 +989,7 @@ whether upload targets match its 50 MB streamed upload. Nothing was executed aga
 Ordinary PRs through the ordinary gate, released as 0.52 onward, with feature work continuing.
 
 1. The decision record: the next D-number, `docs/CONCEPTS.md` §13, `POSITIONING.md`, `ADAPTING.md`.
+   *Done:* D45 (§22).
 2. A boundary lint. Declare the future packages as folder groups with `index.ts` entry points, and
    fail any import that would be illegal between packages or that reaches from a package into the
    shell. From then on every PR respects the 1.0 boundaries.
@@ -1281,7 +1288,7 @@ would change a declared entry waits for Phase B.
 1. Thin its routes: logic and access checks move into its services.
 2. Thin its pages: reusable parts become components that import only declared entries.
 3. Replace any direct Cloudflare API use with the kit's context.
-4. Sort every file into engine or example, recorded in the manifest, so the Phase B move is
+4. Sort every file into engine or scaffold, recorded in the manifest, so the Phase B move is
    mechanical. Dashboard definitions are examples.
 5. Split its tests the same way.
 
@@ -1294,7 +1301,7 @@ would change a declared entry waits for Phase B.
    are rewritten to the kit's packages.
 2. Third-party dependencies move into the plugin's `package.json`, on the kit's catalog.
 3. The manifest changes: package and scaffold in place of `paths`, `anchor` and `registries`;
-   `uses` checked by signature hash; the plugin's own public surface declared and ledgered;
+   `uses` checked by signature hash; the plugin's own public API declared and ledgered;
    `minKit` kept only as a readable floor.
 4. Release a new major. Plugins keep their own versions, independent of the kit and of each other.
 
@@ -1367,8 +1374,8 @@ plugin out of an app for reuse is *export*.
 - **Tamper:** a hand edit to a sealed file fails `kit:verify`; an agent edit is refused by the
   guard.
 - **Exit:** a fully ejected scratch app passes the gate with the kit tooling removed.
-- **Upgrade:** a scratch app with touched and untouched examples, one patch, one copy-out and one
-  ejected package takes a release with no merge, and the report lists exactly the touched items.
+- **Upgrade:** a scratch app with touched and untouched scaffold files, one patch, one copy-out
+  and one ejected package takes a release with no merge, and the report lists exactly the touched items.
 - **Database:** an existing copy's database takes the replant migration without data loss;
   supplements land in order.
 - **Plugins:** the plugin matrix passes; the commercial SSO plugin compiles against the ledger.
@@ -1383,7 +1390,7 @@ plugin out of an app for reuse is *export*.
 | Package order | Corrected once already by the lint (§6). About 650 crossing imports are baselined, half of them Cloudflare types reached through `AppBindings`. |
 | Platform interface leaks | Kept to what Rocketpod already matches (§8.13). |
 | Database typing across packages | No cast needed (§8.5). A `with:` over a shell-only relation fails silently. |
-| The surface grows or freezes too early | The admission rule (§14) and the ledger are the controls. Step 8 narrowed it before 1.0 fixes the promise: public ledger rows 4224 → 3558. |
+| The public API grows or freezes too early | The admission rule (§14) and the ledger are the controls. Step 8 narrowed it before 1.0 fixes the promise: public ledger rows 4224 → 3558. |
 | Routes get fat again | Answered in step 8: the actor rule (§14, a ratchet in `kit:boundaries`) and the route conformance suites, one per area, over the app. |
 | An app deletes a test for a route it kept | Accepted; the invariants are in the blocks (§12). |
 | Replant effort on a heavily edited copy | Unknown until the pilot. Likely a day or more of agent-driven work. |
@@ -1403,9 +1410,12 @@ plugin out of an app for reuse is *export*.
 5. ~~`kit:patch` on a table definition~~ Answered: `db:generate` diffs against the patched
    schema; the upgrader warns when a supplement touches a patched package's table (§11).
 6. Should a copied-out file be offered a refresh when the app has not changed it since copying?
-6a. "Example" already means the `kind: "example"` surfaces (`example-hr`), and "surface" means both a
-    manifest surface and the export surface. Settle both words before the decision record and the
-    guidance split are written (steps 1 and 9).
+6a. ~~"Example" already means the `kind: "example"` surfaces (`example-hr`), and "surface" means
+    both a manifest surface and the export surface.~~ Answered by the owner: **example** is demo
+    content an app deletes or replaces; **scaffold** is what the app is given to own and edit
+    (the kit's routes and pages, and a plugin's); **surface** is only a manifest part the upgrader
+    ports or skips; **public API** is the names a kit package exports. Recorded in D45
+    (`docs/CONCEPTS.md` §13) and §4; the guidance and these plans use the words that way.
 7. What is the maintenance policy for the 0.51 line, and for how long?
 8. How do apps the maintainers cannot see report which exports they patch or copy out, so the
    demotion signal in §14 works?
@@ -1491,7 +1501,7 @@ each with its reason (it replaced the per-package ceilings).
 | Step | State |
 |---|---|
 | Spikes 1 to 4 | Done. Results in §18: spike 3 (members end to end) and spike 4 (the busiest copy) each changed the plan. |
-| 1 Decision record | Not written. Settle "example" and "surface" first (open question 6a). |
+| 1 Decision record | **Done**: D45 in `docs/CONCEPTS.md` §13 (what 1.0 is, why, what was rejected, what it means for apps, plugins and upgrades, and the four words), a pointer in `docs/ADAPTING.md` §0, open question 6a answered, and the kit's guidance and these plans swept for "example" used for scaffold and "surface" used for the public API. `docs/POSITIONING.md` is unchanged: how "copy, don't import" is restated publicly is open question 9. |
 | 2 Boundary lint | Done: twelve packages, the binding-read ratchet, context groups inside `kit-ai`. |
 | 3 Thin routes and pages | Every route is thin (the chat stream stays in its route as transport; the protocol routers are package code by design, §8.12). Pages: all 78 files thin; the reusable parts are kit-ui blocks (`components/agents`, including `RunAgentModal` since step 7 U4, `components/documents`, `components/ai/ChatStatsPanel`) and the logic hooks and lib. |
 | 4 Shared inversion | Done. |
@@ -1685,7 +1695,7 @@ Step 6 S4 is merged (as built: `hybrid-kit-1-0-step-6.md` §11): the CLI's comma
 context carries the app's contracts, handed in by `cli.ts`; no kit-cli file imports a composer,
 the contracts object or a barrel, and a kit-only test now pins that, and that no kit file but
 kit-ui's imports a composer (S3 had only surveyed it). `createContext` requires `contracts`;
-`CommandContext` grew one member (the plugin surface records neither type's members, so it is
+`CommandContext` grew one member (the plugin API list records neither type's members, so it is
 unchanged). Seven published plugins pass unmodified. Left from it: the server answers an unknown
 agent key with the message "Invalid json".
 

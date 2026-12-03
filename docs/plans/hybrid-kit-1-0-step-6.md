@@ -303,7 +303,7 @@ error makes them fail loudly. Before the slice, list them by running the api sui
 
 ### What a published plugin sees
 
-Nothing. `appAgents()` is not on the declared surface (`docs/plugin-surface.json` has no entry).
+Nothing. `appAgents()` is not on the declared plugin API (`docs/plugin-surface.json` has no entry).
 
 ### What a copy sees at replant
 
@@ -993,7 +993,7 @@ Where it differed:
     `tests/helpers/platform.ts` (testkit): it is `kit.platform` over the test env, which a mock may
     not import. 86 test and eval imports were re-pointed.
   - `RecordingJobsQueue`'s constructor takes the job contracts (a value or a thunk); the testkit
-    subclass defaults to the app's. This grows `@testkit/unit`'s surface.
+    subclass defaults to the app's. This grows `@testkit/unit`'s public API.
   - The example agents enqueue through `ctx.platform.jobs`, not `env.JOBS_QUEUE`.
 - **The contracts object is built in `units.ts`, not `contracts.ts`.** `contracts.ts` importing
   `units.ts` while the composers (imported by `units.ts`'s consumers) import `contracts.ts` was a
@@ -1264,7 +1264,7 @@ builder and env-schema config tests):
   the seven prunes). With `LOG_LEVEL=loud` in `.dev.vars` the branch and the base (a clone of
   `kit/1.0-phase-a` with the same `.dev.vars`) answer 500 with the same logged message, byte for
   byte. Both `wrangler deploy --dry-run` configs bundle (5525.50 KiB).
-- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 848 members); plugins never
+- The plugin API is unchanged (`plugin-api-doc.mjs`: up to date, 848 members); plugins never
   import `config.ts`.
 - **Plugins**, unmodified, from their tags into a scratch clone of the branch after merging
   `kit/1.0-phase-a`, installed as `kit.yml`'s plugins job does (`plugin add … --subdir
@@ -1385,7 +1385,7 @@ config (710 passed, 8 skipped: sites' own), ui (355) and api (875) tests pass; t
 passes under `postgres` there (20; both drivers ran in this branch's own gate). The scratch's test
 database was dropped. Not run there: the whole web suite with them installed.
 
-- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 850 members); neither
+- The plugin API is unchanged (`plugin-api-doc.mjs`: up to date, 850 members); neither
   widening is on it.
 - `kit:boundaries` ok (13 crossings after merging `kit/1.0-phase-a`, whose U2 took it from 17;
   this slice moves none), `kit:thin-pages` 0 of 78, `release-check --unreleased` ok.
@@ -1513,7 +1513,7 @@ tools; a new conversation and a chat turn 503 `ai_not_configured`, as documented
 leave). The log's only ERROR lines are the error handler's records of those two 503s. The
 container was removed.
 
-- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 850 members).
+- The plugin API is unchanged (`plugin-api-doc.mjs`: up to date, 850 members).
 - `kit:boundaries` ok (10 crossings after merging `kit/1.0-phase-a`, whose U3 took it from 13;
   this slice moves none; 0 binding reads; 1 context crossing, unchanged), `kit:thin-pages` 0 of 78,
   `release-check --unreleased` ok. Porting note: a new fragment, `ai-retyped.md` (the context views
@@ -1655,7 +1655,7 @@ both OAuth discovery documents 200; `POST /mcp` with no token 401 `invalid_token
 scope="mcp:read"`; the `16 * * * *` cron: `sweepLostRuns:ok`, `sendReminders:ok`. No ERROR line in
 the log (one 400 of my own, an answer with the wrong status word). The container was removed.
 
-- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 850 members).
+- The plugin API is unchanged (`plugin-api-doc.mjs`: up to date, 850 members).
 - `kit:boundaries` ok (3 crossings after merging `kit/1.0-phase-a`, whose S6 took it from 10; this
   slice moves none; 0 binding reads; 1 context crossing, unchanged), `kit:thin-pages` 0 of 78,
   `release-check --unreleased` ok. Porting note: `agents-mcp-retyped.md`.
@@ -1712,8 +1712,8 @@ Built as S9a to S9c, with these differences:
   SDK names the app's config through an alias the measure does not follow (`PluginConfig =
   AppConfig`). Read by hand, the SDK's own functions taking `PluginConfig` were the secrets:
   `sealSecret`, `openSecret`, `signState`, `verifyState` (and two private helpers) now take
-  `Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>` (a local `SecretsConfig`, not exported, so the surface
-  is unchanged). Every other `PluginConfig`, `Database` or context in kit-sdk is a carrier field
+  `Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>` (a local `SecretsConfig`, not exported, so the public
+  API is unchanged). Every other `PluginConfig`, `Database` or context in kit-sdk is a carrier field
   (`ToolCtx`, `AgentCtx`, `PluginContext`, `WorkflowCtx`) or a shell file (`plugins/api/index.ts`:
   `appPlatform`, `platformFor`, `workflowCtx`).
 - **No published return type changed.** The type proofs pin `createTestUser`'s row type and
@@ -1799,7 +1799,7 @@ egress report (`tsx scripts/tool-egress.ts`) listed seven tools from four units,
 `pnpm --filter @rocketflare/evals test` 50 passed (8 files). The container and `.dev.vars` were
 removed.
 
-- The plugin surface is unchanged (`plugin-api-doc.mjs`: up to date, 851 members).
+- The plugin API is unchanged (`plugin-api-doc.mjs`: up to date, 851 members).
 - `kit:boundaries` ok (3 crossings, 0 binding reads, 1 context crossing, 0 internal imports),
   `kit:thin-pages` 0 of 78, `release-check --unreleased` ok. Porting note: `rest-retyped.md`;
   `.claude/rules/database.md` gains one sentence. `.claude/rules/testing.md` untouched.

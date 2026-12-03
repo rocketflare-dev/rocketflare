@@ -569,7 +569,7 @@ as if public.
   their layout (`ui/components` → `src/components`, `ui/styles/kit.css` → `src/styles/kit.css`).
 
 Step 8 (the ledger) decides which of the 114 narrow; 114 is a measured start, not a target (§14:
-keep the surface small).
+keep the public API small).
 
 Rejected: `exports: { "./*": … }` (every file public, so nothing to ledger narrowly); one barrel
 per area (`/agents`, `/hooks`: re-merges chunk graphs, and a new hook joins the eager graph by
@@ -597,11 +597,11 @@ accident).
 - **`testKitUi(overrides)`** on `@testkit/integration`: a fixture assembly with no app (no units,
   a fixture nav, a neutral brand, the kit's query keys, the kit's contracts). This is the UI twin of
   `makeAgentToolContext`: a block (`SideNav`, `RunAgentModal`, `AuthCard`) is tested without the
-  app, and a plugin tests its own block against a plain kit. Both new names go on the testkit
-  surface, regenerating `docs/plugin-api.md`.
+  app, and a plugin tests its own block against a plain kit. Both new names go on the test kit's
+  public API, regenerating `docs/plugin-api.md`.
 - **Block tests vs page tests.** A block test renders the block over `testKitUi()`; it is a kit
   test and moves with kit-ui. A page test renders the page through `renderWithProviders` with the
-  app's assembly; it is the app's example test.
+  app's assembly; it is the app's scaffold test.
 - Vitest's `resolve.dedupe` (if set) mirrors Vite's; the single-copy test (§3) covers both.
 
 ### Visual equivalence (new for this step)
@@ -789,7 +789,7 @@ no shell file; `pnpm kit:boundaries` stays at 26 with no new line. Thin pages 1 
 - **Plugins**, unmodified, from their tags into a scratch clone of the branch at the slice's commit
   (before step 6 S3 was merged in), installed as `kit.yml`'s plugins job does: analytics 3.17.0,
   web-knowledge 3.17.0, guide 3.16.0 and the commercial sites plugin 0.13.1. `plugin check`,
-  typecheck and each plugin's ui and config tests pass. The plugin surface is unchanged
+  typecheck and each plugin's ui and config tests pass. The plugin API is unchanged
   (`node scripts/plugin-api-doc.mjs`: up to date, 847 members).
 
 ### U5. The CSS split (`kit/s7-u5-css-split`)
@@ -878,7 +878,7 @@ U5's removal), the 7 of the table above, removals only. Thin pages 0 of 78. Wher
   list a unit's items twice.
 - **`navigationEntries(units, checks, sources)` takes the kit's entries as a third argument**, and
   `@/plugins/api/ui` keeps the published two-argument form as a plain function defaulting
-  `sources` to the app's assembly (no published plugin calls it; the surface keeps its meaning).
+  `sources` to the app's assembly (no published plugin calls it; the public API keeps its meaning).
   `NavigationSources` is new on the entry.
 - **`TestApp.kitUi` is a lazy `kitUi(): Promise<KitUi>`**, not a value loaded with the app: the api
   suites and the evals share the loader and must not import React and every UI entry.
@@ -941,7 +941,7 @@ U5's removal), the 7 of the table above, removals only. Thin pages 0 of 78. Wher
   files, 355 tests) and `config` (36 files, 710 tests) tests and `build:ui` (229 chunks) pass. This
   settles §10's two U1 claims: no published plugin's UI test needs the provider outside
   `renderWithProviders`, and the surface parser and `plugin check` accept `ui.ts` as a shell entry.
-  The surface grows by two members (`NavigationSources`, `testKitUi`: 848 → 850), none removed.
+  The plugin API grows by two members (`NavigationSources`, `testKitUi`: 848 → 850), none removed.
   Found on the way, not U1's: `pnpm kit:boundaries` with guide installed fails on its seeded
   `src/host/guide/content.generated.ts` (unclassified; `kit-packages.mjs` has no rule for
   `src/host/<id>/`), on the base too; it is not a gate step.

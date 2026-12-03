@@ -218,12 +218,12 @@ Each file was classed by where it lives and what it imports:
 
 - **md**: the manifest, docs, skills and seeds;
 - **engine**: services, db, jobs, crons, tools, agents, shared contracts, hooks, components;
-- **example**: routes, pages, nav, CLI commands;
-- **t-eng / t-ex**: a test that drives only services, or one that drives routes through
-  `request(…)` or renders pages;
+- **scaffold**: routes, pages, nav, CLI commands;
+- **t-eng / t-ex** (engine / scaffold test): a test that drives only services, or one that
+  drives routes through `request(…)` or renders pages;
 - **mixed**: a test that does both.
 
-| Plugin | md | engine | example | t-eng | t-ex | mixed | total |
+| Plugin | md | engine | scaffold | t-eng | t-ex | mixed | total |
 |---|---|---|---|---|---|---|---|
 | analytics | 45 | 42 | 11 | 11 | 2 | 5 | 116 |
 | connectors | 30 | 22 | 4 | 0 | 1 | 1 | 58 |
@@ -245,14 +245,14 @@ scaffold, 13 to split.
 **Doubtful files, in every plugin:**
 - the two declaration files: the `ServerPlugin` `index.ts` and the `UiPlugin` `ui/index.ts`. Both
   are engine by meaning but import the routes and pages;
-- CLI commands: example by shape, but they call example routes, so they are sealed callers of the
+- CLI commands: scaffold by shape, but they call scaffold routes, so they are sealed callers of the
   scaffold;
 - dashboard templates (analytics);
 - seeded host files (guide);
 - test support files;
 - the mixed tests.
 
-**Engine files that import an example file**, apart from the two declaration files:
+**Engine files that import a scaffold file**, apart from the two declaration files:
 - analytics: 2. Its `extensions.ts` and `services/dashboard-templates.ts` import its dashboards,
   because `onTenantCreated` seeds dashboard templates;
 - one commercial plugin: 5;
@@ -351,7 +351,7 @@ again.
 
 ---
 
-## 3. The manifest's engine / example sort
+## 3. The manifest's engine / scaffold sort
 
 ### Field shape
 
@@ -391,7 +391,7 @@ Two new keys in `rocketflare-plugin.json`, beside `paths` and `anchor`:
   files: they stay engine, and their scaffold half is one file each.
 - **`entries`** are what a scaffold file may import from the engine. `public.ts` stays the gated
   cross-unit entry (another unit reaches the plugin through it along `dependsOn`). The scaffold's
-  entry is wider, because the scaffold is the plugin's own example code.
+  entry is wider, because the scaffold is the plugin's own code, handed to the app to edit.
 
 ### Relation to `paths`, `anchor` and the registries
 
@@ -499,7 +499,7 @@ touch, a test to move.
 | P9 | web-knowledge | 3.17.0 → 3.18.0 | 3 guarded handlers | S | platform (Group B) |
 | P10 | issue-reports | 3.14.0 → 3.15.0 | 1 handler; 1 page's 66 lines of helpers to `ui/lib/` | S | 0 |
 | P11 | m365 | 3.14.0 → 3.15.0 | manifest sort only (no routes, no pages) | XS | 0 |
-| P12 | sites | 0.13.1 → 0.14.0 | 53 handlers in 29 files; 4 pages; 5 files with deprecated members, uploads included; 28 mixed tests; 5 engine → example imports | XL (split into 3–4 releases by area) | role-name (Group B) |
+| P12 | sites | 0.13.1 → 0.14.0 | 53 handlers in 29 files; 4 pages; 5 files with deprecated members, uploads included; 28 mixed tests; 5 engine → scaffold imports | XL (split into 3–4 releases by area) | role-name (Group B) |
 
 The global-search, issue-reports and m365 slices also move them off the lockstep tag to per-plugin
 tags (`<id>-v<version>`), as the others already are.
@@ -964,7 +964,7 @@ Each warning names its fix. What is missing is the *why* in one place.
 
 **What `rf-plugin` should say**, after its `check` step: "Warnings under `shape:` are the shape
 the plugin needs before plugins move into packages. They never fail now. Fix routes and pages
-first, because the move copies them into your app as examples. Leave a `role-name` or `platform`
+first, because the move copies them into your app as scaffold. Leave a `role-name` or `platform`
 warning whose fix names a context member your kit lacks until you upgrade." This belongs to
 step 9's split of the skill text. That branch is merged, so a one-paragraph follow-up suffices
 (open question 6).
