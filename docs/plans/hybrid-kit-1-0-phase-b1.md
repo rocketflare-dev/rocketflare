@@ -278,8 +278,8 @@ kit-cli/src/         flat (9: cli-names config context errors api auth routes lo
                      commands/ (17)  plugins/ (2)
 ```
 
-The exact old path → new path table is data, not prose: `LAYOUT` in `scripts/codemod/layout.mjs`
-(§1.9), which S0h copies into `kit-packages.mjs`. Where a file's area is ambiguous, the tie-break
+The exact old path → new path table is data, not prose: `LAYOUT`, in `scripts/lib/kit-layout.mjs`
+since S0h (§1.9; `scripts/codemod/layout.mjs` keeps the reports and reads it from there). Where a file's area is ambiguous, the tie-break
 is "where would the README for that area send a reader".
 
 ### 1.5 Where do I find / where do I put
@@ -335,10 +335,10 @@ measured or pinned:
 
 | Phase A artefact | Cost of D | Where |
 |---|---|---|
-| `PACKAGE_ROOTS` (folder-prefix map) | Becomes `LAYOUT` (written and tested in `scripts/codemod/layout.mjs`, §1.9), old folder or file → new path; `subpathOf` reads it through `layoutDestination` | S0h |
-| `PACKAGE_ENTRIES` / `INTERNAL_ENTRIES` (430 + 130 strings) | Rewritten through the key map, generated, diffed | S0h |
-| Ledgers (`docs/ledger/*.json`, 5012 rows) | Re-keyed. Proof: every old row maps to exactly one new row with the same hash. The dry run showed hashes do not move with paths (Part 8.1) | S0h |
-| `kit-ai` context globs | Become folder claims (simpler) | S0h |
+| `PACKAGE_ROOTS` (folder-prefix map) | Became `LAYOUT` (`scripts/lib/kit-layout.mjs`, §1.9) for the nine; `movedPathOf` reads it, `subpathOf` through it. The three B2 packages keep folder roots | S0h, done |
+| `PACKAGE_ENTRIES` / `INTERNAL_ENTRIES` (495 strings for the nine) | Rewritten by script through the layout (302 changed), diffed | S0h, done |
+| Ledgers (`docs/ledger/*.json`, 5018 package rows + 3376 plugin-entry rows) | Re-keyed. Proved by `scripts/codemod/rekey-check.mjs`: every old row maps to exactly one new row with the same hash (2647 re-keyed, none added, dropped or merged) | S0h, done |
+| `kit-ai` context globs | Became folder claims | S0h, done |
 | Boundary, actor, conformance and thin-pages baselines (path-keyed lines) | Rewritten by the path map, never `--update`d, so a new line cannot hide | S2 |
 | `docs/plugin-api.md`, `docs/plugin-surface.json` | Regenerated. Old plugin entries unchanged while stubs stand | S2 |
 | `docs/KIT-API.md`, CONCEPTS, rules, skills | Subpaths in prose rewritten | S3 |
@@ -368,9 +368,9 @@ file by file before anything moves. That is:
 - **`scripts/codemod/layout.mjs`** (kit-only): `LAYOUT`, per package a purpose line, a folder map
   (one line per folder) and ordered rules `[from, to, reason?]` from today's path to the path under
   `packages/<pkg>/src/`; `layoutDestination(pkg, file, tier)` applies them and inserts `internal/`
-  by tier. S0h copies `LAYOUT` and `layoutDestination` into `kit-packages.mjs` unchanged.
-  `layoutRoots()` hands the layout to the map's one seam, `movedPathOf` (which accepts its table
-  as a function), so `destinationOf` and `subpathOf` read it with no second path.
+  by tier. S0h moved `LAYOUT` and `layoutDestination` unchanged into `scripts/lib/kit-layout.mjs`,
+  which the map's one seam, `movedPathOf`, reads, so `destinationOf` and `subpathOf` read it with
+  no second path (`layoutRoots()` is gone).
   `--sizes` and `--graph` measure it; `--tree` prints the reviewed tree.
 - **`hybrid-kit-1-0-phase-b1-tree.md`**: every one of the 702 files (703 before S0a deleted
   `package-info.ts`) as `new ← old`, its tier and
@@ -431,7 +431,7 @@ tools, and what it checks before each call: egress and its guard, governance, su
 autonomy-limits table; named so that "where do I add a tool?" does not land there). The built-in knowledge tools move to
 `knowledge/tools/` (the knowledge context already holds them). `agui.ts` moves to `chat/` with its
 router: inside kit-ai only `chat-turn` imports it, so it leaves the inference context for
-conversation, and the context lint keeps passing (S0h makes contexts folder claims:
+conversation, and the context lint keeps passing (S0h made contexts folder claims:
 spend = `spend/` + `config.ts`; inference = `models/ prompts/ decisions/ tool-loop/`; knowledge =
 `knowledge/`; conversation = `chat/` + the other root files). *Rejected:* an `inference/` umbrella
 (`kit-ai/inference/models/client`: one level deeper for no reader); an `agui/` folder of one file.
@@ -681,7 +681,7 @@ S2 completes it.
 | Biome import order and JSON format after the rewrite (21 diagnostics) | `pnpm lint:fix` over the changed files as the last step |
 | Guidance files (`KIT.md`, `CLAUDE.md`) in emptied folders are ignored by the map | S3: each package gets README/CLAUDE.md; emptied folders' guidance is folded in and the stubs deleted |
 | `.rocketflare.json` globs (`core`, `guidance`, surfaces) name old paths | Rewritten by the path map; surfaces per S0c |
-| `PACKAGE_ROOTS` folds folders by prefix | `LAYOUT` (`layout.mjs`, §1.9; `b1.mjs --layout` already plans and applies with it; S0h moves it into the map) |
+| `PACKAGE_ROOTS` folds folders by prefix | `LAYOUT` (`scripts/lib/kit-layout.mjs`, §1.9); the map and `b1.mjs` read it through `movedPathOf` (S0h, done; `--layout` is gone) |
 
 ### 3.3 Stubs: which, for how long, for whom
 
@@ -771,7 +771,7 @@ run (working rules, §22).
 | **S0e** kit-ui without Vite types | `import.meta.env.DEV` (2 sites) becomes a prop or a kit-ui flag set by `createKitUi` | 3 files | Low |
 | **S0f** kit-contracts' type tests | `packages/shared/{tsconfig.kit*.json,type-tests/}` belong to kit-contracts; make their paths package-relative so the codemod moves them | ~6 files | Low |
 | **S0g** The map knows a moved package | Folder claim, `packageEntries` by folder, stub classification, `subpathOf` for moved files; fixtures in `kit-boundaries-lib.test.ts`; `repoRoot` threaded (the dry-run patch read the real tree under fixtures and broke two fixture tests) | `kit-packages.mjs` + tests | Low |
-| **S0h** The layout (if Part 1 D is approved) | `LAYOUT` data (copied from `scripts/codemod/layout.mjs` once signed off, §1.9) and `subpathOf` over it; entry lists re-keyed; ledgers re-keyed with a hash-equality check through the key map; kit-ai contexts as folders; `KIT-API.md` examples | ~10 files, 560 entry strings, 12 ledgers | Medium: every subpath changes. Before 1.0, nothing published depends on them |
+| **S0h** The layout (done, see As built) | `LAYOUT` data (moved from `scripts/codemod/layout.mjs` once signed off, §1.9) and `subpathOf` over it; entry lists re-keyed; ledgers re-keyed with a hash-equality check through the key map; kit-ai contexts as folders; `KIT-API.md` examples (it had none keyed by subpath) | ~10 files, 560 entry strings, 12 ledgers | Medium: every subpath changes. Before 1.0, nothing published depends on them |
 | **S0i** Path-independent guards | Tests that read kit files by computed paths (`path.resolve(__dirname, '../../src/ui') + 'styles/kit.css'`) go through one helper over the map, so the move needs no hand edits. *Measured:* 16 test files failed this way in the dry runs; the scan counts 254 mentions in 94 code files for the nine | ~40 files | Low |
 | **S1** — | No empty-package scaffolding slice: the codemod writes manifests with the files, and an empty package proves nothing the dry run did not | — | — |
 | **S2** The move | Run `b1.mjs --apply` on the integration branch's tip for the nine. Commit 1: moves and rewrites. Commit 2: stubs, manifests, workspace links, `pnpm install`, `lint:fix`, baselines rewritten through the path map, generated files regenerated. Then the gate | ~1,226 files rewritten, 703 moved; about 4k inserted lines with copy detection | High by size, low by kind; revert the merge commit, re-run on a later base |
@@ -793,7 +793,7 @@ S3–S5 can be in S2's merge or follow it at once.
 | `package.json` named `@rocketflare/kit-<name>`, `typecheck: tsc --noEmit`; tsconfig with no paths/baseUrl, explicit types | S2 (codemod; dry run passes `package-typecheck`'s shape) |
 | Exports follow the entry rule `source-roots.mjs` resolves | S2. `exports` lists files explicitly; the entry rule (`x.ts` or `x/index.ts`) is what the codemod writes. Note that `packageSpecifierTarget` ignores `exports`, so S4 makes it read them |
 | Rewrite `@/`, `@testkit` and relative imports leaving a package; a package's tests use the test kit by name | S2 (imports); tests by name: B2 (no package test moves in B1) |
-| Path-keyed guards: map globs and kit-ai contexts; `driver-results`; `unscoped-allowlist`; `schema-slices`; composition tests; `ui-sources` | S0g, S0h (map, contexts), S4 (the rest) |
+| Path-keyed guards: map globs and kit-ai contexts; `driver-results`; `unscoped-allowlist`; `schema-slices`; composition tests; `ui-sources` | S0g, S0h (map, contexts, and every kit-files key re-keyed), S4 (the rest) |
 | `DECLARED_PACKAGE_ENTRIES` (kit-sdk, kit-contracts, kit-testkit): settle, and whether published names become package names | Settled for B1: the plugin-facing packages are kit-sdk, kit-contracts, kit-cli's two plugin entries, and kit-testkit (B2). Published names stay the old paths through stubs until each plugin's major (O1) |
 | `UI_PACKAGES`, `CONTRACT_PACKAGES` | Unchanged (`kit-ui`, `kit-contracts`) |
 | kit-ui's `package.json`: exports from `KIT_UI_ENTRIES`, `styles.css`, no wildcard, `sideEffects: ["**/*.css"]`, peers, own deps; `ui-single-copy` | S2 (dry run: written, single copy held, CSS identical) |
@@ -881,8 +881,8 @@ Risks:
 - The driver suite under `neon` did not run (the test runner stops at the first failed step). The
   move did not touch `db/client.ts`.
 - `wrangler dev`, Vite's dev server and hot reload of a package file were not run (spike 3 ran them).
-- The re-layout (S0h) was not prototyped. The claim that ledger hashes do not move with paths rests
-  on the three moved packages' rows being identical.
+- The re-layout (S0h) was not prototyped here. S0h has since proved it: re-keyed in place, no hash
+  moved; applied in a scratch clone for all nine, the package ledgers regenerate byte-identical.
 - Only the analytics plugin was installed on the moved tree; web-knowledge (the second CI plugin)
   and the commercial plugins were not.
 - The layout (§1.9) was placed from each module's header comment and the measured import graph,
@@ -1015,8 +1015,9 @@ typecheck` runs them, and breaking one `Assert` in `kit-alone/alone.ts` fails it
 break in today's tree fails `@rocketflare/shared`'s typecheck. Left for S2 and S0h:
 `scripts/lib/ledger-hash.mjs` names `packages/shared/type-tests/kit-fixture/units` by repo path
 without an extension, which the string rewrite (needles carry `.ts`) will miss, and
-`ledger-hash.test.ts` pins it; the tsconfigs' `src/kit/**/*` globs are JSON the codemod does not
-rewrite, so S0h's `kit/` → `registry/` must change them; `--apply` leaves the emptied
+`ledger-hash.test.ts` pins it (S0h routed the two kit modules there through kit-files keys; the
+type-test path is S2's); the tsconfigs' `src/kit/**/*` globs are JSON the codemod does not
+rewrite, so the move's `kit/` → `registry/` must change them (true until S2; S2's hand step); `--apply` leaves the emptied
 `packages/shared/type-tests/` folders on disk (untracked, harmless).
 
 ---
@@ -1036,8 +1037,8 @@ and a test failed each time).
   says. Contexts divide `src/` only; a moved kit-ai's context globs are relocated with it.
 - **One seam for the layout:** `movedPathOf(id, oldPath, roots)` (old path or glob → path in
   the package). `subpathOf` reads a moved file under `src/` and an unmoved one through it; the
-  codemod's `destinationOf` is it. S0h replaces its body with the `LAYOUT` lookup; contexts then
-  need folder claims, since a table has no row for a glob.
+  codemod's `destinationOf` is it. S0h replaced its body with the `LAYOUT` lookup and made
+  contexts folder claims, since a table has no row for a glob.
 - **Entries:** `packageEntries` reads a moved package from its folder under the same subpaths.
   The lists stay in the map (they carry the tier; `exports` cannot), and `exports` is a generated
   copy held to them: `expectedExports`/`exportsDrift`, reported by `kit:boundaries` as a problem
@@ -1064,7 +1065,7 @@ and a test failed each time).
 - **Not verified:** a move of the six server packages on a real tree (the all-nine fixture
   checks every real file's package, context and subpath, and every entry, by path); the gate on
   a moved tree.
-- **Left for S0h / S2:** S0h, `movedPathOf`'s body and contexts as folders. S2 writes `exports`
+- **Left for S0h / S2:** S0h (done), `movedPathOf`'s body and contexts as folders. S2 writes `exports`
   from `packageEntries` (`expectedExports`), keeps `EXTRA_EXPORTS`, and passes `repoRoot` from
   the guards that still call `compileMap()` bare (`runtime-names-guard`, `schema-slices`: S0i's).
 
@@ -1143,7 +1144,8 @@ three reservations are resolved as §1.9 says.
 
 Not verified: the six server packages applied with the layout (planned only); lint and build on
 the applied tree; whether S0h's ledger re-keying through the layout keeps every row's hash (the
-claim rests on Run 1). Nothing moved on the branch, and no ledger was re-keyed.
+claim rests on Run 1). Nothing moved on the branch, and no ledger was re-keyed. (S0h has since
+verified the last two: see "As built: the map and ledgers re-keyed to the layout".)
 
 **Refined the same day** (§1.9, "Refinements after the first read"), after merging
 `kit/1.0-phase-b` (S0a, S0e–S0g, 0.52.3): one `internal/` per area (kit-internal tables in
@@ -1193,3 +1195,107 @@ integration branch).
   2.5–4.3 s alone under load, timing out in the gate) is one test per row.
 - Gates on the tip: the worktree's `pnpm gate`, and in scratch clones the `renamed` and
   `examples-removed` jobs of `kit.yml`, all green.
+
+## As built: the map and ledgers re-keyed to the layout
+
+S0h, on `kit/b1-rekey` from `kit/1.0-phase-b` at `75403ec4`. Nothing moved: every source file is
+where it was, and no import specifier changed. What changed is every name the kit's tooling gives
+a module: its subpath now comes from the layout.
+
+- **The layout is in the map's library.** `LAYOUT`, `layoutDestination` and `layoutSubpath` live
+  in `scripts/lib/kit-layout.mjs`, a sibling of `kit-packages.mjs`: about 800 lines of signed-off
+  data, kept apart from the map's rules and pure. `movedPathOf` is the one lookup. For the nine
+  packages it reads `LAYOUT`. kit-tools, kit-testkit and kit-evals (B2) keep folder roots in
+  `PACKAGE_ROOTS`. `subpathOf`, `placeInPackage`, `packageEntries`, the codemod's
+  `destinationOf` and `b1.mjs` all read through it. `b1.mjs` has no `--layout` flag: the layout
+  is its only mode. `scripts/codemod/layout.mjs` keeps `--tree`, `--sizes` and `--graph`, and
+  reads the data from the lib. Its `--tree` output is byte-identical to the reviewed tree
+  document. The "before" column now comes from the old folder-prefix roots, kept there as
+  `PREFIX_ROOTS`.
+- **The tier/placement circle** (the tier comes from the lists, which are keyed by subpath, and
+  the subpath depends on the tier) is broken in one place. A file is placed without a tier, and
+  it is kit-internal exactly when its `internal/` placement is on `INTERNAL_ENTRIES`.
+- **Entries.** 302 of the 495 entry strings of the nine were rewritten by script and diffed:
+  185 public, 117 kit-internal. The public subpaths reconcile row for row with the tree
+  document: 378 public subpaths, 185 changed. 41 change their last segment: the 40 renames, plus
+  `./permissions` → `./permissions/internal`, a folder index that is not a rename.
+- **Ledgers.** Regenerated with `pnpm kit:ledger`. `scripts/codemod/rekey-check.mjs` compares
+  every ledger with a git ref's ledger through the key map built from the map itself. Run
+  against `kit/1.0-phase-b`, it finds 8394 old rows and 8394 new rows, all equal: 5018 package
+  rows plus 3376 plugin-entry rows, 2647 of them re-keyed. No row was added, dropped or merged,
+  and no hash moved. Run before the regeneration, it fails (DIFFERENT), so it does bite.
+  `plugin-entries.json` is keyed by what plugins write, so it is unchanged.
+- **Contexts are folder claims** on the package's tree after the move: spend = `spend/` +
+  `config.ts`; inference = `models/ prompts/ decisions/ tool-loop/`; knowledge = `knowledge/`;
+  conversation = `chat/`, `unit.ts`, `schema.ts`, `relations.ts`, `internal/`. A file in place is
+  matched at the place the layout gives it. Per-file classification, before against after,
+  covers 994 files. Package, tier and context are identical for each, and each subpath equals the
+  layout's (444 changed), with one expected exception: `api/services/ai/agui.ts` moves from
+  inference to conversation, as §1.9 says. `kit:boundaries` still counts one context crossing.
+- **kit-files keys.** kit-files ships to copies, so it cannot import the map. It reads a
+  generated table, `scripts/lib/kit-files-in-place.json` (702 rows, written by
+  `layout.mjs --in-place`; `codemod-layout.test.ts` and `kit-files.test.ts` hold it to the map).
+  New: `kitKeyOf` (file → key) and `KIT_PACKAGE_IDS`. A folder that the layout gathers from
+  several old folders is not one folder in place: `kitDir` refuses it and `kitFiles` lists its
+  files. 149 keys in the guards and scripts were re-keyed by script: 122 plain keys and 27
+  record labels (`'<key>: <words>'`). The key check now reads labels too. Eight folder keys were
+  rewritten by hand: `agent-directory`, `platform-ai`, `platform-jobs`, `plugin-api-load-order`,
+  `ui-sources`, `kit-tokens`, `schema-slices`, and the release's audit cadence globs. Three of
+  those sets are wider than before: `agent-directory` scans all of kit-agents and kit-sdk plus
+  the run workflow; `platform-ai` covers all of kit-ai plus the four core job handlers; the
+  cadence covers 85 globs, a superset of the old list.
+- **Path-keyed tooling.** `ledger-hash.mjs` now finds the registry module by kit key
+  (`kit-contracts/registry/registry`, not the suffix `kit/registry.ts`). Its fixture keys name
+  `kit-core/schema` and `kit-core/config` by kit key (`{kit:…}`). The `units` fixture path stays
+  a repository path, for S2. The codemod's relative specifier no longer names a folder when the
+  target is a module beside it: `config/registry.ts` importing `config.ts` gets `'../config'`,
+  not `'./'`. Found by the scratch proof below, where it moved two kit-core hashes. One
+  conformance offer changed: `units:hooks` → `./units/units`.
+- **Boundary baselines** are keyed by file path, so they did not change. The actor baseline
+  compares through `subpathOf`, so it survives the move.
+- **Scratch proof** (a /tmp clone of `96b909fd`, deleted afterwards). `b1.mjs --apply` ran for
+  kit-contracts, kit-cli and kit-ui, then for the other six (kit-core, kit-ai, kit-agents, kit-mcp,
+  kit-platform-cloudflare, kit-sdk; the server packages refuse to move without kit-core).
+  Results:
+  - After each step, all twelve package ledgers regenerated byte-identical to the re-keyed ones.
+  - `plugin-entries.json` lost 55 rows: those of the eight `@rocketflare/shared/*` modules the
+    move gives no stub (`ai/decisions`, `ai/models`, `ai/traces`, `gate`, `idp`, `kit/name`,
+    `linked-providers`, `paths`). The same 55 go under the old folder roots, so this belongs to
+    the move, not the layout.
+  - `kit:boundaries`: after the path-keyed baselines were rewritten through `movedPathOf`
+    (37 paths; the actor baseline untouched), only one line was new, and it is a false
+    positive. `packages/kit-contracts/type-tests/kit-alone/alone.ts` reads
+    `RegisteredBindings['JOBS_QUEUE']`, which counts as a binding read once the type tests sit
+    in the package folder. The same happens under the old roots.
+- **Mutation.** One destination changed (`routes/agui.ts` → `chat/agui-routes.ts`):
+  - `kit:boundaries`, `kit:ledger --check` and `rekey-check` stop on
+    `packageEntries: kit-ai entry chat/agui-router names no file`.
+  - Eight tests fail: the reviewed tree, the in-place table, three entry-list tests in
+    `kit-boundaries.test.ts`, two kit-files table tests, and the ledger-hash entry lists.
+  - `plugin-api-doc --check` and `kit:thin-pages` still pass, as they should: neither reads
+    subpaths.
+- **Checks on the tip:** `kit:boundaries` (1254 files), `kit:thin-pages`, `kit:ledger --check`,
+  `plugin-api-doc --check` (882 members, unchanged), `rekey-check`, `release-check --unreleased
+  --base kit/1.0-phase-b` (no behaviour change, no fragment needed), lint, typecheck and the full
+  `pnpm gate`.
+
+**What S2 must do by hand** (beyond the `exports` and stubs it already owns):
+- `packages/kit-contracts/tsconfig.kit{,-fixture}.json` include `src/kit/**/*`. That is true until
+  the move, which must change it to `src/registry/**/*` (the codemod moves the file, not the glob).
+- Add `@types/react` and `@types/react-dom` as dev dependencies of kit-sdk as well as kit-ui:
+  without them `PluginRoute`'s hash moves.
+- Rewrite the path-keyed boundary baselines through `movedPathOf`; never `--update`.
+- Stop the kit-contracts type tests from counting as binding reads (classify `type-tests/`, or
+  teach the binding rule a type-level index).
+- Decide the 55 plugin-entry rows of the eight stub-less shared modules: stub them or drop them
+  deliberately.
+- Delete each moved package's rows from `kit-files-in-place.json` (or the whole table once the
+  nine have moved). `kitFile` already prefers the moved folder.
+- `ledger-hash.mjs`'s `units` fixture path (`packages/shared/type-tests/kit-fixture/units`).
+- The CLI and web tests that import private modules (b1's list of 85 imports).
+- `kitDir('kit-ui/components/shared')` (`ui-bundle.test.ts`) stays one folder in place and moved;
+  any new `kitDir` of a gathered folder must become `kitFiles` until its package moves.
+
+**Not verified:** lint, typecheck, build and the gate on the applied scratch tree; only the
+ledgers and `kit:boundaries` were run there. The typecheck stopped at the CLI tests named
+above. No plugin was installed on the applied tree.
