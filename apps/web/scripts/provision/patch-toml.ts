@@ -428,7 +428,11 @@ function appendToArray(text: string, key: string, values: string[]): string {
   const m = re.exec(text)
   if (!m) throw new TomlPatchError(`no \`${key} = [...]\` array found`)
   const inner = m[1]
-  const present = new Set([...inner.matchAll(/"([^"]*)"/g)].map(x => x[1]))
+  // The array's VALUES: a string named in a comment (the kit's crons comment quotes the analytics
+  // plugin's "15 * * * *") is not one, and counting it skipped writing that very cron.
+  const present = new Set(
+    [...inner.matchAll(/"([^"]*)"|#[^\n]*/g)].filter(x => x[1] !== undefined).map(x => x[1])
+  )
   const missing = values.filter(v => !present.has(v))
   if (missing.length === 0) return text
   let replacement: string

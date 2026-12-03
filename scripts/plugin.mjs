@@ -255,7 +255,9 @@ export const USAGE = `usage: node scripts/plugin.mjs <command> [options]
   check                   audit every installed plugin; one line per failure, exit 1 on any.
                           add --apply and upgrade --apply run it last, over the tree they wrote
 
-  export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring)
+  export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
+                          its manifest is written to the release manifest AND the anchor copy in
+                          the tree, as the same formatted bytes, so the two agree
 
   --json                  on add, upgrade, remove, check and list --available: the same facts as DATA rather than prose.
                           Every step carries its kind — agent (a command plus the assertion that
@@ -693,12 +695,15 @@ function walk(root, prefix = '') {
  *
  * A local path is read directly and never mirrored — that is the authoring loop
  * (`pnpm plugin add ../rocketflare-plugin-approvals --local`, edit in place, `plugin export`), and
- * a mirror there would serve the last commit rather than the edit being tested.
+ * a mirror there would serve the last commit rather than the edit being tested. A local path with
+ * `@ref` is the exception: the ref is what was asked for, so it is mirrored and read at that ref.
  */
 function openSource(spec, args) {
   const { target, ref } = splitRef(spec)
   const subdir = (args.subdir ?? '').replace(/^\/|\/$/g, '')
-  if (existsSync(target) && statSync(target).isDirectory()) {
+  // Its working tree holds whatever is checked out: read there, a ref would be ignored and the
+  // plan would name a release it never read.
+  if (existsSync(target) && statSync(target).isDirectory() && !ref) {
     const root = path.resolve(target, subdir)
     if (!existsSync(root)) stop(1, `error: ${root} does not exist`)
     const { quiet } = makeGit(path.resolve(target))
@@ -708,14 +713,17 @@ function openSource(spec, args) {
       origin: path.resolve(target),
       remote: quiet(['remote', 'get-url', 'origin']).out.trim() || null,
       subdir,
-      ref: ref ?? null,
+      ref: null,
       commit: head.ok ? head.out.trim() : null,
       files: () => walk(root),
       read: rel => readFileSync(path.join(root, rel)),
       has: rel => existsSync(path.join(root, rel)),
     }
   }
-  const m = ensureMirror(target, pluginMirrorDir(target), {
+  // A local repository is mirrored by its absolute path: the mirror's `origin` is resolved from
+  // inside the mirror, where a relative path would name something else.
+  const repo = existsSync(target) ? path.resolve(target) : target
+  const m = ensureMirror(repo, pluginMirrorDir(repo), {
     fetch: args.fetch,
     cwd: REPO_ROOT,
     warn,
@@ -1475,6 +1483,7 @@ function cmdUpgrade(args, host) {
         .filter(f => (f.role === 'copy' || f.role === 'note') && f.change !== 'deleted')
         .map(f => f.target),
       ...newSeeds.map(s => s.target),
+      ...files.filter(f => f.role === 'copy' && f.change !== 'added').map(f => f.target),
       ...manifestWriteTargets(targetManifest ?? {}),
       ...manifestWriteTargets(installedManifest),
       ...(settings.changed ? [CLAUDE_SETTINGS_FILE] : []),
@@ -1494,6 +1503,13 @@ function cmdUpgrade(args, host) {
   const skillDeletes = []
   const appOwnedLeft = []
   const hostFilesLeft = []
+  // Files the release no longer ships (deleted, or moved: `--no-renames` sees a move as a delete
+  // and an add). One unchanged since install is REMOVED; one the app changed is reported and left.
+  const goneRemoved = []
+  const editedGone = []
+  // Files the app has not changed since install: written whole from the target (`added` too).
+  const replaced = []
+  const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
   for (const f of files) {
     if (f.role === 'seed') {
       hostFilesLeft.push(f.target)
@@ -1538,7 +1554,39 @@ function cmdUpgrade(args, host) {
       }
       continue
     }
+    const gone =
+      f.role === 'copy' &&
+      (f.change === 'deleted' || (f.change === 'binary' && !m.tryShow(to, inRepo(f.path)).ok))
+    if (gone) {
+      const left = goneFileState(f, { m, from, inRepo, names: host.names })
+      if (left === 'unchanged') goneRemoved.push(f.target)
+      else if (left === 'edited') editedGone.push(f.target)
+      continue
+    }
     if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') continue
+    // **The anchor is never patched.** `add` writes it from the release's
+    // `rocketflare-plugin.json`, not from the copy in the plugin's tree (which may carry other
+    // `uses`, or other formatting), so a patch made between two tree copies does not fit it. It is
+    // written from the target's manifest below, exactly as `add` writes it.
+    if (f.target === surface.anchor) continue
+    // **A file unchanged since install is REPLACED, never patched.** `add` formats what it copies,
+    // so a release whose bytes are not Biome-formatted lands on disk as other bytes, and a patch
+    // made between two releases' raw bytes does not fit the file it lands on: a reject in an app
+    // that edited nothing. Unchanged — raw, or formatted the way `add` formats it, the test the
+    // removal above uses — means the target's bytes are what a fresh install would leave there.
+    if (
+      f.change !== 'added' &&
+      local.has(f.target) &&
+      goneFileState(f, { m, from, inRepo, names: host.names }) === 'unchanged'
+    ) {
+      artifacts.write(
+        path.join('added', f.target),
+        materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path)
+      )
+      added.push(f.target)
+      replaced.push(f.target)
+      continue
+    }
     if (f.change === 'added' || !local.has(f.target)) {
       const body = materialise(
         m.showRaw(to, subdir === '' ? f.path : `${subdir}/${f.path}`),
@@ -1628,6 +1676,9 @@ function cmdUpgrade(args, host) {
     files,
     notes: noteFacts,
     appOwnedLeft,
+    replaced,
+    removed: goneRemoved,
+    removedButEdited: editedGone,
     hostFiles: { left: hostFilesLeft, seeded: newSeeds.map(s => s.target) },
     claudeHooks: { file: CLAUDE_SETTINGS_FILE, added: settings.added, removed: settings.removed },
     warnings,
@@ -1643,8 +1694,8 @@ function cmdUpgrade(args, host) {
   say(
     `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
     `  source    ${source.repo}${subdir ? `#${subdir}` : ''}`,
-    `  files     ${files.length} changed: ${added.length} added, ${patches.length} patched` +
-      `, ${files.filter(f => f.change === 'deleted').length} deleted in the plugin (left in place)`,
+    `  files     ${files.length} changed: ${added.length - replaced.length} added, ${replaced.length} replaced (unchanged since install), ${patches.length} patched` +
+      `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
     `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
   )
   if (notes.length > 0) {
@@ -1657,6 +1708,21 @@ function cmdUpgrade(args, host) {
           say(`    ${key}: ${Array.isArray(v) ? v.join('; ') : v}`)
       }
     }
+  }
+  if (goneRemoved.length > 0) {
+    say(
+      '',
+      'Removed (this release no longer ships them, and they are unchanged since install):',
+      ...goneRemoved.map(f => `  ${f}`)
+    )
+  }
+  if (editedGone.length > 0) {
+    say(
+      '',
+      'Left in place (this release no longer ships them, and you changed them — keep them as',
+      'your own code, or `git rm` them):',
+      ...editedGone.map(f => `  ${f}`)
+    )
   }
   if (appOwnedLeft.length > 0) {
     say(
@@ -1771,6 +1837,10 @@ function cmdUpgrade(args, host) {
   }
   writeClaudeSettings(settings)
   for (const rel of skillDeletes) rmSync(abs(rel), { force: true })
+  for (const rel of goneRemoved) {
+    rmSync(abs(rel), { force: true })
+    pruneEmptyDirs(rel, surface.paths ?? [])
+  }
   // A skill the new release no longer declares goes as a WHOLE directory — the surface stops
   // naming it below, so anything left would be a file no surface claims.
   for (const dir of droppedSkills) rmSync(abs(skillTarget(dir)), { recursive: true, force: true })
@@ -1811,6 +1881,23 @@ function cmdUpgrade(args, host) {
   // The plugin's own notes are kept beside it, in the host's vocabulary-free corner: they describe
   // the PLUGIN's releases, which is what the next upgrade's `from` is read against.
   for (const n of notes) writeInto(`docs/plugins/${id}/upgrades/${path.basename(n.file)}`, n.text)
+  // `add` copies every note file, the unversioned ones (`README.md`, `unreleased.md`) too; an
+  // upgrade that left those at the installed release would leave a tree no fresh install has.
+  const notesDir = subdir === '' ? 'docs/upgrades' : `${subdir}/docs/upgrades`
+  const listedNotes = m.quiet(['ls-tree', '--name-only', `${to}:${notesDir}`]).out.trim()
+  for (const f of listedNotes === '' ? [] : listedNotes.split('\n')) {
+    if (!f.endsWith('.md') || /^\d+\.\d+\.\d+\.md$/.test(f)) continue
+    writeInto(`docs/plugins/${id}/upgrades/${f}`, m.quiet(['show', `${to}:${notesDir}/${f}`]).out)
+  }
+
+  // The anchor: the same copy `add` writes — the target's `rocketflare-plugin.json`, translated,
+  // then formatted below with the rest. Never patched (above), so it is never a reject. `remove`
+  // and the next upgrade read this file, so a stale one would have them act on the manifest of the
+  // release before this.
+  const anchorWritten = Boolean(targetManifest)
+  if (anchorWritten) {
+    writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
+  }
 
   // The new release declares no `coreEdits` (refused above), so every line the INSTALLED release
   // wrote is reverted here, from its own manifest: a host moving to a release with a `dev` block
@@ -1875,6 +1962,7 @@ function cmdUpgrade(args, host) {
         ...added,
         ...patches.map(p => p.path).filter(p => !rejectedPaths.includes(p)),
         ...coreEditFiles,
+        ...(anchorWritten ? [surface.anchor] : []),
       ]),
     ].filter(p => !p.startsWith(SKILLS_ROOT) && existsSync(abs(p)))
   )
@@ -1888,11 +1976,18 @@ function cmdUpgrade(args, host) {
 
   out(
     '',
-    `✔ ${added.length} added, ${patches.length - rejected} patched` +
+    `✔ ${added.length - replaced.length} added, ${replaced.length} replaced, ${patches.length - rejected} patched` +
+      (goneRemoved.length > 0 ? `, ${goneRemoved.length} removed` : '') +
       (rejected > 0 ? `, ${rejected} with rejects (*.rej beside the file)` : '') +
       (appOwnedLeft.length > 0 ? `, ${appOwnedLeft.length} appOwned left alone` : '') +
       (hostFilesLeft.length > 0 ? `, ${hostFilesLeft.length} host file(s) left alone` : '') +
       (newSeeds.length > 0 ? `, ${newSeeds.length} host file(s) seeded` : ''),
+    ...(editedGone.length > 0
+      ? [
+          `  ${editedGone.length} file(s) this release no longer ships were left in place, because you changed them:`,
+          ...editedGone.map(f => `    ${f}`),
+        ]
+      : []),
     ...(settings.changed ? [`✔ Claude Code hooks replaced in ${CLAUDE_SETTINGS_FILE}`] : []),
     ...(coreEditFiles.length > 0
       ? [`✔ old core edit(s) reverted in ${coreEditFiles.join(', ')}`]
@@ -1948,10 +2043,6 @@ function cmdUpgrade(args, host) {
     // `kit:upgrade` and `kit:release` all read the surface, so all three would keep agreeing with
     // a statement that is no longer true. Nothing ELSE on the entry is rewritten here.
     if (targetManifest) {
-      // The same copy `add` writes. `remove` and the next upgrade read this file, so a stale one
-      // would have them act on the manifest of the release before this.
-      writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
-      formatWritten([surface.anchor])
       entry.minKit = floorOf(targetManifest)
       entry.requires = {
         surfaces: targetManifest.requires?.surfaces ?? [],
@@ -2000,6 +2091,40 @@ function cmdUpgrade(args, host) {
 }
 
 // ---------------------------------------------------------------- remove
+
+/**
+ * A file the new release no longer ships, as it stands in the host: `absent` (already gone),
+ * `unchanged` (its bytes are the installed release's, as `add` wrote them: translated into the
+ * app's names, and formatted) or `edited` (the app changed it, or the installed release's bytes
+ * cannot be read to compare — never deleted on a guess).
+ */
+function goneFileState(f, { m, from, inRepo, names }) {
+  if (!existsSync(abs(f.target))) return 'absent'
+  const shown = m.tryShow(from, inRepo(f.path))
+  if (!shown.ok) return 'edited'
+  const disk = lstatSync(abs(f.target)).isSymbolicLink()
+    ? Buffer.from(readlinkSync(abs(f.target)))
+    : readFileSync(abs(f.target))
+  const pristine = Buffer.from(materialise(m.showRaw(from, inRepo(f.path)), names, f.path))
+  if (disk.equals(pristine)) return 'unchanged'
+  if (isBinary(pristine)) return 'edited'
+  return disk.equals(Buffer.from(formattedLikeAdd(f.target, pristine))) ? 'unchanged' : 'edited'
+}
+
+/**
+ * Remove the directories a removal left empty, from the file's up, stopping at the first that
+ * holds anything and never above the plugin's own roots (the literal start of each `paths` glob).
+ */
+function pruneEmptyDirs(rel, paths) {
+  const roots = paths.map(p => p.replace(/\/?\*.*$/, '').replace(/\/$/, '')).filter(Boolean)
+  let dir = path.posix.dirname(rel)
+  while (dir && dir !== '.' && roots.some(r => dir.startsWith(`${r}/`))) {
+    const full = abs(dir)
+    if (!existsSync(full) || readdirSync(full).length > 0) return
+    rmSync(full, { recursive: true, force: true })
+    dir = path.posix.dirname(dir)
+  }
+}
 
 /** Every file on disk under a host-relative path. */
 function filesUnder(rel) {
@@ -3211,9 +3336,22 @@ function cmdExport(args, host) {
       ),
     registries: surface.registries,
   }
-  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), `${JSON.stringify(manifest, null, 2)}\n`)
+  // **Both copies get the same manifest, as the same bytes.** The loop above copied the HOST's
+  // anchor, which still holds the `uses` it was installed with, so a plugin repository kept two
+  // manifests that disagreed. `add` writes the anchor from the release manifest (the source of
+  // truth), so this changes nothing a host installs; it keeps the repository's own copy true.
+  // Both are formatted as `add` leaves the anchor in a host (Biome, at the anchor's path), so the
+  // two are byte-identical and re-exporting an untouched plugin rewrites nothing.
+  const json = formattedLikeAdd(
+    surface.anchor,
+    Buffer.from(`${JSON.stringify(manifest, null, 2)}\n`)
+  )
+  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
+  mkdirSync(path.dirname(path.join(target, surface.anchor)), { recursive: true })
+  writeFileSync(path.join(target, surface.anchor), json)
   out(
-    `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}`,
+    `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}` +
+      ` (and ${surface.anchor}, the same manifest)`,
     '',
     'That directory is now a plugin repository. `git init && git add -A && git commit` it, then',
     `install it back with \`pnpm plugin add ${target} --local\`.`

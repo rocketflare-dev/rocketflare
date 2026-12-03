@@ -208,6 +208,20 @@ With no `--to` it moves to the plugin's newest release of either tag form (above
 means its own `<id>-vX.Y.Z` when that tag exists. A plugin installed at a lockstep tag upgrades to
 its own tag with no extra step.
 
+Files the release no longer ships (deleted or moved) are in the plan under **Removed** when they
+are unchanged since install — `--apply` deletes them — and under **Left in place** when the person
+changed them. Show the second list: each is now their own code, to keep or `git rm`; nothing there
+is deleted for them.
+
+A file the release changes is **replaced** whole when the person has not changed it since install
+(the plan counts it as `replaced`), and **patched** only when they have: so an unedited install
+upgrades with no reject, whatever the release's formatting. The anchor `plugin.json` is never
+patched; it is written from the release's manifest, as `add` writes it.
+
+`--to <branch>` reads the branch where it is now (the mirror's heads follow every fetch). A name
+that is both a tag and a branch at different commits stops with exit 1: ask which one, then pass
+`refs/tags/<name>` or `refs/heads/<name>`.
+
 The plan ends with a **`Dependencies`** block: each dependency whose declaration the release
 changes, marked `+` added, `~` range changed or `-` removed, with what `--apply` will do — `install`
 (`pnpm add`, then the declared range written back and one `pnpm install --no-frozen-lockfile`),
@@ -296,7 +310,9 @@ compatibility, and only one of them is written by a person: a top-level **`minKi
 supports, a floor with no ceiling — and **`uses`**, the host symbols it imports. **Never hand-write
 `uses`**: `pnpm plugin export` derives it from the plugin's own imports, and a hand-written one is
 exactly the prediction this replaced. Re-export after any change to what the plugin imports, and
-paste the block it writes into the manifest.
+paste the block it writes into the manifest. Export writes the same manifest to the anchor
+`plugin.json` in the tree, as the same Biome-formatted bytes, so re-exporting an untouched plugin
+changes neither file.
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

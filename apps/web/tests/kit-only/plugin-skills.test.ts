@@ -591,18 +591,35 @@ describe('pnpm plugin, with skills, end to end', () => {
   it('upgrade patches the plugin’s files in the kit repository itself, which has no app names', () => {
     // There used to be a `deriveNames('rocketflare')` stand-in here, which throws ("the kit's own
     // name"): every patched file became a warning and the anchor stayed at the old version.
+    // A file the kit edited after install is the one that is patched (an unedited one is replaced
+    // whole, and the anchor is written from the target's manifest).
     const host = makeHost({ kit: true })
-    const plugin = makePlugin()
+    const P = 'apps/web/src/plugins/orders'
+    const lines = (first: string, last: string) =>
+      [first, ...Array.from({ length: 8 }, (_, i) => `// ${i}`), last, ''].join('\n')
+    const files = (last: string) => ({
+      'skills/orders/SKILL.md': skillMd('orders'),
+      [`${P}/notes.ts`]: lines('// one', last),
+    })
+    const plugin = makePlugin({ manifest: { paths: [`${P}/**`] }, files: files('// one') })
     const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
     expect(added.status, added.out).toBe(0)
+    write(host, `${P}/notes.ts`, lines('// the kit’s own', '// one'))
     git(host, ['add', '-A'])
     git(host, ['commit', '-qm', 'installed'])
-    writePluginVersion(plugin, { version: '1.1.0' })
+    writePluginVersion(plugin, {
+      version: '1.1.0',
+      manifest: { paths: [`${P}/**`] },
+      files: files('// two'),
+    })
 
     const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply', '--allow-dirty'])
     expect(up.status, up.out).toBe(0)
     expect(up.out).not.toContain("kit's own name")
     expect(up.out).toContain('1 patched')
+    expect(readFileSync(path.join(host, `${P}/notes.ts`), 'utf8')).toBe(
+      lines('// the kit’s own', '// two')
+    )
     const anchor = JSON.parse(
       readFileSync(path.join(host, 'apps/web/src/plugins/orders/plugin.json'), 'utf8')
     )
@@ -1024,6 +1041,35 @@ describe('pnpm plugin, with skills, end to end', () => {
     const manifest = JSON.parse(readFileSync(path.join(out, PLUGIN_MANIFEST_FILE), 'utf8'))
     expect(manifest.paths).toEqual(declared)
   })
+
+  it('writes the anchor copy as the same bytes as the release manifest, and again unchanged', () => {
+    const host = makeHost()
+    // This checkout's Biome and config, as a copy has them.
+    write(
+      host,
+      'node_modules/.bin/biome',
+      `#!/bin/sh\nexec "${path.join(REPO_ROOT, 'node_modules/.bin/biome')}" "$@"\n`
+    )
+    chmodSync(path.join(host, 'node_modules/.bin/biome'), 0o755)
+    write(host, 'biome.json', readFileSync(path.join(REPO_ROOT, 'biome.json'), 'utf8'))
+    const plugin = makePlugin({ manifest: { paths: ['apps/web/src/plugins/orders/**'] } })
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    const anchorRel = 'apps/web/src/plugins/orders/plugin.json'
+    const bytes = (dir: string) => ({
+      root: readFileSync(path.join(dir, PLUGIN_MANIFEST_FILE), 'utf8'),
+      anchor: readFileSync(path.join(dir, anchorRel), 'utf8'),
+    })
+    const first = mkdtempSync(path.join(tmpdir(), 'rf-anchor-export-'))
+    const second = mkdtempSync(path.join(tmpdir(), 'rf-anchor-export-'))
+    sandboxes.push(first, second)
+    expect(run(host, ['export', 'orders', first]).status).toBe(0)
+    const once = bytes(first)
+    expect(once.root).toBe(once.anchor)
+    // Formatted: the short array on one line, as Biome writes it (JSON.stringify never does).
+    expect(once.root).toContain('"paths": ["apps/web/src/plugins/orders/**"]')
+    expect(run(host, ['export', 'orders', second]).status).toBe(0)
+    expect(bytes(second)).toEqual(once)
+  })
 })
 
 // ---------------------------------------------------------------- upgrade and dependencies
@@ -1229,5 +1275,227 @@ describe('pnpm plugin upgrade, with dependencies, end to end', () => {
     )
     expect(git(host, ['status', '--porcelain'])).toBe('')
     expect(pnpm.calls().length).toBe(callsBefore)
+  })
+})
+
+describe('pnpm plugin upgrade, files the new release no longer ships', () => {
+  const P = 'apps/web/src/plugins/orders'
+  const v1 = {
+    'skills/orders/SKILL.md': skillMd('orders'),
+    [`${P}/index.ts`]: 'export const orders = 1\n',
+    [`${P}/api/routes.ts`]: 'export const routes = 1\n',
+    [`${P}/legacy/old.ts`]: 'export const old = 1\n',
+    [`${P}/legacy/tuned.ts`]: 'export const tuned = 1\n',
+  }
+  const v2 = {
+    'skills/orders/SKILL.md': skillMd('orders'),
+    [`${P}/index.ts`]: 'export const orders = 2\n',
+    // Moved: `api/routes.ts` → `scaffold/routes.ts`, its bytes unchanged.
+    [`${P}/scaffold/routes.ts`]: 'export const routes = 1\n',
+  }
+  const manifest = { paths: [`${P}/**`] }
+
+  /** v1 installed and committed, the app's edit to `legacy/tuned.ts` committed, v2 tagged. */
+  function installedThenReleased() {
+    const host = makeHost()
+    const plugin = makePlugin({ manifest, files: v1 })
+    expect(run(host, ['add', plugin, '--local', '--apply', '--allow-dirty']).status).toBe(0)
+    write(host, `${P}/legacy/tuned.ts`, 'export const tuned = 42 // the app’s own tuning\n')
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'installed, then tuned'])
+    for (const rel of [`${P}/api`, `${P}/legacy`]) {
+      rmSync(path.join(plugin, rel), { recursive: true })
+    }
+    writePluginVersion(plugin, { version: '1.1.0', manifest, files: v2 })
+    return { host, plugin }
+  }
+
+  it('lists what it removes and what it leaves in the plan, and writes nothing', () => {
+    const { host } = installedThenReleased()
+    const plan = run(host, ['upgrade', 'orders', '--to', '1.1.0'])
+    expect(plan.status, plan.out).toBe(0)
+    expect(plan.out).toContain('2 removed, 1 no longer shipped but edited here (left)')
+    expect(plan.out).toMatch(
+      /Removed \(this release no longer ships them.*\n {2}apps\/web\/src\/plugins\/orders\/api\/routes\.ts\n {2}apps\/web\/src\/plugins\/orders\/legacy\/old\.ts\n/
+    )
+    expect(plan.out).toMatch(
+      /Left in place .*\n.*\n {2}apps\/web\/src\/plugins\/orders\/legacy\/tuned\.ts/
+    )
+    expect(existsSync(path.join(host, `${P}/api/routes.ts`))).toBe(true)
+    const json = JSON.parse(run(host, ['upgrade', 'orders', '--to', '1.1.0', '--json']).out)
+    expect(json.removed).toEqual([`${P}/api/routes.ts`, `${P}/legacy/old.ts`])
+    expect(json.removedButEdited).toEqual([`${P}/legacy/tuned.ts`])
+  })
+
+  it('removes the unchanged ones on --apply, keeps the edited one, and matches a fresh install', () => {
+    const { host, plugin } = installedThenReleased()
+    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
+    expect(up.status, up.out).toBe(0)
+    expect(up.out).toContain('2 removed')
+    expect(up.out).toContain(`left in place, because you changed them:\n    ${P}/legacy/tuned.ts`)
+    expect(existsSync(path.join(host, `${P}/api`))).toBe(false)
+    expect(readFileSync(path.join(host, `${P}/legacy/tuned.ts`), 'utf8')).toContain('42')
+
+    const fresh = makeHost()
+    expect(run(fresh, ['add', `${plugin}@1.1.0`, '--apply', '--allow-dirty']).status).toBe(0)
+    const ours = (root: string) =>
+      tree(root).filter(f => f.startsWith(`${P}/`) && f !== `${P}/plugin.json`)
+    expect(ours(host).filter(f => f !== `${P}/legacy/tuned.ts`)).toEqual(ours(fresh))
+    for (const f of ours(fresh)) {
+      expect(readFileSync(path.join(host, f), 'utf8')).toBe(
+        readFileSync(path.join(fresh, f), 'utf8')
+      )
+    }
+  })
+})
+
+describe('pnpm plugin upgrade, a release whose bytes are not what add left on disk', () => {
+  // `add` formats what it copies and writes the anchor from `rocketflare-plugin.json`. A release
+  // whose files are not Biome-formatted, or whose tree copy of the anchor carries stale `uses`,
+  // differs from the installed bytes although the app changed nothing: patched, that was a reject.
+  const P = 'apps/web/src/plugins/orders'
+  const ANCHOR = `${P}/plugin.json`
+  // Not formatted: double quotes, no spaces, semicolons. Biome rewrites every line.
+  const unformatted = (n: number) =>
+    `export const routes = {"list":${n}};\nexport const label = "orders";\n`
+  // Formatted already, and long enough that two edits far apart are separate hunks.
+  const formatted = (first: string, last: string) =>
+    [`export const first = '${first}'`, ...range(8), `export const last = '${last}'`, ''].join('\n')
+  function range(n: number) {
+    return Array.from({ length: n }, (_, i) => `export const line${i} = ${i}`)
+  }
+  // The anchor copy in the plugin's TREE: stale `uses`, and expanded the way an export wrote it.
+  const staleAnchor = (version: string) =>
+    `${JSON.stringify({ id: 'orders', label: 'orders', version, repo: 'x', subdir: '', minKit: '0.1.0', uses: { '@/plugins/api': ['requestCtx'] }, skills: [], paths: [`${P}/**`] }, null, 2)}\n`
+  const release = (n: number, last: string, version: string) => ({
+    version,
+    skills: [],
+    manifest: { paths: [`${P}/**`] },
+    files: {
+      [`${P}/routes.ts`]: unformatted(n),
+      [`${P}/kept.ts`]: formatted('one', last),
+      [ANCHOR]: staleAnchor(version),
+      // The unversioned notes, which `add` copies too and which change with each release.
+      'docs/upgrades/README.md': `# Releases of orders, as of ${version}\n`,
+      'docs/upgrades/unreleased.md': `---\nprevious: ${version}\n---\n`,
+    },
+  })
+
+  /** A host running THIS checkout's Biome with its `biome.json`, as a copy does. */
+  function formattingHost() {
+    const host = makeHost()
+    write(
+      host,
+      'node_modules/.bin/biome',
+      `#!/bin/sh\nexec "${path.join(REPO_ROOT, 'node_modules/.bin/biome')}" "$@"\n`
+    )
+    chmodSync(path.join(host, 'node_modules/.bin/biome'), 0o755)
+    write(host, 'biome.json', readFileSync(path.join(REPO_ROOT, 'biome.json'), 'utf8'))
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'biome'])
+    return host
+  }
+  function installedThenReleased(edit?: (host: string) => void) {
+    const host = formattingHost()
+    const plugin = makePlugin(release(1, 'one', '1.0.0'))
+    const added = run(host, ['add', `${plugin}@1.0.0`, '--apply', '--allow-dirty'])
+    expect(added.status, added.out).toBe(0)
+    // What add left is NOT the release's bytes: the premise of the case.
+    expect(readFileSync(path.join(host, `${P}/routes.ts`), 'utf8')).not.toBe(unformatted(1))
+    expect(readFileSync(path.join(host, ANCHOR), 'utf8')).not.toContain('requestCtx')
+    edit?.(host)
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'installed'])
+    writePluginVersion(plugin, release(2, 'two', '1.1.0'))
+    return { host, plugin }
+  }
+  const ours = (root: string) =>
+    tree(root).filter(f => f.startsWith(`${P}/`) || f.startsWith('docs/plugins/orders/'))
+  const rejects = (root: string) => tree(root).filter(f => f.endsWith('.rej'))
+
+  it('upgrades an unedited copy with no reject, to what a fresh install of the target leaves', () => {
+    const { host, plugin } = installedThenReleased()
+    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
+    expect(up.status, up.out).toBe(0)
+    expect(up.out).toContain('2 replaced')
+    expect(rejects(host)).toEqual([])
+
+    const fresh = formattingHost()
+    expect(run(fresh, ['add', `${plugin}@1.1.0`, '--apply', '--allow-dirty']).status).toBe(0)
+    expect(ours(host)).toEqual(ours(fresh))
+    for (const f of ours(fresh)) {
+      expect(readFileSync(path.join(host, f), 'utf8'), f).toBe(
+        readFileSync(path.join(fresh, f), 'utf8')
+      )
+    }
+  })
+
+  it('still patches a file the app edited: a conflicting edit rejects, a separate one merges', () => {
+    const { host } = installedThenReleased(h => {
+      // routes.ts: the very line the release changes. kept.ts: its first line, far from the last.
+      write(
+        h,
+        `${P}/routes.ts`,
+        "export const routes = { list: 99 }\nexport const label = 'orders'\n"
+      )
+      write(h, `${P}/kept.ts`, formatted('mine', 'one'))
+    })
+    const up = run(host, ['upgrade', 'orders', '--to', '1.1.0', '--apply'])
+    expect(up.status, up.out).toBe(4)
+    expect(up.out).toContain('0 replaced')
+    expect(rejects(host)).toEqual([`${P}/routes.ts.rej`])
+    expect(readFileSync(path.join(host, `${P}/kept.ts`), 'utf8')).toBe(formatted('mine', 'two'))
+    // The anchor is the target's manifest whatever was rejected: never patched, never a reject.
+    expect(JSON.parse(readFileSync(path.join(host, ANCHOR), 'utf8')).version).toBe('1.1.0')
+  })
+})
+
+describe('pnpm plugin upgrade, which commit a ref names', () => {
+  const version = (root: string, v: string, opts: Partial<PluginFixture> = {}) =>
+    writePluginVersion(root, {
+      version: v,
+      files: { 'skills/orders/SKILL.md': skillMd('orders', `v${v}`) },
+      ...opts,
+    })
+  const installedAt100 = () => {
+    const host = makeHost()
+    const plugin = makePlugin()
+    expect(run(host, ['add', `${plugin}@1.0.0`, '--apply', '--allow-dirty']).status).toBe(0)
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'installed'])
+    return { host, plugin }
+  }
+  const skill = (host: string) =>
+    readFileSync(path.join(host, '.claude/skills/orders/SKILL.md'), 'utf8')
+
+  it('reads a branch where it is NOW, not where it was when the mirror was made', () => {
+    const { host, plugin } = installedAt100()
+    version(plugin, '1.1.0', { tag: 'v-ignored-1' })
+    git(plugin, ['branch', '-f', 'next'])
+    const first = run(host, ['upgrade', 'orders', '--to', 'next', '--apply'])
+    expect(first.status, first.out).toBe(0)
+    expect(skill(host)).toContain('v1.1.0')
+    git(host, ['add', '-A'])
+    git(host, ['commit', '-qm', 'next, once'])
+
+    // The branch moves on; the mirror already exists.
+    version(plugin, '1.2.0', { tag: 'v-ignored-2' })
+    git(plugin, ['branch', '-f', 'next'])
+    const second = run(host, ['upgrade', 'orders', '--to', 'next', '--apply'])
+    expect(second.status, second.out).toBe(0)
+    expect(second.out).not.toContain('nothing to do')
+    expect(skill(host)).toContain('v1.2.0')
+  })
+
+  it('refuses a ref that names a tag and a branch at different commits', () => {
+    const { host, plugin } = installedAt100()
+    version(plugin, '1.1.0', { tag: 'next' })
+    git(plugin, ['branch', 'next', '1.0.0'])
+    const up = run(host, ['upgrade', 'orders', '--to', 'next'])
+    expect(up.status).toBe(1)
+    expect(up.out).toMatch(
+      /'next' names both a tag and a branch .* pass refs\/tags\/next or refs\/heads\/next/
+    )
+    expect(run(host, ['upgrade', 'orders', '--to', 'refs/tags/next']).status).toBe(0)
   })
 })
