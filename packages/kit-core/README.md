@@ -278,7 +278,7 @@ loaded with it:
 - `src/permissions/README.md`: the role matrix, an app's own roles, conditions and the actor, the
   matrix table, domain grants, row visibility, adding a subject.
 - `src/db/README.md`: opening a database, schema slices and views, the driver seam, row-level
-  security, adding a kit table, and the registry of every kit table.
+  security, adding a kit table. `src/db/TABLES.md`: every kit table, by owning package.
 - `src/http/middleware/README.md`: the middleware order and what each step sets, the error codes,
   adding a middleware.
 - `src/jobs/README.md`: the producer and consumer, adding a job type, the handler contract, cron,
