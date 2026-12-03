@@ -86,8 +86,9 @@ Rules:
   adapter branch in `client.ts` → `ai-client.test.ts` case. Per-agent model assignment
   (`agent_models`) is `resolveChat`'s `promptKey` branch (`planChat` — shared with
   `agent-models.ts`).
-- **Prompts are code**: a `CORE_PROMPT_REGISTRY` entry in `../prompts.ts` (title, description,
-  `variables`, `defaultText`), read through `resolvePrompt(db, tenantId, key, vars)` — never a
+- **Prompts are code**: the kit's own are `CORE_PROMPT_REGISTRY` entries in `../prompts.ts` (title,
+  description, `variables`, `defaultText`); an agent's or a unit's are its unit's `prompts` (the
+  app's own agents' through `AGENT_PROMPTS` in `agents/registry.ts`). All are read through `resolvePrompt(db, tenantId, key, vars)` — never a
   hard-coded string in a route or agent; no migration.
 - **Evals drive the real code in-process**: `apps/evals` calls the chat route and the agent step
   bodies inside `withEvalScope` (marks traces `rocketflare.eval=true`). Nothing in the Worker

@@ -7,12 +7,11 @@
  * host. The host's side of the same bargain is the merged table's cast: each half is checked where
  * it is declared, and only the join is asserted.
  *
- * **This file names the agent runtime, which is a deletable surface.** `AnyAgentDefinition`,
- * `AgentToolContext` and `AgentForm` all live inside `feature-agents`, so this file is listed in
- * that surface's `registries[]` in `.rocketflare.json`: an adopter who deletes the agent runtime
- * deletes the four fields below too, exactly as they already delete lines from `worker.ts`,
- * `api/index.ts` and `App.tsx`. The alternative — restating a structural agent type here so the
- * seam survives on its own — was rejected because it buys nothing: the real types are what makes
+ * **This file names the agent runtime.** `AnyAgentDefinition`, `AgentToolContext` and `AgentForm`
+ * are the runtime's real types, and the runtime is the kit's whether or not an app runs agents (the
+ * `feature-agents` surface is its pages, routes and the agents unit's line in `src/kit.ts`). The
+ * alternative — restating a structural agent type here so the seam survives on its own — was
+ * rejected because it buys nothing: the real types are what makes
  * `agents: Record<AgentKeyOf<S>, …>` an exhaustiveness check rather than a shape a plugin can get
  * subtly wrong, and a restated one would be a second definition to keep in step.
  */

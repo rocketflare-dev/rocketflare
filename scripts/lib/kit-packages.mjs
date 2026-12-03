@@ -677,59 +677,12 @@ export const SHELL = Object.freeze({
 
 /**
  * Files that must be split before the move: each is classified by where it sits today. `into`
- * names where the parts go; `plan` the section that asks for it.
+ * names where the parts go; `plan` the section that asks for it. Empty: no file in scope is part
+ * one package's and part another's or the shell's (the last, `services/prompts.ts`, lost the
+ * example agents' prompts to the app's agent registry). A new entry is `{ file, into, plan,
+ * reason }`, and the move waits for it.
  */
-export const SPLIT = Object.freeze([
-  // ---- registries that name feature packages from below them (plan §6, §8.3)
-  {
-    file: `${W}/permissions/abilities.ts`,
-    into: ['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'],
-    plan: '§6',
-    reason:
-      'the CASL builder hardcodes the ai, agents and mcp subjects; each unit carries its grants',
-  },
-  {
-    file: `${SVC}/prompts.ts`,
-    into: ['kit-ai', 'shell'],
-    plan: '§7',
-    reason: '`CORE_PROMPT_REGISTRY` holds the example agents’ three prompts, which are the app’s',
-  },
-  // ---- fat routes (plan §8.1): the logic moves down, the route stays an example
-  ...[['chat', 'kit-ai', 'list and count queries']].map(([route, pkg, what]) => ({
-    file: `${API}/routes/${route}.ts`,
-    into: ['shell', pkg],
-    plan: '§8.1',
-    reason: `fat route: ${what}`,
-  })),
-  {
-    file: `${API}/routes/agui.ts`,
-    into: ['kit-ai'],
-    plan: '§8.1',
-    reason: 'protocol router (package code) that also carries thread resolution to move down',
-  },
-  {
-    file: `${API}/routes/mcp.ts`,
-    into: ['kit-mcp'],
-    plan: '§8.1',
-    reason: 'protocol router; request handling and the deployment gate move into services',
-  },
-  {
-    file: `${API}/routes/oauth.ts`,
-    into: ['kit-mcp'],
-    plan: '§8.1',
-    reason: 'protocol router; authorize, token, discovery and error mapping move into services',
-  },
-  // ---- pages holding reusable components (plan §8.2)
-  ...[
-    ['chat/ChatPage.tsx', 'the chat thread'],
-    ['documents/FactsBrowser.tsx', 'the knowledge widgets'],
-  ].map(([page, what]) => ({
-    file: `${W}/ui/pages/${page}`,
-    into: ['shell', 'kit-ui'],
-    plan: '§8.2',
-    reason: `page holds a reusable component: ${what}`,
-  })),
-])
+export const SPLIT = Object.freeze([])
 
 // ---------------------------------------------------------------- where each file goes
 

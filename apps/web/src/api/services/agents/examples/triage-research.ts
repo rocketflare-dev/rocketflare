@@ -32,12 +32,31 @@ import {
   triageResearchOutputSchema,
 } from '@rocketflare/shared/ai/agents'
 import { KNOWLEDGE_TOOLS } from '@rocketflare/shared/ai/embeddings'
+import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
 import { z } from 'zod'
 import { callStructuredTool } from '../../ai/agent-loop'
 import type { SearchKnowledgeResult } from '../../ai/tools/search-knowledge'
 import type { AgentContext, AgentDefinition } from '../definition'
 import { withFanout } from '../fanout'
 import { researchTopicAgent } from './research-topic'
+
+/**
+ * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an
+ * organisation may override in Settings → Prompts. `../registry.ts` registers it (`AGENT_PROMPTS`).
+ */
+const TRIAGE_RESEARCH_DEFAULT = `You answer a question for {{tenantName}} from passages of their own knowledge base that
+have already been screened for relevance. Use only those passages. Attribute each claim to the
+document it came from, and when the passages do not answer the question, say exactly that rather
+than guessing. Answer in Markdown, concisely.`
+
+export const triageResearchPrompt = {
+  key: 'triage-research',
+  title: 'Triage research (decisions example agent)',
+  description:
+    'System prompt for the answer step of the `triage-research` agent, which screens search hits with `ctx.decide` and opens only the relevant documents.',
+  variables: ['appName', 'tenantName'],
+  defaultText: TRIAGE_RESEARCH_DEFAULT,
+} as const satisfies PromptDefinition
 
 /** Passages fetched for screening. Screening is cheap; this is about the answer's context. */
 export const TRIAGE_SEARCH_LIMIT = 12

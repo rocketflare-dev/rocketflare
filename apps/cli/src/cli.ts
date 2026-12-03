@@ -159,6 +159,8 @@ program
 
 // ---- tenant-scoped -------------------------------------------------------------------------
 
+// The kit's read-list commands, registered as an example (`members`, `keys`, `activity`: surface
+// `example-cli-commands`). Leaving one out of this file is how an app drops it.
 const members = program.command('members').description('members of the active tenant')
 members
   .command('list')

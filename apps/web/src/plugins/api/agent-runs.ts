@@ -15,9 +15,10 @@
  * gets the first one's run back (`deduplicated: true`) instead of starting another. Make the key
  * name the WORK — `receipt:<documentId>` — not the message, so a re-enqueued job is caught too.
  *
- * This module names `services/agents/**`, which lives inside the deletable `feature-agents`
- * surface — the same dependency `./ai` carries. `.rocketflare.json` lists the method in that
- * surface's `registries[]`, so an app that deletes the agent runtime deletes `startAgentRun` with it.
+ * This module names `services/agents/**`, the agent runtime, as `./ai` does. In an app that leaves
+ * the agents unit out of `src/kit.ts` (the `feature-agents` surface removed) `startAgentRun` throws
+ * `AgentDirectoryMissingError`, so a plugin that starts runs declares
+ * `requires.surfaces: ["feature-agents"]`.
  *
  * The runtime is reached through a FUNCTION-SCOPE `await import(...)`, for the reason `./http`'s
  * visibility methods give, and the app's agents are read off the context's own unit list

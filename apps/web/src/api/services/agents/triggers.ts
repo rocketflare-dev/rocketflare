@@ -10,8 +10,8 @@
  * however often the delivery is retried. The run has no requester and carries the event as
  * `trigger_event` / `trigger_event_id`; its activity row says `via: 'event'` and names it.
  *
- * Inside `feature-agents`: an app that deletes the agent runtime deletes this file and the
- * `agentTriggerSubscribers` line in `services/events/subscribers.ts` (`.rocketflare.json`).
+ * The agents unit carries these subscribers (`kit-unit.ts`): an app that leaves the unit out of
+ * `src/kit.ts` (the `feature-agents` surface removed) subscribes no agent to any event.
  */
 
 import { ERROR_CODES } from '@rocketflare/shared/errors'

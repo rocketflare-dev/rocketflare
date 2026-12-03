@@ -89,7 +89,8 @@ previous run first. Eval traces are in `ai_spans` tagged `rocketflare.eval=true`
 - Vendors: `--provider gemini` or `--provider fireworks [--model accounts/fireworks/models/…]`
   (keys in `.dev.vars`). Their cost shows as "—" (not in the price table), so compare on tokens and
   latency, and say so.
-- Prompts: prompts are code (`apps/web/src/api/services/prompts.ts`). Run, change the prompt, run
+- Prompts: prompts are code (the kit's in `apps/web/src/api/services/prompts.ts`, an example agent's
+  in its own file under `services/agents/examples/`). Run, change the prompt, run
   again. The run header's `promptHashes` proves which text each run used.
 - Present a table: mean score, pass count, tokens, cost, total ms per variant, plus the cases that
   moved and why (from the rationales). Recommend one, with the trade-off in a sentence.

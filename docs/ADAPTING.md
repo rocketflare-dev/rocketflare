@@ -126,12 +126,12 @@ or one agent. The examples:
 | `example-agent-triage-research` | the decisions shape: `ctx.decide` screens and routes, code decides; it escalates to `research-topic`, so it needs it |
 | `example-hr`, `example-sales` | the example DOMAINS (`docs/CONCEPTS.md` §20); `example-sales` needs `example-hr` |
 | `example-feature` | the reference PLUGIN: handed to `pnpm plugin remove`, which prints its own plan |
-| `example-cli-commands` | `members list`, `keys list`, `activity list` (keep `login`, `logout`, `whoami`, `status`, `config`) |
+| `example-cli-commands` | the registrations of `members list`, `keys list`, `activity list` in `apps/cli/src/cli.ts` (the commands themselves are the kit's and stay; keep `login`, `logout`, `whoami`, `status`, `config`) |
 
 A removal is refused whole when it would leave a dependent behind (`example-hr` alone, while
 `example-sales` is present); name both in one call. What removing each one means is its surface's
 `remove` recipe in `.rocketflare.json`: the files it owns (`paths`), the lines in files it does not
-own (the registries — `CORE_AGENT_KEYS`, `CORE_AGENTS`, `CORE_PROMPT_REGISTRY`, the forms and
+own (the registries — `CORE_AGENT_KEYS`, `CORE_AGENTS`, `AGENT_PROMPTS`, the forms and
 outputs lists, the five app lists, the seed), the commands run after (`node scripts/unit-doors.mjs`
 for a domain), and the steps only a person takes, which the plan prints. The agent runtime stays:
 `services/agents/{registry,runs,runtime}.ts`, `api/workflows/agent-run.ts` and `RunPage` are the
@@ -211,7 +211,7 @@ first and lives in the shared package, so the API, the UI and the CLI parse one 
 | table | `apps/web/src/db/schema/<feature>.ts` + the barrel | `<id>/db/schema/*` + one `export *` in `plugins/schema.ts` |
 | route | `api/routes/<feature>.ts` + the mount table | `ServerPlugin.mounts` (+ `apiPrefixes` for a prefix outside `/api`) |
 | job handler | the kit units' `jobHandlers` (`api/kit-unit.ts`, `services/ai/kit-unit.ts`) | `ServerPlugin.jobHandlers` |
-| agent | `CORE_AGENT_KEYS` / `CORE_AGENTS` / `CORE_PROMPT_REGISTRY` | `SharedPlugin.agentKeys` + `ServerPlugin.agents` / `prompts` |
+| agent | `CORE_AGENT_KEYS` / `CORE_AGENTS` / `AGENT_PROMPTS` (`services/agents/registry.ts`) | `SharedPlugin.agentKeys` + `ServerPlugin.agents` / `prompts` |
 | agent tool | `buildAgentTools` (`services/ai/tools/index.ts`) | `ServerPlugin.tools(ctx)` |
 | cron | the kit units' `scheduledTasks` (`api/kit-unit.ts`, `services/{agents,mcp}/kit-unit.ts`) | `ServerPlugin.scheduledTasks` (each task `perTenant` or `allTenants`) |
 | RLS exclusion / allow-list | `RLS_EXCLUDED_TABLES` / `CORE_UNSCOPED_ALLOWLIST` | `ServerPlugin.rlsExcludedTables` / `unscopedAllowlist` |
@@ -287,7 +287,9 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
    beside it, both in `packages/shared/src/ai/example-agents.ts` (the input is validated at the route AND again before
    `run()`; the output when the run persists it). Import them from `@rocketflare/shared/ai/example-agents`,
    or name them in the `from '../units'` re-export of `packages/shared/src/ai/agents.ts`.
-2. Prompt — `CORE_PROMPT_REGISTRY` in `apps/web/src/api/services/prompts.ts`: `{ key, title, description,
+2. Prompt — a `<name>Prompt` in the agent's own file (step 3), keyed by the agent's key, and one
+   entry in `AGENT_PROMPTS` (`apps/web/src/api/services/agents/registry.ts`; the key is declared
+   because `exampleAgentsUnit` declares its agent keys as prompt keys): `{ key, title, description,
    variables, defaultText }` with `{{var}}` placeholders (`appName`/`tenantName` are pre-filled by the
    runtime; pass the rest through `ctx.prompt({ … })`). It becomes editable in Settings → Prompts and
    assignable in `/api/ai/agent-models` automatically.

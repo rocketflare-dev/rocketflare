@@ -28,9 +28,9 @@
  * or `ServerPlugin.knowledgeSources` for the kit's `search_knowledge` tool) and never appear in a
  * tenant's document list, viewer or `get_document`.
  *
- * This module belongs to the `feature-knowledge` surface: an app that deleted the knowledge base
- * deletes this file and its line in `./index.ts`, and a plugin that ingests declares
- * `requires.surfaces: ["feature-knowledge"]`.
+ * The knowledge base itself is the kit's; the `feature-knowledge` surface is its pages and routes.
+ * A plugin that ingests declares `requires.surfaces: ["feature-knowledge"]`, so it is not installed
+ * into an app that has no way to show what it ingests.
  */
 
 import { resolveDocumentUploadType, SEARCH_MAX_LIMIT } from '@rocketflare/shared/ai/embeddings'

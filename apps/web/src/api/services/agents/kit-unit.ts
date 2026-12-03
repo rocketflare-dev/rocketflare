@@ -1,14 +1,16 @@
 /**
  * kit-agents as a unit of the app's `kit.units` (`api/units.ts`): the agents' cron tasks, the
- * agents part of Home, one event subscriber per agent trigger, and what suspending an organisation
- * does to its runs. A factory, because the sweep, the reminders, Home and the triggers read the
- * app's agents, which only the app assembles (`services/agents/registry.ts`'s `agentDirectory`);
- * `src/kit.ts` calls it once.
+ * agents part of Home, one event subscriber per agent trigger, what suspending an organisation
+ * does to its runs, and the prompts of the app's own agents. A factory, because the sweep, the
+ * reminders, Home and the triggers read the app's agents, which only the app assembles
+ * (`services/agents/registry.ts`'s `agentDirectory` and `AGENT_PROMPTS`); `src/kit.ts` calls it
+ * once. An app without the agent runtime leaves the call out of its unit list.
  *
  * The unit also CARRIES that directory (`agentDirectory`), so kit code that has the unit list and
  * no directory of its own — the Workflow body, a plugin context's `startAgentRun` — reads the
  * app's agents back with `agentDirectoryOf(units)` instead of importing the app's registry.
  */
+import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
 import { roleMatrixOf } from '../../../permissions'
 import type { ScheduledTask } from '../../scheduled'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units'
@@ -72,14 +74,26 @@ function sendRemindersTask(agents: AgentDirectory): ScheduledTask {
 interface KitAgentsUnit extends CoreUnit {
   /** The app's agents, as `src/kit.ts` handed them to {@link createKitAgentsUnit}. */
   readonly agentDirectory: AgentDirectory<AnyAgentDefinition>
+  /**
+   * The system prompts of the app's own agents (those no plugin or domain owns), keyed by prompt
+   * key: merged into the prompt registry after the kit's own, as a unit's `prompts` are.
+   */
+  readonly prompts: Readonly<Record<string, PromptDefinition>>
 }
 
-/** The unit over the app's agents. */
-export function createKitAgentsUnit(agents: AgentDirectory<AnyAgentDefinition>) {
+/**
+ * The unit over the app's agents, and the prompts the app's own agents run with (a plugin's or a
+ * domain's agents bring theirs in their own unit's `prompts`).
+ */
+export function createKitAgentsUnit(
+  agents: AgentDirectory<AnyAgentDefinition>,
+  prompts: Readonly<Record<string, PromptDefinition>> = {}
+) {
   return {
     id: KIT_UNIT_IDS.agents,
     kind: 'kit',
     agentDirectory: agents,
+    prompts,
     scheduledTasks: {
       '0 4 * * *': [pruneAgentTurns, pruneAuditEvents],
       '16 * * * *': [sweepLostRunsTask(agents), sendRemindersTask(agents)],

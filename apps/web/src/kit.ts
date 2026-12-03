@@ -15,7 +15,7 @@
 import { contracts } from '@rocketflare/shared/contracts'
 import { createKitCoreUnit } from './api/kit-unit'
 import { createKitAgentsUnit } from './api/services/agents/kit-unit'
-import { agentDirectory } from './api/services/agents/registry'
+import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'
 import { kitAiUnit } from './api/services/ai/kit-unit'
 import { kitMcpUnit } from './api/services/mcp/kit-unit'
 import { checkedUnits } from './api/units'
@@ -45,7 +45,7 @@ const roles = withAppRoles(kitRoles, contracts.roles)
 const kitUnits = [
   createKitCoreUnit(roles),
   kitAiUnit,
-  createKitAgentsUnit(agentDirectory),
+  createKitAgentsUnit(agentDirectory, AGENT_PROMPTS),
   kitMcpUnit,
 ] as const
 

@@ -16,9 +16,8 @@
  * - **A dead end is still information.** A tool that answers only "nothing found" makes a model
  *   invent. Answer with an `error`/`hint` it can act on, and where it helps, what DOES exist.
  *
- * This module names `services/agents/**` and `services/ai/agent-loop`, which live inside the deletable
- * `feature-agents` surface — the same dependency `plugins/types.ts` already carries and for the
- * same reason: the real types are what make a registration an exhaustiveness check rather than a
+ * This module names `services/agents/**` and `services/ai/agent-loop`, the agent runtime — the same
+ * dependency `plugins/types.ts` already carries and for the same reason: the real types are what make a registration an exhaustiveness check rather than a
  * shape a plugin can get subtly wrong.
  */
 

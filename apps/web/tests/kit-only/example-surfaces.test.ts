@@ -10,7 +10,7 @@
  *   test naming it as a token must be in the surface's `paths`. A surface that `requires` another
  *   (`triage-research` runs `research-topic`'s body) goes with it, so its paths count too.
  * - **import**: a test importing one of the surface's own files must be in its `paths` — this is
- *   the check for the surfaces with no key (`example-cli-commands`, `demo-seed`).
+ *   the check for the surfaces with no key (`example-cli-commands`).
  * - an example APP DOMAIN (anchored on `apps/web/src/<id>/index.ts`) owns `<id>` as its key — its
  *   flag, its mount, its unit id — and every file under its globs (`apps/web/src/<id>/**`, its
  *   shared and CLI trees): a test reaching it by name or by import (`@/<id>/…`,
@@ -30,11 +30,14 @@ interface Surface {
   anchor: string
   paths: string[]
   requires?: { surfaces?: string[] }
+  remove?: { keep?: string }
 }
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const surfaces = (rawManifest as unknown as { surfaces: Surface[] }).surfaces
-const examples = surfaces.filter(s => s.kind === 'example')
+// A kept example (`remove.keep`: the demo seed, the threat model) is never removed, so no test can
+// be stranded by its removal.
+const examples = surfaces.filter(s => s.kind === 'example' && !s.remove?.keep)
 
 const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
   cwd: REPO_ROOT,
@@ -122,15 +125,6 @@ function ownedBy(paths: ReadonlySet<string>, file: string): boolean {
 }
 
 /**
- * Known couplings, named so they stay visible. `demo-seed`'s one path is the deterministic embedder,
- * which the test `RecordingAi` stub (`tests/mocks/bindings.ts`) also embeds with — deleting that
- * surface's paths breaks the harness. Shrink this list; never grow it to make a red check green.
- */
-const KNOWN_COUPLINGS: Record<string, readonly string[]> = {
-  'demo-seed': ['apps/web/tests/mocks/bindings.ts'],
-}
-
-/**
  * Tests that name an example DOMAIN's id only as opaque data — a mocked session's `domains`, a
  * fixture unit's `dependsOn`, an entity type in an eval dataset, a pinned path — and pass in a
  * copy that deleted the domain (proved by the copy-without-examples gate). Anything that LOOKS
@@ -164,10 +158,7 @@ const NAMES_AS_DATA: Record<string, readonly string[]> = {
 /** Paths that leave with `surface`: its own, and those of every surface requiring it. */
 function leavesWith(surface: Surface): Set<string> {
   const dependents = surfaces.filter(s => s.requires?.surfaces?.includes(surface.id))
-  return new Set([
-    ...[surface, ...dependents].flatMap(s => s.paths),
-    ...(KNOWN_COUPLINGS[surface.id] ?? []),
-  ])
+  return new Set([surface, ...dependents].flatMap(s => s.paths))
 }
 
 describe('the helpers', () => {

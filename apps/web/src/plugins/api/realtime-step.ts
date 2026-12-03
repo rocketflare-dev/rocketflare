@@ -8,8 +8,8 @@
  *
  * So this builds a `Realtime` whose `defer` collects, and awaits the collection — the core runtime
  * does the same thing for Workflow steps (`createStepRealtime`), and this is the plugin-facing
- * spelling of it, kept here rather than imported because the runtime's version lives inside the
- * deletable `feature-agents` surface.
+ * spelling of it, kept here rather than imported from the agent runtime, which a plugin that
+ * never runs an agent should not have to load.
  *
  * It takes the hub itself — `ctx.platform.realtime` of the context that is nudging, built once by
  * the invocation — never bindings: this file names no runtime. `createStepRealtimeFor(env)`, the

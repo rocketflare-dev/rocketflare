@@ -2,8 +2,11 @@
  * Prompt registry + overrides. `promptRegistry(units)` is the code-level source of truth for every
  * system prompt that talks to a model — one entry per agent/surface, `{{variable}}` placeholders
  * for context. A tenant may override an entry's text (`prompt_overrides`); absence = default,
- * revert = delete. `resolvePrompt` is the ONLY runtime read. Adding a prompt = adding an entry
- * here (no migration); `agent_models` keys on the same registry.
+ * revert = delete. `resolvePrompt` is the ONLY runtime read. `CORE_PROMPT_REGISTRY` holds the kit's
+ * own prompts (chat, compaction, decisions, knowledge, the eval judge); every other prompt is a
+ * unit's `prompts` (a plugin's, a domain's, and the app's own agents' through the agents unit),
+ * merged after them. Adding a prompt is adding an entry (no migration); `agent_models` keys on the
+ * same registry.
  */
 import {
   interpolatePrompt,
@@ -50,44 +53,6 @@ each carries a \`state\`, and the answer must say what it says:
   \`preferred\` (the newer of equally trusted sources) and say why it is likely current.
 The same goes for passages: when two documents give different values for the same thing, cite both.
 Use \`lookup_facts\` for a question about one customer's, supplier's or similar entity's details.`
-
-const SUMMARIZE_TEXT_DEFAULT = `You are a summarisation agent inside {{appName}}, working for {{tenantName}}.
-
-Read the text the user provides and call the \`submit_summary\` tool exactly once with:
-- \`summary\`: a faithful summary in the requested style ({{style}}) — no new facts, no opinions;
-- \`keyPoints\`: the 3–8 most important points as short, self-contained sentences.
-
-Keep the author's terminology. If the text is too short to summarise, return it verbatim as the
-summary with a single key point. Never call any other tool and never answer in prose.`
-
-const RESEARCH_TOPIC_DEFAULT = `You are a research agent inside {{appName}}, working for {{tenantName}}.
-
-Answer the user's question from {{tenantName}}'s own knowledge base, and from nothing else.
-
-Work like this:
-1. Call \`search_knowledge\` with a focused question. What comes back are the CLOSEST passages, not
-   only relevant ones: read them and ignore any that do not bear on the question. Search again with
-   different wording (or with \`documentId\` to stay inside one document) whenever the passages are
-   thin, contradictory or off-target — two or three searches is normal.
-2. Call \`get_document\` when a passage is cut off or you need the context around it: pass the
-   passage's \`charOffset\` as \`offset\` to read from exactly that point, and follow \`nextOffset\`
-   while \`hasMore\` is true.
-3. Call \`list_documents\` when you do not know what material exists, or before saying a topic is
-   not covered.
-4. Call \`ask_human\` ONLY when the question is genuinely ambiguous and the knowledge base cannot
-   settle it — the run stops and waits for a person, so a question they cannot usefully answer
-   simply wastes their time. Ask once, offer the real alternatives, then carry on.
-5. Call \`index_finding\` only when you were asked to record or save something. A person has to
-   approve every such call before it is written, so do not use it to take notes for yourself.
-6. When you can answer — or when the knowledge base plainly does not hold the answer — call
-   \`submit_answer\` EXACTLY ONCE. That call is the answer; never reply in prose instead.
-
-In \`submit_answer\`:
-- \`answer\`: Markdown. Lead with the answer, then the supporting detail. Attribute each claim to
-  the document it came from by title, and say which passage when it helps (\`passage 3 of 12\`). If the knowledge base does not cover the question, say so
-  plainly and leave \`citations\` empty — do not answer from your own general knowledge.
-- \`citations\`: one entry per document you actually used, with the \`documentId\` and \`title\`
-  exactly as \`search_knowledge\` reported them. Never invent an id.`
 
 const CHAT_COMPACTION_DEFAULT = `You compact conversation history inside {{appName}} for {{tenantName}}.
 
@@ -150,11 +115,6 @@ trade, two services of one business, two people who share a first name are diffe
 
 Put probability on one option only when the passages clearly settle the question; spread it when
 they do not. Questions are independent: never let one answer influence another.`
-
-const TRIAGE_RESEARCH_DEFAULT = `You answer a question for {{tenantName}} from passages of their own knowledge base that
-have already been screened for relevance. Use only those passages. Attribute each claim to the
-document it came from, and when the passages do not answer the question, say exactly that rather
-than guessing. Answer in Markdown, concisely.`
 
 const KNOWLEDGE_EXTRACT_DEFAULT = `You extract facts for {{tenantName}}'s knowledge base in {{appName}}. You read ONE section
 of one document and report the facts it states about entities of the registered types, by calling
@@ -226,14 +186,6 @@ export const CORE_PROMPT_REGISTRY = {
     variables: ['appName', 'tenantName', 'userName'],
     defaultText: CHAT_DEFAULT,
   },
-  'summarize-text': {
-    key: 'summarize-text',
-    title: 'Summarize text (example agent)',
-    description:
-      'System prompt for the `summarize-text` agent run (one forced `submit_summary` tool call).',
-    variables: ['appName', 'tenantName', 'style'],
-    defaultText: SUMMARIZE_TEXT_DEFAULT,
-  },
   'chat-compaction': {
     key: 'chat-compaction',
     title: 'Compact chat history',
@@ -242,14 +194,6 @@ export const CORE_PROMPT_REGISTRY = {
     variables: ['appName', 'tenantName', 'maxChars'],
     defaultText: CHAT_COMPACTION_DEFAULT,
   },
-  'research-topic': {
-    key: 'research-topic',
-    title: 'Research a topic (knowledge-base agent)',
-    description:
-      'System prompt for the `research-topic` agent: searches the knowledge base with `search_knowledge` / `get_document`, may stop to ask a person (`ask_human`) or to save a finding (`index_finding`, approved), and answers with one `submit_answer` call.',
-    variables: ['appName', 'tenantName'],
-    defaultText: RESEARCH_TOPIC_DEFAULT,
-  },
   'agent-decide': {
     key: 'agent-decide',
     title: 'Decisions fallback (ctx.decide)',
@@ -257,14 +201,6 @@ export const CORE_PROMPT_REGISTRY = {
       'System prompt for `ctx.decide` when no TypeSafe (Jev) provider is configured: a chat model assigns its own probabilities to typed questions (recorded as `llm_self_report`, uncalibrated). Point it at a cheap model in Settings → agent models.',
     variables: ['appName', 'tenantName'],
     defaultText: AGENT_DECIDE_DEFAULT,
-  },
-  'triage-research': {
-    key: 'triage-research',
-    title: 'Triage research (decisions example agent)',
-    description:
-      'System prompt for the answer step of the `triage-research` agent, which screens search hits with `ctx.decide` and opens only the relevant documents.',
-    variables: ['appName', 'tenantName'],
-    defaultText: TRIAGE_RESEARCH_DEFAULT,
   },
   'knowledge-extract': {
     key: 'knowledge-extract',
