@@ -16,6 +16,11 @@
  * the command delegates to it. A surface whose `remove` is `{ keep: "<why>" }` is listed and never
  * removed (`--all` passes it by; naming it is refused with the reason).
  *
+ * An `optional-feature` surface with a `remove` recipe (chat, knowledge) is removed the same way,
+ * but only by name: it is a capability the app ships, not demo content, so `--all` never takes it.
+ * Its tables live in a kit package rather than in its `paths`, so its recipe lists them
+ * (`remove.tables`) for the migration step.
+ *
  * **The edit vocabulary.** Each edit names one `file` and exactly one of:
  *
  *   - `lines: [text…]` — remove every line whose trimmed text equals one of them;
@@ -27,10 +32,14 @@
  *   - `specifiers: [name…]` — remove each name from every `import { … }` / `export { … }` list;
  *     a statement left with none goes whole;
  *   - `entries: [key…]` + `in: name` — remove each element from the array or object literal bound
- *     to `name` (a `const`, or a property): an array element that is the key as a string or an
- *     identifier, an object member keyed by it.
+ *     to `name` (a `const`, or a property): an array element that is the key as a string, an
+ *     identifier or a member path (`KIT_NAV.chat`), a tuple whose first element is the key
+ *     (`['/api/chat', chatRouter]`), an object whose `id` is the key (`{ id: 'chat', … }`), or an
+ *     object member keyed by it;
+ *   - `routes: [path…]` — remove each JSX element whose `path` attribute is one of them
+ *     (`<Route path="/chat" … />`), with a JSX comment directly before it.
  *
- * The last three read the file with the parser the boundary check uses (`oxc-parser`), never a
+ * The last four read the file with the parser the boundary check uses (`oxc-parser`), never a
  * regex, so a re-wrapped list or a reformatted declaration still matches. Every edit is
  * idempotent: a target already gone is reported, never an error, so a half-removed example (or one
  * an app trimmed by hand) finishes cleanly. A TypeScript file left with no import or export at all
@@ -68,7 +77,14 @@ function parseModule(file, text) {
 }
 
 /** The edit kinds, as the key that marks each. `from` carries `to` with it. */
-export const EDIT_KINDS = Object.freeze(['lines', 'from', 'statements', 'specifiers', 'entries'])
+export const EDIT_KINDS = Object.freeze([
+  'lines',
+  'from',
+  'statements',
+  'specifiers',
+  'entries',
+  'routes',
+])
 
 /** Source files the parser reads; any other file takes only `lines` and `from`/`to` edits. */
 const SOURCE_FILE = /\.(?:[cm]?[jt]sx?)$/
@@ -88,6 +104,18 @@ export function exampleSurfaces(manifest) {
   return (manifest?.surfaces ?? []).filter(s => ids.has(s.id))
 }
 
+/** An optional feature the command can remove by name: it carries a `remove` recipe. */
+const removableFeature = s => s?.kind === 'optional-feature' && s.remove !== undefined
+
+/**
+ * Every surface the command can remove by name, in manifest order: the examples, and the optional
+ * features that carry a recipe (never taken by `--all`).
+ */
+export function removableSurfaces(manifest) {
+  const ids = exampleIdsOf(manifest)
+  return (manifest?.surfaces ?? []).filter(s => ids.has(s.id) || removableFeature(s))
+}
+
 /** The surfaces another one needs (`requires.surfaces`). */
 export const requiredBy = surface =>
   Array.isArray(surface?.requires?.surfaces) ? surface.requires.surfaces : []
@@ -100,7 +128,7 @@ export function recipeProblems(surface) {
   if (!remove || typeof remove !== 'object' || Array.isArray(remove))
     return [`${at} is not an object`]
   const problems = []
-  const known = new Set(['keep', 'edits', 'run', 'steps'])
+  const known = new Set(['keep', 'edits', 'run', 'steps', 'tables'])
   for (const k of Object.keys(remove)) if (!known.has(k)) problems.push(`${at}.${k} is not a key`)
   if ('keep' in remove) {
     if (typeof remove.keep !== 'string' || remove.keep.trim() === '')
@@ -108,8 +136,12 @@ export function recipeProblems(surface) {
     if ('edits' in remove || 'run' in remove)
       problems.push(`${at}: a kept surface has no edits or commands`)
   }
-  for (const k of ['run', 'steps']) {
+  for (const k of ['run', 'steps', 'tables']) {
     if (k in remove && !isStringList(remove[k])) problems.push(`${at}.${k} must be strings`)
+  }
+  for (const table of Array.isArray(remove.tables) ? remove.tables : []) {
+    if (typeof table === 'string' && !/^[a-z][a-z0-9_]*$/.test(table))
+      problems.push(`${at}.tables: '${table}' is not a table name`)
   }
   for (const command of remove.run ?? []) {
     if (
@@ -273,6 +305,50 @@ function listRanges(text, comments, items, remove, floor) {
 const nameOfKey = key =>
   key?.type === 'Identifier' ? key.name : key?.type === 'Literal' ? String(key.value) : null
 
+/**
+ * The key of an array element an `entries` edit matches: a string, an identifier, a member path
+ * (`KIT_NAV.chat`), a tuple's first element (`['/api/chat', chatRouter]`), an object's `id`.
+ */
+function elementKey(item) {
+  if (item.type === 'Literal') return String(item.value)
+  if (item.type === 'Identifier') return item.name
+  if (item.type === 'MemberExpression' || item.type === 'StaticMemberExpression') {
+    const object = item.object?.type === 'Identifier' ? item.object.name : elementKey(item.object)
+    return !item.computed && object && item.property?.type === 'Identifier'
+      ? `${object}.${item.property.name}`
+      : null
+  }
+  if (item.type === 'ArrayExpression') {
+    const first = item.elements[0]
+    return first?.type === 'Literal' && typeof first.value === 'string' ? first.value : null
+  }
+  if (item.type === 'ObjectExpression') {
+    const id = item.properties.find(
+      p => p.type === 'Property' && !p.computed && nameOfKey(p.key) === 'id'
+    )
+    return id?.value?.type === 'Literal' && typeof id.value.value === 'string'
+      ? id.value.value
+      : null
+  }
+  return null
+}
+
+/** A JSX element's string `path` attribute (`<Route path="/chat" …>`), or null. */
+function jsxPath(element) {
+  for (const attr of element.openingElement?.attributes ?? []) {
+    if (attr.type !== 'JSXAttribute' || attr.name?.name !== 'path') continue
+    const v = attr.value
+    if (v?.type === 'Literal' && typeof v.value === 'string') return v.value
+    if (v?.type === 'JSXExpressionContainer' && v.expression?.type === 'Literal')
+      return String(v.expression.value)
+  }
+  return null
+}
+
+/** `{/* … *\/}`: a JSX child that holds only a comment. */
+const isJsxComment = node =>
+  node.type === 'JSXExpressionContainer' && node.expression?.type === 'JSXEmptyExpression'
+
 /** The names a top-level statement declares. */
 function declaredNames(node) {
   const decl =
@@ -434,11 +510,7 @@ export function applyEdit(file, text, edit) {
     for (const [i, item] of items.entries()) {
       const key =
         list.type === 'ArrayExpression'
-          ? item.type === 'Literal'
-            ? String(item.value)
-            : item.type === 'Identifier'
-              ? item.name
-              : null
+          ? elementKey(item)
           : item.type === 'Property' && !item.computed
             ? nameOfKey(item.key)
             : null
@@ -448,6 +520,25 @@ export function applyEdit(file, text, edit) {
       }
     }
     if (hits.size > 0) ranges.push(...listRanges(text, comments, items, hits, list.start + 1))
+  } else if ('routes' in edit) {
+    const paths = new Set(edit.routes)
+    walk(program, node => {
+      const children =
+        node.type === 'JSXElement' || node.type === 'JSXFragment' ? node.children : null
+      if (!children) return undefined
+      let previous = null
+      for (const child of children) {
+        if (child.type === 'JSXText' && /^\s*$/.test(child.value)) continue
+        const routePath = child.type === 'JSXElement' ? jsxPath(child) : null
+        if (routePath !== null && paths.has(routePath)) {
+          found.push(routePath)
+          const start = previous && isJsxComment(previous) ? previous.start : child.start
+          ranges.push(wholeLines(text, start, child.end))
+        }
+        previous = child
+      }
+      return undefined
+    })
   }
   return { text: ranges.length ? cut(text, ranges) : text, found }
 }
@@ -546,7 +637,7 @@ const present = (root, surface) =>
  */
 export function listExamples(root, manifest) {
   const surfaces = manifest?.surfaces ?? []
-  return exampleSurfaces(manifest).map(s => {
+  return removableSurfaces(manifest).map(s => {
     const here = present(root, s)
     return {
       id: s.id,
@@ -567,7 +658,9 @@ export function listExamples(root, manifest) {
 export function renderList(rows) {
   const width = Math.max(...rows.map(r => r.id.length), 10)
   const out = ['Examples in this checkout — demo content an app deletes or replaces', '']
+  const features = rows.filter(r => r.kind === 'optional-feature')
   for (const r of rows) {
+    if (r.kind === 'optional-feature') continue
     const tag = r.kind === 'plugin' && r.state !== 'keep' ? `${r.state} (plugin)` : r.state
     out.push(`  ${tag.padEnd(17)} ${r.id.padEnd(width)}  ${r.label}`)
     if (r.needs.length)
@@ -577,6 +670,14 @@ export function renderList(rows) {
       out.push(
         `  ${''.padEnd(17)} ${''.padEnd(width)}  no removal recipe in .rocketflare.json — docs/ADAPTING.md §2`
       )
+  }
+  if (features.length) {
+    out.push('', 'Features this checkout can remove — by name only, never by --all', '')
+    for (const r of features) {
+      out.push(`  ${r.state.padEnd(17)} ${r.id.padEnd(width)}  ${r.label}`)
+      if (r.needs.length)
+        out.push(`  ${''.padEnd(17)} ${''.padEnd(width)}  needs ${r.needs.join(', ')}`)
+    }
   }
   const removable = rows.filter(r => r.state === 'present')
   out.push(
@@ -601,7 +702,7 @@ export function renderList(rows) {
  */
 export function planRemoval(root, manifest, request) {
   const examples = exampleSurfaces(manifest)
-  const byId = new Map(examples.map(s => [s.id, s]))
+  const byId = new Map(removableSurfaces(manifest).map(s => [s.id, s]))
   const refused = []
   const absent = []
   const kept = []
@@ -616,8 +717,10 @@ export function planRemoval(root, manifest, request) {
     for (const id of request.ids ?? []) {
       const s = byId.get(id)
       if (!s) {
-        const known = examples.map(e => e.id).join(', ')
-        refused.push(`'${id}' is not an example of this checkout (examples: ${known || 'none'})`)
+        const known = [...byId.keys()].join(', ')
+        refused.push(
+          `'${id}' is not an example or a removable feature of this checkout (${known || 'none'})`
+        )
       } else if (s.remove?.keep) {
         refused.push(`'${id}' is kept, not removed: ${s.remove.keep}`)
       } else if (!present(root, s)) absent.push(id)
@@ -701,17 +804,20 @@ export function planRemoval(root, manifest, request) {
     surfaces.filter(s => s.kind === 'plugin').flatMap(s => s.paths ?? [])
   )
   const tables = [
-    ...new Set(
-      tableDefinitions(
+    ...new Set([
+      ...tableDefinitions(
         root,
         [...deletes, ...pluginFiles].filter(f => SOURCE_FILE.test(f))
-      ).map(t => t.name)
-    ),
+      ).map(t => t.name),
+      // A feature's tables are a kit package's, named by its recipe.
+      ...owned.flatMap(s => s.remove?.tables ?? []),
+    ]),
   ].sort()
   const run = [...new Set(owned.flatMap(s => s.remove?.run ?? []))]
   const steps = [...new Set(owned.flatMap(s => s.remove?.steps ?? []))]
   return {
     ids: wanted,
+    features: surfaces.filter(removableFeature).map(s => s.id),
     plugins,
     absent,
     kept,
@@ -730,6 +836,7 @@ export function describeEdit(edit) {
   if ('from' in edit) return `block \`${edit.from}\` … \`${edit.to}\``
   if ('statements' in edit) return `declaration ${edit.statements.join(', ')}`
   if ('specifiers' in edit) return `import/export ${edit.specifiers.join(', ')}`
+  if ('routes' in edit) return `route ${edit.routes.map(r => `\`${r}\``).join(', ')}`
   return `${edit.in} entr${edit.entries.length > 1 ? 'ies' : 'y'} ${edit.entries.join(', ')}`
 }
 
@@ -756,8 +863,12 @@ function summariseDeletes(root, deletes) {
   return lines.sort()
 }
 
-/** The migration name the plan proposes. */
+/** The migration name the plan proposes for examples alone. */
 export const MIGRATION_NAME = 'remove-examples'
+
+/** The migration name for a plan: a feature's removal names the feature. */
+export const migrationName = plan =>
+  plan.features?.length ? `remove-${plan.features.join('-')}` : MIGRATION_NAME
 
 /** The plan as the person reads it. `applied` = after `--apply` (the follow-ups only). */
 export function renderPlan(root, plan, { applied = false } = {}) {
@@ -817,7 +928,7 @@ export function renderPlan(root, plan, { applied = false } = {}) {
   let n = 1
   if (plan.tables.length) {
     out.push(
-      `  ${n++}. pnpm db:generate --name ${MIGRATION_NAME}   # read the SQL: DROP TABLE ${plan.tables.join(', ')}`,
+      `  ${n++}. pnpm db:generate --name ${migrationName(plan)}   # read the SQL: DROP TABLE ${plan.tables.join(', ')}`,
       `  ${n++}. pnpm db:migrate`
     )
   }
