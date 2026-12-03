@@ -157,8 +157,8 @@ export interface Tool<Input = unknown> {
    * handler, judges every call — the URL in `input[urlInput]` runs without approval only when it
    * is exactly one the person wrote (`'user'`) or one a listed tool returned in this run or chat;
    * every other URL asks a person in an agent run and is refused (`egress_refused`) in chat and
-   * over MCP, and a URL carrying a credential is refused everywhere (`./egress-guard.ts`). A tool
-   * with a guard answers the trifecta.
+   * over MCP, and a URL carrying a credential is refused everywhere (`./internal/egress-guard.ts`).
+   * A tool with a guard answers the trifecta.
    */
   egressGuard?: EgressGuard
   /**
@@ -592,8 +592,8 @@ export type RecordedToolCall =
 /**
  * Where the loop records each model turn and tool result AS IT SETTLES, so a retried attempt is
  * handed them instead of paying for a turn again or re-running a tool that already finished. The
- * agent runtime keeps it in `agent_run_turns` (`services/agents/turns.ts`, `ctx.journal`); a
- * replay answers from that table; this file knows neither.
+ * agent runtime keeps it in `agent_run_turns` (`packages/kit-agents/src/runtime/turns.ts`,
+ * `ctx.journal`); a replay answers from that table; this file knows neither.
  */
 export interface ToolLoopJournal {
   /**
@@ -619,9 +619,10 @@ export interface ToolLoopJournal {
 /**
  * What a {@link ToolLoopAdmission} does with a loop's tools. `admit` judges the set before the
  * first model turn and throws to refuse it (the runtime computes its autonomy tier and the
- * trifecta, `tools/governance.ts`). `auditTools` returns the tools as they will RUN: each handler
- * recording its calls in the audit record and tightened to the organisation's limit, so an agent's
- * OWN tools are governed like `ctx.tools`. A tool already wrapped comes back as it is.
+ * trifecta, `tool-loop/internal/governance.ts`). `auditTools` returns the tools as they will RUN:
+ * each handler recording its calls in the audit record and tightened to the organisation's limit,
+ * so an agent's OWN tools are governed like `ctx.tools`. A tool already wrapped comes back as it
+ * is.
  */
 interface ToolAdmissionCheck {
   admit(tools: readonly Tool[], key: string): void | Promise<void>

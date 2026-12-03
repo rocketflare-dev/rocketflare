@@ -1,6 +1,6 @@
 /**
- * Settling knowledge review items (D43, decisions 4–5): a person's `confirm` / `reject` /
- * `prefer` on a fact, and `merge` / `promote` / `keepSeparate` on a staging entity.
+ * Settling knowledge review items: a person's `confirm` / `reject` / `prefer` on a fact, and
+ * `merge` / `promote` / `keepSeparate` on a staging entity.
  *
  * **Who.** The item's reviewer (`reviewerUserId` — the document's owner, or the person who
  * connected the integration), or anyone with `manage KnowledgeFact` (admin+). Somebody else gets

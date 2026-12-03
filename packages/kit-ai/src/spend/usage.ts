@@ -1,16 +1,17 @@
 /**
  * AI usage ledger: `recordUsage` writes one `ai_usage` row from a provider's usage report,
- * (`tapUsage`, `./usage-tap.ts`, is the client wrapper that reports into it), and `summarizeUsage` is the summary `usageSummaryAs` answers to a person for
+ * (`tapUsage`, `../models/usage-tap.ts`, is the client wrapper that reports into it), and
+ * `summarizeUsage` is the summary `usageSummaryAs` answers to a person for
  * `GET /api/ai/usage/summary` — `manage AiConfig` (admin-level: usage is a cost concern), asserted
- * first, then the range. An agent run meters
- * its own client instead (`services/agents/budget.ts`): one row per call, carrying the run
- * id, awaited — because the next call's budget check has to see it. `runSpend` and
- * `tenantAgentSpendToday` are the two reads that check runs on.
+ * first, then the range. An agent run meters its own client instead
+ * (`packages/kit-agents/src/budgets/meter.ts`): one row per call, carrying the run id, awaited —
+ * because the next call's budget check has to see it. `runSpend` and `tenantAgentSpendToday` are
+ * the two reads that check runs on.
  *
- * Cost comes from ONE table, `@rocketflare/shared/ai/pricing`: `recordUsage` freezes a row's cost
- * from it at write time (a later price edit cannot rewrite history), and the summary prices rows
- * that have no stored cost — written before the table existed, or by a caller that passed none —
- * with the same helper, so the page is not half empty. A model the table does not know stays null
+ * Cost comes from ONE table, `@rocketflare/kit-contracts/ai/pricing`: `recordUsage` freezes a row's
+ * cost from it at write time (a later price edit cannot rewrite history), and the summary prices
+ * rows that have no stored cost — written before the table existed, or by a caller that passed none
+ * — with the same helper, so the page is not half empty. A model the table does not know stays null
  * and shows as "—"; the summary counts those calls in `unpricedCalls` so the UI can say the total
  * is partial.
  */
@@ -81,8 +82,9 @@ export interface RunSpend {
 
 /**
  * What one run has spent, or a set of runs together. `runs` is the run's id, or a subquery that
- * selects run ids: kit-agents hands in its run tree (`runTreeIds`, `services/agents/run-spend.ts`)
- * for a run and every run below it, so this ledger never reads a table above its own package.
+ * selects run ids: kit-agents hands in its run tree (`runTreeIds`,
+ * `@rocketflare/kit-agents/budgets/internal/run-spend`) for a run and every run below it, so this
+ * ledger never reads a table above its own package.
  */
 export async function runSpend(
   db: AiSpendDatabase,
@@ -143,7 +145,7 @@ export async function tenantAgentSpendToday(
 /**
  * What a set of runs has spent in a tenant today (UTC), in microcents. Priced rows only. `runs`
  * is a subquery selecting run ids: kit-agents hands in an agent's runs (`agentSpendToday`,
- * `services/agents/run-spend.ts`) for the agent's daily cap.
+ * `@rocketflare/kit-agents/budgets/internal/run-spend`) for the agent's daily cap.
  */
 export async function runsSpendToday(
   db: AiSpendDatabase,

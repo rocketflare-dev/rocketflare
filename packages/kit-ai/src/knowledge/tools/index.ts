@@ -8,7 +8,7 @@
  * that says only "nothing found" makes a model invent. An app appends its own tools to
  * `buildAgentTools`; an agent on `runToolLoop` passes `[...ctx.tools, ...own, terminal]`.
  * Every caller asks through `toolsFor(surface, ctx)`, which filters that one list for the surface
- * asking — chat, agents or the MCP server (`./surfaces.ts`).
+ * asking — chat, agents or the MCP server (`../../tool-loop/internal/surfaces.ts`).
  *
  * Every numeric input is `z.coerce.number()`: small models — the Workers AI floor among them — hand
  * back tool arguments with the numbers as strings (`"offset": "29525"`), and rejecting that wastes
@@ -54,8 +54,8 @@ export { summariseToolResult } from './internal/event-summary'
  * skipped** — one broken plugin must not take chat or every agent run down with it.
  *
  * **A tool with no `egress` answer is refused**: this throws `ToolEgressUnansweredError`, naming
- * the tool and its unit, and nothing runs (`./egress-required.ts`). The gate fails such a tool
- * first, so only one the gate never saw reaches this.
+ * the tool and its unit, and nothing runs (`../../tool-loop/internal/egress-required.ts`). The gate
+ * fails such a tool first, so only one the gate never saw reaches this.
  */
 export async function buildAgentTools(ctx: AgentToolContext): Promise<Tool[]> {
   const { tools, owners } = await assembleAgentTools(ctx)
@@ -210,7 +210,7 @@ export async function toolsFor(surface: ToolSurface, ctx: AgentToolContext): Pro
   const offered = (await buildAgentTools(ctx)).filter(tool => offeredOn(tool, surface))
   // An agent run applies the organisation's autonomy limits in its own loop (`tightenTools`,
   // `admitAgentTools`). Chat and MCP have no agent and nobody to ask: a unit's limit makes its
-  // write and egress tools refuse there instead (`./surface-limits.ts`).
+  // write and egress tools refuse there instead (`../../tool-loop/surface-limits.ts`).
   const tools =
     surface === 'agents' || !offered.some(mayBeLimited)
       ? offered

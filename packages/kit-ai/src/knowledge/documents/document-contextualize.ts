@@ -1,6 +1,7 @@
 /**
  * `document.contextualize` (`knowledge-context` flag): write each passage's situating context and
- * re-embed it (`services/ai/contextualize.ts`). The message carries ids and the content hash only.
+ * re-embed it (`knowledge/documents/internal/contextualize.ts`). The message carries ids and the
+ * content hash only.
  *
  * Outcomes: a gate (document gone, not indexed or changed since, flag off, no chat model, nothing
  * left to do) is logged and ACKED; the daily knowledge cap re-enqueues the message for the next

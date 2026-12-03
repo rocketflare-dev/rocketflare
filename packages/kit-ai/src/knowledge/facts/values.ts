@@ -1,5 +1,5 @@
 /**
- * A candidate fact's VALUE, made to fit the type's schema for its key (D43). The model is asked
+ * A candidate fact's VALUE, made to fit the type's schema for its key. The model is asked
  * for the declared shape and mostly gives it; when it does not, the value is coerced in code —
  * `£1,140` to 1140 for a number, `yes` / `not included` for a boolean, `premium` to the enum's
  * `Premium`, `"Essential, Standard"` to a list, a date phrase through `resolveDatePhrase` — and

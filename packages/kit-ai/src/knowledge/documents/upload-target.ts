@@ -2,7 +2,7 @@
  * kit-ai's upload target: `documents`, a knowledge document. `prepare` checks the type, the fields
  * and the visibility, and answers every 503 (no embeddings, no conversion) before the client is
  * handed a URL; `confirm` ingests the stored bytes. The shared flow — presign, the Worker's upload
- * URL, expiry, the key rule — is `services/uploads/`.
+ * URL, expiry, the key rule — is `@rocketflare/kit-core/files/uploads`.
  */
 import {
   type DocumentUploadType,

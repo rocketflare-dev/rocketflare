@@ -126,7 +126,7 @@ export interface SearchKnowledgeResult {
   /** Only when nothing matched: what the knowledge base actually holds. */
   knowledgeBase?: KnowledgeBaseEntry[]
   /**
-   * Knowledge facts (D43) about the entities the query names — present only for a tenant with
+   * Knowledge facts about the entities the query names — present only for a tenant with
    * the `knowledge-facts` flag and when the query mentions a known entity.
    */
   facts?: FactHitGroup[]

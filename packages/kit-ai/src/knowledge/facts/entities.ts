@@ -1,5 +1,5 @@
 /**
- * Entity resolution for extraction (D43): which entity a mention ("Harbour View Dental", "HVD")
+ * Entity resolution for extraction: which entity a mention ("Harbour View Dental", "HVD")
  * is about. Per mention, in order — the registered `resolve` for a type with a domain table (or
  * the default trigram resolver over its label and alias columns), then the tenant's STAGING
  * entities of that type (trigram on name and aliases, plus the name embedding when an embedder

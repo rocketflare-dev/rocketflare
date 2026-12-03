@@ -1,7 +1,8 @@
 /**
  * The units the egress check and the inventory call: the kit's own tool list, then each governed
  * unit's `tools` / `agentTools`. The knowledge context's, beside the tool list it reads
- * (`./index.ts`); the check itself (`./egress.ts`) is handed what this assembles.
+ * (`../index.ts`); the check itself (`../../../tool-loop/internal/egress.ts`) is handed what this
+ * assembles.
  */
 import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import type { ToolSourceUnit } from '../../../tool-loop/internal/context'

@@ -6,9 +6,9 @@
  *     `openai_compatible` → the same for `/v1/chat/completions`. Both use `/v1/embeddings`. Base
  *     URLs include `/v1`.
  * What a MODEL accepts — thinking mode, sampling params, a forced `tool_choice` — is
- * `@rocketflare/shared/ai/models`; each adapter recovers once from a refusal the traits misjudged.
- * Reasoning (Claude thinking blocks, OpenAI reasoning items) rides the transcript as opaque
- * `reasoning` blocks and goes back to the provider that produced it, unmodified.
+ * `@rocketflare/kit-contracts/ai/internal/models`; each adapter recovers once from a refusal the
+ * traits misjudged. Reasoning (Claude thinking blocks, OpenAI reasoning items) rides the transcript
+ * as opaque `reasoning` blocks and goes back to the provider that produced it, unmodified.
  *   - `workers_ai` → `platform.ai.run(model, …)` (Workers AI on Cloudflare): `{ text }` for embeddings, `{ messages, tools, stream }`
  *     for chat (zero key; the binding proxies to the account, so every call is billed to it).
  *     Only the newer Workers AI models take `tool_choice` (`WORKERS_AI_TOOL_CHOICE_MODELS` in

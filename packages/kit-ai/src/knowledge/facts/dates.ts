@@ -1,10 +1,11 @@
 /**
- * Dates in knowledge facts are resolved in CODE, never by the model (D43): the model copies a date
+ * Dates in knowledge facts are resolved in CODE, never by the model: the model copies a date
  * phrase exactly as the document writes it, and `resolveDatePhrase` turns it into an ISO date
  * against the DOCUMENT's date — so "next Monday" in a memo written on 18 May 2026 is 25 May 2026
  * however late the memo is ingested, and a model cannot get the calendar wrong.
  *
- * Pure and UTC throughout. What it reads (each a test in `tests/config/knowledge-dates.test.ts`):
+ * Pure and UTC throughout. What it reads (each a test in
+ * `apps/web/tests/config/knowledge-extraction.test.ts`):
  *
  * - ISO `2027-01-31` (a datetime is cut to its date); UK numeric `31/01/2027`, `31.1.27`,
  *   `31-01-2027` — day first, always;

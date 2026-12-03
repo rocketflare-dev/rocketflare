@@ -37,7 +37,8 @@
 
 import { CHARS_PER_TOKEN, estimateTokens } from '../../../spend/tokens'
 
-// The estimate lives with the ledger that also reads it (`./tokens`, the spend context).
+// The estimate lives with the ledger that also reads it (`../../../spend/tokens`, the spend
+// context).
 export { CHARS_PER_TOKEN, estimateTokens } from '../../../spend/tokens'
 export const DEFAULT_CHUNK_TOKENS = 800
 export const DEFAULT_OVERLAP_TOKENS = 100

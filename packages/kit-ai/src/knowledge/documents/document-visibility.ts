@@ -1,9 +1,9 @@
 /**
  * Who may read a knowledge document, as SQL, and the documents' entry in the registry of
- * restrictable resources (`services/access.ts`). kit-ai owns the `documents` and
- * `document_groups` tables, so it contributes the resource on its unit (`kit-unit.ts`,
- * `visibilityResources`) rather than kit-core knowing them; the kit's units come first in the
- * app's list, so documents stay the first resource counted, worded and found.
+ * restrictable resources (`@rocketflare/kit-core/permissions/internal/access`). kit-ai owns the
+ * `documents` and `document_groups` tables, so it contributes the resource on its unit
+ * (`kit-unit.ts`, `visibilityResources`) rather than kit-core knowing them; the kit's units come
+ * first in the app's list, so documents stay the first resource counted, worded and found.
  *
  * The predicate is ANDed with the tenant predicate and never replaces it; `bypass` (admin-level)
  * drops the visibility half but never the unit-collection half.

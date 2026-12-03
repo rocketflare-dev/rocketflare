@@ -1,7 +1,7 @@
 /**
  * Who may READ a prompt — the one rule `GET /api/ai/prompts` and `GET /api/ai/prompts/:key` share
  * (docs/CONCEPTS.md §1, "Prompts follow their unit"). The same shape as a run's rule
- * (`agents/visibility.ts`):
+ * (`packages/kit-agents/src/runs/visibility.ts`):
  *
  * - a role that sees every row IN the prompt's unit (`seesAllRows(auth, domain)`: a tenant admin+,
  *   or a member whose group holds `admin` of the unit) sees it, whatever its visibility, even

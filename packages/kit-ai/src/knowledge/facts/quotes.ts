@@ -1,5 +1,5 @@
 /**
- * The verifier (D43): a candidate fact survives only when its `quote` occurs VERBATIM in the
+ * The verifier: a candidate fact survives only when its `quote` occurs VERBATIM in the
  * passage it was read from — the check Cloudflare Agent Memory runs. "Verbatim" forgives what a
  * model cannot see or reliably reproduce and nothing else: runs of whitespace (a line break inside a
  * quoted sentence), typographic quotes (`’` for `'`), a non-breaking space, and markdown emphasis

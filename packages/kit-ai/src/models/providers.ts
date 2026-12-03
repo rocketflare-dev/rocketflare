@@ -2,7 +2,7 @@
  * Provider catalog — DATA only, no SDK imports. What each provider can do, what a config row
  * for it must carry, and its presets. `scopes` is the "an adapter exists" gate: a provider is only
  * offered for a scope `client.ts` can build a client for, so a saveable-but-unusable row can never
- * be created. Read by `services/ai/configs.ts` (validation) and served to the settings form.
+ * be created. Read by `models/configs.ts` (validation) and served to the settings form.
  */
 import {
   type AiProvider,
@@ -23,7 +23,7 @@ export interface ProviderInfo {
   needsBaseUrl: boolean
   /**
    * Has a thinking control the config's switch maps onto — Anthropic's `thinking`, OpenAI's
-   * `reasoning.effort`. What each model accepts is `@rocketflare/shared/ai/models`.
+   * `reasoning.effort`. What each model accepts is `@rocketflare/kit-contracts/ai/internal/models`.
    */
   supportsThinking: boolean
   /** Accepts `service_tier`. */
@@ -64,8 +64,8 @@ export interface ProviderInfo {
  * `wrangler ai models list --json` filtered on the `function_calling` property, keep those whose
  * `wrangler ai models schema <model>` declares `tool_choice` under `input.oneOf[].properties`,
  * drive each through a two-turn tool loop to confirm it streams (nothing documents the stream
- * shape), and price it in `@rocketflare/shared/ai/pricing` from the catalog's own `price` property
- * — an unpriced model shows on the Usage page as an `unpricedCall`.
+ * shape), and price it in `@rocketflare/kit-contracts/ai/pricing` from the catalog's own `price`
+ * property — an unpriced model shows on the Usage page as an `unpricedCall`.
  */
 export const WORKERS_AI_TOOL_CHOICE_MODELS = [
   WORKERS_AI_CHAT_MODEL,

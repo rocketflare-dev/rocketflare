@@ -1,6 +1,7 @@
 /**
  * The view of kit-ai's `inference` context (models, providers, prompts, the tool surfaces): the
- * spend view and the tables the context owns. `./ai-spend-database.ts` says how the views stack.
+ * spend view and the tables the context owns. `../../spend/internal/database.ts` says how the views
+ * stack.
  */
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import type { AiSpendSchema } from '../../spend/internal/database'

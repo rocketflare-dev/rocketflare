@@ -1,5 +1,5 @@
 /**
- * The questions extraction asks a decision model (D43) where comparing text would be guessing:
+ * The questions extraction asks a decision model where comparing text would be guessing:
  *
  * - **Values** — two facts give one entity and key different values (`valueKey` differs). Do
  *   they say the same thing ("per call-out" / "per visit"), is one a more specific form of the

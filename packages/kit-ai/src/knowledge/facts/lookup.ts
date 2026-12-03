@@ -1,5 +1,5 @@
 /**
- * Facts for a MODEL (D43): what `lookup_facts` and `search_knowledge`'s `facts` block answer —
+ * Facts for a MODEL: what `lookup_facts` and `search_knowledge`'s `facts` block answer —
  * facts grouped by entity, each cited (document title and quote) and labelled with its state in
  * the reader's view, through the same visibility as every other fact read (`facts-read.ts`).
  *

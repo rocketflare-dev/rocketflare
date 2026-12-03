@@ -1,5 +1,5 @@
 /**
- * Reading knowledge facts as a PERSON or a model sees them (D43): every fact through its
+ * Reading knowledge facts as a PERSON or a model sees them: every fact through its
  * document's visibility, with its conflicts narrowed to the ones the reader may see.
  *
  * **The reader's view of a state.** A fact `conflicting` only with facts from documents the

@@ -1,5 +1,5 @@
 /**
- * The producer half of `knowledge.extract` (D43): after an index whose TEXT changed, enqueue an
+ * The producer half of `knowledge.extract`: after an index whose TEXT changed, enqueue an
  * extraction when the tenant has the `knowledge-facts` flag and an entity type is registered. The
  * job checks both again, because either can change before it runs.
  *
@@ -8,7 +8,7 @@
  * inline fallback the queue rule forbids — nothing runs inline, the extraction simply does not
  * happen, and the warning says why.
  *
- * Ingest loads this module lazily (`await import`), so `services/ai/ingest.ts` — which
+ * Ingest loads this module lazily (`await import`), so `knowledge/documents/ingest.ts` — which
  * `@/plugins/api` reaches — gains no static path to the plugin barrel the registry reads.
  */
 

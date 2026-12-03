@@ -115,7 +115,7 @@ interface IngestTextInput {
   externalId?: string | null
   /**
    * `integration` when a plugin syncs it (`@/plugins/api` `ingestDocument` sets it): the facts read
-   * from it are weaker evidence (D43). Default `upload`.
+   * from it are weaker evidence. Default `upload`.
    */
   origin?: DocumentOrigin
   /** Who reviews the doubtful facts read from it — the person who connected the integration. */
@@ -466,7 +466,7 @@ async function indexOrEnqueue(
  * changed and indexed — never after a re-embed, an unchanged upsert or a dedupe. Each runs only
  * when its flag is on for the tenant. The modules are loaded at call time so this file, which
  * `@/plugins/api` reaches, gets no static path to the plugin barrel; neither throws
- * (`services/knowledge/enqueue.ts`, `./contextualize.ts`).
+ * (`knowledge/facts/enqueue.ts`, `./internal/contextualize.ts`).
  */
 export async function afterTextIndexed(
   db: AiKnowledgeDatabase,
@@ -811,9 +811,9 @@ interface IngestFileInput {
   userId: string
   /**
    * The bytes: a Blob the caller holds (a plugin's `ingestDocument`), stored here; or an object a
-   * direct upload ALREADY put in storage (`services/uploads`), recorded in place and read back only
-   * when its text is decoded here. A stored original that ends up unused (a duplicate, an unchanged
-   * re-sync) is deleted.
+   * direct upload ALREADY put in storage (`@rocketflare/kit-core/files/uploads`), recorded in place
+   * and read back only when its text is decoded here. A stored original that ends up unused (a
+   * duplicate, an unchanged re-sync) is deleted.
    */
   file: Blob | StoredOriginal
   /** The client's filename — the storage key, the default title and the default source derive from it. */
@@ -829,7 +829,7 @@ interface IngestFileInput {
   domain?: string
   /** As `IngestTextInput`; the replaced original is removed from storage. */
   externalId?: string | null
-  /** As `IngestTextInput` (D43). */
+  /** As `IngestTextInput`. */
   origin?: DocumentOrigin
   reviewerUserId?: string | null
 }

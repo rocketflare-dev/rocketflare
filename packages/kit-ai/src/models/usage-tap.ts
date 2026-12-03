@@ -1,7 +1,7 @@
 /**
  * `tapUsage` wraps a `ChatClient` so every generation reports its usage through one callback — a
  * client wrapper, like tracing. The inference context's: it knows the client, and the ledger
- * (`./usage.ts`, spend) is whatever the callback writes to.
+ * (`../spend/usage.ts`, spend) is whatever the callback writes to.
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import type { ChatClient, ChatResult } from './types'

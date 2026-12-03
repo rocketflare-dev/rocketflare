@@ -67,9 +67,9 @@ export type GetDocumentInput = z.infer<typeof getDocumentInputSchema>
 
 /**
  * What the tool hands back to the model (JSON-encoded): the shared `DocumentContent` window plus
- * one sentence of guidance. The window is read by `services/ai/document-content.ts`, the same
- * service `GET /api/ai/documents/:id/content` uses, so the tool and the viewer can never disagree
- * about what a document says.
+ * one sentence of guidance. The window is read by `knowledge/documents/document-content.ts`, the
+ * same service `GET /api/ai/documents/:id/content` uses, so the tool and the viewer can never
+ * disagree about what a document says.
  */
 export type GetDocumentResult = DocumentContent & {
   /** What to do next, in one sentence — present when there is more to read. */

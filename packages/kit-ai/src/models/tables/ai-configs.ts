@@ -1,10 +1,11 @@
 /**
  * `ai_configs` — a tenant's AI providers. One row per (tenant, scope, label); the credential
- * is AES-GCM encrypted with `OAUTH_ENCRYPTION_KEY` (`api/auth/oauth-encryption.ts`) and NEVER
- * leaves the server. Exactly one row per (tenant, scope) carries `isDefault` — enforced by a
- * partial unique index so "two defaults" is unrepresentable; `services/ai/configs.ts` clears the old
- * default before setting the new one inside a transaction. `services/ai/resolve.ts` is the ONLY
- * runtime reader; feature code never queries this table.
+ * is AES-GCM encrypted with `OAUTH_ENCRYPTION_KEY`
+ * (`@rocketflare/kit-core/identity/providers/internal/oauth-encryption`) and NEVER leaves the
+ * server. Exactly one row per (tenant, scope) carries `isDefault` — enforced by a partial unique
+ * index so "two defaults" is unrepresentable; `models/configs.ts` clears the old default before
+ * setting the new one inside a transaction. `models/internal/resolve.ts` is the ONLY runtime
+ * reader; feature code never queries this table.
  */
 import type { AiProvider, AiScope, ThinkingSetting } from '@rocketflare/kit-contracts/ai/config'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
@@ -22,7 +23,10 @@ import {
   uuid,
 } from 'drizzle-orm/pg-core'
 
-/** Mirrors `AI_PROVIDERS` / `AI_SCOPES` in `@rocketflare/shared/ai/config`; text enums so a new value is no migration. */
+/**
+ * Mirrors `AI_PROVIDERS` / `AI_SCOPES` in `@rocketflare/kit-contracts/ai/config`; text enums so a
+ * new value is no migration.
+ */
 export const AI_PROVIDER_VALUES = [
   'anthropic',
   'anthropic_compatible',

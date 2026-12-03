@@ -1,6 +1,6 @@
 /**
  * The URLs the REQUESTER wrote — `ToolCtx.requesterUrls`, and the `'user'` source of a tool's
- * source rule (`Tool.egressGuard`, judged by the kit in `../../ai/egress-guard.ts`): a guarded tool
+ * source rule (`Tool.egressGuard`, judged by the kit in `./egress-guard.ts`): a guarded tool
  * requests a URL without approval only when it is one of these or one an accepted search returned,
  * so text arriving from elsewhere (a page, a document, an email, another tool's answer, the
  * model's own output) cannot point it at an address the person never asked for.

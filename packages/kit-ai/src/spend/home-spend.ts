@@ -1,8 +1,8 @@
 /**
- * kit-ai's spend part of the signed-in Home (`services/home.ts`), carried on its unit through
- * `home-sections.ts`: the last `HOME_SPEND_DAYS` UTC days of AI spend against each configured
- * daily budget. Admin-level only, and only when a budget is set. It reads kit-ai's usage ledger,
- * which is why kit-core does not answer it.
+ * kit-ai's spend part of the signed-in Home (`@rocketflare/kit-core/home/home`), carried on its
+ * unit through `home-sections.ts`: the last `HOME_SPEND_DAYS` UTC days of AI spend against each
+ * configured daily budget. Admin-level only, and only when a budget is set. It reads kit-ai's usage
+ * ledger, which is why kit-core does not answer it.
  */
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'

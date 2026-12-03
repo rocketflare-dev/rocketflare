@@ -376,7 +376,7 @@ function toResolved(
 
 /**
  * Every registry entry with this tenant's override state — the settings page. The ROUTE narrows
- * it to what the reader may see (`canSeePrompt`, `./prompt-visibility.ts`).
+ * it to what the reader may see (`canSeePrompt`, `../prompt-visibility.ts`).
  */
 export async function listPrompts(
   db: AiInferenceDatabase,

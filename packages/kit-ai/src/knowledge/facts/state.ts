@@ -1,7 +1,7 @@
 /**
- * Deciding a new fact's state against what is already held for the same entity and key (D43,
- * decision 3). Pure: `decideFactState` reads the candidate and the held facts and says what to
- * write — the extraction job applies it.
+ * Deciding a new fact's state against what is already held for the same entity and key. Pure:
+ * `decideFactState` reads the candidate and the held facts and says what to write — the
+ * extraction job applies it.
  *
  * | Compared with each held fact (accepted · unconfirmed · conflicting) | Result |
  * |---|---|
@@ -21,8 +21,8 @@
  * pair of `valueKey`s; without it, or for a pair it does not know, values compare literally.
  *
  * Which side of a conflict an answer leads with is NOT decided here and never stored: it is
- * `preferredFact` (`@rocketflare/shared/ai/knowledge-facts`) over the facts' document dates and
- * trust — newer and at least as trusted wins, else the older.
+ * `preferredFact` (`@rocketflare/kit-contracts/ai/knowledge-facts`) over the facts' document dates
+ * and trust — newer and at least as trusted wins, else the older.
  */
 import type { FactState } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 

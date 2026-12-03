@@ -6,7 +6,7 @@
  * chunks `embedding_model` says were embedded by the query vector's model. The lexical half reads
  * `search_vector`, a GENERATED tsvector over context + heading path + table header + text with a
  * GIN index;
- * its `'english'` is `SEARCH_TEXT_CONFIG` (`services/ai/retrieval.ts`), pinned by
+ * its `'english'` is `SEARCH_TEXT_CONFIG` (`knowledge/internal/retrieval.ts`), pinned by
  * `tests/config/search-text-config.test.ts`. `text` is an exact slice of `documents.content` at
  * `[char_start, char_end)` (null only on rows written before 0.37.0). Every query carries the
  * tenant predicate first — `tenant_id = $t`, or `tenant_id is null` for a PLATFORM document's
@@ -60,9 +60,9 @@ export const chunks = pgTable(
     charEnd: integer('char_end'),
     /**
      * A model-written line placing the passage in its document (`knowledge-context` flag,
-     * `services/ai/contextualize.ts`); null until the `document.contextualize` job writes it, and
-     * for a tenant without the flag. Embedded and keyword-indexed WITH the passage, never shown as
-     * the passage's text and never quoted.
+     * `knowledge/documents/internal/contextualize.ts`); null until the `document.contextualize` job
+     * writes it, and for a tenant without the flag. Embedded and keyword-indexed WITH the passage,
+     * never shown as the passage's text and never quoted.
      */
     context: text('context'),
     /** The model that wrote `context` (null with it). */

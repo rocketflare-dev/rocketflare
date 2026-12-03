@@ -1,7 +1,7 @@
 /**
  * The AG-UI transport, and the small pure pieces `@ag-ui/encoder` does not cover. The contract
- * itself lives in `@rocketflare/shared/ai/agui`; `@ag-ui/encoder` / `@ag-ui/proto` are dependencies
- * of `apps/web` ONLY, so protobuf never reaches the browser.
+ * itself lives in `@rocketflare/kit-contracts/ai/agui`; `@ag-ui/encoder` / `@ag-ui/proto` are
+ * dependencies of `apps/web` ONLY, so protobuf never reaches the browser.
  *
  * **Content negotiation is the encoder's.** `EventEncoder.encodeBinary()` returns SSE bytes when
  * protobuf is not accepted and a length-prefixed protobuf frame when it is, so one write path

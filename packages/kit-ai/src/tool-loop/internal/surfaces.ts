@@ -1,7 +1,8 @@
 /**
  * Which surface a tool is offered on, and how it reads to an MCP client. Pure: no database, no
- * config — `toolsFor` (`./index.ts`) applies {@link offeredOn} to the built list, and the MCP
- * server reads {@link mcpToolProfile} for the scope a call needs and the annotations it lists.
+ * config — `toolsFor` (`../../knowledge/tools/index.ts`) applies {@link offeredOn} to the built
+ * list, and the MCP server reads {@link mcpToolProfile} for the scope a call needs and the
+ * annotations it lists.
  */
 import {
   type McpToolAnnotations,

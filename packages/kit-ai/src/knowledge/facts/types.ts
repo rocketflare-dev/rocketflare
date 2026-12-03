@@ -1,5 +1,5 @@
 /**
- * The server half of an entity type for knowledge facts (D43): what a unit — an app domain or a
+ * The server half of an entity type for knowledge facts: what a unit — an app domain or a
  * plugin — registers in its `knowledgeEntityTypes` so extraction can attach facts to its rows.
  * Every type is `<unit id>.<name>`; there is no list of bare app types. A domain `sales` over its
  * own `customers` table (import the table FILE, never `db/schema/index.ts`):
@@ -31,7 +31,7 @@
  * **A leaf, types only.** `plugins/types.ts` imports this for the `ServerPlugin` field and
  * `@/plugins/api` re-exports it, so it must reach no barrel: drizzle and shared TYPES, and the
  * `Database` / `AccessScope` types, nothing evaluated. The composer that reads the plugin barrel is
- * `./registry.ts`; the default resolver is `./resolve.ts`.
+ * `./internal/registry.ts`; the default resolver is `./resolve.ts`.
  */
 import type {
   EntityCandidate,

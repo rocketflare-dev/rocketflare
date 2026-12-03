@@ -1,7 +1,7 @@
 /**
  * `document.reembed`: one bounded batch of a tenant's stale documents (`reembedBatch` in
- * `services/ai/reindex.ts` — rules there), then the SAME payload is enqueued again while any
- * remain, so no single message outgrows a queue invocation. A message for a model the tenant no
+ * `knowledge/documents/reindex.ts` — rules there), then the SAME payload is enqueued again while
+ * any remain, so no single message outgrows a queue invocation. A message for a model the tenant no
  * longer resolves is acked: the chain for the new model, enqueued by the config change, owns the
  * work. A transient failure throws and the consumer retries; the old chunks stay searchable.
  */

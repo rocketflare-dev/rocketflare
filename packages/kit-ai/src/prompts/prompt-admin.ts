@@ -5,7 +5,7 @@
  * them) to read, `manage Prompt` (admin-level) to override or revert. Then the key: the registry
  * is code, so an unknown key is 404 `prompt_not_found`, after the 403.
  *
- * **Reads follow the prompt's unit** (`canSeePrompt`, `services/prompt-visibility.ts`): a prompt
+ * **Reads follow the prompt's unit** (`canSeePrompt`, `prompts/prompt-visibility.ts`): a prompt
  * the reader may not see is left out of the list and is the same 404 as an unknown key. An
  * override takes an optional `visibility` for a unit's prompt (400 `invalid_visibility` on a core
  * prompt); a first save without one stamps the unit's access mode (`unitPlacement`). Each write
