@@ -2,9 +2,10 @@
  * The "SSO required" check bound to THIS app's unit list: `evaluateSsoPolicyForAll`
  * (`api/auth/sso-policy.ts`, pure over the list) over `serverUnits`. The identity layer never
  * imports the unit list; a sign-in route hands its flow an `SsoCheck` built from this
- * (`emails => ssoDecisionFor(db, cfg, emails, logger)`), and `plugins/api/identity.ts` reaches it
- * through a function-scope `await import(...)`, because a plugin-facing module that names the
- * barrel statically closes the cycle `plugins/api → plugins/server → <plugin>/index → plugins/api`.
+ * (`emails => ssoDecisionFor(db, cfg, emails, logger)`), and the plugin barrel
+ * (`plugins/api/index.ts`) hands `identityFor` the same, reaching this module through a
+ * function-scope `await import(...)`, because naming it statically closes the cycle
+ * `plugins/api → plugins/server → <plugin>/index → plugins/api`.
  * Tests replace this module (`vi.mock('@/units/sso')`) to run the policy over fixtures.
  */
 

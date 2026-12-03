@@ -459,9 +459,18 @@ function withHostUnits(c: AppContext): AppContext {
   return c
 }
 
-/** Sign people in and provision them as this plugin (`./identity`, over `withHostUnits`). */
+/**
+ * Sign people in and provision them as this plugin (`./identity`, over `withHostUnits`), with the
+ * app's "SSO required" check bound to this request, as the sign-in routes bind it. `units/sso`
+ * reads the unit list, which imports every plugin, and every plugin imports this barrel, so it is
+ * imported when a sign-in asks, never at load.
+ */
 export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
-  return identityForIn(withHostUnits(c), pluginId)
+  const [db, config, logger] = [c.get('db'), c.get('config'), c.get('logger')]
+  return identityForIn(withHostUnits(c), pluginId, async emails => {
+    const { ssoDecisionFor } = await import('../../units/sso')
+    return ssoDecisionFor(db, config, emails, logger)
+  })
 }
 
 /** A public handler's context (`./public`, over `withHostUnits`). */

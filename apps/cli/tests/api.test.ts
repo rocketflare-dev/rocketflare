@@ -23,6 +23,7 @@ describe('createApiClient', () => {
     })
     const client = createApiClient({
       bin: TEST_NAMES.bin,
+      version: TEST_NAMES.version,
       urlEnv: `${TEST_NAMES.envPrefix}_URL`,
       serverUrl: SERVER,
       apiKey: TEST_KEY,
@@ -36,7 +37,7 @@ describe('createApiClient', () => {
     const headers = headersOf(calls)
     expect(headers.Authorization).toBe(`Bearer ${TEST_KEY}`)
     expect(headers.Accept).toBe('application/json')
-    expect(headers['User-Agent']).toMatch(/^rocketflare-cli\//)
+    expect(headers['User-Agent']).toBe(`rocketflare-cli/${TEST_NAMES.version}`)
     expect(calls[0]?.url.search).toBe('?page=1')
   })
 

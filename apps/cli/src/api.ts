@@ -9,13 +9,17 @@ import { pathOf } from '@rocketflare/shared/routes/contract'
 import { confirmUploadRoute, createUploadRoute } from '@rocketflare/shared/routes/uploads'
 import type { z } from 'zod'
 import { CliError, EXIT_ERROR, EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN } from './errors'
-import { VERSION } from './package-info'
 
 export type FetchLike = (input: string, init?: RequestInit) => Promise<Response>
 
 export interface ApiClientOptions {
   /** The app's command (`CliNames.bin`): the User-Agent and the sign-in hint name it. */
   bin: string
+  /**
+   * The app's CLI version (`CliNames.version`), sent in the User-Agent as `<bin>-cli/<version>`.
+   * A context built by hand without `names` has none, and sends `<bin>-cli`.
+   */
+  version?: string
   /** The variable that sets the server URL (`<PREFIX>_URL`), named in a network error's hint. */
   urlEnv?: string
   serverUrl: string
@@ -158,7 +162,7 @@ export function createApiClient(options: ApiClientOptions): ApiClient {
     const url = buildUrl(serverUrl, path, reqOptions.query)
     const headers: Record<string, string> = {
       Accept: 'application/json',
-      'User-Agent': `${options.bin}-cli/${VERSION}`,
+      'User-Agent': userAgent(options),
     }
     if (options.apiKey) headers.Authorization = `Bearer ${options.apiKey}`
     if (reqOptions.body !== undefined) headers['Content-Type'] = 'application/json'
@@ -335,10 +339,15 @@ function serverHint(urlEnv: string | undefined): string {
   return `Is the server running? Check the URL with \`--server\`${urlEnv ? ` or \`${urlEnv}\`` : ''}.`
 }
 
+/** `<bin>-cli/<version>`, or `<bin>-cli` when the client was not told its version. */
+function userAgent(options: Pick<ApiClientOptions, 'bin' | 'version'>): string {
+  return options.version ? `${options.bin}-cli/${options.version}` : `${options.bin}-cli`
+}
+
 function authHeaders(options: ApiClientOptions, accept: string): Record<string, string> {
   return {
     Accept: accept,
-    'User-Agent': `${options.bin}-cli/${VERSION}`,
+    'User-Agent': userAgent(options),
     ...(options.apiKey ? { Authorization: `Bearer ${options.apiKey}` } : {}),
   }
 }

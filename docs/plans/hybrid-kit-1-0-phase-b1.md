@@ -714,3 +714,52 @@ Node 26, the shared test Postgres on :5433 (a database per checkout). Deleted af
 | Cannot resolve by name | 589 (581 from tests; 3 escapes) | 236 test imports of private modules (made relative); 2 escapes (S0a) |
 | Text naming a moved file by path | 4,070 mentions | 1,534: code 254 in 94 files; guidance 140 in 34; manifests 171 in 4; other 44; history 825 and plans 100, never rewritten |
 | Cycles | none | none |
+
+---
+
+### As built: S0a, S0e and S0f (`kit/b1-cuts`, 2026-12-03)
+
+**S0a, the two escapes.** `CliNames` gained a required `version`; `cli.ts` imports its own
+`package.json` and passes `version: pkg.version`, and `api.ts` sends `<bin>-cli/<version>` (a
+context built by hand without names sends `<bin>-cli`). `package-info.ts` is deleted, with its
+entry in `CLI_ENTRIES` and `KIT_ROOT_NAMES` and its two ledger rows. In the plugin SDK,
+`identityFor(c, pluginId, sso)` takes the `SsoCheck` as a required value; the shell barrel
+`plugins/api/index.ts` binds it from `units/sso` through a function-scope import, so a plugin's
+`identityFor(c, id)` and `plugin-entries.json` are unchanged (the sso plugin at `sso-v0.12.0` calls
+only that two-argument form). The test kit's identity conformance suite passes a check over the
+host's units. Measured: the built CLI's `--version`, `-V`, `--help` and the User-Agent of `status`
+and `whoami` are byte-identical before and after (`0.1.0`, `rocketflare-cli/0.1.0`). The boundary
+baseline lost its shell line; the codemod's `escape` count went 3 → 1, the one left being
+`tests/kit/integration.ts` → `tests/ui/helpers/renderWithProviders.tsx` (B2). Passing a check
+that always allows made three SSO identity tests fail, so the binding is exercised.
+
+**S0e, kit-ui without Vite's types.** `<KitUiProvider dev>` (default false), read by
+`useDevBuild()` (false with no provider); `ErrorBoundary` and `ProtectedRoute` use it, and the
+app's `App.tsx`, which already reads `import.meta.env` for the query devtools, passes
+`dev={import.meta.env.DEV}`. No `import.meta` is left in kit-ui's files. A flag through
+`createKitUi({ dev })` was tried first and dropped: `ui/kit.ts` is compiled by programs with no
+Vite types (`apps/evals` reaches it through `@/plugins/api/ui`), so it cannot read
+`import.meta.env`. Measured with `pnpm web build:ui`: same 92 assets, start-up 195.8 kB gzip and
+Home 23.6 kB both unchanged at the checker's precision; only `index.js` changed size, +171 B raw
+and +50 B gzip (the second context and the ternary). The app's flag folds to `dev:!1`, so
+production shows the same text, but the fallback now holds a runtime `r?e.message:` ternary where
+the build used to leave only the literal: the "dev branch" is a property read, with no string of
+its own to grep. The TanStack devtools branch in `App.tsx` is still eliminated (no devtools chunk
+or string before or after). Not verified: the dev server by hand (ports 3000/3001 are off limits
+here); under the vitest transform, a dev-mode one, `import.meta.env.DEV` is true.
+
+**S0f, kit-contracts' type tests.** Their paths were already relative to the package
+(`../../src/kit/*`, `src/kit/**/*`, `../../tsconfig.base.json` at the same depth); only two
+comments named `@rocketflare/shared`. The planner now has `COMPANIONS` (b1-lib, tested):
+`packages/shared/type-tests/` and `tsconfig.kit{,-fixture}.json` move beside kit-contracts'
+`src/`, count as its own files (so their imports stay relative: 0 rewrites, where the plan had 32
+by-name rewrites before), and `--apply` adds the moved programs to kit-contracts' `typecheck` and
+removes them from shared's. Proved on a scratch clone with `--apply --packages kit-contracts`: 95
+files moved (85 + 10), kit-contracts' typecheck runs all three programs and passes, `pnpm -r
+typecheck` runs them, and breaking one `Assert` in `kit-alone/alone.ts` fails it (TS2344); the same
+break in today's tree fails `@rocketflare/shared`'s typecheck. Left for S2 and S0h:
+`scripts/lib/ledger-hash.mjs` names `packages/shared/type-tests/kit-fixture/units` by repo path
+without an extension, which the string rewrite (needles carry `.ts`) will miss, and
+`ledger-hash.test.ts` pins it; the tsconfigs' `src/kit/**/*` globs are JSON the codemod does not
+rewrite, so S0h's `kit/` → `registry/` must change them; `--apply` leaves the emptied
+`packages/shared/type-tests/` folders on disk (untracked, harmless).

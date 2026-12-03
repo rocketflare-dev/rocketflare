@@ -1,6 +1,6 @@
 /**
  * The kit's generic contracts against a FIXTURE registry (`./registry.ts`, one fake unit) — the
- * second program `pnpm --filter @rocketflare/shared typecheck` compiles them in
+ * second program this package's `typecheck` script compiles them in
  * (`tsconfig.kit-fixture.json`). Each registered union gains the unit's members, and each builder
  * called with the same tuple answers the same types, so a union and its schema cannot disagree.
  */

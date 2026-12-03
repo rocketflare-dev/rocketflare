@@ -133,7 +133,6 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'cli-names',
   'commands',
   'context',
-  'package-info',
   'utils',
   // apps/web/tests
   'agent-recordings',

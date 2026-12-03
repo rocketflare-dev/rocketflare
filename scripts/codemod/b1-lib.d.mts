@@ -9,6 +9,14 @@ export function destinationOf(
   file: string,
   roots: Record<string, readonly (readonly [string, string])[]>
 ): string | null
+export const COMPANIONS: readonly (readonly [string, string, string])[]
+export function companionOf(
+  file: string,
+  companions?: readonly (readonly [string, string, string])[]
+): { pkg: string; dest: string } | null
+export function programName(dest: string, pkgDir: string): string | null
+export function typecheckScript(programs?: readonly string[]): string
+export function withoutPrograms(script: string, programs: readonly string[]): string
 export function destinationClashes(
   moves: readonly { file: string; dest: string }[]
 ): [string, string[]][]
@@ -57,6 +65,7 @@ export function packageJson(args: {
   peers: readonly string[]
   sideEffects: boolean | string[]
   node: boolean
+  programs?: readonly string[]
 }): Record<string, unknown>
 export function tsconfigFor(args: {
   types: string[]
