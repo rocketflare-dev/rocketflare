@@ -102,8 +102,12 @@ describe('job dispatch over the units', () => {
 
 describe('the kit units', () => {
   it('come first, then exactly the installed plugins and domains', () => {
+    // Every kit unit but an optional one the app left out, in the kit's order.
+    const registered = KIT_IDS.filter(
+      id => registeredIds.has(id) || !OPTIONAL_KIT_UNITS.some(unit => unit.id === id)
+    )
     const ids = kit.units.map(u => u.id)
-    expect(ids.slice(0, KIT_IDS.length)).toEqual(KIT_IDS)
+    expect(ids.slice(0, registered.length)).toEqual(registered)
     expect(kit.units.filter(isGovernedUnit)).toEqual([...serverUnits])
   })
 
