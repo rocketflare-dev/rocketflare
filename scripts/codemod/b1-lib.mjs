@@ -454,6 +454,26 @@ export function rewriteInclude(include, folderOf) {
   })
 }
 
+/**
+ * The one folder a recursive glob over `oldFolder` names after the move, repo-relative, or null.
+ * `files` are a package's moves, `{ file, dest }`. The folder is the deepest one holding every
+ * file that came from under `oldFolder` (the layout may put a kit-internal one a level down, in
+ * `internal/`), and it qualifies only when no other file of the package lands under it, so the
+ * glob reads the same files as before.
+ */
+export function gatheredFolder(oldFolder, files) {
+  const prefix = `${oldFolder}/`
+  const under = files.filter(f => f.file.startsWith(prefix))
+  if (under.length === 0) return null
+  const dirs = under.map(f => posix.dirname(f.dest).split('/'))
+  const common = []
+  for (let i = 0; dirs.every(d => i < d.length && d[i] === dirs[0][i]); i++) common.push(dirs[0][i])
+  const dir = common.join('/')
+  if (dir === '') return null
+  const others = files.filter(f => !f.file.startsWith(prefix) && f.dest.startsWith(`${dir}/`))
+  return others.length === 0 ? dir : null
+}
+
 // ---------------------------------------------------------------- the alone program's registry
 
 /**

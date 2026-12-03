@@ -67,6 +67,7 @@ import {
   exportsMap,
   externalName,
   findCycles,
+  gatheredFolder,
   isCssGlob,
   isPluginTree,
   isRelative,
@@ -597,20 +598,15 @@ function apply(root, plan, only) {
     const config = JSON.parse(plan.read(m.file))
     if (!Array.isArray(config.include)) continue
     const oldDir = posix.dirname(m.file)
+    const own = [...plan.moving.values()].filter(x => x.pkg === m.pkg)
     const include = rewriteInclude(config.include, folder => {
-      const under = [...plan.moving.values()].filter(
-        x => x.pkg === m.pkg && x.file.startsWith(`${oldDir}/${folder}/`)
-      )
-      const dirs = new Set(
-        under.map(x => {
-          const below = x.file.slice(`${oldDir}/${folder}/`.length)
-          return x.dest.endsWith(`/${below}`) ? x.dest.slice(0, -below.length - 1) : null
-        })
-      )
-      const [dir] = dirs
-      return under.length > 0 && dirs.size === 1 && dir
-        ? posix.relative(`packages/${m.pkg}`, dir)
-        : null
+      const dir = gatheredFolder(`${oldDir}/${folder}`, own)
+      if (dir) return posix.relative(`packages/${m.pkg}`, dir)
+      // A glob over moved files that no one folder holds: the program would silently read less.
+      if (own.some(x => x.file.startsWith(`${oldDir}/${folder}/`))) {
+        throw new Error(`${m.file}: no one folder holds what ${folder}/ held; rewrite its include`)
+      }
+      return null
     })
     if (include.join() === config.include.join()) continue
     const text = plan.read(m.file)

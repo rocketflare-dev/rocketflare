@@ -20,6 +20,7 @@ import {
   exportsMap,
   externalName,
   findCycles,
+  gatheredFolder,
   isPluginTree,
   leavesStub,
   packageGraph,
@@ -414,6 +415,30 @@ describe('stylesheets', () => {
 })
 
 describe("a moved program's include", () => {
+  it('finds the one folder the moved files of a source folder share, internal/ included', () => {
+    const files = [
+      {
+        file: 'packages/shared/src/kit/jobs.ts',
+        dest: 'packages/kit-contracts/src/registry/jobs.ts',
+      },
+      {
+        file: 'packages/shared/src/kit/name.ts',
+        dest: 'packages/kit-contracts/src/registry/internal/name.ts',
+      },
+      { file: 'packages/shared/src/errors.ts', dest: 'packages/kit-contracts/src/errors.ts' },
+    ]
+    expect(gatheredFolder('packages/shared/src/kit', files)).toBe(
+      'packages/kit-contracts/src/registry'
+    )
+    // Another file landing in that folder would widen the program: no folder.
+    const wider = [
+      ...files,
+      { file: 'packages/shared/src/units.ts', dest: 'packages/kit-contracts/src/registry/x.ts' },
+    ]
+    expect(gatheredFolder('packages/shared/src/kit', wider)).toBeNull()
+    expect(gatheredFolder('packages/shared/src/none', files)).toBeNull()
+  })
+
   it('names the folder the layout gathered a source folder into, and keeps the rest', () => {
     const include = ['src/kit/**/*', 'type-tests/equal.ts', 'src/gone/**/*']
     const folderOf = (f: string) => (f === 'src/kit' ? 'src/registry' : null)

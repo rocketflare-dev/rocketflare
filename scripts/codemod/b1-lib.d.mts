@@ -91,6 +91,11 @@ export function rewriteInclude(
   include: readonly string[],
   folderOf: (folder: string) => string | null
 ): string[]
+/** The one folder a recursive glob over `oldFolder` names after the move, or null. */
+export function gatheredFolder(
+  oldFolder: string,
+  files: readonly { file: string; dest: string }[]
+): string | null
 
 export interface AloneRegistrations {
   schema: readonly (readonly [string, string])[]
