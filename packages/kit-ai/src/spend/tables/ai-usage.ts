@@ -1,6 +1,6 @@
 /**
  * `ai_usage` — one row per model generation: who spent what, on which provider/model, for
- * which feature. Written by `services/ai/usage.ts` from the provider's usage tap (chat route,
+ * which feature. Written by `spend/usage.ts` from the provider's usage tap (chat route,
  * agent runs — ONE row per model call or decision, carrying `agent_run_id` —, connection
  * tests). Append-only, no `updated_at`. `costMicrocents` stays null until an
  * app supplies a pricing table — cheap to record now, impossible to backfill later.
@@ -27,7 +27,8 @@ export const aiUsage = pgTable(
      *
      * The foreign key to `agent_runs` (`ON DELETE SET NULL`) exists in the database but is not
      * declared here: `agent_runs` is kit-agents', a package above this one, so kit-agents declares
-     * it as a SQL supplement (`pkg/agents-supplements.ts`), and the `agentRun` relation with it.
+     * it as a SQL supplement (`packages/kit-agents/src/supplements.ts`), and the `agentRun`
+     * relation with it.
      */
     agentRunId: uuid('agent_run_id'),
     /** Prompt key or feature name: `chat`, `summarize-text`, `connection-test`. */

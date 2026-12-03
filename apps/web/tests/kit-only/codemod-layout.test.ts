@@ -22,6 +22,7 @@ import {
   type PackageLayout,
   type PlacedFile,
   type PlannedFile,
+  packageBeforeLayout,
   placeAll,
   plannedFiles,
   renderTree,
@@ -188,7 +189,8 @@ describe('the B1 layout over this checkout', () => {
 
   it('commits the generator output as the reviewed tree', () => {
     const tree = renderTree(placed, {
-      before: (p: PlacedFile) => subpathBeforeLayout(p.pkg, p.file),
+      before: (p: PlacedFile) => subpathBeforeLayout(packageBeforeLayout(p), p.file),
+      beforePackage: (p: PlacedFile) => packageBeforeLayout(p),
     })
     expect(readFileSync(path.join(REPO_ROOT, TREE), 'utf8')).toBe(`${tree}\n`)
   })
@@ -273,6 +275,19 @@ describe('layoutDestination', () => {
       ['area/stray.ts', './area/stray', undefined],
     ])
     expect(out.problems).toContain('kit-x: area/stray.ts has no 0.x path and is not added')
+  })
+  it('names a module moved across packages by the package it had before the layout', () => {
+    const crossed: Record<string, PackageLayout> = {
+      'kit-x': { ...layout['kit-x'], crossed: { 'area/c/d.ts': 'kit-y' } },
+    }
+    const { placed } = placeAll(
+      [
+        { pkg: 'kit-x', file: 'src/a/c/d.ts', tier: 'public' },
+        { pkg: 'kit-x', file: 'src/root.ts', tier: 'public' },
+      ],
+      crossed
+    )
+    expect(placed.map(p => packageBeforeLayout(p, crossed))).toEqual(['kit-y', 'kit-x'])
   })
   it('names a module by its place, a folder index by the folder', () => {
     expect(layoutSubpath('org/members.ts')).toBe('./org/members')

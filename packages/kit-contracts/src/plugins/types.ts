@@ -93,7 +93,7 @@ export interface SharedPlugin {
   readonly subjects?: readonly string[]
   /**
    * Feature-flag definitions keyed by flag key, merged into `FEATURE_FLAGS`. A flag is
-   * configuration, not a permission: gate with `hasFeature(auth.features, …)`, never with CASL.
+   * configuration, not a permission: gate with `hasFeature(auth, …)`, never with CASL.
    */
   readonly features?: Readonly<Record<string, FeatureDefinition>>
   /**

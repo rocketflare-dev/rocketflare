@@ -1,5 +1,5 @@
 /**
- * `knowledge_entities` — the STAGING entities of knowledge facts (D43): something documents talk
+ * `knowledge_entities` — the STAGING entities of knowledge facts: something documents talk
  * about that the domain has no row for yet ("Brightside Bakery", mentioned in a contract before
  * anyone created the customer). Facts attach here (`knowledge_facts.entity_kind = 'staging'`)
  * until a person or an approved agent action promotes the entity to a domain row

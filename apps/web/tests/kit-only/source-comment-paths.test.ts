@@ -9,8 +9,8 @@
  *
  * Example code in a comment (`lazy(() => import('./ui/pages/X'))`) is not a path. Comments are
  * read from the parsed source (every token's leading and trailing comment ranges), so a template
- * or a regex literal cannot hide one. kit-ai is held to a ceiling until its sweep; every other
- * package to none. Floors keep the scan from passing by reading nothing. Kit-only: the packages
+ * or a regex literal cannot hide one. Every package is held to none. Floors keep the scan from
+ * passing by reading nothing. Kit-only: the packages
  * are the kit's, and a copy receives them already checked.
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
@@ -20,9 +20,6 @@ import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const PACKAGES = readdirSync(path.join(REPO, 'packages')).filter(p => p.startsWith('kit-'))
-
-/** Findings allowed per package, a ceiling that only shrinks. */
-const CEILING: Record<string, number> = { 'kit-ai': 94 }
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.wrangler', 'coverage'])
 function walk(abs: string): string[] {
@@ -200,17 +197,7 @@ describe('paths in kit package comments', () => {
     expect(checked).toBeGreaterThan(700)
   })
 
-  it('names only what exists, with no decision number and no fork, outside the ceilings', () => {
-    const over = PACKAGES.flatMap(pkg => {
-      const mine = findings.filter(f => f.pkg === pkg)
-      return mine.length > (CEILING[pkg] ?? 0) ? mine.map(f => `${f.at} ${f.what}`) : []
-    })
-    expect(over).toEqual([])
-  })
-
-  it('keeps each ceiling tight, so a sweep lowers it', () => {
-    for (const [pkg, ceiling] of Object.entries(CEILING)) {
-      expect(findings.filter(f => f.pkg === pkg).length, pkg).toBe(ceiling)
-    }
+  it('names only what exists, with no decision number and no fork', () => {
+    expect(findings.map(f => `${f.at} ${f.what}`)).toEqual([])
   })
 })

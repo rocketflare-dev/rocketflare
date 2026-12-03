@@ -1,9 +1,9 @@
 /**
  * The neutral half of budgets: the 429 a spent daily cap answers (`BudgetExceededError`, any
  * scope), the microcents arithmetic every level shares, and the kit chat's own caps
- * (`assertChatBudget`). Knowledge's cap is `knowledgeExtractionAllowed` in `./usage.ts`. The
+ * (`assertChatBudget`). Knowledge's cap is `knowledgeExtractionAllowed` in `../usage.ts`. The
  * levels that belong to agent runs (run, agent, domain, the tenant's agent spend) build on this in
- * `services/budgets.ts` and `services/agents/budget.ts`.
+ * `@rocketflare/kit-agents/budgets/budgets` and `packages/kit-agents/src/budgets/meter.ts`.
  */
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import type { BudgetScope } from '@rocketflare/kit-contracts/budgets'
@@ -45,6 +45,12 @@ export function spendCapMessage(
 /**
  * 429 `ai_budget_exceeded`: a daily spend cap has been reached. `details` names it —
  * `{ scope, key, limit, spent }` in USD — plus the older `usedUsd` / `maxUsd`.
+ *
+ * Thrown here by the kit chat's caps and by kit-agents' agent and domain caps
+ * (`@rocketflare/kit-agents/budgets/budgets`); kit-agents' `TenantBudgetExceededError`
+ * (`packages/kit-agents/src/budgets/meter.ts`) extends it. It lives in kit-ai, the lower of the
+ * two packages that throw it: kit-contracts holds its wire shape (`budgetExceededDetailsSchema`,
+ * `ERROR_CODES.aiBudgetExceeded`) but no error class, and kit-core holds no AI spend.
  */
 export class BudgetExceededError extends ApiError {
   constructor(

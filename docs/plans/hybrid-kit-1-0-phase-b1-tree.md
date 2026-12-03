@@ -9,8 +9,8 @@ Reading it: a path containing `/internal/` is kit-internal (another kit package 
 ## Contents
 
 - [kit-contracts](#kit-contracts) (85 files)
-- [kit-core](#kit-core) (179 files)
-- [kit-ai](#kit-ai) (113 files)
+- [kit-core](#kit-core) (180 files)
+- [kit-ai](#kit-ai) (112 files)
 - [kit-agents](#kit-agents) (57 files)
 - [kit-mcp](#kit-mcp) (20 files)
 - [kit-platform-cloudflare](#kit-platform-cloudflare) (21 files)
@@ -160,7 +160,7 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `features/` | 1 | feature flags: the one check a gate makes, where a flag comes from, the stored half |
 | `features/internal/` | 2 | kit-internal modules of `features/` |
 | `features/tables/` | 1 | the tables of `features/`, one file each |
-| `files/` | 2 | stored files and uploads: the files index, upload targets, the storage service |
+| `files/` | 3 | stored files and uploads: the files index, reading and deleting a file as a person, upload targets, the storage service |
 | `files/internal/` | 1 | kit-internal modules of `files/` |
 | `files/internal/tables/` | 1 | the kit-internal tables of `files/`, one file each |
 | `files/tables/` | 1 | the tables of `files/`, one file each |
@@ -239,6 +239,7 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `features/internal/features.ts` | `apps/web/src/api/services/features.ts` | kit-internal | `@rocketflare/kit-core/features/internal/features` |
 | `features/internal/resolve.ts` | `apps/web/src/permissions/features.ts` | kit-internal | `@rocketflare/kit-core/features/internal/resolve` |
 | `features/tables/feature-flags.ts` | `apps/web/src/db/schema/feature-flags.ts` | private |  |
+| `files/files.ts` | `apps/web/src/api/services/ai/files.ts` | public | `@rocketflare/kit-core/files/files` |
 | `files/internal/storage.ts` | `apps/web/src/api/services/storage.ts` | kit-internal | `@rocketflare/kit-core/files/internal/storage` |
 | `files/internal/tables/files.ts` | `apps/web/src/db/schema/files.ts` | kit-internal | `@rocketflare/kit-core/files/internal/tables/files` |
 | `files/tables/pending-uploads.ts` | `apps/web/src/db/schema/pending-uploads.ts` | private |  |
@@ -435,7 +436,7 @@ Models and the tool loop, prompts and decisions, AI spend, the knowledge base (d
 | `decisions/` | 3 | the decision engines behind `ctx.decide`: TypeSafe’s Jev and the chat-model fallback (context: inference) |
 | `internal/` | 1 | kit-internal modules of the root |
 | `knowledge/` | 4 | the knowledge base: retrieval, the Home part, the context database view (context: knowledge) |
-| `knowledge/documents/` | 12 | documents: ingest, conversion, chunking, contextual prefixes, indexing jobs, reading, visibility, uploads |
+| `knowledge/documents/` | 11 | documents: ingest, conversion, chunking, contextual prefixes, indexing jobs, reading, visibility, uploads |
 | `knowledge/documents/internal/` | 3 | kit-internal modules of `knowledge/documents/` |
 | `knowledge/facts/` | 18 | knowledge facts: extraction, entities, state, review, reads |
 | `knowledge/facts/internal/` | 2 | kit-internal modules of `knowledge/facts/` |
@@ -486,7 +487,6 @@ Models and the tool loop, prompts and decisions, AI spend, the knowledge base (d
 | `knowledge/documents/document-reembed.ts` | `apps/web/src/api/queues/handlers/document-reembed.ts` | private |  |
 | `knowledge/documents/document-visibility.ts` | `apps/web/src/api/services/ai/document-visibility.ts` | private |  |
 | `knowledge/documents/documents.ts` | `apps/web/src/api/services/ai/documents.ts` | public | `@rocketflare/kit-ai/knowledge/documents/documents` |
-| `knowledge/documents/files.ts` | `apps/web/src/api/services/ai/files.ts` | public | `@rocketflare/kit-ai/knowledge/documents/files` |
 | `knowledge/documents/ingest.ts` | `apps/web/src/api/services/ai/ingest.ts` | public | `@rocketflare/kit-ai/knowledge/documents/ingest` |
 | `knowledge/documents/internal/chunking.ts` | `apps/web/src/api/services/ai/chunking.ts` | kit-internal | `@rocketflare/kit-ai/knowledge/documents/internal/chunking` |
 | `knowledge/documents/internal/contextualize.ts` | `apps/web/src/api/services/ai/contextualize.ts` | kit-internal | `@rocketflare/kit-ai/knowledge/documents/internal/contextualize` |
@@ -1128,8 +1128,8 @@ Placements that are a judgement:
 | Package | Public modules | Subpath changed | Unchanged |
 |---|---:|---:|---:|
 | kit-contracts | 77 | 19 | 58 |
-| kit-core | 73 | 66 | 6 (+1 new) |
-| kit-ai | 30 | 22 | 0 (+8 new) |
+| kit-core | 74 | 67 | 6 (+1 new) |
+| kit-ai | 29 | 21 | 0 (+8 new) |
 | kit-agents | 20 | 20 | 0 |
 | kit-mcp | 6 | 6 | 0 |
 | kit-platform-cloudflare | 10 | 1 | 9 |
@@ -1233,6 +1233,7 @@ Placements that are a judgement:
 | `@rocketflare/kit-core/db/client` | (same) |
 | `@rocketflare/kit-core/services/events/registry` | `@rocketflare/kit-core/events/registry` |
 | (added) | `@rocketflare/kit-core/features/flags` |
+| `@rocketflare/kit-ai/services/ai/files` | `@rocketflare/kit-core/files/files` |
 | `@rocketflare/kit-core/services/uploads/targets` | `@rocketflare/kit-core/files/upload-targets` |
 | `@rocketflare/kit-core/services/uploads/service` | `@rocketflare/kit-core/files/uploads` |
 | `@rocketflare/kit-core/services/home` | `@rocketflare/kit-core/home/home` |
@@ -1313,7 +1314,6 @@ Placements that are a judgement:
 | (added) | `@rocketflare/kit-ai/chat/unit` |
 | `@rocketflare/kit-ai/services/ai/config` | `@rocketflare/kit-ai/config` |
 | `@rocketflare/kit-ai/services/ai/documents` | `@rocketflare/kit-ai/knowledge/documents/documents` |
-| `@rocketflare/kit-ai/services/ai/files` | `@rocketflare/kit-ai/knowledge/documents/files` |
 | `@rocketflare/kit-ai/services/ai/ingest` | `@rocketflare/kit-ai/knowledge/documents/ingest` |
 | `@rocketflare/kit-ai/services/knowledge/facts-admin` | `@rocketflare/kit-ai/knowledge/facts/facts-admin` |
 | `@rocketflare/kit-ai/services/knowledge/resolve` | `@rocketflare/kit-ai/knowledge/facts/resolve` |

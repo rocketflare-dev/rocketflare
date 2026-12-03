@@ -1,53 +1,58 @@
 /**
- * Reading and deleting a stored file as a person — everything `routes/files.ts` decides. The
- * `files` row is the index and the ONLY thing the browser can name (`/api/files/:id`); every lookup
- * here carries the auth context's tenant, so a file uploaded in one organisation is a 404 in
- * another. Each entry point asserts `read File` from the `auth.ability` it is handed before any
- * query, then a raw id's shape, so the 403-before-404 order is the route's old one:
+ * Reading and deleting a stored file as a person — everything the app's `/api/files` route
+ * decides. The `files` row is the index and the ONLY thing the browser can name
+ * (`/api/files/:id`); every lookup here carries the auth context's tenant, so a file uploaded in
+ * one organisation is a 404 in another. Each entry point asserts `read File` from the
+ * `auth.ability` it is handed before any query, then a raw id's shape, so 403 comes before 404:
  *
- * - **A `documents`-scope object inherits its document's visibility.** It is the ORIGINAL behind a
- *   knowledge document, and its id is on the document card of anyone who ever could see it; a
- *   reader who cannot open the owning document gets the same 404 as for no file at all.
+ * - **A file that belongs to a record inherits the record's visibility.** The upload target named
+ *   by the row's `scope` says so through its `owner` (`upload-targets.ts`, `FileOwner`): kit-ai's
+ *   `documents` target makes the original behind a knowledge document as visible as the document.
+ *   A reader who cannot open the record gets the same 404 as for no file at all. A row whose scope
+ *   no unit's target claims and that is not kit-core's own (`avatars`, `uploads`) is read as not
+ *   visible, the safe side: it is what a `documents` original reads as once knowledge is removed.
  * - **What may render on this origin is decided here, not by the caller**: images and PDFs
  *   (`INLINE_MIME_TYPES`) are `inline`, everything else an `attachment`, so a stored `text/html` or
  *   SVG can never execute; only a proven framable type (`isEmbeddableMimeType`, a PDF) asks for the
  *   relaxed framing headers (`embeddable`).
- * - Delete: a `documents`-scope row is 409 `owned_by_document` (delete the document instead); else
- *   its uploader or `delete File` (403).
+ * - Delete: a file with an owner is 409 with the owner's code (`owned_by_document`: delete the
+ *   document instead); else its uploader or `delete File` (403).
  *
  * R2 is passed in as a `StorageService`, or null when the Worker has no `FILES` binding — a 503
- * `storage_not_configured` at the point the bytes are needed, after the lookups.
+ * `storage_not_configured` at the point the bytes are needed, after the lookups. The units are the
+ * caller's list (`unitsOf(c)`), read per call.
  */
 import { filePath, isEmbeddableMimeType, isInlineMimeType } from '@rocketflare/kit-contracts/files'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
-import { type FileRow, files } from '@rocketflare/kit-core/files/internal/tables/files'
+import { and, eq } from 'drizzle-orm'
+import { recordActivityAs } from '../activity/activity'
+import type { KitDatabase } from '../db/client'
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
   ServiceUnavailableError,
-} from '@rocketflare/kit-core/http/errors'
-import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { type AccessScope, accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
-import { and, eq } from 'drizzle-orm'
-import type { AiKnowledgeDatabase } from '../internal/database'
-import { documents } from '../tables/documents'
-import { visibleDocuments } from './document-visibility'
+} from '../http/errors'
+import type { Defer } from '../http/route-helpers'
+import type { AuthContext } from '../http/types'
+import { users } from '../identity/tables/users'
+import type { Logger } from '../observability/logger'
+import { accessScopeOf } from '../permissions/internal/access'
+import { assertCan, requireUuid } from '../permissions/internal/assert-can'
+import { tenantInstance } from '../permissions/internal/subjects'
+import type { CoreUnit } from '../units/units'
+import type { StorageService } from './internal/storage'
+import { type FileRow, files } from './internal/tables/files'
+import { type FileOwner, uploadTargets } from './upload-targets'
 
 /** Who acts, in which tenant, and the storage seam (null = no `FILES` binding). */
 interface FileScope {
-  db: AiKnowledgeDatabase
+  db: KitDatabase
   /** The auth context's tenant, never the request's. */
   tenantId: string
   auth: AuthContext
   storage: StorageService | null
+  /** The units the app runs (`unitsOf(c)`): their upload targets say who owns a file. */
+  units: readonly CoreUnit[]
 }
 
 /** What a download answers with; the route only applies it (and the conditional 304). */
@@ -81,28 +86,18 @@ async function findTenantFile(db: KitDatabase, tenantId: string, id: string): Pr
   return row
 }
 
+/** kit-core's own scopes: their files belong to no record. */
+const OWN_SCOPES: ReadonlySet<string> = new Set(['avatars', 'uploads'])
+
 /**
- * May this reader open the document this object belongs to? A `documents`-scope object always has
- * one; an orphan (the document was deleted but the row survived a failure) reads as NOT visible,
- * which is the safe direction.
+ * Who owns a row's file: the `owner` of the upload target named by its scope, `null` for one of
+ * kit-core's own scopes, `'unclaimed'` for a scope no unit's target claims (its owner removed).
  */
-async function canReadOwningDocument(
-  db: AiKnowledgeDatabase,
-  scope: AccessScope,
-  fileId: string
-): Promise<boolean> {
-  const [row] = await db
-    .select({ id: documents.id })
-    .from(documents)
-    .where(
-      and(
-        eq(documents.fileId, fileId),
-        eq(documents.tenantId, scope.tenantId),
-        visibleDocuments(scope)
-      )
-    )
-    .limit(1)
-  return Boolean(row)
+function ownerOf(units: readonly CoreUnit[], scope: string): FileOwner | null | 'unclaimed' {
+  if (OWN_SCOPES.has(scope)) return null
+  const target = uploadTargets(units).get(scope)
+  if (!target) return 'unclaimed'
+  return target.owner ?? null
 }
 
 /** The headers a stored object is served with — the inline/attachment rule lives here. */
@@ -129,24 +124,22 @@ function fileResponseHeaders(
 
 /**
  * Open a file for download (`GET /api/files/:id`): `read File`, the id, the tenant's row (404),
- * the owning document's visibility for a `documents`-scope object (the same 404), storage (503),
+ * the owning record's visibility for a file that has one (the same 404), storage (503),
  * then the object — a row whose object is missing is logged and answers the same 404.
  */
 export async function openFile(
   deps: FileScope & { logger: Pick<Logger, 'warn'> },
   fileId: string | undefined
 ): Promise<FileDownload> {
-  const { db, tenantId, auth, storage, logger } = deps
+  const { db, tenantId, auth, storage, logger, units } = deps
   assertCan(auth.ability, 'read', 'File')
   const id = requireUuid(fileId, 'id')
   const row = await findTenantFile(db, tenantId, id)
-  // A `documents`-scope object is the ORIGINAL behind a knowledge document, so it inherits
-  // that document's visibility. Without this the restriction is one `/api/files/:id` away from
-  // being nothing at all — the id is on the document card of anyone who ever could see it.
-  if (
-    row.scope === 'documents' &&
-    !(await canReadOwningDocument(db, accessScopeOf(auth), row.id))
-  ) {
+  // A file that belongs to a record (the original behind a knowledge document) inherits that
+  // record's visibility. Without this the restriction is one `/api/files/:id` away from being
+  // nothing at all — the id is on the document card of anyone who ever could see it.
+  const owner = ownerOf(units, row.scope)
+  if (owner === 'unclaimed' || (owner && !(await owner.canRead(db, accessScopeOf(auth), row.id)))) {
     throw new NotFoundError('File not found')
   }
   const object = await requireStorage(storage).get(row.key)
@@ -163,8 +156,8 @@ export async function openFile(
 }
 
 /**
- * Delete a file (`DELETE /api/files/:id`): `read File`, the id, the tenant's row (404), 409
- * `owned_by_document` for a knowledge-base original, then its uploader or `delete File` (403),
+ * Delete a file (`DELETE /api/files/:id`): `read File`, the id, the tenant's row (404), 409 for a file
+ * that belongs to a record (`owned_by_document`), then its uploader or `delete File` (403),
  * storage (503). The object and the row go; the caller's `avatarUrl` is cleared when it pointed
  * here. One `file.deleted` activity row through `defer`.
  */
@@ -172,16 +165,14 @@ export async function deleteFile(
   deps: FileScope & { defer: Defer },
   fileId: string | undefined
 ): Promise<void> {
-  const { db, tenantId, auth, storage, defer } = deps
+  const { db, tenantId, auth, storage, defer, units } = deps
   assertCan(auth.ability, 'read', 'File')
   const id = requireUuid(fileId, 'id')
   const row = await findTenantFile(db, tenantId, id)
-  // A knowledge-base original belongs to its `documents` row: delete the document instead.
-  if (row.scope === 'documents') {
-    throw new ConflictError(
-      'This file is the original of a knowledge document; delete the document instead',
-      'owned_by_document'
-    )
+  // A file that belongs to a record (a knowledge-base original) goes with it: delete the record.
+  const owner = ownerOf(units, row.scope)
+  if (owner && owner !== 'unclaimed') {
+    throw new ConflictError(owner.deleteRefusal.message, owner.deleteRefusal.code)
   }
   // `delete` on THIS file: by default its uploader, or a role holding `delete File` (admin+).
   const user = auth.user

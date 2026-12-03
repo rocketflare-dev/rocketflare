@@ -41,7 +41,7 @@ import type { SetVisibilityRequest } from '@rocketflare/kit-contracts/org/groups
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { hasFeature } from '@rocketflare/kit-core/features/internal/resolve'
+import { hasFeature } from '@rocketflare/kit-core/features/flags'
 import { deleteStoredFile, type StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import { files } from '@rocketflare/kit-core/files/internal/tables/files'
 import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
@@ -283,7 +283,7 @@ export async function documentFacets(scope: DocumentAiDeps): Promise<DocumentFac
     return model ? countVisibleStaleDocuments(db, access, model) : 0
   }
   const withoutContext = () =>
-    hasFeature(auth.features, KNOWLEDGE_CONTEXT_FEATURE)
+    hasFeature(auth, KNOWLEDGE_CONTEXT_FEATURE)
       ? countVisibleWithoutContext(db, access)
       : Promise.resolve(0)
   const [sources, contentTypes, [span], staleEmbeddings, missingContext] = await Promise.all([
@@ -453,7 +453,7 @@ export async function requestContextualizeBackfill(
 ): Promise<ContextualizeBackfillResponse> {
   const { db, tenantId, auth, defer } = deps
   assertCan(auth.ability, 'manage', 'Document')
-  if (!hasFeature(auth.features, KNOWLEDGE_CONTEXT_FEATURE)) {
+  if (!hasFeature(auth, KNOWLEDGE_CONTEXT_FEATURE)) {
     throw new NotFoundError(`Not found: ${request.path}`, ERROR_CODES.featureDisabled)
   }
   const jobs = requireJobsQueue(deps.jobs)

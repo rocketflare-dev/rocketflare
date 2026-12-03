@@ -28,7 +28,7 @@ export const DOCUMENT_STATUS_VALUES = [
 ] as const satisfies readonly DocumentStatus[]
 
 /**
- * How a document came in, for the trust of the facts read from it (D43): `upload` = a person put
+ * How a document came in, for the trust of the facts read from it: `upload` = a person put
  * it in (an upload, pasted text, an agent's output — `source` `agent:<key>` tells those apart);
  * `integration` = a plugin synced it through `ingestDocument`, which is weaker evidence.
  */
@@ -65,10 +65,10 @@ export const documents = pgTable(
     fileId: uuid('file_id').references(() => files.id, { onDelete: 'set null' }),
     chunkCount: integer('chunk_count').notNull().default(0),
     /**
-     * sha-256 (hex) of the normalised text (`contentHash` in `services/ai/ingest.ts`: CRLF → LF,
-     * trimmed). An upsert whose hash matches skips chunking and embedding; a plain ingest whose
-     * hash matches a document of the same tenant and source returns that one. Null until the text
-     * is known (an upload not yet converted) and on rows written before 0.37.0.
+     * sha-256 (hex) of the normalised text (`contentHash` in `knowledge/documents/ingest.ts`: CRLF
+     * → LF, trimmed). An upsert whose hash matches skips chunking and embedding; a plain ingest
+     * whose hash matches a document of the same tenant and source returns that one. Null until the
+     * text is known (an upload not yet converted) and on rows written before 0.37.0.
      */
     contentHash: text('content_hash'),
     /** Which embeddings model produced this document's vectors (warn before mixing). */
@@ -87,7 +87,8 @@ export const documents = pgTable(
      * base, every document an upload writes) or a domain's or plugin's id, set only by that unit's
      * own ingest (`ingestDocument({ domain })`). A non-core document is readable only by someone
      * who may OPEN the unit (`AccessScope.domains`: its access mode, grants and kill switch), on
-     * top of `visibility` — `visibleDocuments` in `services/access.ts`.
+     * top of `visibility` — `visibleDocuments` in
+     * `@rocketflare/kit-core/permissions/internal/access`.
      */
     domain: text('domain').notNull().default('core'),
     error: text('error'),

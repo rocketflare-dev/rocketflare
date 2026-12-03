@@ -43,7 +43,7 @@ and the route helpers read what it set), so it is divided into folders, not into
 | `email/` | outbound transactional email, the inbound email dispatcher, recipient addresses |
 | `events/` | plugin events: the registry, emit, subscribers and delivery |
 | `features/` | feature flags: the one check a gate makes, where a flag comes from, the stored half |
-| `files/` | stored files and uploads: the files index, upload targets, the storage service |
+| `files/` | stored files and uploads: the files index, reading and deleting a file as a person, upload targets, the storage service |
 | `home/` | the signed-in Home: the summary that gathers each unit’s sections |
 | `http/` | the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types |
 | `http/middleware/` | every middleware, one file each, mounted in the order api/index.ts gives |
@@ -89,7 +89,7 @@ This package's public modules, by folder:
 
 - root: `unit`, `config`, `schema`, `relations`
 - `activity/`: `activity` · `admin/`: `admin-console` · `config/`: `build`, `registry` · `db/`:
-  `client` · `events/`: `registry` · `features/`: `flags` · `files/`: `upload-targets`, `uploads` · `home/`: `home` ·
+  `client` · `events/`: `registry` · `features/`: `flags` · `files/`: `files`, `upload-targets`, `uploads` · `home/`: `home` ·
   `jobs/`: `validated-jobs` · `notifications/`: `notifications` · `observability/`: `logger` ·
   `realtime/`: `ws-router` · `units/`: `live-record`, `units` · `platform/`: `host`, `types`
 - `http/`: `api-prefixes`, `errors`, `pagination`, `route-helpers`, `router`, `types`, `validate`;

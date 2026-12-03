@@ -581,7 +581,7 @@ function embeddingsReadiness(
 /**
  * The embeddings MODEL a tenant resolves to today, or null when none would — the same chain as
  * `resolveEmbeddings`, without building a client or decrypting a key. What the stale-embeddings
- * count compares chunks against, and what `services/ai/configs.ts` compares before and after a save.
+ * count compares chunks against, and what `models/configs.ts` compares before and after a save.
  */
 export async function resolveEmbeddingsModel(
   db: AiInferenceDatabase,

@@ -1,5 +1,5 @@
 /**
- * Knowledge-fact extraction (D43): one indexed document → typed facts about the registered entity
+ * Knowledge-fact extraction: one indexed document → typed facts about the registered entity
  * types, each verified against the passage it came from, resolved to an entity, and given a state
  * against what the tenant already holds. The `knowledge.extract` job calls `extractDocumentFacts`;
  * the facts eval calls the same function with its own `types`.

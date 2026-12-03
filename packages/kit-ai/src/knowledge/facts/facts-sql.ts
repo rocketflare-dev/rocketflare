@@ -1,5 +1,5 @@
 /**
- * The SQL fragments every reader of knowledge facts shares (D43): what a fact's state returns to
+ * The SQL fragments every reader of knowledge facts shares: what a fact's state returns to
  * when its disagreement goes away, which of its conflicts a reader may see, and whether a reader
  * may see an entity at all.
  *

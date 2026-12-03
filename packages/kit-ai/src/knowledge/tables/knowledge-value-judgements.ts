@@ -1,6 +1,6 @@
 /**
  * `knowledge_value_judgements` — what a decision model answered when two facts about ONE entity
- * and key had different values (D43): do they say the same thing (`same`), is one a more specific
+ * and key had different values: do they say the same thing (`same`), is one a more specific
  * form of the other (`compatible` — "Marcus" / "Marcus Bell"), or do they disagree (`different`)?
  *
  * Code compares values literally (`valueKey`) and asks only about the pairs that differ; the answer

@@ -1,7 +1,7 @@
 /**
  * The view of kit-ai's `knowledge` context (documents, chunks, retrieval, facts): the inference
- * view and the tables the context owns. `./ai-spend-database.ts` says how the views stack; the
- * conversation context reads the whole package's, `./ai-database.ts`.
+ * view and the tables the context owns. `../../spend/internal/database.ts` says how the views
+ * stack; the conversation context reads the whole package's, `../../internal/database.ts`.
  */
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import type { AiInferenceSchema } from '../../models/internal/database'

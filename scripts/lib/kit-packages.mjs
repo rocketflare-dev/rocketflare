@@ -1092,6 +1092,7 @@ const CORE_ENTRIES = Object.freeze([
   // Services, uploads: the upload service and its targets.
   'files/uploads',
   'files/upload-targets',
+  'files/files',
 ])
 
 /** kit-ai's public modules. */
@@ -1125,7 +1126,6 @@ const AI_ENTRIES = Object.freeze([
   'knowledge/tools/search-knowledge',
   // Documents and files: the knowledge base as a person acts on it, and ingest.
   'knowledge/documents/documents',
-  'knowledge/documents/files',
   'knowledge/documents/ingest',
   // Knowledge facts: review, entity types and their resolvers.
   'knowledge/facts/facts-admin',

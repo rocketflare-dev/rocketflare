@@ -154,8 +154,9 @@ function validateUpsert(body: UpsertAiConfigRequest, existing: AiConfigRow | und
   if (info.needsApiKey && !body.apiKey && !keepsStoredKey(existing, body)) {
     throw new BadRequestError(`${info.name} requires an API key`, 'api_key_required')
   }
-  // What thinking means is per MODEL (`@rocketflare/shared/ai/models`): a budget only where the
-  // model takes one (Claude ≤ 4.5, compatible vendors); adaptive and effort models take a switch.
+  // What thinking means is per MODEL (`@rocketflare/kit-contracts/ai/internal/models`): a budget
+  // only where the model takes one (Claude ≤ 4.5, compatible vendors); adaptive and effort models
+  // take a switch.
   const traits = modelTraits(body.provider, body.model)
   if (body.thinking?.enabled && (!info.supportsThinking || traits.thinking === 'none')) {
     throw new BadRequestError(

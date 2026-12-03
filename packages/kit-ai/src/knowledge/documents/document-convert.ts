@@ -52,7 +52,7 @@ export async function handleDocumentConvert(
       { tenantId, documentId, chunkCount: indexed.chunkCount, model: indexed.embeddingModel },
       'document.convert: indexed'
     )
-    // Knowledge facts (D43): a converted upload is always new text. Never throws.
+    // Knowledge facts: a converted upload is always new text. Never throws.
     await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, ctx, indexed)
   } catch (err) {
     if (err instanceof ConversionFailedError) {

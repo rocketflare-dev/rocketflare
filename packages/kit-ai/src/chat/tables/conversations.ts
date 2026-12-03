@@ -41,9 +41,10 @@ export const conversations = pgTable(
     domain: text('domain').notNull().default('core'),
     /**
      * `tenant` | `groups` — stamped at creation from the unit's access mode in this organisation
-     * (`services/domain-settings.ts`), never re-derived, so restricting or opening a unit later
-     * never changes who sees an old thread. `groups`: the requester sees it only while they hold a
-     * grant in `domain` (admins as before). Defaulted so a fixture that inserts one needs nothing.
+     * (`@rocketflare/kit-core/org/internal/domain-settings`), never re-derived, so restricting or
+     * opening a unit later never changes who sees an old thread. `groups`: the requester sees it
+     * only while they hold a grant in `domain` (admins as before). Defaulted so a fixture that
+     * inserts one needs nothing.
      */
     visibility: text('visibility').$type<RowVisibility>().notNull().default('tenant'),
     ...timestamps(),

@@ -16,6 +16,8 @@ export interface PackageLayout {
   single: Readonly<Record<string, string>>
   /** Modules made after the move, with no 0.x path: their path under `src/` → why they exist. */
   added?: Readonly<Record<string, string>>
+  /** Modules moved in from another package after the move: their path under `src/` → that package. */
+  crossed?: Readonly<Record<string, string>>
 }
 
 export const LAYOUT_PACKAGES: readonly string[]

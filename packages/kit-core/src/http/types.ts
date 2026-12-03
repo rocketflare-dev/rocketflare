@@ -130,7 +130,7 @@ export interface AppVariables {
    * Opt-in from ONE route: this response may be framed by a same-origin page
    * (`middleware/security-headers.ts` then relaxes `X-Frame-Options`/`frame-ancestors` for it
    * alone). Only a route that has PROVED the content type may set it — `routes/files.ts` sets it
-   * from `openFile` (`@rocketflare/kit-ai/knowledge/documents/files`), which checks
+   * from `openFile` (`@rocketflare/kit-core/files/files`), which checks
    * `isEmbeddableMimeType(row.contentType)` — because framing is the app shell's one clickjacking
    * defence and a path allowlist would relax it for the `text/html` we deliberately download.
    */

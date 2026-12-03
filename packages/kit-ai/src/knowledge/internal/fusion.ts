@@ -2,10 +2,10 @@
  * The pure half of hybrid retrieval: Reciprocal Rank Fusion and the lexical query builder.
  *
  * **A leaf on purpose — it imports nothing.** `@/plugins/api` re-exports these, and a plugin calls
- * them; `retrieval.ts` imports `../access`, which reads the plugin barrel, so re-exporting them
- * from there put the barrel on `@/plugins/api`'s load path ahead of `createRouter`, and a second
- * installed plugin evaluated against a half-loaded API (`createRouter is not a function`).
- * `tests/config/plugin-api-load-order.test.ts` holds the line.
+ * them; `retrieval.ts` imports `@rocketflare/kit-core/permissions/internal/access`, which reads the
+ * plugin barrel, so re-exporting them from there put the barrel on `@/plugins/api`'s load path
+ * ahead of `createRouter`, and a second installed plugin evaluated against a half-loaded API
+ * (`createRouter is not a function`). `tests/config/plugin-api-load-order.test.ts` holds the line.
  */
 /** The RRF constant from the original paper — the de-facto default. */
 export const RRF_K = 60

@@ -78,7 +78,9 @@ export const FOLDER_LIMIT = 20
  * **Since the move the rules are history, kept true.** A rule maps a file's 0.x path to where it
  * sits NOW, so a stub at a 0.x path is checked against it and the reviewed tree shows each module's
  * 0.x name. Moving a module later edits its rule's `to` (or moves the rule to another package);
- * a module that never had a 0.x path is listed in `added` (`{ '<path under src/>': reason }`).
+ * a module that never had a 0.x path is listed in `added` (`{ '<path under src/>': reason }`), and
+ * one moved in from another package is listed in `crossed` (`{ '<path under src/>': '<package>' }`,
+ * the package it was in before the layout), so its old public name is shown under that package.
  * The recipe is in docs/plans/hybrid-kit-1-0-phase-b1.md, "How to move a module after the move".
  */
 export const LAYOUT = Object.freeze({
@@ -148,7 +150,8 @@ export const LAYOUT = Object.freeze({
       events: 'plugin events: the registry, emit, subscribers and delivery',
       features:
         'feature flags: the one check a gate makes, where a flag comes from, the stored half',
-      files: 'stored files and uploads: the files index, upload targets, the storage service',
+      files:
+        'stored files and uploads: the files index, reading and deleting a file as a person, upload targets, the storage service',
       home: 'the signed-in Home: the summary that gathers each unit’s sections',
       http: 'the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types',
       'http/middleware': 'every middleware, one file each, mounted in the order api/index.ts gives',
@@ -322,6 +325,7 @@ export const LAYOUT = Object.freeze({
       // files
       [`${S}/uploads/service.ts`, 'files/uploads.ts', 'renamed: `service.ts` names a layer'],
       [`${S}/uploads/targets.ts`, 'files/upload-targets.ts'],
+      [`${S}/ai/files.ts`, 'files/files.ts'],
       [`${S}/storage.ts`, 'files/storage.ts'],
       [`${SC}/files.ts`, 'files/tables/files.ts'],
       [`${SC}/pending-uploads.ts`, 'files/tables/pending-uploads.ts'],
@@ -397,6 +401,9 @@ export const LAYOUT = Object.freeze({
     added: {
       'features/flags.ts':
         'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
+    },
+    crossed: {
+      'files/files.ts': 'kit-ai',
     },
   },
 
@@ -511,7 +518,6 @@ export const LAYOUT = Object.freeze({
         'contextualize',
         'reindex',
         'upload-target',
-        'files',
         'platform-documents',
       ].map(f => [`${S}/ai/${f}.ts`, `knowledge/documents/${f}.ts`]),
       ...['document-contextualize', 'document-convert', 'document-index', 'document-reembed'].map(

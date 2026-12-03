@@ -1,5 +1,5 @@
 /**
- * `knowledge_facts` — one typed fact read from one place in one document (D43): "order 1042's
+ * `knowledge_facts` — one typed fact read from one place in one document: "order 1042's
  * delivery date is 3 March", with the quote, the trust of its source, its state and when it was
  * true. Several sources saying the same thing are several rows.
  *

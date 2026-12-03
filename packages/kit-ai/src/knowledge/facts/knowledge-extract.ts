@@ -1,7 +1,7 @@
 /**
- * `knowledge.extract` (D43): read typed facts out of one indexed document
- * (`services/knowledge/extract.ts` — the gates, sections, the model call per section, the verifier,
- * resolution and state). The message carries ids and the content hash only.
+ * `knowledge.extract`: read typed facts out of one indexed document
+ * (`knowledge/facts/internal/extract.ts` — the gates, sections, the model call per section, the
+ * verifier, resolution and state). The message carries ids and the content hash only.
  *
  * Outcomes: a gate (document gone or changed again, flag off, no entity types, no chat model) is
  * logged and ACKED — nothing a retry could change; the daily cap re-enqueues the same message for

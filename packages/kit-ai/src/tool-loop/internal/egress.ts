@@ -12,7 +12,8 @@
  * Unit-agnostic on purpose: a unit is anything with an id and a `tools(ctx)` — the kit's own tool
  * list (plus whatever an app appends in `buildAgentTools`) and each installed plugin today, and
  * any other kind of unit that contributes tools tomorrow. The caller hands the units in, assembled
- * by `./tool-units.ts` (`installedToolUnits`), so this check imports no tool builder.
+ * by `../../knowledge/tools/internal/tool-units.ts` (`installedToolUnits`), so this check imports
+ * no tool builder.
  *
  * The stub context has NO database: any query a builder makes throws, and that unit is reported
  * as unreadable rather than guessed at. A builder that reads a settings row before it builds

@@ -2,7 +2,8 @@
  * The autonomy tier and the trifecta check, computed from each tool's own facts. Pure: no
  * database, no config — the gate (`tests/config/tool-governance.test.ts`, `pnpm plugin check`
  * through `scripts/tool-egress.ts`), the runtime (every agent tool loop, every chat turn) and the
- * inventory (`./inventory.ts`) all judge a tool set here, so the three can never disagree.
+ * inventory (`@rocketflare/kit-agents/governance/inventory`) all judge a tool set here, so the
+ * three can never disagree.
  *
  * - **A write** is `sideEffects: true`. **Egress** is `egress: true`, and a tool that does not
  *   answer `egress` counts as egress (fail closed). **Approved** means `requiresApproval: true`:

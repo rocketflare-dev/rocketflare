@@ -35,8 +35,8 @@ export const aiTenantRelations = (helpers: TableRelationsHelpers<'tenants'>) => 
 
 /**
  * `ai_usage`'s own `one()` fields (the AI base unit's table). Its `agentRun` field is kit-agents'
- * (`./agents-relations.ts`): kit-ai does not import a kit-agents table, so the shell composes
- * `aiUsageRelations` from both.
+ * (`@rocketflare/kit-agents/relations`): kit-ai does not import a kit-agents table, so the shell
+ * composes `aiUsageRelations` from both.
  */
 export const aiUsageOwnRelations = ({ one }: TableRelationsHelpers<'ai_usage'>) => ({
   tenant: one(tenants, { fields: [aiUsage.tenantId], references: [tenants.id] }),

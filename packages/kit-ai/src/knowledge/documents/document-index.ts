@@ -42,7 +42,7 @@ export async function handleDocumentIndex(
     { tenantId, documentId, chunkCount: indexed.chunkCount, model: indexed.embeddingModel },
     'document.index: indexed'
   )
-  // Knowledge facts (D43): the text is new (a large ingest, a retried failure) unless the producer
+  // Knowledge facts: the text is new (a large ingest, a retried failure) unless the producer
   // said it only re-embedded. Never throws; the index stands either way.
   if (!job.payload.skipExtraction) {
     await afterTextIndexed(ctx.db, ctx.config, ctx.platform.jobs, ctx, indexed)

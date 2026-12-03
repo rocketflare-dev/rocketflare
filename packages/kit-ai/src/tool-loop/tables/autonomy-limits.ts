@@ -1,11 +1,11 @@
 /**
  * `autonomy_limits` — a tenant admin LOWERING how far one agent, or every agent of one unit, may
- * act in their own organisation (`@rocketflare/shared/ai/governance`, docs/CONCEPTS.md §9 "Autonomy
- * tier"). One row per (tenant, scope, key): `scope` is `agent` (key = the agent key) or `domain`
- * (key = a unit id, `core` included). `approve` makes every write or egress tool in the agent's
- * loops ask a person first; `suggest` refuses a loop handed one. The route refuses a value above
- * the agent's own `maxAutonomy`, and the runtime takes the lowest of every ceiling anyway, so a row
- * can never raise one.
+ * act in their own organisation (`@rocketflare/kit-contracts/ai/governance`, docs/CONCEPTS.md §9
+ * "Autonomy tier"). One row per (tenant, scope, key): `scope` is `agent` (key = the agent key) or
+ * `domain` (key = a unit id, `core` included). `approve` makes every write or egress tool in the
+ * agent's loops ask a person first; `suggest` refuses a loop handed one. The route refuses a value
+ * above the agent's own `maxAutonomy`, and the runtime takes the lowest of every ceiling anyway, so
+ * a row can never raise one.
  *
  * `key` has no foreign key: agents and units are code, not rows. A row naming one that is no longer
  * installed is inert. With no rows every agent acts as its code allows.

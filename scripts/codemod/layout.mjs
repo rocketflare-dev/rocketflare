@@ -244,9 +244,12 @@ const TIER_WORD = { public: 'public', 'kit-internal': 'kit-internal', private: '
  * The tree the owner reviews, as Markdown: per package its purpose, the folder map with module
  * counts, every file as `new ← old` with its tier and, for an entry, the import a copy writes;
  * then every public subpath before and after. `before` is the subpath the module had before the
- * layout (`subpathBeforeLayout`).
+ * layout (`subpathBeforeLayout`), in `beforePackage` (the package it was in then: its own, unless
+ * it crossed from another since, `LAYOUT[id].crossed`).
  */
-export function renderTree(placed, { before, layout = LAYOUT }) {
+export const packageBeforeLayout = (p, layout = LAYOUT) => layout[p.pkg]?.crossed?.[p.dest] ?? p.pkg
+
+export function renderTree(placed, { before, beforePackage = p => p.pkg, layout = LAYOUT }) {
   const lines = []
   const push = (...l) => lines.push(...l)
   const total = placed.length
@@ -332,7 +335,8 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
   }
   push('## Public subpaths, before and after', '')
   const isNew = p => before(p) === null
-  const changed = pub.filter(p => !isNew(p) && before(p) !== p.subpath)
+  const same = p => before(p) === p.subpath && beforePackage(p) === p.pkg
+  const changed = pub.filter(p => !isNew(p) && !same(p))
   const made = pub.filter(isNew)
   push(
     `${pub.length} public modules become ${pub.length} public subpaths (the 1.0 promise). ${changed.length} change; ${pub.length - changed.length - made.length} keep today's subpath${made.length > 0 ? `; ${made.length} had none (added after the move)` : ''}. Kit-internal modules (${internal.length}) are listed in each package's table above.`,
@@ -341,7 +345,7 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
   push('| Package | Public modules | Subpath changed | Unchanged |', '|---|---:|---:|---:|')
   for (const id of LAYOUT_PACKAGES) {
     const mine = pub.filter(p => p.pkg === id)
-    const ch = mine.filter(p => !isNew(p) && before(p) !== p.subpath).length
+    const ch = mine.filter(p => !isNew(p) && !same(p)).length
     const nw = mine.filter(isNew).length
     push(
       `| ${id} | ${mine.length} | ${ch} | ${mine.length - ch - nw}${nw > 0 ? ` (+${nw} new)` : ''} |`
@@ -353,9 +357,9 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
     push(`<details><summary>${id}</summary>`, '', '| Before | After |', '|---|---|')
     for (const p of mine) {
       const b = before(p)
-      const name = s => `@rocketflare/${id}${s === '.' ? '' : `/${s.slice(2)}`}`
-      const was = b === null ? '(added)' : `\`${name(b)}\``
-      push(`| ${was} | ${b === p.subpath ? '(same)' : `\`${name(p.subpath)}\``} |`)
+      const name = (pkg, s) => `@rocketflare/${pkg}${s === '.' ? '' : `/${s.slice(2)}`}`
+      const was = b === null ? '(added)' : `\`${name(beforePackage(p), b)}\``
+      push(`| ${was} | ${same(p) ? '(same)' : `\`${name(id, p.subpath)}\``} |`)
     }
     push('', '</details>', '')
   }
@@ -508,7 +512,11 @@ async function main(argv) {
   })
   const { placed, problems } = placeAll(files)
   const all = [...planProblems.map(p => `${p.file}: ${p.error}`), ...problems]
-  const tree = () => `${renderTree(placed, { before: p => subpathBeforeLayout(p.pkg, p.file) })}\n`
+  const tree = () =>
+    `${renderTree(placed, {
+      before: p => subpathBeforeLayout(packageBeforeLayout(p), p.file),
+      beforePackage: p => packageBeforeLayout(p),
+    })}\n`
   if (argv.includes('--tree')) {
     process.stdout.write(tree())
     return all.length > 0 ? 1 : 0
