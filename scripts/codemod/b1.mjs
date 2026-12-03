@@ -10,6 +10,9 @@
  *   node scripts/codemod/b1.mjs --imports            + every rewrite the full move makes, by kind
  *   node scripts/codemod/b1.mjs --strings            + text that names a moved file by path
  *   node scripts/codemod/b1.mjs --json               the whole plan as JSON
+ *   node scripts/codemod/b1.mjs --layout [--graph…]  the same, placing the nine B1 packages by
+ *                                                    `./layout.mjs` (the reviewed tree) instead of
+ *                                                    `PACKAGE_ROOTS`
  *   node scripts/codemod/b1.mjs --apply --root <dir> --packages kit-contracts,kit-cli
  *     [--private-relative]   a test importing a module its package does not export: by relative path
  *
@@ -55,6 +58,7 @@ import {
   stubSource,
   tsconfigFor,
 } from './b1-lib.mjs'
+import { LAYOUT_PACKAGES, layoutDestination, layoutSubpath } from './layout.mjs'
 
 const SELF_ROOT = path.resolve(import.meta.dirname, '../..')
 const CODE = /\.(?:tsx?|mts|cts|mjs|cjs|jsx?)$/
@@ -169,8 +173,16 @@ export function specifierLiterals(file, text) {
   return out
 }
 
-/** The whole plan over one checkout. `only` limits the move to those packages. */
-export function planMove(root, { only = ORDER, privateRelative = false } = {}) {
+/**
+ * The whole plan over one checkout. `only` limits the move to those packages. `layout` places the
+ * nine B1 packages by `./layout.mjs` (new folders, `internal/` by tier, renames) rather than by
+ * `PACKAGE_ROOTS`, and names each moved module by its new subpath. `placementOnly` stops after
+ * placing the files (no specifier is parsed).
+ */
+export function planMove(
+  root,
+  { only = ORDER, privateRelative = false, layout = false, placementOnly = false } = {}
+) {
   const map = compileMap()
   const domains = appDomainIds(root)
   const scope = scopeFiles(root, checkoutScope(root))
@@ -196,14 +208,30 @@ export function planMove(root, { only = ORDER, privateRelative = false } = {}) {
   for (const file of scope) {
     const pkg = pkgOf(file)
     if (!pkg || file.startsWith('packages/kit-')) continue
-    const dest = destinationOf(pkg, file, PACKAGE_ROOTS)
-    if (!dest) problems.push({ file, error: `no root of ${pkg} places it` })
+    const laid = layout && LAYOUT_PACKAGES.includes(pkg)
+    const placed = laid ? layoutDestination(pkg, file, entryTier(pkg, file)) : null
+    const dest = laid
+      ? placed === null
+        ? null
+        : `packages/${pkg}/src/${placed}`
+      : destinationOf(pkg, file, PACKAGE_ROOTS)
+    if (!dest)
+      problems.push({ file, error: `no ${laid ? 'layout rule' : 'root'} of ${pkg} places it` })
     else moves.push({ file, dest, pkg, lines: lineCount(read(file)) })
   }
   for (const [dest, list] of destinationClashes(moves)) {
     problems.push({ file: list.join(', '), error: `both move to ${dest}` })
   }
   const moving = new Map(moves.filter(m => only.includes(m.pkg)).map(m => [m.file, m]))
+  const placedAt = new Map(moves.map(m => [m.file, m]))
+  // A module's subpath: its place under the layout for the nine, else the map's.
+  const sub = (pkg, file) => {
+    const m = placedAt.get(file)
+    return layout && m && LAYOUT_PACKAGES.includes(pkg)
+      ? layoutSubpath(m.dest.slice(`packages/${pkg}/src/`.length))
+      : subpathOf(pkg, file)
+  }
+  if (placementOnly) return { moves, moving, problems, subpath: sub }
 
   // Every importer: the map's scope plus the tests, configs and type tests around it.
   const importers = new Set(scope.filter(f => CODE.test(f)))
@@ -211,7 +239,6 @@ export function planMove(root, { only = ORDER, privateRelative = false } = {}) {
     for (const f of walkFiles(root, r)) if (CODE.test(f)) importers.add(f)
   const resolve = createResolver(root)
   const tierOf = (pkg, file) => entryTier(pkg, file)
-  const sub = (pkg, file) => subpathOf(pkg, file)
   const rewrites = []
   const pkgEdges = []
   const external = new Map()
@@ -266,7 +293,7 @@ export function planMove(root, { only = ORDER, privateRelative = false } = {}) {
       rewrites.push({ file, ...l, to: out.specifier, kind: out.kind, target: r.file, toPkg })
     }
   }
-  return { moves, moving, rewrites, pkgEdges, fileEdges, external, problems, read }
+  return { moves, moving, rewrites, pkgEdges, fileEdges, external, problems, read, subpath: sub }
 }
 
 // ---------------------------------------------------------------- reports
@@ -496,10 +523,7 @@ function apply(root, plan, only) {
     if (!contractsModule && !PLUGIN_STUB_FILES.has(m.file)) continue
     // Public modules only: a kit-internal one was never a plugin's to import.
     if (entryTier(m.pkg, m.file) !== 'public') continue
-    const spec =
-      m.pkg === 'kit-contracts'
-        ? `@rocketflare/kit-contracts/${subpathOf(m.pkg, m.file).slice(2)}`
-        : `@rocketflare/${m.pkg}/${subpathOf(m.pkg, m.file).slice(2)}`
+    const spec = `@rocketflare/${m.pkg}/${plan.subpath(m.pkg, m.file).slice(2)}`
     const text = plan.read(m.file)
     fs.writeFileSync(
       path.join(root, m.file),
@@ -550,7 +574,7 @@ function packageEntriesAfter(_root, id, plan) {
   for (const m of plan.moving.values()) {
     if (m.pkg !== id) continue
     const tier = entryTier(id, m.file)
-    if (tier) out.push({ subpath: subpathOf(id, m.file), file: m.dest, tier })
+    if (tier) out.push({ subpath: plan.subpath(id, m.file), file: m.dest, tier })
   }
   return out
 }
@@ -563,7 +587,11 @@ function main(argv) {
   const root = path.resolve(val('--root') ?? SELF_ROOT)
   const only = val('--packages')?.split(',') ?? ORDER
   for (const id of only) if (!ORDER.includes(id)) throw new Error(`no package ${id}`)
-  const plan = planMove(root, { only, privateRelative: has('--private-relative') })
+  const plan = planMove(root, {
+    only,
+    privateRelative: has('--private-relative'),
+    layout: has('--layout'),
+  })
   if (has('--json')) {
     console.log(
       JSON.stringify(
