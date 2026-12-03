@@ -1930,7 +1930,7 @@ Each copy: a clone of this branch under `/tmp`, renamed (`rename.mjs my-app --do
 | files deleted / edited | 11 / 7 | 67 / 21 | 78 / 21 |
 | migration drops | `conversations`, `messages` (and their policies) | the six knowledge tables | all eight |
 | lint · build | green · green | green · green | green · green |
-| typecheck | 1 error: `tests/ui/home.test.tsx` | 1 error: the same file | 2 errors: the same file |
+| typecheck | green (first run: 1 error, `tests/ui/home.test.tsx`) | green (first run: 1 error, the same file) | green (first run: 2 errors, the same file) |
 | api (files / tests failing) | 24 / 75 | 64 / 289 | 76 / 349 |
 | config | 1 / 1 | 3 / 4 | 3 / 5 |
 | ui | 4 / 16 | 3 / 19 | 4 / 24 |
@@ -1945,9 +1945,13 @@ three fixes made from the first proof run (one test fewer in each api row than t
 feature's route, seeds or reads its table, expects its tool, prompt, job, nav entry or Home part,
 or lists one of its deleted files. None is a failure of something that should survive the removal.
 
-- **Typecheck:** `tests/ui/home.test.tsx` imports `pages/chat/HomeComposer` and
-  `pages/documents/HomeDocuments` to test them beside Home. Splitting it per feature turns both
-  copies' typecheck green.
+- **Typecheck:** on the first run `tests/ui/home.test.tsx` failed, because it imported
+  `pages/chat/HomeComposer` and `pages/documents/HomeDocuments` to test them beside Home. Their
+  tests now sit in `home-chat.test.tsx` and `home-documents.test.tsx` (fixtures shared through
+  `tests/ui/helpers/home-summary.ts`), which `feature-chat` and `feature-knowledge` list in their
+  `paths`, as `feature-agents` lists `home-runs.test.tsx`. The full app passes the same 29 tests
+  (20 + 6 + 3). Re-proved on three fresh renamed clones (typecheck only, the suites not re-run):
+  `pnpm typecheck` exits 0 in each.
 - **Chat:** api `route-conformance` (the chat routes), `chat-compaction`, `chat-stats`, `feedback`,
   `autonomy-limits-surfaces`, `ai-prompt-models-rules`, `actor-record-pins`, `job-actor`,
   `domain-budgets` (chat caps), `agent-models` and `prompt-visibility-rules`, `ai-prompts` and
