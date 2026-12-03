@@ -2013,7 +2013,16 @@ shown, file by file, before the move (S2) runs.
   byte-identical. Open for the move: 55 plugin-entry rows of eight kit-internal or private shared
   modules have no stub (dropped only if no published plugin imports them); the path-keyed
   boundary baselines are re-keyed through the map after the move.
-- **The move (S2) started on `kit/b1-move`.**
+- **The move is merged (2026-12-03, `kit/b1-move`).** Nine packages live in `packages/kit-*` in
+  the signed-off layout: 702 files, 378 public and 117 kit-internal subpaths in the `exports`
+  maps, 207 private. One codemod run (712 files moved, 1,284 rewritten, 82 stubs at the old public
+  paths; plugin trees untouched). Package ledgers and CSS byte-identical; the Worker the same code
+  apart from paths; start-up JS 195.8 → 189.2 kB gzip, Home's lazy view 23.6 → 25.8 kB (ceiling
+  raised to it). The 55 stub-less plugin-entry rows are dropped: no published plugin imports
+  them. `kit:boundaries`: 0 known violations, 1 context crossing. The gate passed on the merged
+  tree, on a renamed copy and on a renamed copy with every example removed. Not verified: a
+  published plugin installed on the moved tree (CI's plugin job is the first). Next: S3 (a README
+  and `CLAUDE.md` per package, guidance and docs paths), S4 (guards that still name files).
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
