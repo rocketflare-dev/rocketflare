@@ -159,20 +159,24 @@ async function exportLines(h: Record<string, string>, query = '') {
     .map(l => JSON.parse(l) as Record<string, unknown>)
 }
 
-describe('the agent governance routes', () => {
-  it('answer each role as they always have', async () => {
-    const seen: string[] = []
-    const want: string[] = []
-    for (const [probe, expected] of MATRIX) {
+// One test per row, each asking every role: a file's tests run one after another, in order, so a
+// row that depends on the one before (the DELETE of `domain/core` after its PUT) still follows it.
+describe('the agent governance routes answer each role as they always have', () => {
+  for (const [probe, expected] of MATRIX) {
+    it(`${probe.method} ${probe.path.slice(0, 80)}`, async () => {
+      const seen: string[] = []
+      const want: string[] = []
       for (const [i, role] of ROLES.entries()) {
         const exp = typeof expected === 'string' ? expected : expected[i]
-        const label = `${probe.method} ${probe.path.slice(0, 80)} [${role}]`
-        seen.push(`${label} ${await answer(probe, headers[role])}`)
-        want.push(`${label} ${exp}`)
+        seen.push(`${role} ${await answer(probe, headers[role])}`)
+        want.push(`${role} ${exp}`)
       }
-    }
-    expect(seen).toEqual(want)
-  })
+      expect(seen).toEqual(want)
+    })
+  }
+})
+
+describe('the agent governance routes', () => {
 
   it('answer an API key by its role', async () => {
     expect(await answer(get(EXPORT), adminKey)).toBe('200')

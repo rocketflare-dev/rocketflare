@@ -29,13 +29,18 @@ import { KIT_PACKAGES, PACKAGE_ROOTS, subpathOf } from '../../../../scripts/lib/
 import { appDomainIds } from '../../../../scripts/lib/units.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const map = compileMap()
+// The map of this checkout: a moved package's old paths hold only stubs, placed as the shell's.
+const map = compileMap({ repoRoot: REPO })
 const domains = appDomainIds(REPO)
 const scope = scopeFiles(REPO, checkoutScope(REPO))
 /** Every file in the map's scope → the package that claims it, or null (shell, plugin, domain). */
 const owner = new Map(
   scope.map(f => {
-    const w = classifyFile(f, { map, domains })
+    const w = classifyFile(f, {
+      map,
+      domains,
+      read: rel => readFileSync(path.join(REPO, rel), 'utf8'),
+    })
     return [f, 'kind' in w && w.kind === 'package' ? w.group : null] as const
   })
 )
@@ -55,7 +60,8 @@ describe('the in-place roots', () => {
     const wrong: string[] = []
     let checked = 0
     for (const [file, id] of owner) {
-      if (!id || file.startsWith('packages/kit-')) continue
+      // A moved package's own files outside `src/` (its manifest, its type tests) have no subpath.
+      if (!id || subpathOf(id, file) === null) continue
       checked++
       const key = keyOf(id, file)
       try {
