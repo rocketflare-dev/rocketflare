@@ -21,7 +21,15 @@
  * that one is.
  */
 
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import type { ReactElement } from 'react'
 import { runCron } from '../helpers/entry-points'
+import { needTestKitUi, testAppUi } from '../helpers/test-app'
+import type { ProviderOptions } from '../helpers/ui'
+
+// The UI harness is the app's, handed in: load it (and the UI assembly) before the file's tests.
+needTestKitUi()
 
 // ---- the database ------------------------------------------------------------------------------
 
@@ -207,23 +215,39 @@ export { testKitUi } from '../helpers/kit-ui'
  * what hid the bug it was meant to catch (a server gate reading the CASL ability, where a global
  * admin's `manage all` satisfies every `Feature:` subject). Anything that re-derives what the real
  * hook does is worthless.
+ *
+ * The render and the session fixtures are the app's harness, handed in through `provideTestApp`
+ * and loaded before the file's hooks run: call them inside a hook or a test.
  */
+export function renderWithProviders(ui: ReactElement, options?: ProviderOptions) {
+  return testAppUi().renderWithProviders(ui, options)
+}
+/** Packed rules exactly as the server emits them for a role of the app's, for `IDS.user`. */
+export function rulesFor(
+  role: RegisteredRole | null,
+  isGlobalAdmin?: boolean,
+  features?: string[],
+  userId?: string
+) {
+  return testAppUi().rulesFor(role, isGlobalAdmin, features, userId)
+}
+/** A signed-in owner of Acme by default, its permissions packed from the app's units. */
+export function makeSession(overrides?: Partial<SessionResponse>) {
+  return testAppUi().makeSession(overrides)
+}
 export {
   createTestQueryClient,
   errorResponse,
   IDS,
   jsonResponse,
-  makeSession,
   makeTenant,
   makeUser,
   notFoundResponse,
   paged,
   type RouteTable,
-  renderWithProviders,
   requestBody,
-  rulesFor,
   stubFetch,
   stubHealthFetch,
   stubSessionFetch,
   unauthorizedResponse,
-} from '../ui/helpers/renderWithProviders'
+} from '../helpers/ui'

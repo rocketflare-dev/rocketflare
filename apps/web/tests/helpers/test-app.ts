@@ -21,14 +21,41 @@
  * **The UI assembly is loaded on demand.** `kitUi()` imports the app's `ui/kit.ts` (React, every
  * unit's UI entry) only for a file that renders through the harness: `renderWithProviders` asks for
  * it on import ({@link needTestKitUi}), {@link preloadTestApp} loads it, and
- * {@link testAppKitUi} reads it. An api test never loads the browser half.
+ * {@link testAppKitUi} reads it. An api test never loads the browser half. The app's UI test
+ * harness (the render and the session fixtures, {@link UiHarness}) is handed in the same way and
+ * loaded with it: the test kit re-exports it without importing the app.
  */
 
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import type { RegisteredSchema } from '@rocketflare/kit-core/db/client'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import type { KitUi } from '@rocketflare/kit-ui/kit-ui'
+import type { QueryClient } from '@tanstack/react-query'
+import type { RenderResult } from '@testing-library/react'
 import type { Hono } from 'hono'
+import type { ReactElement } from 'react'
+import type { ProviderOptions } from './ui'
+
+/**
+ * The app's UI test harness, as the test kit re-exports it (`@testkit/integration`): the render,
+ * whose provider tree mounts the app's UI assembly, and the session fixtures, whose permissions are
+ * packed from the app's units. The app's `tests/ui/helpers/renderWithProviders.tsx`.
+ */
+export interface UiHarness {
+  renderWithProviders(
+    ui: ReactElement,
+    options?: ProviderOptions
+  ): { queryClient: QueryClient } & RenderResult
+  rulesFor(
+    role: RegisteredRole | null,
+    isGlobalAdmin?: boolean,
+    features?: string[],
+    userId?: string
+  ): SessionResponse['permissions']
+  makeSession(overrides?: Partial<SessionResponse>): SessionResponse
+}
 
 /** What the app hands the test kit (see the file header). */
 interface TestApp {
@@ -51,6 +78,8 @@ interface TestApp {
   readonly domains: unknown[]
   /** The app's UI assembly (`ui/kit.ts`), imported on the first call. */
   kitUi(): Promise<KitUi>
+  /** The app's UI test harness ({@link UiHarness}), imported on the first call. */
+  ui(): Promise<UiHarness>
 }
 
 type TestAppLoader = () => Promise<TestApp>
@@ -61,6 +90,7 @@ let loaded: TestApp | null = null
 let wanted = false
 let loadedKitUi: KitUi | null = null
 let wantedKitUi = false
+let loadedUi: UiHarness | null = null
 
 /**
  * Called by the app's `tests/test-app.ts`. Registering imports nothing. A setup file runs again for
@@ -117,7 +147,21 @@ export function needTestKitUi(): void {
 export async function preloadTestApp(): Promise<void> {
   if (!wanted || !loader) return
   const app = await loadTestApp()
-  if (wantedKitUi) loadedKitUi ??= await app.kitUi()
+  if (wantedKitUi) {
+    loadedKitUi ??= await app.kitUi()
+    loadedUi ??= await app.ui()
+  }
+}
+
+/** The app's UI test harness, for a synchronous reader (`@testkit/integration`'s render). */
+export function testAppUi(): UiHarness {
+  if (loadedUi) return loadedUi
+  throw new Error(
+    loader
+      ? 'The app’s UI test harness was read before it loaded: render, and build a session or ' +
+          'its rules, inside a hook or a test.'
+      : NOT_PROVIDED
+  )
 }
 
 /** The app's UI assembly, for a synchronous reader (`renderWithProviders`). */
