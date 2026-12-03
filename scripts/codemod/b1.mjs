@@ -263,21 +263,46 @@ export function selfPathLiterals(file, text) {
 }
 
 /**
- * The replacements that keep a moving file's self-built paths naming the same place: each span of
- * literals becomes one literal, the path from the file's new folder to where the old one pointed
- * (or to where that moved, when it is a moving file).
+ * The replacements that keep a file's self-built paths naming the same place: in every moving
+ * file, and in every other importer whose path names a moving file or a folder that moved whole
+ * (all its files to one folder, `gatheredFolder`). Each span of literals becomes one literal, the
+ * path from the file's folder (its new one, when it moves) to where the old one pointed now is.
+ * The upgrader and its tests are left alone (`frozenFiles`).
  */
-function selfPathRewrites(moving, read) {
+function selfPathRewrites(root, { moving, read, importers, frozen }) {
   const out = []
-  for (const m of moving.values()) {
-    if (!CODE.test(m.file) || m.file.endsWith('.d.mts')) continue
-    for (const l of selfPathLiterals(m.file, read(m.file))) {
-      const target = moving.get(l.value)?.dest ?? l.value
-      let rel = posix.relative(posix.dirname(m.dest), target) || '.'
+  const all = [...moving.values()]
+  const folders = new Map()
+  const placeOf = value => {
+    if (moving.has(value)) return moving.get(value).dest
+    if (!folders.has(value)) {
+      const abs = path.join(root, value)
+      const whole =
+        fs.existsSync(abs) &&
+        fs.statSync(abs).isDirectory() &&
+        walkFiles(root, `${value}/`).every(f => moving.has(f))
+      folders.set(value, whole ? gatheredFolder(value, all) : null)
+    }
+    return folders.get(value)
+  }
+  const files = new Set([...moving.keys(), ...importers])
+  for (const file of files) {
+    if (!CODE.test(file) || file.endsWith('.d.mts') || frozen.importers.has(file)) continue
+    const dest = moving.get(file)?.dest ?? file
+    let literals
+    try {
+      literals = selfPathLiterals(file, read(file))
+    } catch {
+      continue
+    }
+    for (const l of literals) {
+      const target = placeOf(l.value) ?? (dest === file ? null : l.value)
+      if (target === null) continue
+      let rel = posix.relative(posix.dirname(dest), target) || '.'
       if (l.url && !rel.startsWith('.')) rel = `./${rel}`
-      const was = read(m.file).slice(l.start, l.end)
+      const was = read(file).slice(l.start, l.end)
       const text = `${l.quote}${rel}${l.quote}`
-      if (was !== text) out.push({ file: m.file, start: l.start, end: l.end, text })
+      if (was !== text) out.push({ file, start: l.start, end: l.end, text })
     }
   }
   return out
@@ -433,7 +458,7 @@ export function planMove(
     }
   }
   const stylesheets = planStylesheets(root, { scope, moving, pkgOf, problems, read })
-  const selfPaths = selfPathRewrites(moving, read)
+  const selfPaths = selfPathRewrites(root, { moving, read, importers, frozen })
   return {
     selfPaths,
     frozen,

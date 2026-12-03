@@ -511,19 +511,14 @@ export const ALONE_REGISTRATIONS = Object.freeze({
 /**
  * The bindings a package compiled alone registers, in place of an app's `Cloudflare.Env`: the
  * test and eval kits hand the test env (`TestEnv`, the registered bindings plus secrets) to the
- * platform's file store and the agent runtime, whose binding types are all optional. Against the
- * read-only record of unknowns that a package alone sees otherwise, that is TypeScript's weak-type
- * error (TS2559); registered, it is the bindings those two read.
+ * agent runtime, whose binding type (`AgentRunEnv`, the jobs queue) is all optional. Against the
+ * read-only record of unknowns a package alone sees otherwise, that is TypeScript's weak-type
+ * error (TS2559); registered, it is the binding the runtime reads. A neutral type: a type that
+ * carries a Cloudflare one would cross the platform boundary (`cloudflare-alias`).
  */
 export const ALONE_BINDINGS = Object.freeze({
-  'kit-testkit': [
-    ['kit-platform-cloudflare/storage', 'StorageBindings'],
-    ['kit-agents/definition', 'AgentRunEnv'],
-  ],
-  'kit-evals': [
-    ['kit-platform-cloudflare/storage', 'StorageBindings'],
-    ['kit-agents/definition', 'AgentRunEnv'],
-  ],
+  'kit-testkit': [['kit-agents/definition', 'AgentRunEnv']],
+  'kit-evals': [['kit-agents/definition', 'AgentRunEnv']],
 })
 
 /**
