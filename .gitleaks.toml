@@ -5,6 +5,6 @@
 useDefault = true
 
 [allowlist]
-description = "Test fixtures that look like API keys"
-paths = ['''apps/cli/tests/helpers\.ts''']
-regexes = ['''_test_0123456789abcdefghijklmnopqrstuvwxyz''']
+description = "Test fixtures that look like API keys, and the package map (a list of module paths, one named routes/keys)"
+paths = ['''apps/cli/tests/helpers\.ts''', '''apps/cli/tests/names\.test\.ts''', '''apps/web/tests/kit/conformance/platform/limits\.ts''', '''scripts/lib/kit-packages\.mjs''']
+regexes = ['''_test_0123456789abcdefghijklmnopqrstuvwxyz''', '''acme_0123456789''', '''rl:auth-email:9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08''']
