@@ -141,11 +141,6 @@ const FILES: Record<string, string> = {
   'apps/web/scripts/dev-db.mjs': 'the dev database tooling names the kit’s containers',
   'apps/web/scripts/provision/cloudflare-dns.ts': 'provisioning tooling',
   'apps/web/scripts/provision/patch-toml.ts': 'provisioning tooling',
-  // Owned by concurrent slices: reworded when they land.
-  [kitFile('kit-ui/components/chat/FeedbackThumbs')]: 'a doc comment; the UI is another slice’s',
-  [kitFile('kit-ui/hooks/useFeedback')]: 'a doc comment; the UI is another slice’s',
-  [kitFile('kit-ai/chat/chat-turn')]: 'a doc comment; services/ai is another slice’s',
-  [kitFile('kit-ai/models/internal/tracing')]: 'a doc comment; services/ai is another slice’s',
 }
 
 interface Allow {

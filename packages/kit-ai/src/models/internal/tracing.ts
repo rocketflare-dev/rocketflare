@@ -2,14 +2,17 @@
  * `traceChatClient(client, trace, meta)` wraps a `ChatClient` so every `complete`/`stream` is one
  * `chat <model>` child of `trace` with usage: the model half of the tracing seam, beside the
  * client it wraps. The span machinery itself (`withAgentTrace`, `tracerFor`, the recorder) is
- * observability's (`api/observability/tracing.ts`).
+ * kit-core's observability (`observability/internal/tracing.ts`).
  */
 import type { TraceHandle, Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { ChatClient, ChatParams, ChatResult } from '../types'
 
 export interface TraceClientMeta {
   provider: string
-  /** Kept as `rocketflare.generation.name`; the span itself is `chat <model>` per semconv. */
+  /**
+   * Kept as the span's generation-name attribute (kit-core's `observability/recorder.ts`); the
+   * span itself is `chat <model>` per semconv.
+   */
   name?: string
 }
 

@@ -3,7 +3,7 @@
  * answers (`GET /api/feedback/mine`) so the thumbs draw their state; `useRateAnswer()` sets a vote
  * (`POST /api/feedback`) or withdraws it (`DELETE /api/feedback/:target/:targetId`) when the same
  * thumb is pressed twice. Every member may rate an answer they can read; reading everyone's votes
- * is admin-only and lives in the CLI (`rocketflare feedback list`), not here.
+ * is admin-only and lives in the CLI (its `feedback list` command), not here.
  */
 import type { FeedbackRating, FeedbackTarget } from '@rocketflare/kit-contracts/ai/evals'
 import {
