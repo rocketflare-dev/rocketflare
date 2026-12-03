@@ -4,6 +4,7 @@ import path from 'node:path'
 import react from '@vitejs/plugin-react'
 import { defaultClientConditions } from 'vite'
 import { defineConfig } from 'vitest/config'
+import { kitFile } from '../../scripts/lib/kit-files.mjs'
 import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
 import { applyCheckoutDatabase } from '../../scripts/lib/test-db.mjs'
 import {
@@ -35,8 +36,13 @@ const alias = {
    */
   '@testkit': path.resolve(import.meta.dirname, './tests/kit'),
   // Worker-only module: DurableObject / WorkflowEntrypoint base classes. Tests run under Node
-  // (real Postgres, `app.request(req, env)` with tests/mocks/bindings.ts), not workerd.
-  'cloudflare:workers': path.resolve(import.meta.dirname, './tests/mocks/cloudflare-workers.ts'),
+  // (real Postgres, `app.request(req, env)` with the platform package's binding fakes), not
+  // workerd. The stand-in is one of those fakes, found by its kit key wherever the package sits.
+  'cloudflare:workers': path.resolve(
+    import.meta.dirname,
+    '../..',
+    kitFile('kit-platform-cloudflare/testing/internal/cloudflare-workers')
+  ),
 }
 
 /**

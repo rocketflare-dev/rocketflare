@@ -6,6 +6,7 @@
  */
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
+import { kitFile } from '../../scripts/lib/kit-files.mjs'
 
 const web = path.resolve(import.meta.dirname, '../web')
 
@@ -14,7 +15,11 @@ export default defineConfig({
     alias: {
       '@': path.join(web, 'src'),
       // Worker-only module (DurableObject / WorkflowEntrypoint): the same Node stand-in the web tests use.
-      'cloudflare:workers': path.join(web, 'tests/mocks/cloudflare-workers.ts'),
+      'cloudflare:workers': path.resolve(
+        import.meta.dirname,
+        '../..',
+        kitFile('kit-platform-cloudflare/testing/internal/cloudflare-workers')
+      ),
     },
   },
   test: {
