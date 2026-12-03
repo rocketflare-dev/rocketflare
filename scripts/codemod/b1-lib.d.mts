@@ -1,0 +1,69 @@
+/**
+ * Hand-written types for `b1-lib.mjs` (the workspace has no `allowJs`). Keep in step with the
+ * exports there; `apps/web/tests/kit-only/codemod-b1.test.ts` typechecks against this.
+ */
+
+export const MODULE_EXT: RegExp
+export function destinationOf(
+  id: string,
+  file: string,
+  roots: Record<string, readonly (readonly [string, string])[]>
+): string | null
+export function destinationClashes(
+  moves: readonly { file: string; dest: string }[]
+): [string, string[]][]
+export function isRelative(specifier: string): boolean
+export function relativeSpecifier(fromFile: string, toFile: string, original: string): string
+export function packageSpecifier(id: string, subpath: string, scope?: string): string
+
+export interface ImportEnd {
+  file: string
+  dest: string
+  pkg: string | null
+}
+export type RewriteKind = 'unchanged' | 'relative' | 'package' | 'private' | 'escape'
+export function rewriteImport(args: {
+  importer: ImportEnd
+  target: ImportEnd
+  specifier: string
+  tierOf: (pkg: string, file: string) => 'public' | 'kit-internal' | null
+  subpathOf: (pkg: string, file: string) => string | null
+}): { specifier: string; kind: RewriteKind }
+
+export function applyReplacements(
+  source: string,
+  replacements: readonly { start: number; end: number; text: string }[]
+): string
+export function requote(literal: string, value: string): string
+
+export function packageGraph(
+  pairs: readonly { from: string; to: string }[]
+): Map<string, Set<string>>
+export function findCycles(graph: Map<string, Set<string>>): string[][]
+export function dependencyOrder(graph: Map<string, Set<string>>): string[]
+
+export function externalName(specifier: string): string | null
+export function exportsMap(
+  entries: readonly { subpath: string; file: string }[],
+  pkgDir: string,
+  extra?: Record<string, string>
+): Record<string, string>
+export function packageJson(args: {
+  id: string
+  version: string
+  exports: Record<string, string>
+  deps: readonly string[]
+  external: Record<string, string>
+  peers: readonly string[]
+  sideEffects: boolean | string[]
+  node: boolean
+}): Record<string, unknown>
+export function tsconfigFor(args: {
+  types: string[]
+  jsx: boolean
+  extraInclude?: string[]
+}): Record<string, unknown>
+export function stubSource(
+  specifier: string,
+  options: { hasDefault?: boolean; reason: string }
+): string
