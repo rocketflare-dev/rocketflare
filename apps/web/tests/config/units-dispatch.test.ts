@@ -3,13 +3,15 @@
  *
  * - every job type the composed envelope knows has exactly one handler across the units — the
  *   completeness check the consumer's mapped table used to give, now that each kit package's
- *   handlers live in its own unit;
+ *   handlers live in its own unit (a type of a kit unit the app left out has none);
  * - a kit unit's job and task are never the kill switch's business, and no kit unit appears in a
  *   list an app governs (Settings → Domains, grants);
  * - a cron task must say whether it runs per organisation or for all of them: a task that does not
  *   is a TYPE error (the `@ts-expect-error` lines below are checked by `pnpm typecheck`).
  */
 
+import { kitChatUnit } from '@rocketflare/kit-ai/chat/unit'
+import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import { jobDispatchOf } from '@rocketflare/kit-core/jobs/internal/consumer'
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { declaresTenancy, scheduledTasksOf } from '@rocketflare/kit-core/jobs/internal/scheduled'
@@ -29,6 +31,19 @@ import { serverUnits } from '@/units/server'
 
 const KIT_IDS: readonly string[] = Object.values(KIT_UNIT_IDS)
 
+/**
+ * The kit units an app may leave out (`pnpm examples remove feature-chat|feature-knowledge`). The
+ * job contract keeps their types, so a type of one the app does not register has no handler, and
+ * the consumer acknowledges it without running anything.
+ */
+const OPTIONAL_KIT_UNITS: readonly CoreUnit[] = [kitChatUnit, kitKnowledgeUnit]
+const registeredIds = new Set(kit.units.map(unit => unit.id))
+const leftOutTypes = new Set(
+  OPTIONAL_KIT_UNITS.filter(unit => !registeredIds.has(unit.id)).flatMap(unit =>
+    Object.keys(unit.jobHandlers ?? {})
+  )
+)
+
 describe('job dispatch over the units', () => {
   it('has exactly one handler for every job type the envelope knows', () => {
     const declared = new Map<string, string[]>()
@@ -39,6 +54,7 @@ describe('job dispatch over the units', () => {
     }
     const problems = JOB_TYPES.flatMap(type => {
       const owners = declared.get(type) ?? []
+      if (owners.length === 0 && leftOutTypes.has(type)) return []
       return owners.length === 1 ? [] : [`${type}: handled by [${owners.join(', ')}]`]
     })
     const unknown = [...declared.keys()].filter(type => !JOB_TYPES.includes(type as never))
@@ -86,8 +102,12 @@ describe('job dispatch over the units', () => {
 
 describe('the kit units', () => {
   it('come first, then exactly the installed plugins and domains', () => {
+    // Every kit unit but an optional one the app left out, in the kit's order.
+    const registered = KIT_IDS.filter(
+      id => registeredIds.has(id) || !OPTIONAL_KIT_UNITS.some(unit => unit.id === id)
+    )
     const ids = kit.units.map(u => u.id)
-    expect(ids.slice(0, KIT_IDS.length)).toEqual(KIT_IDS)
+    expect(ids.slice(0, registered.length)).toEqual(registered)
     expect(kit.units.filter(isGovernedUnit)).toEqual([...serverUnits])
   })
 

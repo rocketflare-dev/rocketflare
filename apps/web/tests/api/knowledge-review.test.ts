@@ -8,6 +8,7 @@
  * after it commits; a refused one sends nothing.
  */
 
+import { knowledgeEntities, knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import type {
   EntityActionResponse,
   EntityCard,
@@ -28,7 +29,6 @@ import {
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { knowledgeEntities, knowledgeFacts } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

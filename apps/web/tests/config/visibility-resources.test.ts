@@ -4,7 +4,7 @@
  * read at import. The kit's documents are kit-ai's unit's, so kit-core alone knows none.
  */
 
-import { kitAiUnit } from '@rocketflare/kit-ai/unit'
+import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import {
   type VisibilityResource,
   type VisibilityUnit,
@@ -26,8 +26,8 @@ describe('visibilityResources(units)', () => {
     expect(keys).toEqual(['a:one', 'b:two', 'b:three'])
   })
 
-  it("carries the documents on kit-ai's unit", () => {
-    expect(visibilityResources([kitAiUnit, unit('a:one')]).map(r => r.key)).toEqual([
+  it("carries the documents on kit-ai's knowledge unit", () => {
+    expect(visibilityResources([kitKnowledgeUnit, unit('a:one')]).map(r => r.key)).toEqual([
       'document',
       'a:one',
     ])

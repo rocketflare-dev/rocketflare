@@ -1,7 +1,8 @@
 /**
  * `pnpm examples` (`scripts/lib/examples-lib.mjs`): which examples a checkout has and what needs
  * what, the removal plan (refused whole when a dependent would be left behind, a kept surface is
- * named or an id is unknown), and the five edit kinds applied to source — each idempotent, each
+ * named or an id is unknown; an optional feature with a recipe by name only), and the six edit
+ * kinds applied to source — each idempotent, each
  * reading the file with the parser rather than a regex. Everything runs over fixture trees;
  * whether the KIT's own recipes match the kit's files is `example-recipes.test.ts`. Kit-only, as
  * the tests of the kit's other tooling are: a copy runs the command and receives it tested.
@@ -177,6 +178,41 @@ describe('the plan', () => {
     expect(all.kept).toEqual([{ id: 'model', reason: 'rewrite it for your app' }])
   })
 
+  it('removes an optional feature with a recipe by name only, naming its tables and migration', () => {
+    const feature = {
+      id: 'feature-gamma',
+      kind: 'optional-feature',
+      label: 'The gamma feature',
+      anchor: 'src/gamma.ts',
+      paths: ['src/gamma.ts'],
+      registries: ['src/app.ts'],
+      remove: {
+        edits: [{ file: 'src/app.ts', lines: ['// gamma'] }],
+        tables: ['gamma_rows'],
+      },
+    }
+    const manifest = { ...MANIFEST, surfaces: [...MANIFEST.surfaces, feature] }
+    const root = checkout(manifest)
+    writeFileSync(path.join(root, 'src/gamma.ts'), 'export const gamma = 1\n')
+    // `--all` is the examples: a feature is a capability, never demo content.
+    expect(planRemoval(root, manifest, { all: true }).ids).toEqual(['alpha', 'beta'])
+    const plan = planRemoval(root, manifest, { ids: ['feature-gamma'] })
+    expect(plan.refused).toEqual([])
+    expect(plan.features).toEqual(['feature-gamma'])
+    expect(plan.deletes).toEqual(['src/gamma.ts'])
+    expect(plan.tables).toEqual(['gamma_rows'])
+    expect(renderPlan(root, plan)).toContain(
+      'pnpm db:generate --name remove-feature-gamma   # read the SQL: DROP TABLE gamma_rows'
+    )
+    // A feature with no recipe is not the command's to remove.
+    expect(planRemoval(root, manifest, { ids: ['core-thing'] }).refused).toEqual([
+      expect.stringMatching(/'core-thing' is not an example or a removable feature/),
+    ])
+    const list = renderList(listExamples(root, manifest))
+    expect(list).toMatch(/Features this checkout can remove[^\n]*\n\n {2}present +feature-gamma/)
+    expect(list).not.toContain('core-thing')
+  })
+
   it('refuses an example with no recipe, pointing at the upgrade and the by-hand route', () => {
     const manifest = {
       ...MANIFEST,
@@ -278,6 +314,69 @@ describe('the edits', () => {
     )
   })
 
+  it('entries: a member path, a tuple by its first element, an object by its id', () => {
+    const src = [
+      'const items = [KIT_NAV.home, KIT_NAV.chat, KIT_NAV.search]',
+      'const mounts = [',
+      "  ['/api/a', aRouter],",
+      '  // the chat mount',
+      "  ['/api/chat', chatRouter],",
+      "  ['/api/b', bRouter, gate],",
+      ']',
+      'const SECTIONS = [',
+      '  // feature-chat',
+      "  { id: 'chat', order: 0 },",
+      "  { id: 'team', order: 1 },",
+      ']',
+      '',
+    ].join('\n')
+    const nav = applyEdit('x.ts', src, {
+      file: 'x.ts',
+      entries: ['KIT_NAV.chat', 'KIT_NAV.search'],
+      in: 'items',
+    })
+    expect(nav.text).toContain('const items = [KIT_NAV.home]\n')
+    const mounts = applyEdit('x.ts', src, { file: 'x.ts', entries: ['/api/chat'], in: 'mounts' })
+    expect(mounts.found).toEqual(['/api/chat'])
+    expect(mounts.text).toContain("  ['/api/a', aRouter],\n  ['/api/b', bRouter, gate],\n]")
+    const sections = applyEdit('x.ts', src, { file: 'x.ts', entries: ['chat'], in: 'SECTIONS' })
+    expect(sections.text).toContain("const SECTIONS = [\n  { id: 'team', order: 1 },\n]")
+  })
+
+  it('routes: the JSX element by its path, with the comment right above it', () => {
+    const src = [
+      'export const App = () => (',
+      '  <Routes>',
+      '    <Route path="/" element={<Home />} />',
+      '    {/* The chat page. */}',
+      '    <Route',
+      '      path="/chat/:id?"',
+      '      element={',
+      '        <Guard>',
+      '          <ChatPage />',
+      '        </Guard>',
+      '      }',
+      '    />',
+      '    <Route path="/search" element={<SearchPage />} />',
+      '  </Routes>',
+      ')',
+      '',
+    ].join('\n')
+    const out = applyEdit('x.tsx', src, { file: 'x.tsx', routes: ['/chat/:id?', '/search', '/x'] })
+    expect(out.found).toEqual(['/chat/:id?', '/search'])
+    expect(out.text).toBe(
+      [
+        'export const App = () => (',
+        '  <Routes>',
+        '    <Route path="/" element={<Home />} />',
+        '  </Routes>',
+        ')',
+        '',
+      ].join('\n')
+    )
+    expect(applyEdit('x.tsx', out.text, { file: 'x.tsx', routes: ['/search'] }).found).toEqual([])
+  })
+
   it('entries: a property inside a call argument, and a whole list emptied', () => {
     const src = 'run({\n  agents: {\n    one: { a: 1 },\n    two: 2,\n  },\n  other: 1,\n})\n'
     const out = applyEdit('x.ts', src, { file: 'x.ts', entries: ['one', 'two'], in: 'agents' })
@@ -367,10 +466,12 @@ describe('the edits', () => {
 })
 
 describe('recipe problems', () => {
-  it('accepts the five kinds, a kept surface, commands and steps', () => {
+  it('accepts the six kinds, a kept surface, commands, steps and tables', () => {
     for (const s of MANIFEST.surfaces) expect(recipeProblems(s)).toEqual([])
     expect(editProblems({ file: 'a.ts', from: 'x', to: 'y' })).toEqual([])
     expect(editProblems({ file: 'a.ts', statements: ['X'] })).toEqual([])
+    expect(editProblems({ file: 'a.tsx', routes: ['/x'] })).toEqual([])
+    expect(recipeProblems({ id: 's', remove: { tables: ['a_rows'] } })).toEqual([])
   })
 
   it('refuses a malformed recipe, naming what is wrong', () => {
@@ -384,11 +485,14 @@ describe('recipe problems', () => {
     ])
     expect(editProblems({ file: '../a.ts', lines: ['x'], specifiers: ['y'] })).toEqual([
       "edit.file has a '..' path segment",
-      'edit needs exactly one of lines, from, statements, specifiers, entries (has lines, specifiers)',
+      'edit needs exactly one of lines, from, statements, specifiers, entries, routes (has lines, specifiers)',
     ])
     expect(editProblems({ file: 'a.md', statements: ['X'] })).toEqual([
       'edit: statements edits read source files only',
     ])
     expect(editProblems({ file: 'a.ts', entries: ['x'] })).toEqual(['edit.in must name the list'])
+    expect(recipeProblems({ id: 's', remove: { tables: ['Bad-Name'] } })).toEqual([
+      "s: remove.tables: 'Bad-Name' is not a table name",
+    ])
   })
 })

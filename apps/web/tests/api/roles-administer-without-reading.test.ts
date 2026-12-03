@@ -11,6 +11,7 @@
  * a run stamped `groups` of a unit the admin holds no grant in, a document shared with a group
  * they are not in — and keeps the rest.
  */
+import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import {
   kitRoles,
@@ -24,14 +25,7 @@ import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
-import {
-  agentRuns,
-  documentGroups,
-  documents,
-  domainSettings,
-  groups,
-  groupTypes,
-} from '@/db/schema'
+import { agentRuns, domainSettings, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
 import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'

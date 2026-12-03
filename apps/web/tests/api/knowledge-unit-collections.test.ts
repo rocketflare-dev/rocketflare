@@ -13,6 +13,7 @@ import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { documents } from '@rocketflare/kit-ai/schema'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import {
   createTestEnv,
@@ -22,14 +23,7 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import {
-  documents,
-  domainGrants,
-  domainSettings,
-  groupMembers,
-  groups,
-  groupTypes,
-} from '@/db/schema'
+import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { ingestDocument } from '@/plugins/api'
 import { aguiFrames, FakeChatClient } from '../helpers/ai'
 import {

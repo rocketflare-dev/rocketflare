@@ -5,8 +5,8 @@
  * sides live next to their tables.
  *
  * The shell's file: drizzle allows one `relations()` call per table, and an app adds its own fields.
- * Each kit package exports the fields it contributes as a part (`pkg/<package>-relations.ts`), and
- * the call here spreads them, so this file only composes parts (and holds the app's own fields, if it
+ * Each kit unit exports the fields it contributes as a part (a package's `relations`; kit-ai's
+ * three units one each), and the call here spreads one per registered unit, so this file only composes parts (and holds the app's own fields, if it
  * adds any). `aiUsageRelations` is composed here too: its `agentRun` field is kit-agents'.
  */
 
@@ -15,11 +15,13 @@ import {
   agentsTenantRelations,
   agentsUserRelations,
 } from '@rocketflare/kit-agents/relations'
+import { chatTenantRelations, chatUserRelations } from '@rocketflare/kit-ai/chat/relations'
 import {
-  aiTenantRelations,
-  aiUsageOwnRelations,
-  aiUserRelations,
-} from '@rocketflare/kit-ai/relations'
+  knowledgeTenantRelations,
+  knowledgeUserRelations,
+} from '@rocketflare/kit-ai/knowledge/relations'
+import { aiBaseTenantRelations } from '@rocketflare/kit-ai/models/relations'
+import { aiUsageOwnRelations } from '@rocketflare/kit-ai/relations'
 import { aiUsage } from '@rocketflare/kit-ai/spend/tables/ai-usage'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
@@ -28,13 +30,16 @@ import { relations } from 'drizzle-orm'
 
 export const usersRelations = relations(users, helpers => ({
   ...coreUserRelations(helpers),
-  ...aiUserRelations(helpers),
+  ...chatUserRelations(helpers),
+  ...knowledgeUserRelations(helpers),
   ...agentsUserRelations(helpers),
 }))
 
 export const tenantsRelations = relations(tenants, helpers => ({
   ...coreTenantRelations(helpers),
-  ...aiTenantRelations(helpers),
+  ...aiBaseTenantRelations(helpers),
+  ...chatTenantRelations(helpers),
+  ...knowledgeTenantRelations(helpers),
   ...agentsTenantRelations(helpers),
 }))
 

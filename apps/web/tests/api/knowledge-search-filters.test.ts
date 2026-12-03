@@ -11,6 +11,7 @@
  */
 
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import {
   documentFacetsSchema,
   searchResponseSchema,
@@ -25,7 +26,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { chunks, documents, groupMembers, groups, groupTypes } from '@/db/schema'
+import { groupMembers, groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

@@ -558,6 +558,18 @@ export const LAYOUT = Object.freeze({
     ],
     large: {},
     single: {},
+    added: {
+      'chat/unit.ts':
+        'chat and knowledge are units of their own, so an app can leave either out: the chat unit',
+      'chat/schema.ts': "the chat unit's schema slice",
+      'chat/relations.ts': "the chat unit's relation part",
+      'knowledge/unit.ts':
+        'chat and knowledge are units of their own, so an app can leave either out: the knowledge unit',
+      'knowledge/schema.ts': "the knowledge unit's schema slice",
+      'knowledge/relations.ts': "the knowledge unit's relation part",
+      'models/schema.ts': "the AI base unit's schema slice, beside the inference context's tables",
+      'models/relations.ts': "the AI base unit's relation part",
+    },
   },
 
   'kit-agents': {

@@ -18,7 +18,7 @@ import {
 import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
 import type { DeclaredBy } from '@rocketflare/kit-contracts/registry/units'
-import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import type { AiInferenceDatabase } from '../../models/internal/database'
 import { type PromptOverrideRow, promptOverrides } from '../../schema'
@@ -266,9 +266,33 @@ export type MergedPromptRegistry = typeof CORE_PROMPT_REGISTRY &
  */
 export function promptRegistry(units: readonly PromptUnit[]): MergedPromptRegistry {
   return {
-    ...CORE_PROMPT_REGISTRY,
+    ...corePrompts(units),
     ...(Object.assign({}, ...units.map(u => u.prompts ?? {})) as PromptRegistry),
   } as MergedPromptRegistry
+}
+
+/**
+ * The core prompts that belong to one of kit-ai's optional units: listed only while that unit is
+ * registered, so a copy without chat or knowledge has no such prompt to see, override or point at
+ * a model. The rest are the AI base's, always present.
+ */
+const CORE_PROMPT_UNITS: Readonly<Partial<Record<keyof typeof CORE_PROMPT_REGISTRY, string>>> = {
+  chat: KIT_UNIT_IDS.chat,
+  'chat-compaction': KIT_UNIT_IDS.chat,
+  'knowledge-extract': KIT_UNIT_IDS.knowledge,
+  'knowledge-context': KIT_UNIT_IDS.knowledge,
+  'knowledge-decide': KIT_UNIT_IDS.knowledge,
+}
+
+/** {@link CORE_PROMPT_REGISTRY} without the prompts of an optional unit missing from `units`. */
+function corePrompts(units: readonly PromptUnit[]): Partial<typeof CORE_PROMPT_REGISTRY> {
+  const present = new Set(units.map(unit => unit.id))
+  return Object.fromEntries(
+    Object.entries(CORE_PROMPT_REGISTRY).filter(([key]) => {
+      const owner = CORE_PROMPT_UNITS[key as keyof typeof CORE_PROMPT_REGISTRY]
+      return owner === undefined || present.has(owner)
+    })
+  )
 }
 
 /** Every registry key, core first, in the order {@link promptRegistry} merges them. */

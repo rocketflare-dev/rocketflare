@@ -1,12 +1,13 @@
 /** Hand-written types for `examples-lib.mjs` (the workspace has no `allowJs`). */
 
-/** One edit to a file an example does not own: exactly one of the five kinds. */
+/** One edit to a file an example does not own: exactly one of the six kinds. */
 export type ExampleEdit = { file: string } & (
   | { lines: string[] }
   | { from: string; to: string }
   | { statements: string[] }
   | { specifiers: string[] }
   | { entries: string[]; in: string }
+  | { routes: string[] }
 )
 
 /** A surface's `remove` recipe in `.rocketflare.json`. */
@@ -15,6 +16,8 @@ export interface RemoveRecipe {
   edits?: ExampleEdit[]
   run?: string[]
   steps?: string[]
+  /** A feature's tables, which a kit package defines: dropped by the migration step. */
+  tables?: string[]
 }
 
 export interface ExampleSurface {
@@ -55,6 +58,8 @@ export interface PlannedWrite {
 
 export interface RemovalPlan {
   ids: string[]
+  /** The optional features among `ids`. */
+  features: string[]
   plugins: string[]
   absent: string[]
   kept: { id: string; reason: string }[]
@@ -68,7 +73,9 @@ export interface RemovalPlan {
 
 export const EDIT_KINDS: readonly string[]
 export const MIGRATION_NAME: string
+export function migrationName(plan: Pick<RemovalPlan, 'features'>): string
 export function exampleSurfaces(manifest: unknown): ExampleSurface[]
+export function removableSurfaces(manifest: unknown): ExampleSurface[]
 export function requiredBy(surface: unknown): string[]
 export function recipeProblems(surface: unknown): string[]
 export function editProblems(edit: unknown, at?: string): string[]

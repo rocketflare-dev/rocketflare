@@ -6,12 +6,12 @@
  */
 
 import { deleteExternalDocument } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { documents, knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { documents, knowledgeFacts } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

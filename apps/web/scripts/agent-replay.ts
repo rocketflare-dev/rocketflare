@@ -25,7 +25,7 @@
 
 import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
 import { agentDirectory } from '../src/api/services/agents/registry'
-import * as schema from '../src/db/schema'
+import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
 import { runAgentReplay } from './lib/agent-replay'
 
@@ -36,7 +36,7 @@ runAgentReplay(
     agents: agentDirectory,
     units: kit.units,
     contracts: kit.contracts,
-    openDatabase: url => getScriptDatabase(url, process.env, schema),
+    openDatabase: url => getScriptDatabase(url, process.env, registeredSchema),
     config: env => kit.config(env),
     platform: (env, config) => kit.platform(env, config),
   },

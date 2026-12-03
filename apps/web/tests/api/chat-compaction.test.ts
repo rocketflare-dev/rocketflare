@@ -11,6 +11,7 @@
 
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import { CHAT_COMPACTION_MIN_CHARS } from '@rocketflare/kit-contracts/ai/chat'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -22,7 +23,6 @@ import {
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { conversations, messages } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleChatCompact } from '../../../../packages/kit-ai/src/chat/chat-compact'
 import { aguiFrames, customEvent, FakeChatClient } from '../helpers/ai'

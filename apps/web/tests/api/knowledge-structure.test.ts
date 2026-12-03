@@ -12,8 +12,10 @@
  * - the dense leg reads only chunks of the query vector's model: another model's chunk is still
  *   found by keyword.
  */
+
 import { createHash } from 'node:crypto'
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import { documentSchema, searchResponseSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   createTestEnv,
@@ -23,7 +25,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { chunks, documents, files } from '@/db/schema'
+import { files } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'

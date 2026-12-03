@@ -14,6 +14,7 @@
  * visibility (a SQL predicate the rules do not reach yet), so `checkMatrix` refuses a condition on
  * `read Document` — asserted at the end.
  */
+import { documents } from '@rocketflare/kit-ai/schema'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import {
@@ -30,7 +31,7 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { and, eq, inArray } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
-import { agentRuns, documents } from '@/db/schema'
+import { agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
 import {
   createTestSession,

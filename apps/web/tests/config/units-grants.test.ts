@@ -11,6 +11,7 @@
  *   used to give), and the kit's targets come before any plugin's.
  */
 
+import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import { CORE_UPLOAD_TARGETS } from '@rocketflare/kit-contracts/uploads'
 import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
 import { uploadTargets } from '@rocketflare/kit-core/files/upload-targets'
@@ -138,10 +139,12 @@ describe('Home parts over the units', () => {
         kit.units.filter(u => u.homeSections?.[part]).map(u => u.id),
       ])
     )
+    // Chat's and knowledge's parts are their units', which an app may leave out.
+    const ifRegistered = (id: string) => (kit.units.some(u => u.id === id) ? [id] : [])
     expect(owners).toEqual({
-      chat: [KIT_UNIT_IDS.ai],
+      chat: ifRegistered(KIT_UNIT_IDS.chat),
       agents: [KIT_UNIT_IDS.agents],
-      knowledge: [KIT_UNIT_IDS.ai],
+      knowledge: ifRegistered(KIT_UNIT_IDS.knowledge),
       spend: [KIT_UNIT_IDS.ai],
     })
   })
@@ -149,13 +152,17 @@ describe('Home parts over the units', () => {
 
 describe('upload targets over the units', () => {
   it('carries every core target on exactly one kit unit, before any other target', () => {
-    const carriers = CORE_UPLOAD_TARGETS.map(id =>
+    // `documents` is the knowledge unit's, which an app may leave out: then nothing carries it,
+    // and an upload naming it is a 400 `unknown_upload_target`.
+    const leftOut = kit.units.some(u => u.id === kitKnowledgeUnit.id)
+      ? []
+      : kitKnowledgeUnit.uploadTargetHandlers.map(t => t.id)
+    const core = CORE_UPLOAD_TARGETS.filter(id => !leftOut.includes(id))
+    const carriers = core.map(id =>
       kit.units.filter(u => u.uploadTargetHandlers?.some(t => t.id === id)).map(u => u.kind)
     )
-    expect(carriers).toEqual(CORE_UPLOAD_TARGETS.map(() => ['kit']))
-    expect([...uploadTargets(kit.units).keys()].slice(0, CORE_UPLOAD_TARGETS.length)).toEqual([
-      ...CORE_UPLOAD_TARGETS,
-    ])
+    expect(carriers).toEqual(core.map(() => ['kit']))
+    expect([...uploadTargets(kit.units).keys()].slice(0, core.length)).toEqual(core)
     expect(uploadTargets([]).size).toBe(0)
   })
 })

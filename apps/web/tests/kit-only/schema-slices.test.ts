@@ -31,12 +31,27 @@ const SCHEMA_DIR = 'apps/web/src/db/schema'
 const BARREL = `${SCHEMA_DIR}/index.ts`
 const RELATIONS = `${SCHEMA_DIR}/relations.ts`
 const KIT_FACADE = kitFile('kit-sdk/schema-symbols')
+/**
+ * The slices the barrel composes. kit-ai's is one per unit (the base's tables, chat's, knowledge's),
+ * so an app that leaves a unit out drops its line; `kit-ai/schema` re-exports all three.
+ */
 const SLICES = {
   core: kitFile('kit-core/schema'),
-  ai: kitFile('kit-ai/schema'),
+  aiChat: kitFile('kit-ai/chat/schema'),
+  aiKnowledge: kitFile('kit-ai/knowledge/schema'),
+  aiModels: kitFile('kit-ai/models/schema'),
   agents: kitFile('kit-agents/schema'),
   mcp: kitFile('kit-mcp/schema'),
 } as const
+/** The package that owns each slice. */
+const SLICE_PACKAGE: Record<keyof typeof SLICES, string> = {
+  core: 'kit-core',
+  aiChat: 'kit-ai',
+  aiKnowledge: 'kit-ai',
+  aiModels: 'kit-ai',
+  agents: 'kit-agents',
+  mcp: 'kit-mcp',
+}
 /**
  * Every kit table file: each package's `tables/` folders (an area's, and its `internal/`'s), and
  * kit-core's column helpers and row-level security builder, which its slice re-exports.
@@ -134,7 +149,9 @@ describe('the schema barrel across its split into package slices', () => {
         sliceOf.set(file, slice)
         // The slice's package owns the file (the package map in scripts/lib/kit-packages.mjs).
         const owner = classifyFile(file, { map, domains: [] })
-        expect('group' in owner ? owner.group : owner, file).toBe(`kit-${slice}`)
+        expect('group' in owner ? owner.group : owner, file).toBe(
+          SLICE_PACKAGE[slice as keyof typeof SLICES]
+        )
       }
     }
     // A floor: 50 files (48 table files and the two helpers) when it was set. A folder that
@@ -148,12 +165,16 @@ describe('the schema barrel across its split into package slices', () => {
     // Every field of a kit table's `relations()` call comes from a part (`pkg/*-relations.ts`).
     expect(source).not.toMatch(/helpers\.(many|one)\(/)
     const spreads = [...source.matchAll(/\.\.\.(\w+)\(helpers\)/g)].map(m => m[1])
+    // kit-ai's parts are one per unit, so an app that leaves a unit out drops its spreads.
     expect(spreads).toEqual([
       'coreUserRelations',
-      'aiUserRelations',
+      'chatUserRelations',
+      'knowledgeUserRelations',
       'agentsUserRelations',
       'coreTenantRelations',
-      'aiTenantRelations',
+      'aiBaseTenantRelations',
+      'chatTenantRelations',
+      'knowledgeTenantRelations',
       'agentsTenantRelations',
       'aiUsageOwnRelations',
       'agentsAiUsageRelations',
@@ -183,7 +204,9 @@ describe('the schema barrel across its split into package slices', () => {
     // once they move, which Biome sorts before the relative lines.
     expect(lines.map(spec => importTarget(BARREL, spec))).toEqual([
       SLICES.agents,
-      SLICES.ai,
+      SLICES.aiChat,
+      SLICES.aiKnowledge,
+      SLICES.aiModels,
       SLICES.core,
       SLICES.mcp,
       'apps/web/src/app-schema.ts',

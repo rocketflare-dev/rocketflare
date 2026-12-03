@@ -293,8 +293,9 @@ describe('the consumer reads the stamp', () => {
     await removeMember(tenant.id, member.id)
     const { seen, dropped } = await consume(job, 'chat.compact', { lostAccess: 'run-as-system' })
     expect(seen[0]?.ctx.actor).toEqual({
+      // `chat.compact` is the chat unit's job, so it runs as that unit.
       kind: 'system',
-      unit: KIT_UNIT_IDS.ai,
+      unit: KIT_UNIT_IDS.chat,
       onBehalfOf: member.id,
     })
     expect(dropped).not.toHaveBeenCalled()
@@ -405,7 +406,7 @@ describe('the producer stamps', () => {
       },
     })
     const sent = stubs(env).queue.messages.map(m => (m.body as JobEnvelope).actor)
-    expect(sent).toEqual([{ kind: 'system', unit: KIT_UNIT_IDS.ai }])
+    expect(sent).toEqual([{ kind: 'system', unit: KIT_UNIT_IDS.chat }])
   })
 
   it('a cron task runs as the unit that registered it, and stamps what it enqueues', async () => {

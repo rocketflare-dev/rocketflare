@@ -38,6 +38,7 @@ import type {
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
 import { agentRunEvents, agentRuns, aiFeedback } from '../schema'
@@ -224,6 +225,15 @@ async function caseFromRun(db: AgentsDatabase, tenantId: string, runId: string):
   })
 }
 
+/**
+ * Whether the app registers the chat unit (`kit:chat`), whose `messages` a message target reads.
+ * Without it the table is gone, so a message id is as unknown as a made-up one. `undefined` (a
+ * caller that passes no units) keeps the behaviour from before chat was a unit of its own.
+ */
+function hasChat(units: readonly CoreUnit[] | undefined): boolean {
+  return units === undefined || units.some(unit => unit.id === KIT_UNIT_IDS.chat)
+}
+
 function exportEvalCase(
   db: AgentsDatabase,
   tenantId: string,
@@ -238,10 +248,19 @@ function exportEvalCase(
  * (404 `message_not_found` / `agent_run_not_found` — another tenant's id included).
  */
 export async function exportEvalCaseAs(
-  deps: { db: AgentsDatabase; tenantId: string; auth: Pick<AuthContext, 'ability' | 'actor'> },
+  deps: {
+    db: AgentsDatabase
+    tenantId: string
+    auth: Pick<AuthContext, 'ability' | 'actor'>
+    /** The app's units (`unitsOf(c)`): without the chat unit a message id is a 404. */
+    units?: readonly CoreUnit[]
+  },
   query: EvalExportQuery
 ): Promise<EvalExportResponse> {
   assertCan(deps.auth.ability, 'read', 'Feedback')
+  if (query.messageId && !hasChat(deps.units)) {
+    throw new NotFoundError('Message not found', 'message_not_found')
+  }
   const evalCase = await exportEvalCase(deps.db, deps.tenantId, query)
   return evalExportResponseSchema.parse({ case: evalCase, containsTenantData: true })
 }

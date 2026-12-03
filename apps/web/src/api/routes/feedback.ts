@@ -24,6 +24,7 @@ import {
   feedbackMineResponseSchema,
   feedbackTargetParamSchema,
 } from '@rocketflare/kit-contracts/ai/evals'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
@@ -32,7 +33,10 @@ export const feedbackRouter = createRouter()
 
 feedbackRouter.post('/', validate('json', createFeedbackRequestSchema), async c => {
   const { db, tenantId, auth, tracer } = withAuthAndDb(c)
-  return c.json(await recordFeedbackAs({ db, tenantId, auth, tracer }, c.req.valid('json')), 201)
+  return c.json(
+    await recordFeedbackAs({ db, tenantId, auth, tracer, units: unitsOf(c) }, c.req.valid('json')),
+    201
+  )
 })
 
 feedbackRouter.delete(

@@ -1,10 +1,12 @@
 #!/usr/bin/env node
 /**
- * `pnpm examples` — list the kit's examples in this checkout, and remove them.
+ * `pnpm examples` — list the kit's examples in this checkout, and remove them, or remove an
+ * optional feature that carries a recipe (`feature-chat`, `feature-knowledge`).
  *
- *     pnpm examples [list]                     every example, present or not, and what needs what
+ *     pnpm examples [list]                     every example and removable feature, and what needs what
  *     pnpm examples remove <id…> [--apply]     the plan; --apply carries it out
- *     pnpm examples remove --all [--apply]     every present example (the kept ones excepted)
+ *     pnpm examples remove --all [--apply]     every present example (the kept ones and every
+ *                                              feature excepted)
  *       --allow-dirty                          apply onto a tree with uncommitted changes
  *
  * An example is demo content an app deletes or replaces (`docs/ADAPTING.md` §2). What removing one
@@ -35,10 +37,11 @@ const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..
 const USAGE = `usage: pnpm examples [list]
        pnpm examples remove <id…> | --all [--apply] [--allow-dirty]
 
-  list                 every example in this checkout: present, removed or kept, and what needs what
-  remove <id…>         print the plan for removing these examples; nothing is written
+  list                 every example in this checkout: present, removed or kept, and what needs what;
+                       then the optional features it can remove (feature-chat, feature-knowledge)
+  remove <id…>         print the plan for removing these examples or features; nothing is written
   remove --all         the same for every present example (a kept one, such as the threat model,
-                       is never removed)
+                       is never removed, and neither is a feature: name it)
     --apply            carry the plan out: plugins through pnpm plugin remove, then the deletes,
                        the edits, the formatting and the commands the recipes name
     --allow-dirty      apply onto a tree with uncommitted changes
@@ -64,7 +67,7 @@ function parseArgs(argv) {
   if (args.command === 'list' && (args.ids.length || args.all || args.apply))
     stop(2, '`list` takes no ids or flags', '', USAGE)
   if (args.command === 'remove' && !args.all && args.ids.length === 0)
-    stop(2, 'name the examples to remove, or pass --all', '', USAGE)
+    stop(2, 'name the examples or features to remove, or pass --all', '', USAGE)
   if (args.command === 'remove' && args.all && args.ids.length)
     stop(2, 'pass ids or --all, not both', '', USAGE)
   return args

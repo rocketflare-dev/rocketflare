@@ -13,6 +13,7 @@
 import { enqueueRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { conversations, documentGroups, documents, messages } from '@rocketflare/kit-ai/schema'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
@@ -56,17 +57,7 @@ import { afterAll, beforeAll } from 'vitest'
 import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
-import {
-  accessRequests,
-  agentRuns,
-  conversations,
-  documentGroups,
-  documents,
-  groups,
-  groupTypes,
-  messages,
-  teamInvitations,
-} from '@/db/schema'
+import { accessRequests, agentRuns, groups, groupTypes, teamInvitations } from '@/db/schema'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   bearerHeader,

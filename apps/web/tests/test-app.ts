@@ -14,7 +14,7 @@ provideTestApp(async () => {
   // One at a time, the app first, as its entry imports it: a concurrent import of a barrel the app
   // also imports can meet a test file's `vi.mock` factory half-way and get the real module.
   const { kit } = await import('@/kit')
-  const schema = await import('@/db/schema')
+  const { registeredSchema: schema } = await import('@/db/registered-schema')
   const { serverPlugins } = await import('@/plugins/server')
   const { APP_DOMAINS } = await import('@/app')
   return {

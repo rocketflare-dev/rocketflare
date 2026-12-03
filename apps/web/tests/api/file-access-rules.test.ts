@@ -13,6 +13,7 @@
  */
 
 import { deleteFile, openFile } from '@rocketflare/kit-ai/knowledge/documents/files'
+import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { filePath } from '@rocketflare/kit-contracts/files'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
@@ -21,16 +22,7 @@ import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/in
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import {
-  activityEvents,
-  documentGroups,
-  documents,
-  files,
-  groupMembers,
-  groups,
-  groupTypes,
-  users,
-} from '@/db/schema'
+import { activityEvents, files, groupMembers, groups, groupTypes, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

@@ -4,11 +4,12 @@
  * activity, invitations or spend; spend appears only with a daily budget set.
  */
 
+import { documents } from '@rocketflare/kit-ai/schema'
 import { homeSummarySchema } from '@rocketflare/kit-contracts/home'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { describe, expect, it } from 'vitest'
-import { activityEvents, agentRuns, aiUsage, documents } from '@/db/schema'
+import { activityEvents, agentRuns, aiUsage } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,

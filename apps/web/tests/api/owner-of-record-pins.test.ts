@@ -9,6 +9,7 @@
  * CLI's), a READ-only API key, and an MCP token's auth context through the services (no MCP tool
  * writes a document). Lists compare every row, by name.
  */
+
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import {
@@ -17,11 +18,12 @@ import {
   setDocumentVisibility,
 } from '@rocketflare/kit-ai/knowledge/documents/documents'
 import { deleteFile } from '@rocketflare/kit-ai/knowledge/documents/files'
+import { documents } from '@rocketflare/kit-ai/schema'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { documents, files } from '@/db/schema'
+import { files } from '@/db/schema'
 import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,

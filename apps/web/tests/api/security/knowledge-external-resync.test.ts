@@ -6,6 +6,7 @@
 
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
+import { chunks } from '@rocketflare/kit-ai/schema'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   createTestEnv,
@@ -14,7 +15,6 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { chunks } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'

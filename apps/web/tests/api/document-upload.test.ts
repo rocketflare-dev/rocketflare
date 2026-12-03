@@ -10,6 +10,7 @@
  * the object and the `files` row; `DELETE /api/files/:id` on the original → 409 `owned_by_document`;
  * cross-tenant 404; anon 401.
  */
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import { documentSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   createTestEnv,
@@ -18,7 +19,7 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { chunks, documents, files } from '@/db/schema'
+import { files } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,

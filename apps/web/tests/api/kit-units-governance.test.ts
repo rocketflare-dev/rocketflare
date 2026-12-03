@@ -50,7 +50,11 @@ const GOVERNED_IDS = kit.units.filter(isGovernedUnit).map(u => u.id)
 
 describe('the kit units in kit.units', () => {
   it('are in the list a request carries', () => {
-    expect(kit.units.map(u => u.id)).toEqual(expect.arrayContaining(KIT_IDS))
+    // Chat and knowledge are kit units an app may leave out; the others are always there.
+    const optional: string[] = [KIT_UNIT_IDS.chat, KIT_UNIT_IDS.knowledge]
+    expect(kit.units.map(u => u.id)).toEqual(
+      expect.arrayContaining(KIT_IDS.filter(id => !optional.includes(id)))
+    )
     expect(GOVERNED_IDS.length).toBeGreaterThan(0)
   })
 

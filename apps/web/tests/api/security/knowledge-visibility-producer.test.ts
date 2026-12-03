@@ -21,6 +21,7 @@ import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
 } from '@rocketflare/kit-ai/models/internal/resolve'
+import { knowledgeEntities } from '@rocketflare/kit-ai/schema'
 import { entityCardSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import {
@@ -32,7 +33,7 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes, knowledgeEntities } from '@/db/schema'
+import { groupMembers, groups, groupTypes } from '@/db/schema'
 import type {
   EntityQuestion,
   JudgeAnswer,

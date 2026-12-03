@@ -346,10 +346,19 @@ export async function dispatchJobMessage<Ctx>(
       logger.info(reason)
       return
     }
+    // A type the contracts know but no registered unit handles: its unit was left out of the
+    // app's list (a copy without chat has no `chat.compact` handler). Nothing the app still has
+    // sends one, and retrying cannot make a handler appear, so it leaves the queue.
+    const handler = host.handlers[job.type] as JobHandlers<Ctx>[typeof job.type] | undefined
+    if (!handler) {
+      message.ack()
+      logger.warn('jobs: no registered unit handles this job type, acknowledging without running')
+      return
+    }
     // `job` is the union and `handlers[job.type]` the matching handler, but TypeScript pairs them
     // only by widening both to their union — which makes the CALL the intersection of every
     // handler's parameter. The table's mapped type is what keeps the pairing honest.
-    await host.handlers[job.type](job as never, session.ctx)
+    await handler(job as never, session.ctx)
     message.ack()
     logger.info('jobs: done')
   } catch (err) {

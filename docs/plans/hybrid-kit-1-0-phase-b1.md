@@ -1865,3 +1865,273 @@ Commits: `04e5ac4a` (layout tooling), `c3d0a2d9` (a), `3bd6cc51` (b), `4474aa27`
 (d), `95d44490` (e), `8eaa0f84` (h), `bef14a0b` (g, comments), `a9c04727` (g, test), `22865af4`,
 `5f2989af` and `94d65825` (i), `0e17f98f` (porting note), `91518e3e` (example-feature manifest),
 and this entry.
+
+---
+
+## As built: kit-ai split into units (`kit/b1-ai-split`, 2026-12-03)
+
+### Design (written before the code)
+
+**The problem.** kit-ai registered as one unit, `kit:ai`. A copy that removed the chat or the
+knowledge scaffold kept that feature's jobs, its upload target, its tools (on chat, agent runs and
+MCP), its Home part, its prompts in Settings → Prompts and its tables, because they all arrived
+with the one unit.
+
+**Three units, one package, no module moves.** The unit is a matter of registration; the folder
+layout is unchanged.
+
+| Unit | Id | File | Owns |
+|---|---|---|---|
+| the AI base | `kit:ai` (kept) | `unit.ts` (`kitAiUnit`) | models and resolution, prompts, decisions, the tool loop, spend; Home's `spend` part; tables `ai_configs`, `agent_models`, `prompt_overrides`, `ai_usage`, `autonomy_limits`; prompts `agent-decide`, `evals-judge` |
+| chat | `kit:chat` (new) | `chat/unit.ts` (`kitChatUnit`) | job `chat.compact`; Home's `chat` part; prompts `chat`, `chat-compaction`; tables `conversations`, `messages` |
+| knowledge | `kit:knowledge` (new) | `knowledge/unit.ts` (`kitKnowledgeUnit`) | jobs `document.index`, `.convert`, `.reembed`, `.contextualize`, `knowledge.extract`; what a dropped document job leaves (`onJobDropped`); the `documents` upload target and visibility resource; Home's `knowledge` part; the four knowledge tools (`search_knowledge`, `get_document`, `list_documents`, `lookup_facts`) on chat, agent runs and MCP; prompts `knowledge-extract`, `knowledge-context`, `knowledge-decide`; the re-embed when the embeddings model changes; tables `documents`, `chunks`, `document_groups`, `knowledge_entities`, `knowledge_facts`, `knowledge_value_judgements` |
+
+None of the three has a cron or an event (the AI crons are kit-core's and kit-agents'; the kit's only
+event is `kit.run.settled`). Edges: chat and knowledge each `dependsOn` `kit:ai`; chat does not
+depend on knowledge; nothing depends on chat or knowledge. `dependsOn` is a governed-unit field the
+admin screens read; on kit units it is only checked by the composition test (every edge present).
+
+**Registration, one line per unit per twin.** `src/kit.ts` lists `kitAiUnit`, `kitChatUnit`,
+`kitKnowledgeUnit`. The schema twin (`db/schema/index.ts`) lists one slice per unit:
+`kit-ai/models/schema` (the base's tables: the set the inference context's database view already
+types), `kit-ai/chat/schema`, `kit-ai/knowledge/schema`; the relations twin spreads one part per
+unit (`kit-ai/chat/relations`, `kit-ai/knowledge/relations`, the base's in `kit-ai/models/relations`).
+The CLI twin is the `docs` and `facts` registrations in `cli.ts` (knowledge; chat has no command).
+The UI twin is the scaffold already in the surfaces (nav items, `App.tsx` routes, Home sections).
+**The contracts twin gets no line** (below).
+
+**Public subpaths: additions only.** The root `schema.ts` and `relations.ts` stay what §1.4 says,
+every table kit-ai owns (they are imported for chat and knowledge tables by kit-agents, the evals,
+the seed and tests), now composed of the three slices; `aiUserRelations` / `aiTenantRelations` stay
+the whole package's. New subpaths: `chat/unit`, `chat/schema`, `chat/relations`, `knowledge/unit`,
+`knowledge/schema`, `knowledge/relations`, `models/schema`, `models/relations`. The one public member
+whose shape changes is `kitAiUnit` itself: it becomes the base. Nothing outside the app's `kit.ts`
+imports it (both plugin repositories: zero imports of `kit-ai/unit`, zero readers of `kit:ai` or
+`KIT_UNIT_IDS`, zero `dependsOn` naming a kit unit). `KIT_UNIT_IDS` gains `chat` and `knowledge`.
+
+**The crossing.** `models/configs.ts` (inference) called `knowledge/documents/reindex.ts` after a
+save that changed the embeddings model. Cut by a unit slot: a kit-ai unit may carry
+`onEmbeddingsModelChanged`; the knowledge unit's is the re-embed. `saveAiConfig` / `deleteAiConfig`
+take the app's `units` (required, so a caller cannot silently lose the re-embed) and call every
+unit's hook after the commit. Without knowledge, an embeddings change re-embeds nothing, as there is
+nothing to re-embed. The contexts baseline drops its one crossing.
+
+**Tools.** The tool list (`knowledge/tools/index.ts`, used by chat, agent runs and MCP alike) adds
+the four knowledge tools only when `kit:knowledge` is in the context's `units`; plugin and domain
+tools are unaffected. Chat without knowledge answers with whatever tools remain (none in a bare
+kit); `CHAT_KNOWLEDGE_TOOLS` keeps its meaning. The tool names stay reserved (a plugin may not
+take `search_knowledge` in a copy without knowledge either).
+
+**Prompts.** A core prompt that belongs to chat or knowledge is in the merged registry only when
+its unit is in the list: Settings → Prompts, `isPromptKey` and the override routes then treat it as
+unknown. The kit's own types are unchanged (`RegistryPromptKey` still names it), so no caller
+changes.
+
+**What kit-agents and kit-mcp take from chat and knowledge, and what happens when one is absent.**
+
+- *Knowledge tools* (agent runs through `toolsFor('agents')`, MCP through `toolsFor('mcp')`, the
+  inventory and the egress check through `assembleAgentTools`): absent unit, absent tools. An agent
+  that looks a knowledge tool up by name gets nothing (the example `triage-research` does so; it is
+  an example).
+- *Chat's tables* in kit-agents' `evals/` (thumbs on a chat message, an eval case from a message,
+  a trace looked up by message id): with chat absent these answer the same 404 as an unknown id
+  instead of querying a table that is gone. Their deps take an optional `units` (absent = chat
+  present, the old behaviour); the app's routes pass `unitsOf(c)`.
+- *Chat's AG-UI pieces* (kit-agents' run projection, kit-sdk's `streamChat`): code, not the
+  feature; they keep working without the chat unit.
+- *kit-mcp* takes nothing else: its server lists `toolsFor('mcp')`.
+
+**Jobs with no unit.** The consumer acknowledges a job whose type no registered unit handles (with
+a warning) instead of throwing into a retry loop; with the feature's routes gone nothing enqueues
+one.
+
+**Left as they are, for the owner (contract sets, not registrations).** The closed contract sets
+are kit-contracts' public constants and stay whole: `CORE_JOB_VARIANTS` keeps the six chat and
+knowledge job types (a type with no handler, never sent), `CORE_FEATURES` keeps `knowledge-facts`
+and `knowledge-context` (listed, inert, in Admin → Feature flags and `features list`),
+`CORE_SUBJECTS` keeps `Conversation` and `Document` (cells in the role matrix, nothing behind them),
+the AG-UI names and activity types stay. Moving them into per-unit contract units (the mechanism
+plugins and domains use) would change those public members; recommended for the owner as a 1.0
+decision, not done here. kit-ai's config slice stays one slice: `CHAT_*` and `KNOWLEDGE_*` stay
+accepted, all optional with defaults.
+
+**The recipe.** `feature-chat` and `feature-knowledge` gain a `remove` recipe in the manifest
+(their scaffold paths, plus edits: the unit line in `kit.ts`, the slice lines in the schema and
+relations twins, the mounts, the `App.tsx` routes and lazy imports, the nav items, the Home
+section, and for knowledge the CLI registrations), applied by `pnpm examples remove <id>`, which
+learns to remove an optional feature that has a recipe when it is named (never with `--all`). Two
+small additions to the edit kinds make that possible without line-matching: `entries` keys an
+array element that is a member expression (`KIT_NAV.chat`), a tuple (`['/api/chat', …]`) or an
+object with an `id`; and a `jsx` edit removes `<Route path="…">` elements (built as `routes`).
+
+### What was built
+
+The design above, with these differences and additions.
+
+- **Typing.** Taking a unit's slice out of the app's barrel took its tables out of the app's
+  `Database` type, and kit-ai, kit-agents and kit-mcp are typed against views that include them, so
+  a removed copy stopped compiling (1,355 errors in the first experiment). The app now registers its
+  type schema as the barrel widened by every kit-ai table (`src/env.ts`:
+  `typeof import('./db/schema') & typeof import('@rocketflare/kit-ai/schema')`), while the DDL and
+  the runtime schema stay the barrel. `src/db/registered-schema.ts` exports `registeredSchema`, the
+  barrel under that type, and every opener takes it (`kit.ts`, the seed, agent replay,
+  `tests/test-app.ts`, the driver suite). A copy without chat or knowledge compiles with no kit
+  change; a query against a removed table fails at run time, which is why each reader of one is
+  gated by its unit (below).
+- **Gated readers.** Knowledge tools and the chat and knowledge prompts by unit presence (as
+  designed); feedback, eval export and traces answer a message id with 404 without `kit:chat`; the
+  plugin API's five knowledge writes (`ingestDocument`, `ingestDocumentFile`,
+  `deleteIngestedDocument`, `ingestPlatformDocument`, `prunePlatformDocuments`) answer 503
+  `knowledge_not_installed` without `kit:knowledge`; the consumer acknowledges a job no registered
+  unit handles. `searchKnowledgeWith` is not gated: its context carries no unit list.
+- **Recipes.** `feature-chat` (11 files deleted, 7 edited) and `feature-knowledge` carry `remove`
+  recipes; `pnpm examples` removes a feature with a recipe by name only, never with `--all`. The JSX
+  edit kind is named `routes`. Recipes gained `remove.tables` (a feature's tables are a kit
+  package's, not in its `paths`), and the migration name is `remove-<feature ids>`.
+  `example-agent-research-topic` and `example-hr` now `require` `feature-knowledge` (the first
+  searches, the second ingests: `pnpm plugin`'s own rule for an ingester), so removing knowledge
+  takes them, `example-agent-triage-research` and `example-sales` in the same call; the refusal
+  names them.
+- **Behaviour change in a full app:** a chat or knowledge job running as the system now records
+  `kit:chat` / `kit:knowledge` as `actor_unit` in activity and audit rows, not `kit:ai`.
+  `tests/api/job-actor.test.ts` pins it. An envelope already stamped `kit:ai` still runs.
+- **Fixed on the way** (found by the proof, independent of this slice): removing the research
+  example alone did not compile. `scripts/lib/seed.ts` typed a demo run's key as the literal,
+  `HomeRuns.tsx`'s `STARTER_AGENT` was the literal `'research-topic'`; both are widened.
+- **Tests added:** `tests/kit-only/ai-units-removal.test.ts` (7: the app composed without chat,
+  knowledge and both has none of the feature's jobs, upload targets, visibility resources, tools on
+  any surface, prompts or Home parts; crons and event subscribers unchanged; every `dependsOn` edge
+  met; the recipe removes the mounts, routes, nav entries, unit, schema and relation lines and CLI
+  commands), `tests/api/chat-without-knowledge.test.ts` (2, part of `feature-chat`: a turn answers
+  with no knowledge tool offered, and the prompt list), `tests/config/knowledge-not-installed.test.ts`
+  (1), four in `examples-lib.test.ts`, one in `example-recipes.test.ts` (each feature's
+  `remove.tables` equals its unit slice's tables). `schema-relations.test.ts` was split:
+  the conversations probe to `schema-relations-chat.test.ts`, the documents probes to
+  `schema-relations-knowledge.test.ts`, each in its feature's `paths`.
+- **Tests changed:** 54 test files import chat and knowledge tables from
+  `@rocketflare/kit-ai/schema` instead of `@/db/schema`, so a test that only seeds them still
+  compiles in a removed copy. `units-dispatch`, `units-grants` and `kit-units-governance` accept a
+  left-out optional kit unit. `units-readers-composition` probes the fixture's ids and checks the two
+  new units apart. `schema-slices`, `kit-boundaries` (no crossing left) and `codemod-layout` follow
+  the new files; `scripts/codemod/layout.mjs` lists the eight files added after the move
+  (`ADDED_AFTER_THE_MOVE`) rather than editing the reviewed tree, and `kit-boundaries.mjs` follows
+  nested `export *` barrels when attributing a context edge.
+
+### A full app is unchanged (measured)
+
+- `pnpm db:generate`: "No schema changes, nothing to migrate". `pnpm web db:check` needs
+  `.dev.vars`, which the worktree has none of; the same script against this checkout's test
+  database connects (Postgres 17, pgvector installed).
+- `units-readers-composition` (kit-only): API prefixes, worker-first patterns, every route in order,
+  the tools per surface and their owners, open units, knowledge sources and entity types,
+  visibility resources, prompt keys, owners and domains, the prompt list, budgets, autonomy targets,
+  the inventory, the egress report, requesters, placements and tenant flags are equal to the fixture
+  written before units took lists.
+- `schema-slices` (kit-only): the barrel's exports and every relation drizzle derives are equal to
+  the before-split fixture; the barrel now composes six slices (kit-ai's three).
+- Job types, crons, events: the composition test finds the same cron and subscriber lists with or
+  without the units; every job type keeps exactly one handler in the full app.
+- Ledger (`pnpm kit:ledger`, rows): **added** 61 in kit-ai (the eight new subpaths' members:
+  `kitChatUnit`, `kitKnowledgeUnit`, three schema slices' tables, row types, enums and relations,
+  three relation parts; plus `knowledgeRegistered`, `EmbeddingsModelChange`,
+  `EmbeddingsModelChangeUnit`). **Changed** (hash moved): `kitAiUnit` (now the base), `KIT_UNIT_IDS`
+  (two keys added), `saveAiConfig` / `deleteAiConfig` (`units` required in the deps; the
+  `db: AiKnowledgeDatabase` field gone, so the narrower `AiInferenceDatabase` is enough), and seven
+  kit-agents evals readers (`recordFeedbackAs`, `withdrawFeedbackAs`, `myFeedbackAs`,
+  `listFeedbackAs`, `exportEvalCaseAs`, `getTraceAs`, `listTracesAs`: an optional `units` in their
+  deps, source-compatible). **Removed:** none. Plugin repositories, read-only: the public one has 0
+  files using `kit-ai/unit`, `kitAiUnit`, `KIT_UNIT_IDS`, `kit:ai` or `dependsOn`, and 0 calling any
+  changed member; the commercial one, 0 and 0.
+
+### The removal, proved on renamed copies
+
+Each copy: a clone of this branch under `/tmp`, renamed (`rename.mjs my-app --domain example.com`),
+`pnpm install`, `plugin-api-doc.mjs`, `lint:fix`, committed, then `pnpm examples remove … --apply`,
+`pnpm db:generate`, and the checks. Each ran on its own test database
+(`my_app_test_0269bbc6`, `…_b94c71fb`, `…_264c41e1`), dropped by name afterwards.
+
+| | chat | knowledge | both |
+|---|---|---|---|
+| removed | `feature-chat` | `feature-knowledge` + research, triage, `example-hr`, `example-sales` | all six |
+| files deleted / edited | 11 / 7 | 67 / 21 | 78 / 21 |
+| migration drops | `conversations`, `messages` (and their policies) | the six knowledge tables | all eight |
+| lint · build | green · green | green · green | green · green |
+| typecheck | green (first run: 1 error, `tests/ui/home.test.tsx`) | green (first run: 1 error, the same file) | green (first run: 2 errors, the same file) |
+| api (files / tests failing) | 24 / 75 | 64 / 289 | 76 / 349 |
+| config | 1 / 1 | 3 / 4 | 3 / 5 |
+| ui | 4 / 16 | 3 / 19 | 4 / 24 |
+| driver | 0 | 1 / 1 | 1 / 1 |
+| cli · evals | 283 · 47 passed | 283 · 45 passed | 283 · 45 passed |
+
+The migration ran: every suite migrated its fresh database through it. The figures are after the
+three fixes made from the first proof run (one test fewer in each api row than the logs, from
+`kit-units-governance`, fixed after the clones and re-run in two of them).
+
+**Every failing test is a kit test of the removed feature (B2's).** Each was read: it calls the
+feature's route, seeds or reads its table, expects its tool, prompt, job, nav entry or Home part,
+or lists one of its deleted files. None is a failure of something that should survive the removal.
+
+- **Typecheck:** on the first run `tests/ui/home.test.tsx` failed, because it imported
+  `pages/chat/HomeComposer` and `pages/documents/HomeDocuments` to test them beside Home. Their
+  tests now sit in `home-chat.test.tsx` and `home-documents.test.tsx` (fixtures shared through
+  `tests/ui/helpers/home-summary.ts`), which `feature-chat` and `feature-knowledge` list in their
+  `paths`, as `feature-agents` lists `home-runs.test.tsx`. The full app passes the same 29 tests
+  (20 + 6 + 3). Re-proved on three fresh renamed clones (typecheck only, the suites not re-run):
+  `pnpm typecheck` exits 0 in each.
+- **Chat:** api `route-conformance` (the chat routes), `chat-compaction`, `chat-stats`, `feedback`,
+  `autonomy-limits-surfaces`, `ai-prompt-models-rules`, `actor-record-pins`, `job-actor`,
+  `domain-budgets` (chat caps), `agent-models` and `prompt-visibility-rules`, `ai-prompts` and
+  `example-sales/api/prompt-visibility` (the `chat` prompt as the sample core prompt),
+  `security/chat-approval-gates`, `tool-actor`, `security/requester-urls`,
+  `security/plugin-member-checks` (a chat turn), `knowledge-unit-collections` (chat's
+  search), `home` (the chat part), `conversations-rules`, `ai-routes-guards`, `ai-resolve-order`
+  (the chat 503), `ai-reads-rules`, `agent-run-domains` (seeds a conversation); config
+  `platform-ai` (reads `routes/chat.ts`); ui `assembly-nav`, `assembly-units`,
+  `navigation-entries`, `home` (the kit's nav and Home with the chat entries).
+- **Knowledge:** api `route-conformance` (the knowledge routes), every `knowledge-*`, `document-*`,
+  `ingest-retrieval`, `platform-knowledge`, `plugin-ingest`, `plugin-tools`, `agent-tools`,
+  `agent-autonomy` (the inventory's knowledge tools), `agent-run-workflow`, the `mcp-*` tests and
+  `security/mcp-*` (the knowledge tools over MCP), the role and visibility tests that seed a
+  document (`role-rules-*`, `roles-*`, `group-admin-rules`, `groups`, `access-visibility`,
+  `file-access-rules`, `owner-of-record-pins`, `rules-sql-agreement`, `visibility-registry`), the
+  `security/knowledge-*` tests, `suspended-tenant-jobs` (document jobs), `rls-coverage` (pins
+  `chunks` and `documents` as the platform-read tables), `kit-units-governance` (one case files
+  knowledge under a unit), `home`, `chat`, `chat-stats`, `chat-tools`, `security/chat-approval-gates`
+  (chat's knowledge tools), `ai-prompts`, `agent-models` and `ai-routes-guards`, `actor-record-pins`;
+  config `tool-egress`, `platform-storage`, `platform-ai` (read `routes/ai-documents.ts` or expect the
+  tools); ui `assembly-nav`, `assembly-units`, `home`; driver `driver.test.ts` (hybrid retrieval
+  over documents, part of the conformance suite).
+- **Both:** the union of the two lists; no file fails that fails in neither.
+
+### What removing kit-agents would leave behind (measured, not built)
+
+kit-agents is not removable by a line. Taking its line out of `kitUnits` would leave:
+
+- **The Worker:** `AgentRunWorkflow` exported from `worker.ts` and the `[[workflows]]`
+  `AGENT_RUN_WORKFLOW` binding in both tomls (`kit-platform-cloudflare/src/agent-run.ts` imports
+  kit-agents).
+- **Packages that import it:** kit-sdk (5 files: `plugin-types.ts`, `agent-runs.ts`, `ai.ts`,
+  `chat.ts`, `emit.ts`, the plugin API's agent surface), kit-mcp (its database view), and
+  kit-platform-cloudflare (the run's Workflow).
+- **App files outside `feature-agents`:** 5 routes (`budget-overrides`, `domain-grants`, `evals`,
+  `feedback`, `traces`), the agent registry and the three example agents, `config.ts` (its slice),
+  the schema line and three relation spreads, `plugins/api/index.ts` (re-exports).
+- **CLI:** `agents` (with `agents audit`), `traces`, `feedback`, `evals`.
+- **Registries:** 10 tables (`agent_runs` and six `agent_run_*`, `ai_feedback`, `audit_events`,
+  `budget_overrides`), 4 cron tasks (two prunes at 04:00, the lost-run sweep and the reminders
+  hourly), the agent trigger event subscribers, the Home `agents` part.
+- Domain grants and budgets are governance built on runs, so "no agents" also means deciding what
+  those screens become. A unit split like this one, plus the Worker export as a registration, is
+  the shape; it is a slice of its own.
+
+### Not verified
+
+- Neither removed copy was run in a browser or under `wrangler dev`; the build is the dry-run.
+- The driver suite in the copies ran under postgres; the neon pass of `pnpm test` stops at the first
+  failing step, so it did not run there. In this checkout the gate runs both.
+- `pnpm kit:upgrade` porting this change into an existing copy was not exercised; the porting note
+  says what to apply.
+- CI's `examples-removed` job (`--all`) was not re-run locally; `example-recipes.test.ts` plans it
+  and `--all` takes no feature.
+- The seed with `--demo` in a copy without chat or knowledge: not run; it writes both features'
+  tables and would fail there.

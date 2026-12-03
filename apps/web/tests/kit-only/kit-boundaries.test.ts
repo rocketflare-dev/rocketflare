@@ -129,17 +129,15 @@ describe('the contexts inside a package', () => {
 })
 
 describe("kit-ai's lower contexts", () => {
-  it('import no later context but the one edge kept on purpose (configs → reindex)', () => {
+  it('import no later context', () => {
     // The tool context and the unit list's tool shape are inference's; the token estimate is
     // spend's; the usage tap is inference's; the egress check is handed its units by the caller.
-    // `configs.ts` → `reindex.ts` stays: the re-embed is enqueued before the save answers, and an
-    // event would add a delivery hop (`docs/plans/hybrid-kit-1-0-step-5.md`, S9d).
+    // The re-embed after an embeddings change is the knowledge unit's `onEmbeddingsModelChanged`,
+    // which `configs.ts` calls through the unit list instead of importing `reindex.ts`.
     expect(
       [...new Set(result.contextViolations.map(v => `${v.from} -> ${v.to}`))],
       'move the shared piece to the lower context, or pass it in'
-    ).toEqual([
-      `${nowAt('apps/web/src/api/services/ai/configs.ts')} -> ${nowAt('apps/web/src/api/services/ai/reindex.ts')}`,
-    ])
+    ).toEqual([])
   })
 })
 

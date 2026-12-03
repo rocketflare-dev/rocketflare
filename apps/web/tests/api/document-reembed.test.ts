@@ -12,6 +12,7 @@
 
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import {
   documentsHealthSchema,
   reembedResponseSchema,
@@ -29,7 +30,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { aiConfigs, chunks, documents } from '@/db/schema'
+import { aiConfigs } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleDocumentReembed } from '../../../../packages/kit-ai/src/knowledge/documents/document-reembed'
 import { REEMBED_BATCH_CHUNKS } from '../../../../packages/kit-ai/src/knowledge/documents/reindex'

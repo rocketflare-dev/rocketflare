@@ -12,6 +12,7 @@
 import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { knowledgeEntities, knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import {
   entityActionResponseSchema,
   entityCardSchema,
@@ -25,7 +26,7 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
-import { groups, groupTypes, knowledgeEntities, knowledgeFacts } from '@/db/schema'
+import { groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

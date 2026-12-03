@@ -12,6 +12,7 @@ import { indexDocument, ingestText } from '@rocketflare/kit-ai/knowledge/documen
 import { contextualizeDocument } from '@rocketflare/kit-ai/knowledge/documents/internal/contextualize'
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import {
   type ContextualizeBackfillResponse,
   contextualizeBackfillResponseSchema,
@@ -30,7 +31,7 @@ import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { aiUsage, chunks, documents } from '@/db/schema'
+import { aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleDocumentContextualize } from '../../../../packages/kit-ai/src/knowledge/documents/document-contextualize'
 import { FakeChatClient } from '../helpers/ai'

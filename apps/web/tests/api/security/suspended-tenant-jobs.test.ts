@@ -9,6 +9,7 @@
 
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { resolveEmbeddingsModel } from '@rocketflare/kit-ai/models/internal/resolve'
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import { setTenantSuspended } from '@rocketflare/kit-core/admin/internal/admin'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
@@ -20,7 +21,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { activityEvents, chunks, documents } from '@/db/schema'
+import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'

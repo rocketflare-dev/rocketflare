@@ -12,6 +12,7 @@
  *   context, tools, observed answer, feedback) and from a run — admin+ only;
  * - spans recorded inside `withEvalScope` carry `rocketflare.eval=true`, and only those.
  */
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import {
   evalExportResponseSchema,
   feedbackListResponseSchema,
@@ -26,14 +27,7 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import {
-  agentRunEvents,
-  agentRuns,
-  aiFeedback,
-  aiSpans,
-  conversations,
-  messages,
-} from '@/db/schema'
+import { agentRunEvents, agentRuns, aiFeedback, aiSpans } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,

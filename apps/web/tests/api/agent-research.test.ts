@@ -30,6 +30,7 @@ import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { documents } from '@rocketflare/kit-ai/schema'
 import { parseToolLoopCheckpoint } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
@@ -43,7 +44,7 @@ import { and, eq, isNotNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
-import { agentRunEffects, agentRuns, aiUsage, documents } from '@/db/schema'
+import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 import {
   listInterrupts,
   resolveInterrupt,

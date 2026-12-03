@@ -18,7 +18,7 @@ Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`.
 Imported by: `@rocketflare/kit-agents`, `@rocketflare/kit-mcp`,
 `@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`.
 
-The app imports it too: `apps/web/src/kit.ts` lists its unit, `apps/web/src/config.ts` composes its
+The app imports it too: `apps/web/src/kit.ts` lists its three units, `apps/web/src/config.ts` composes its
 config slice, and the app's AI routes (`apps/web/src/api/routes/chat.ts`, `ai-*.ts`, `knowledge.ts`,
 `files.ts`) call its entry points.
 
@@ -44,7 +44,8 @@ order, and never the app.
 | `chat/` | chat: the turn, history, compaction, stats, conversations, the AG-UI transport and endpoint (context: conversation) |
 
 Inside a folder, `internal/` holds its kit-internal modules and `tables/` its tables, one file per
-table.
+table. `chat/` and `knowledge/` also hold their unit's `unit.ts`, `schema.ts` and `relations.ts`,
+and `models/` the base unit's `schema.ts` and `relations.ts` ("Three units" below).
 
 ## Public, kit-internal and private
 
@@ -71,12 +72,41 @@ one (the Folders table says which; the root `config.ts` is spend's, and `unit.ts
 `relations.ts` and `internal/` are conversation's, because they assemble the whole package). A file
 may import its own context and earlier ones, never a later one, and the kit checks it. Pieces were
 moved down to keep it so: `spend/tokens.ts` (`CHARS_PER_TOKEN`, `estimateTokens`),
-`models/usage-tap.ts` and `tool-loop/internal/context.ts`. The one crossing left is
-`models/configs.ts` enqueueing the re-embed in `knowledge/documents/reindex.ts` before a config save
-answers.
+`models/usage-tap.ts` and `tool-loop/internal/context.ts`. No crossing is left: saving an
+embeddings config (`models/configs.ts`) calls each unit's `onEmbeddingsModelChanged`, and the
+knowledge unit's enqueues the re-embed (`knowledge/documents/reindex.ts`) before the save answers.
 
 Each context has its own database view (`<folder>/internal/database.ts`), so a module's type says
 which tables it may read.
+
+### Three units: the base, chat and knowledge
+
+The package registers as three units, one line each in the app's `kitUnits` (`apps/web/src/kit.ts`),
+so an app can leave chat, the knowledge base or both out:
+
+| Unit | File | Owns | Depends on |
+|---|---|---|---|
+| `kit:ai` | `unit.ts` | the spend part of Home; its tables are models, prompts, spend and autonomy limits (`models/schema.ts`, `models/relations.ts`) | (nothing) |
+| `kit:chat` | `chat/unit.ts` | the `chat.compact` job, the chat part of Home, the `chat` and `chat-compaction` prompts; tables `conversations`, `messages` (`chat/schema.ts`, `chat/relations.ts`) | `kit:ai` |
+| `kit:knowledge` | `knowledge/unit.ts` | the `document.*` and `knowledge.extract` jobs, what happens to a dropped document job, the `documents` upload target, documents as a restrictable resource, the knowledge part of Home, the re-embed after an embeddings change, the knowledge tools (`search_knowledge`, `list_documents`, `get_document`, `lookup_facts`) and the `knowledge-*` prompts; six tables (`knowledge/schema.ts`, `knowledge/relations.ts`) | `kit:ai` |
+
+The tools and prompts are filtered by the unit list: `assembleAgentTools` offers the knowledge
+tools only while `kit:knowledge` is listed, and `promptRegistry(units)` keeps a kit prompt only
+while its owner is. kit-agents and kit-mcp use neither unit by import: an agent or an MCP client
+simply gets no knowledge tools, and feedback, eval export and traces answer a message id with a
+404 when `kit:chat` is absent. A job whose unit is absent is acknowledged without running.
+
+**Removing one.** `pnpm examples remove feature-chat` (or `feature-knowledge`, or both) prints the
+plan, and `--apply` carries it out: the unit line in `kit.ts`, its schema line in
+`db/schema/index.ts` and its relation spreads, the API mounts, the pages and routes, the nav entries
+and Home sections, and, for knowledge, the `docs` and `facts` CLI commands. Then
+`pnpm db:generate --name remove-feature-…`, which drops only that unit's tables. An example that
+needs the knowledge base (the research and triage agents, `example-hr`, and `example-sales`, which
+needs `example-hr`) goes in the same call. The app keeps typing its database against every kit-ai
+table (`apps/web/src/env.ts`), so the kit compiles whichever units it lists; the opener is handed
+`registeredSchema`, the barrel's value under that type. What stays behind: the closed contract
+sets (the job types, the `Conversation` and `Document` subjects, the `knowledge-facts` and
+`knowledge-context` flags), which no unit reads once the unit is gone.
 
 The detailed guides, one per area with more to say than fits here:
 
@@ -100,8 +130,8 @@ The smaller areas:
 | `chat/agui-router.ts` | `POST /api/agui/run`, the AG-UI protocol endpoint the app mounts: it reconciles the input against the stored conversation and calls the same turn |
 | `chat/internal/agui.ts` | the AG-UI transport and the pure pieces the encoder does not cover; `aguiToolEvents`, shared by both chat paths |
 | `chat/conversations.ts` | the kit chat's conversations as their owner acts on them: every rule behind `apps/web/src/api/routes/chat.ts` but the stream. `listConversationsAs` (`{ items, total }`), `createConversationAs` (`create Conversation`, then `resolveChat`, the 503 before any row, then the row and its activity through `defer`), `getConversationAs`, `conversationStatsAs` / `compactConversationAs` (`read Conversation` AND `manage AiConfig`; compact is 409 `nothing_to_compact` or a forced `chat.compact` job on the REQUIRED `jobs`), `deleteConversationAs`, `conversationForTurnAs` (`update Conversation`: the row `prepareChatTurn` is handed). Each asserts first, then `requireUuid`, then the tenant AND owner read (another member's thread is the 404, an admin's view included). `toConversation` / `toMessage` |
-| `chat/chat-history.ts` · `chat-compact.ts` · `chat-stats.ts` · `home-sections.ts` | how much of a thread a turn replays (`CHAT_HISTORY_MAX_CHARS`) · the `chat.compact` job, folding what no longer fits into a rolling summary · the chat inspector's derived figures · kit-ai's parts of Home (chat readiness, the knowledge base, spend) |
-| `unit.ts` | kit-ai's unit: the document, chat and knowledge job handlers, what happens to a document whose job is dropped, the `documents` upload target, documents as a restrictable resource, and the chat, knowledge and spend parts of Home |
+| `chat/chat-history.ts` · `chat-compact.ts` · `chat-stats.ts` · `home-sections.ts` | how much of a thread a turn replays (`CHAT_HISTORY_MAX_CHARS`) · the `chat.compact` job, folding what no longer fits into a rolling summary · the chat inspector's derived figures · the chat part of Home (chat readiness) |
+| `unit.ts` · `chat/unit.ts` · `knowledge/unit.ts` | the three units (above): the base's spend part of Home; chat's job and Home part; knowledge's jobs, dropped-job handling, upload target, visibility resource, Home part and re-embed hook |
 
 ## Where a new thing goes
 
@@ -116,9 +146,11 @@ The smaller areas:
   `variables`, `defaultText`); an agent's or a unit's is its unit's `prompts`. All are read through
   `resolvePrompt(db, tenantId, key, vars)`; no migration.
 - **A new job:** in the area that owns it, named after its type (`document.index` →
-  `knowledge/documents/document-index.ts`), registered on `unit.ts`.
-- **A new table:** the owning area's `tables/`, re-exported from `schema.ts`; a tenant table calls
-  `tenantIsolation()`.
+  `knowledge/documents/document-index.ts`), registered on the unit that owns the area
+  (`chat/unit.ts`, `knowledge/unit.ts`, else `unit.ts`).
+- **A new table:** the owning area's `tables/`, re-exported from its unit's slice
+  (`models/schema.ts`, `chat/schema.ts` or `knowledge/schema.ts`; the root `schema.ts` re-exports
+  all three); a tenant table calls `tenantIsolation()`.
 - **A new entry point for a route:** an `…As` function in the area's public module, asserting its
   own action from the `ability` it is handed.
 

@@ -20,6 +20,7 @@ import {
   withdrawFeedbackAs,
 } from '@rocketflare/kit-agents/evals/feedback'
 import { getTraceAs, listTracesAs } from '@rocketflare/kit-agents/evals/traces'
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { usageSummaryAs } from '@rocketflare/kit-ai/spend/usage'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
@@ -29,7 +30,7 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { agentRuns, aiFeedback, conversations, messages } from '@/db/schema'
+import { agentRuns, aiFeedback } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

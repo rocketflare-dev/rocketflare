@@ -21,6 +21,7 @@ import {
   type SearchKnowledgeResult,
   searchKnowledgeTool,
 } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import { documents } from '@rocketflare/kit-ai/schema'
 import {
   createTestEnv,
   stubs,
@@ -29,7 +30,6 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { documents } from '@/db/schema'
 import {
   GET_DOCUMENT_DEFAULT_CHARS,
   GET_DOCUMENT_MAX_CHARS,

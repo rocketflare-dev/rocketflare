@@ -49,10 +49,14 @@ declare module '@rocketflare/kit-contracts/registry/registry' {
 }
 
 // The app's whole schema, for `Database` (`db/client.ts`): the kit's tables, the app's domains' and
-// the installed plugins'. The value itself is handed to the openers (`kit.database`).
+// the installed plugins'. The value itself is handed to the openers (`kit.database`). kit-ai's
+// tables are added whole: its code stays in the app whichever of its units `src/kit.ts` registers,
+// and compiles against its own tables. A copy that leaves out chat or knowledge drops that unit's
+// slice from `db/schema/index.ts`, so its tables leave the value and the DDL; nothing runs the
+// left-out unit's code, and no other code may read its tables.
 declare module '@rocketflare/kit-core/db/client' {
   interface DatabaseRegistry {
-    schema: typeof import('./db/schema')
+    schema: typeof import('./db/schema') & typeof import('@rocketflare/kit-ai/schema')
   }
 }
 

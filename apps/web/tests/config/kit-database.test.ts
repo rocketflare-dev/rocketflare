@@ -87,8 +87,12 @@ describe('the database seam', () => {
     expect(asAppDatabase(view)).toBe(view)
   })
 
-  it('registers the app schema, and keeps documents reachable from kit-ai', () => {
-    expectTypeOf<RegisteredSchema>().toEqualTypeOf<typeof appSchema>()
+  it('registers the app schema with every kit-ai table, and keeps documents reachable from kit-ai', () => {
+    // kit-ai's code is typed against all its tables whichever of its units the app registers
+    // (`src/env.ts`), so the barrel is widened by the whole kit-ai schema.
+    expectTypeOf<RegisteredSchema>().toEqualTypeOf<
+      typeof appSchema & typeof import('@rocketflare/kit-ai/schema')
+    >()
     expect(documents).toBeDefined()
   })
 })
