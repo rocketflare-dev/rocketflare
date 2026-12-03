@@ -12,9 +12,11 @@ import {
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { buildStorageKey } from '@rocketflare/kit-core/files/internal/storage'
 import {
   FILES_BINDING,
+  type FileOwner,
   filesBucketName,
   type UploadTarget,
 } from '@rocketflare/kit-core/files/upload-targets'
@@ -28,13 +30,16 @@ import { guardPermission } from '@rocketflare/kit-core/http/middleware/internal/
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import {
+  type AccessScope,
   accessScopeOf,
   grantsOn,
   resolveRequestedVisibility,
 } from '@rocketflare/kit-core/permissions/internal/access'
+import { and, eq } from 'drizzle-orm'
 import { resolveEmbeddings } from '../../models/internal/resolve'
+import { documents } from '../tables/documents'
 import { canConvert } from './convert'
-import { documentVisibility } from './document-visibility'
+import { documentVisibility, visibleDocuments } from './document-visibility'
 import { ConversionNotConfiguredError, ingestFile, toDocument } from './ingest'
 
 interface DocumentUploadState extends Record<string, unknown> {
@@ -45,9 +50,47 @@ interface DocumentUploadState extends Record<string, unknown> {
   groupIds: string[]
 }
 
+/**
+ * May this reader open the document this stored original belongs to? A `documents`-scope file
+ * always has one; an orphan (the document was deleted but the row survived a failure) reads as
+ * NOT visible, which is the safe direction.
+ */
+async function canReadOwningDocument(
+  db: KitDatabase,
+  scope: AccessScope,
+  fileId: string
+): Promise<boolean> {
+  const [row] = await db
+    .select({ id: documents.id })
+    .from(documents)
+    .where(
+      and(
+        eq(documents.fileId, fileId),
+        eq(documents.tenantId, scope.tenantId),
+        visibleDocuments(scope)
+      )
+    )
+    .limit(1)
+  return Boolean(row)
+}
+
+/**
+ * A `documents`-scope file is the ORIGINAL behind a knowledge document: kit-core's file service
+ * (`@rocketflare/kit-core/files/files`) serves it only to a reader of the document and refuses
+ * to delete it on its own.
+ */
+const documentFileOwner: FileOwner = {
+  canRead: canReadOwningDocument,
+  deleteRefusal: {
+    message: 'This file is the original of a knowledge document; delete the document instead',
+    code: 'owned_by_document',
+  },
+}
+
 /** The `documents` target, carried on kit-ai's knowledge unit (`../unit.ts`). */
 export const documentsUploadTarget: UploadTarget = {
   id: 'documents',
+  owner: documentFileOwner,
   binding: FILES_BINDING,
   bucketName: filesBucketName,
   maxBytes: MAX_UPLOAD_BYTES,

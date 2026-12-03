@@ -17,8 +17,8 @@ import {
   listDocuments,
   setDocumentVisibility,
 } from '@rocketflare/kit-ai/knowledge/documents/documents'
-import { deleteFile } from '@rocketflare/kit-ai/knowledge/documents/files'
 import { documents } from '@rocketflare/kit-ai/schema'
+import { deleteFile } from '@rocketflare/kit-core/files/files'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -247,7 +247,7 @@ async function observeMcp(account: Account) {
   }
   const tag = `fresh-${account}-mcp`
   const me = org.users[account]
-  const scope = { db, tenantId: org.tenantId, auth }
+  const scope = { db, tenantId: org.tenantId, auth, units: testHost.units }
   const outcome = (p: Promise<unknown>) =>
     p.then(
       () => 'ok',

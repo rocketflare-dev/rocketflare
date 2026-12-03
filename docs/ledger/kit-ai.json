@@ -55,8 +55,6 @@
     "kit-ai/./knowledge/documents/documents#retryDocument": { "kind": "function", "tier": "public", "hash": "0a76c19858c1", "refs": ["AiKnowledgeDatabase","AuthContext","Defer","RetryDocumentResponse","ValidatedJobs"] },
     "kit-ai/./knowledge/documents/documents#searchDocuments": { "kind": "function", "tier": "public", "hash": "e66d7f5ab43a", "refs": ["AiConfig","AiKnowledgeDatabase","AuthContext","Defer","Platform","SearchRequest","SearchResponse"] },
     "kit-ai/./knowledge/documents/documents#setDocumentVisibility": { "kind": "function", "tier": "public", "hash": "ec8362294ecd", "refs": ["AiKnowledgeDatabase","AuthContext","Defer","Document","Realtime","SetVisibilityRequest"] },
-    "kit-ai/./knowledge/documents/files#deleteFile": { "kind": "function", "tier": "public", "hash": "3e9f746cb128", "refs": ["AiKnowledgeDatabase","AuthContext","Defer","StorageService"] },
-    "kit-ai/./knowledge/documents/files#openFile": { "kind": "function", "tier": "public", "hash": "1646babe6da6", "refs": ["AiKnowledgeDatabase","AuthContext","Logger","StorageService"] },
     "kit-ai/./knowledge/documents/ingest#ConversionNotConfiguredError": { "kind": "class", "tier": "public", "hash": "c41b0b2a8626", "refs": [] },
     "kit-ai/./knowledge/documents/ingest#INLINE_CHUNK_LIMIT": { "kind": "const", "tier": "public", "hash": "44a928c495b2", "refs": [] },
     "kit-ai/./knowledge/documents/ingest#IngestResult": { "kind": "interface", "tier": "public", "hash": "8bc1c59c9e9d", "refs": ["DocumentRow"] },

@@ -1164,7 +1164,10 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   tenant's file is 404) with ETag/304; **only allowlisted types render inline, everything else is
   an attachment**. Uploaders can delete their own files, admins any. A document-owned file is 409
   `owned_by_document`. Every one of those decisions — and the inline/attachment and framing
-  choice — is `packages/kit-ai/src/knowledge/documents/files.ts` (`openFile`, `deleteFile`); the route only applies its answer.
+  choice — is `packages/kit-core/src/files/files.ts` (`openFile`, `deleteFile`); the route only applies its answer.
+  kit-core never names the documents table: the upload target named by a file's `scope` may carry
+  an `owner` (`FileOwner`), and kit-ai's `documents` target does. A scope no installed unit claims
+  (an original left after knowledge was removed) reads as 404 and deletes by the ordinary rules.
 - **Framing is opt-in per response**: only a route that proved the type (`isEmbeddableMimeType`, PDF)
   sets `embeddable`, which relaxes `DENY` to `SAMEORIGIN` for that one response. It is set before
   the 304 early return. Never use a path allowlist for this. A plugin route reaches the same flag
@@ -1711,13 +1714,14 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   rewrites the route keeps them. Known gap: `streamRunAgui` still takes the Hono `Context` (it
   asserts `read AgentRun` itself all the same).
 - **The knowledge-base, AI-config and file routes are thin the same way.** `routes/ai-documents.ts`,
-  `routes/ai-config.ts` and `routes/files.ts` validate, call one service in `services/ai/` with
+  `routes/ai-config.ts` and `routes/files.ts` validate, call one service in its package with
   `auth` and narrow capabilities (`defer`, `realtime`, `jobs`, a `StorageService` or null, the AI
   bindings), and answer; none calls `guardPermission`. `documents.ts` holds the CASL actions,
   tenant AND `visibleDocuments` on every read (hidden = the absent 404), the owner rules for delete,
   retry and visibility, the list and facet queries and every activity row; `configs.ts` the upsert
   transaction, stored-key retention (`keepsStoredKey`), the default swap and `toAiConfig` (never the
-  key); `files.ts` the owning-document visibility of an original and the inline/framing choice.
+  key); kit-core's `files/files.ts` the owning record's visibility of a file (through the upload
+  target's `owner`) and the inline/framing choice.
   `tests/api/knowledge-document-rules.test.ts` and `ai-config-rules.test.ts` pin them without
   HTTP. Known gap: the `POST /api/ai/config/test` rate limit is a route middleware, so a rewritten
   route can drop it (the `manage AiConfig` check it guards stays in the service).

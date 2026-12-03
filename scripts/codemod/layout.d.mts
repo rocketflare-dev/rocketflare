@@ -54,9 +54,18 @@ export function areaGraph(
   placed: readonly PlacedFile[],
   fileEdges: readonly { from: string; to: string }[]
 ): Map<string, Map<string, number>>
+/** The package a placed module was in before the layout: its own, or the one it crossed from. */
+export function packageBeforeLayout(
+  p: PlacedFile,
+  layout?: Readonly<Record<string, PackageLayout>>
+): string
 export function renderTree(
   placed: readonly PlacedFile[],
-  options: { before: (p: PlacedFile) => string | null; layout?: Readonly<Record<string, PackageLayout>> }
+  options: {
+    before: (p: PlacedFile) => string | null
+    beforePackage?: (p: PlacedFile) => string
+    layout?: Readonly<Record<string, PackageLayout>>
+  }
 ): string
 /** The reviewed tree, repo-relative. */
 export const TREE_DOC: string

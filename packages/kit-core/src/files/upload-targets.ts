@@ -19,10 +19,12 @@ import {
 } from '@rocketflare/kit-contracts/files'
 import { eq } from 'drizzle-orm'
 import { recordActivityAs } from '../activity/activity'
+import type { KitDatabase } from '../db/client'
 import { ApiError } from '../http/errors'
 import { guardPermission } from '../http/middleware/internal/permissions'
 import { withAuthAndDb } from '../http/route-helpers'
 import type { AppContext } from '../http/types'
+import type { AccessScope } from '../permissions/internal/access'
 import { users } from '../schema'
 import type { CoreUnit } from '../units/units'
 import {
@@ -65,8 +67,26 @@ export interface ConfirmedUpload {
   storage: StorageService
 }
 
+/**
+ * A target whose stored files belong to a record of its own (`documents`: the original behind a
+ * knowledge document). The file service (`files.ts`) asks it, for a `files` row whose `scope` is
+ * the target's id, whether a reader may open the file and refuses a direct delete; kit-core never
+ * names the owner's table.
+ */
+export interface FileOwner {
+  /**
+   * May this reader open the record the file belongs to? `false` answers the same 404 as no file
+   * at all. An orphan (the record is gone, the row survived) must answer `false`: the safe side.
+   */
+  canRead(db: KitDatabase, scope: AccessScope, fileId: string): Promise<boolean>
+  /** A direct delete is a 409 with this message and code: delete the owning record instead. */
+  deleteRefusal: { message: string; code: string }
+}
+
 export interface UploadTarget {
   id: string
+  /** Set when the files this target stores belong to a record of the target's unit. */
+  owner?: FileOwner
   /** The binding the bytes go to — `platform.bucket(binding, …)`. */
   binding: string
   /** The bucket's S3 name, for the presigned URL; undefined = not configured. */

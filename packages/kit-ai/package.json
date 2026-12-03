@@ -16,7 +16,6 @@
     "./config": "./src/config.ts",
     "./internal/database": "./src/internal/database.ts",
     "./knowledge/documents/documents": "./src/knowledge/documents/documents.ts",
-    "./knowledge/documents/files": "./src/knowledge/documents/files.ts",
     "./knowledge/documents/ingest": "./src/knowledge/documents/ingest.ts",
     "./knowledge/documents/internal/chunking": "./src/knowledge/documents/internal/chunking.ts",
     "./knowledge/documents/internal/contextualize": "./src/knowledge/documents/internal/contextualize.ts",

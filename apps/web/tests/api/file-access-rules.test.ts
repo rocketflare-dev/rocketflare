@@ -12,13 +12,14 @@
  * - which content types render inline or may be framed, and 503 only after the lookups.
  */
 
-import { deleteFile, openFile } from '@rocketflare/kit-ai/knowledge/documents/files'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { filePath } from '@rocketflare/kit-contracts/files'
+import { deleteFile, openFile } from '@rocketflare/kit-core/files/files'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -26,6 +27,7 @@ import { activityEvents, files, groupMembers, groups, groupTypes, users } from '
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
 import { testStorage } from '../helpers/platform'
 
 const db = setupTestDatabase()
@@ -228,7 +230,12 @@ beforeAll(async () => {
   })
 })
 
-const scopeOf = (auth: AuthContext) => ({ db, tenantId: auth.tenantId ?? '', auth })
+const scopeOf = (auth: AuthContext) => ({
+  db,
+  tenantId: auth.tenantId ?? '',
+  auth,
+  units: testHost.units,
+})
 
 describe('every entry point asserts its own CASL action first', () => {
   const refusals: Array<[string, (auth: AuthContext) => Promise<unknown>]> = [
@@ -367,6 +374,27 @@ describe('who may delete a file', () => {
     await expect(
       openFile({ ...scopeOf(dualInA), storage, logger: quietLogger }, orphan.id)
     ).rejects.toMatchObject({ statusCode: 404, message: 'File not found' })
+  })
+
+  it('without the knowledge unit, an original is unclaimed: hidden, and deleted as an upload', async () => {
+    // kit-core never names the documents table: the `documents` upload target's `owner` does. A
+    // copy that removed knowledge has no such target, so a leftover original reads as no file at
+    // all and its uploader or an admin may clear it.
+    const noKnowledge = testHost.units.filter(u => u.id !== KIT_UNIT_IDS.knowledge)
+    const left = await insertFile({
+      tenantId: tenantA.id,
+      ownerUserId: ownerUser.id,
+      scope: 'documents',
+      filename: 'left.pdf',
+      contentType: 'application/pdf',
+    })
+    await expect(
+      openFile({ ...scopeOf(owner), units: noKnowledge, storage, logger: quietLogger }, left.id)
+    ).rejects.toMatchObject({ statusCode: 404, message: 'File not found' })
+    await deleteFile({ ...scopeOf(admin), units: noKnowledge, storage, defer: noDefer }, left.id)
+    await expect(
+      openFile({ ...scopeOf(owner), storage, logger: quietLogger }, left.id)
+    ).rejects.toMatchObject({ statusCode: 404 })
   })
 
   it('no storage binding: 503 after the lookups, never before them', async () => {
