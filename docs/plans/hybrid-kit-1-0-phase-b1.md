@@ -1471,10 +1471,18 @@ whole by an upgrade) and that the guard still steers an edit to one. `docs/ADAPT
   upgrader would also call it app-owned. The package READMEs were not added to `guidance.kit`:
   they are sealed package files, covered by `core` and the `kit-packages` rule, not co-owned
   guidance with an app half.
-- Seven steer rules match only moved paths (`auth` partly, `middleware`, `tenancy-seam`,
-  `permissions`, `queue-dispatch`, `observability`, `ui-primitives`), so their specific advice
-  never shows; package files get the generic package advice. Re-point them at the package paths,
-  ahead of `kit-packages`.
+- Six steer rules match only moved paths (`auth` partly, `middleware`, `tenancy-seam`,
+  `permissions`, `observability`, `ui-primitives`), so their specific advice never shows; package
+  files get the generic package advice. Re-point them at the package paths, ahead of
+  `kit-packages`. (`queue-dispatch` was re-pointed at the orchestrator's request.)
+
+**Also, at the orchestrator's request:** `plugin check`'s `SUGGESTED_ENTRY` (`scripts/lib/surface.mjs`)
+keyed by package paths (19 keys named files that no longer existed), held by
+`tests/kit-only/suggested-entry.test.ts`; the manifest's `core` drops `packages/shared/type-tests/**`;
+`KIT.md` names `node-apis.test.ts` as what keeps Node APIs out of `apps/web/src` and `packages/kit-*`
+(that test is on the integration branch, not this base). The reviewed-tree check in
+`scripts/codemod/layout.mjs` skips `.md` files, so area guides under `src/` are not taken for
+modules.
 
 **Structure findings** (for the owner before 1.0 freezes the paths): see the slice report; in
 short, `knowledge/documents/files.ts` is file service; budgets are split across kit-ai `spend/`
