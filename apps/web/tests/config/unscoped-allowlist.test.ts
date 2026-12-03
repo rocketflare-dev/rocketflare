@@ -30,32 +30,42 @@ import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { serverPlugins } from '@/plugins/server'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
+
+/** A repo-relative path as `sourceFiles` lists it: relative to `apps/web`. */
+const webRelative = (repoRelative: string) =>
+  path
+    .relative(WEB_ROOT, path.join(WEB_ROOT, '../..', repoRelative))
+    .split(path.sep)
+    .join('/')
 
 /**
  * Files with a query on a tenant table inside a function that never names a tenant, and why each
  * is correct. Adding an entry is a design decision — say so in the PR; it is not a refactor.
+ * Keyed by package and subpath (`scripts/lib/kit-files.mjs`), so an entry names its file wherever
+ * the package is.
  */
 const CORE_UNSCOPED_ALLOWLIST: Record<string, string> = {
-  'src/api/auth/api-keys.ts':
+  'kit-core/auth/api-keys':
     'touchApiKeyUsage stamps last_used_at by primary key on a key that has already authenticated (and which carries its own tenantId)',
-  'src/api/services/auth.ts':
+  'kit-core/services/auth':
     'the pre-tenant login path: hasPendingInvitation looks an invitation up by email before any membership exists, and membershipCount counts a user across every tenant — that is the "has no memberships" gate',
-  'src/api/services/storage.ts':
+  'kit-core/services/storage':
     'deleteStoredFile removes a row by primary key that its caller already resolved under the tenant predicate',
-  'src/api/services/invitations.ts':
+  'kit-core/services/invitations':
     "pruneInvitations is the nightly cron: expired invitations are deleted across every tenant, which is the job; revokeEveryInvitationIssuedBy ends a blocked person's pending invitations in every tenant, because a block withdraws their authority everywhere",
-  'src/api/scheduled.ts':
+  'kit-core/scheduled':
     'runPruneAiSpans is the nightly trace-store retention: spans past the cutoff are deleted across every tenant in ONE statement, which Postgres answers from the (tenant_id, started_at) index — one DELETE per tenant cost a round trip each under neon; runPruneEvents is the same for plugin_events past EVENTS_RETENTION_DAYS (D42), from its (tenant_id, created_at) index',
-  'src/api/services/agents/sweeps.ts':
+  'kit-agents/services/agents/sweeps':
     'the kit:agents nightly retention, like the span prune: runPruneAgentTurns deletes the agent_run_turns journal of runs settled past AGENT_TRANSCRIPT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, updated_at) index; runPruneAuditEvents the same for audit_events past AGENT_AUDIT_RETENTION_DAYS, from its (tenant_id, at) index; the hourly sweeps pick due runs and asks across every tenant and then act on each row under its own tenantId',
-  'src/api/utils/db/tenant-helpers.ts':
+  'kit-core/utils/db/tenant-helpers':
     'assertMayOwnAnother counts the organisations ONE person owns across every tenant — that is the MAX_OWNED_TENANTS_PER_USER ceiling, read under a lock on the user row',
-  'src/api/services/mcp/retention.ts':
+  'kit-mcp/services/mcp/retention':
     'runPruneMcp is the nightly MCP retention: calls past MCP_CALL_RETENTION_DAYS, tokens past their own expiry and spent refresh tokens past the retry grace and grants whose code was never redeemed are cleared across every tenant in one statement each, like the span prune; a stale client metadata cache row goes only when no grant in any tenant names its client',
-  'src/api/services/uploads/service.ts':
+  'kit-core/services/uploads/service':
     "receiveLocalUpload is the Worker's own stand-in for R2's presigned PUT, served whenever the R2 key pair is not set (development, and a deployed Worker up to 10 MB): it runs before any session, so the upload id names the row and the token hash stored on it is the credential, exactly as a signature is on R2; prunePendingUploads is the nightly cron deleting upload reservations past their confirm deadline across every tenant, from the (tenant_id, expires_at) index, and looking the confirmed ones' keys up in files by key alone (a key embeds its tenant's prefix and is unique)",
-  'src/api/observability/span-store.ts':
+  'kit-core/observability/span-store':
     'insertSpans is an INSERT, never a read: every row carries the tenant_id of the trace that recorded it (a span without one is dropped by toSpanRow), and one flush may hold spans from more than one tenant',
 }
 
@@ -66,7 +76,9 @@ const CORE_UNSCOPED_ALLOWLIST: Record<string, string> = {
  * line to a kit test file, which is why the reason travels with the plugin instead.
  */
 const UNSCOPED_ALLOWLIST: Record<string, string> = {
-  ...CORE_UNSCOPED_ALLOWLIST,
+  ...Object.fromEntries(
+    Object.entries(CORE_UNSCOPED_ALLOWLIST).map(([key, why]) => [webRelative(kitFile(key)), why])
+  ),
   ...Object.assign({}, ...serverPlugins.map(p => p.unscopedAllowlist ?? {})),
 }
 

@@ -10,6 +10,7 @@ import type { Tool } from '@/api/services/ai/agent-loop'
 import { readToolEgress, stubToolContext, type ToolUnit } from '@/api/services/ai/tools/egress'
 import { coreToolUnit, pluginToolUnits } from '@/api/services/ai/tools/tool-units'
 import { loadConfig } from '@/config'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import {
   declaredToolEgress,
   declaresToolBuilder,
@@ -98,7 +99,7 @@ describe('plugin check — egress', () => {
     const problems = egressProblems(report, declarations)
     expect(problems.map(p => `${p.severity}:${p.unit}:${p.tool}:${p.file}`)).toEqual([
       'fail:gamma:gamma_list:g.ts',
-      'fail:core:app_tool:apps/web/src/api/services/ai/tools/index.ts',
+      `fail:core:app_tool:${kitFile('kit-ai/services/ai/tools')}`,
       'fail:delta:delta_send:d.ts',
     ])
     expect(problems[0]?.fix).toMatch(/send your data outside your organisation/)

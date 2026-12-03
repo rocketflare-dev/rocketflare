@@ -10,7 +10,7 @@
  * the app's (`index.ts`, `peers.ts`), which is where a runtime is chosen.
  */
 
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { contracts } from '@rocketflare/shared/contracts'
@@ -22,6 +22,7 @@ import { EMPTY_PLATFORM, type Platform } from '@/platform/types'
 import { emailCtx } from '@/plugins/api/email'
 import { eventCtx } from '@/plugins/api/emit'
 import { cronCtx, jobCtx } from '@/plugins/api/jobs'
+import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { RecordingJobsQueue } from '../helpers/platform'
 import { createTestEnv, stubs } from '../mocks/bindings'
 import { RecordingRealtimeHub } from '../mocks/realtime-hub'
@@ -104,27 +105,28 @@ describe('an event context is built from its platform', () => {
 })
 
 describe('the plugin SDK names no runtime', () => {
-  const src = fileURLToPath(new URL('../../src/', import.meta.url))
+  const repo = fileURLToPath(new URL('../../../../', import.meta.url))
   /** The app's own entries over the SDK: they choose the runtime, so they may import it. */
-  const APP_ENTRIES = new Set(['plugins/api/index.ts', 'plugins/api/peers.ts'])
-  const walk = (dir: string): string[] =>
-    readdirSync(path.join(src, dir), { withFileTypes: true }).flatMap(e =>
-      e.isDirectory()
-        ? walk(`${dir}/${e.name}`)
-        : /\.tsx?$/.test(e.name)
-          ? [`${dir}/${e.name}`]
-          : []
-    )
-  const SDK = [...walk('plugins/api').filter(f => !APP_ENTRIES.has(f)), 'plugins/types.ts']
+  const APP_ENTRIES = new Set([
+    'apps/web/src/plugins/api/index.ts',
+    'apps/web/src/plugins/api/peers.ts',
+  ])
+  // kit-sdk, in place (`plugins/api/`, the app's entries beside it) or moved, and its plugin types.
+  const SDK = [
+    ...new Set([
+      ...kitFiles('kit-sdk', { match: /\.tsx?$/ }).filter(f => !APP_ENTRIES.has(f)),
+      kitFile('kit-sdk/plugins/types'),
+    ]),
+  ]
 
   it('finds the files it guards', () => {
-    expect(SDK).toContain('plugins/api/http.ts')
-    expect(SDK).toContain('plugins/api/jobs.ts')
+    expect(SDK).toContain(kitFile('kit-sdk/http'))
+    expect(SDK).toContain(kitFile('kit-sdk/jobs'))
     expect(SDK.length).toBeGreaterThan(20)
   })
 
   it.each(SDK)('%s', file => {
-    const text = readFileSync(path.join(src, file), 'utf8')
+    const text = readFileSync(path.join(repo, file), 'utf8')
     const imports = text.match(/^(?:import|export)[^;]*?from '([^']+)'/gms) ?? []
     for (const line of imports) {
       expect(line, file).not.toMatch(/platform\/cloudflare\//)

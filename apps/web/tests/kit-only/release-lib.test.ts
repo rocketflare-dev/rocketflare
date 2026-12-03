@@ -17,6 +17,7 @@ import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { pluginReleaseTag, releaseCandidates } from '../../../../scripts/lib/git-lib.mjs'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { MANIFEST_FILE, readManifest } from '../../../../scripts/lib/manifest.mjs'
 import type { DefaultPluginEntry, Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
 import {
@@ -28,7 +29,7 @@ import {
 } from '../../../../scripts/lib/upgrade-lib.mjs'
 import type { MirrorReader } from '../../../../scripts/release.d.mts'
 import {
-  AUDIT_CADENCE_GLOBS,
+  auditCadenceGlobs,
   auditCadencePaths,
   auditCadenceWarning,
   releaseContext,
@@ -399,24 +400,25 @@ describe('behaviourFiles scoped to a subdirectory', () => {
 
 describe('the security audit cadence warning', () => {
   it('picks out auth, tenancy, the identity and plugin seams and AI tool binding', () => {
+    // Kit files by package and subpath: the list follows the packages when they move.
     const sensitive = [
-      'apps/web/src/api/auth/sessions.ts',
-      'apps/web/src/api/auth/providers/oidc.ts',
+      kitFile('kit-core/auth/sessions'),
+      kitFile('kit-core/auth/providers/oidc'),
       'apps/web/src/api/routes/auth/magic-link.ts',
-      'apps/web/src/api/middleware/auth.ts',
-      'apps/web/src/permissions/abilities.ts',
-      'apps/web/src/db/tenant-scope.ts',
-      'apps/web/src/db/schema/rls.ts',
-      'apps/web/src/plugins/api/identity.ts',
-      'apps/web/src/plugins/types.ts',
-      'apps/web/src/api/services/ai/tools/search-knowledge.ts',
-      'apps/web/src/api/services/ai/agent-loop.ts',
+      kitFile('kit-core/middleware/auth'),
+      kitFile('kit-core/permissions/abilities'),
+      kitFile('kit-core/db/tenant-scope'),
+      kitFile('kit-core/db/schema/rls'),
+      kitFile('kit-sdk/identity'),
+      kitFile('kit-sdk/plugins/types'),
+      kitFile('kit-ai/services/ai/tools/search-knowledge'),
+      kitFile('kit-ai/services/ai/agent-loop'),
     ]
     const ordinary = [
       'apps/web/src/ui/pages/chat/ChatPage.tsx',
       'apps/web/src/api/routes/files.ts',
       'apps/web/src/plugins/example-feature/server.ts',
-      'apps/web/src/plugins/api/email.ts',
+      kitFile('kit-sdk/email'),
       'docs/CONCEPTS.md',
       'apps/web/tests/api/auth.test.ts',
     ]
@@ -432,7 +434,7 @@ describe('the security audit cadence warning', () => {
     })
       .trim()
       .split('\n')
-    for (const glob of AUDIT_CADENCE_GLOBS) {
+    for (const glob of auditCadenceGlobs()) {
       expect(auditCadencePaths(tracked, [glob]).length, glob).toBeGreaterThan(0)
     }
   })

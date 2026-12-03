@@ -34,6 +34,7 @@ import { agentTriggerSubscribers, bindableAgents } from '@/api/services/agents/t
 import { approversFor } from '@/api/services/agents/visibility'
 import { assertBudgetTarget } from '@/api/services/budgets'
 import { KIT_UNIT_IDS } from '@/api/units'
+import { importTarget, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { testHost } from '../helpers/entry-points'
 
 const SUBMITTED = 'handmade.form.submitted'
@@ -140,14 +141,18 @@ describe('agentDirectoryOf', () => {
 
 // ---- the source guard ----------------------------------------------------------------------------
 
+const REPO = path.resolve(__dirname, '../../../..')
 const SRC = path.resolve(__dirname, '../../src')
-const AGENTS_DIR = path.join(SRC, 'api/services/agents')
-const REGISTRY = path.join(AGENTS_DIR, 'registry.ts')
+/** The app's registry and the plugin API barrel: shell files, which stay where they are. */
+const REGISTRY = path.join(SRC, 'api/services/agents/registry.ts')
+const BARREL = path.join(SRC, 'plugins/api/index.ts')
 
-/** Each allowed importer of the registry, with why. Nothing else under the two trees may. */
-const ALLOWED = new Map([
-  [path.join(SRC, 'plugins/api/index.ts'), 'the shell barrel: the zero-context plugin API members'],
-])
+/** Each allowed importer of the registry, with why. Nothing else under the trees scanned may. */
+const ALLOWED = new Map([[BARREL, 'the shell barrel: the zero-context plugin API members']])
+
+/** Absolute paths of a kit folder's files (`scripts/lib/kit-files.mjs`), in place or moved. */
+const kitTree = (key: string | string[]) =>
+  kitFiles(key, { match: /\.tsx?$/ }).map(f => path.join(REPO, f))
 
 /** Every module specifier in a file: static, type-only, re-export and `import()`. */
 const SPECIFIERS = /(?:\bfrom\s*|\bimport\s*\(\s*|^\s*import\s+)['"]([^'"]+)['"]/gm
@@ -163,36 +168,38 @@ function filesUnder(dir: string): string[] {
 function importsRegistry(file: string): boolean {
   for (const match of readFileSync(file, 'utf8').matchAll(SPECIFIERS)) {
     const spec = match[1] ?? ''
-    const resolved = spec.startsWith('@/')
-      ? path.join(SRC, spec.slice(2))
-      : spec.startsWith('.')
-        ? path.resolve(path.dirname(file), spec)
-        : null
-    if (resolved && resolved.replace(/\.ts$/, '') === REGISTRY.replace(/\.ts$/, '')) return true
+    const target = importTarget(path.relative(REPO, file).split(path.sep).join('/'), spec)
+    if (target && path.join(REPO, target) === REGISTRY) return true
   }
   return false
 }
 
 describe('the agent registry stays the app’s', () => {
+  // kit-agents' agent services and Workflow body, the Workflow class, kit-sdk (the plugin API
+  // modules), and the shell's own plugin API files beside the barrel: in place, the folders the
+  // registry's examples share; moved, each package's folder.
+  const examples = path.join(SRC, 'api/services/agents/examples') + path.sep
   const scanned = [
-    ...filesUnder(AGENTS_DIR).filter(
-      f => f !== REGISTRY && !f.startsWith(path.join(AGENTS_DIR, 'examples') + path.sep)
-    ),
-    ...filesUnder(path.join(SRC, 'plugins/api')),
-    ...filesUnder(path.join(SRC, 'api/workflows')),
-  ]
+    ...new Set([
+      ...kitTree('kit-agents/services/agents'),
+      ...kitTree(['kit-agents/workflows', 'kit-platform-cloudflare/workflows']),
+      ...kitTree('kit-sdk'),
+      ...filesUnder(path.dirname(BARREL)),
+    ]),
+  ].filter(f => f !== REGISTRY && !f.startsWith(examples))
 
   it('scans the files it means to', () => {
-    expect(scanned).toContain(path.join(AGENTS_DIR, 'runs.ts'))
-    expect(scanned).toContain(path.join(SRC, 'plugins/api/agent-runs.ts'))
-    expect(scanned).toContain(path.join(SRC, 'api/workflows/agent-run-body.ts'))
-    expect(importsRegistry(path.join(SRC, 'plugins/api/index.ts'))).toBe(true)
+    expect(scanned).toContain(path.join(REPO, kitFile('kit-agents/services/agents/runs')))
+    expect(scanned).toContain(path.join(REPO, kitFile('kit-sdk/agent-runs')))
+    expect(scanned).toContain(path.join(REPO, kitFile('kit-agents/workflows/agent-run-body')))
+    expect(scanned).toContain(BARREL)
+    expect(importsRegistry(BARREL)).toBe(true)
   })
 
   it('is imported by no agent service, no Workflow module and no plugin API module but the barrel', () => {
     const offenders = scanned
       .filter(f => !ALLOWED.has(f) && importsRegistry(f))
-      .map(f => path.relative(SRC, f))
+      .map(f => path.relative(REPO, f))
     expect(offenders).toEqual([])
   })
 })

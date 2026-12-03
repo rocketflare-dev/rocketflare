@@ -22,6 +22,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyBrand } from '../../../../scripts/lib/brand.mjs'
 import { themeTokens } from '../../../../scripts/lib/contrast.mjs'
 import { orderPages } from '../../../../scripts/lib/design-docs-lib.mjs'
+import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { renderMarkdown } from '../../../../scripts/lib/markdown-lite.mjs'
 import { sanitizeSvg } from '../../../../scripts/lib/svg-sanitize.mjs'
 
@@ -234,7 +235,7 @@ describe('brand.css', () => {
     }
     expect(files.tokensCss).toContain('--font-heading: var(--font-sans);')
     // The kit's stylesheet sets the heading face from the token; the brand sets only the token.
-    expect(readFileSync(path.join(REPO, 'apps/web/src/ui/styles/kit.css'), 'utf8')).toMatch(
+    expect(readKitFile('kit-ui/styles/kit.css')).toMatch(
       /h1, h2, h3 \{\s*font-family: var\(--font-heading\);/
     )
     const r = applyBrand(files, '@theme { --font-heading: "Fraunces Variable", Georgia, serif; }')

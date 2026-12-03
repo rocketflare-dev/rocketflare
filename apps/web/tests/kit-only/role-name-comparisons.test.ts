@@ -17,8 +17,11 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { fileOf, IN_PLACE_ROOTS } from '../../../../scripts/lib/kit-files.mjs'
+import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
 
-const SRC = path.join(import.meta.dirname, '../../src')
+const REPO = path.join(import.meta.dirname, '../../../..')
+const SRC = path.join(REPO, 'apps/web/src')
 
 type Fate = 'c' | 'd' | 'p' | 'v'
 interface Allowed {
@@ -27,97 +30,100 @@ interface Allowed {
   reason: string
 }
 
-/** `file: role` → how many comparisons with that name the file holds, why each stays. */
+/**
+ * `file: role` → how many comparisons with that name the file holds, why each stays. A kit file is
+ * named by package and subpath (`scripts/lib/kit-files.mjs`), so an entry holds wherever it is.
+ */
 const ALLOWED: Record<string, Allowed> = {
-  'api/middleware/permissions.ts: owner': {
+  'kit-core/middleware/permissions: owner': {
     count: 1,
     fate: 'c',
     reason: '`isOwnerLevel` itself: owner-only is code (delete, slug, assign owner)',
   },
-  'api/services/members.ts: owner': {
+  'kit-core/services/members: owner': {
     count: 7,
     fate: 'c',
     reason: 'only an owner makes, unmakes or removes an owner; the last owner stays (countOwners)',
   },
-  'api/services/invitations.ts: owner': {
+  'kit-core/services/invitations: owner': {
     count: 5,
     fate: 'c',
     reason:
       'only an owner invites an owner (issue and accept re-check); the owned-tenants ceiling counts owners',
   },
-  'api/utils/db/tenant-helpers.ts: owner': {
+  'kit-core/utils/db/tenant-helpers: owner': {
     count: 1,
     fate: 'c',
     reason: '`MAX_OWNED_TENANTS_PER_USER` counts the organisations a person owns',
   },
-  'api/services/idp-tenancy.ts: owner': {
+  'kit-core/services/idp-tenancy: owner': {
     count: 2,
     fate: 'c',
     reason: 'the IdP never demotes or removes an owner (upsert, deprovision)',
   },
-  'api/services/idp-tenancy.ts: support': {
+  'kit-core/services/idp-tenancy: support': {
     count: 2,
     fate: 'p',
     reason: 'the IdP never touches the platform’s support row; support is fixed by checkMatrix',
   },
-  'api/services/admin.ts: support': {
+  'kit-core/services/admin: support': {
     count: 2,
     fate: 'p',
     reason: 'the admin console mints and lists the support role by name: it is the platform’s',
   },
-  'api/services/members.ts: support': {
+  'kit-core/services/members: support': {
     count: 1,
     fate: 'p',
     reason: 'endSupportMemberships deletes exactly the support rows the console minted',
   },
-  'permissions/roles.ts: support': {
+  'kit-core/permissions/roles: support': {
     count: 1,
     fate: 'p',
     reason: 'checkMatrix: only support may hold a platform subject (its `access all`)',
   },
-  'api/services/home.ts: owner': {
+  'kit-core/services/home: owner': {
     count: 1,
     fate: 'd',
     reason: 'Home’s team card: a count per role (who is counted is `countsAsMember`)',
   },
-  'api/services/home.ts: admin': { count: 1, fate: 'd', reason: 'the team card, as above' },
-  'api/services/home.ts: member': { count: 1, fate: 'd', reason: 'the team card, as above' },
-  'ui/lib/activity-words.ts: member': {
+  'kit-core/services/home: admin': { count: 1, fate: 'd', reason: 'the team card, as above' },
+  'kit-core/services/home: member': { count: 1, fate: 'd', reason: 'the team card, as above' },
+  'kit-ui/lib/activity-words: member': {
     count: 1,
     fate: 'd',
     reason: 'the activity sentence: "invited x" without "as member"',
   },
-  'ui/lib/activity-words.ts: admin': {
+  'kit-ui/lib/activity-words: admin': {
     count: 1,
     fate: 'v',
     reason: 'the activity sentence: a group "admin" of a domain (a grant’s role)',
   },
-  'ui/lib/member-access.ts: owner': {
+  'kit-ui/lib/member-access: owner': {
     count: 5,
     fate: 'c',
     reason: 'the roster mirrors the owner backstops (the server decides; this only hides)',
   },
-  'api/services/agents/hitl.ts: admin': {
+  'kit-agents/services/agents/hitl: admin': {
     count: 2,
     fate: 'v',
     reason: 'a domain grant’s role (`member` | `admin`), and whether `admin` administers runs',
   },
-  'api/services/agents/visibility.ts: admin': {
+  'kit-agents/services/agents/visibility: admin': {
     count: 1,
     fate: 'v',
     reason: 'the agent’s `approvers` policy',
   },
-  'api/services/agents/asks.ts: admin': {
+  'kit-agents/services/agents/asks: admin': {
     count: 1,
     fate: 'v',
     reason: 'the agent’s `approvers` policy',
   },
-  'ui/hooks/useMayAnswer.ts: admin': {
+  'kit-ui/hooks/useMayAnswer: admin': {
     count: 1,
     fate: 'v',
     reason: 'the agent’s `approvers` policy',
   },
-  'ui/hooks/useNavGuard.ts: admin': {
+  'kit-ui/hooks/useNavGuard: admin': {
     count: 1,
     fate: 'v',
     reason: 'the nav guard key `admin`, answered by `manage TenantMember`',
@@ -155,16 +161,34 @@ function comparisons(sources: Iterable<[string, string]>): Record<string, number
   return counts
 }
 
+/** Packages whose files sit in `src/` before they move: the ones this rule reads. */
+const FROM_SRC = Object.entries(IN_PLACE_ROOTS)
+  .filter(([, roots]) => roots.some(([from]) => from.startsWith('apps/web/src/')))
+  .map(([id]) => id)
+
+/** `src/` as above, and each of those packages once it has its own folder: repo-relative paths. */
 function* kitSources(): Generator<[string, string]> {
-  for (const file of walk(SRC)) {
-    yield [path.relative(SRC, file).split(path.sep).join('/'), readFileSync(file, 'utf8')]
+  const moved = listPackages(REPO, { kinds: ['kit'] })
+    .filter(p => FROM_SRC.includes(p.name))
+    .map(p => path.join(REPO, p.dir, 'src'))
+  for (const file of [SRC, ...moved].flatMap(walk)) {
+    yield [path.relative(REPO, file).split(path.sep).join('/'), readFileSync(file, 'utf8')]
   }
+}
+
+/** `ALLOWED`'s counts, keyed by repo path. */
+function allowedCounts(): Record<string, number> {
+  return Object.fromEntries(
+    Object.entries(ALLOWED).map(([key, v]) => {
+      const at = key.lastIndexOf(': ')
+      return [`${fileOf(key.slice(0, at))}${key.slice(at)}`, v.count]
+    })
+  )
 }
 
 describe('a rule about roles reads the matrix, not a role name', () => {
   it('lists every remaining comparison with a role name, each with its fate', () => {
-    const allowed = Object.fromEntries(Object.entries(ALLOWED).map(([k, v]) => [k, v.count]))
-    expect(comparisons(kitSources())).toEqual(allowed)
+    expect(comparisons(kitSources())).toEqual(allowedCounts())
   })
 
   it('finds each shape it guards against, and not one in a comment', () => {

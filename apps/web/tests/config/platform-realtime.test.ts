@@ -7,8 +7,6 @@
  * that `accept` admits exactly its member) is the conformance suite's
  * (`platform-realtime-conformance.test.ts`).
  */
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import {
   closeSessionSockets,
@@ -25,6 +23,7 @@ import { loadConfig } from '@/config'
 import { HUB_HEADERS } from '@/platform/cloudflare/hub-headers'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { EMPTY_PLATFORM, type RealtimeHub } from '@/platform/types'
+import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { createTestEnv, stubs } from '../mocks/bindings'
 import { RecordingRealtimeHub } from '../mocks/realtime-hub'
 
@@ -165,17 +164,14 @@ describe('Cloudflare: the platform builder outside the Workers runtime', () => {
   // cannot load that module. Only `worker.ts` may load the hub class itself.
   it('names the hub class as a type only', () => {
     for (const file of [
-      'realtime.ts',
-      'platform.ts',
-      'hub-headers.ts',
-      'jobs.ts',
-      'queue.ts',
-      'rate-limits.ts',
+      'kit-platform-cloudflare/realtime',
+      'kit-platform-cloudflare/platform',
+      'kit-platform-cloudflare/hub-headers',
+      'kit-platform-cloudflare/jobs',
+      'kit-platform-cloudflare/queue',
+      'kit-platform-cloudflare/rate-limits',
     ]) {
-      const source = readFileSync(
-        fileURLToPath(new URL(`../../src/platform/cloudflare/${file}`, import.meta.url)),
-        'utf8'
-      )
+      const source = readKitFile(file)
       const valueImports = source.match(/^import (?!type )[^\n]*from '[^']*notifications-hub'/gm)
       expect(valueImports, file).toBeNull()
       expect(source, file).not.toMatch(/from 'cloudflare:workers'/)

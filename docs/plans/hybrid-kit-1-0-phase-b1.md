@@ -812,3 +812,62 @@ and a test failed each time).
 - **Left for S0h / S2:** S0h, `movedPathOf`'s body and contexts as folders. S2 writes `exports`
   from `packageEntries` (`expectedExports`), keeps `EXTRA_EXPORTS`, and passes `repoRoot` from
   the guards that still call `compileMap()` bare (`runtime-names-guard`, `schema-slices`: S0i's).
+
+### As built: S0i, path-independent guards
+
+- **The helper:** `scripts/lib/kit-files.mjs` (+ `.d.mts`), beside `source-roots.mjs`. It ships to
+  copies and plugin hosts (not `kitOnly`; the upgrader hands over all of `scripts/lib`), so a guard
+  a copy keeps still runs after the rename deletes the map. A kit file is named by key,
+  `<package>/<subpath>` (`kit-ui/styles/kit.css`, `kit-core/db/client`): `kitFile`, `kitDir`,
+  `kitFiles(key | keys, { match })`, `readKitFile`, `fileOf` (a key or an app path), `importTarget`
+  (what a specifier names, through a moved package's `exports`), `kitPackageMoved`. A package with
+  `packages/<id>/package.json` has moved and is read under its `src/`; one that has not is read
+  through `IN_PLACE_ROOTS`, a copy of the map's roots. The kit-only `kit-files.test.ts` holds those
+  roots equal to `PACKAGE_ROOTS`, places every classified package file (in place or moved, stubs
+  skipped) at its key, and checks every literal key in tests and scripts against the classifier: a
+  file key names a file of that package; a folder key holds all of the package's files under it and
+  is listed with every other package that has files there. No change to `kit-packages.mjs`.
+- **Converted** (40 files, plus the helper, its types and its test): 24 config and ui guards (`driver-results`, `unscoped-allowlist`,
+  `instance-checks`, `shared-imports`, `platform-conformance-imports`, `platform-{ai,jobs,realtime,
+  runs,storage,rate-limits,public-site-switches}`, `agent-directory`, `plugin-context-platform`,
+  `plugin-ui-kit-graph`, `plugin-api-load-order`, `plugins`, `search-text-config`, `theme-names`,
+  `ui-sources`, `ui-bundle`, `contrast`, `dev-accounts`, `kit-tokens`); 12 kit-only
+  (`schema-slices`, `role-name-comparisons`, `runtime-names-{guard,rename}`,
+  `rename-safe-identifiers`, `design-docs`, `kit-conformance`, `kit-widening`, `cron-rules`,
+  `release-lib`, `tool-egress`, `actor-rule`); 4 scripts: `release.mjs`
+  (`AUDIT_CADENCE_GLOBS` as keys, `auditCadenceGlobs()` resolves them), `kit-actor-rule.mjs`
+  (`ACTOR_FILE`, `ACTOR_EXEMPT` as keys; baseline lines compared by `<package>/<subpath>#name`, so
+  the baseline survives the move and `--update` rewrites it at the new paths), `kit-host-pairs.mjs`
+  (`HOST_OF_FILE`), `plugin-lib.mjs` (the core tools' file in egress/governance findings). Import
+  checks compare resolved targets, never specifier text.
+- **Guards proved to bite** (one break each, red, reverted): `driver-results`,
+  `unscoped-allowlist`, `instance-checks` (the access-control guard; `rls-coverage` reads the
+  schema, not paths, and was not converted), `shared-imports`, `platform-conformance-imports`,
+  `role-name-comparisons`, `kit-widening`, `schema-slices`, `ui-sources`. `shared-imports` again
+  after it learned stubs and siblings.
+- **Mentions** (the codemod's `--strings` scan, code files, the nine): 278 in 97 files at
+  `kit/1.0-phase-b` → 206 in 84. What remains is not a guard reading a real file: comments 63;
+  `kit-guard-rules.mjs` 18 (S3); fixtures and pure-function inputs about 37; the codemod's own data
+  and tests 24; the map and its tests 20; the surface and ledger entry tables 23 (S2/S0h);
+  kit-guard tests 13; vitest's `cloudflare:workers` alias 3; user-facing text 2.
+- **Left for S3** (not code): docs prose 182 mentions in 13 files; `.claude/rules` 31 in 7;
+  `CLAUDE.md`/`KIT.md` 25 in 10; skills 11 in 6; `.rocketflare.json` 46; other 22 in 7; plans 104
+  and history 830 never rewritten; baselines 37 in 3 (regenerated). A line in the testing rules
+  pointing tests at `kit-files.mjs` belongs there too (the file is at its size cap).
+- **Scratch** (this branch merged with `kit/1.0-phase-b`, `b1.mjs --apply` for kit-contracts,
+  kit-cli and kit-ui, no hand edit; S0g's map in): `config ui kit-only` 10 files failing of 379
+  (base run: 24). Of the 16 files of Part 8, 10 pass (`shared-imports`,
+  `platform-conformance-imports`, `ledger-hash`, `kit-conformance`, `release-lib`,
+  `rename-safe-identifiers`, `runtime-names-rename`, `actor-rule`, `contrast`, `dev-accounts`), as
+  do the other path guards the base run failed. Still failing: `kit-tokens`, rightly: the codemod
+  leaves `ui/index.css`'s `@import "./styles/kit.css"` pointing at a moved file (S2: rewrite CSS
+  imports); `kit-boundaries` (8 tests on stubs and type-tests, S0g/S2), `kit-packages-moved`
+  (expects all nine moved), `kit-manifest`, `example-recipes`, `surface` (S0c), `plugin-lib` (the
+  rewritten example plugin, S0d); two database tests fail only because a kit-only run creates no
+  checkout database.
+- **The governance matrix:** `agents-governance-guards`' route × role test sent 90 requests in
+  one test, about 15 ms each through the whole middleware stack (no repeated setup): 3.4–4.2 s
+  alone under the machine's usual load, 5.0 s (timeout) beside a scratch run. One test per row
+  now: the longest 265 ms alone, 434 ms under a concurrent `config ui` run.
+- **Not verified:** a move of the six server packages; the gate on a moved tree; `kit-files` in a
+  renamed copy (it carries no kit-only import, and its callers there are the guards a copy keeps).

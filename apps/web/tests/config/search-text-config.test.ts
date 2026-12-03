@@ -9,6 +9,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { SEARCH_TEXT_CONFIG } from '@/api/services/ai/retrieval'
+import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const WEB = path.resolve(import.meta.dirname, '../..')
 const configsIn = (source: string) =>
@@ -16,7 +17,7 @@ const configsIn = (source: string) =>
 
 describe('SEARCH_TEXT_CONFIG', () => {
   it('the schema generates search_vector with the same text-search configuration', () => {
-    const schema = fs.readFileSync(path.join(WEB, 'src/db/schema/chunks.ts'), 'utf8')
+    const schema = readKitFile('kit-ai/db/schema/chunks')
     const configs = configsIn(schema)
     expect(configs.length).toBeGreaterThan(0)
     for (const config of configs) expect(config).toBe(SEARCH_TEXT_CONFIG)

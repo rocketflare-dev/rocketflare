@@ -15,7 +15,7 @@
  * - a guard, over the AST, that the neutral AI files name no `Ai` type, read no `.AI` and import
  *   nothing from `platform/cloudflare/`.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { DOCUMENT_UPLOAD_TYPES } from '@rocketflare/shared/ai/embeddings'
 import ts from 'typescript6'
@@ -32,6 +32,7 @@ import {
 } from '@/platform/cloudflare/ai'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { EMPTY_PLATFORM } from '@/platform/types'
+import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { createTestEnv, RecordingAi, stubs } from '../mocks/bindings'
 import { RecordingConverter, RecordingModelRuntime } from '../mocks/models'
 
@@ -155,40 +156,40 @@ describe('the neutral side over the neutral fakes', () => {
 
 // ---- The neutral side never names the binding ------------------------------------------------
 
-const SRC = path.resolve(__dirname, '../../src')
-const tsFiles = (dir: string) =>
-  readdirSync(path.join(SRC, dir))
-    .filter(f => f.endsWith('.ts'))
-    .map(f => `${dir}/${f}`)
+const REPO = path.resolve(__dirname, '../../../..')
+const ts_ = { match: /\.ts$/ }
 
-/** Every kit file that reads the hosted models or the converter, or hands them on. */
+/**
+ * Every kit file that reads the hosted models or the converter, or hands them on, repo-relative:
+ * kit files by package and subpath (`scripts/lib/kit-files.mjs`), the app's routes by path.
+ */
 const NEUTRAL_FILES = [
-  'platform/types.ts',
-  ...tsFiles('api/services/ai'),
-  ...tsFiles('api/services/knowledge'),
-  ...tsFiles('api/services/ai/tools'),
-  'api/services/agents/definition.ts',
-  'api/services/agents/runtime.ts',
-  'api/services/agents/replay.ts',
-  'api/services/agents/inventory.ts',
-  'api/services/home.ts',
-  'api/services/mcp/tools.ts',
-  'api/services/mcp/authorization.ts',
-  'api/services/uploads/targets.ts',
-  'api/workflows/agent-run-body.ts',
-  ...tsFiles('api/queues/handlers'),
-  'api/routes/agui.ts',
-  'api/routes/chat.ts',
-  'api/routes/ai-config.ts',
-  'api/routes/ai-documents.ts',
-  'api/routes/ai-agent-models.ts',
+  kitFile('kit-core/platform/types'),
+  ...kitFiles('kit-ai/services/ai', ts_),
+  ...kitFiles('kit-ai/services/knowledge', ts_),
+  kitFile('kit-agents/services/agents/definition'),
+  kitFile('kit-agents/services/agents/runtime'),
+  kitFile('kit-agents/services/agents/replay'),
+  kitFile('kit-agents/services/agents/inventory'),
+  kitFile('kit-core/services/home'),
+  kitFile('kit-mcp/services/mcp/tools'),
+  kitFile('kit-mcp/services/mcp/authorization'),
+  kitFile('kit-core/services/uploads/targets'),
+  kitFile('kit-agents/workflows/agent-run-body'),
+  ...kitFiles(['kit-core/queues/handlers', 'kit-ai/queues/handlers'], ts_),
+  kitFile('kit-ai/routes/agui'),
+  'apps/web/src/api/routes/chat.ts',
+  'apps/web/src/api/routes/ai-config.ts',
+  'apps/web/src/api/routes/ai-documents.ts',
+  'apps/web/src/api/routes/ai-agent-models.ts',
 ]
+const CLOUDFLARE_AI = kitFile('kit-platform-cloudflare/ai')
 
 /** Module specifiers, type names, and `x.AI` reads in a file — from its AST, so prose never counts. */
 function referencesOf(file: string) {
   const source = ts.createSourceFile(
     file,
-    readFileSync(path.join(SRC, file), 'utf8'),
+    readFileSync(path.join(REPO, file), 'utf8'),
     ts.ScriptTarget.Latest,
     true
   )
@@ -220,7 +221,7 @@ function referencesOf(file: string) {
 
 describe('the AI services are platform-neutral', () => {
   it('the guard sees the binding where there is one', () => {
-    const cf = referencesOf('platform/cloudflare/ai.ts')
+    const cf = referencesOf(CLOUDFLARE_AI)
     expect(cf.types).toContain('Ai')
     expect(cf.aiReads.length).toBeGreaterThan(0)
   })
@@ -238,7 +239,7 @@ describe('the AI services are platform-neutral', () => {
 
   it('the AI implementation loads outside the Workers runtime', () => {
     // `pnpm seed`, the replay script and the plugin API reach `cloudflarePlatform` under Node.
-    const text = readFileSync(path.join(SRC, 'platform/cloudflare/ai.ts'), 'utf8')
+    const text = readFileSync(path.join(REPO, CLOUDFLARE_AI), 'utf8')
     expect(text).not.toMatch(/from 'cloudflare:workers'/)
   })
 })

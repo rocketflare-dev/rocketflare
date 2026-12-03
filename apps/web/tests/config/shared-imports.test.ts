@@ -35,7 +35,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { CONTRACT_PACKAGES, listPackages } from '../../../../scripts/lib/source-roots.mjs'
+import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import {
+  CONTRACT_PACKAGES,
+  listPackages,
+  PACKAGE_SCOPE,
+} from '../../../../scripts/lib/source-roots.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const SHARED_ROOT = path.join(REPO_ROOT, 'packages/shared')
@@ -48,11 +53,16 @@ function contractRoots(repoRoot: string = REPO_ROOT): string[] {
   return [path.join(repoRoot, 'packages/shared'), ...present.map(p => path.join(repoRoot, p.dir))]
 }
 
-/** Bare specifiers `packages/shared/src/**` may name, and the file each is confined to. */
+/**
+ * Bare specifiers `packages/shared/src/**` may name, and the file each is confined to. The
+ * contracts packages are its siblings: once the kit's contracts move into one, the app's side
+ * imports them by name, and they are held to this same list.
+ */
 const ALLOWED: Record<string, { files?: string[]; typeOnly?: true }> = {
   zod: {},
   '@casl/ability': { typeOnly: true },
   '@ag-ui/core': { files: ['src/ai/agui.ts'] },
+  ...Object.fromEntries(CONTRACT_PACKAGES.map(name => [`${PACKAGE_SCOPE}${name}`, {}])),
 }
 
 /**
@@ -97,6 +107,8 @@ function sharedSources(root: string = SHARED_ROOT): string[] {
 }
 
 interface Specifier {
+  /** The contracts root the file is under (`packages/shared`, `packages/kit-contracts`). */
+  root: string
   file: string
   /** The package root — `@casl/ability/extra` counts as `@casl/ability`; the allow-list is per package. */
   module: string
@@ -130,7 +142,7 @@ function specifiersIn(root: string): Specifier[] {
           const typeOnly = ts.isImportDeclaration(node)
             ? Boolean(node.importClause?.isTypeOnly)
             : node.isTypeOnly
-          found.push({ file, module: packageOf(module), typeOnly })
+          found.push({ root, file, module: packageOf(module), typeOnly })
         }
       }
       ts.forEachChild(node, visit)
@@ -138,6 +150,7 @@ function specifiersIn(root: string): Specifier[] {
     visit(source)
     found.push(
       ...[...source.text.matchAll(/\bimport\(\s*['"]([^'".][^'"]*)['"]\s*\)/g)].map(m => ({
+        root,
         file,
         module: packageOf(m[1] as string),
         typeOnly: false,
@@ -173,7 +186,13 @@ describe('packages/shared imports', () => {
       write('packages/kit-contracts/src/members.ts', "import postgres from 'postgres'\n")
       write('packages/kit-contracts/src/errors.ts', "import { z } from 'zod'\nexport { z }\n")
       write('packages/kit-core/src/db.ts', "import postgres from 'postgres'\n")
-      expect(unlisted(root)).toEqual(['src/members.ts imports postgres'])
+      // The app's side reaches its sibling by name; a contracts file reaching kit-core is refused.
+      write('packages/shared/src/stub.ts', "export * from '@rocketflare/kit-contracts/errors'\n")
+      write('packages/kit-contracts/src/core.ts', "import { x } from '@rocketflare/kit-core/db'\n")
+      expect(unlisted(root)).toEqual([
+        'src/core.ts imports @rocketflare/kit-core',
+        'src/members.ts imports postgres',
+      ])
     } finally {
       rmSync(root, { recursive: true, force: true })
     }
@@ -214,21 +233,40 @@ interface RelativeImport {
   typeOnly: boolean
 }
 
-/** Every relative import in one source text, resolved to a path relative to `packages/shared`. */
+/**
+ * Where a specifier lands in the contracts tree (`src/<subpath>`, see `realSources`): a relative
+ * path from `file`, or a contracts package by name, whose subpath is its place in the tree. Null
+ * for anything else.
+ */
+function contractsTarget(file: string, specifier: string): string | null {
+  if (specifier.startsWith('.')) {
+    return path.posix.normalize(path.posix.join(path.posix.dirname(file), specifier))
+  }
+  for (const name of CONTRACT_PACKAGES) {
+    const pkg = `${PACKAGE_SCOPE}${name}`
+    if (specifier === pkg) return 'src/index'
+    if (specifier.startsWith(`${pkg}/`)) return `src/${specifier.slice(pkg.length + 1)}`
+  }
+  return null
+}
+
+/**
+ * Every relative import in one source text (and every import of a contracts package by name),
+ * resolved to a path in the contracts tree.
+ */
 function relativeImports(file: string, text: string): RelativeImport[] {
   const source = ts.createSourceFile(file, text, ts.ScriptTarget.Latest, true)
   const found: RelativeImport[] = []
   const visit = (node: ts.Node) => {
-    if (
+    const target =
       (ts.isImportDeclaration(node) || ts.isExportDeclaration(node)) &&
       node.moduleSpecifier &&
-      ts.isStringLiteral(node.moduleSpecifier) &&
-      node.moduleSpecifier.text.startsWith('.')
-    ) {
+      ts.isStringLiteral(node.moduleSpecifier)
+        ? contractsTarget(file, node.moduleSpecifier.text)
+        : null
+    if (target && (ts.isImportDeclaration(node) || ts.isExportDeclaration(node))) {
       found.push({
-        target: path.posix.normalize(
-          path.posix.join(path.posix.dirname(file), node.moduleSpecifier.text)
-        ),
+        target,
         typeOnly: ts.isImportDeclaration(node)
           ? Boolean(node.importClause?.isTypeOnly)
           : node.isTypeOnly,
@@ -325,12 +363,17 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
 
   it('finds the files it is scanning for', () => {
     // Vacuous the day `plugins/` moves or the glob stops matching.
-    expect(pluginFiles()).toContain('src/plugins/types.ts')
     expect(pluginFiles()).toContain('src/plugins/index.ts')
-    // ...and the scanner really reads the files' own relative specifiers.
+    // ...and the scanner really reads the barrel's own specifiers: the plugin types it imports
+    // (kit-contracts' `plugins/types`, in place or moved) are among them.
     const text = readFileSync(path.join(SHARED_ROOT, 'src/plugins/index.ts'), 'utf8')
     expect(relativeImports('src/plugins/index.ts', text).map(i => i.target)).toContain(
       'src/plugins/types'
+    )
+    const barrel = 'packages/shared/src/plugins/index.ts'
+    const specifiers = [...text.matchAll(/from '([^']+)'/g)].map(m => m[1] as string)
+    expect(specifiers.map(s => importTarget(barrel, s))).toContain(
+      kitFile('kit-contracts/plugins/types')
     )
   })
 })
@@ -449,11 +492,9 @@ function summarise(file: string, text: string, files: ReadonlySet<string>): Modu
     stars: [],
   }
   const target = (spec: ts.Expression | undefined) => {
-    if (!spec || !ts.isStringLiteral(spec) || !spec.text.startsWith('.')) return null
-    return resolveIn(
-      files,
-      path.posix.normalize(path.posix.join(path.posix.dirname(file), spec.text))
-    )
+    if (!spec || !ts.isStringLiteral(spec)) return null
+    const at = contractsTarget(file, spec.text)
+    return at ? resolveIn(files, at) : null
   }
   const isExported = (node: ts.Node) =>
     ts.canHaveModifiers(node) &&
@@ -575,8 +616,43 @@ function unitContractOffenders(sources: ReadonlyMap<string, string>): string[] {
     })
 }
 
+/**
+ * A file that only re-exports a contracts package's module: the stub left at a moved module's old
+ * place for published plugins. The module itself stands in for it in the contracts tree.
+ */
+const STUB_LINE = new RegExp(
+  `^export (?:\\*|\\{ default \\}) from '${PACKAGE_SCOPE.replace('/', '\\/')}(?:${CONTRACT_PACKAGES.join('|')})(?:/[^']*)?'$`
+)
+/** True when `file` under `root` is a stub (see `isStub`). */
+const isStubFile = (root: string, file: string) =>
+  isStub(readFileSync(path.join(root, file), 'utf8'))
+
+function isStub(text: string): boolean {
+  const lines = text
+    .replace(/\/\*[\s\S]*?\*\//g, '')
+    .split('\n')
+    .map(l => l.replace(/\/\/.*$/, '').trim())
+    .filter(Boolean)
+  return lines.length > 0 && lines.every(l => STUB_LINE.test(l))
+}
+
+/**
+ * The contracts tree as one, `src/<subpath>` → text: `packages/shared/src` and every contracts
+ * package's `src/` once it exists, so the rules below read the same tree before and after the
+ * kit's contracts move (a module's subpath is its place in both). A stub is left out; a path both
+ * roots hold is a mistake this test reports.
+ */
 function realSources(): Map<string, string> {
-  return new Map(sharedSources().map(f => [f, readFileSync(path.join(SHARED_ROOT, f), 'utf8')]))
+  const out = new Map<string, string>()
+  for (const root of contractRoots()) {
+    for (const f of sharedSources(root)) {
+      const text = readFileSync(path.join(root, f), 'utf8')
+      if (isStub(text)) continue
+      if (out.has(f)) throw new Error(`the contracts tree holds ${f} twice`)
+      out.set(f, text)
+    }
+  }
+  return out
 }
 
 describe('src/kit — the generic contracts never reach the app', () => {
@@ -590,10 +666,34 @@ describe('src/kit — the generic contracts never reach the app', () => {
     expect(closureOf(sources, ['src/kit/jobs.ts'])).toContain('src/activity.ts')
   })
 
+  it('reads a moved module in its package, not the stub left at its old place', () => {
+    const stub = '// Moved to @rocketflare/kit-contracts/errors. Kept for plugins.\n'
+    expect(isStub(`${stub}export * from '@rocketflare/kit-contracts/errors'\n`)).toBe(true)
+    expect(
+      isStub(
+        "export * from '@rocketflare/kit-contracts/x'\nexport { default } from '@rocketflare/kit-contracts/x'\n"
+      )
+    ).toBe(true)
+    expect(isStub("export * from './errors'\n")).toBe(false)
+    expect(isStub("export * from '@rocketflare/kit-contracts/errors'\nexport const x = 1\n")).toBe(
+      false
+    )
+    // A file of the app's side importing the package by name lands where the module is.
+    expect(contractsTarget('src/jobs.ts', '@rocketflare/kit-contracts/kit/jobs')).toBe(
+      'src/kit/jobs'
+    )
+  })
+
   it('names only zod and type-only @casl/ability from src/kit', () => {
+    // A sibling is reached by a relative path in place and by its package's name once moved; a
+    // stub left at a moved module's old place re-exports the package and holds nothing else.
+    const sibling = (module: string) =>
+      CONTRACT_PACKAGES.some(name => module === `${PACKAGE_SCOPE}${name}`)
     const offenders = specifiers()
       .filter(s => s.file.startsWith('src/kit/'))
+      .filter(s => !isStubFile(s.root, s.file))
       .filter(s => !(s.module === 'zod' || (s.module === '@casl/ability' && s.typeOnly)))
+      .filter(s => !sibling(s.module))
       .map(s => `${s.file} imports ${s.module}`)
     expect(offenders).toEqual([])
   })

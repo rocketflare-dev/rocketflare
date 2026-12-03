@@ -27,6 +27,7 @@ import {
   compileMap,
   scopeFiles,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { applyReplacements, deriveNames, KIT } from '../../../../scripts/lib/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
@@ -62,7 +63,7 @@ const FIXED: Record<string, string> = {
 /** Names the rename still translates: a copy holds data under its own spelling. */
 const STOPPED: readonly { file: string; text: string; reason: string }[] = [
   {
-    file: 'apps/web/src/db/schema/rls.ts',
+    file: kitFile('kit-core/db/schema/rls'),
     text: 'rocketflare_app',
     reason:
       'the RLS role: a copy’s database (and its enforce-mode APP_DATABASE_URL) holds `<snake>_app`, ' +
@@ -89,7 +90,10 @@ const STOPPED: readonly { file: string; text: string; reason: string }[] = [
   },
 ]
 
-/** Files whose every mention of the kit is allowed, and why. */
+/**
+ * Files whose every mention of the kit is allowed, and why: repo paths, a moving kit package's
+ * file by package and subpath (`scripts/lib/kit-files.mjs`).
+ */
 const FILES: Record<string, string> = {
   // The kit tooling names the kit it manages, its repository, its manifest and its rename.
   'scripts/rename.mjs': 'the rename: names the kit it renames from',
@@ -138,10 +142,10 @@ const FILES: Record<string, string> = {
   'apps/web/scripts/provision/cloudflare-dns.ts': 'provisioning tooling',
   'apps/web/scripts/provision/patch-toml.ts': 'provisioning tooling',
   // Owned by concurrent slices: reworded when they land.
-  'apps/web/src/ui/components/ai/FeedbackThumbs.tsx': 'a doc comment; the UI is another slice’s',
-  'apps/web/src/ui/hooks/useFeedback.ts': 'a doc comment; the UI is another slice’s',
-  'apps/web/src/api/services/ai/chat-turn.ts': 'a doc comment; services/ai is another slice’s',
-  'apps/web/src/api/services/ai/tracing.ts': 'a doc comment; services/ai is another slice’s',
+  [kitFile('kit-ui/components/ai/FeedbackThumbs')]: 'a doc comment; the UI is another slice’s',
+  [kitFile('kit-ui/hooks/useFeedback')]: 'a doc comment; the UI is another slice’s',
+  [kitFile('kit-ai/services/ai/chat-turn')]: 'a doc comment; services/ai is another slice’s',
+  [kitFile('kit-ai/services/ai/tracing')]: 'a doc comment; services/ai is another slice’s',
 }
 
 interface Allow {
@@ -182,10 +186,12 @@ function offenders(files: readonly { file: string; text: string }[], allow: Allo
 
 /** The files of the kit packages, as the map classifies this checkout. */
 function kitPackageFiles(): { file: string; text: string }[] {
-  const map = compileMap()
+  // This checkout's map: a moved package's old paths hold stubs, which are the shell's.
+  const map = compileMap({ repoRoot: REPO_ROOT })
+  const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
   return scopeFiles(REPO_ROOT, checkoutScope(REPO_ROOT))
     .filter((file: string) => {
-      const placed = classifyFile(file, { map, domains: [] })
+      const placed = classifyFile(file, { map, domains: [], read })
       return 'kind' in placed && placed.kind === 'package'
     })
     .flatMap((file: string) => {
@@ -221,7 +227,7 @@ describe('the guard, on fixtures', () => {
 
   it('passes a stopped name only in its own file, and flags it once its entry is gone', () => {
     const text = "export const APP_ROLE = 'rocketflare_app'"
-    const rls = 'apps/web/src/db/schema/rls.ts'
+    const rls = kitFile('kit-core/db/schema/rls')
     expect(offenders([{ file: rls, text }], ALLOW)).toEqual([])
     expect(offenders([{ file, text }], ALLOW)).toHaveLength(1)
     expect(offenders([{ file: rls, text }], { ...ALLOW, stopped: [] })).toHaveLength(1)

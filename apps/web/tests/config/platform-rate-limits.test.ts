@@ -31,6 +31,7 @@ import { kit } from '@/kit'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
 import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@/platform/types'
+import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
 import { createTestEnv, MemoryKV } from '../mocks/bindings'
 import { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
 
@@ -360,23 +361,24 @@ describe('the per-recipient sign-in mail budget over a neutral limiter', () => {
 describe('the neutral side names no KV', () => {
   // These hold the policy and its callers; only `src/platform/cloudflare/` may know it is KV.
   const NEUTRAL = [
-    'platform/types.ts',
-    'api/middleware/rate-limit.ts',
-    'api/auth/magic-link-sign-in.ts',
-    'api/services/tenant-admin.ts',
-    'api/services/admin-console.ts',
-    'api/services/mcp/server.ts',
-    'api/services/ai/configs.ts',
-    'api/routes/oauth.ts',
-    'api/routes/mcp.ts',
-    'api/routes/ai-config.ts',
-    'api/routes/auth/magic-link.ts',
-    'api/routes/tenant.ts',
-    'api/routes/tenants.ts',
-    'api/routes/admin.ts',
+    'kit-core/platform/types',
+    'kit-core/middleware/rate-limit',
+    'kit-core/auth/magic-link-sign-in',
+    'kit-core/services/tenant-admin',
+    'kit-core/services/admin-console',
+    'kit-mcp/services/mcp/server',
+    'kit-ai/services/ai/configs',
+    'kit-mcp/routes/oauth',
+    'kit-mcp/routes/mcp',
+    'apps/web/src/api/routes/ai-config.ts',
+    'apps/web/src/api/routes/auth/magic-link.ts',
+    'apps/web/src/api/routes/tenant.ts',
+    'apps/web/src/api/routes/tenants.ts',
+    'apps/web/src/api/routes/admin.ts',
   ]
+  /** A kit key's or an app path's text (`scripts/lib/kit-files.mjs`), wherever the file is. */
   const source = (file: string) =>
-    readFileSync(fileURLToPath(new URL(`../../src/${file}`, import.meta.url)), 'utf8')
+    readFileSync(fileURLToPath(new URL(`../../../../${fileOf(file)}`, import.meta.url)), 'utf8')
 
   it.each(NEUTRAL)('%s', file => {
     const text = source(file)
@@ -388,7 +390,7 @@ describe('the neutral side names no KV', () => {
 
   it('the KV implementation loads outside the Workers runtime', () => {
     // Like the hub's files: `pnpm seed` and the plugin API reach `cloudflarePlatform` under Node.
-    const text = source('platform/cloudflare/rate-limits.ts')
+    const text = source('kit-platform-cloudflare/rate-limits')
     expect(text).not.toMatch(/from 'cloudflare:workers'/)
     expect(text).not.toMatch(/^import (?!type )/m)
   })

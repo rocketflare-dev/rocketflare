@@ -26,6 +26,7 @@ import {
   resolveToken,
   themeTokens,
 } from '../../../../scripts/lib/contrast.mjs'
+import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const css = ['../../src/shared/theme-tokens.css', '../../src/ui/theme.css']
   .map(file => readFileSync(path.resolve(__dirname, file), 'utf8'))
@@ -125,10 +126,7 @@ describe('a token written as a var() alias', () => {
  * where the rule is written: outside every `@layer` block, where it wins.
  */
 describe('the text-ramp overrides of DaisyUI sit outside every layer', () => {
-  const source = readFileSync(
-    path.resolve(__dirname, '../../src/ui/styles/kit.css'),
-    'utf8'
-  ).replace(/\/\*[\s\S]*?\*\//g, '')
+  const source = readKitFile('kit-ui/styles/kit.css').replace(/\/\*[\s\S]*?\*\//g, '')
 
   /** Each top-level rule whose selector list is exactly `selector`, with its body. */
   function unlayeredRules(selector: string): string[] {

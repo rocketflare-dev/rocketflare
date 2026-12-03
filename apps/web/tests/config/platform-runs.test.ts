@@ -24,6 +24,7 @@ import { kit } from '@/kit'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { cloudflareRuns, cloudflareVersionId } from '@/platform/cloudflare/runs'
 import { EMPTY_PLATFORM, type RunEngine } from '@/platform/types'
+import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
 import { createTestEnv, stubs } from '../mocks/bindings'
 import type { RecordingRunEngine } from '../mocks/runs'
 
@@ -95,26 +96,26 @@ describe('the types', () => {
 
 // ---- The neutral side never names the engine's binding -----------------------------------------
 
-const SRC = path.resolve(__dirname, '../../src')
+const REPO = path.resolve(__dirname, '../../../..')
 
 /** Every kit file that starts, wakes, cancels or reads a run, or drives the run body. */
 const NEUTRAL_FILES = [
-  'platform/types.ts',
-  'platform/host.ts',
-  'api/workflows/agent-run-body.ts',
-  'api/services/agents/runs.ts',
-  'api/services/agents/runtime.ts',
-  'api/services/agents/children.ts',
-  'api/services/agents/versions.ts',
-  'api/services/agents/definition.ts',
-  'api/services/agents/asks.ts',
-  'api/services/agents/run-reads.ts',
-  'api/services/agents/run-actions.ts',
-  'api/services/agents/triggers.ts',
-  'api/services/admin.ts',
-  'api/services/admin-console.ts',
-  'api/routes/agents.ts',
-  'api/routes/admin.ts',
+  'kit-core/platform/types',
+  'kit-core/platform/host',
+  'kit-agents/workflows/agent-run-body',
+  'kit-agents/services/agents/runs',
+  'kit-agents/services/agents/runtime',
+  'kit-agents/services/agents/children',
+  'kit-agents/services/agents/versions',
+  'kit-agents/services/agents/definition',
+  'kit-agents/services/agents/asks',
+  'kit-agents/services/agents/run-reads',
+  'kit-agents/services/agents/run-actions',
+  'kit-agents/services/agents/triggers',
+  'kit-core/services/admin',
+  'kit-core/services/admin-console',
+  'apps/web/src/api/routes/agents.ts',
+  'apps/web/src/api/routes/admin.ts',
 ]
 
 const BINDINGS = new Set(['AGENT_RUN_WORKFLOW', 'CF_VERSION_METADATA'])
@@ -131,7 +132,7 @@ const WORKFLOW_TYPES = new Set([
 function referencesOf(file: string) {
   const source = ts.createSourceFile(
     file,
-    readFileSync(path.join(SRC, file), 'utf8'),
+    readFileSync(path.join(REPO, fileOf(file)), 'utf8'),
     ts.ScriptTarget.Latest,
     true
   )
@@ -170,10 +171,10 @@ function referencesOf(file: string) {
 
 describe('the run engine is platform-neutral', () => {
   it('the guard sees the binding and the Workflow types where they are', () => {
-    const cf = referencesOf('platform/cloudflare/runs.ts')
+    const cf = referencesOf('kit-platform-cloudflare/runs')
     expect(cf.types).toContain('Workflow')
     expect(cf.reads.length).toBeGreaterThan(0)
-    const adapter = referencesOf('api/workflows/agent-run.ts')
+    const adapter = referencesOf('kit-platform-cloudflare/workflows/agent-run')
     expect(adapter.modules).toContain('cloudflare:workers')
     expect(adapter.types).toContain('WorkflowStep')
   })

@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import {
   droppedCrons,
   isSubHourlyCron,
@@ -36,11 +37,11 @@ describe("the kit's own crons", () => {
 
   it('are each dispatched by a kit unit', () => {
     const units = [
-      'apps/web/src/api/kit-unit.ts',
-      'apps/web/src/api/services/agents/kit-unit.ts',
-      'apps/web/src/api/services/mcp/kit-unit.ts',
+      'kit-core/kit-unit',
+      'kit-agents/services/agents/kit-unit',
+      'kit-mcp/services/mcp/kit-unit',
     ]
-      .map(read)
+      .map(key => read(kitFile(key)))
       .join('\n')
     for (const c of KIT_CRONS) expect(units, c).toContain(`'${c}'`)
   })

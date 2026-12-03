@@ -4,8 +4,6 @@
  * exactly the list, the global admin sits at the app's domain, and the app's assembly builds the
  * list from its brand's domain (`src/brand.ts`), the same one the seed's entry hands the seed.
  */
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { roleLabel } from '@rocketflare/shared/tenants'
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
@@ -14,6 +12,7 @@ import { kitUi } from '@/ui/kit'
 import { devAccountLabel } from '@/ui/lib/dev-account-label'
 import { devAccounts, isDevAccount, NEUTRAL_DEV_ACCOUNT_DOMAIN } from '@/ui/lib/dev-accounts'
 import { createKitUi } from '@/ui/lib/kit-ui'
+import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const ACME = devAccounts('acme.example.com')
 
@@ -79,7 +78,7 @@ describe('dev-accounts.ts in the main bundle', () => {
   // The assembly builds the list at start, so this module is in the main bundle: a value import
   // (the role labels' contracts) would pull its module into the main bundle too.
   it('imports types only', () => {
-    const source = readFileSync(path.resolve(__dirname, '../../src/ui/lib/dev-accounts.ts'), 'utf8')
+    const source = readKitFile('kit-ui/lib/dev-accounts')
     const imports = source.match(/^import .*$/gm) ?? []
     expect(imports.filter(line => !line.startsWith('import type '))).toEqual([])
   })

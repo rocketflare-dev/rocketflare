@@ -26,6 +26,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { analyse } from './kit-boundaries.mjs'
+import { kitFile } from './kit-files.mjs'
 import { KIT_PACKAGES } from './kit-packages.mjs'
 
 /**
@@ -258,8 +259,11 @@ export function pairSites(file, text) {
   return found
 }
 
-/** The one file that may build a host from the two request helpers: `hostOf` itself. */
-export const HOST_OF_FILE = 'apps/web/src/api/middleware/host.ts'
+/**
+ * The one file that may build a host from the two request helpers, `hostOf` itself: by package and
+ * subpath (`./kit-files.mjs`).
+ */
+export const HOST_OF_FILE = 'kit-core/middleware/host'
 
 /**
  * The call sites over the kit's packages and the shell (an installed plugin's files are its own
@@ -268,11 +272,12 @@ export const HOST_OF_FILE = 'apps/web/src/api/middleware/host.ts'
  */
 export function measurePairSites(repoRoot, { files } = {}) {
   const placed = files ?? analyse(repoRoot).files
+  const hostOf = kitFile(HOST_OF_FILE, { repoRoot })
   const out = []
   for (const { file, group } of placed) {
     if (!CODE.test(file) || file.endsWith('.d.ts')) continue
     const text = fs.readFileSync(path.join(repoRoot, file), 'utf8')
-    if (file === HOST_OF_FILE) continue
+    if (file === hostOf) continue
     if (!text.includes('unitsOf') || !text.includes('contractsOf')) continue
     for (const site of pairSites(file, text)) out.push({ file, group, ...site })
   }
