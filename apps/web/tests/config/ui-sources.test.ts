@@ -2,7 +2,7 @@ import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
-import { UI_PACKAGES } from '../../../../scripts/lib/source-roots.mjs'
+import { listPackages, PACKAGE_SCOPE, UI_PACKAGES } from '../../../../scripts/lib/source-roots.mjs'
 import { uiWatchIgnored } from '../../vite.config'
 
 /**
@@ -181,6 +181,32 @@ describe("the kit's UI is scanned by the kit's own stylesheet", () => {
         ),
         name
       ).toEqual([])
+    }
+  })
+
+  it('lists every package that carries class names as a UI package, and the app imports each', () => {
+    // Tailwind generates a class only from a file some stylesheet scans. A package with JSX or a
+    // `className` that is not a UI package has no stylesheet of its own scanning it, and the app's
+    // globs never reach a package: its classes would be missing from the CSS with no error.
+    const REPO = path.resolve(WEB, '../..')
+    const present = listPackages(REPO, { kinds: ['kit'] })
+    expect(present.length).toBeGreaterThan(0)
+    const styled = present
+      .filter(p => isDir(path.join(REPO, p.dir, 'src')))
+      .filter(p =>
+        walk(path.join(REPO, p.dir, 'src')).some(
+          f =>
+            f.endsWith('.tsx') || (/\.ts$/.test(f) && /\bclassName\b/.test(readFileSync(f, 'utf8')))
+        )
+      )
+      .map(p => p.name)
+    expect(styled.length).toBeGreaterThan(0)
+    expect(styled.filter(name => !UI_PACKAGES.includes(name))).toEqual([])
+    const css = readFileSync(path.join(SRC, 'ui/index.css'), 'utf8')
+    for (const name of styled) {
+      expect(css, `ui/index.css imports ${name}'s stylesheet`).toContain(
+        `@import "${PACKAGE_SCOPE}${name}/styles.css";`
+      )
     }
   })
 

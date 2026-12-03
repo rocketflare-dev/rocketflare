@@ -1383,3 +1383,245 @@ with its reason.
 fix, which changes two globs of one package's type-test programs). No published plugin was
 installed on the moved tree. The commercial plugins were scanned for imports of the 55 rows, not
 built.
+
+## As built: guards after the move (`kit/b1-guards2`, 2026-12-03)
+
+S4, on `kit/b1-guards2` from `kit/1.0-phase-b` at `981bbfd8`. The question was which guards still
+pass only because they now look at nothing. Two kinds of vacuity turned up, and only the first
+shows in a file count: a scan whose file list lost the packages, and a check that compares a
+resolved import or a specifier with an old path, which reads every file and matches nothing.
+
+**How it was measured.** A Node preload (`--import`) patched `fs.readFileSync`, `readFile`,
+`readdirSync`, `readdir` and their promise forms, and recorded every source file (`apps/*/src`,
+`packages/*/src`, `packages/*/type-tests`, `apps/evals/kit`) read by a stack that passes through
+repository code (so the module loader's own reads do not count), attributed to the vitest test
+file running (`__vitest_worker__.filepath`), or to the script, and inherited by child processes.
+It ran over the `config`, `config-isolated`, `kit-only`, `ui` and `ui-isolated` projects, the CLI's
+tests, and eight checking scripts, once on a scratch worktree of the pre-move tree (`4aed4241`)
+and once on the tip. Both runs: web 5354 / 5366 tests, the same two kit-only database tests
+failing on each side for want of a checkout database; CLI 283 each. The api project's
+filesystem readers were read by hand: they read fixtures, migrations and `.env.test`, no source;
+`rls-coverage` reads the live schema. `packages/shared` has no tests of its own. Where it mattered,
+sites were counted by instrumenting the guard itself on both trees: `unscoped-allowlist` examines
+529 tenant-table queries in 110 files before and after (97 of those files now in packages);
+`driver-results` 11 `execute()` calls in 7 files before and after. Then a literal scan of tests
+and scripts for path strings that name no file found 108 that went stale with the move; each was
+read (most are comments, fixtures or the plugin tooling's suggestion table, below).
+
+**The audit** (source files read; "after" counts the package files among them). A row's verdict
+says what was wrong and what was done; an unchanged count was not taken as proof, and the guards
+in the fix list were also proved by mutation.
+
+| Guard | Before | After (in packages) | Verdict |
+|---|---|---|---|
+| `config/agent-directory.test.ts` | 88 | 91 (87) | ok |
+| `config/driver-results.test.ts` | 786 | 917 (705) | ok; floor added |
+| `config/guidance-split.test.ts` | 38 | 38 (0) | ok |
+| `config/instance-checks.test.ts` | 719 | 867 (698) | ok |
+| `config/isolation-contract.test.ts` | 8 | 8 (0) | ok |
+| `config/kit-guard-lib.test.ts` | 1 | 1 (1) | ok |
+| `config/platform-ai.test.ts` | 124 | 125 (121) | count ok; **runtime-import check vacuous, fixed** |
+| `config/platform-jobs.test.ts` | 17 | 17 (17) | count ok; **runtime-import check vacuous, fixed** |
+| `config/platform-public-site-switches.test.ts` | 1 | 1 (1) | ok |
+| `config/platform-rate-limits.test.ts` | 15 | 15 (10) | count ok; **runtime-import check vacuous, fixed** |
+| `config/platform-realtime.test.ts` | 6 | 6 (6) | ok |
+| `config/platform-runs.test.ts` | 18 | 18 (16) | count ok; **runtime-import check vacuous, fixed** |
+| `config/platform-storage.test.ts` | 11 | 11 (8) | count ok; **runtime-import check vacuous, fixed** |
+| `config/plugin-api-load-order.test.ts` | 177 | 177 (176) | ok |
+| `config/plugin-context-platform.test.ts` | 28 | 29 (29) | count ok; **runtime-import check vacuous (kit:boundaries held it), fixed** |
+| `config/plugin-ui-kit-graph.test.ts` | 351 | 353 (321) | ok |
+| `config/plugins.test.ts` | 948 | 1045 (714) | ok |
+| `config/search-text-config.test.ts` | 1 | 1 (1) | ok |
+| `config/shared-imports.test.ts` | 101 | 178 (85) | ok; 77 stubs are the app side by design; **lists split, fixed** |
+| `config/testkit-alias.test.ts` | 776 | 907 (706) | ok |
+| `config/theme-names.test.ts` | 725 | 881 (707) | ok |
+| `config/tool-egress.test.ts` | 288 | 295 (229) | ok |
+| `config/tool-governance.test.ts` | 48 | 48 (0) | ok |
+| `config/ui-bundle.test.ts` | 24 | 24 (24) | ok |
+| `config/ui-shell-csp.test.ts` | 1 | 1 (0) | ok |
+| `config/ui-shell-identity.test.ts` | 1 | 1 (0) | ok |
+| `config/ui-sources.test.ts` | 5 | 5 (1) | ok; **which packages are UI packages was unchecked, fixed** |
+| `config/units.test.ts` | 923 | 1020 (706) | ok |
+| `config/unscoped-allowlist.test.ts` | 787 | 918 (706) | ok; floor added |
+| `config/wrangler-parity.test.ts` | 1 | 1 (0) | ok |
+| `kit-only/actor-constructions.test.ts` | 787 | 212 (0) | **defect, fixed**: read the app only; now every root, keys |
+| `kit-only/actor-rule.test.ts` | 950 | 1055 (715) | ok |
+| `kit-only/brand-look.test.ts` | 4 | 4 (0) | ok |
+| `kit-only/brand-values.test.ts` | 181 | 181 (181) | ok |
+| `kit-only/codemod-b1.test.ts` | 0 | 36 (0) | new tests (fixtures) |
+| `kit-only/codemod-layout.test.ts` | 719 | 702 (702) | ok |
+| `kit-only/cron-rules.test.ts` | 3 | 3 (3) | ok |
+| `kit-only/design-docs.test.ts` | 4 | 4 (1) | ok |
+| `kit-only/example-recipes.test.ts` | 82 | 82 (0) | ok |
+| `kit-only/example-surfaces.test.ts` | 29 | 29 (0) | ok |
+| `kit-only/gate-string.test.ts` | 988 | 1085 (714) | ok |
+| `kit-only/guidance-stubs.test.ts` | 19 | 19 (0) | ok |
+| `kit-only/keep-look.test.ts` | 4 | 4 (0) | ok |
+| `kit-only/kit-boundaries.test.ts` | 950 | 1055 (715) | ok |
+| `kit-only/kit-conformance.test.ts` | 958 | 1055 (715) | ok |
+| `kit-only/kit-files.test.ts` | 19 | 101 (0) | ok; reads stubs to check them |
+| `kit-only/kit-host-pairs.test.ts` | 950 | 1055 (715) | ok |
+| `kit-only/kit-only-mentions.test.ts` | 39 | 39 (0) | ok |
+| `kit-only/kit-thin-pages.test.ts` | 788 | 213 (0) | app pages by design; **api/query rules were vacuous, fixed** |
+| `kit-only/kit-wide-params.test.ts` | 950 | 1055 (715) | ok |
+| `kit-only/kit-widening.test.ts` | 950 | 1055 (715) | ok |
+| `kit-only/kit-with-checkout.test.ts` | 950 | 1055 (715) | ok |
+| `kit-only/plugin-host-seams.test.ts` | 6 | 6 (0) | ok |
+| `kit-only/plugin-lib.test.ts` | 924 | 1021 (706) | ok |
+| `kit-only/plugin-resources.test.ts` | 1 | 1 (0) | ok |
+| `kit-only/plugin-skills.test.ts` | 6 | 6 (0) | ok |
+| `kit-only/plugin-surface.test.ts` | 542 | 558 (465) | ok |
+| `kit-only/plugin-uses-check.test.ts` | 6 | 6 (0) | ok |
+| `kit-only/rename-lib.test.ts` | 995 | 1092 (715) | ok |
+| `kit-only/rename-safe-identifiers.test.ts` | 948 | 1045 (714) | ok; floor added |
+| `kit-only/role-name-comparisons.test.ts` | 753 | 884 (706) | ok |
+| `kit-only/runtime-names-guard.test.ts` | 710 | 815 (715) | ok |
+| `kit-only/runtime-names-rename.test.ts` | 14 | 14 (9) | ok |
+| `kit-only/schema-slices.test.ts` | 950 | 1055 (715) | ok; floor added |
+| `kit-only/surface.test.ts` | 37 | 37 (0) | ok |
+| `kit-only/surfaces-off-packages.test.ts` | 1 | 1 (0) | ok |
+| `kit-only/units-lib.test.ts` | 1 | 1 (0) | ok |
+| `kit-only/upgrade-egress-decision.test.ts` | 776 | 201 (0) | app tools by design (the upgrader asks about the app's tools; kit tools are `tool-egress`'s) |
+| `kit-only/upgrade-field-report.test.ts` | 2 | 2 (0) | ok |
+| `ui/contrast.test.ts` | 3 | 3 (1) | ok |
+| `ui/dev-accounts.test.ts` | 1 | 1 (1) | ok |
+| `ui/kit-tokens.test.ts` | 184 | 184 (181) | ok |
+| `ui/theme-fallback.test.tsx` | 1 | 1 (0) | ok |
+
+| Script | Before | After (in packages) | Verdict |
+|---|---|---|---|
+| `kit-boundaries.mjs` | 1042 | 1129 (715) | ok |
+| `kit-ledger.mjs --check` | 1025 | 1104 (699) | ok |
+| `plugin.mjs check example-feature` | 923 | 1020 (706) | ok |
+| `kit-thin-pages.mjs` | 788 | 213 (0) | the app's pages by design (a package cannot import a page: `kit:boundaries`); **its api/query rules were vacuous, fixed** |
+| `design-lint.mjs` | 280 | 280 (181) | ok |
+| `apps/web/scripts/tool-egress.ts` | 272 | 279 (229) | ok |
+| `plugin-api-doc.mjs --check` | 156 | 162 (139) | ok |
+| `unit-doors.mjs --check` | 53 | 53 (0) | app units by design |
+
+Typecheck coverage, by `tsc --listFilesOnly` over every program the gate runs: of the tracked
+`.ts/.tsx/.mts` files under `apps/` and `packages/`, one is in no program before and after
+(`apps/cli/vitest.config.ts`); no program's `include` matches nothing.
+
+**Defects found and fixed** (each its own commit):
+
+- **`actor-constructions`** (kit-only; who may build a system, person or public actor) walked
+  `apps/web/src` only: 787 files before, 212 after, none of them the constructors it pins. A
+  `systemActor()` forged in a package passed. It now reads every source root, names the allowed
+  files by kit key, fails when a listed file stops naming its constructor, and holds a floor per
+  package. The import check also learned the `internal/` path.
+- **Thin pages** (`scripts/lib/thin-rules.mjs`, shared by `kit:thin-pages` and `plugin check`): the
+  `api` and `query` rules compared a page's resolved import with `apps/web/src/ui/lib/*`, which the
+  move emptied, so a page importing kit-ui's `api` client or query keys was never fat. Its rule
+  tests kept passing because their resolver mapped the old app paths. The transports are now
+  kit-files keys resolved on first use (a missing one throws); the tests resolve packages with
+  the boundary check's resolver.
+- **Six platform guards** (`platform-ai`, `-jobs`, `-runs`, `-rate-limits`, `-storage`,
+  `plugin-context-platform`) refused a specifier containing `platform/cloudflare/`. The
+  implementation is `@rocketflare/kit-platform-cloudflare` now, so an app route importing it (shell,
+  which `kit:boundaries` lets import any package) passed all five neutral-side checks. Each now
+  refuses the folder and the package, by name or path.
+- **`process.env` and Node-only APIs**: nothing scanned for them. `package-typecheck-gate` proves
+  `types: []` refuses both, but only in a fixture with no dependencies: in kit-core, kit-ai,
+  kit-agents, kit-mcp and kit-sdk, pino's and undici's declarations reference `@types/node`, and a
+  probe of `process.env` plus `node:fs` in each passed `tsc`. New config test `node-apis`: parses
+  the app's and every package's `src/` but the CLI's, the `testing/` fakes and test files; refuses
+  `process` reads, `node:*` other than `node:async_hooks`, Node built-ins by bare name, `pg` and
+  `ws`. No violation exists today.
+- **`shared-imports`**: one list served both roots, so kit-contracts could import itself or the
+  app's side by name. kit-contracts now has the strict list (zod, type-only `@casl/ability`,
+  `@ag-ui/core` in `ai/agui.ts`); `packages/shared` adds the contracts packages. Each root's
+  manifest may declare only its list, and the scanner must find imports in each root.
+- **`ui-sources`**: nothing said which packages are UI packages. Every kit package carrying JSX or
+  `className` must be in `UI_PACKAGES`, and `ui/index.css` must import its `styles.css`.
+- **Package manifests** (new kit-only `kit-package-manifests`): an unused workspace dependency
+  (kit-ai on kit-ui, tried) passed everything. Each moved package's kit `dependencies` must equal
+  the kit packages its `src/` imports (type-only, dynamic, `declare module` included), as
+  `workspace:*`, never peer or dev, and every edge must go down the map's order.
+
+**Floors added**: `driver-results` (every source root read, over 600 files, over 5 raw
+`execute()` sites with one in a package; `unscannedRoots` in `tests/helpers/source-files.ts`);
+`unscoped-allowlist` (over 300 tenant-table queries, over 5 in each of kit-core, kit-ai,
+kit-agents, kit-mcp); `rls-coverage` (over 30 tenant tables, was over 0); `schema-slices` (over 40
+table files); `rename-safe-identifiers` (over 600 package and 100 app files); `actor-constructions`
+and `node-apis` as above. Already floored or exact: `instance-checks`, `shared-imports`,
+`runtime-names-guard` (stale-entry and folder checks), `role-name-comparisons` and the unscoped
+list (equality with a non-empty list), `kit-thin-pages` (over 50 pages), the cadence globs (each
+must match a file).
+
+**Non-negotiables with no path-scoped guard**, unchanged by the move: secrets (gitleaks over the
+whole repository in CI; `hasCredential` at run time), routes-enqueue (behavioural tests only), the
+network guard (a runtime `fetch` patch in the api setup).
+
+**Named leftovers, checked on this tree**: `driver-results` exempts `kitFile('kit-core/db/client')`
+and its fixture proves the old path is no longer exempt. `unscoped-allowlist` keys are kit keys and
+read 529 sites as before. `schema-slices`, composition tests (`platform-ai` 124 → 125,
+`platform-jobs` 17 → 17, `agent-directory` 88 → 91, `plugin-context-platform` 28 → 29) read at
+least what they did. `ui-sources`: a vite build's CSS holds `line-clamp-3`, `gap-x-4`,
+`bottom-full` and `drawer-overlay`, classes only kit-ui uses; with kit.css's `@source` removed, all
+four are gone and two `ui-sources` tests fail; without the app's import of kit-ui's stylesheet,
+`kit-tokens` and the new `ui-sources` test fail. `platform-conformance-imports` refuses a suite
+importing the platform package by name and a private kit-ai module by relative path.
+`release-lib`'s 23 cadence globs (85 before, in place) match the same 91 files, 82 of them in
+packages now. `rename-safe-identifiers` and `runtime-names-guard` fail on a kit name planted in a
+package. `kit-conformance` callers: a route literal planted in kit-ui and in kit-cli each fails
+`kit:boundaries`. `example-recipes` reads the same 82 files and passes; `surfaces-off-packages`
+holds the manifest off package files.
+
+**Package rules**, each proved by a planted violation: an upward import (kit-ai → kit-agents), an
+import of `@/…`, a relative path out of a package, an import of a stub by name and by path, and a
+stub naming a kit-internal subpath each fail `kit:boundaries`; a dropped `exports` key fails
+`kit-packages-moved` and `kit:boundaries`; an unused dependency fails the new manifests test (and
+nothing else); an app source file reaching a private kit module by relative path fails
+`kit:boundaries` (`internal`).
+
+**Mutation list** (planted in a package file, guard red, reverted): `driver-results` (a cast
+`.rows` read in kit-ai), `unscoped-allowlist` (an unscoped `conversations` select in kit-ai),
+`actor-constructions` (a `systemActor` call in kit-ai and an actor literal in kit-mcp: both
+green before the fix), `role-name-comparisons` (`role === 'admin'` in kit-ai), thin pages (a page
+importing kit-ui's `api`: green before the fix), `node-apis` (`process.env` in kit-core, `node:fs`
+in kit-sdk), `shared-imports` (`hono` and kit-core in kit-contracts, kit-core in shared, `hono` in
+kit-contracts' manifest; kit-contracts importing itself green before the fix), `schema-slices` (a
+table file outside the slice), `rename-safe-identifiers` and `runtime-names-guard` (the kit name in
+a package), `ui-sources` (a `.tsx` with `className` in kit-sdk; the app's import removed),
+`kit-package-manifests` (kit-ui added to kit-ai's dependencies), the platform guards (the platform
+package imported by an app route in three of them and by kit-sdk: green before the fix), and the
+floors of `driver-results` and `unscoped-allowlist` (each scan narrowed to `src/`: the floor test
+red).
+
+**B2 work list**: 234 relative imports from 154 test files reach a private module of a moved
+package (`apps/web/tests/api` 91 + 12 in `security/`, `ui` 63 + 5 in `helpers/`, `config` 53 + 1,
+`kit-only` 1, `apps/cli/tests` 8; by target: kit-ui 76, kit-agents 58, kit-ai 41, kit-mcp 21,
+kit-core 18, kit-platform-cloudflare 11, kit-cli 8, kit-contracts 1). No non-test file does, and
+`kit:boundaries` refuses one.
+
+**Found, not fixed** (outside this slice or not a guard):
+
+- `scripts/lib/surface.mjs`' `SUGGESTED_ENTRY` keys the advice `plugin check` prints by old
+  resolved paths, so a plugin reaching into a package gets the generic suggestion. The refusal
+  itself holds (`isDeclaredEntry`). The `PUBLISHED_PLUGIN_CROSSINGS` targets are B3's.
+- `kit-guard-rules.mjs` rule `queue-dispatch` names `apps/web/src/platform/cloudflare/queue.ts`,
+  which no longer exists; the file is steered by the `kit-packages` rule, so only the specific
+  advice is lost (the docs slice owns that file). The conformance message names
+  `packages/shared/src/routes` for the route contracts.
+- `.rocketflare.json` `core` lists `packages/shared/type-tests/**`, which matches nothing now
+  (`packages/kit-*/**` covers where it went).
+- `pnpm gate --changed` runs a test that reads the repository only when its own source imports
+  `fs` or `child_process` or a reading helper: seven of the 73 source-reading tests (eight before
+  the move) are picked only through vitest's import graph, so a change to a package file the
+  graph does not reach skips them. The full gate runs them.
+- The root `CLAUDE.md` says `build:api` catches `process.env`; it does not (nodejs_compat provides
+  `process`). The new `node-apis` test is what does.
+- `vitest.config.ts`'s coverage `include` lists app folders only (a report, not a guard).
+
+**Checks on the tip**: `pnpm gate` (once, after one typecheck fix), `pnpm kit:ledger --check`,
+`pnpm kit:boundaries` (1369 files), `pnpm kit:thin-pages` (78 pages), `plugin-api-doc --check`
+(882 members), `release-check --unreleased --base kit/1.0-phase-b` (no behaviour change, no
+fragment).
+
+**Not verified**: the guards in a renamed copy or an examples-removed copy (the copy guards read
+packages through `kit-files` and `sourceFiles`, both of which ship; the floors were set with the
+examples' two tables and their files in mind); the api project under instrumentation; the
+`driver` project and the evals tests were not instrumented; the plugin run with the CI plugins
+installed. The audit's file counts cover reads through `fs`; a guard that reads through a child
+process's stdout (`git show`) is counted only when that child is Node.

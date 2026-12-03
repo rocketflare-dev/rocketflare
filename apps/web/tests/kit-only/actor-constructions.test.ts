@@ -11,43 +11,60 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
+import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
+import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
 
-const SRC = path.resolve(import.meta.dirname, '../../src')
+const REPO_ROOT = path.resolve(WEB_ROOT, '../..')
 
-/** Who may name each constructor, as paths under `apps/web/src`. */
-const ALLOWED: Record<string, readonly string[]> = {
+/**
+ * Who may name each constructor: a kit file by its key (`<package>/<subpath>`,
+ * `scripts/lib/kit-files.mjs`), wherever its package is.
+ */
+const ALLOWED_KEYS: Record<string, readonly string[]> = {
   systemActor: [
-    'permissions/system-actor.ts',
-    'api/queues/jobs.ts',
-    'api/scheduled.ts',
-    'api/email.ts',
-    'api/queues/handlers/event-deliver.ts',
-    'api/services/agents/run-actor.ts',
+    'kit-core/permissions/internal/system-actor',
+    'kit-core/jobs/internal/consumer',
+    'kit-core/jobs/internal/scheduled',
+    'kit-core/email/internal/inbound',
+    'kit-core/events/event-deliver',
+    'kit-agents/runs/run-actor',
   ],
   personActor: [
-    'permissions/actor.ts',
-    'permissions/index.ts',
-    'api/middleware/auth.ts',
-    'api/services/member-ability.ts',
+    'kit-core/permissions/internal/actor',
+    'kit-core/permissions/internal/index',
+    'kit-core/http/middleware/auth',
+    'kit-core/permissions/internal/member-ability',
   ],
-  PUBLIC_ACTOR: ['permissions/actor.ts', 'permissions/index.ts', 'plugins/api/public.ts'],
+  PUBLIC_ACTOR: [
+    'kit-core/permissions/internal/actor',
+    'kit-core/permissions/internal/index',
+    'kit-sdk/public',
+  ],
 }
 
 /** Files allowed an object literal `{ kind: 'person' | 'system' | 'public', … }` of an actor. */
-const LITERAL_ALLOWED: Record<string, readonly string[]> = {
-  person: ['permissions/actor.ts', 'permissions/roles.ts'],
-  // `job-actor.ts` writes a job's STAMP of the same shape; the consumer turns it back into an
+const LITERAL_ALLOWED_KEYS: Record<string, readonly string[]> = {
+  person: ['kit-core/permissions/internal/actor', 'kit-core/permissions/roles'],
+  // `job-actor` writes a job's STAMP of the same shape; the consumer turns it back into an
   // actor only through `systemActor`.
-  system: ['permissions/system-actor.ts', 'api/services/job-actor.ts'],
-  public: ['permissions/actor.ts'],
+  system: ['kit-core/permissions/internal/system-actor', 'kit-core/jobs/internal/job-actor'],
+  public: ['kit-core/permissions/internal/actor'],
 }
 
-function sourceFiles(dir: string): string[] {
-  return fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
-    const full = path.join(dir, entry.name)
-    if (entry.isDirectory()) return sourceFiles(full)
-    return /\.(ts|tsx)$/.test(entry.name) && !entry.name.endsWith('.d.ts') ? [full] : []
-  })
+/** Each list's keys as repo-relative files. */
+const filesOf = (lists: Record<string, readonly string[]>) =>
+  Object.fromEntries(Object.entries(lists).map(([k, keys]) => [k, keys.map(key => fileOf(key))]))
+const ALLOWED: Record<string, readonly string[]> = filesOf(ALLOWED_KEYS)
+const LITERAL_ALLOWED: Record<string, readonly string[]> = filesOf(LITERAL_ALLOWED_KEYS)
+
+/**
+ * Every source file the scan reads, repo-relative: the app's `src/` and every workspace
+ * package's `src/` (`sourceFiles`), so the kit's own files are scanned wherever they sit.
+ */
+function scannedFiles(): string[] {
+  return sourceFiles()
+    .filter(f => !f.endsWith('.d.ts'))
+    .map(f => path.relative(REPO_ROOT, path.join(WEB_ROOT, f)).split(path.sep).join('/'))
 }
 
 interface Finding {
@@ -83,7 +100,7 @@ function scan(file: string, source: string): { names: Set<string>; literals: Set
     }
     if (n.type === 'ImportDeclaration') {
       const from = String((n.source as Node).value)
-      if (from.endsWith('permissions/system-actor')) names.add('systemActor')
+      if (/permissions\/(internal\/)?system-actor$/.test(from)) names.add('systemActor')
     }
     if (n.type === 'ObjectExpression') {
       for (const p of (n.properties as Node[]) ?? []) {
@@ -114,11 +131,17 @@ function scan(file: string, source: string): { names: Set<string>; literals: Set
   return { names, literals }
 }
 
-function findings(): Finding[] {
+/** What every scanned file names: `{ file, names, literals }`. */
+function scanAll() {
+  return scannedFiles().map(file => ({
+    file,
+    ...scan(file, fs.readFileSync(path.join(REPO_ROOT, file), 'utf8')),
+  }))
+}
+
+function findings(scanned = scanAll()): Finding[] {
   const out: Finding[] = []
-  for (const full of sourceFiles(SRC)) {
-    const file = path.relative(SRC, full).split(path.sep).join('/')
-    const { names, literals } = scan(full, fs.readFileSync(full, 'utf8'))
+  for (const { file, names, literals } of scanned) {
     for (const [name, allowed] of Object.entries(ALLOWED)) {
       if (names.has(name) && !allowed.includes(file)) out.push({ file, what: name })
     }
@@ -130,8 +153,30 @@ function findings(): Finding[] {
 }
 
 describe('who builds an actor', () => {
+  const scanned = scanAll()
+
   it('only the dispatchers build a system actor, only ability sites a person, only the public path the public', () => {
-    expect(findings()).toEqual([])
+    expect(findings(scanned)).toEqual([])
+  })
+
+  it('scans the kit packages as well as the app, and every listed file still names its constructor', () => {
+    // A scan that reads only the app's `src/` passes with the kit's constructors out of sight.
+    const files = scanned.map(s => s.file)
+    expect(files.length).toBeGreaterThan(900)
+    for (const id of ['kit-core', 'kit-agents', 'kit-sdk']) {
+      expect(files.filter(f => f.startsWith(`packages/${id}/src/`)).length, id).toBeGreaterThan(20)
+    }
+    const byFile = new Map(scanned.map(s => [s.file, s]))
+    const stale: string[] = []
+    for (const [name, allowed] of Object.entries(ALLOWED)) {
+      for (const f of allowed) if (!byFile.get(f)?.names.has(name)) stale.push(`${f}: ${name}`)
+    }
+    for (const [kind, allowed] of Object.entries(LITERAL_ALLOWED)) {
+      for (const f of allowed) {
+        if (!byFile.get(f)?.literals.has(kind)) stale.push(`${f}: { kind: '${kind}' }`)
+      }
+    }
+    expect(stale).toEqual([])
   })
 
   it('the scan sees a construction outside the list, and not one in a comment', () => {

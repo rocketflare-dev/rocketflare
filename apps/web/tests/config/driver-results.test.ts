@@ -39,7 +39,7 @@ import path from 'node:path'
 import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
 import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
+import { sourceFiles, unscannedRoots, WEB_ROOT } from '../helpers/source-files'
 
 const SRC = path.resolve(__dirname, '../../src')
 /**
@@ -77,13 +77,29 @@ const TRANSACTION_CALLEES = new Set(['transaction', 'withTenantScope'])
  * workspace package's `src/**`, so code moved into `packages/kit-*` is held to the seam too.
  */
 function seamViolations(root: string = WEB_ROOT): string[] {
+  return scannedFiles(root).flatMap(rel => {
+    const file = path.join(root, rel)
+    return findViolations(file, readFileSync(file, 'utf8'))
+  })
+}
+
+/** The files the seam is checked over, as `sourceFiles` lists them: all but the client itself. */
+function scannedFiles(root: string = WEB_ROOT): string[] {
   const client = exempt(root)
-  return sourceFiles(root)
-    .filter(rel => !rel.endsWith('.d.ts') && rel !== client)
-    .flatMap(rel => {
-      const file = path.join(root, rel)
-      return findViolations(file, readFileSync(file, 'utf8'))
-    })
+  return sourceFiles(root).filter(rel => !rel.endsWith('.d.ts') && rel !== client)
+}
+
+/** `rel`, once per `.execute(…)` call it makes. */
+function executeCalls(rel: string, root: string = WEB_ROOT): string[] {
+  const text = readFileSync(path.join(root, rel), 'utf8')
+  if (!text.includes('.execute(')) return []
+  const out: string[] = []
+  const visit = (node: ts.Node): void => {
+    if (isExecuteCall(node)) out.push(rel)
+    ts.forEachChild(node, visit)
+  }
+  visit(ts.createSourceFile(rel, text, ts.ScriptTarget.Latest, true))
+  return out
 }
 
 /** Climb through `await` and parentheses to the expression that consumes the call's value. */
@@ -232,6 +248,17 @@ function findViolations(file: string, text: string): string[] {
 describe('driver-specific code (the driver seam)', () => {
   it('src/ reads raw results, error codes and session state only in driver-agnostic ways', () => {
     expect(seamViolations()).toEqual([])
+  })
+
+  it('reads every source root, the kit packages with it, and the raw results they take', () => {
+    // A scan that lost a package after a move would pass with its queries out of sight.
+    const scanned = scannedFiles()
+    expect(unscannedRoots(scanned)).toEqual([])
+    expect(scanned.length).toBeGreaterThan(600)
+    // Raw `execute()` results outside the client: 11 calls in 7 files when this floor was set.
+    const sites = scanned.flatMap(rel => executeCalls(rel))
+    expect(sites.length).toBeGreaterThan(5)
+    expect(sites.some(f => f.startsWith('../../packages/kit-'))).toBe(true)
   })
 
   it('catches the shapes it exists for', () => {

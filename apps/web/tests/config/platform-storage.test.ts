@@ -191,7 +191,7 @@ describe('the neutral side names no R2', () => {
     expect(text).not.toMatch(/\bR2(Bucket|Object|Objects|ObjectBody|Conditional)\b/)
     expect(text).not.toMatch(/\.FILES\b/)
     expect(text).not.toMatch(/\bcreateR2Storage\b|\bpresignUrl\b|\bonlyIf\b/)
-    expect(text).not.toMatch(/from '[^']*platform\/cloudflare\//)
+    expect(text).not.toMatch(/from '[^']*(platform\/cloudflare|kit-platform-cloudflare)(\/|')/)
     // No binding read by name and no runtime env type: a store comes from the platform.
     expect(text).not.toMatch(/\bCloudflare\.Env\b|\benv\[/)
   })

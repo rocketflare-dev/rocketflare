@@ -44,3 +44,22 @@ export function sourceFiles(root: string = WEB_ROOT): string[] {
     .filter(f => existsSync(path.join(root, f)))
     .sort()
 }
+
+/**
+ * A scanner's floor: the source roots present under `root`'s repository (the app's `src/` and
+ * each workspace package's `src/`, `sourceRoots`) that hold a file but of which `scanned` (paths
+ * as `sourceFiles` lists them) has none. A scan that silently lost the app or a package after a
+ * move reads fewer files and still passes; a guard over every source holds this list empty.
+ */
+export function unscannedRoots(scanned: Iterable<string>, root: string = WEB_ROOT): string[] {
+  const repoRoot = path.resolve(root, '../..')
+  const seen = [...scanned]
+  const all = sourceFiles(root)
+  return sourceRoots(repoRoot)
+    .map(dir => (dir === APP_SOURCE ? 'src' : posixRelative(root, path.join(repoRoot, dir))))
+    .filter(dir => all.some(f => f.startsWith(`${dir}/`)))
+    .filter(dir => !seen.some(f => f.startsWith(`${dir}/`)))
+}
+
+const posixRelative = (from: string, to: string) =>
+  path.relative(from, to).split(path.sep).join('/')

@@ -54,16 +54,29 @@ function contractRoots(repoRoot: string = REPO_ROOT): string[] {
 }
 
 /**
- * Bare specifiers `packages/shared/src/**` may name, and the file each is confined to. The
- * contracts packages are its siblings: once the kit's contracts move into one, the app's side
- * imports them by name, and they are held to this same list.
+ * Bare specifiers a contracts package's `src/**` may name, and the file each is confined to. The
+ * kit's contracts package (`packages/kit-contracts`) is the strict one: zod, type-only
+ * `@casl/ability` and `@ag-ui/core` in one file, and nothing else, not even another kit package.
  */
-const ALLOWED: Record<string, { files?: string[]; typeOnly?: true }> = {
+type Allowed = Record<string, { files?: string[]; typeOnly?: true }>
+const CONTRACTS_ALLOWED: Allowed = {
   zod: {},
   '@casl/ability': { typeOnly: true },
   '@ag-ui/core': { files: ['src/ai/agui.ts'] },
+}
+
+/**
+ * `packages/shared`, the app's side: the same list, plus the contracts packages by name, which
+ * its composers build on and its stubs re-export.
+ */
+const SHARED_ALLOWED: Allowed = {
+  ...CONTRACTS_ALLOWED,
   ...Object.fromEntries(CONTRACT_PACKAGES.map(name => [`${PACKAGE_SCOPE}${name}`, {}])),
 }
+
+/** The list a file under contracts root `root` is held to. */
+const allowedFor = (root: string): Allowed =>
+  path.basename(root) === 'shared' ? SHARED_ALLOWED : CONTRACTS_ALLOWED
 
 /**
  * The modules that read the plugin barrel. Each one owns a set a plugin extends — agent keys, job
@@ -166,7 +179,7 @@ const specifiers = (repoRoot: string = REPO_ROOT) => contractRoots(repoRoot).fla
 /** The specifiers the allow-list refuses, `<file> imports <module>`. */
 const unlisted = (repoRoot: string = REPO_ROOT) =>
   specifiers(repoRoot)
-    .filter(s => !(s.module in ALLOWED))
+    .filter(s => !(s.module in allowedFor(s.root)))
     .map(s => `${s.file} imports ${s.module}`)
 
 describe('packages/shared imports', () => {
@@ -174,7 +187,7 @@ describe('packages/shared imports', () => {
     expect(unlisted()).toEqual([])
   })
 
-  it('holds packages/kit-contracts to the same list, and no other package', () => {
+  it('holds packages/kit-contracts to the strict list: no other package, not even its own name', () => {
     const root = mkdtempSync(path.join(tmpdir(), 'shared-imports-'))
     try {
       const write = (rel: string, text: string) => {
@@ -189,9 +202,14 @@ describe('packages/shared imports', () => {
       // The app's side reaches its sibling by name; a contracts file reaching kit-core is refused.
       write('packages/shared/src/stub.ts', "export * from '@rocketflare/kit-contracts/errors'\n")
       write('packages/kit-contracts/src/core.ts', "import { x } from '@rocketflare/kit-core/db'\n")
+      write(
+        'packages/kit-contracts/src/self.ts',
+        "export * from '@rocketflare/kit-contracts/errors'\n"
+      )
       expect(unlisted(root)).toEqual([
         'src/core.ts imports @rocketflare/kit-core',
         'src/members.ts imports postgres',
+        'src/self.ts imports @rocketflare/kit-contracts',
       ])
     } finally {
       rmSync(root, { recursive: true, force: true })
@@ -200,23 +218,53 @@ describe('packages/shared imports', () => {
 
   it('keeps each restricted dependency in the file that justifies it', () => {
     const offenders = specifiers()
-      .filter(s => ALLOWED[s.module]?.files && !ALLOWED[s.module]?.files?.includes(s.file))
+      .filter(s => {
+        const files = allowedFor(s.root)[s.module]?.files
+        return files && !files.includes(s.file)
+      })
       .map(s => `${s.file} imports ${s.module}`)
     expect(offenders).toEqual([])
   })
 
   it('keeps `@casl/ability` type-only', () => {
     const offenders = specifiers()
-      .filter(s => ALLOWED[s.module]?.typeOnly && !s.typeOnly)
+      .filter(s => allowedFor(s.root)[s.module]?.typeOnly && !s.typeOnly)
       .map(s => `${s.file} imports ${s.module} at runtime`)
     expect(offenders).toEqual([])
   })
 
-  it('finds the imports it is scanning for', () => {
+  it('finds the imports it is scanning for, in each contracts package', () => {
     // A regression in the scanner would make every assertion above pass vacuously.
-    const modules = new Set(specifiers().map(s => s.module))
-    expect(modules).toContain('zod')
-    expect(modules).toContain('@ag-ui/core')
+    const roots = contractRoots()
+    expect(roots.map(r => path.relative(REPO_ROOT, r))).toEqual([
+      'packages/shared',
+      ...CONTRACT_PACKAGES.map(name => `packages/${name}`),
+    ])
+    const found = specifiers()
+    const modulesOf = (root: string) =>
+      new Set(found.filter(s => s.root === root).map(s => s.module))
+    const shared = modulesOf(path.join(REPO_ROOT, 'packages/shared'))
+    expect(shared).toContain(`${PACKAGE_SCOPE}${CONTRACT_PACKAGES[0]}`)
+    for (const root of roots.slice(1)) {
+      const modules = modulesOf(root)
+      expect(modules).toContain('zod')
+      expect(modules).toContain('@ag-ui/core')
+      expect(found.filter(s => s.root === root).length, root).toBeGreaterThan(40)
+    }
+  })
+
+  it('declares in each manifest only what its list allows', () => {
+    // A runtime or peer dependency the list does not name would let an import of it through
+    // pnpm's resolution even where the scan above is not looking (a generated or untracked file).
+    for (const root of contractRoots()) {
+      const manifest = JSON.parse(readFileSync(path.join(root, 'package.json'), 'utf8'))
+      const declared = Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies })
+      const allowed = allowedFor(root)
+      expect(
+        declared.filter(d => !(d in allowed)),
+        path.relative(REPO_ROOT, root)
+      ).toEqual([])
+    }
   })
 })
 

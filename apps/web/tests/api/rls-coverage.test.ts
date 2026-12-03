@@ -58,7 +58,9 @@ describe('row-level security coverage', () => {
     const tenantTables = await rows<{ name: string }>(sql`
       SELECT table_name::text AS name FROM information_schema.columns
       WHERE table_schema = 'public' AND column_name = 'tenant_id'`)
-    expect(tenantTables.length).toBeGreaterThan(0)
+    // A floor, not a count: 47 kit and example tables carried a tenant_id when it was set, and a
+    // copy that removed the examples keeps well over 30. Fewer means the schema lost a slice.
+    expect(tenantTables.length).toBeGreaterThan(30)
     const policies = await rows<{ tablename: string; policyname: string }>(sql`
       SELECT tablename::text, policyname::text FROM pg_policies WHERE schemaname = 'public'`)
     const rls = await rows<{ relname: string; relrowsecurity: boolean }>(sql`

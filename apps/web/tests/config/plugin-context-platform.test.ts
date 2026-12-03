@@ -132,7 +132,7 @@ describe('the plugin SDK names no runtime', () => {
     const text = readFileSync(path.join(repo, file), 'utf8')
     const imports = text.match(/^(?:import|export)[^;]*?from '([^']+)'/gms) ?? []
     for (const line of imports) {
-      expect(line, file).not.toMatch(/platform\/cloudflare\//)
+      expect(line, file).not.toMatch(/(platform\/cloudflare|kit-platform-cloudflare)(\/|')/)
       expect(line, file).not.toMatch(/'cloudflare:workers'/)
     }
   })
