@@ -207,7 +207,7 @@ pnpm seed --feature hotel=off@other-org   # off for the tenant with that slug (r
 ```
 `pnpm seed` creates the tenant `Acme` (`acme`), `owner@` / `admin@` / `member@example.test`, a
 pending invitation for `invited@example.test`, the global admin `admin@rocketflare.local` and one API
-key. The accounts are `devAccounts(domain)` in `apps/web/src/ui/lib/dev-accounts.ts`, over the
+key. The accounts are `devAccounts(domain)` in `packages/kit-ui/src/components/identity/dev-accounts.ts`, over the
 app's `devAccountDomain` in `apps/web/src/brand.ts` (the global admin is `admin@<that domain>`) —
 the same list the login page's **Dev quick login** buttons read, so an app edits its accounts there
 once. The API key
@@ -653,7 +653,7 @@ and doubtful facts sent to a person for review): off until two things are true.
 
 1. **An entity type is registered** — the kit registers none. Add one to a domain's
    `knowledgeEntityTypes` in `defineDomain` (type `<domain id>.<name>`; the header of
-   `apps/web/src/api/services/knowledge/types.ts` shows a type over one of your tables and one
+   `packages/kit-ai/src/knowledge/facts/types.ts` shows a type over one of your tables and one
    with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. `pnpm web test:config` runs `knowledge-entity-types.test.ts`,
    which refuses a bad registration.
 2. **The `knowledge-facts` flag is on for the tenant** — default off. As a global admin, open

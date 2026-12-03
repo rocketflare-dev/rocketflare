@@ -15,7 +15,7 @@ local proxy) and once under neon on a remote Neon gate branch. It ships to every
 - **No `skip`, `skipIf`, `runIf`, `todo` or `only`, and no branching on the driver inside a
   test.** `tests/config/driver-conformance.test.ts` fails all of them, here and in the suites.
   Setup may pick what to dial per driver (`implementation.ts` does); an expectation may not.
-- **A test that fails under one driver means the seam has a hole.** Fix `src/db/client.ts`
+- **A test that fails under one driver means the seam has a hole.** Fix `packages/kit-core/src/db/client.ts`
   (normalise it) or `tests/config/driver-results.test.ts` (ban the pattern). Never weaken the
   test to match one driver's behaviour.
 - **Everything goes through `openDatabase`**, the Worker's own path (neon-http for queries, the

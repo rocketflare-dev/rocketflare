@@ -299,10 +299,10 @@ missing, `pnpm plugin remove` (or an `upgrade` whose release drops `publicSites`
 
 ## Crons
 
-`[triggers] crons` must be identical in both tomls (parity test); `apps/web/src/api/scheduled.ts`
+`[triggers] crons` must be identical in both tomls (parity test); `packages/kit-core/src/jobs/internal/scheduled.ts`
 `dispatchScheduled` runs the tasks every unit in `kit.units` (`src/kit.ts`) declares under the exact
 expression, the kit's own units first; the Worker's `scheduled` export
-is `scheduledHandler(kit)` (`apps/web/src/platform/cloudflare/scheduled.ts`).
+is `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`).
 
 | Expression | Task | What it does | Local trigger (`wrangler dev` never fires crons itself) |
 |---|---|---|---|
@@ -353,8 +353,8 @@ Switching back is `EMAIL_SENDER = "resend"` and a deploy; the `RESEND_API_KEY` s
 
 ## Inbound email
 
-The Worker exports `email` (`emailHandler(kit)`, `apps/web/src/platform/cloudflare/email.ts`, over
-`dispatchEmail` in `apps/web/src/api/email.ts`), which hands each message to the installed
+The Worker exports `email` (`emailHandler(kit)`, `packages/kit-platform-cloudflare/src/email.ts`, over
+`dispatchEmail` in `packages/kit-core/src/email/internal/inbound.ts`), which hands each message to the installed
 plugin whose `emailHandlers` claims the recipient's local part, and bounces the rest. The kit claims
 no address itself, so with no such plugin installed nothing below is needed. Nothing in a toml
 declares inbound mail; the route is configured per zone, once per environment:
@@ -680,7 +680,7 @@ the set difference between what a plugin `uses` and the kit's `docs/plugin-surfa
 
 **The driver seam** is how a fresh copy's DEPLOYED path (`neon`) is tested while local
 development and the gate's suite run `postgres` (D35, `apps/web/src/db/CLAUDE.md`). App code is
-driver-agnostic by construction: `src/db/client.ts` normalises what differs (result shapes, raw
+driver-agnostic by construction: `packages/kit-core/src/db/client.ts` normalises what differs (result shapes, raw
 arrays, error codes), `tests/config/driver-results.test.ts` bans what cannot be normalised (session
 state outside a transaction, `LISTEN`, a SQLSTATE read by hand), and the `driver` conformance
 project runs in every `pnpm test` under BOTH drivers — `neon` through the local proxy on :4433,

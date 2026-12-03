@@ -1,9 +1,10 @@
 ---
 paths:
-  - apps/web/src/api/services/ai/tools/**
+  - packages/kit-ai/src/tool-loop/**
+  - packages/kit-ai/src/knowledge/tools/**
   - apps/web/src/plugins/**/tools/**
   - apps/web/src/plugins/**/index.ts
-  - apps/web/src/api/services/mcp/**
+  - packages/kit-mcp/src/**
 ---
 
 # Writing a tool (chat, agent runs and MCP)
@@ -21,9 +22,9 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   person's rights are `ctx.can(...)`. The schema has no `tenantId`, `userId`, `email` or
   organisation input. Every query filters by `ctx`'s tenant.
 - **Read group-visible rows through the visibility helpers.** Use `visibleDocuments(scope)`
-  (`apps/web/src/api/services/access.ts`, the documents predicate the core tools use). Use
+  (`packages/kit-core/src/permissions/internal/access.ts`, the documents predicate the core tools use). Use
   `searchKnowledge(ctx, …)` from `@/plugins/api` for knowledge. For your own restrictable rows,
-  build the predicate with `sharedWithMyGroups` (`apps/web/src/plugins/api/access.ts` says how).
+  build the predicate with `sharedWithMyGroups` (`packages/kit-sdk/src/access.ts` says how).
   Never run a raw query over `documents`. Never use `fullAccessScope` in a tool. A hidden row and
   an unknown id get the same answer.
 - **`sideEffects: true` on every tool that writes, sends or charges.** That flag makes it
@@ -49,7 +50,7 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   tool (no handler) answers `false`. A copy that jumped releases answers its own tools
   through `pnpm kit:upgrade --decide tool-egress` (`--plugin <id>` for a plugin of its own repository).
 - **The trifecta: a `readsContent` tool and an egress tool nothing answers, in one set — REFUSED.**
-  Chat's set, an agent loop's and each unit's own are judged (`services/ai/tools/governance.ts`):
+  Chat's set, an agent loop's and each unit's own are judged (`packages/kit-ai/src/tool-loop/internal/governance.ts`):
   the model reads a planted instruction in a document and sends the document out. A tool that
   fetches a page both reads and egresses. `pnpm gate` and `pnpm plugin check` fail it
   (`<unit>:trifecta`, judged from the `defineTool` calls too when a builder cannot be called with
@@ -57,7 +58,7 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   and chat's refused tools answer `{ error: 'trifecta_refused' }`. There is no warn-only switch.
   Answer each egress tool one of three ways:
   - **It requests a URL** → a source rule, `egressGuard: { urlInput: 'url', urlFrom: ['user',
-    '<search tool>'] }`. The KIT judges every call (`services/ai/egress-guard.ts`; never check it
+    '<search tool>'] }`. The KIT judges every call (`packages/kit-ai/src/tool-loop/internal/egress-guard.ts`; never check it
     in the handler): it runs without approval only when the exact URL (normalised, fragment
     dropped) is one the person wrote (`'user'`) or a `url` value in a successful result of a
     listed tool in this run or chat. A listed tool counts only if it is in the same set and has a
@@ -91,7 +92,7 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   your `defineTool({ … })` calls statically, so write `egress:` in the call itself.
 - **Tools that never reach MCP.** A terminal tool (no handler) and an approval-gated one
   (`requiresApproval[When]`) are never offered there (`offeredOn` in
-  `apps/web/src/api/services/ai/tools/surfaces.ts`). Do not work around this. A write that
+  `packages/kit-ai/src/tool-loop/internal/surfaces.ts`). Do not work around this. A write that
   needs a person's yes stays off MCP.
 - **`surfaces`** keeps a tool off a surface (absent = all three). Use `['mcp', 'agents']` for a
   tool that chat should not pay prompt tokens for.

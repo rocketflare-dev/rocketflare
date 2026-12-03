@@ -23,8 +23,8 @@ A new directory's guidance is a `KIT.md` plus a copy of a stub beside it.
 
 `pnpm kit:thin-pages` gives every file under `ui/pages/` a thin/fat verdict (`CONTRIBUTING.md`,
 "Thin pages"; plan §8.2). Its baseline, `scripts/kit-thin-pages-baseline.txt`, may only shrink:
-move the work into `ui/hooks`, `ui/lib` or `ui/components`, then `--update`. Never change a rule to
-make a line go away without saying so in the commit; a page that needs a decision goes in
+move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `display/`), then
+`--update`. Never change a rule to make a line go away without saying so in the commit; a page that needs a decision goes in
 `AWAITING_DECISION` with the decision in words.
 
 ## Package boundaries

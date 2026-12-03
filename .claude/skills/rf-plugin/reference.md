@@ -491,7 +491,7 @@ rename deletes the file.
 ## Public mounts — the host's guard
 
 `ServerPlugin.publicMounts` entries are `['/api/hooks/<id>/…', router, options?]`. The host
-(`apps/web/src/api/middleware/public-mounts.ts`) wraps each in a per-IP KV rate limit — a bucket
+(`packages/kit-core/src/http/middleware/public-mounts.ts`) wraps each in a per-IP KV rate limit — a bucket
 named after the prefix, default 120 requests / 60 s, a no-op without `RATE_LIMIT_KV` — and the 1 MB
 body cap. `options` changes either: `{ rateLimit: { max, windowSeconds } | false, bodyLimitBytes }`.
 `false` is for a sender with fixed IPs that batches, whose signature is the gate; `bodyLimitBytes`
@@ -502,13 +502,13 @@ public mount outside the plugin's own `/api/hooks/<id>` and any authed mount und
 ## Identity and SSO
 
 The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prove the tenant first;
-`linkByEmail` only for a proved domain). The semantics, from `apps/web/src/plugins/api/identity.ts`:
+`linkByEmail` only for a proved domain). The semantics, from `packages/kit-sdk/src/identity.ts`:
 
 - **`identityFor(c, '<id>').signIn({ subject, email, emailVerified, name, tenantId?, role? })`**,
   returned from a public handler that has PROVED a person (a verified SAML assertion, an
   id_token). The kit links the identity under provider `plugin:<id>` — the plugin namespaces
   `subject` itself, `<connection>|<nameId>` — admits, upserts an `idp` membership (`source =
-  'idp'`, through `upsertIdpMembership` in `services/idp-tenancy.ts`, shared with the OIDC
+  'idp'`, through `upsertIdpMembership` in `packages/kit-core/src/identity/idp/internal/idp-tenancy.ts`, shared with the OIDC
   reconcile), mints the session and answers the redirect, refusals included. A subject with no
   link needs `linkByEmail: true` (proved domain) to attach to an existing account or create a new
   one, else `account_exists` in both cases; a `BOOTSTRAP_ADMIN_EMAILS` address is refused always.
@@ -544,10 +544,10 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   `ssoAllows(decision, 'core' | { pluginId, connectionId? })`; a refusal is a redirect to
   `ssoRequiredLoginPath(decision, { returnUrl })`, or 403 `sso_required` + `details.method` for a
   JSON route. Pass every address the sign-in involves (asserted and account). The kit's own flows
-  (`api/auth/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
+  (`packages/kit-core/src/identity/sign-in/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
 
 Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and
-`services/sso-policy.ts`; `tests/api/identity.test.ts` under that plugin drives `provisionFor`.
+`apps/web/src/plugins/example-feature/services/sso-policy.ts`; `tests/api/identity.test.ts` under that plugin drives `provisionFor`.
 
 ## Events and agent triggers — "start an agent when X happens" (D42)
 

@@ -30,7 +30,7 @@ its prefix.
 ## (b) The RLS role and the database — a decision, not a find/replace
 
 **What to check.** `apps/web/migrations/*.sql` and `migrations/meta/*.json` now name the role
-`<snake>_app` in every policy (`apps/web/src/db/schema/rls.ts` `APP_ROLE` matches). A database
+`<snake>_app` in every policy (`packages/kit-core/src/db/internal/rls.ts` `APP_ROLE` matches). A database
 that already ran the migrations under the OLD name keeps the old role and policies; the new
 migration files will not re-apply to it. `EMBEDDING_DIM` (`packages/shared/src/ai/config.ts`,
 1024) is a column type in the same migrations — a different embedding model with another width
@@ -40,7 +40,7 @@ must be chosen now, not after data exists (`docs/ADAPTING.md` §3).
 ```
 docker ps --format '{{.Names}}' | grep -- -postgres
 docker volume ls --format '{{.Name}}' | grep -- -dev-data
-grep -n "APP_ROLE" apps/web/src/db/schema/rls.ts
+grep -n "APP_ROLE" packages/kit-core/src/db/internal/rls.ts
 grep -c "<snake>_app" apps/web/migrations/0000_*.sql
 ```
 Expect: no container or volume with the OLD kit name (only `<slug>-dev-postgres` /

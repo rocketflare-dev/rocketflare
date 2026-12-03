@@ -2,12 +2,13 @@
 paths:
   - apps/web/wrangler*.toml
   - apps/web/src/worker.ts
-  - apps/web/src/api/scheduled.ts
   - apps/web/src/kit.ts
-  - apps/web/src/api/workflows/**
-  - apps/web/src/platform/cloudflare/**
   - apps/web/scripts/cf-provision.sh
   - apps/web/.dev.vars.example
+  - packages/kit-platform-cloudflare/**
+  - packages/kit-core/src/platform/**
+  - packages/kit-core/src/jobs/internal/scheduled.ts
+  - packages/kit-agents/src/runtime/internal/agent-run-body.ts
 ---
 
 # Cloudflare Workers
@@ -34,19 +35,19 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   `HYPERDRIVE_APP`
 - Optional bindings are optional in code too: the rate limiter no-ops without `RATE_LIMIT_KV`
   (`platform.rateLimiter` / `platform.locks` are `null`; the KV is read only in
-  `src/platform/cloudflare/rate-limits.ts`),
-  OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither; `platform.mailer` is `null` without it, the binding read only in `src/platform/cloudflare/mailer.ts`), realtime nudges without
+  `packages/kit-platform-cloudflare/src/rate-limits.ts`),
+  OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither; `platform.mailer` is `null` without it, the binding read only in `packages/kit-platform-cloudflare/src/mailer.ts`), realtime nudges without
   `NOTIFICATIONS_HUB`. Check presence, don't crash — **except where silence would lose data**: a
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing
   `FILES` is a 503 `storage_not_configured` (`platform.storage` / `platform.bucket(binding)` are
-  `null`; a bucket is read, and an upload presigned, only in `src/platform/cloudflare/storage.ts`), a missing `AGENT_RUN_WORKFLOW` is a 503
+  `null`; a bucket is read, and an upload presigned, only in `packages/kit-platform-cloudflare/src/storage.ts`), a missing `AGENT_RUN_WORKFLOW` is a 503
   `agent_runs_not_configured` (before any row is written; `platform.runs` is `null`, the binding read
-  only in `src/platform/cloudflare/runs.ts`), and a missing `AI` binding is merely the next
-  step in both AI chains (`services/ai/resolve.ts`: chat → 503 `ai_not_configured` unless a key or tenant
+  only in `packages/kit-platform-cloudflare/src/runs.ts`), and a missing `AI` binding is merely the next
+  step in both AI chains (`packages/kit-ai/src/models/internal/resolve.ts`: chat → 503 `ai_not_configured` unless a key or tenant
   row exists; embeddings → `EMBEDDINGS_API_KEY` → 503). With the binding present, Workers AI is the
   zero-key floor for BOTH — and every call bills the account, so removing `[ai]` from both tomls is the
   deliberate zero-spend switch. The same binding also converts knowledge uploads
-  (`platform.converter`, `services/ai/convert.ts`): without it a PDF/Office/HTML upload is a 503
+  (`platform.converter`, `packages/kit-ai/src/knowledge/documents/convert.ts`): without it a PDF/Office/HTML upload is a 503
   `conversion_not_configured` at the route (nothing stored), text-type uploads keep working; document
   conversion is free on Workers AI (image conversion bills, which is why images are not accepted)
   Decide which of the three a new binding is and say so in its service header
@@ -60,7 +61,7 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   `OBSERVABILITY_CAPTURE_CONTENT = "false"`, `OBSERVABILITY_SPAN_RETENTION_DAYS = "14"` (D32);
   `OBSERVABILITY_PRESET`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`,
   `OBSERVABILITY_TRACE_URL`, `LANGFUSE_BASE_URL` and `LANGFUSE_TRACING_ENVIRONMENT` default in
-  kit-core's config slice (`kit-config/core.ts`) and are added to BOTH files only when used (the parity test compares `[vars]` keys;
+  kit-core's config slice (`packages/kit-core/src/config.ts`) and are added to BOTH files only when used (the parity test compares `[vars]` keys;
   the tomls carry them as a comment). AI secrets: `ANTHROPIC_API_KEY`, `EMBEDDINGS_API_KEY`,
   `TYPESAFE_API_KEY` (D37, decisions), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`) — all optional. Upload secrets: `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`
   (an R2 API token's key pair, with the `R2_ACCOUNT_ID` / `FILES_BUCKET_NAME` vars both tomls carry)
@@ -80,7 +81,7 @@ and `not_found_handling = "single-page-application"` answers anything it treats 
 an `<object>`/`<iframe>` embed and an `<a download>` click are navigations too — so a server prefix
 missing from `run_worker_first` is silently served the app shell for exactly those requests. No test
 of the Hono app can see this (they never reach the asset router), so the list is derived from
-`apiPrefixes(units)` (`api/utils/routes/api-prefixes.ts`) and `wrangler-parity.test.ts` asserts both tomls
+`apiPrefixes(units)` (`packages/kit-core/src/http/api-prefixes.ts`) and `wrangler-parity.test.ts` asserts both tomls
 equal it. Add a top-level route prefix → add it there. While a plugin declares `publicSites` the
 value is `["/*", "!/assets/*", "!/site-assets/*"]` and `not_found_handling` is `"none"` instead (a
 miss under either prefix is a 404, never the shell): the catch-all in `api/index.ts` fetches the
@@ -100,8 +101,8 @@ The kit's Workflow is `rocketflare-agent-run` (production) / `rocketflare-agent-
 Nothing is created by hand — `wrangler deploy` registers the Workflow, `[ai]` needs no resource.
 
 The one place a name leaks into code is the queue consumer: `batch.queue` is the NAME
-(`rocketflare-jobs` / `rocketflare-jobs-staging`), so `apps/web/src/platform/cloudflare/queue.ts` matches it by
-**prefix** — `isJobsQueue(name, cfg)` in `apps/web/src/api/services/jobs.ts`, `<APP_SLUG>-jobs` —
+(`rocketflare-jobs` / `rocketflare-jobs-staging`), so `packages/kit-platform-cloudflare/src/queue.ts` matches it by
+**prefix** — `isJobsQueue(name, cfg)` in `packages/kit-core/src/jobs/internal/producer.ts`, `<APP_SLUG>-jobs` —
 and `ackAll()`s any queue it does not know. `APP_SLUG` is the app's `src/brand.ts` `slug` (the
 key prefix `<snake>_` derives from it too), so renaming the queue = both tomls
 (`[[queues.producers]]` + `[[queues.consumers]]`) + the slug (`tests/config/runtime-names.test.ts`
@@ -129,17 +130,17 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 
 ## Handler shapes
 
-- `queue: queueHandler(kit)` (`apps/web/src/platform/cloudflare/queue.ts`, the app's `kit`):
+- `queue: queueHandler(kit)` (`packages/kit-platform-cloudflare/src/queue.ts`, the app's `kit`):
   `kit.config(env)` like `fetch`, prefix-match `batch.queue`, wrap the `MessageBatch` as the
   neutral `JobBatch` (`jobBatchOf`: the same id, body, attempts, `ack`, `retry`) →
   `processJobsBatch(jobBatch, { env, config, logger, platform: kit.platform(env, config) })` in
-  kit-core (`api/queues/jobs.ts`), the platform built ONCE per batch and handed to every job as the
+  kit-core (`packages/kit-core/src/jobs/internal/consumer.ts`), the platform built ONCE per batch and handed to every job as the
   REQUIRED `JobContext.platform`; a handler enqueues through `ctx.platform.jobs`, never
   `ctx.env.JOBS_QUEUE`. Per message: invalid envelope → `ack()` (poison), handler ok → `ack()`, handler threw → `retry({
   delaySeconds })` (30 s doubling, 15 min cap; toml `max_retries = 3`, `retry_delay = 60` only for a
   retry without an explicit delay); own DB client per message, closed in `finally`; **no `waitUntil`
   in a consumer**. Plain function so tests call it (`.claude/rules/kit/testing.md`)
-- `scheduledHandler(kit)` (`src/platform/cloudflare/scheduled.ts`): `invocationOf(host, env, ctx)`
+- `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`): `invocationOf(host, env, ctx)`
   (config, platform, `kit.database`, a recorded `waitUntil`) → kit-core
   `dispatchScheduled(host, inv, controller.cron)`, the tasks of `kit.units` keyed on the cron (`'0 4 * * *'` →
   `pruneExpired` + `pruneAiSpans` (D32 — `ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
@@ -158,8 +159,8 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   suspends. Pick a fixed minute (`17 * * * *`). `pnpm plugin check` warns on a plugin's; a domain's
   fails `tests/config/units.test.ts`. `plugin upgrade` / `remove` take a cron the plugin stops
   declaring out of both tomls, unless another plugin, an app domain or the kit still declares it
-- `emailHandler(kit)` (`src/platform/cloudflare/email.ts`) → `dispatchEmail(host, inv, message)`
-  (`apps/web/src/api/email.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
+- `emailHandler(kit)` (`packages/kit-platform-cloudflare/src/email.ts`) → `dispatchEmail(host, inv, message)`
+  (`packages/kit-core/src/email/internal/inbound.ts`, over the neutral `InboundEmail`; the message is passed as it arrived,
   so a plugin handler typed `ForwardableEmailMessage` keeps `reply`): Cloudflare Email Routing's "Send to a
   Worker" action. Config from the host, then `resolveEmailHandler(message.to, emailHandlersOf(kit.units))` — every
   installed plugin's `emailHandlers`, matched on the recipient's lower-cased local part without its
@@ -170,12 +171,12 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=a@x.test&to=b@y.test' --data-binary @m.eml`
 - `AgentRunWorkflow` (`worker.ts`: `export class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}`
   — a CLASS, never `export const`, or the generated binding is `any`; the factory is
-  `apps/web/src/api/workflows/agent-run.ts`, building `kit.config` + `kit.platform` once per
+  `packages/kit-platform-cloudflare/src/agent-run.ts`, building `kit.config` + `kit.platform` once per
   `run()`): `run(event, step)` → `step.do('claim')` →
   `step.do('execute#N', { retries, timeout })` → `step.do('finish')`, with a round loop in between
   (below); each step wraps its body in
   `withStepDatabase(openDatabase, db => …)` (the app's `kit.database`) — ONE DB client per step, `close()` awaited in `finally`
-  (Hyperdrive or Neon is the pool). Bodies are plain functions in `services/agents/runtime.ts`; step return
+  (Hyperdrive or Neon is the pool). Bodies are plain functions in `packages/kit-agents/src/runtime/internal/runtime.ts`; step return
   values are small serialisable objects (`{ runId, status }`), never rows. Steps are idempotent because
   the `agent_runs` row is the claim (`UPDATE … WHERE status IN (queued,running) RETURNING`; a retry
   re-claims). Cancellation is cooperative, escalating to `instance.terminate()` on a second request.
@@ -204,7 +205,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
     it. Those two are load-bearing, not defensive.
   - **`wrangler dev` loses every instance on restart**, which is the same case, so the restart path
     is exercised locally by stopping and starting the dev server with a run parked (`SETUP.md` §2.5).
-- `NotificationsHub` DO (`createNotificationsHub()` in `apps/web/src/platform/cloudflare/notifications-hub.ts`;
+- `NotificationsHub` DO (`createNotificationsHub()` in `packages/kit-platform-cloudflare/src/notifications-hub.ts`;
   `worker.ts` exports `class NotificationsHub extends createNotificationsHub<AppBindings>() {}` — a
   CLASS, never `export const`, which types the generated binding `any`): one per tenant
   (`idFromName(tenantId)`), **stateless** (no `ctx.storage`; its `[[migrations]]` is `new_sqlite_classes`, as Cloudflare
@@ -213,7 +214,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `setInterval`. Publish via RPC — `broadcast(event)`, `broadcastToUser(userId, event)`,
   `broadcastToUsers(userIds, event)` → `{ delivered }`, `connectionCount()` → `{ count }` — never
   `fetch` dispatch; `fetch()` accepts ONLY the upgrade `accept(request, member)` forwards
-  (`platform/cloudflare/realtime.ts`, called by `routes/ws.ts`): a fresh request with the folder-private
+  (`packages/kit-platform-cloudflare/src/realtime.ts`, called by `routes/ws.ts`): a fresh request with the folder-private
   `HUB_HEADERS` identity, safe because the object is reachable solely via the binding. Kit code
   reaches it only as `platform.realtime` (`RealtimeHub`: sends, `closeSockets`, `accept`), which
   `cloudflarePlatform` builds per invocation. The class is exported from `src/worker.ts`, never

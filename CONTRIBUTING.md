@@ -226,7 +226,7 @@ domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first),
 import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
 plugin, or a Cloudflare module or global type outside `kit-platform-cloudflare` — directly, or
 by importing a type that carries one (`cloudflare-alias`). `kit-platform-cloudflare`
-is `src/platform/cloudflare/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
+is `packages/kit-platform-cloudflare/src/**` (carved out of kit-core's `platform/**`) and the Workflow class. Type-only
 imports count. Today's crossings are a ratchet, `scripts/kit-boundaries-baseline.txt`: a new one
 fails, and so does a recorded one that no longer occurs, so a fix runs `pnpm kit:boundaries
 --update` and commits the shorter file. Kit code types `env` as the registry's
@@ -258,8 +258,8 @@ and `--matrix` add a matrix between the contexts, and `--json` lists them as `co
 **Entries.** Every package lists what it offers outside itself, in the map, as **future
 subpaths**: where the signed-off layout (`LAYOUT`, `scripts/lib/kit-layout.mjs`) puts the file in
 `packages/<id>/src/`, a kit-internal module in its folder's `internal/`, so kit-core's
-`api/services/members.ts` is `./org/members`, its `api/services/jobs.ts` (kit-internal)
-`./jobs/internal/producer`, kit-ui's `ui/hooks/useAuth.ts` is `./hooks/useAuth`; the three
+`src/org/members.ts` is `./org/members`, its `src/jobs/internal/producer.ts` (kit-internal)
+`./jobs/internal/producer`, kit-ui's `src/hooks/useAuth.ts` is `./hooks/useAuth`; the three
 packages the layout does not place yet keep folder roots (`PACKAGE_ROOTS`: `@testkit/unit` is
 `./unit`). `movedPathOf` is the one lookup, and `subpathOf` reads it. Two lists, grouped by what each
 module is for: `PACKAGE_ENTRIES`, the **public** modules an app's shell, its domains and its
@@ -526,9 +526,9 @@ included.
 
 Before the ok line, an installed plugin's imports past the entries are listed and never fail
 (`recorded` when in `PUBLISHED_PLUGIN_CROSSINGS`, `NEW` otherwise). The three known violations
-are `services/mcp/authorization.ts` and `services/mcp/tools.ts` naming the global `Cloudflare`
+are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/tools.ts` naming the global `Cloudflare`
 type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
-is `services/ai/configs.ts` → `services/ai/reindex.ts` (inference → knowledge).
+is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/documents/reindex.ts` (inference → knowledge).
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
@@ -552,7 +552,7 @@ here for the rest. Of the maintainer tools, `CLAUDE.md` names only `pnpm kit:rel
   lives in rows; vectors live in pgvector under the tenant predicate.
 - **Drizzle only, parameters only.** SQL goes through Drizzle or the `sql` tag with bound parameters;
   never string concatenation. Two drivers (D35) — Neon serverless or postgres.js — behind
-  `openDatabase`; code outside `db/client.ts` never sees which, and reads raw results through
+  `openDatabase`; code outside `packages/kit-core/src/db/client.ts` never sees which, and reads raw results through
   `rows()` / `affected()`.
 - **Optional bindings degrade loudly or silently by design.** A missing binding either no-ops
   (rate limit, tracing, realtime) or throws/503s (queue, storage, workflows) — the service header says
