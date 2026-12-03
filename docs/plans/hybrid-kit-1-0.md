@@ -1962,6 +1962,36 @@ Also left:
     Without it a 0.52.2 copy's plain `pnpm kit:upgrade` stops at the refusal, which names the
     `--to` to use.
 
+### Phase B1: structure agreed on 2026-12-03
+
+The owner agreed the structure of `docs/plans/hybrid-kit-1-0-phase-b1.md` with every
+recommendation, on the condition that three folder layouts are tightened and the exact tree is
+shown, file by file, before the move (S2) runs.
+
+- **The twelve package boundaries stay; the insides change to one package shape** (§1.4 of the
+  design): standard root files, capability folders named for what the code is about, `internal/`
+  in the path for kit-internal modules, a `README.md` per package with a `CLAUDE.md` of
+  `@README.md`.
+- **To tighten before the tree is signed off:**
+  - `kit-core/org/` carries too much: activity and notifications get their own folders, and admin
+    and home are placed where a reader would look for them;
+  - `kit-agents` is not flat: its modules are grouped (runs, runtime, decisions, audit, or better
+    names the code suggests);
+  - `kit-ai/models/` is split or named more sharply (providers and resolution, prompts,
+    decisions, the stream format, reranking).
+- **Names:** `kit-core` and `kit-sdk` keep theirs. `kit-contracts/kit/` becomes `registry/`.
+- **Nine packages move in B1; `kit-tools`, `kit-testkit` and `kit-evals` move in B2** with the
+  new upgrader and the tests. `scripts/` then holds the kit-only maintainer tooling and the
+  permanent `scripts/upgrade.mjs` refuser.
+- **Plugins' 1.0 majors come after kit 1.0.0.** The old import paths ship in 1.0.0 as deprecated
+  stubs and go in the first minor after the last plugin major.
+- **The CLI's `members`, `keys` and `activity` commands are sealed kit commands**; the example is
+  their registration in `cli.ts`.
+- **Tests reach private modules by relative path until B2** moves them.
+- **The bundle trade is accepted:** start-up shrinks, Home's view grows past its ceiling, and the
+  ceiling is raised to the measured value with the reason. Both ceilings are re-set before 1.0.
+- **Branch:** Phase B is `kit/1.0-phase-b`, a draft pull request stacked on `kit/1.0-phase-a`.
+
 ### Open
 
 - **Not yet agreed:** pushing the integration branch with one draft pull request so the
