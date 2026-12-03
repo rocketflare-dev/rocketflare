@@ -10,7 +10,7 @@ needs. "SDK" here means exactly that: the software a unit is written against.
 `kit-ai`, `kit-agents` and `kit-ui`, which do the work); the contracts a unit declares
 (`kit-contracts`, and the app's `packages/shared`); the app's own half of the plugin API, which
 needs things only the app has (`apps/web/src/plugins/api/`, below). Writing a plugin:
-`apps/web/src/plugins/KIT.md`. Writing a domain: `docs/CONCEPTS.md` §20. The importable members,
+`apps/web/src/plugins/KIT.md`, and for its UI `.claude/rules/kit/plugin-ui.md`. Writing a domain: `docs/CONCEPTS.md` §20. The importable members,
 generated from source: `docs/plugin-api.md`.
 
 ## Where it sits

@@ -356,63 +356,8 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 
 ## UI (`UiPlugin`, entry `src/plugins/<id>/ui/index.ts`)
 
-- **Nothing in the shell names a plugin** — `App.tsx` (routes and `PluginHeaderSlot`), `SideNav`,
-  `SettingsLayout`, `Home.tsx` and `agents/forms` (`CORE_AGENT_FORMS` + each plugin's
-  `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`), which also merges the query families.
-- **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
-  (`shell`, `noTenant`, `public`, and `workspace`: inside `Layout`, tenant and `guard` still
-  enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
-  and every `Component` is `lazy(() => import('./pages/X'))` — every
-  dynamic `import()` inside `lazy`. Runtime imports are limited to `react`,
-  `@heroicons/react/24/outline`, `@rocketflare/shared/*`, `@/plugins/types`,
-  `@/plugins/api/ui-wiring` (type-only are free; `useNavGuard` and `featureGuard` come through
-  `@/plugins/api/ui-wiring`: the old `@/ui/…` paths of the kit's UI moved into `@rocketflare/kit-ui`); `tests/config/plugins.test.ts`
-  enforces both.
-- **The UI kit is two modules.** `@/plugins/api/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,
-  `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`) is the entry's kit module;
-  `@/plugins/api/ui` (`components/shared`, `showToast`, `SideNav` for a REAL-nav test…) is for a
-  lazy PAGE.
-- **`nav` is a list of GROUPS** spliced by `composeNav` into the app's nav (`ui/nav.ts`, built from `KIT_NAV`): `before: '<label>'`
-  inserts before that core group, no `before` lands above "Organisation", an unknown label appends;
-  `filterNavConfig` applies the same guards. Entries may nest (`/<id>`, `/<id>/stock`): one item
-  is active at a time, the visible one with the longest matching path (`activeNavTarget`), so a
-  parent lights only on pages no deeper entry covers. `settingsTabs(ctx)` append after the kit's; a tab
-  (`PluginSettingsTab`) may carry a `guard` — the same `NavGuard`, checked by the host — so
-  `{ feature: '<id>' }` hides it in an organisation without the feature, which `can` cannot
-  (a plugin's grants hold in every organisation).
-- **`header` items** (`{ id, Component: lazy(...), guard?, order?, placement?: 'center' | 'end' }`)
-  go in the top bar via `PluginHeaderSlot` — `center` for a search box, `end` (default) before the
-  kit's widgets; sorted by `order`, plugin id, item id; each in its own `Suspense` + error
-  boundary, so a throw renders nothing. Keep one compact at every width (an icon button below
-  `sm`); a palette or drawer it opens is its own lazy chunk. Guard it with the same const as the
-  route it serves.
-- **`homeCards`** (`{ id, Component: lazy(...), guard?, order? }`) are Home's "what needs doing"
-  section, above the quick links, via `PluginHomeCards` — same ordering and isolation as `header`.
-  A card with nothing to ask renders `null`. The core quick links are data in
-  `pages/home-links.ts`: the plugin UI kit must never import the Home PAGE
-  (`tests/config/plugin-ui-kit-graph.test.ts`), or `apps/evals` compiles Home's whole graph.
-- **`useNavigationEntries()`** (`@/plugins/api/ui`, so from a lazy page or palette) lists every
-  destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
-  `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.
-- **`extensions`** on `UiPlugin` is the browser's cross-plugin registry (plain data — it ships in the
-  main bundle); the key's owner reads `uiExtensions(key)` from `@/plugins/api/ui` and narrows it.
-- **`listAgents()`** (`@/plugins/api`) is the agent catalogue (`{ key, title, description }`) for a
-  plugin that searches agents; guard it with `read AgentRun` yourself.
-- A route's guard, its nav item's and its `homeLinks` entry's are ONE const declared beside them
-  (`EXAMPLE_FEATURE_GUARD`), so no link points at a page its reader cannot open. `homeLinks` go
-  AHEAD of the core Home links, un-deduplicated.
-- **`queryKeys` roots start with `<id>:`** (checked), and **the root IS the `entity` string of the
-  server's `entity.changed` nudge**, declared once (`EXAMPLE_NOTES_ENTITY` in `shared.ts`), so
-  `invalidationsFor()` covers it with no socket code. Its own hooks read its `query-keys.ts`, never
-  the app's merged `kitUi.queryKeys` (it must work installed alone or fifth); a root another unit,
-  the kit or the app already declares stops the app at start (`QueryKeyRootCollisionError`).
-- **Heavy dependencies stay in its lazy chunk** — never reached from the entry, `components/shared`,
-  `App.tsx`, `SideNav` or an eager hook. Compare `pnpm web build:ui` output before and after
-  touching an import. A registry the browser reads is a separate file from the one composing other
-  plugins' contributions (that one reads the server barrel and drags `postgres` into the UI bundle).
-- **CSS:** its pages are scanned by `index.css`'s `@source "../plugins/**/ui/**/*.{ts,tsx}"`; a
-  library's precompiled CSS needs no scan line and is imported beside the library in its lazy
-  component, never added to `index.css`.
+The browser half — the entry, nav groups, header items, Home cards, query keys, lazy chunks, CSS —
+is `.claude/rules/kit/plugin-ui.md`, which loads with any file under a plugin's `ui/`.
 
 ## Skills and tests a plugin owns
 
