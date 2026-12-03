@@ -1612,6 +1612,7 @@
     "@rocketflare/shared/files#AVATAR_MIME_TYPES": { "kind": "const", "hash": "ee46bf21a77c", "refs": [] },
     "@rocketflare/shared/files#EMBEDDABLE_IMAGE_MIME_TYPES": { "kind": "const", "hash": "ee46bf21a77c", "refs": [] },
     "@rocketflare/shared/files#EMBEDDABLE_MIME_TYPES": { "kind": "const", "hash": "619016927ade", "refs": [] },
+    "@rocketflare/shared/files#FILE_SCOPES": { "kind": "const", "hash": "83555b802999", "refs": [] },
     "@rocketflare/shared/files#FileScope": { "kind": "type", "hash": "600c9ffe3745", "refs": [] },
     "@rocketflare/shared/files#INLINE_MIME_TYPES": { "kind": "const", "hash": "289489598169", "refs": [] },
     "@rocketflare/shared/files#MAX_UPLOAD_BYTES": { "kind": "const", "hash": "601307f02c40", "refs": [] },
