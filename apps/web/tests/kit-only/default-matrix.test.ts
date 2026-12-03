@@ -8,12 +8,12 @@
  * installed plugin's grants (kit.yml runs this with plugins installed).
  */
 
-import type { BuiltInRole } from '@rocketflare/shared/kit/roles'
+import type { BuiltInRole } from '@rocketflare/kit-contracts/registry/roles'
+import { buildAbility, kitRoles } from '@rocketflare/kit-core/permissions/internal'
+import { instanceOf } from '@rocketflare/kit-core/permissions/internal/subjects'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { type Actions, CORE_SUBJECTS, type Role } from '@rocketflare/shared/permissions'
 import { describe, expect, it } from 'vitest'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { buildAbility, kitRoles } from '@/permissions'
-import { instanceOf } from '@/permissions/subjects'
 
 const ROLES = Object.keys(kitRoles.roles) as BuiltInRole[]
 const CRUD: Actions[] = ['create', 'read', 'update', 'delete']

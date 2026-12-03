@@ -35,7 +35,7 @@ export type {
   Toast,
   ToastType,
   VisibilityModalProps,
-} from './ui-kit'
+} from '@rocketflare/kit-sdk/ui-kit'
 export {
   AccessBadge,
   AccessPicker,
@@ -95,19 +95,22 @@ export {
   useTenancyMode,
   useToastStore,
   VisibilityModal,
-} from './ui-kit'
+} from '@rocketflare/kit-sdk/ui-kit'
 
 // ---- What reads the app's assembly ------------------------------------------------------------------
 
+import {
+  uiExtensionSourcesOf,
+  uiExtensionsOf,
+} from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import {
   type NavigationChecks,
   type NavigationEntry,
   type NavigationSources,
   type NavigationUnit,
   navigationEntries as navigationEntriesOf,
-} from '../../ui/hooks/useNavigationEntries'
+} from '@rocketflare/kit-ui/hooks/useNavigationEntries'
 import { kitUi } from '../../ui/kit'
-import { uiExtensionSourcesOf, uiExtensionsOf } from '../../ui/lib/plugin-extensions'
 
 /**
  * The UI twin of `extensions()` in `@/plugins/api/peers`: every unit's `UiPlugin.extensions[key]`

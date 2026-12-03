@@ -10,7 +10,7 @@ import {
   createApiKeyRoute,
   listApiKeysRoute,
   revokeApiKeyRoute,
-} from '@rocketflare/shared/routes/keys'
+} from '@rocketflare/kit-contracts/routes/keys'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

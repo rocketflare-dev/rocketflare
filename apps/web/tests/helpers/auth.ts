@@ -5,11 +5,11 @@
  * behind on purpose (see .claude/rules/kit/testing.md — no per-file truncation).
  */
 
-import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
-import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { apiKeyPrefix, generateApiKey, hashToken } from '@/api/utils/core/hash'
-import { randomToken } from '@/api/utils/core/ids'
-import type { KitDatabase } from '@/db/client'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import { apiKeyPrefix, generateApiKey, hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
   apiKeys,
   type NewApiKey,
@@ -19,8 +19,8 @@ import {
   tenantUsers,
   userSessions,
   users,
-} from '@/db/schema/pkg/core'
-import { createTestEnv } from '../mocks/bindings'
+} from '@rocketflare/kit-core/schema'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testApp } from './test-app'
 
 /** The session cookie's name — the auth module's export, re-exported for test convenience. */

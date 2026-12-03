@@ -10,12 +10,7 @@
  * and the client address). `GET /readiness` is what the Home checklist and Settings read;
  * `GET /readiness/chat` (`create Conversation`) is the chat page's, the chat scope's `ready` alone.
  */
-import {
-  testAiConfigRequestSchema,
-  upsertAiConfigRequestSchema,
-} from '@rocketflare/shared/ai/config'
-import { platformOf } from '../middleware/platform'
-import { clientIp } from '../middleware/rate-limit'
+
 import {
   aiProviderCatalog,
   aiReadinessFor,
@@ -24,10 +19,16 @@ import {
   listAiConfigs,
   saveAiConfig,
   testAiConfigAs,
-} from '../services/ai/configs'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-ai/models/configs'
+import {
+  testAiConfigRequestSchema,
+  upsertAiConfigRequestSchema,
+} from '@rocketflare/kit-contracts/ai/config'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { clientIp } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const aiConfigRouter = createRouter()
 

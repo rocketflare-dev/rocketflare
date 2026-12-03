@@ -1,18 +1,18 @@
 /** Admin → Users: search + filter over `/api/admin/users` (`adminUserListQuerySchema`). */
 
 import { ChevronRightIcon, UsersIcon } from '@heroicons/react/24/outline'
-import type { AdminUserListQuery } from '@rocketflare/shared/admin'
-import { useState } from 'react'
-import { Link } from 'react-router'
+import type { AdminUserListQuery } from '@rocketflare/kit-contracts/admin'
 import {
   EmptyState,
   PaginationControls,
   SearchInput,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useAdminUsers } from '@/ui/hooks/useAdminUsers'
-import { timeAgo } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { timeAgo } from '@rocketflare/kit-ui/display/format'
+import { useAdminUsers } from '@rocketflare/kit-ui/hooks/useAdminUsers'
+import { useState } from 'react'
+import { Link } from 'react-router'
 
 type Filter = NonNullable<AdminUserListQuery['filter']> | 'all'
 

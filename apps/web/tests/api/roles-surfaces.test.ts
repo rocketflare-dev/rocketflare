@@ -6,27 +6,31 @@
  * with and without the platform flag. Holds for any role matrix: what the kit's matrix SAYS is
  * pinned in `tests/kit-only/default-matrix.test.ts` and the kit's own golden.
  */
-import type { SessionResponse } from '@rocketflare/shared/auth'
-import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/shared/kit/permissions'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { authMiddleware } from '@/api/middleware/auth'
-import { configMiddleware } from '@/api/middleware/config'
-import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { resolveMcpMember } from '@/api/services/mcp/caller'
-import { updateMcpSettings } from '@/api/services/mcp/settings'
-import { runRequester } from '@/api/services/member-ability'
-import type { AppEnv } from '@/api/types'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
+import { authMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import {
   type AppAbility,
   abilityFromPackedRules,
   buildAbility,
   emptyAbility,
   packRules,
-} from '@/permissions'
+} from '@rocketflare/kit-core/permissions/internal'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
 import { memberCan } from '@/plugins/api'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -42,7 +46,6 @@ import {
   testUnitsMiddleware,
 } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

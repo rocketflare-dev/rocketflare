@@ -40,8 +40,9 @@
  * hands the handler the runtime's own message object, not a copy, so a plugin's handler may use a
  * member the neutral type does not name (`reply`).
  */
+
+import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
 import { expect, it } from 'vitest'
-import type { InboundEmail } from '@/platform/types'
 import { conformance } from '../index'
 
 /** One inbound message as the suite describes it. */

@@ -7,22 +7,25 @@
  */
 
 import { LinkIcon } from '@heroicons/react/24/outline'
-import { updateProfileRequestSchema } from '@rocketflare/shared/user-settings'
-import { useEffect, useRef, useState } from 'react'
-import { PROVIDER_ICONS, providerLabel } from '@/ui/components/icons/ProviderIcons'
-import { McpConnectionsTable } from '@/ui/components/mcp/McpConnectionsTable'
+import { updateProfileRequestSchema } from '@rocketflare/kit-contracts/identity/user-settings'
+import {
+  PROVIDER_ICONS,
+  providerLabel,
+} from '@rocketflare/kit-ui/components/identity/ProviderIcons'
+import { McpConnectionsTable } from '@rocketflare/kit-ui/components/mcp/McpConnectionsTable'
 import {
   FieldError,
   fieldErrorFor,
   PageHeader,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useAuthMethods } from '@/ui/hooks/useAuthMethods'
-import { useMyGroups } from '@/ui/hooks/useGroups'
-import { useMyMcpConnections, useRevokeMcpConnection } from '@/ui/hooks/useMcp'
-import { useFeature } from '@/ui/hooks/usePermissions'
+} from '@rocketflare/kit-ui/components/shared'
+import { formatDate, initials } from '@rocketflare/kit-ui/display/format'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
+import { useMyGroups } from '@rocketflare/kit-ui/hooks/useGroups'
+import { useMyMcpConnections, useRevokeMcpConnection } from '@rocketflare/kit-ui/hooks/useMcp'
+import { useFeature } from '@rocketflare/kit-ui/hooks/usePermissions'
 import {
   AVATAR_ACCEPT,
   useLinkedProviders,
@@ -31,9 +34,9 @@ import {
   useUpdateProfile,
   useUploadAvatar,
   validateAvatarFile,
-} from '@/ui/hooks/useProfile'
-import { formatDate, initials } from '@/ui/lib/format'
-import { hardNavigate } from '@/ui/lib/navigation'
+} from '@rocketflare/kit-ui/hooks/useProfile'
+import { hardNavigate } from '@rocketflare/kit-ui/navigation/navigation'
+import { useEffect, useRef, useState } from 'react'
 
 export default function Profile() {
   return (

@@ -13,8 +13,9 @@
  * none) and the core guard never asks about it. Its twins: `app-ui.ts` (UI halves), `app-schema.ts`
  * (tables), `packages/shared/src/app.ts` (contracts) and `apps/cli/src/app.ts` (commands).
  */
+
+import type { AnyServerDomain } from '@rocketflare/kit-sdk/plugin-types'
 import { exampleHr } from './example-hr'
 import { exampleSales } from './example-sales'
-import type { AnyServerDomain } from './plugins/types'
 
 export const APP_DOMAINS = [exampleHr, exampleSales] as const satisfies readonly AnyServerDomain[]

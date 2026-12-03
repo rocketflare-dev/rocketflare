@@ -234,9 +234,9 @@ interface RelativeImport {
 }
 
 /**
- * Where a specifier lands in the contracts tree (`src/<subpath>`, see `realSources`): a relative
- * path from `file`, or a contracts package by name, whose subpath is its place in the tree. Null
- * for anything else.
+ * Where a specifier lands in the contracts tree (see `realSources`): a relative path from `file`,
+ * or a contracts package by name, at its subpath under the package's own `<name>/src/`. Null for
+ * anything else.
  */
 function contractsTarget(file: string, specifier: string): string | null {
   if (specifier.startsWith('.')) {
@@ -244,11 +244,36 @@ function contractsTarget(file: string, specifier: string): string | null {
   }
   for (const name of CONTRACT_PACKAGES) {
     const pkg = `${PACKAGE_SCOPE}${name}`
-    if (specifier === pkg) return 'src/index'
-    if (specifier.startsWith(`${pkg}/`)) return `src/${specifier.slice(pkg.length + 1)}`
+    if (specifier === pkg) return `${name}/src/index`
+    if (specifier.startsWith(`${pkg}/`)) return `${name}/src/${specifier.slice(pkg.length + 1)}`
   }
   return null
 }
+
+/**
+ * A repo path's key in the contracts tree: `packages/shared/src/x.ts` is `src/x.ts`, a contracts
+ * package's file is keyed by its path under `packages/` (its name, then `src/x.ts`).
+ */
+const treeKey = (repoPath: string) =>
+  repoPath.startsWith('packages/shared/')
+    ? repoPath.slice('packages/shared/'.length)
+    : repoPath.slice('packages/'.length)
+
+/** A kit module's key in the contracts tree, by its kit key (`kit-contracts/registry/jobs`). */
+const kitKey = (key: string) => treeKey(kitFile(key))
+
+/**
+ * The kit's generic registry and builders: `src/kit/` while the contracts sat in
+ * `packages/shared`, kit-contracts' `registry/` since.
+ */
+const isKitRegistry = (key: string) =>
+  key.startsWith('src/kit/') ||
+  CONTRACT_PACKAGES.some(name => key.startsWith(`${name}/src/registry/`))
+
+/** The registry module itself (`KitRegistry`, `RegisteredUnits`). */
+const isRegistryModule = (key: string) =>
+  key === 'src/kit/registry.ts' ||
+  CONTRACT_PACKAGES.some(name => key === `${name}/src/registry/registry.ts`)
 
 /**
  * Every relative import in one source text (and every import of a contracts package by name),
@@ -368,7 +393,7 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     // (kit-contracts' `plugins/types`, in place or moved) are among them.
     const text = readFileSync(path.join(SHARED_ROOT, 'src/plugins/index.ts'), 'utf8')
     expect(relativeImports('src/plugins/index.ts', text).map(i => i.target)).toContain(
-      'src/plugins/types'
+      kitKey('kit-contracts/plugins/types').replace(/\.ts$/, '')
     )
     const barrel = 'packages/shared/src/plugins/index.ts'
     const specifiers = [...text.matchAll(/from '([^']+)'/g)].map(m => m[1] as string)
@@ -452,7 +477,7 @@ function closureOf(sources: ReadonlyMap<string, string>, roots: readonly string[
 
 /** `<kit file> reaches <app file>` for every app-owned file in the kit's import closure. */
 function kitClosureOffenders(sources: ReadonlyMap<string, string>): string[] {
-  const kit = [...sources.keys()].filter(f => f.startsWith('src/kit/'))
+  const kit = [...sources.keys()].filter(isKitRegistry)
   return kit.flatMap(root =>
     [...closureOf(sources, [root])].filter(isAppOwned).map(f => `${root} reaches ${f}`)
   )
@@ -611,7 +636,7 @@ function unitContractOffenders(sources: ReadonlyMap<string, string>): string[] {
     .flatMap(([file, text]) => {
       const { imports } = summarise(file, text, files)
       return [...imports.values()]
-        .filter(i => i.from === 'src/kit/registry.ts' || derived.get(i.from)?.has(i.name))
+        .filter(i => isRegistryModule(i.from) || derived.get(i.from)?.has(i.name))
         .map(i => `${file} imports ${i.name} from ${i.from}`)
     })
 }
@@ -637,10 +662,10 @@ function isStub(text: string): boolean {
 }
 
 /**
- * The contracts tree as one, `src/<subpath>` → text: `packages/shared/src` and every contracts
- * package's `src/` once it exists, so the rules below read the same tree before and after the
- * kit's contracts move (a module's subpath is its place in both). A stub is left out; a path both
- * roots hold is a mistake this test reports.
+ * The contracts tree as one, key → text: `packages/shared/src` as `src/<path>`, and each contracts
+ * package's `src/` as `<name>/src/<path>` once it exists, so a relative import resolves inside its
+ * own package and a package import lands in it (`contractsTarget`). A stub is left out: the
+ * module it re-exports stands in for it.
  */
 function realSources(): Map<string, string> {
   const out = new Map<string, string>()
@@ -648,8 +673,7 @@ function realSources(): Map<string, string> {
     for (const f of sharedSources(root)) {
       const text = readFileSync(path.join(root, f), 'utf8')
       if (isStub(text)) continue
-      if (out.has(f)) throw new Error(`the contracts tree holds ${f} twice`)
-      out.set(f, text)
+      out.set(treeKey(path.relative(REPO_ROOT, path.join(root, f)).split(path.sep).join('/')), text)
     }
   }
   return out
@@ -658,12 +682,14 @@ function realSources(): Map<string, string> {
 describe('src/kit — the generic contracts never reach the app', () => {
   it('finds the kit files and follows their imports', () => {
     const sources = realSources()
-    const kit = [...sources.keys()].filter(f => f.startsWith('src/kit/'))
-    expect(kit).toContain('src/kit/registry.ts')
-    expect(kit).toContain('src/kit/jobs.ts')
-    expect(kit).toContain('src/kit/contracts.ts')
+    const kit = [...sources.keys()].filter(isKitRegistry)
+    expect(kit).toContain(kitKey('kit-contracts/registry/registry'))
+    expect(kit).toContain(kitKey('kit-contracts/registry/jobs'))
+    expect(kit).toContain(kitKey('kit-contracts/registry/contracts'))
     // `jobs.ts` reaches a leaf sibling: the walk really leaves the folder.
-    expect(closureOf(sources, ['src/kit/jobs.ts'])).toContain('src/activity.ts')
+    expect(closureOf(sources, [kitKey('kit-contracts/registry/jobs')])).toContain(
+      kitKey('kit-contracts/activity')
+    )
   })
 
   it('reads a moved module in its package, not the stub left at its old place', () => {
@@ -679,8 +705,8 @@ describe('src/kit — the generic contracts never reach the app', () => {
       false
     )
     // A file of the app's side importing the package by name lands where the module is.
-    expect(contractsTarget('src/jobs.ts', '@rocketflare/kit-contracts/kit/jobs')).toBe(
-      'src/kit/jobs'
+    expect(contractsTarget('src/jobs.ts', '@rocketflare/kit-contracts/registry/jobs')).toBe(
+      treeKey('packages/kit-contracts/src/registry/jobs')
     )
   })
 
@@ -690,7 +716,7 @@ describe('src/kit — the generic contracts never reach the app', () => {
     const sibling = (module: string) =>
       CONTRACT_PACKAGES.some(name => module === `${PACKAGE_SCOPE}${name}`)
     const offenders = specifiers()
-      .filter(s => s.file.startsWith('src/kit/'))
+      .filter(s => isKitRegistry(treeKey(path.relative(REPO_ROOT, path.join(s.root, s.file)))))
       .filter(s => !isStubFile(s.root, s.file))
       .filter(s => !(s.module === 'zod' || (s.module === '@casl/ability' && s.typeOnly)))
       .filter(s => !sibling(s.module))
@@ -799,15 +825,15 @@ describe('a unit’s contract never imports a type derived from the unit list', 
         [...derived.values()].some(names => names.has(name)),
         name
       ).toBe(true)
-    expect(derived.get('src/kit/agents.ts')).toContain('AgentKey')
-    expect(derived.get('src/kit/jobs.ts')).toContain('JobType')
-    expect(derived.get('src/kit/features.ts')).toContain('FeatureName')
-    expect(derived.get('src/kit/permissions.ts')).toContain('Subjects')
+    expect(derived.get(kitKey('kit-contracts/registry/agents'))).toContain('AgentKey')
+    expect(derived.get(kitKey('kit-contracts/registry/jobs'))).toContain('JobType')
+    expect(derived.get(kitKey('kit-contracts/registry/features'))).toContain('FeatureName')
+    expect(derived.get(kitKey('kit-contracts/registry/permissions'))).toContain('Subjects')
     expect(derived.get('src/jobs.ts')).toContain('JobType')
     expect(derived.get('src/permissions.ts')).toContain('FeatureName')
     expect(derived.get('src/ai/agents.ts')).toContain('agentKeySchema')
     // Re-exported through the plugin API: still the composed union.
-    expect(derived.get('src/plugins/api.ts')).toContain('JobType')
+    expect(derived.get(kitKey('kit-contracts/plugins/api'))).toContain('JobType')
     for (const name of ['FeatureDefinition', 'JobVariant', 'ContractUnit', 'CORE_JOB_VARIANTS'])
       for (const [file, names] of derived) expect(names.has(name), `${file} ${name}`).toBe(false)
   })

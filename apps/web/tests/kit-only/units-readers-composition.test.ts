@@ -9,36 +9,48 @@
 
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_KEYS } from '@rocketflare/shared/features'
-import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { visibilityResources } from '@/api/services/access'
-import { assertAutonomyTarget } from '@/api/services/agents/autonomy-limits'
-import { createAgentDirectory } from '@/api/services/agents/definition'
-import { buildInventory } from '@/api/services/agents/inventory'
-import { agentDirectory as appAgents } from '@/api/services/agents/registry'
+import {
+  assertBudgetTarget,
+  budgetOverview,
+  resolveBudgetChain,
+} from '@rocketflare/kit-agents/budgets/budgets'
+import { createAgentDirectory } from '@rocketflare/kit-agents/definition'
+import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
+import { buildInventory } from '@rocketflare/kit-agents/governance/inventory'
+import { knowledgeEntityTypes } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import {
   buildAgentTools,
   openUnits,
   pluginKnowledgeSources,
   toolsFor,
   unitOfTool,
-} from '@/api/services/ai/tools'
-import { readToolEgress, stubToolContext } from '@/api/services/ai/tools/egress'
-import { offeredOn } from '@/api/services/ai/tools/surfaces'
-import { installedToolUnits } from '@/api/services/ai/tools/tool-units'
-import { assertBudgetTarget, budgetOverview, resolveBudgetChain } from '@/api/services/budgets'
-import { unitPlacement } from '@/api/services/domain-settings'
-import { tenantFeatures } from '@/api/services/features'
-import { knowledgeEntityTypes } from '@/api/services/knowledge/registry'
-import { authRequester, runRequester } from '@/api/services/member-ability'
-import { listPrompts, promptDomain, promptKeys, promptOwner } from '@/api/services/prompts'
-import { apiPrefixes, workerFirstPatternsOf } from '@/api/utils/routes/api-prefixes'
+} from '@rocketflare/kit-ai/knowledge/tools'
+import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import {
+  listPrompts,
+  promptDomain,
+  promptKeys,
+  promptOwner,
+} from '@rocketflare/kit-ai/prompts/internal/registry'
+import { readToolEgress, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { offeredOn } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import { apiPrefixes, workerFirstPatternsOf } from '@rocketflare/kit-core/http/api-prefixes'
+import { unitPlacement } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { visibilityResources } from '@rocketflare/kit-core/permissions/internal/access'
+import {
+  authRequester,
+  runRequester,
+} from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { contracts } from '@rocketflare/shared/contracts'
+import { FEATURE_KEYS } from '@rocketflare/shared/features'
+import { describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { agentDirectory as appAgents } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import doors from '@/units/public-functions.json'
-import { createTestEnv } from '../mocks/bindings'
 import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
 import { emptyDatabase } from './fixtures/empty-database'
 

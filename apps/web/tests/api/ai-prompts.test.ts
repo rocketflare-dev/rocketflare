@@ -3,9 +3,17 @@
  * reverts; `resolvePrompt` interpolates `{{vars}}` from override or default; unknown key → 404;
  * member 403 on writes; tenant isolation (an override in A is invisible in B).
  */
-import { promptListResponseSchema, promptWithResolvedSchema } from '@rocketflare/shared/ai/prompts'
+
+import {
+  CORE_PROMPT_REGISTRY,
+  promptRegistry,
+  resolvePrompt,
+} from '@rocketflare/kit-ai/prompts/internal/registry'
+import {
+  promptListResponseSchema,
+  promptWithResolvedSchema,
+} from '@rocketflare/kit-contracts/ai/prompts'
 import { describe, expect, it } from 'vitest'
-import { CORE_PROMPT_REGISTRY, promptRegistry, resolvePrompt } from '@/api/services/prompts'
 import {
   createTestSession,
   createTestTenantWithUser,

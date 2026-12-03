@@ -7,7 +7,7 @@
  */
 import { render, screen } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { ConfirmModal } from '@/ui/components/shared/ConfirmModal'
+import { ConfirmModal } from '../../../../packages/kit-ui/src/components/shared/ConfirmModal'
 
 const FOCUSABLE =
   'a[href], button:not([disabled]):not([tabindex="-1"]), input, select, textarea, [tabindex]:not([tabindex="-1"])'

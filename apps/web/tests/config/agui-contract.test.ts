@@ -6,6 +6,7 @@
  * protocol changed and the upgrade note has to say so.
  */
 import { decode as decodeProto, encode as encodeProto } from '@ag-ui/proto'
+import { createAguiEncoder, PROTO_UNSUPPORTED_EVENTS } from '@rocketflare/kit-ai/chat/internal/agui'
 import {
   chatRunResultSchema,
   KIT_AGUI_EVENT_TYPES,
@@ -16,10 +17,9 @@ import {
   parseKitCustom,
   readRunAgentTail,
   toAguiInterrupt,
-} from '@rocketflare/shared/ai/agui'
-import type { AgentRunInterrupt } from '@rocketflare/shared/ai/interrupts'
+} from '@rocketflare/kit-contracts/ai/agui'
+import type { AgentRunInterrupt } from '@rocketflare/kit-contracts/ai/interrupts'
 import { describe, expect, it } from 'vitest'
-import { createAguiEncoder, PROTO_UNSUPPORTED_EVENTS } from '@/api/services/ai/agui'
 
 const THREAD = '11111111-1111-4111-8111-111111111111'
 const RUN = '22222222-2222-4222-8222-222222222222'

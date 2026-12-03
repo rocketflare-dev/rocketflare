@@ -22,7 +22,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { type EvalCase, evalCaseSchema } from '@rocketflare/shared/ai/evals'
+import { type EvalCase, evalCaseSchema } from '@rocketflare/kit-contracts/ai/evals'
 import { z } from 'zod'
 import { DATASETS_DIR } from './dataset'
 

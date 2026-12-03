@@ -4,12 +4,13 @@
  * an optional unit (default `core`). A test that STARTS or RUNS one of them passes `definitions`
  * for those keys — a real definition the run can validate against.
  */
-import type { AgentApprovers } from '@rocketflare/shared/ai/interrupts'
+
 import {
   type AgentDirectory,
   type AnyAgentEntry,
   createAgentDirectory,
-} from '@/api/services/agents/definition'
+} from '@rocketflare/kit-agents/definition'
+import type { AgentApprovers } from '@rocketflare/kit-contracts/ai/interrupts'
 
 export interface StubAgent {
   approvers?: AgentApprovers

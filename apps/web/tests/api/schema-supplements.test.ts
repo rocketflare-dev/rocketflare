@@ -7,12 +7,15 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { rows } from '@rocketflare/kit-core/db/client'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { rows } from '@/db/client'
 import { agentRuns, aiUsage } from '@/db/schema'
-import { AGENTS_SQL_SUPPLEMENTS, AI_USAGE_AGENT_RUN_FK } from '@/db/schema/pkg/agents-supplements'
+import {
+  AGENTS_SQL_SUPPLEMENTS,
+  AI_USAGE_AGENT_RUN_FK,
+} from '../../../../packages/kit-agents/src/supplements'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 

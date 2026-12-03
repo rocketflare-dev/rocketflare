@@ -10,8 +10,8 @@
 import { act, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { Modal } from '@/ui/components/shared/Modal'
-import { showToast, ToastContainer } from '@/ui/components/shared/Toast'
+import { Modal } from '../../../../packages/kit-ui/src/components/shared/Modal'
+import { showToast, ToastContainer } from '../../../../packages/kit-ui/src/components/shared/Toast'
 
 function Page({ outer = true, inner = false }: { outer?: boolean; inner?: boolean }) {
   return (

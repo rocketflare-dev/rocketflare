@@ -7,10 +7,11 @@
  * exercised through the reference plugin (`plugins/example-feature/tests/api`) — both need a flag,
  * and a core test must not borrow a plugin's — and the prefix rule by `tests/config/plugins.test.ts`.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { signState, verifyState } from '@/plugins/api'
-import { createTestEnv } from '../mocks/bindings'
 
 describe('signState / verifyState', () => {
   const config = loadConfig(createTestEnv())

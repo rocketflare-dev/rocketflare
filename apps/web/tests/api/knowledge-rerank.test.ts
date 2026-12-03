@@ -13,30 +13,38 @@
  *   `knowledgeSpendToday` / `knowledgeExtractionAllowed` count the three knowledge features over
  *   the UTC day against `KNOWLEDGE_TENANT_DAILY_COST_USD`.
  */
-import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { encrypt, requireEncryptionKey } from '@/api/auth/oauth-encryption'
-import { fullAccessScope } from '@/api/services/access'
-import { testConfig } from '@/api/services/ai/connection-test'
-import { ingestText } from '@/api/services/ai/ingest'
-import { searchKnowledgeChunks } from '@/api/services/ai/retrieval'
+
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { searchKnowledgeChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import {
   knowledgeExtractionAllowed,
   knowledgeSpendToday,
   recordKnowledgeUsage,
   recordUsage,
-} from '@/api/services/ai/usage'
+} from '@rocketflare/kit-ai/spend/usage'
+import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import {
+  encrypt,
+  requireEncryptionKey,
+} from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
 import { aiConfigs, aiUsage } from '@/db/schema'
 import { searchKnowledge } from '@/plugins/api'
+import { testConfig } from '../../../../packages/kit-ai/src/models/connection-test'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { makeRequestCtx } from '../kit/unit'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

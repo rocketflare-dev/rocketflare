@@ -3,6 +3,8 @@
  * An exclusive agent's slot is one per tenant, but a run is its requester's: whoever finds the slot
  * taken learns that it is busy, and only the requester or an admin learns which run holds it.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
 import {
   bearerHeader,
@@ -15,7 +17,6 @@ import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
 import { withKitDefaultRoles } from '../../helpers/roles'
-import { createTestEnv } from '../../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

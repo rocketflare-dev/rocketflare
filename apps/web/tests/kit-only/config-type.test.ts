@@ -13,8 +13,8 @@
  * separately to `'admin' | 'member'`: adding a role compiles, and changing the kit's defaults or
  * the map's value type fails here.
  */
-import type { IdpAppRole } from '@rocketflare/shared/idp'
-import type { BuiltInRole } from '@rocketflare/shared/kit/roles'
+import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
+import type { BuiltInRole } from '@rocketflare/kit-contracts/registry/roles'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
 

@@ -1,13 +1,13 @@
-import { brandingSchema } from '@rocketflare/shared/branding'
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+import { brandingSchema } from '@rocketflare/kit-contracts/branding'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { apiPrefixes } from '@rocketflare/kit-core/http/api-prefixes'
+import { allowedOrigins, DEV_ORIGINS } from '@rocketflare/kit-core/http/middleware/cors'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
-import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { allowedOrigins, DEV_ORIGINS } from '@/api/middleware/cors'
-import { apiPrefixes } from '@/api/utils/routes/api-prefixes'
 import type { AppConfig } from '@/config'
 import { testHost } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 describe('GET /api/health', () => {
   it('returns ok with version and env', async () => {

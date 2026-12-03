@@ -5,17 +5,17 @@
  * any unit tuple drives it. The app's own host (`processJobsBatch`) is covered against Postgres by
  * `tests/api/jobs-consumer.test.ts`.
  */
-import { buildJobSchemas } from '@rocketflare/shared/kit/jobs'
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+import { buildJobSchemas } from '@rocketflare/kit-contracts/registry/jobs'
 import {
   backoffSeconds,
   dispatchJobMessage,
   type JobHandlers,
   type JobsDispatchHost,
   type QueueMessage,
-} from '../../src/api/queues/jobs'
-import type { Logger } from '../../src/api/utils/core/logger'
+} from '@rocketflare/kit-core/jobs/internal/consumer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 
 function fakeLogger(): Logger & { lines: string[] } {
   const lines: string[] = []

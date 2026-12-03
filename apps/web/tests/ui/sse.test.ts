@@ -12,10 +12,19 @@ import {
   KIT_CUSTOM_EVENTS,
   type KitAguiEvent,
   kitAguiEventSchema,
-} from '@rocketflare/shared/ai/agui'
+} from '@rocketflare/kit-contracts/ai/agui'
+import {
+  AiNotConfiguredError,
+  isAiNotConfigured,
+  runChatTurn,
+} from '@rocketflare/kit-ui/streams/aguiStream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AiNotConfiguredError, isAiNotConfigured, runChatTurn } from '@/ui/lib/aguiStream'
-import { parseSseFrame, readSse, SseFrameBuffer, type SseFrameParser } from '@/ui/lib/sse'
+import {
+  parseSseFrame,
+  readSse,
+  SseFrameBuffer,
+  type SseFrameParser,
+} from '../../../../packages/kit-ui/src/streams/sse'
 import { errorResponse } from './helpers/renderWithProviders'
 import {
   aguiRun,

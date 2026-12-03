@@ -4,14 +4,20 @@
  * no model — the state each test needs is written as it is, so the test reads as the situation it
  * covers.
  */
+
+import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
+import {
+  documentGroups,
+  documents,
+  knowledgeEntities,
+  knowledgeFacts,
+} from '@rocketflare/kit-ai/schema'
 import type {
   FactState,
   PossibleMatchCandidate,
   SourceKind,
-} from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
-import { documentGroups, documents, knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
-import type { AiKnowledgeDatabase } from '@/db/schema/pkg/ai-knowledge-database'
 
 export async function seedDocument(
   db: AiKnowledgeDatabase,

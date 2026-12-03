@@ -3,14 +3,14 @@
  * missing actor reads as "Someone" / "The system", and an unknown type still reads as words —
  * never a raw event code alone.
  */
-import type { ActivityEvent } from '@rocketflare/shared/activity'
-import { describe, expect, it } from 'vitest'
+import type { ActivityEvent } from '@rocketflare/kit-contracts/activity'
 import {
   activityGroupSentence,
   activitySentence,
   agentKeyWords,
   groupActivity,
-} from '@/ui/lib/activity-words'
+} from '@rocketflare/kit-ui/display/activity-words'
+import { describe, expect, it } from 'vitest'
 
 const event = (
   type: string,

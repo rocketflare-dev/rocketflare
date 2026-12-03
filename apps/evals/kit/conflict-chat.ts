@@ -10,7 +10,7 @@
  * document, the docs' titles and dates), so they are unit-tested in `tests/conflict-chat.test.ts`
  * and stay in step with the fixture by construction.
  */
-import { type EvalCase, evalCaseSchema } from '@rocketflare/shared/ai/evals'
+import { type EvalCase, evalCaseSchema } from '@rocketflare/kit-contracts/ai/evals'
 import type { Corpus, PlantedFact } from './corpus'
 
 /** The question for a key, `{entity}` substituted. A key with none gets the generic one. */

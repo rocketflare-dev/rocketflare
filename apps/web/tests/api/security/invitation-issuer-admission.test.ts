@@ -4,11 +4,16 @@
  * issue it, is no invitation at all. And blocking a person revokes the invitations they issued, in
  * every tenant, in the block's transaction.
  */
+
+import { setUserBlocked } from '@rocketflare/kit-core/admin/internal/admin'
+import { admitUser } from '@rocketflare/kit-core/identity/admission'
+import { createInvitation } from '@rocketflare/kit-core/org/invitations'
+import {
+  createTestEnv,
+  RecordingQueue,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { setUserBlocked } from '@/api/services/admin'
-import { admitUser } from '@/api/services/auth'
-import { createInvitation } from '@/api/services/invitations'
 import { loadConfig } from '@/config'
 import type { InvitationRole, User } from '@/db/schema'
 import { teamInvitations, tenantUsers, users } from '@/db/schema'
@@ -21,7 +26,6 @@ import {
   uniqueId,
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
-import { createTestEnv, RecordingQueue } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never

@@ -7,7 +7,7 @@
  *   trace with is its declared 404; a member gets its 403.
  * - T3 PROMISED: both refuse a request with no credentials.
  */
-import { getTraceRoute, listTracesRoute } from '@rocketflare/shared/routes/traces'
+import { getTraceRoute, listTracesRoute } from '@rocketflare/kit-contracts/routes/traces'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

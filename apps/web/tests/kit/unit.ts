@@ -23,16 +23,16 @@
  * builds. `makeRequestCtx` is the exception and says so on itself.
  */
 
-import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/shared/files'
-import type { GroupRef } from '@rocketflare/shared/groups'
-import type { KitContracts } from '@rocketflare/shared/kit/contracts'
-import type { Actions, Subjects } from '@rocketflare/shared/kit/permissions'
-import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
-import type { PaginationQuery } from '@rocketflare/shared/pagination'
-import { isOwnerLevel, type RoleView, seesAllRows } from '@/api/middleware/permissions'
-import type { AgentToolContext } from '@/api/services/ai/tools'
-import { requesterUrlsFromTexts } from '@/api/services/ai/tools/requester-urls'
-import { KIT_UNIT_IDS } from '@/api/units'
+import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
+import { requesterUrlsFromTexts } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
+import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
+import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import {
   BadRequestError,
   ConflictError,
@@ -40,12 +40,14 @@ import {
   NotFoundError,
   ServiceUnavailableError,
   UnauthorizedError,
-} from '@/api/utils/core/errors'
-import { createLogger, type Logger } from '@/api/utils/core/logger'
-import { paginated } from '@/api/utils/routes/pagination'
-import type { Database } from '@/db/client'
-import type { User } from '@/db/schema/pkg/core'
-import type { AppConfig } from '@/kit-config/registry'
+} from '@rocketflare/kit-core/http/errors'
+import {
+  isOwnerLevel,
+  type RoleView,
+  seesAllRows,
+} from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { createLogger, type Logger } from '@rocketflare/kit-core/observability/logger'
 import {
   type Actor,
   type AppAbility,
@@ -53,45 +55,56 @@ import {
   type DomainRoles,
   personActor,
   unitRoleOf,
-} from '@/permissions'
-import { systemActor } from '@/permissions/system-actor'
-import type { Step } from '@/platform/types'
-import type { AccessScope } from '@/plugins/api/access'
-import type { ToolCtx } from '@/plugins/api/ai'
-import { toolCtx } from '@/plugins/api/ai'
-import type { EmailCtx } from '@/plugins/api/email'
-import { emailCtx } from '@/plugins/api/email'
-import { tenantEmitter } from '@/plugins/api/emit'
-import { durableObject, nudgeEntity } from '@/plugins/api/events'
-import type { RequestCtx } from '@/plugins/api/http'
+} from '@rocketflare/kit-core/permissions/internal'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import type { Step } from '@rocketflare/kit-core/platform/types'
+import type { User } from '@rocketflare/kit-core/schema'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import type { AccessScope } from '@rocketflare/kit-sdk/access'
+import type { ToolCtx } from '@rocketflare/kit-sdk/ai'
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
+import type { EmailCtx } from '@rocketflare/kit-sdk/email'
+import { emailCtx } from '@rocketflare/kit-sdk/email'
+import { tenantEmitter } from '@rocketflare/kit-sdk/emit'
+import { durableObject, nudgeEntity } from '@rocketflare/kit-sdk/events'
+import type { RequestCtx } from '@rocketflare/kit-sdk/http'
 import type {
   CronCtx,
   JobCtx,
   StartAgentRun,
   StartAgentRunInput,
   StartedAgentRun,
-} from '@/plugins/api/jobs'
-import { cronCtx, jobCtx } from '@/plugins/api/jobs'
-import type { PluginLogger } from '@/plugins/api/types'
-import type { WorkflowCtx } from '@/plugins/api/workflow'
-import { workflowCtxOn } from '@/plugins/api/workflow'
+} from '@rocketflare/kit-sdk/jobs'
+import { cronCtx, jobCtx } from '@rocketflare/kit-sdk/jobs'
+import type { PluginLogger } from '@rocketflare/kit-sdk/types'
+import type { WorkflowCtx } from '@rocketflare/kit-sdk/workflow'
+import { workflowCtxOn } from '@rocketflare/kit-sdk/workflow'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
-import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 import { assertRealDatabase } from './real-db'
 
+/** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
+export { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
+/** A neutral `ModelRuntime` and `DocumentConverter` that record; for code handed `platform.ai` / `converter`. */
+export {
+  RecordingConverter,
+  RecordingModelRuntime,
+} from '@rocketflare/kit-core/testing/internal/models'
+/** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
+export {
+  type RecordedSend,
+  RecordingRealtimeHub,
+} from '@rocketflare/kit-core/testing/internal/realtime-hub'
+/** A neutral `RunEngine` that records every start, wake, terminate and status read. */
+export { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
+/** A neutral `StorageService` in memory; for code handed `platform.storage` / `bucket()`. */
+export { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
 /** A neutral `JobsQueue` that records; for code written against `platform.jobs`, not a binding. */
 export { type RecordedJob, RecordingJobsQueue } from '../helpers/platform'
-/** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
-export { MemoryLocks, MemoryRateLimiter } from '../mocks/limits'
-/** A neutral `ModelRuntime` and `DocumentConverter` that record; for code handed `platform.ai` / `converter`. */
-export { RecordingConverter, RecordingModelRuntime } from '../mocks/models'
-/** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
-export { type RecordedSend, RecordingRealtimeHub } from '../mocks/realtime-hub'
-/** A neutral `RunEngine` that records every start, wake, terminate and status read. */
-export { RecordingRunEngine } from '../mocks/runs'
-/** A neutral `StorageService` in memory; for code handed `platform.storage` / `bucket()`. */
-export { MemoryStorage } from '../mocks/storage'
 
 /**
  * The app's contracts, as every context these builders make carries them (`ctx.contracts`): the
@@ -349,15 +362,21 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     // handle, so a test of a plugin's visibility rules is testing the kit's, not a restatement.
     visibility: {
       resolve: async input => {
-        const { resolveRequestedVisibility } = await import('@/api/services/access')
+        const { resolveRequestedVisibility } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
         return resolveRequestedVisibility(db, scope, input)
       },
       set: async (kind, resourceId, input) => {
-        const { setResourceGroups } = await import('@/api/services/access')
+        const { setResourceGroups } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
         return setResourceGroups(db, units, scope, kind, resourceId, input)
       },
       grantsFor: async (kind, resourceIds) => {
-        const { grantsForResources } = await import('@/api/services/access')
+        const { grantsForResources } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
         return grantsForResources(db, units, options.tenantId, kind, [...resourceIds])
       },
     },
@@ -399,11 +418,11 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
 
     defer,
     enqueue: async (input, opts) => {
-      const { enqueueJob } = await import('@/api/services/jobs')
+      const { enqueueJob } = await import('@rocketflare/kit-core/jobs/internal/producer')
       return enqueueJob(platform.jobs, input, opts)
     },
     enqueueMany: async (inputs, opts) => {
-      const { enqueueJobs } = await import('@/api/services/jobs')
+      const { enqueueJobs } = await import('@rocketflare/kit-core/jobs/internal/producer')
       await enqueueJobs(platform.jobs, inputs, opts)
     },
     nudge: (entity, id) => nudgeEntity(realtime, options.tenantId, entity, id),

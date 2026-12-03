@@ -3,8 +3,7 @@
  * retry, `runToolLoop` dispatch / terminal tool / turn cap / abort / checkpoint-and-resume,
  * `runStreamingChat` deltas and tool rounds — all driven by `FakeChatClient`.
  */
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
+
 import {
   cachedSystem,
   callStructuredTool,
@@ -16,7 +15,9 @@ import {
   type ToolLoopCheckpoint,
   toolInputSchema,
   withRollingCacheBreakpoints,
-} from '@/api/services/ai/agent-loop'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 describe('prompt caching helpers', () => {

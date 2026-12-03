@@ -354,10 +354,18 @@ export const KIT_PACKAGES = Object.freeze([
       },
       {
         // Chat (with the AG-UI transport and endpoint), and what assembles the whole package: its
-        // unit, its schema slice and relations, and its database view, which reach every context.
+        // unit, its schema slice and relations, and its database view, which reach every context,
+        // with the registrations its own typecheck compiles against (`registry.test-d.ts`).
         // A lower file importing the slice crosses; importing the table's own file does not.
         id: 'conversation',
-        folders: ['chat/', 'unit.ts', 'schema.ts', 'relations.ts', 'internal/'],
+        folders: [
+          'chat/',
+          'unit.ts',
+          'schema.ts',
+          'relations.ts',
+          'internal/',
+          'registry.test-d.ts',
+        ],
       },
     ],
   },

@@ -21,11 +21,11 @@ import {
   listInvitationsRoute,
   resendInvitationRoute,
   revokeInvitationRoute,
-} from '@rocketflare/shared/routes/invitations'
+} from '@rocketflare/kit-contracts/routes/invitations'
 import {
   inviteMemberRoute,
   listPendingInvitationsRoute,
-} from '@rocketflare/shared/routes/pending-invitations'
+} from '@rocketflare/kit-contracts/routes/pending-invitations'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

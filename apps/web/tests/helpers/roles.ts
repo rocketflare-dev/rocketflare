@@ -18,9 +18,16 @@
  * context, the session the UI unpacks — reads the unit at call time, so all of them see it. The
  * matrix is checked first, exactly as the app's composition checks its own.
  */
+
+import {
+  checkMatrix,
+  kitRoles,
+  type RoleMatrix,
+  roleMatrixOf,
+  withAppRoles,
+} from '@rocketflare/kit-core/permissions/internal'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { afterAll, beforeAll } from 'vitest'
-import { KIT_UNIT_IDS } from '@/api/units'
-import { checkMatrix, kitRoles, type RoleMatrix, roleMatrixOf, withAppRoles } from '@/permissions'
 import { testHost } from './entry-points'
 
 /** The app's matrix: the one kit-core's unit carries now (the file's, inside `withRoleMatrix`). */

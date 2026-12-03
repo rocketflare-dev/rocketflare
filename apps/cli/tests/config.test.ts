@@ -1,7 +1,6 @@
 /** Config store tests: temp dir, 0700/0600 permissions, env/flag precedence, key redaction. */
 import { readFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   createConfigStore,
   DEFAULT_SERVER_URL,
@@ -9,7 +8,8 @@ import {
   redactConfig,
   redactKey,
   resolveConfigDir,
-} from '../src/config'
+} from '@rocketflare/kit-cli/config'
+import { afterEach, describe, expect, it } from 'vitest'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const cleanups: (() => Promise<void>)[] = []

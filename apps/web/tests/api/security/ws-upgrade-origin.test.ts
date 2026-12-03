@@ -2,6 +2,11 @@
  * The WebSocket handshake carries the session cookie, so its `Origin` is checked against the
  * same allowlist as CORS and CSRF. A client that sends no `Origin` (not a browser) is unaffected.
  */
+
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createTestSession,
@@ -10,7 +15,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'

@@ -24,7 +24,7 @@ import {
   getConversationRoute,
   listConversationsRoute,
   sendMessageRoute,
-} from '@rocketflare/shared/routes/chat'
+} from '@rocketflare/kit-contracts/routes/chat'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

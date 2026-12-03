@@ -9,30 +9,34 @@
  * put back after.
  */
 
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
-import { and, eq } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { answerInterrupt } from '@/api/services/agents/asks'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
-import { AGENTS } from '@/api/services/agents/registry'
+import { answerInterrupt } from '@rocketflare/kit-agents/interrupts/asks'
 import {
   cancelRunAs,
   type RunActor,
   startRun,
   startRunBatch,
-} from '@/api/services/agents/run-actions'
-import type { AgentDirectory } from '@/api/services/agents/visibility'
-import type { Realtime } from '@/api/services/realtime'
+} from '@rocketflare/kit-agents/runs/run-actions'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  createTestEnv,
+  testHub,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { AGENTS } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
-import { buildAbility } from '@/permissions/abilities'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import type { AgentDirectory } from '../../../../packages/kit-agents/src/runs/visibility'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createTestEnv, testHub, testRuns } from '../mocks/bindings'
 
 const original = AGENTS[FIXTURE_AGENT]
 beforeAll(() => {

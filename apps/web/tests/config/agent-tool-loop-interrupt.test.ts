@@ -12,8 +12,8 @@
  * - **A tool handler that raises `InterruptRequested` propagates** (T3) instead of becoming the
  *   `isError` result `runHandler` makes of every other throw.
  */
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+
+import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
 import {
   appendUserText,
   InterruptDeclinedError,
@@ -23,8 +23,9 @@ import {
   type Tool,
   type ToolApproval,
   type ToolLoopCheckpoint,
-} from '@/api/services/ai/agent-loop'
-import type { ChatMessage } from '@/api/services/ai/types'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { ADMIT_ALL, FakeChatClient, type FakeScript, type FakeTurn } from '../helpers/ai'
 
 /**

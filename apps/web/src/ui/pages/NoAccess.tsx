@@ -3,10 +3,14 @@
  * Any pending invitations for this email are surfaced so the reader can accept one right here.
  */
 import { LockClosedIcon } from '@heroicons/react/24/outline'
+import {
+  AdminAreaLink,
+  AuthCard,
+  SignedInAs,
+} from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { PendingInvitationsBanner } from '@rocketflare/kit-ui/components/shell/PendingInvitationsBanner'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { Navigate } from 'react-router'
-import { AdminAreaLink, AuthCard, SignedInAs } from '@/ui/components/AuthCard'
-import { PendingInvitationsBanner } from '@/ui/components/PendingInvitationsBanner'
-import { useAuth } from '@/ui/hooks/useAuth'
 
 export default function NoAccess() {
   const { user, tenant, tenants, logout, isGlobalAdmin } = useAuth()

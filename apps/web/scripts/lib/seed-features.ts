@@ -12,13 +12,13 @@
  * declared would be a row the app never reads. The registry is the app's (`contracts`, handed in
  * by the seed entry as `kit.contracts`).
  */
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
-import type { FeatureName } from '@rocketflare/shared/kit/features'
+import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
+import type { Database, KitDatabase } from '@rocketflare/kit-core/db/client'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { tenants } from '@rocketflare/kit-core/schema'
+import type { PluginSeedContext } from '@rocketflare/kit-sdk/plugin-types'
 import { eq } from 'drizzle-orm'
-import { setTenantOverride } from '../../src/api/services/features'
-import type { Database, KitDatabase } from '../../src/db/client'
-import { tenants } from '../../src/db/schema/pkg/core'
-import type { PluginSeedContext } from '../../src/plugins/types'
 
 export interface SeedFeatureRequest {
   key: string

@@ -4,26 +4,27 @@
  * a bad date, at a cost that does not grow with its length, and the section's other facts are
  * still written.
  */
-import { contracts } from '@rocketflare/shared/contracts'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
+
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { extractDocumentFacts } from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
-} from '@/api/services/ai/resolve'
-import { setTenantOverride } from '@/api/services/features'
-import { extractDocumentFacts } from '@/api/services/knowledge/extract'
-import { overrideKnowledgeEntityTypesForTests } from '@/api/services/knowledge/registry'
-import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { contracts } from '@rocketflare/shared/contracts'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { testPlatform } from '../../helpers/platform'
-import { createTestEnv } from '../../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

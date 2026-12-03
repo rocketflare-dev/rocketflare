@@ -4,7 +4,7 @@
  * - H1 PROMISED: `getHealthRoute` answers anyone, signed in or not, `status` and what else the
  *   deployment says, which parses with `healthResponseSchema` (the contract's own).
  */
-import { getHealthRoute, healthResponseSchema } from '@rocketflare/shared/routes/health'
+import { getHealthRoute, healthResponseSchema } from '@rocketflare/kit-contracts/routes/health'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, type RouteHost } from './host'

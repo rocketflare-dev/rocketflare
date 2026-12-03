@@ -1,0 +1,35 @@
+{
+  "name": "@rocketflare/kit-platform-cloudflare",
+  "version": "0.52.3",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    "./agent-run": "./src/agent-run.ts",
+    "./database": "./src/database.ts",
+    "./email": "./src/email.ts",
+    "./internal/invocation": "./src/internal/invocation.ts",
+    "./notifications-hub": "./src/notifications-hub.ts",
+    "./platform": "./src/platform.ts",
+    "./queue": "./src/queue.ts",
+    "./realtime": "./src/realtime.ts",
+    "./scheduled": "./src/scheduled.ts",
+    "./step": "./src/step.ts",
+    "./storage": "./src/storage.ts",
+    "./testing/internal/bindings": "./src/testing/internal/bindings.ts",
+    "./testing/internal/cloudflare-workers": "./src/testing/internal/cloudflare-workers.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-agents": "workspace:*",
+    "@rocketflare/kit-ai": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-core": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^7.0.2"
+  }
+}

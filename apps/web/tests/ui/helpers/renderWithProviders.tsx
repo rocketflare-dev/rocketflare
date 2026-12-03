@@ -5,20 +5,20 @@
  * for `/auth/session` (composing with whatever the test already stubbed) so a test never builds
  * the auth stack by hand. Fixtures are post-parse shapes (real `Date`s), built by `makeSession`.
  */
-import type { SessionResponse, TenantSummary, User } from '@rocketflare/shared/auth'
-import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
+import type { SessionResponse, TenantSummary, User } from '@rocketflare/kit-contracts/identity/auth'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import { buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
+import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
+import { AuthProvider } from '@rocketflare/kit-ui/hooks/useAuth'
+import { type KitUi, KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
+import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { type RenderOptions, render } from '@testing-library/react'
 import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { kit } from '@/kit'
-import { buildAbility, packRules } from '@/permissions'
-import { AbilityProvider } from '@/ui/components/permissions/AbilityContext'
-import { AuthProvider } from '@/ui/hooks/useAuth'
-import { type KitUi, KitUiProvider } from '@/ui/lib/kit-ui'
-import { NavigationBridge } from '@/ui/lib/navigation'
-import { queryKeys } from '@/ui/lib/query-keys'
+import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
 import { needTestKitUi, testAppKitUi } from '../../helpers/test-app'
 
 // The app's UI assembly is what every render mounts: load it before the file's tests run.

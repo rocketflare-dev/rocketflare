@@ -36,45 +36,23 @@
 // (`tests/config/plugin-api-load-order.test.ts`); an `export *` over one SDK file would hide all
 // of it until the whole SDK had loaded.
 
-export type { BindableAgent } from '@rocketflare/shared/ai/agents'
 export {
   DEFAULT_RESOLVE_MIN_SCORE,
   defaultEntityResolver,
-} from '../../api/services/knowledge/resolve'
+} from '@rocketflare/kit-ai/knowledge/facts/resolve'
 export type {
   EntityResolver,
   EntityResolveScope,
   EntityTypeRegistration,
-} from '../../api/services/knowledge/types'
-export type {
-  AnyServerDomain,
-  AnyServerPlugin,
-  AnyUiPlugin,
-  DomainDefinition,
-  DomainServerSlots,
-  PluginHeaderItem,
-  PluginHeaderPlacement,
-  PluginHomeCard,
-  PluginNavGroup,
-  PluginRequires,
-  PluginRoute,
-  PluginRouteTier,
-  PluginSeedContext,
-  PluginSettingsTab,
-  ServerDomain,
-  ServerPlugin,
-  ServerUnit,
-  UiPlugin,
-  UnitKind,
-} from '../types'
+} from '@rocketflare/kit-ai/knowledge/facts/types'
 export type {
   AccessScope,
   ResourceGrantRow,
   SetResourceGroupsInput,
   VisibilityResource,
-} from './access'
-export { sharedWithMyGroups } from './access'
-export { eventBinding, eventTrigger } from './agent-runs'
+} from '@rocketflare/kit-sdk/access'
+export { sharedWithMyGroups } from '@rocketflare/kit-sdk/access'
+export { eventBinding, eventTrigger } from '@rocketflare/kit-sdk/agent-runs'
 export type {
   AgentContext,
   AgentCtx,
@@ -118,7 +96,7 @@ export type {
   ToolRequester,
   ToolSurface,
   UsageInput,
-} from './ai'
+} from '@rocketflare/kit-sdk/ai'
 export {
   AiNotConfiguredError,
   anyTermTsquery,
@@ -127,7 +105,7 @@ export {
   fuseByRank,
   recordUsage,
   toolInputSchema,
-} from './ai'
+} from '@rocketflare/kit-sdk/ai'
 export type {
   AbilityCheck,
   Actions,
@@ -136,7 +114,7 @@ export type {
   PublicCaller,
   Subjects,
   User,
-} from './auth'
+} from '@rocketflare/kit-sdk/auth'
 /** @deprecated Use `seesAllRows(auth, unit)` for row visibility, or `ctx.can(...)` for a power. */
 export {
   DomainUnavailableError,
@@ -148,25 +126,41 @@ export {
   requireFeature,
   requireUnitOn,
   seesAllRows,
-} from './auth'
+} from '@rocketflare/kit-sdk/auth'
 export type {
   StreamChatEmit,
   StreamChatOptions,
   StreamChatResult,
   StreamChatToolCtx,
   StreamChatTurn,
-} from './chat'
+} from '@rocketflare/kit-sdk/chat'
 export {
   customEventNameIssue,
   InvalidCustomEventError,
   streamChat,
   usageFeatureIssue,
-} from './chat'
-export type { HookCtx, SeedCtx, Tenant } from './db'
-export { affected, isUniqueViolation, pgErrorCode, rows, transaction } from './db'
-export { defineDomain, domainIdProblem } from './domain'
-export type { EmailContext, EmailCtx, EmailHandler, PluginEmailMessage } from './email'
-export { EMAIL_CATCH_ALL, emailCtx, emailLocalPart, emailSubaddress } from './email'
+} from '@rocketflare/kit-sdk/chat'
+export type { HookCtx, SeedCtx, Tenant } from '@rocketflare/kit-sdk/db'
+export {
+  affected,
+  isUniqueViolation,
+  pgErrorCode,
+  rows,
+  transaction,
+} from '@rocketflare/kit-sdk/db'
+export { defineDomain, domainIdProblem } from '@rocketflare/kit-sdk/domain'
+export type {
+  EmailContext,
+  EmailCtx,
+  EmailHandler,
+  PluginEmailMessage,
+} from '@rocketflare/kit-sdk/email'
+export {
+  EMAIL_CATCH_ALL,
+  emailCtx,
+  emailLocalPart,
+  emailSubaddress,
+} from '@rocketflare/kit-sdk/email'
 export type {
   AgentEventBinding,
   AgentEventTrigger,
@@ -181,8 +175,8 @@ export type {
   EventPayload,
   TenantEmit,
   TenantEmitInput,
-} from './emit'
-export { eventCtx } from './emit'
+} from '@rocketflare/kit-sdk/emit'
+export { eventCtx } from '@rocketflare/kit-sdk/emit'
 export {
   ApiError,
   BadRequestError,
@@ -193,8 +187,13 @@ export {
   RateLimitedError,
   ServiceUnavailableError,
   UnauthorizedError,
-} from './errors'
-export type { ActivityInput, DurableObjectNamespaceLike, NotifyInput, Realtime } from './events'
+} from '@rocketflare/kit-sdk/errors'
+export type {
+  ActivityInput,
+  DurableObjectNamespaceLike,
+  NotifyInput,
+  Realtime,
+} from '@rocketflare/kit-sdk/events'
 export {
   durableObject,
   notify,
@@ -206,7 +205,7 @@ export {
   realtimeEvent,
   recordActivity,
   recordActivityAs,
-} from './events'
+} from '@rocketflare/kit-sdk/events'
 export type {
   AppRouter,
   DetachedCtx,
@@ -218,8 +217,8 @@ export type {
   PublicSitesDeclaration,
   RequestCtx,
   RequestVisibility,
-} from './http'
-export { createRouter, pageWindow, requestCtx, validate } from './http'
+} from '@rocketflare/kit-sdk/http'
+export { createRouter, pageWindow, requestCtx, validate } from '@rocketflare/kit-sdk/http'
 export type {
   IdpAppRole,
   PluginDeprovisionResult,
@@ -230,8 +229,8 @@ export type {
   PluginProvision,
   PluginSignInInput,
   SsoRequirement,
-} from './identity'
-export { resolveOwnerTenant } from './identity'
+} from '@rocketflare/kit-sdk/identity'
+export { resolveOwnerTenant } from '@rocketflare/kit-sdk/identity'
 export type {
   BackgroundMethods,
   CronCtx,
@@ -246,8 +245,8 @@ export type {
   StartAgentRunInput,
   StartedAgentRun,
   TenantCronCtx,
-} from './jobs'
-export { cronCtx, jobCtx, perTenantTask } from './jobs'
+} from '@rocketflare/kit-sdk/jobs'
+export { cronCtx, jobCtx, perTenantTask } from '@rocketflare/kit-sdk/jobs'
 export type {
   PlatformDocumentInput,
   PlatformDocumentResult,
@@ -258,8 +257,8 @@ export type {
   SearchKnowledgeHit,
   SearchKnowledgeInput,
   SearchKnowledgeResult,
-} from './knowledge'
-export { PlatformEmbeddingsError } from './knowledge'
+} from '@rocketflare/kit-sdk/knowledge'
+export { PlatformEmbeddingsError } from '@rocketflare/kit-sdk/knowledge'
 export type {
   AgentTraceContext,
   SpanKind,
@@ -267,18 +266,39 @@ export type {
   ToolCallParams,
   TraceHandle,
   Tracer,
-} from './observability'
+} from '@rocketflare/kit-sdk/observability'
 export {
   noopTracer,
   traceChatClient,
   traceStep,
   tracingEnabled,
   withAgentTrace,
-} from './observability'
-export type { PublicCtx } from './public'
-export { PUBLIC_MOUNT_ROOT, PUBLIC_SITE_PAGE_CSP_HEADER } from './public'
-export type { StepRealtime } from './realtime-step'
-export { openSecret, sealSecret, signState, verifyState } from './secrets'
+} from '@rocketflare/kit-sdk/observability'
+export type {
+  AnyServerDomain,
+  AnyServerPlugin,
+  AnyUiPlugin,
+  DomainDefinition,
+  DomainServerSlots,
+  PluginHeaderItem,
+  PluginHeaderPlacement,
+  PluginHomeCard,
+  PluginNavGroup,
+  PluginRequires,
+  PluginRoute,
+  PluginRouteTier,
+  PluginSeedContext,
+  PluginSettingsTab,
+  ServerDomain,
+  ServerPlugin,
+  ServerUnit,
+  UiPlugin,
+  UnitKind,
+} from '@rocketflare/kit-sdk/plugin-types'
+export type { PublicCtx } from '@rocketflare/kit-sdk/public'
+export { PUBLIC_MOUNT_ROOT, PUBLIC_SITE_PAGE_CSP_HEADER } from '@rocketflare/kit-sdk/public'
+export type { StepRealtime } from '@rocketflare/kit-sdk/realtime-step'
+export { openSecret, sealSecret, signState, verifyState } from '@rocketflare/kit-sdk/secrets'
 export type {
   Actor,
   Database,
@@ -293,15 +313,16 @@ export type {
   StorageService,
   StoredObject,
   StoredObjectMeta,
-} from './types'
+} from '@rocketflare/kit-sdk/types'
 export type {
   PluginConfirmedUpload,
   PluginUploadPrepared,
   PluginUploadPrepareInput,
   PluginUploadTarget,
-} from './uploads'
-export type { StepCtx, StepOptions, WorkflowCtx } from './workflow'
-export { DuplicateStepNameError } from './workflow'
+} from '@rocketflare/kit-sdk/uploads'
+export type { StepCtx, StepOptions, WorkflowCtx } from '@rocketflare/kit-sdk/workflow'
+export { DuplicateStepNameError } from '@rocketflare/kit-sdk/workflow'
+export type { BindableAgent } from '@rocketflare/shared/ai/agents'
 
 // ---- The app's own members --------------------------------------------------------------------
 //
@@ -309,21 +330,17 @@ export { DuplicateStepNameError } from './workflow'
 // so it is requested only once `./http` and `./ai` have loaded.
 
 import type { WorkflowStep } from 'cloudflare:workers'
-import type { BindableAgent } from '@rocketflare/shared/ai/agents'
-import { contracts } from '@rocketflare/shared/contracts'
 import type {
   AgentContext,
   AgentDirectory,
   AnyAgentDefinition,
-} from '../../api/services/agents/definition'
-import type { EventName } from '../../api/services/events/registry'
-import type { AppContext } from '../../api/types'
-import type { AppConfig } from '../../config'
-import { cloudflarePlatform } from '../../platform/cloudflare/platform'
-import { cloudflareRealtime } from '../../platform/cloudflare/realtime'
-import { cloudflareStep } from '../../platform/cloudflare/step'
-import { platformWithContracts } from '../../platform/validated-jobs'
-import { appEnvHost, appUnits } from '../../units/app-units'
+} from '@rocketflare/kit-agents/definition'
+import type { EventName } from '@rocketflare/kit-core/events/registry'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { cloudflareRealtime } from '@rocketflare/kit-platform-cloudflare/realtime'
+import { cloudflareStep } from '@rocketflare/kit-platform-cloudflare/step'
 import {
   type AgentCtx,
   type AgentSummary,
@@ -334,11 +351,14 @@ import {
   listAgentsIn,
   type ToolCtx,
   toolCtx as toolCtxIn,
-} from './ai'
-import type { Actions, Subjects } from './auth'
-import type { PluginIdentity, PluginProvision } from './identity'
-import { identityFor as identityForIn, provisionFor as provisionForCtx } from './identity'
-import type { CronCtx, JobCtx } from './jobs'
+} from '@rocketflare/kit-sdk/ai'
+import type { Actions, Subjects } from '@rocketflare/kit-sdk/auth'
+import type { PluginIdentity, PluginProvision } from '@rocketflare/kit-sdk/identity'
+import {
+  identityFor as identityForIn,
+  provisionFor as provisionForCtx,
+} from '@rocketflare/kit-sdk/identity'
+import type { CronCtx, JobCtx } from '@rocketflare/kit-sdk/jobs'
 import {
   deleteIngestedDocument as deleteIngestedDocumentIn,
   ingestDocumentFile as ingestDocumentFileIn,
@@ -354,11 +374,25 @@ import {
   type SearchKnowledgeInput,
   type SearchKnowledgeResult,
   searchKnowledgeWith,
-} from './knowledge'
-import { memberCan as memberCanIn, type PublicCtx, publicCtx as publicCtxIn } from './public'
-import { type StepRealtime, stepRealtime } from './realtime-step'
-import type { Logger, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
-import { type WorkflowCtx, workflowCtxOn } from './workflow'
+} from '@rocketflare/kit-sdk/knowledge'
+import {
+  memberCan as memberCanIn,
+  type PublicCtx,
+  publicCtx as publicCtxIn,
+} from '@rocketflare/kit-sdk/public'
+import { type StepRealtime, stepRealtime } from '@rocketflare/kit-sdk/realtime-step'
+import type {
+  Logger,
+  PluginBindings,
+  PluginConfig,
+  PluginContext,
+  PluginPlatform,
+} from '@rocketflare/kit-sdk/types'
+import { type WorkflowCtx, workflowCtxOn } from '@rocketflare/kit-sdk/workflow'
+import type { BindableAgent } from '@rocketflare/shared/ai/agents'
+import { contracts } from '@rocketflare/shared/contracts'
+import type { AppConfig } from '../../config'
+import { appEnvHost, appUnits } from '../../units/app-units'
 
 /**
  * The app's agents, for the members below that are called with no context — and so no unit list
@@ -442,7 +476,9 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
         }
   return agentCtxIn(own, {
     admitOutsideRuntime: async () => {
-      const { admissionOutsideRuntime } = await import('../../api/services/agents/loop-admission')
+      const { admissionOutsideRuntime } = await import(
+        '@rocketflare/kit-agents/governance/loop-admission'
+      )
       return admissionOutsideRuntime(own, await appAgentDirectory())
     },
   })
@@ -549,7 +585,7 @@ export async function listAgents(): Promise<readonly AgentSummary[]> {
 export async function listBindableAgents(event: EventName | string): Promise<BindableAgent[]> {
   const [agents, { bindableAgents }] = await Promise.all([
     appAgentDirectory(),
-    import('../../api/services/agents/triggers'),
+    import('@rocketflare/kit-agents/runs/triggers'),
   ])
   return bindableAgents(event, agents)
 }

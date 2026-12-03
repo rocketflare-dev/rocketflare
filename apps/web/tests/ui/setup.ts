@@ -25,9 +25,9 @@ afterEach(async () => {
   localStorage.clear()
   sessionStorage.clear()
   const [{ queryClient }, { useToastStore }, { useWebSocketStore }] = await Promise.all([
-    import('@/ui/lib/queryClient'),
-    import('@/ui/components/shared/Toast'),
-    import('@/ui/stores/websocketStore'),
+    import('@rocketflare/kit-ui/api/queryClient'),
+    import('../../../../packages/kit-ui/src/components/shared/Toast'),
+    import('../../../../packages/kit-ui/src/streams/websocketStore'),
   ])
   queryClient.clear()
   useToastStore.setState(useToastStore.getInitialState(), true)
@@ -37,7 +37,7 @@ afterEach(async () => {
 // Vitest restores spies after every file even in a shared registry, but not `vi.stubGlobal` or `vi.stubEnv`. Undo
 // a file's stubs when it ends, not after each test: a file may stub once in `beforeAll`.
 afterAll(async () => {
-  ;(await import('@/ui/lib/navigation')).overrideHardNavigateForTests(null)
+  ;(await import('@rocketflare/kit-ui/navigation/navigation')).overrideHardNavigateForTests(null)
   vi.unstubAllGlobals()
   vi.unstubAllEnvs()
 })

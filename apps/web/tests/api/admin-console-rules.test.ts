@@ -13,11 +13,6 @@
  * - `features.changed` nudged to exactly the tenant whose override moved.
  */
 
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
-import { eq } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
@@ -37,17 +32,28 @@ import {
   setTenantSuspendedAs,
   setUserBlockedAs,
   updateFeatureFlagAs,
-} from '@/api/services/admin-console'
-import type { Realtime } from '@/api/services/realtime'
-import type { AuthContext } from '@/api/types'
+} from '@rocketflare/kit-core/admin/admin-console'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  createTestEnv,
+  MemoryKV,
+  stubs,
+  testHub,
+  testLocks,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { contracts } from '@rocketflare/shared/contracts'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
+import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { EMPTY_PLATFORM } from '@/platform/types'
 import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { RecordingJobsQueue } from '../helpers/platform'
-import { createTestEnv, MemoryKV, stubs, testHub, testLocks } from '../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

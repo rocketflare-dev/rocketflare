@@ -10,18 +10,18 @@
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
 import {
-  AGENT_RUN_BATCH_MAX,
-  createAgentRunBatchResponseSchema,
-} from '@rocketflare/shared/ai/agents'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
   runAgentRunsList,
   runAgentsInspect,
   runAgentsInventory,
   runAgentsList,
   runAgentsRun,
-} from '../src/commands/agents'
-import { EXIT_ERROR, exitCodeFor } from '../src/errors'
+} from '@rocketflare/kit-cli/commands/agents'
+import { EXIT_ERROR, exitCodeFor } from '@rocketflare/kit-cli/errors'
+import {
+  AGENT_RUN_BATCH_MAX,
+  createAgentRunBatchResponseSchema,
+} from '@rocketflare/shared/ai/agents'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   captureError,
   jsonResponse,

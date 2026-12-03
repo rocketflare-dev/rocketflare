@@ -18,19 +18,7 @@
  * (403), the document visibility a fact inherits (hidden = 404, never 403), the activity rows and
  * the `entity.changed { entity: 'knowledge' }` nudges are the service's.
  */
-import {
-  entityCardParamSchema,
-  factReviewRequestSchema,
-  type KnowledgeEntityList,
-  knowledgeEntityListQuerySchema,
-  knowledgeReviewQuerySchema,
-  type MentionedFactsResponse,
-  mentionedFactsQuerySchema,
-  mergeEntityRequestSchema,
-  promoteCandidatesQuerySchema,
-  promoteEntityRequestSchema,
-} from '@rocketflare/shared/ai/knowledge-facts'
-import { unitsOf } from '../middleware/units'
+
 import {
   documentFactsAs,
   entityCardAs,
@@ -42,11 +30,24 @@ import {
   promoteCandidatesAs,
   promoteEntityAs,
   reviewFactAs,
-} from '../services/knowledge/facts-admin'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-ai/knowledge/facts/facts-admin'
+import {
+  entityCardParamSchema,
+  factReviewRequestSchema,
+  type KnowledgeEntityList,
+  knowledgeEntityListQuerySchema,
+  knowledgeReviewQuerySchema,
+  type MentionedFactsResponse,
+  mentionedFactsQuerySchema,
+  mergeEntityRequestSchema,
+  promoteCandidatesQuerySchema,
+  promoteEntityRequestSchema,
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const knowledgeRouter = createRouter()
 

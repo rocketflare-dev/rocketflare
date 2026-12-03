@@ -10,15 +10,20 @@
  * - a unit turned off starts no runs, whoever asks, and a run already queued settles cancelled at
  *   its next step.
  */
+
+import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { agentRunSchema } from '@rocketflare/shared/ai/agents'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import {
   agentRuns,
@@ -28,7 +33,7 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   createTestSession,
   createTestTenant,
@@ -42,7 +47,6 @@ import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, testRuns } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -18,17 +18,18 @@
  * - Feature flags (`/admin`) and their overrides parse every flag the app has, the fixture's
  *   included; a flag no unit declares fails the parse.
  */
+
+import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
+import { RunsTable } from '@rocketflare/kit-ui/components/agents/RunsTable'
+import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
+import { useAgentList, useAgentRun } from '@rocketflare/kit-ui/hooks/useAgents'
+import { useFeatureFlags, useFlagOverrides } from '@rocketflare/kit-ui/hooks/useFeatureFlags'
 import { contracts } from '@rocketflare/shared/contracts'
-import type { FeatureName } from '@rocketflare/shared/kit/features'
 import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { RunsTable } from '@/ui/components/agents/RunsTable'
-import { useToastStore } from '@/ui/components/shared/Toast'
-import { WebSocketProvider } from '@/ui/components/WebSocketProvider'
-import { useAgentList, useAgentRun } from '@/ui/hooks/useAgents'
-import { useFeatureFlags, useFlagOverrides } from '@/ui/hooks/useFeatureFlags'
-import { websocketClient } from '@/ui/lib/websocketClient'
-import { useWebSocketStore } from '@/ui/stores/websocketStore'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
+import { websocketClient } from '../../../../packages/kit-ui/src/streams/websocketClient'
+import { useWebSocketStore } from '../../../../packages/kit-ui/src/streams/websocketStore'
 import {
   IDS,
   makeSession,

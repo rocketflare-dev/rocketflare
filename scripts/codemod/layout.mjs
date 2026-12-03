@@ -8,15 +8,16 @@
  *   node scripts/codemod/layout.mjs --tree      the reviewed tree (docs/plans/hybrid-kit-1-0-phase-b1-tree.md)
  *   node scripts/codemod/layout.mjs --sizes     modules per folder, with the folders over the limit
  *   node scripts/codemod/layout.mjs --graph     imports between the top-level folders of each package
- *   node scripts/codemod/layout.mjs --in-place  write the in-place table `../lib/kit-files.mjs` reads
+ *                                               (before the move only: it reads the planner)
+ *
+ * Once the nine have moved, the files are read back from the reviewed tree and checked against
+ * the folders (`movedFiles`), so every report and the tree itself still come from the same data.
  *
  * Kit repository only (`kitOnly`).
  */
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { formatJson } from '../lib/json-format.mjs'
-import { IN_PLACE_TABLE } from '../lib/kit-files.mjs'
 import {
   FOLDER_LIMIT,
   LAYOUT,
@@ -25,7 +26,7 @@ import {
   layoutRule,
   layoutSubpath,
 } from '../lib/kit-layout.mjs'
-import { entryTier } from '../lib/kit-packages.mjs'
+import { entryTier, isMoved } from '../lib/kit-packages.mjs'
 
 export { FOLDER_LIMIT, LAYOUT, LAYOUT_PACKAGES, STANDARD_ROOT_FILES } from '../lib/kit-layout.mjs'
 export { layoutDestination, layoutRule, layoutSubpath }
@@ -334,6 +335,85 @@ export function renderTree(placed, { before, layout = LAYOUT }) {
   return `${lines.join('\n')}`
 }
 
+// ---------------------------------------------------------------- after the move
+
+/** The reviewed tree, repo-relative: the generator's output, committed. */
+export const TREE_DOC = 'docs/plans/hybrid-kit-1-0-phase-b1-tree.md'
+
+/** Written into a package's `src/` by the codemod, beside the layout's files (its alone program). */
+const WRITTEN_BY_THE_MOVE = new Set(['registry.test-d.ts'])
+
+/**
+ * The reviewed tree's file rows: `{ pkg, dest, file, tier }` per `| new | old | tier | import |`
+ * row under each package's heading, in the tree's order.
+ */
+export function treeRows(text) {
+  const rows = []
+  let pkg = null
+  for (const line of text.split('\n')) {
+    const h = /^## (kit-[a-z-]+)$/.exec(line)
+    if (h) pkg = LAYOUT_PACKAGES.includes(h[1]) ? h[1] : null
+    const r = /^\| `([^`]+)` \| `([^`]+)` \| (public|kit-internal|private) \|/.exec(line)
+    if (r && pkg) rows.push({ pkg, dest: r[1], file: r[2], tier: r[3] })
+  }
+  return rows
+}
+
+const treeOf = root => treeRows(fs.readFileSync(path.join(root, TREE_DOC), 'utf8'))
+
+/**
+ * Once the nine have moved, the planner has nothing to place: the files are the reviewed tree's
+ * rows, each by its old path, its tier read from the map at the file's place now.
+ */
+export function movedFiles(root) {
+  return treeOf(root).map(r => {
+    const at = `packages/${r.pkg}/src/${r.dest}`
+    const text = fs.readFileSync(path.join(root, at), { encoding: 'utf8', flag: 'r' })
+    return {
+      pkg: r.pkg,
+      file: r.file,
+      tier: entryTier(r.pkg, at) ?? 'private',
+      lines: text.split('\n').length,
+    }
+  })
+}
+
+/**
+ * What differs between the reviewed tree and the folders after the move: a row whose file is not
+ * at its place, a file in a package's `src/` no row names (beyond what the move writes itself),
+ * and a row whose tier is not the map's.
+ */
+export function movedProblems(root) {
+  const rows = treeOf(root)
+  const problems = []
+  const named = new Set(rows.map(r => `${r.pkg}/${r.dest}`))
+  for (const r of rows) {
+    const at = `packages/${r.pkg}/src/${r.dest}`
+    if (!fs.existsSync(path.join(root, at))) {
+      problems.push({ file: r.file, error: `not at ${at}` })
+    } else if ((entryTier(r.pkg, at) ?? 'private') !== r.tier) {
+      problems.push({
+        file: r.file,
+        error: `the tree says ${r.tier}, the map ${entryTier(r.pkg, at) ?? 'private'}`,
+      })
+    }
+  }
+  const walk = rel =>
+    fs
+      .readdirSync(path.join(root, rel), { withFileTypes: true })
+      .flatMap(e => (e.isDirectory() ? walk(`${rel}/${e.name}`) : [`${rel}/${e.name}`]))
+  for (const id of LAYOUT_PACKAGES) {
+    const src = `packages/${id}/src`
+    for (const f of walk(src)) {
+      const dest = f.slice(src.length + 1)
+      if (!named.has(`${id}/${dest}`) && !WRITTEN_BY_THE_MOVE.has(dest)) {
+        problems.push({ file: f, error: 'in no row of the reviewed tree' })
+      }
+    }
+  }
+  return problems
+}
+
 // ---------------------------------------------------------------- the CLI
 
 const NINE = new Set(LAYOUT_PACKAGES)
@@ -343,6 +423,11 @@ const NINE = new Set(LAYOUT_PACKAGES)
  * boundary lint's classifier over the map's scope), and, with `edges`, its file-level imports.
  */
 export async function plannedFiles(root, { edges = false } = {}) {
+  if (LAYOUT_PACKAGES.every(id => isMoved(id, root))) {
+    if (edges)
+      throw new Error('layout: --graph reads the planner, which needs the tree before the move')
+    return { files: movedFiles(root), fileEdges: [], problems: movedProblems(root) }
+  }
   const { planMove } = await import('./b1.mjs')
   const plan = planMove(root, { placementOnly: !edges })
   const files = plan.moves
@@ -356,22 +441,6 @@ export async function plannedFiles(root, { edges = false } = {}) {
     }))
   const fileEdges = edges ? plan.fileEdges.filter(e => e.how !== 'vi.mock') : []
   return { files, fileEdges, problems: plan.problems }
-}
-
-/**
- * The in-place table `../lib/kit-files.mjs` reads (`IN_PLACE_TABLE`): for each package the layout
- * places, every file's path under `src/` → its path today, from the placements. It ships to
- * copies, which have no map; `kit-files.test.ts` holds it equal to the map's `movedPathOf`.
- */
-export function inPlaceTable(placed) {
-  const packages = {}
-  for (const id of LAYOUT_PACKAGES) {
-    const rows = placed
-      .filter(p => p.pkg === id)
-      .sort((a, b) => (a.dest < b.dest ? -1 : a.dest > b.dest ? 1 : 0))
-    packages[id] = Object.fromEntries(rows.map(p => [p.dest, p.file]))
-  }
-  return { generatedBy: 'node scripts/codemod/layout.mjs --in-place', packages }
 }
 
 async function main(argv) {
@@ -390,15 +459,6 @@ async function main(argv) {
       `${renderTree(placed, { before: p => subpathBeforeLayout(p.pkg, p.file) })}\n`
     )
     return all.length > 0 ? 1 : 0
-  }
-  if (argv.includes('--in-place')) {
-    if (all.length > 0) {
-      console.log(`${all.length} problem(s):\n  ${all.join('\n  ')}`)
-      return 1
-    }
-    fs.writeFileSync(path.join(root, IN_PLACE_TABLE), formatJson(inPlaceTable(placed)))
-    console.log(`wrote ${IN_PLACE_TABLE} (${placed.length} files)`)
-    return 0
   }
   console.log(`${placed.length} files placed in ${LAYOUT_PACKAGES.length} packages.`)
   if (argv.includes('--sizes')) {

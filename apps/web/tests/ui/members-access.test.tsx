@@ -4,7 +4,7 @@
  * danger zone — for an owner, an admin, a member, support, and a global admin whose own role in the
  * organisation is only `member`. All cosmetic (the server enforces); this pins what each role SEES.
  */
-import { BUILT_IN_ROLE_KEYS } from '@rocketflare/shared/kit/roles'
+import { BUILT_IN_ROLE_KEYS } from '@rocketflare/kit-contracts/registry/roles'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import General from '@/ui/pages/settings/General'

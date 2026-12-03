@@ -12,7 +12,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { kitUi } from '@/ui/kit'
-import { queryKeys } from '@/ui/lib/query-keys'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import { flattenFamilies } from './helpers/query-key-golden'
 
 const merged = kitUi.queryKeys as unknown as Record<string, unknown>

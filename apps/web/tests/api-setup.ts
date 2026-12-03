@@ -25,7 +25,7 @@ afterAll(async () => {
   vi.unstubAllEnvs()
   // A file's fake chat or decisions client must not answer the next file's calls.
   // (A file that mocks the module whole may not carry the setter.)
-  const resolve = await import('@/api/services/ai/resolve')
+  const resolve = await import('@rocketflare/kit-ai/models/internal/resolve')
   if (typeof resolve.overrideResolveChatForTests === 'function') {
     resolve.overrideResolveChatForTests(null)
   }
@@ -33,10 +33,10 @@ afterAll(async () => {
     resolve.overrideResolveDecisionsForTests(null)
   }
   // Nor a file's fixture knowledge entity types be the next file's registry.
-  const registry = await import('@/api/services/knowledge/registry')
+  const registry = await import('@rocketflare/kit-ai/knowledge/facts/internal/registry')
   if (typeof registry.overrideKnowledgeEntityTypesForTests === 'function') {
     registry.overrideKnowledgeEntityTypesForTests(null)
   }
-  const { closeAllDatabases } = await import('@/db/client')
+  const { closeAllDatabases } = await import('@rocketflare/kit-core/db/client')
   await closeAllDatabases()
 })

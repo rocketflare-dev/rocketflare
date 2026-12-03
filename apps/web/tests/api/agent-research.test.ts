@@ -18,29 +18,42 @@
  * `Tool.requiresApproval` — where the point of the second is that the gate raises before the
  * handler ever runs, so a parked run has written nothing.
  */
+
+import {
+  enqueueRun,
+  getRun,
+  listEvents,
+  resumeRun,
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { parseToolLoopCheckpoint } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { researchTopicOutputSchema } from '@rocketflare/shared/ai/agents'
 import { and, eq, isNotNull } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { listArtifacts } from '@/api/services/agents/artifacts'
-import { listInterrupts, resolveInterrupt } from '@/api/services/agents/interrupts'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, listEvents, resumeRun } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { parseToolLoopCheckpoint } from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import { ingestText } from '@/api/services/ai/ingest'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage, documents } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import {
+  listInterrupts,
+  resolveInterrupt,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 

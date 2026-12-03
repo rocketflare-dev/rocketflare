@@ -4,8 +4,7 @@
  * request (method, path and query, body, headers); the content window answers a 409 for text not
  * there yet, which the query does not retry.
  */
-import { DOCUMENT_WINDOW_CHARS } from '@rocketflare/shared/ai/embeddings'
-import { describe, expect } from 'vitest'
+import { DOCUMENT_WINDOW_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   useContextualizeDocuments,
   useDeleteDocument,
@@ -19,7 +18,8 @@ import {
   useReembedDocuments,
   useRetryDocument,
   useSearch,
-} from '@/ui/hooks/useDocuments'
+} from '@rocketflare/kit-ui/hooks/useDocuments'
+import { describe, expect } from 'vitest'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const ID = 'doc/1 ?'

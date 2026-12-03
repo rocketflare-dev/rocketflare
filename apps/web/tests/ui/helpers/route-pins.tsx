@@ -8,12 +8,13 @@
  * request with `sends`. A case with `answer` gives the hook that response instead of `{}` and
  * checks `after` once the hook has settled: the toast it showed, the error it holds.
  */
+
+import { KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
-import { KitUiProvider } from '@/ui/lib/kit-ui'
+import { useToastStore } from '../../../../../packages/kit-ui/src/components/shared/Toast'
 import { testAppKitUi } from '../../helpers/test-app'
 import { createTestQueryClient, type FetchLike, jsonResponse } from './renderWithProviders'
 

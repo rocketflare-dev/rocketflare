@@ -6,24 +6,25 @@
  *   - a tool loop with no `onEvent` of its own records through the journal's sink (terminal tool
  *     skipped), and one WITH `onEvent` owns its rows — the sink is never called.
  */
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import type { AgentEvent } from '@/api/services/agents/definition'
-import { attemptKeys } from '@/api/services/agents/keys'
-import {
-  answerShape,
-  loopEventSink,
-  RECORDED_INPUT_CHARS,
-  recordingChatClient,
-} from '@/api/services/agents/recording'
+
+import type { AgentEvent } from '@rocketflare/kit-agents/definition'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import type { ChatParams } from '@rocketflare/kit-ai/models/types'
 import {
   runToolLoop,
   type Tool,
   type ToolLoopEvent,
   type ToolLoopJournal,
-} from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import type { ChatParams } from '@/api/services/ai/types'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { attemptKeys } from '../../../../packages/kit-agents/src/runtime/keys'
+import {
+  answerShape,
+  loopEventSink,
+  RECORDED_INPUT_CHARS,
+  recordingChatClient,
+} from '../../../../packages/kit-agents/src/runtime/recording'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 function recorder() {

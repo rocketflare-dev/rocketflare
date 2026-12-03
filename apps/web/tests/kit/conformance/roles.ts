@@ -50,26 +50,22 @@
  * The suite imports the kit's permission code, the package table slices and the test harness; it
  * reads the app only through the implementation it is handed.
  */
+
+import { agentRuns } from '@rocketflare/kit-agents/schema'
+import { documents } from '@rocketflare/kit-ai/schema'
 import {
   ACTIONS,
   type Actions,
   CORE_SUBJECTS,
   type CoreSubject,
-} from '@rocketflare/shared/kit/permissions'
-import type { RoleContracts } from '@rocketflare/shared/kit/roles'
+} from '@rocketflare/kit-contracts/registry/permissions'
+import type { RoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import {
   type ShapedSubjectType,
   SUBJECT_FIELDS,
   TENANT_MEMBER_FIELDS,
-} from '@rocketflare/shared/kit/subjects'
-import { and, eq, type SQL } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { rulesToSql } from '@/api/services/rules-sql'
-import type { Database } from '@/db/client'
-import { agentRuns } from '@/db/schema/pkg/agents'
-import { documents } from '@/db/schema/pkg/ai'
-import { files, tenantUsers } from '@/db/schema/pkg/core'
+} from '@rocketflare/kit-contracts/registry/subjects'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import {
   type Actor,
   type AppAbility,
@@ -88,8 +84,17 @@ import {
   roleMatrixOf,
   roleProperties,
   unknownRoleOf,
-} from '@/permissions'
-import { CrossTenantInstanceError, instanceOf, tenantInstance } from '@/permissions/subjects'
+} from '@rocketflare/kit-core/permissions/internal'
+import { rulesToSql } from '@rocketflare/kit-core/permissions/internal/rules-sql'
+import {
+  CrossTenantInstanceError,
+  instanceOf,
+  tenantInstance,
+} from '@rocketflare/kit-core/permissions/internal/subjects'
+import { files, tenantUsers } from '@rocketflare/kit-core/schema'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { and, eq, type SQL } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { conformance } from './index'
 
 /** A unit list, as `buildAbility` reads it. */

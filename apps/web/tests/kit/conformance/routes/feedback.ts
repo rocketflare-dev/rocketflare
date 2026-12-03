@@ -14,7 +14,7 @@ import {
   listMyFeedbackRoute,
   rateAnswerRoute,
   withdrawFeedbackRoute,
-} from '@rocketflare/shared/routes/feedback'
+} from '@rocketflare/kit-contracts/routes/feedback'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

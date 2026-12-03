@@ -17,7 +17,7 @@ import {
   getTenantSettingsRoute,
   updateTenantRoute,
   updateTenantSettingsRoute,
-} from '@rocketflare/shared/routes/tenant'
+} from '@rocketflare/kit-contracts/routes/tenant'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

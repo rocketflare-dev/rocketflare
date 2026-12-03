@@ -4,7 +4,7 @@
  * scope string is read, and the seal that lets a refresh retry get its successor back.
  */
 import { describe, expect, it } from 'vitest'
-import { parseScopes } from '@/api/services/mcp/authorization'
+import { parseScopes } from '../../../../packages/kit-mcp/src/authorization'
 import {
   CIMD_MAX_BYTES,
   CIMD_UNUSABLE,
@@ -14,8 +14,8 @@ import {
   isPublicHostname,
   OAuthClientError,
   redirectUriAllowed,
-} from '@/api/services/mcp/cimd'
-import { openWith, sealWith } from '@/api/services/mcp/seal'
+} from '../../../../packages/kit-mcp/src/cimd'
+import { openWith, sealWith } from '../../../../packages/kit-mcp/src/seal'
 
 const ID = 'https://client.example.com/oauth/metadata.json'
 const doc = (over: Record<string, unknown> = {}) => ({

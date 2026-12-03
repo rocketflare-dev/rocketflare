@@ -16,7 +16,7 @@ import {
   removeDomainGrantRoute,
   setDomainGrantRoute,
   updateDomainSettingsRoute,
-} from '@rocketflare/shared/routes/domain-grants'
+} from '@rocketflare/kit-contracts/routes/domain-grants'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

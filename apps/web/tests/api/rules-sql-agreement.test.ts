@@ -11,18 +11,10 @@
  * tenant), and an ability built with no actor, a system actor or the public actor matches no
  * conditional record that names the asking person, in either form.
  */
-import type { Actions } from '@rocketflare/shared/kit/permissions'
-import type { RegisteredRole } from '@rocketflare/shared/kit/registry'
-import { buildRoleContracts } from '@rocketflare/shared/kit/roles'
-import type { ShapedSubjectType } from '@rocketflare/shared/kit/subjects'
-import { and, eq, type SQL } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { AGENT_RUN_COLUMNS } from '@/api/services/agents/visibility'
-import { rulesToSql } from '@/api/services/rules-sql'
-import { KIT_UNIT_IDS } from '@/api/units'
-import { agentRuns, documents, files } from '@/db/schema'
-import { kit } from '@/kit'
+import type { Actions } from '@rocketflare/kit-contracts/registry/permissions'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
+import type { ShapedSubjectType } from '@rocketflare/kit-contracts/registry/subjects'
 import {
   type Actor,
   actorRef,
@@ -37,9 +29,21 @@ import {
   type RoleMatrix,
   withAppRoles,
   withCells,
-} from '@/permissions'
-import { CrossTenantInstanceError, instanceOf, tenantInstance } from '@/permissions/subjects'
-import { systemActor } from '@/permissions/system-actor'
+} from '@rocketflare/kit-core/permissions/internal'
+import { rulesToSql } from '@rocketflare/kit-core/permissions/internal/rules-sql'
+import {
+  CrossTenantInstanceError,
+  instanceOf,
+  tenantInstance,
+} from '@rocketflare/kit-core/permissions/internal/subjects'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { and, eq, type SQL } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { agentRuns, documents, files } from '@/db/schema'
+import { kit } from '@/kit'
+import { AGENT_RUN_COLUMNS } from '../../../../packages/kit-agents/src/runs/visibility'
 import { createTestTenant, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 

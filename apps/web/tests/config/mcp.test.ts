@@ -2,17 +2,25 @@
  * The MCP server's pure rules: which paths core reserves from plugins, who may connect under each
  * policy, which tools each exposure mode lets a client see, and the answer cap.
  */
+
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import {
+  assertNoReservedPluginPaths,
+  isReservedPath,
+} from '@rocketflare/kit-core/http/api-prefixes'
+import { kitRoles, withCells } from '@rocketflare/kit-core/permissions/internal'
+import { exposedOverMcp, mayConnect } from '@rocketflare/kit-mcp/internal/settings'
+import { mcpResourceMetadataUrl, mcpResourceUrl } from '@rocketflare/kit-mcp/internal/tokens'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import { capResult, mcpInstructions, untrustedNotice } from '@/api/services/mcp/server'
-import { exposedOverMcp, mayConnect } from '@/api/services/mcp/settings'
-import { mcpResourceMetadataUrl, mcpResourceUrl } from '@/api/services/mcp/tokens'
-import { assertNoReservedPluginPaths, isReservedPath } from '@/api/utils/routes/api-prefixes'
 import { loadConfig } from '@/config'
-import { kitRoles, withCells } from '@/permissions'
+import {
+  capResult,
+  mcpInstructions,
+  untrustedNotice,
+} from '../../../../packages/kit-mcp/src/server'
 import { KIT_NAME } from '../helpers/kit-name'
-import { createTestEnv } from '../mocks/bindings'
 
 const cfg = loadConfig(createTestEnv({ APP_NAME: 'Acme Tools' } as never))
 

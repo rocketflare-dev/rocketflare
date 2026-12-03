@@ -3,15 +3,16 @@
  * sends no mail (the answer is the same 202), a link issued earlier is refused, and `/auth/methods`
  * reports the method as unavailable.
  */
+
+import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { loadConfig } from '@/config'
 import { magicLinkTokens } from '@/db/schema'
 import { createTestTenantWithUser, SESSION_COOKIE_NAME } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }

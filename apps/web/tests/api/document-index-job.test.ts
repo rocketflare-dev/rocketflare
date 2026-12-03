@@ -3,18 +3,22 @@
  * content → chunks with embeddings + `indexed` + `ack()`; a vanished document → `ack()` (nothing to
  * retry); an embeddings failure → row `failed` with a redacted error and `retry({ delaySeconds })`.
  */
+
+import { backoffSeconds, processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { backoffSeconds, processJobsBatch } from '@/api/queues/jobs'
-import { buildJobEnvelope } from '@/api/services/jobs'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

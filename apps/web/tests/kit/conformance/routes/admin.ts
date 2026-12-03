@@ -37,8 +37,8 @@ import {
   setTenantOverrideRoute,
   suspendTenantRoute,
   updateFeatureFlagRoute,
-} from '@rocketflare/shared/routes/admin'
-import type { AnyRouteContract } from '@rocketflare/shared/routes/contract'
+} from '@rocketflare/kit-contracts/routes/admin'
+import type { AnyRouteContract } from '@rocketflare/kit-contracts/routes/contract'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

@@ -2,10 +2,11 @@
  * The route pins (`route-pins-harness.ts`) of the example read-list commands, `members list`,
  * `keys list` and `activity list`: an app that deletes them deletes this file with them.
  */
+
+import { runActivityList } from '@rocketflare/kit-cli/commands/activity'
+import { runKeysList } from '@rocketflare/kit-cli/commands/keys'
+import { runMembersList } from '@rocketflare/kit-cli/commands/members'
 import { describe } from 'vitest'
-import { runActivityList } from '../src/commands/activity'
-import { runKeysList } from '../src/commands/keys'
-import { runMembersList } from '../src/commands/members'
 import { type Case, pinCases } from './route-pins-harness'
 
 const CASES: Case[] = [

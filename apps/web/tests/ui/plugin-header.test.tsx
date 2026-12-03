@@ -6,13 +6,16 @@
  * `end` item ahead of the kit's own widgets.
  */
 
+import type { PluginHeaderItem } from '@rocketflare/kit-sdk/plugin-types'
+import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
+import {
+  PluginHeaderSlot,
+  pluginHeaderItems,
+} from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { lazy } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PluginHeaderItem } from '@/plugins/types'
 import App from '@/ui/App'
-import { PluginHeaderSlot, pluginHeaderItems } from '@/ui/components/PluginHeaderSlot'
-import { queryClient } from '@/ui/lib/queryClient'
 import {
   makeSession,
   makeTenant,
@@ -39,7 +42,7 @@ vi.mock('@/plugins/ui', async () => {
   ]
   return { uiPlugins, UI_PLUGINS: uiPlugins }
 })
-vi.mock('@/ui/components/WebSocketProvider', () => ({
+vi.mock('@rocketflare/kit-ui/components/shell/WebSocketProvider', () => ({
   WebSocketProvider: ({ children }: { children: React.ReactNode }) => <>{children}</>,
 }))
 vi.mock('@/ui/pages/Home', () => ({ default: () => <div data-testid="home" /> }))

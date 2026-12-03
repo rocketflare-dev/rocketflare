@@ -35,8 +35,8 @@
  * on ONE database; the retry covers them too.
  */
 import { fileURLToPath } from 'node:url'
-import { pgErrorCode } from '../src/db/client'
-import { APP_ROLE, RLS_REVOKED_TABLES } from '../src/db/schema/rls'
+import { pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { APP_ROLE, RLS_REVOKED_TABLES } from '@rocketflare/kit-core/db/internal/rls'
 import { isNeonUrl, openScriptSql, toDirectNeonHost, waitForDatabase } from './lib/sql'
 
 /** Conservative identifier sanity check before we hand a value to quote_ident. */

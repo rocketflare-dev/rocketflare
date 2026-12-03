@@ -12,8 +12,11 @@
  *   a person reaches only their own connections;
  * - a settings change records one activity row per change through the caller's `defer`.
  */
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
+
+import type { Database } from '@rocketflare/kit-core/db/client'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import {
   getMcpSettingsAs,
   listMcpToolCallsAs,
@@ -25,21 +28,19 @@ import {
   revokeMyMcpConnectionAs,
   revokeTenantMcpConnectionAs,
   updateMcpSettingsAs,
-} from '@/api/services/mcp/admin'
-import { DEFAULT_MCP_SETTINGS } from '@/api/services/mcp/settings'
-import type { AuthContext } from '@/api/types'
+} from '@rocketflare/kit-mcp/admin'
+import { DEFAULT_MCP_SETTINGS } from '@rocketflare/kit-mcp/internal/settings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { connectMcp, mcpTestEnv } from '../helpers/mcp'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

@@ -1,8 +1,9 @@
 /**
  * `/api/notifications`: list / unread-count / read, scoped to (tenant, user).
  */
+
+import { notify } from '@rocketflare/kit-core/notifications/notifications'
 import { describe, expect, it } from 'vitest'
-import { notify } from '@/api/services/notifications'
 import {
   createTestSession,
   createTestTenantWithUser,

@@ -4,6 +4,7 @@
  */
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   createTestSession,
@@ -12,7 +13,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const BODY = 'UPSTREAM-PAGE-TEXT from the configured host'

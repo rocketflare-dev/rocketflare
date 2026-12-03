@@ -4,7 +4,7 @@
  * the prompt list, a run's requester) with nothing stored, so what differs is only what the unit
  * list composes.
  */
-import type { Database } from '@/db/client'
+import type { Database } from '@rocketflare/kit-core/db/client'
 
 export function emptyDatabase(): Database {
   const handler: ProxyHandler<() => void> = {

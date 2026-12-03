@@ -4,13 +4,26 @@
  * a batch (403 `tenant_suspended`); a run queued before the suspension settles `cancelled` when
  * its Workflow reaches it, with no model call; and suspending ends the runs nothing is executing.
  */
-import { ERROR_CODES } from '@rocketflare/shared/errors'
+
+import {
+  enqueueRun,
+  enqueueRunBatch,
+  getRun,
+  listEvents,
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import {
+  createExecutionContext,
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, enqueueRunBatch, getRun, listEvents } from '@/api/services/agents/runs'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, tenants } from '@/db/schema'
 import { kit } from '@/kit'
@@ -24,8 +37,6 @@ import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
 import { json, request } from '../../helpers/request'
-import { createExecutionContext, createTestEnv, type TestEnv, testRuns } from '../../mocks/bindings'
-import { createFakeWorkflowStep } from '../../mocks/cloudflare-workers'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

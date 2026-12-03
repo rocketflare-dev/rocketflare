@@ -15,24 +15,24 @@
  * Each tenant case uses one person who belongs to TWO tenants.
  */
 
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { listActivity } from '@/api/services/activity'
+import { listActivity } from '@rocketflare/kit-core/activity/activity'
 import {
   type ApiKeyAdminScope,
   createApiKeyAs,
   listApiKeys,
   revokeApiKeyAs,
-} from '@/api/services/api-keys'
+} from '@rocketflare/kit-core/identity/api-keys/api-key-admin'
 import {
   countMyUnread,
   listMyNotifications,
   markMyNotificationsRead,
-} from '@/api/services/notifications'
+} from '@rocketflare/kit-core/notifications/notifications'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { activityEvents, apiKeys, notifications } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import {
   createTestApiKey,
   createTestTenant,

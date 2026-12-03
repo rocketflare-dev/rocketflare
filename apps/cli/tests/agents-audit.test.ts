@@ -5,9 +5,9 @@
  */
 import { readFile, stat } from 'node:fs/promises'
 import { join } from 'node:path'
+import { runAuditExport, runAuditList } from '@rocketflare/kit-cli/commands/agents-audit'
+import { EXIT_ERROR, EXIT_FORBIDDEN, exitCodeFor } from '@rocketflare/kit-cli/errors'
 import { afterEach, describe, expect, it } from 'vitest'
-import { runAuditExport, runAuditList } from '../src/commands/agents-audit'
-import { EXIT_ERROR, EXIT_FORBIDDEN, exitCodeFor } from '../src/errors'
 import {
   captureError,
   jsonResponse,

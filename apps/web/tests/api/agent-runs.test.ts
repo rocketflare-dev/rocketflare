@@ -5,6 +5,8 @@
  * enqueue, dedupe, validation, visibility, cancel, reconcile — is `agent-run-routes.test.ts`, on
  * the fixture agent, so it outlives this example.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   agentListResponseSchema,
   createAgentRunResponseSchema,
@@ -14,12 +16,11 @@ import {
   SUMMARY_TITLE_MAX_CHARS,
   summaryDocumentTitle,
 } from '@/api/services/agents/examples/summarize-text'
-import { fieldsFromJsonSchema } from '@/ui/components/agents/fields/schemaFields'
+import { fieldsFromJsonSchema } from '../../../../packages/kit-ui/src/components/agents/fields/schemaFields'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

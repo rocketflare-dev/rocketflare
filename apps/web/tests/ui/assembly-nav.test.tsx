@@ -6,12 +6,12 @@
  * what a unit adds is pinned where the unit lives (`assembly-units.test.tsx` for the slots, the
  * example plugin's and domains' own tests for theirs), so an added plugin never reads as a change.
  */
-import type { SessionResponse } from '@rocketflare/shared/auth'
-import type { MembershipRole } from '@rocketflare/shared/tenants'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
+import { useNavigationEntries } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
 import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav from '@/ui/components/SideNav'
-import { useNavigationEntries } from '@/ui/hooks/useNavigationEntries'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
 import {
   makeSession,

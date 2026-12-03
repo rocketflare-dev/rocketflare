@@ -5,7 +5,7 @@
  * - F1 PROMISED: `listFeaturesRoute` answers any member the flags in effect, which parse.
  * - F2 PROMISED: it refuses a request with no credentials.
  */
-import { listFeaturesRoute } from '@rocketflare/shared/routes/features'
+import { listFeaturesRoute } from '@rocketflare/kit-contracts/routes/features'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'

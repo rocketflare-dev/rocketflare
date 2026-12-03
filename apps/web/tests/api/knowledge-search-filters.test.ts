@@ -10,13 +10,20 @@
  * Postgres stopword, and the facets' reader-scoped `staleEmbeddings`.
  */
 
-import { documentFacetsSchema, searchResponseSchema } from '@rocketflare/shared/ai/embeddings'
-import { mentionedFactsResponseSchema } from '@rocketflare/shared/ai/knowledge-facts'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import {
+  documentFacetsSchema,
+  searchResponseSchema,
+} from '@rocketflare/kit-contracts/ai/embeddings'
+import { mentionedFactsResponseSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { ingestText } from '@/api/services/ai/ingest'
-import { setTenantOverride } from '@/api/services/features'
 import { loadConfig } from '@/config'
 import { chunks, documents, groupMembers, groups, groupTypes } from '@/db/schema'
 import {
@@ -31,7 +38,6 @@ import { testHost } from '../helpers/entry-points'
 import { seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

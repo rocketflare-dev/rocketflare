@@ -6,13 +6,14 @@
  * `groups` and `domains` are `manage Group` only and hidden otherwise — a picker that 403s on save is worse
  * than no tab.
  */
+
+import { PageHeader, type TabConfig, URLTabs } from '@rocketflare/kit-ui/components/shared'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { type KitUiUnit, useKitUi } from '@rocketflare/kit-ui/kit-ui'
 import type { Actions, Subjects } from '@rocketflare/shared/permissions'
 import type { ReactElement } from 'react'
-import { PageHeader, type TabConfig, URLTabs } from '@/ui/components/shared'
-import { useAuth } from '@/ui/hooks/useAuth'
-import { useNavGuard } from '@/ui/hooks/useNavGuard'
-import { usePermissions } from '@/ui/hooks/usePermissions'
-import { type KitUiUnit, useKitUi } from '@/ui/lib/kit-ui'
 import AgentModelsSettings from './AgentModels'
 import AiSettings from './AI'
 import ApiKeys from './ApiKeys'

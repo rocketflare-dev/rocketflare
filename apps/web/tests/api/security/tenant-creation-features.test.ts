@@ -5,16 +5,18 @@
  * organisation, and IdP-managed tenancy. Never an empty list because no tenant existed yet, and
  * never the features of another organisation the creator happens to have selected.
  */
+
+import { decideAccessRequest } from '@rocketflare/kit-core/admin/internal/admin'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import { onNoTenant } from '@rocketflare/kit-core/identity/admission'
+import { reconcileIdpClaims } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import { createTenantAs } from '@rocketflare/kit-core/org/tenant-admin'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { decideAccessRequest } from '@/api/services/admin'
-import { onNoTenant } from '@/api/services/auth'
-import { tenantFeatures } from '@/api/services/features'
-import { reconcileIdpClaims } from '@/api/services/idp-tenancy'
-import { createTenantAs } from '@/api/services/tenant-admin'
-import type { CoreUnit } from '@/api/units'
-import { createLogger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { accessRequests, tenants } from '@/db/schema'
 import { kit } from '@/kit'
@@ -27,7 +29,6 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { RecordingJobsQueue } from '../../helpers/platform'
-import { createTestEnv } from '../../mocks/bindings'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

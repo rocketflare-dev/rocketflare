@@ -63,8 +63,9 @@
  * `{ startedAt }` for `max(60, ttlSeconds)`; a stored value that is not a list of times is ignored;
  * two checks racing for the last slot are both allowed; the neutral files name no KV.
  */
+
+import type { Locks, RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { expect, it } from 'vitest'
-import type { Locks, RateLimiter } from '@/platform/types'
 import { conformance } from '../index'
 
 /** A fresh limiter and lock store, empty, over one clock the suite moves. */

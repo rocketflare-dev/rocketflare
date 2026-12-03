@@ -3,9 +3,11 @@
  * counts (agents: rows carrying a run; knowledge: the knowledge features), the 14-day UTC window,
  * the tenant, and who sees it (admin-level only, with a budget set).
  */
+
+import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
+import { HOME_SPEND_DAYS, homeSummarySchema, lastUtcDays } from '@rocketflare/kit-contracts/home'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/shared/ai/usage'
-import { HOME_SPEND_DAYS, homeSummarySchema, lastUtcDays } from '@rocketflare/shared/home'
 import { describe, expect, it } from 'vitest'
 import { agentRuns, aiUsage } from '@/db/schema'
 import {
@@ -17,7 +19,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const AGENT = 'home-spend-agent' as AgentKey

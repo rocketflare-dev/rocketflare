@@ -25,7 +25,7 @@ import {
   confirmCliSignInRoute,
   listLinkedProvidersRoute,
   unlinkProviderRoute,
-} from '@rocketflare/shared/routes/auth'
+} from '@rocketflare/kit-contracts/routes/auth'
 import {
   devLoginRoute,
   getAuthMethodsRoute,
@@ -34,7 +34,7 @@ import {
   requestMagicLinkRoute,
   selectTenantRoute,
   startOAuthRoute,
-} from '@rocketflare/shared/routes/session'
+} from '@rocketflare/kit-contracts/routes/session'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

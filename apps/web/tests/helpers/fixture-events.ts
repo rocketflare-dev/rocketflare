@@ -16,11 +16,16 @@
  *
  * Imported from inside `vi.mock` factories, so it imports nothing at runtime but `zod`.
  */
-import type { AgentKey } from '@rocketflare/shared/kit/agents'
-import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
+import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
+import type {
+  DeliveredEvent,
+  EventContext,
+  EventHandler,
+} from '@rocketflare/kit-core/events/internal/types'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/definition'
-import type { DeliveredEvent, EventContext, EventHandler } from '@/api/services/events/types'
 
 export const FIXTURE_EVENTS_ID = 'fixture-ev'
 export const THING_HAPPENED = 'fixture-ev.thing.happened'

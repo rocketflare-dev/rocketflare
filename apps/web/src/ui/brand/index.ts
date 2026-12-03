@@ -13,8 +13,9 @@
  * - `'type'`: the app's name and `tagline` set large on the panel, no picture.
  * - `'none'`: no panel at all, the form alone, centred. The choice for an app with no artwork.
  */
+
+import type { KitBrand } from '@rocketflare/kit-ui/kit-ui'
 import { BRAND } from '@/brand'
-import type { KitBrand } from '@/ui/lib/kit-ui'
 import { BrandMark } from './BrandMark'
 import { LoginArt } from './LoginArt'
 

@@ -6,11 +6,12 @@
  * which runs this class over a namespace hosting it). A real 101 upgrade cannot run under Node
  * (undici rejects status 101); `wrangler dev` proves it.
  */
+
+import { createNotificationsHub } from '@rocketflare/kit-platform-cloudflare/notifications-hub'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS } from '@/platform/cloudflare/hub-headers'
-import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
-import { createTestEnv } from '../mocks/bindings'
+import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
 
 /** The class the app exports, made the way `worker.ts` makes it. */
 class NotificationsHub extends createNotificationsHub() {}

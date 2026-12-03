@@ -7,21 +7,29 @@
  * the fixture unit (`tests/helpers/fixture-agents.ts`) is a governed unit beside them even in an
  * app that has removed every example.
  */
+
+import { assertBudgetTarget, budgetOverview } from '@rocketflare/kit-agents/budgets/budgets'
+import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
+import { buildInventory } from '@rocketflare/kit-agents/governance/inventory'
+import { knowledgeEntityTypes } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import { openUnits } from '@rocketflare/kit-ai/knowledge/tools'
+import { pluginToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import { promptDomain, promptOwner } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { domainGrantListResponseSchema } from '@rocketflare/kit-contracts/org/domain-grants'
+import {
+  assertGrantableUnit,
+  setDomainGrant,
+} from '@rocketflare/kit-core/org/internal/domain-grants'
+import {
+  openDomainsFor,
+  unitSettingsView,
+} from '@rocketflare/kit-core/org/internal/domain-settings'
+import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
-import { domainGrantListResponseSchema } from '@rocketflare/shared/domain-grants'
 import { describe, expect, it } from 'vitest'
-import { assertAutonomyTarget } from '@/api/services/agents/autonomy-limits'
-import { buildInventory } from '@/api/services/agents/inventory'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { openUnits } from '@/api/services/ai/tools'
-import { stubToolContext } from '@/api/services/ai/tools/egress'
-import { pluginToolUnits } from '@/api/services/ai/tools/tool-units'
-import { assertBudgetTarget, budgetOverview } from '@/api/services/budgets'
-import { assertGrantableUnit, setDomainGrant } from '@/api/services/domain-grants'
-import { openDomainsFor, unitSettingsView } from '@/api/services/domain-settings'
-import { knowledgeEntityTypes } from '@/api/services/knowledge/registry'
-import { promptDomain, promptOwner } from '@/api/services/prompts'
-import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@/api/units'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { ingestDocument } from '@/plugins/api'
@@ -35,7 +43,6 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const KIT_IDS: string[] = Object.values(KIT_UNIT_IDS)

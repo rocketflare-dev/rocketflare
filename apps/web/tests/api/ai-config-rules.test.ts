@@ -14,12 +14,6 @@
  */
 
 import {
-  type UpsertAiConfigRequest,
-  upsertAiConfigRequestSchema,
-} from '@rocketflare/shared/ai/config'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import {
   type AiConfigScope,
   aiProviderCatalog,
   aiReadinessFor,
@@ -27,17 +21,23 @@ import {
   listAiConfigs,
   saveAiConfig,
   testAiConfigAs,
-} from '@/api/services/ai/configs'
+} from '@rocketflare/kit-ai/models/configs'
+import {
+  type UpsertAiConfigRequest,
+  upsertAiConfigRequestSchema,
+} from '@rocketflare/kit-contracts/ai/config'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, aiConfigs } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

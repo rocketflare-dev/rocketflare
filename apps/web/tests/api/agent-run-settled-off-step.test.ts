@@ -10,23 +10,32 @@
  *   find the first event;
  * - never the read's failure: with no queue to deliver on, the read still answers 200 and settles.
  */
-import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/shared/kit/agents'
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { claimRun, enqueueRun, getRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { settleOnRead } from '@rocketflare/kit-agents/runs/run-reads'
+import { sweepLostRunsTask } from '@rocketflare/kit-agents/unit'
+import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/registry/agents'
+import type { AgentEventTrigger } from '@rocketflare/kit-core/events/internal/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/definition'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
-import { sweepLostRunsTask } from '@/api/services/agents/kit-unit'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { settleOnRead } from '@/api/services/agents/run-reads'
-import { claimRun, enqueueRun, getRun, parkRun } from '@/api/services/agents/runs'
-import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
-import type { AgentEventTrigger } from '@/api/services/events/types'
-import type { Logger } from '@/api/utils/core/logger'
-import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRuns, pluginEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { runSweepLostRuns, SWEEP_STALE_MS } from '../../../../packages/kit-agents/src/runs/sweeps'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
@@ -34,14 +43,6 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withSweepLock } from '../helpers/sweeps'
-import {
-  createExecutionContext,
-  createTestEnv,
-  stubs,
-  type TestEnv,
-  testRuns,
-} from '../mocks/bindings'
-import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 

@@ -9,17 +9,22 @@
  * the call here spreads them, so this file only composes parts (and holds the app's own fields, if it
  * adds any). `aiUsageRelations` is composed here too: its `agentRun` field is kit-agents'.
  */
-import { relations } from 'drizzle-orm'
-import { aiUsage } from './ai-usage'
+
 import {
   agentsAiUsageRelations,
   agentsTenantRelations,
   agentsUserRelations,
-} from './pkg/agents-relations'
-import { aiTenantRelations, aiUsageOwnRelations, aiUserRelations } from './pkg/ai-relations'
-import { coreTenantRelations, coreUserRelations } from './pkg/core-relations'
-import { tenants } from './tenants'
-import { users } from './users'
+} from '@rocketflare/kit-agents/relations'
+import {
+  aiTenantRelations,
+  aiUsageOwnRelations,
+  aiUserRelations,
+} from '@rocketflare/kit-ai/relations'
+import { aiUsage } from '@rocketflare/kit-ai/spend/tables/ai-usage'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { coreTenantRelations, coreUserRelations } from '@rocketflare/kit-core/relations'
+import { relations } from 'drizzle-orm'
 
 export const usersRelations = relations(users, helpers => ({
   ...coreUserRelations(helpers),

@@ -17,13 +17,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
-import { describe, expect, it } from 'vitest'
 import {
   apiPrefixes,
   PUBLIC_SITES_WORKER_FIRST,
   workerFirstPatterns,
   workerFirstPatternsOf,
-} from '@/api/utils/routes/api-prefixes'
+} from '@rocketflare/kit-core/http/api-prefixes'
+import { describe, expect, it } from 'vitest'
 import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
 import {
   imagesBindingProblems,

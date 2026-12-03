@@ -13,20 +13,23 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import { EMPTY_PLATFORM, type Platform } from '@rocketflare/kit-core/platform/types'
+import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
+import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { emailCtx } from '@rocketflare/kit-sdk/email'
+import { eventCtx } from '@rocketflare/kit-sdk/emit'
+import { cronCtx, jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
-import { createLogger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
-import { EMPTY_PLATFORM, type Platform } from '@/platform/types'
-import { emailCtx } from '@/plugins/api/email'
-import { eventCtx } from '@/plugins/api/emit'
-import { cronCtx, jobCtx } from '@/plugins/api/jobs'
 import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { RecordingJobsQueue } from '../helpers/platform'
-import { createTestEnv, stubs } from '../mocks/bindings'
-import { RecordingRealtimeHub } from '../mocks/realtime-hub'
-import { MemoryStorage } from '../mocks/storage'
 
 const ping = {
   type: 'email.send' as const,

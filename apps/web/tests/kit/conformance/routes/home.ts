@@ -4,7 +4,7 @@
  * - E1 PROMISED: `getHomeSummaryRoute` answers the owner and a member a summary that parses.
  * - E2 PROMISED: it refuses a request with no credentials.
  */
-import { getHomeSummaryRoute } from '@rocketflare/shared/routes/home'
+import { getHomeSummaryRoute } from '@rocketflare/kit-contracts/routes/home'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'

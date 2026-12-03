@@ -256,15 +256,22 @@ function pluginImports(text) {
   return found
 }
 
-/** Every one-line relative import or `export *` in a barrel — the lines Biome sorts together. */
+/**
+ * Every one-line import or `export *` in a barrel — the lines Biome sorts together: a package's
+ * (`@rocketflare/kit-contracts/plugins/types`) before a relative one, each run by specifier.
+ */
 function sortedImports(text) {
   const found = []
   for (const [index, line] of text.split('\n').entries()) {
-    const m = line.match(/^(?:import (?:type )?\{ [^}]+ \}|export \*) from '(\.\/[^']+)'$/)
+    const m = line.match(/^(?:import (?:type )?\{ [^}]+ \}|export \*) from '([^']+)'$/)
     if (m) found.push({ index, specifier: m[1] })
   }
   return found
 }
+
+/** Biome's import order: a package specifier before a relative one, then by specifier. */
+const importOrder = (a, b) =>
+  Number(a.startsWith('.')) - Number(b.startsWith('.')) || (a < b ? -1 : a > b ? 1 : 0)
 
 /**
  * Write `id`'s line(s) into a barrel's text. Idempotent, and sorted by module specifier so the
@@ -291,7 +298,7 @@ export function addBarrelLine(text, kind, id) {
     const lastText = lines.reduce((acc, l, i) => (l.trim() === '' ? acc : i), 0)
     lines.splice(lastText + 1, 0, newLine)
   } else {
-    const before = existing.find(e => e.specifier > spec)
+    const before = existing.find(e => importOrder(e.specifier, spec) > 0)
     lines.splice(before ? before.index : existing[existing.length - 1].index + 1, 0, newLine)
   }
   let next = lines.join('\n')

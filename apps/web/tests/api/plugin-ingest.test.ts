@@ -6,6 +6,11 @@
  * removes the row, its chunks and its stored original; a foreign group id is refused before
  * anything is written; an unreadable type is a 415.
  */
+
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { chunks, documentGroups, documents, files, groups, groupTypes } from '@/db/schema'
@@ -13,7 +18,6 @@ import { deleteIngestedDocument, ingestDocument, ingestDocumentFile } from '@/pl
 import { createTestTenant, createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { makeJobCtx } from '../kit/unit'
-import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

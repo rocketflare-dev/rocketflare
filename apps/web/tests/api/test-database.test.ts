@@ -5,9 +5,9 @@
  * database than `.env.test`'s, is the database as given, and this file says so instead.
  */
 import { readFileSync } from 'node:fs'
+import { rows } from '@rocketflare/kit-core/db/client'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { rows } from '@/db/client'
 import {
   checkoutComment,
   checkoutDatabaseName,

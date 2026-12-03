@@ -17,24 +17,27 @@
  * this module imports nothing of the app's.
  */
 
-import { createMiddleware } from 'hono/factory'
-import { dispatchEmail as dispatchEmailFor, type EmailHandler } from '@/api/email'
-import { contractsMiddleware } from '@/api/middleware/contracts'
-import { databaseMiddleware } from '@/api/middleware/database'
-import { unitsMiddleware } from '@/api/middleware/units'
+import {
+  dispatchEmail as dispatchEmailFor,
+  type EmailHandler,
+} from '@rocketflare/kit-core/email/internal/inbound'
+import { contractsMiddleware } from '@rocketflare/kit-core/http/middleware/contracts'
+import { databaseMiddleware } from '@rocketflare/kit-core/http/middleware/database'
+import { unitsMiddleware } from '@rocketflare/kit-core/http/middleware/units'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import {
   dispatchScheduled as dispatchScheduledFor,
   type ScheduledTask,
   scheduledTasksOf,
   type TaskReport,
-} from '@/api/scheduled'
-import type { AppEnv } from '@/api/types'
-import { liveList, liveRecord } from '@/api/utils/core/live-record'
-import { tenants as tenantsTable } from '@/db/schema/tenants'
-import { invocationOf } from '@/platform/cloudflare/invocation'
-import type { CoreHost, EnvHost } from '@/platform/host'
-import type { InboundEmail, WaitUntil } from '@/platform/types'
-import type { TestEnv } from '../mocks/bindings'
+} from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { tenants as tenantsTable } from '@rocketflare/kit-core/org/tables/tenants'
+import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
+import type { InboundEmail, WaitUntil } from '@rocketflare/kit-core/platform/types'
+import { liveList, liveRecord } from '@rocketflare/kit-core/units/live-record'
+import { invocationOf } from '@rocketflare/kit-platform-cloudflare/internal/invocation'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createMiddleware } from 'hono/factory'
 import { loadTestApp, needTestApp, testApp } from './test-app'
 
 needTestApp()

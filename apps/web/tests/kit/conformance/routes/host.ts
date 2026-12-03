@@ -17,13 +17,13 @@
  * The suites import the contracts, this module and nothing of the app: what they need from the app
  * is a `RouteHost`, handed in by the run file (`tests/api/route-conformance.test.ts` in the kit).
  */
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
+import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import {
   type AnyRouteContract,
   pathOf,
   type RouteError,
   resolveSchema,
-} from '@rocketflare/shared/routes/contract'
+} from '@rocketflare/kit-contracts/routes/contract'
 import { expect, it } from 'vitest'
 
 /** Request headers that act as one person in one organisation (`Authorization`, a cookie…). */

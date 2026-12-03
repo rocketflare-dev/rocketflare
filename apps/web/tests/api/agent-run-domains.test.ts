@@ -13,10 +13,11 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
+import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { agentRunSchema, agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
-import { conversationSchema } from '@rocketflare/shared/ai/chat'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
 import { eq, inArray, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { unitOfAgent } from '@/api/services/agents/registry'
@@ -39,7 +40,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

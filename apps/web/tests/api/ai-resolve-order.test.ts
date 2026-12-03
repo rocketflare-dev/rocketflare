@@ -8,23 +8,24 @@
  * and that a hosted-model answer really comes from `platform.ai`. Over HTTP: no key and no binding
  * is the same 503 envelope as before, a tenant's row never answers another tenant, and 401 anon.
  */
-import { DEFAULT_MODELS, WORKERS_AI_CHAT_MODEL } from '@rocketflare/shared/ai/config'
-import { describe, expect, it } from 'vitest'
+
 import {
   readiness,
   resolveChat,
   resolveEmbeddings,
   resolvePlatformEmbeddings,
   resolveRerank,
-} from '@/api/services/ai/resolve'
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import { DEFAULT_MODELS, WORKERS_AI_CHAT_MODEL } from '@rocketflare/kit-contracts/ai/config'
+import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
+import { RecordingModelRuntime } from '@rocketflare/kit-core/testing/internal/models'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { agentModels, aiConfigs } from '@/db/schema'
-import type { ModelRuntime } from '@/platform/types'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
-import { RecordingModelRuntime } from '../mocks/models'
 
 const db = setupTestDatabase()
 

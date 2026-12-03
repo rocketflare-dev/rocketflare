@@ -8,26 +8,31 @@
  * member, 401, tenant isolation). The pure halves are `tests/config/knowledge-context.test.ts`.
  */
 
+import { indexDocument, ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { contextualizeDocument } from '@rocketflare/kit-ai/knowledge/documents/internal/contextualize'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import {
   type ContextualizeBackfillResponse,
   contextualizeBackfillResponseSchema,
   documentFacetsSchema,
-} from '@rocketflare/shared/ai/embeddings'
+} from '@rocketflare/kit-contracts/ai/embeddings'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, asc, eq, sql } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { handleDocumentContextualize } from '@/api/queues/handlers/document-contextualize'
-import type { JobContext } from '@/api/queues/jobs'
-import { contextualizeDocument } from '@/api/services/ai/contextualize'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { indexDocument, ingestText } from '@/api/services/ai/ingest'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { setTenantOverride } from '@/api/services/features'
-import { buildJobEnvelope } from '@/api/services/jobs'
 import { loadConfig } from '@/config'
 import { aiUsage, chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
+import { handleDocumentContextualize } from '../../../../packages/kit-ai/src/knowledge/documents/document-contextualize'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -40,7 +45,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '../mocks/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

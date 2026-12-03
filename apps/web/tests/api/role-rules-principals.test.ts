@@ -13,29 +13,33 @@
  * one changes no answer here.
  */
 
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
+import { parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { authMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { kitRoles } from '@rocketflare/kit-core/permissions/internal'
+import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, it } from 'vitest'
-import { authMiddleware } from '@/api/middleware/auth'
-import { configMiddleware } from '@/api/middleware/config'
-import { errorHandler } from '@/api/middleware/error-handler'
-import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
-import { accessScopeOf } from '@/api/services/access'
-import { recipientsFor } from '@/api/services/agents/hitl'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
-import { parkRun } from '@/api/services/agents/runs'
-import { setTenantOverride } from '@/api/services/features'
-import { resolveMcpMember } from '@/api/services/mcp/caller'
-import { updateMcpSettings } from '@/api/services/mcp/settings'
-import { runRequester } from '@/api/services/member-ability'
-import type { AppEnv } from '@/api/types'
 import { loadConfig } from '@/config'
 import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
-import { kitRoles } from '@/permissions'
 import { requestCtx, toolCtx } from '@/plugins/api'
+import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   createTestSession,
   createTestTenant,
@@ -55,7 +59,6 @@ import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { pinFile } from '../helpers/pins'
 import { request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

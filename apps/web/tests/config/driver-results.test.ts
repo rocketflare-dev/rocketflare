@@ -314,7 +314,11 @@ describe('the seam reaches code that moved into a workspace package', () => {
 
   it('fails a driver import in packages/kit-*/src and passes a driver-agnostic file', () => {
     execFileSync('git', ['init', '-q'], { cwd: root })
-    write('apps/web/src/db/client.ts', "import postgres from 'postgres'\nexport { postgres }\n")
+    write('packages/kit-core/package.json', '{ "name": "@rocketflare/kit-core" }\n')
+    write(
+      'packages/kit-core/src/db/client.ts',
+      "import postgres from 'postgres'\nexport { postgres }\n"
+    )
     write('apps/web/src/ok.ts', 'export const ok = (r: unknown) => rows(r)\n')
     write(
       'packages/kit-core/src/members.ts',

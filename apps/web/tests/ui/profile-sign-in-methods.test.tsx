@@ -2,9 +2,10 @@
  * Profile → sign-in methods: "Connect" is a full-page round trip in LINK mode (`?link=1`), so the
  * provider identity attaches to the signed-in user rather than signing in as whoever it matches.
  */
+
+import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import { fireEvent, screen } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { overrideHardNavigateForTests } from '@/ui/lib/navigation'
 import Profile from '@/ui/pages/Profile'
 import {
   makeSession,

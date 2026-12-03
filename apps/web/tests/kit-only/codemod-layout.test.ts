@@ -4,7 +4,9 @@
  * planner assigns to the nine is placed exactly once and no two share a destination; the tier
  * decides `internal/`; the standard root files carry their names; no folder is outside the size
  * limits without a listed reason; and the reviewed tree (docs/plans/hybrid-kit-1-0-phase-b1-tree.md)
- * is the generator's output.
+ * is the generator's output. Since the move the files are the tree's rows read back
+ * (`movedFiles`), each checked to be at its place with the map's tier and no other file in a
+ * package's `src/`, so the same checks hold the folders to the reviewed tree.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -12,7 +14,6 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import {
   FOLDER_LIMIT,
   folderOf,
-  inPlaceTable,
   LAYOUT,
   LAYOUT_PACKAGES,
   layoutDestination,
@@ -28,7 +29,6 @@ import {
   unexplainedSizes,
 } from '../../../../scripts/codemod/layout.mjs'
 import { compareLedgers } from '../../../../scripts/codemod/rekey-check.mjs'
-import { IN_PLACE_TABLE } from '../../../../scripts/lib/kit-files.mjs'
 import {
   entryTier,
   INTERNAL_ENTRIES,
@@ -92,7 +92,7 @@ describe('the B1 layout over this checkout', () => {
     // Two packages hold no slice and use the word for their own thing: kit-cli's `config.ts` is
     // the CLI's stored config (`~/.rocketflare/config.json`), and each kit-platform-cloudflare
     // module is named for the Platform capability it implements (`database`, `storage`, `queue`).
-    expect(impostors.map(p => `${p.pkg}:${p.dest}`)).toEqual([
+    expect(impostors.map(p => `${p.pkg}:${p.dest}`).sort()).toEqual([
       'kit-cli:config.ts',
       'kit-platform-cloudflare:database.ts',
     ])
@@ -178,13 +178,6 @@ describe('the B1 layout over this checkout', () => {
       expect(listed(INTERNAL_ENTRIES, p), `${p.file} kit-internal`).toBe(p.tier === 'kit-internal')
       expect(entryTier(p.pkg, p.file) ?? 'private', p.file).toBe(p.tier)
     }
-  })
-
-  it('commits the in-place table kit-files reads (`layout.mjs --in-place`)', () => {
-    const committed = JSON.parse(readFileSync(path.join(REPO_ROOT, IN_PLACE_TABLE), 'utf8'))
-    expect(committed, 'run node scripts/codemod/layout.mjs --in-place').toEqual(
-      inPlaceTable(placed)
-    )
   })
 
   it('commits the generator output as the reviewed tree', () => {

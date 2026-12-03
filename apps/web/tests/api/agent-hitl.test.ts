@@ -9,18 +9,23 @@
  *   - `onTimeout: 'reject'`: an expired ask is answered as a rejection by nobody, and the run is
  *     woken — not cancelled.
  */
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { enqueueRun, getRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/internal'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/definition'
-import { askTiming, TIMEOUT_REJECTION_NOTE } from '@/api/services/agents/hitl'
-import { listInterrupts, requestInterrupt } from '@/api/services/agents/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, parkRun } from '@/api/services/agents/runs'
-import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import {
   agentRunInterrupts,
@@ -30,7 +35,19 @@ import {
   groupTypes,
   notifications,
 } from '@/db/schema'
-import { kitRoles } from '@/permissions'
+import {
+  askTiming,
+  TIMEOUT_REJECTION_NOTE,
+} from '../../../../packages/kit-agents/src/interrupts/hitl'
+import {
+  listInterrupts,
+  requestInterrupt,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import {
+  runSendReminders,
+  runSweepLostRuns,
+  SWEEP_STALE_MS,
+} from '../../../../packages/kit-agents/src/runs/sweeps'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -45,7 +62,6 @@ import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

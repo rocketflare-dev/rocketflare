@@ -4,12 +4,20 @@
  * filters the CLI uses; `GET /api/traces/:id` returns a trace's spans by trace id, run id or message
  * id, and another tenant's id is a 404 exactly like an unknown one; anonymous 401, members 403.
  */
-import { traceDetailSchema, traceListResponseSchema } from '@rocketflare/shared/ai/traces'
+
+import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
+import {
+  traceDetailSchema,
+  traceListResponseSchema,
+} from '@rocketflare/kit-contracts/ai/internal/traces'
+import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
+import {
+  rootSpanIdForRun,
+  traceIdForRun,
+} from '@rocketflare/kit-core/observability/internal/trace-ids'
+import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
-import { databaseSpanStore } from '@/api/observability/span-store'
-import { rootSpanIdForRun, traceIdForRun } from '@/api/observability/trace-ids'
-import { tracerFor, withAgentTrace } from '@/api/observability/tracing'
-import { traceChatClient } from '@/api/services/ai/tracing'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { FakeChatClient } from '../helpers/ai'
@@ -17,7 +25,6 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv({ OBSERVABILITY_CAPTURE_CONTENT: 'true' }))

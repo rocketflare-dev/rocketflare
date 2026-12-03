@@ -7,8 +7,8 @@
  * `../units.ts`, the composition module this file already reads).
  */
 
+import type { AgentKeyFrom } from '@rocketflare/kit-contracts/registry/agents'
 import type { z } from 'zod'
-import type { AgentKeyFrom } from '../kit/agents'
 import { type CONTRACT_UNITS, contracts } from '../units'
 
 export {
@@ -75,7 +75,7 @@ export {
   runSubjectSchema,
   runSubjectTypeSchema,
   WORKFLOW_EVENT_TYPE_PATTERN,
-} from '../kit/agents'
+} from '@rocketflare/kit-contracts/registry/agents'
 
 /** The example agents' keys and their input/output schemas — the app's, not the kit's. */
 export {

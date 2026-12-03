@@ -5,15 +5,16 @@
  * test fixture (`tests/helpers/fixture-agents.ts`) with a schema-generated form; the example
  * agent's own hand-written form is tested in that example's own file.
  */
+
+import { STACK_HIDE, STACK_ROW, STACK_TABLE } from '@rocketflare/kit-ui/styles/stacked-table'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
-import { STACK_HIDE, STACK_ROW, STACK_TABLE } from '@/ui/lib/stacked-table'
 import AgentPage from '@/ui/pages/agents/AgentPage'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import AllRunsPage from '@/ui/pages/agents/AllRunsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {
   errorResponse,

@@ -5,12 +5,16 @@
  * the policies exist and are inert (owner connection bypasses them); the role cannot bypass RLS.
  */
 
+import { rows as resultRows } from '@rocketflare/kit-core/db/client'
+import {
+  APP_ROLE,
+  RLS_EXCLUDED_TABLES,
+  RLS_REVOKED_TABLES,
+} from '@rocketflare/kit-core/db/internal/rls'
 import { sql } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
-import { rows as resultRows } from '@/db/client'
 import * as schema from '@/db/schema'
-import { APP_ROLE, RLS_EXCLUDED_TABLES, RLS_REVOKED_TABLES } from '@/db/schema/rls'
 import { serverPlugins } from '@/plugins/server'
 import { setupTestDatabase } from '../helpers/db'
 

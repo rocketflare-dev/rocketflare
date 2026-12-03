@@ -4,12 +4,13 @@
  * kit-mcp's, by type and at run time, disjoint, and together every key of `AppConfig`. Kit-only: it
  * pins the kit's own placement; a copy adds its keys to its `appConfig`.
  */
+
+import { type AgentsSliceConfig, agentsConfig } from '@rocketflare/kit-agents/config'
+import { type AiSliceConfig, aiConfig } from '@rocketflare/kit-ai/config'
+import { type CoreConfig, coreConfig } from '@rocketflare/kit-core/config'
+import { type McpSliceConfig, mcpConfig } from '@rocketflare/kit-mcp/config'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { type AgentsSliceConfig, agentsConfig } from '@/api/services/agents/config'
-import { type AiSliceConfig, aiConfig } from '@/api/services/ai/config'
-import { type McpSliceConfig, mcpConfig } from '@/api/services/mcp/config'
 import type { AppConfig } from '@/config'
-import { type CoreConfig, coreConfig } from '@/kit-config/core'
 
 type CoreKeys =
   | 'APP_ENV'

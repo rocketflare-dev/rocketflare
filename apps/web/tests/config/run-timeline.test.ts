@@ -4,15 +4,7 @@
  * conversion. No database, no DOM — these are data functions, and each of them is guarding a
  * specific way the page could be silently wrong.
  */
-import type { JsonSchema } from '@rocketflare/shared/ai/interrupts'
-import { describe, expect, it, vi } from 'vitest'
-import {
-  fieldsFromJsonSchema,
-  initialValuesFor,
-  submittableValues,
-} from '@/ui/components/agents/fields/schemaFields'
-import { INPUT_VALUE_PREVIEW_CHARS, summariseInput } from '@/ui/components/agents/inputSummary'
-import { expiryState } from '@/ui/components/agents/interrupts/expiry'
+import type { JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import {
   buildTimeline,
   defaultExpanded,
@@ -24,8 +16,19 @@ import {
   TAIL_KEY,
   type TimelineEvent,
   windowGroups,
-} from '@/ui/components/agents/timeline/timelineModel'
+} from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
+import { describe, expect, it, vi } from 'vitest'
 import { formFor, jsonForm } from '@/ui/pages/agents/forms'
+import {
+  fieldsFromJsonSchema,
+  initialValuesFor,
+  submittableValues,
+} from '../../../../packages/kit-ui/src/components/agents/fields/schemaFields'
+import {
+  INPUT_VALUE_PREVIEW_CHARS,
+  summariseInput,
+} from '../../../../packages/kit-ui/src/components/agents/inputSummary'
+import { expiryState } from '../../../../packages/kit-ui/src/components/agents/interrupts/expiry'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 
 const at = (s: number) => new Date(`2025-06-01T00:00:${String(s).padStart(2, '0')}Z`)

@@ -19,6 +19,8 @@
     "clean": "rm -rf dist *.tsbuildinfo"
   },
   "dependencies": {
+    "@rocketflare/kit-cli": "workspace:*",
+    "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/shared": "workspace:*",
     "chalk": "^6.0.1",
     "commander": "^15.0.0",

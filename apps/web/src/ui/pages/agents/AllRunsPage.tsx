@@ -3,9 +3,9 @@
  * `?awaiting=1`, the link the "waiting on you" button and badges point at.
  */
 
-import { RunsTable } from '@/ui/components/agents/RunsTable'
-import { PageHeader } from '@/ui/components/shared'
-import { useAgentList } from '@/ui/hooks/useAgents'
+import { RunsTable } from '@rocketflare/kit-ui/components/agents/RunsTable'
+import { PageHeader } from '@rocketflare/kit-ui/components/shared'
+import { useAgentList } from '@rocketflare/kit-ui/hooks/useAgents'
 
 export default function AllRunsPage() {
   const agents = useAgentList()

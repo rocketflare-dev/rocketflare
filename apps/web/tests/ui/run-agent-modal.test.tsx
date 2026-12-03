@@ -9,14 +9,15 @@
  * returns a new `Component` per call, so the modal builds the form once, and a regression here is
  * an input that loses focus after every keystroke.
  */
+
+import { createFormFor, type FormFor } from '@rocketflare/kit-ui/components/agents/forms/registry'
+import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
+import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { createFormFor, type FormFor } from '@/ui/components/agents/forms/registry'
-import type { AgentForm } from '@/ui/components/agents/forms/types'
-import { RunAgentModal } from '@/ui/components/agents/RunAgentModal'
-import { useToastStore } from '@/ui/components/shared/Toast'
 import { formFor } from '@/ui/pages/agents/forms'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import {
   errorResponse,

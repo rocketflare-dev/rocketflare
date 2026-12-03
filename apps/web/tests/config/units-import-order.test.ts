@@ -37,16 +37,16 @@ describe('the dispatch path', () => {
     state.readAtImport = true
     await expect(
       Promise.all([
-        import('@/api/scheduled'),
-        import('@/api/queues/jobs'),
-        import('@/api/email'),
-        import('@/api/kit-unit'),
-        import('@/api/services/ai/kit-unit'),
-        import('@/api/services/agents/kit-unit'),
-        import('@/api/services/mcp/kit-unit'),
-        import('@/platform/cloudflare/queue'),
-        import('@/platform/cloudflare/scheduled'),
-        import('@/platform/cloudflare/email'),
+        import('@rocketflare/kit-core/jobs/internal/scheduled'),
+        import('@rocketflare/kit-core/jobs/internal/consumer'),
+        import('@rocketflare/kit-core/email/internal/inbound'),
+        import('@rocketflare/kit-core/unit'),
+        import('@rocketflare/kit-ai/unit'),
+        import('@rocketflare/kit-agents/unit'),
+        import('@rocketflare/kit-mcp/unit'),
+        import('@rocketflare/kit-platform-cloudflare/queue'),
+        import('@rocketflare/kit-platform-cloudflare/scheduled'),
+        import('@rocketflare/kit-platform-cloudflare/email'),
         import('@/kit'),
       ])
     ).resolves.toHaveLength(11)
@@ -58,21 +58,21 @@ describe('the grants, features, Home and upload-target path', () => {
     state.readAtImport = true
     await expect(
       Promise.all([
-        import('@/permissions/abilities'),
-        import('@/permissions/features'),
-        import('@/api/middleware/units'),
-        import('@/api/middleware/auth'),
-        import('@/api/services/domain-grants'),
-        import('@/api/services/domain-settings'),
-        import('@/api/services/domain-grant-admin'),
-        import('@/api/services/features'),
-        import('@/api/services/member-ability'),
-        import('@/api/services/home'),
-        import('@/api/services/ai/home-sections'),
-        import('@/api/services/ai/upload-target'),
-        import('@/api/services/uploads/targets'),
-        import('@/api/services/uploads/service'),
-        import('@/api/services/mcp/caller'),
+        import('@rocketflare/kit-core/permissions/internal/abilities'),
+        import('@rocketflare/kit-core/features/internal/resolve'),
+        import('@rocketflare/kit-core/http/middleware/units'),
+        import('@rocketflare/kit-core/http/middleware/auth'),
+        import('@rocketflare/kit-core/org/internal/domain-grants'),
+        import('@rocketflare/kit-core/org/internal/domain-settings'),
+        import('@rocketflare/kit-core/org/domain-grant-admin'),
+        import('@rocketflare/kit-core/features/internal/features'),
+        import('@rocketflare/kit-core/permissions/internal/member-ability'),
+        import('@rocketflare/kit-core/home/home'),
+        import('../../../../packages/kit-ai/src/chat/home-sections'),
+        import('../../../../packages/kit-ai/src/knowledge/documents/upload-target'),
+        import('@rocketflare/kit-core/files/upload-targets'),
+        import('@rocketflare/kit-core/files/uploads'),
+        import('../../../../packages/kit-mcp/src/caller'),
         import('@/api/routes/home'),
         import('@/api/routes/domain-grants'),
       ])
@@ -85,26 +85,26 @@ describe('the hooks and event-subscriber path', () => {
     state.readAtImport = true
     await expect(
       Promise.all([
-        import('@/api/services/events/subscribers'),
-        import('@/api/services/events/emit'),
-        import('@/api/queues/handlers/event-deliver'),
-        import('@/api/queues/handlers/tenant-purge'),
-        import('@/api/services/unit-hooks'),
-        import('@/api/utils/db/tenant-helpers'),
-        import('@/api/services/admin'),
-        import('@/api/services/admin-console'),
-        import('@/api/services/members'),
-        import('@/api/services/idp-tenancy'),
-        import('@/api/services/auth'),
-        import('@/api/services/tenant-admin'),
-        import('@/api/services/agents/triggers'),
-        import('@/api/auth/oauth-sign-in'),
-        import('@/api/auth/magic-link-sign-in'),
-        import('@/api/auth/dev-login'),
+        import('@rocketflare/kit-core/events/internal/subscribers'),
+        import('@rocketflare/kit-core/events/internal/emit'),
+        import('../../../../packages/kit-core/src/events/event-deliver'),
+        import('../../../../packages/kit-core/src/org/tenant-purge'),
+        import('../../../../packages/kit-core/src/units/unit-hooks'),
+        import('@rocketflare/kit-core/org/internal/tenant-creation'),
+        import('@rocketflare/kit-core/admin/internal/admin'),
+        import('@rocketflare/kit-core/admin/admin-console'),
+        import('@rocketflare/kit-core/org/members'),
+        import('@rocketflare/kit-core/identity/idp/internal/idp-tenancy'),
+        import('@rocketflare/kit-core/identity/admission'),
+        import('@rocketflare/kit-core/org/tenant-admin'),
+        import('@rocketflare/kit-agents/runs/triggers'),
+        import('@rocketflare/kit-core/identity/sign-in/oauth-sign-in'),
+        import('@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'),
+        import('@rocketflare/kit-core/identity/sign-in/dev-login'),
         import('@/api/routes/admin'),
         import('@/api/routes/members'),
         import('@/api/routes/tenants'),
-        import('@/api/routes/identity-events'),
+        import('@rocketflare/kit-core/identity/idp/identity-events-router'),
       ])
     ).resolves.toHaveLength(20)
   })
@@ -116,35 +116,35 @@ describe('the app and the readers that take the list', () => {
     await expect(
       Promise.all([
         import('@/api/index'),
-        import('@/api/utils/routes/api-prefixes'),
-        import('@/api/middleware/public-sites'),
-        import('@/api/services/prompts'),
-        import('@/api/services/budgets'),
-        import('@/api/services/ai/prompt-admin'),
-        import('@/api/services/ai/agent-models'),
-        import('@/api/services/ai/tools'),
-        import('@/api/services/ai/tools/egress'),
-        import('@/api/services/ai/chat-turn'),
-        import('@/api/services/ai/contextualize'),
-        import('@/api/services/ai/ingest'),
-        import('@/api/services/ai/documents'),
-        import('@/api/services/agents/autonomy-limits'),
-        import('@/api/services/agents/inventory'),
-        import('@/api/services/agents/runtime'),
-        import('@/api/services/agents/replay'),
-        import('@/api/services/agents/runs'),
-        import('@/api/services/knowledge/registry'),
-        import('@/api/services/knowledge/extract'),
-        import('@/api/services/knowledge/facts-read'),
-        import('@/api/services/knowledge/review'),
-        import('@/api/services/knowledge/lookup'),
-        import('@/api/services/mcp/tools'),
-        import('@/api/services/mcp/admin'),
-        import('@/api/workflows/agent-run-body'),
+        import('@rocketflare/kit-core/http/api-prefixes'),
+        import('@rocketflare/kit-core/http/middleware/public-sites'),
+        import('@rocketflare/kit-ai/prompts/internal/registry'),
+        import('@rocketflare/kit-agents/budgets/budgets'),
+        import('@rocketflare/kit-ai/prompts/prompt-admin'),
+        import('@rocketflare/kit-ai/models/agent-models'),
+        import('@rocketflare/kit-ai/knowledge/tools'),
+        import('@rocketflare/kit-ai/tool-loop/internal/egress'),
+        import('@rocketflare/kit-ai/chat/chat-turn'),
+        import('@rocketflare/kit-ai/knowledge/documents/internal/contextualize'),
+        import('@rocketflare/kit-ai/knowledge/documents/ingest'),
+        import('@rocketflare/kit-ai/knowledge/documents/documents'),
+        import('@rocketflare/kit-agents/governance/autonomy-limits'),
+        import('@rocketflare/kit-agents/governance/inventory'),
+        import('@rocketflare/kit-agents/runtime/internal/runtime'),
+        import('@rocketflare/kit-agents/runtime/internal/replay'),
+        import('@rocketflare/kit-agents/runs/internal/runs'),
+        import('@rocketflare/kit-ai/knowledge/facts/internal/registry'),
+        import('@rocketflare/kit-ai/knowledge/facts/internal/extract'),
+        import('../../../../packages/kit-ai/src/knowledge/facts/facts-read'),
+        import('../../../../packages/kit-ai/src/knowledge/facts/review'),
+        import('../../../../packages/kit-ai/src/knowledge/facts/lookup'),
+        import('../../../../packages/kit-mcp/src/tools'),
+        import('@rocketflare/kit-mcp/admin'),
+        import('@rocketflare/kit-agents/runtime/internal/agent-run-body'),
         import('@/plugins/api'),
-        import('@/plugins/api/knowledge'),
-        import('@/plugins/api/chat'),
-        import('@/plugins/api/http'),
+        import('@rocketflare/kit-sdk/knowledge'),
+        import('@rocketflare/kit-sdk/chat'),
+        import('@rocketflare/kit-sdk/http'),
         import('@/units/app-units'),
       ])
     ).resolves.toHaveLength(31)
@@ -154,7 +154,7 @@ describe('the app and the readers that take the list', () => {
 describe('an undefined unit', () => {
   it('fails where the list is read, naming the barrel and its position', async () => {
     const { serverUnits } = await import('@/units/server')
-    const { UnitListError } = await import('@/api/units')
+    const { UnitListError } = await import('@rocketflare/kit-core/units/units')
     state.plugins = [{ shared: { id: 'first', label: 'First' } }, undefined]
     expect(() => [...serverUnits]).toThrow(UnitListError)
     expect(() => serverUnits.length).toThrow(
@@ -171,7 +171,7 @@ describe('an undefined unit', () => {
   })
 
   it('stops a cron tick before any task runs', async () => {
-    const { dispatchScheduled } = await import('@/api/scheduled')
+    const { dispatchScheduled } = await import('@rocketflare/kit-core/jobs/internal/scheduled')
     const { kit } = await import('@/kit')
     state.plugins = [undefined]
     const inv = {

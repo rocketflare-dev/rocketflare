@@ -7,9 +7,9 @@
  * Never auto-submit: a scanner that runs scripts would sign in for the person again.
  */
 import { EnvelopeOpenIcon } from '@heroicons/react/24/outline'
+import { AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { useState } from 'react'
 import { Navigate, useSearchParams } from 'react-router'
-import { AuthCard } from '@/ui/components/AuthCard'
 
 export default function MagicLinkConfirm() {
   const [searchParams] = useSearchParams()

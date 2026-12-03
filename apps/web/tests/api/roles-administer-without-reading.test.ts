@@ -11,13 +11,19 @@
  * a run stamped `groups` of a unit the admin holds no grant in, a document shared with a group
  * they are not in — and keeps the rest.
  */
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import {
+  kitRoles,
+  type RoleMatrix,
+  roleMatrixOf,
+  withCells,
+  withProperties,
+} from '@rocketflare/kit-core/permissions/internal'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { recipientsFor } from '@/api/services/agents/hitl'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
-import { KIT_UNIT_IDS } from '@/api/units'
 import {
   agentRuns,
   documentGroups,
@@ -27,7 +33,8 @@ import {
   groupTypes,
 } from '@/db/schema'
 import { kit } from '@/kit'
-import { kitRoles, type RoleMatrix, roleMatrixOf, withCells, withProperties } from '@/permissions'
+import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   createTestSession,
   createTestTenant,
@@ -38,7 +45,6 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

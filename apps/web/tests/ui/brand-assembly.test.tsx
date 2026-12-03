@@ -6,16 +6,16 @@
  * render one) the neutral brand shows and nothing throws.
  */
 
+import { AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
+import type { KitBrand } from '@rocketflare/kit-ui/kit-ui'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AuthCard } from '@/ui/components/AuthCard'
-import SideNav from '@/ui/components/SideNav'
-import { LogoMark } from '@/ui/components/shared/LogoMark'
-import type { KitBrand } from '@/ui/lib/kit-ui'
 import Login from '@/ui/pages/Login'
+import { LogoMark } from '../../../../packages/kit-ui/src/components/shared/LogoMark'
 import {
   createTestQueryClient,
   makeSession,

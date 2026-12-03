@@ -9,8 +9,8 @@
  * `App.tsx` guards the page with the same const), so a moved item still opens exactly where its
  * page does. Profile and Notifications live in the header's `UserMenu`.
  */
-import type { NavConfig } from '@/ui/components/SideNav'
-import { KIT_NAV } from '@/ui/lib/kit-nav'
+import type { NavConfig } from '@rocketflare/kit-ui/components/shell/SideNav'
+import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
 
 export const NAV: NavConfig = [
   {

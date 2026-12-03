@@ -6,21 +6,22 @@
  * tree's. The tree is followed through `agent_runs.parent_run_id`, inside the run's tenant only.
  * An agent's daily cap reads every run of THAT agent in the tenant, and no other.
  */
+
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it, vi } from 'vitest'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns, aiUsage } from '@/db/schema'
 import {
   AgentBudgetExceededError,
   createRunMeter,
   type RunBudget,
-} from '@/api/services/agents/budget'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { runTimeline } from '@/api/services/agents/timeline'
-import type { Logger } from '@/api/utils/core/logger'
-import { loadConfig } from '@/config'
-import { agentRuns, aiUsage } from '@/db/schema'
+} from '../../../../../packages/kit-agents/src/budgets/meter'
+import { runTimeline } from '../../../../../packages/kit-agents/src/runs/timeline'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
-import { createTestEnv } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

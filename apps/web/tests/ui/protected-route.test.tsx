@@ -1,8 +1,8 @@
+import { ProtectedRoute } from '@rocketflare/kit-ui/components/guards/ProtectedRoute'
+import { RequireGuard } from '@rocketflare/kit-ui/components/guards/RequireGuard'
 import { screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { ProtectedRoute } from '@/ui/components/ProtectedRoute'
-import { RequireGuard } from '@/ui/components/RequireGuard'
 import {
   makeSession,
   makeTenant,

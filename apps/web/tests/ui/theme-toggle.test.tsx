@@ -1,6 +1,6 @@
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import ThemeToggle from '@/ui/components/ThemeToggle'
+import ThemeToggle from '../../../../packages/kit-ui/src/components/shell/ThemeToggle'
 
 describe('ThemeToggle', () => {
   it('defaults to rocketflare-light and toggles to rocketflare-dark, persisting to localStorage', () => {

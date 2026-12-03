@@ -13,7 +13,7 @@ import {
   getBudgetOverviewRoute,
   removeBudgetOverrideRoute,
   setBudgetOverrideRoute,
-} from '@rocketflare/shared/routes/budgets'
+} from '@rocketflare/kit-contracts/routes/budgets'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

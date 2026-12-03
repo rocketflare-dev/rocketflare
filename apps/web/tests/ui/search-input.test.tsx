@@ -7,7 +7,7 @@
 import { act, fireEvent, render, screen } from '@testing-library/react'
 import { useState } from 'react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { SearchInput } from '@/ui/components/shared/SearchInput'
+import { SearchInput } from '../../../../packages/kit-ui/src/components/shared/SearchInput'
 
 beforeEach(() => {
   vi.useFakeTimers()

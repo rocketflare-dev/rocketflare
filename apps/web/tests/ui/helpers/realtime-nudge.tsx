@@ -4,13 +4,14 @@
  * under every key in `cached`, delivers the event, and answers the names of the queries it
  * invalidated, sorted. Call `resetRealtime()` after each test.
  */
+
+import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { expect } from 'vitest'
-import { WebSocketProvider } from '@/ui/components/WebSocketProvider'
-import { websocketClient } from '@/ui/lib/websocketClient'
-import { useWebSocketStore } from '@/ui/stores/websocketStore'
+import { websocketClient } from '../../../../../packages/kit-ui/src/streams/websocketClient'
+import { useWebSocketStore } from '../../../../../packages/kit-ui/src/streams/websocketStore'
 import { IDS, makeSession, renderWithProviders } from './renderWithProviders'
 
 class FakeSocket {

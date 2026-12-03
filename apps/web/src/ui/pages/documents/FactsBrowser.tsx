@@ -10,18 +10,18 @@
  * apart from the other views' params so they never collide.
  */
 import { CubeIcon, FunnelIcon } from '@heroicons/react/24/outline'
-import { entityPath, type KnowledgeFacetValue } from '@rocketflare/shared/ai/knowledge-facts'
-import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
+import { entityPath, type KnowledgeFacetValue } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import {
   EmptyState,
   PaginationControls,
   SearchInput,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useKnowledgeEntities } from '@/ui/hooks/useKnowledge'
-import { formatDate } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { formatDate } from '@rocketflare/kit-ui/display/format'
+import { useKnowledgeEntities } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 
 /** The URL params this view owns. */
 export const FACTS_VIEW_PARAMS = ['ftype', 'fsource', 'needs', 'fq', 'fpage'] as const

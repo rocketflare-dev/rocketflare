@@ -6,10 +6,11 @@
  * hands that person's open leads back to the pool (an event handler), and the qualify agent uses
  * this domain's leads tool and HR's availability tool in one run. docs/CONCEPTS.md §20.
  */
+
+import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
+import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
 import type { FeatureDefinition } from '../features'
-import { paginatedResponse, paginationQuerySchema } from '../pagination'
-import type { SharedDomain } from '../plugins/types'
 
 export const EXAMPLE_SALES_ID = 'example-sales'
 

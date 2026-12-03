@@ -2,9 +2,11 @@
  * `POST /auth/dev-login`: development only — 404 elsewhere; creates/finds the user, bypasses
  * gating, sets the cookie, answers with the session response.
  */
+
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { users } from '@/db/schema'
 import {
   createTestTenantWithUser,
@@ -14,7 +16,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

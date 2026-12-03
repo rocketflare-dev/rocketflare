@@ -5,10 +5,17 @@
  * pins the kit's own tool list, which a copy extends.
  */
 
+import {
+  coreToolUnit,
+  pluginToolUnits,
+} from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import {
+  readToolEgress,
+  stubToolContext,
+  type ToolUnit,
+} from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import { describe, expect, it } from 'vitest'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import { readToolEgress, stubToolContext, type ToolUnit } from '@/api/services/ai/tools/egress'
-import { coreToolUnit, pluginToolUnits } from '@/api/services/ai/tools/tool-units'
 import { loadConfig } from '@/config'
 import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import {

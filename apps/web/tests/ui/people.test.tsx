@@ -1,4 +1,4 @@
-import { BUILT_IN_ROLE_KEYS } from '@rocketflare/shared/kit/roles'
+import { BUILT_IN_ROLE_KEYS } from '@rocketflare/kit-contracts/registry/roles'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseEmailList } from '@/ui/pages/settings/InviteModal'

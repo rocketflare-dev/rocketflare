@@ -14,10 +14,10 @@
  * viewer's `<object>` carries the relaxed framing headers too.
  */
 
-import { platformOf } from '../middleware/platform'
-import { deleteFile, openFile } from '../services/ai/files'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
+import { deleteFile, openFile } from '@rocketflare/kit-ai/knowledge/documents/files'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
 
 export const filesRouter = createRouter()
 

@@ -5,11 +5,11 @@
  * registry-dependent body — written as contracts here and checked by type and at run time. The
  * `expectTypeOf` lines are checked by `pnpm typecheck`.
  */
-import { kitAguiEventSchema } from '@rocketflare/shared/ai/agui'
-import { resolveInterruptRequestSchema } from '@rocketflare/shared/ai/interrupts'
-import type { KitContractsSlice } from '@rocketflare/shared/kit/contracts'
-import { exportAuditRoute, startAgentRunRoute } from '@rocketflare/shared/routes/agents'
-import { agentRunAguiStreamRoute } from '@rocketflare/shared/routes/agents-stream'
+import { kitAguiEventSchema } from '@rocketflare/kit-contracts/ai/agui'
+import { resolveInterruptRequestSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import { exportAuditRoute, startAgentRunRoute } from '@rocketflare/kit-contracts/routes/agents'
+import { agentRunAguiStreamRoute } from '@rocketflare/kit-contracts/routes/agents-stream'
 import {
   type AnyRouteContract,
   bodySchemaOf,
@@ -23,9 +23,9 @@ import {
   type RouteResponse,
   type RouteSlice,
   responseSchemaOf,
-} from '@rocketflare/shared/routes/contract'
-import { listMembersRoute } from '@rocketflare/shared/routes/members'
-import { getTraceRoute } from '@rocketflare/shared/routes/traces'
+} from '@rocketflare/kit-contracts/routes/contract'
+import { listMembersRoute } from '@rocketflare/kit-contracts/routes/members'
+import { getTraceRoute } from '@rocketflare/kit-contracts/routes/traces'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import { testHost } from '../helpers/entry-points'

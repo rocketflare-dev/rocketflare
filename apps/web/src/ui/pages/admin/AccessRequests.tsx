@@ -5,17 +5,20 @@
  */
 
 import { InboxArrowDownIcon } from '@heroicons/react/24/outline'
-import type { AccessRequest, AccessRequestStatus } from '@rocketflare/shared/access-requests'
-import { useState } from 'react'
+import type {
+  AccessRequest,
+  AccessRequestStatus,
+} from '@rocketflare/kit-contracts/identity/access-requests'
 import {
   EmptyState,
   PaginationControls,
   SearchInput,
   SectionPanel,
   SkeletonRows,
-} from '@/ui/components/shared'
-import { useAdminAccessRequests } from '@/ui/hooks/useAdminAccessRequests'
-import { formatDate } from '@/ui/lib/format'
+} from '@rocketflare/kit-ui/components/shared'
+import { formatDate } from '@rocketflare/kit-ui/display/format'
+import { useAdminAccessRequests } from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
+import { useState } from 'react'
 import { ApproveRequestModal, RejectRequestModal } from './ApproveRequestModal'
 
 const STATUS_TABS: { value: AccessRequestStatus; label: string }[] = [

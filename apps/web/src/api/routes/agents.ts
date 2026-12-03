@@ -20,26 +20,8 @@
  * unit through a domain grant every run of that unit's agents (`services/agents/visibility.ts`).
  */
 
-import {
-  agentRunListQuerySchema,
-  agentStatsQuerySchema,
-  bindableAgentListQuerySchema,
-  createAgentRunBatchRequestSchema,
-  createAgentRunRequestSchema,
-} from '@rocketflare/shared/ai/agents'
-import {
-  createSteeringNoteRequestSchema,
-  interruptInboxQuerySchema,
-  resolveInterruptRequestSchema,
-} from '@rocketflare/shared/ai/interrupts'
-import unitDoors from '../../units/public-functions.json'
-import { contractsOf } from '../middleware/contracts'
-import { hostOf } from '../middleware/host'
-import { platformOf } from '../middleware/platform'
-import { unitsOf } from '../middleware/units'
-import { answerInterrupt, listInterruptInbox } from '../services/agents/asks'
-import { tenantInventory } from '../services/agents/inventory'
-import { agentDirectory, listAgentInfo } from '../services/agents/registry'
+import { tenantInventory } from '@rocketflare/kit-agents/governance/inventory'
+import { answerInterrupt, listInterruptInbox } from '@rocketflare/kit-agents/interrupts/asks'
 import {
   agentsOpenTo,
   bindableAgentsOpenTo,
@@ -47,7 +29,7 @@ import {
   startRun,
   startRunBatch,
   steerRun,
-} from '../services/agents/run-actions'
+} from '@rocketflare/kit-agents/runs/run-actions'
 import {
   getRunAgui,
   getRunDetail,
@@ -55,14 +37,32 @@ import {
   getRunTimeline,
   listRuns,
   loadRun,
-} from '../services/agents/run-reads'
-import { resolveStreamCursor, streamRunAgui } from '../services/agents/run-stream'
-import { agentStats } from '../services/agents/stats'
-import type { AppContext } from '../types'
-import { paginated } from '../utils/routes/pagination'
-import { withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate } from '../utils/routes/validate'
+} from '@rocketflare/kit-agents/runs/run-reads'
+import { resolveStreamCursor, streamRunAgui } from '@rocketflare/kit-agents/runs/run-stream'
+import { agentStats } from '@rocketflare/kit-agents/runs/stats'
+import {
+  createSteeringNoteRequestSchema,
+  interruptInboxQuerySchema,
+  resolveInterruptRequestSchema,
+} from '@rocketflare/kit-contracts/ai/interrupts'
+import { contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { validate } from '@rocketflare/kit-core/http/validate'
+import {
+  agentRunListQuerySchema,
+  agentStatsQuerySchema,
+  bindableAgentListQuerySchema,
+  createAgentRunBatchRequestSchema,
+  createAgentRunRequestSchema,
+} from '@rocketflare/shared/ai/agents'
+import unitDoors from '../../units/public-functions.json'
+import { agentDirectory, listAgentInfo } from '../services/agents/registry'
 import { agentsAuditRouter } from './agents-audit'
 import { agentsAutonomyRouter } from './agents-autonomy'
 

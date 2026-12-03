@@ -18,20 +18,26 @@
  *     upload, `prepare` then `confirm`, its `contentTypes` 415, no `fields` without a schema; no
  *     URL for a key that already holds an object.
  */
-import { ERROR_CODES } from '@rocketflare/shared/errors'
-import { and, eq, isNotNull } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { prunePendingUploadsTask } from '@/api/scheduled'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import {
   MAX_WORKER_UPLOAD_BYTES,
   prunePendingUploads,
   UPLOAD_CONFIRM_GRACE_SECONDS,
-} from '@/api/services/uploads/service'
+} from '@rocketflare/kit-core/files/uploads'
+import { prunePendingUploadsTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import {
+  createTestEnv,
+  MemoryR2Bucket,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq, isNotNull } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { pendingUploads, users } from '@/db/schema'
-import { presignUrl } from '@/platform/cloudflare/sigv4'
 import type { PluginUploadTarget } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { presignUrl } from '../../../../packages/kit-platform-cloudflare/src/sigv4'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -51,7 +57,6 @@ import {
   putUpload,
   ticketOf,
 } from '../helpers/uploads'
-import { createTestEnv, MemoryR2Bucket, stubs, type TestEnv } from '../mocks/bindings'
 
 const confirmed: { key: string; state: Record<string, unknown>; size: number }[] = []
 const receipts: PluginUploadTarget<{ note: string }> = {

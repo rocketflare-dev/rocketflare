@@ -7,13 +7,14 @@
  * The kit never imports this file: a route, a cron or the Workflow body hands `agentDirectory` to
  * the services it calls.
  */
+
+import { type AnyAgentDefinition, createAgentDirectory } from '@rocketflare/kit-agents/definition'
+import { toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
+import { onceRecord } from '@rocketflare/kit-core/units/live-record'
 import type { AgentInfo, AgentKey } from '@rocketflare/shared/ai/agents'
-import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
-import { CORE_UNIT_ID } from '@rocketflare/shared/domain-grants'
 import { serverUnits } from '../../../units/server'
-import { onceRecord } from '../../utils/core/live-record'
-import { toolInputSchema } from '../ai/agent-loop'
-import { type AnyAgentDefinition, createAgentDirectory } from './definition'
 import { researchTopicAgent, researchTopicPrompt } from './examples/research-topic'
 import { summarizeTextAgent, summarizeTextPrompt } from './examples/summarize-text'
 import { triageResearchAgent, triageResearchPrompt } from './examples/triage-research'
@@ -28,7 +29,7 @@ export type {
   AgentInterruptAsk,
   AgentRunEnv,
   AnyAgentDefinition,
-} from './definition'
+} from '@rocketflare/kit-agents/definition'
 
 /** The built-in agents. A plugin adds its own through `ServerPlugin.agents`. */
 const CORE_AGENTS = {

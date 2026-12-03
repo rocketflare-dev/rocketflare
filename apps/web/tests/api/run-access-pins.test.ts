@@ -15,18 +15,19 @@
  */
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { listRuns, requireRun } from '@rocketflare/kit-agents/runs/run-reads'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/shared/ai/interrupts'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AnyAgentDefinition } from '@/api/services/agents/definition'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
 import { AGENTS } from '@/api/services/agents/registry'
-import { listRuns, requireRun } from '@/api/services/agents/run-reads'
-import { parkRun } from '@/api/services/agents/runs'
-import { resolveMcpMember } from '@/api/services/mcp/caller'
-import type { AuthContext } from '@/api/types'
 import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -42,7 +43,6 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { enableMcp, mcpTestEnv } from '../helpers/mcp'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

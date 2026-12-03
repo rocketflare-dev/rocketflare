@@ -2,11 +2,16 @@
  * The hand-over from Home's composer to Chat: the router state carries the message, the chat page
  * sends it exactly once when the thread is ready, and clears the state so a reload cannot resend.
  */
+
+import {
+  chatHandOverState,
+  readHandOver,
+  useHandOverMessage,
+} from '@rocketflare/kit-ui/hooks/useHandOver'
 import { renderHook } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter, useLocation } from 'react-router'
 import { describe, expect, it, vi } from 'vitest'
-import { chatHandOverState, readHandOver, useHandOverMessage } from '@/ui/hooks/useHandOver'
 
 describe('chat hand-over', () => {
   it('reads only a non-empty string message from the state', () => {

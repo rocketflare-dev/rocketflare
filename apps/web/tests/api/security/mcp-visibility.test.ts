@@ -7,15 +7,17 @@
  * The case table is keyed by tool name and checked against what the server actually lists: a new
  * core tool that reaches MCP without a visibility case here fails this file.
  */
+
+import { CORE_TOOL_NAMES, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { accessScopeForUser } from '@/api/services/access'
-import { CORE_TOOL_NAMES, toolsFor } from '@/api/services/ai/tools'
-import { setTenantOverride } from '@/api/services/features'
-import { MCP_GET_DOCUMENT_MAX_CHARS } from '@/api/services/mcp/server'
 import { loadConfig } from '@/config'
 import { documents, groupMembers, groups, groupTypes } from '@/db/schema'
+import { MCP_GET_DOCUMENT_MAX_CHARS } from '../../../../../packages/kit-mcp/src/server'
 import {
   createTestSession,
   createTestTenant,
@@ -29,7 +31,6 @@ import { seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '../../helpers/mcp'
 import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
-import { stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 

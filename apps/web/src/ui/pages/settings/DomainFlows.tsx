@@ -11,10 +11,15 @@
  *
  * Nothing is drawn when no unit reads from another; the unit views say it all.
  */
-import type { DomainUnit } from '@rocketflare/shared/domain-grants'
+import type { DomainUnit } from '@rocketflare/kit-contracts/org/domain-grants'
+import { SectionPanel } from '@rocketflare/kit-ui/components/shared'
+import {
+  type FlowEdge,
+  flowPath,
+  flowsOf,
+  layoutFlows,
+} from '@rocketflare/kit-ui/display/domain-flows'
 import { useId, useLayoutEffect, useMemo, useRef, useState } from 'react'
-import { SectionPanel } from '@/ui/components/shared'
-import { type FlowEdge, flowPath, flowsOf, layoutFlows } from '@/ui/lib/domain-flows'
 
 interface DrawnEdge {
   edge: FlowEdge

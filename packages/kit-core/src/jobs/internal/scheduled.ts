@@ -1,0 +1,343 @@
+/**
+ * Cron dispatcher: tasks are registered per cron EXPRESSION by the units — the kit's own
+ * (`kind: 'kit'`, `api/units.ts`), then every installed plugin's and app domain's — and looked up
+ * by the tick's cron, so adding a schedule is one entry in `[triggers] crons` (wrangler.toml — both
+ * files) and one task in a unit's `scheduledTasks`. Every task is try/caught and logged
+ * individually; one failing task never blocks the others. The Worker's `scheduled` entry
+ * (`platform/cloudflare/scheduled.ts`) builds the invocation — config validated the same way
+ * `fetch` does it, the platform, the database opener — and calls `dispatchScheduled` with the app's
+ * host; the tick's handle closes after everything a task deferred. Nothing here reads a unit list
+ * at import: the table is derived from `host.units` on every tick.
+ *
+ * The kit-core tasks live here; the agents' and the MCP server's live in their own packages'
+ * units (`services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`).
+ */
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import { lt, sql } from 'drizzle-orm'
+import type { AppConfig } from '../../config/registry'
+import { affected, type Database, type KitDatabase } from '../../db/client'
+import { pluginEvents } from '../../events/internal/tables/plugin-events'
+import { prunePendingUploads } from '../../files/uploads'
+import { pruneMagicLinkTokens } from '../../identity/sign-in/magic-link'
+import { userSessions } from '../../identity/tables/user-sessions'
+import { type Logger, loggerFor } from '../../observability/logger'
+import { aiSpans } from '../../observability/tables/ai-spans'
+import { tenantsWithUnitOff } from '../../org/internal/domain-switch'
+import { pruneTenantCreationCounters } from '../../org/internal/tenant-creation'
+import { pruneInvitationSendCounters, pruneInvitations } from '../../org/invitations'
+import type { Actor } from '../../permissions/internal/actor'
+import { systemActor } from '../../permissions/internal/system-actor'
+import type { CoreHost, Invocation } from '../../platform/host'
+import type { Platform } from '../../platform/types'
+import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from '../../units/units'
+import { platformActingAs } from './job-actor'
+
+export interface TaskContext {
+  env: RegisteredBindings
+  config: AppConfig
+  db: Database
+  logger: Logger
+  /**
+   * The tick's platform (`src/platform/types.ts`), built once per tick by the app's host: a task
+   * reaches every runtime capability through it, never through `env`.
+   */
+  platform: Platform
+  /**
+   * The app's units (`kit.units`), as the tick's host holds them: what a task hands the kit
+   * services that read the list (a prompt, the features, an emitted event's subscribers).
+   */
+  units: readonly CoreUnit[]
+  /**
+   * The app's contracts (`kit.contracts`), as the tick's host holds them: the closed sets a task
+   * checks a key against.
+   */
+  contracts: KitContracts
+  /**
+   * `ctx.waitUntil` — for fire-and-forget side effects that must outlive the task. Recorded: the
+   * tick's database handle closes only after every promise handed here has settled.
+   */
+  waitUntil: (p: Promise<unknown>) => void
+  /**
+   * The organisations where this task's unit is turned off (Settings → Domains). A task made with
+   * `perTenantTask` never sees them — the kit leaves them out of its iteration. An `allTenants`
+   * task is handed them and must honour them itself: whatever it does FOR an organisation (enqueue
+   * its work, start a run, write its rows) it skips for one in this set, and only work that is
+   * nobody's behaviour (a retention prune of expired rows) may still cover it. Work it enqueues
+   * there is refused anyway (a job of an off unit is dropped, an agent run refused). Absent for a
+   * kit unit's task, which nothing turns off.
+   */
+  tenantsOff?: ReadonlySet<string>
+  /**
+   * The system actor of the unit that registered the task: who a cron task acts as. The jobs it
+   * enqueues through `platform.jobs` carry the same stamp. Optional only so a hand-built context
+   * (a test's) still compiles; the dispatcher always sets it.
+   */
+  actor?: Actor
+}
+
+/** What every cron task has: a name for the logs and the report, and the run. */
+interface ScheduledTaskBase {
+  name: string
+  run(ctx: TaskContext): Promise<void>
+}
+
+/**
+ * A task the kit calls once per organisation, never for one where its unit is off. Made by
+ * `perTenantTask(name, fn)` (`@/plugins/api`): what a unit's task should be.
+ */
+export interface PerTenantScheduledTask extends ScheduledTaskBase {
+  readonly perTenant: true
+  readonly allTenants?: never
+}
+
+/**
+ * A task that genuinely spans every organisation in one run — a cleanup that must also clear where
+ * the unit is off, one statement over every tenant, platform-wide work that belongs to no
+ * organisation. The one explicit opt-out of the kill switch for a cron task: it is told
+ * `tenantsOff` and skips them itself (see {@link TaskContext.tenantsOff}). Every kit task is one.
+ */
+export interface AllTenantsScheduledTask extends ScheduledTaskBase {
+  readonly allTenants: true
+  readonly perTenant?: never
+}
+
+/**
+ * A cron task. The choice between per-organisation and all-organisations is REQUIRED: a task that
+ * makes neither does not compile, so no unit can ship one the scheduler would have to refuse.
+ */
+export type ScheduledTask = PerTenantScheduledTask | AllTenantsScheduledTask
+
+/**
+ * A unit's cron task that is neither `perTenantTask(...)` nor `allTenants: true` — which only an
+ * untyped (JavaScript) or cast task can be, since the type requires the choice — refused because
+ * its unit is turned off for at least one organisation: run as it is, it would run that unit's
+ * code there, and the kit cannot split one run by organisation. Reported as the task's failure;
+ * the other tasks still run.
+ */
+export class UnitTaskUndeclaredError extends Error {
+  constructor(
+    readonly unitId: string,
+    readonly task: string
+  ) {
+    super(
+      `${unitId}: cron task '${task}' was not run — '${unitId}' is turned off for some ` +
+        'organisation, and the task is neither perTenantTask(...) nor allTenants: true'
+    )
+    this.name = 'UnitTaskUndeclaredError'
+  }
+}
+
+/** Whether a task made the per-tenant / all-tenants choice (an untyped one may not have). */
+export function declaresTenancy(task: ScheduledTask): boolean {
+  const { perTenant, allTenants } = task as { perTenant?: unknown; allTenants?: unknown }
+  return Boolean(perTenant) || Boolean(allTenants)
+}
+
+export interface TaskReport {
+  cron: string
+  task: string
+  status: 'ok' | 'failed'
+  durationMs: number
+  error?: unknown
+}
+
+/**
+ * Expired sessions, expired/consumed magic links, expired invitations older than 30 days, and the
+ * daily invitation-mail and organisation-creation counters from before yesterday.
+ */
+export async function runPruneExpired(db: KitDatabase) {
+  const sessions = (
+    await db
+      .delete(userSessions)
+      .where(sql`${userSessions.expiresAt} < now()`)
+      .returning({ id: userSessions.id })
+  ).length
+  const magicLinks = await pruneMagicLinkTokens(db)
+  const invitations = await pruneInvitations(db)
+  const invitationSendCounters = await pruneInvitationSendCounters(db)
+  const tenantCreationCounters = await pruneTenantCreationCounters(db)
+  return { sessions, magicLinks, invitations, invitationSendCounters, tenantCreationCounters }
+}
+
+/** Nightly prune of expired rows: counts are logged so the run is auditable. */
+export const pruneExpired: ScheduledTask = {
+  name: 'pruneExpired',
+  allTenants: true,
+  async run({ db, logger }) {
+    const counts = await runPruneExpired(db)
+    logger.info(counts, 'pruneExpired: removed expired sessions, magic links and invitations')
+  },
+}
+
+/**
+ * Drop `ai_spans` older than `OBSERVABILITY_SPAN_RETENTION_DAYS`. The local trace store is
+ * written on every traced request whether or not a backend is configured, so without this it grows
+ * for ever.
+ *
+ * ONE statement for every tenant, not one DELETE per tenant: a cross-tenant cutoff does not read
+ * the whole table — Postgres answers
+ * `started_at < $1` from the `(tenant_id, started_at)` index with a bitmap scan when the cutoff is
+ * selective, and a sequential scan only when most rows are going anyway. Per tenant would cost
+ * `tenants / 10` round trips, each its own HTTP request under `neon`: minutes for a large
+ * fleet.
+ */
+export async function runPruneAiSpans(db: KitDatabase, retentionDays: number, now = new Date()) {
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
+  // No `.returning()`: a first prune after a busy fortnight can be a lot of rows, and the ids are
+  // not needed — both drivers report the affected count, which `affected()` reads.
+  const spans = affected(await db.delete(aiSpans).where(lt(aiSpans.startedAt, cutoff)))
+  return { spans, cutoff: cutoff.toISOString() }
+}
+
+/** Nightly retention for the local trace store. */
+export const pruneAiSpans: ScheduledTask = {
+  name: 'pruneAiSpans',
+  allTenants: true,
+  async run({ db, config, logger }) {
+    const result = await runPruneAiSpans(db, config.OBSERVABILITY_SPAN_RETENTION_DAYS)
+    logger.info(result, 'pruneAiSpans: removed expired trace spans')
+  },
+}
+
+/**
+ * Drop `plugin_events` older than `EVENTS_RETENTION_DAYS` (D42). A payload may hold personal data —
+ * a form's fields — so the window is short (7 days) and this runs nightly; one DELETE across every
+ * tenant from the `(tenant_id, created_at)` index, for the reason `runPruneAiSpans` gives. A
+ * delivery still retrying past the cutoff (it cannot be: the backoff ends within the hour) finds no
+ * row and is acknowledged.
+ */
+export async function runPruneEvents(db: KitDatabase, retentionDays: number, now = new Date()) {
+  const cutoff = new Date(now.getTime() - retentionDays * 24 * 60 * 60 * 1000)
+  const events = affected(await db.delete(pluginEvents).where(lt(pluginEvents.createdAt, cutoff)))
+  return { events, cutoff: cutoff.toISOString() }
+}
+
+/** Nightly retention for recorded plugin events. */
+export const pruneEvents: ScheduledTask = {
+  name: 'pruneEvents',
+  allTenants: true,
+  async run({ db, config, logger }) {
+    const result = await runPruneEvents(db, config.EVENTS_RETENTION_DAYS)
+    logger.info(result, 'pruneEvents: removed expired plugin events')
+  },
+}
+
+/**
+ * Direct uploads whose URL and confirm window are both over: an unconfirmed one loses its object
+ * (it was never recorded, or its confirm failed), a confirmed one only its row.
+ */
+export const prunePendingUploadsTask: ScheduledTask = {
+  name: 'prunePendingUploads',
+  allTenants: true,
+  async run({ db, platform, logger }) {
+    const result = await prunePendingUploads(db, platform)
+    logger.info(result, 'prunePendingUploads: removed expired direct uploads')
+  },
+}
+
+/**
+ * Cron expression → tasks, from the units in list order: the kit's first, then every installed
+ * plugin's and app domain's, each unit's tasks APPENDED to the expression's list — each task is
+ * try/caught on its own, so a plugin's failure cannot stop the kit's prune. A unit naming a new
+ * cron expression must also add it to `[triggers]` in BOTH tomls; nothing here can do that, and
+ * the parity test is what catches a forgotten one. Derived per tick, never at import.
+ */
+export function scheduledTasksOf(
+  units: readonly CoreUnit[]
+): Record<string, readonly ScheduledTask[]> {
+  const registry: Record<string, ScheduledTask[]> = {}
+  for (const unit of units) {
+    for (const [cron, tasks] of Object.entries(unit.scheduledTasks ?? {})) {
+      registry[cron] = [...(registry[cron] ?? []), ...tasks]
+    }
+  }
+  return registry
+}
+
+/**
+ * The plugin or domain that registered `task` (by identity), so its run is told where that unit is
+ * off; `undefined` for a kit unit's task, which nothing turns off.
+ */
+function unitOfTask(task: ScheduledTask, units: readonly CoreUnit[]): string | undefined {
+  return ownerUnitId(
+    units.find(unit => Object.values(unit.scheduledTasks ?? {}).some(tasks => tasks.includes(task)))
+  )
+}
+
+/** The unit that registered `task`, kit units included: whose system actor runs it. */
+function unitIdOfTask(task: ScheduledTask, units: readonly CoreUnit[]): string {
+  const unit = units.find(u =>
+    Object.values(u.scheduledTasks ?? {}).some(tasks => tasks.includes(task))
+  )
+  return unit?.id ?? KIT_UNIT_IDS.core
+}
+
+/**
+ * Runs every task the host's units register for `cron` in one invocation and returns a per-task
+ * report. The invocation's handle is opened here and closed through `closeWhenSettled`, so a task's
+ * deferred work (`ctx.waitUntil`) still has it. `registry` replaces the derived table for a test
+ * that dispatches tasks of its own; ownership (and so the kill switch) is still read from
+ * `host.units`.
+ */
+export async function dispatchScheduled(
+  host: CoreHost,
+  inv: Invocation,
+  cron: string,
+  registry: Readonly<Record<string, readonly ScheduledTask[]>> = scheduledTasksOf(host.units)
+): Promise<TaskReport[]> {
+  const { env, config, platform } = inv
+  const logger = loggerFor(config, { handler: 'scheduled', cron })
+  const tasks = registry[cron]
+  if (!tasks || tasks.length === 0) {
+    logger.warn({ cron }, 'scheduled: no tasks registered for this cron expression')
+    return []
+  }
+
+  const handle = inv.openDatabase()
+  const reports: TaskReport[] = []
+  try {
+    for (const task of tasks) {
+      const started = Date.now()
+      const taskLogger = logger.child({ task: task.name })
+      try {
+        const unit = unitOfTask(task, host.units)
+        const tenantsOff = unit ? await tenantsWithUnitOff(handle.db, unit) : undefined
+        // A per-tenant task skips the organisations in `tenantsOff` itself (`iterateTenants`), and
+        // an all-tenants one is told them. Only a task that made neither choice — untyped, since
+        // the type requires one — cannot be split by organisation, so it is refused while any
+        // organisation has its unit off.
+        if (unit && tenantsOff?.size && !declaresTenancy(task)) {
+          throw new UnitTaskUndeclaredError(unit, task.name)
+        }
+        const actor = systemActor(unitIdOfTask(task, host.units))
+        await task.run({
+          env,
+          config,
+          db: handle.db,
+          logger: taskLogger,
+          platform: platformActingAs(platform, actor),
+          actor,
+          units: host.units,
+          contracts: host.contracts,
+          waitUntil: p => inv.waitUntil(p),
+          ...(tenantsOff && { tenantsOff }),
+        })
+        reports.push({ cron, task: task.name, status: 'ok', durationMs: Date.now() - started })
+      } catch (error) {
+        taskLogger.error({ err: error }, 'scheduled task failed')
+        reports.push({
+          cron,
+          task: task.name,
+          status: 'failed',
+          durationMs: Date.now() - started,
+          error,
+        })
+      }
+    }
+  } finally {
+    await inv.closeWhenSettled(handle.close)
+  }
+  logger.info({ tasks: reports.map(r => `${r.task}:${r.status}`) }, 'scheduled run complete')
+  return reports
+}

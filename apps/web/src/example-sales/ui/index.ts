@@ -1,12 +1,12 @@
 /** `example-sales`' UI half: one lazy page and its nav item, behind the domain's flag. */
 import { BriefcaseIcon } from '@heroicons/react/24/outline'
+import { defineDomainUi, type NavGuard } from '@rocketflare/kit-sdk/ui-wiring'
 import {
   EXAMPLE_SALES_FLAG,
   EXAMPLE_SALES_ID,
   exampleSalesShared,
 } from '@rocketflare/shared/example-sales/index'
 import { lazy } from 'react'
-import { defineDomainUi, type NavGuard } from '@/plugins/api/ui-wiring'
 import { exampleSalesQueryKeys } from './query-keys'
 
 const LeadsPage = lazy(() => import('./pages/LeadsPage'))

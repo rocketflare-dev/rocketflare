@@ -4,8 +4,9 @@
  * A plugin route mounted outside `/api` (a protocol endpoint) gets the same request-body cap as
  * everything beneath `/api`: the 1 MB JSON limit, before auth and before any database work.
  */
+
+import { MAX_JSON_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
 import { describe, expect, it, vi } from 'vitest'
-import { MAX_JSON_BODY_BYTES } from '@/api/middleware/body-limit'
 import { request } from '../../helpers/request'
 
 vi.mock('@/plugins/server', async importOriginal => {

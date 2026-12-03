@@ -16,10 +16,15 @@
  *   `realtime`.
  */
 
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { requestAccessAs } from '@/api/services/auth'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { requestAccessAs } from '@rocketflare/kit-core/identity/admission'
+import {
+  getMyPreferences,
+  getMyProfile,
+  updateMyPreferences,
+  updateMyProfile,
+} from '@rocketflare/kit-core/identity/profile'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import {
   bulkInviteAs,
   inviteMemberAs,
@@ -27,16 +32,9 @@ import {
   listMyPendingInvitations,
   resendInvitationAs,
   revokeInvitationAs,
-} from '@/api/services/invitation-admin'
-import { createInvitation } from '@/api/services/invitations'
-import { changeMemberRole, listMembers, removeMember } from '@/api/services/members'
-import {
-  getMyPreferences,
-  getMyProfile,
-  updateMyPreferences,
-  updateMyProfile,
-} from '@/api/services/profile'
-import type { Realtime } from '@/api/services/realtime'
+} from '@rocketflare/kit-core/org/invitation-admin'
+import { createInvitation } from '@rocketflare/kit-core/org/invitations'
+import { changeMemberRole, listMembers, removeMember } from '@rocketflare/kit-core/org/members'
 import {
   createTenantAs,
   deleteCurrentTenant,
@@ -45,8 +43,19 @@ import {
   listMyTenants,
   updateCurrentTenant,
   updateCurrentTenantSettings,
-} from '@/api/services/tenant-admin'
-import type { AuthContext } from '@/api/types'
+} from '@rocketflare/kit-core/org/tenant-admin'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  createTestEnv,
+  MemoryKV,
+  stubs,
+  testHub,
+  testLocks,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import {
   accessRequests,
@@ -59,13 +68,10 @@ import {
   userSessions,
   users,
 } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { RecordingJobsQueue } from '../helpers/platform'
-import { createTestEnv, MemoryKV, stubs, testHub, testLocks } from '../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

@@ -3,8 +3,8 @@
  * file's hooks, then end every pooled handle so connection counts do not climb file after file.
  */
 import '../web/tests/test-app'
+import { closeAllDatabases } from '@rocketflare/kit-core/db/client'
 import { afterAll, beforeAll } from 'vitest'
-import { closeAllDatabases } from '@/db/client'
 import { loadTestApp } from '../web/tests/helpers/test-app'
 
 beforeAll(async () => {

@@ -5,6 +5,11 @@
  * per IP, then 429 `rate_limited` with `Retry-After`; another IP has its own window; a member
  * without `manage AiConfig` spends the same window (the limit precedes the 403); no binding, no limit.
  */
+
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
 import {
   createTestSession,
@@ -15,7 +20,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 

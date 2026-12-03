@@ -7,23 +7,29 @@
  *   - a failed child throws `ChildRunFailedError` into the parent, which may catch it;
  *   - a cancel of the parent cascades; children stay out of the runs list unless asked for.
  */
+
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { enqueueRun, getRun, requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun, finishStep } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { agentRunTimelineSchema } from '@rocketflare/shared/ai/agent-timeline'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { ChildRunFailedError } from '@/api/services/agents/children'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
-import { listInterrupts } from '@/api/services/agents/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, requestCancel } from '@/api/services/agents/runs'
-import { claimStep, executeRun, finishStep } from '@/api/services/agents/runtime'
-import { AiError } from '@/api/services/ai/errors'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { listInterrupts } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { ChildRunFailedError } from '../../../../packages/kit-agents/src/runtime/children'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -31,7 +37,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null } = {
   client: new FakeChatClient([{ text: 'x' }], 'anthropic'),

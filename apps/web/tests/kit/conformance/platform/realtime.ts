@@ -43,9 +43,9 @@
  * identity headers private to the folder, the `ping` → `pong` auto-response, a 400 for anything but
  * an upgrade, `null` without the `NOTIFICATIONS_HUB` binding.
  */
-import type { RealtimeEvent } from '@rocketflare/shared/kit/realtime'
+import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
+import type { RealtimeHub, RealtimeMember } from '@rocketflare/kit-core/platform/types'
 import { expect, it } from 'vitest'
-import type { RealtimeHub, RealtimeMember } from '@/platform/types'
 import { conformance } from '../index'
 
 /** One admitted connection, as its client sees it. */

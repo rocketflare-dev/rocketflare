@@ -13,10 +13,11 @@
  *
  * Like a plugin's shared entry, this module never imports a composer at runtime.
  */
+
+import { paginatedResponse, paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
+import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { z } from 'zod'
 import type { FeatureDefinition } from '../features'
-import { paginatedResponse, paginationQuerySchema } from '../pagination'
-import type { SharedDomain } from '../plugins/types'
 
 export const EXAMPLE_HR_ID = 'example-hr'
 

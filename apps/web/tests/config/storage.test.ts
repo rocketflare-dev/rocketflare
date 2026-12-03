@@ -3,13 +3,14 @@
  * conformance suite's (`platform-storage-conformance.test.ts`), on the R2 adapter and on the
  * in-memory store.
  */
-import { describe, expect, it } from 'vitest'
+
 import {
   buildStorageKey,
   MAX_FILENAME_LENGTH,
   sanitizeFilename,
   tenantStoragePrefix,
-} from '@/api/services/storage'
+} from '@rocketflare/kit-core/files/internal/storage'
+import { describe, expect, it } from 'vitest'
 
 const TENANT = '11111111-1111-4111-8111-111111111111'
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/

@@ -7,20 +7,20 @@
  * `api/auth/magic-link-sign-in.ts`.
  */
 
-import { magicLinkRequestSchema } from '@rocketflare/shared/auth'
-import { ssoDecisionFor } from '../../../units/sso'
-import { cookieJar } from '../../auth/cookies'
+import { magicLinkRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { validate } from '@rocketflare/kit-core/http/validate'
+import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
   type MagicLinkDeps,
   magicLinkConfirmPath,
   requestEmailSignIn,
   verifyMagicLinkSignIn,
-} from '../../auth/magic-link-sign-in'
-import { hostOf } from '../../middleware/host'
-import { platformOf } from '../../middleware/platform'
-import type { AppContext } from '../../types'
-import { createRouter } from '../../utils/routes/router'
-import { validate } from '../../utils/routes/validate'
+} from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import { ssoDecisionFor } from '../../../units/sso'
 
 export const magicLinkRouter = createRouter()
 

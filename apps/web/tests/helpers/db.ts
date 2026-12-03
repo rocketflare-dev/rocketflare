@@ -7,14 +7,14 @@
  */
 
 import { readFileSync } from 'node:fs'
-import { sql } from 'drizzle-orm'
 import {
   closeAllDatabases,
   type Database,
   getScriptDatabase,
   type KitDatabase,
   rows,
-} from '@/db/client'
+} from '@rocketflare/kit-core/db/client'
+import { sql } from 'drizzle-orm'
 import {
   checkoutComment,
   checkoutDatabaseName,

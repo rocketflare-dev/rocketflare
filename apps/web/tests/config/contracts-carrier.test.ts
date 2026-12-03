@@ -4,23 +4,24 @@
  * it throws rather than answering an empty registry. The consumers answer from the contracts they
  * are HANDED: a contracts object built from fewer units knows fewer flags, agents and job types.
  */
-import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+
+import { stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { requireFeatureKey } from '@rocketflare/kit-core/admin/admin-console'
+import { resolveFeatures } from '@rocketflare/kit-core/features/internal/resolve'
 import {
   ContractsNotMountedError,
   contractsMiddleware,
   contractsOf,
-} from '@/api/middleware/contracts'
-import { requireFeatureKey } from '@/api/services/admin-console'
-import { stubToolContext } from '@/api/services/ai/tools/egress'
-import type { AppEnv } from '@/api/types'
+} from '@rocketflare/kit-core/http/middleware/contracts'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { resolveFeatures } from '@/permissions/features'
 import { testContractsMiddleware, testHost } from '../helpers/entry-points'
 import { FIXTURE_FLAG, fixtureShared } from '../helpers/fixture-agents'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit alone, and the kit with one unit (the fixture unit, which declares a flag). Their closed
 // sets differ from the app's, so the compiler refuses them where the app's contracts are expected

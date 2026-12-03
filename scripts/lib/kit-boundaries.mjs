@@ -55,6 +55,7 @@
  * - a bindings object is an identifier named `env` or `bindings` or ending in `Env`/`Bindings`, or
  *   a member named `env` (`c.env`, `ctx.env`, `this.env`), never `process.env`; casts, `!` and
  *   parentheses around it are seen through;
+ * - a type test (`type-tests/`, `*.test-d.ts`) reads none: it is compiled, never run;
  * - a read is a member access of a binding name on such an object (optional chaining included), a
  *   destructuring of one from it (a declaration, an assignment, or a parameter whose type is a name
  *   ending in `Env`/`Bindings`), or, type-only, `Pick<X, 'NAME'>` / `X['NAME']` where X is such a
@@ -128,6 +129,13 @@ export {
 
 export const BASELINE_FILE = 'scripts/kit-boundaries-baseline.txt'
 export const BINDING_BASELINE_FILE = 'scripts/kit-boundaries-bindings-baseline.txt'
+/**
+ * A type test: a file under a `type-tests/` folder or named `*.test-d.ts`, compiled by a program
+ * and never run. Its imports are edges like any file's; what it "reads" off a bindings type is
+ * an assertion about the registry, not a binding read.
+ */
+export const isTypeTest = file => /(^|\/)type-tests\//.test(file) || /\.test-d\.tsx?$/.test(file)
+
 /** The kind of a binding-read line, kept out of `KINDS`: a read is not an import edge. */
 export const BINDING_READ = 'binding-read'
 export const PLATFORM_PACKAGE = 'kit-platform-cloudflare'
@@ -1115,7 +1123,9 @@ export function analyse(repoRoot, options = {}) {
     }
     if (!platformBound(self)) continue
     const own = self.kind === 'plugin' ? ownBindings.get(self.group.slice('plugin:'.length)) : null
-    for (const r of deps.bindingReads) {
+    // A type test asserts what the registry gives a program (`RegisteredBindings['JOBS_QUEUE']`
+    // is `unknown` alone); it is never run, so it reads no binding.
+    for (const r of isTypeTest(file) ? [] : deps.bindingReads) {
       if (!own?.has(r.name)) bindingReads.push({ file, group: self.group, ...r })
     }
     for (const g of deps.globals) {

@@ -2,9 +2,10 @@
  * Markdown from a model or a document never makes the browser fetch anything by itself: an image
  * is shown as a link the reader can choose to follow.
  */
+
+import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { Markdown } from '@/ui/components/ai/Markdown'
 import { renderWithProviders } from './helpers/renderWithProviders'
 
 describe('Markdown images', () => {

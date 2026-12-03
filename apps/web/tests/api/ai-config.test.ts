@@ -4,16 +4,18 @@
  * it inside the scope; delete; list never leaks a key; member 403 on writes / 200 on reads; 401
  * unauthenticated; tenant isolation; readiness tenant / platform / none; provider validation 400s.
  */
+
+import { resolveDecisions } from '@rocketflare/kit-ai/models/internal/resolve'
 import {
   aiConfigSchema,
   aiReadinessSchema,
   DEFAULT_MODELS,
   WORKERS_AI_CHAT_MODEL,
-} from '@rocketflare/shared/ai/config'
+} from '@rocketflare/kit-contracts/ai/config'
+import { decrypt } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { decrypt } from '@/api/auth/oauth-encryption'
-import { resolveDecisions } from '@/api/services/ai/resolve'
 import { loadConfig } from '@/config'
 import { aiConfigs } from '@/db/schema'
 import {
@@ -27,7 +29,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

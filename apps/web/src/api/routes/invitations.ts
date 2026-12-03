@@ -8,15 +8,20 @@
  * caller's `auth` and the raw path id, and answers. The CASL action, the id's shape, the tenant,
  * who may issue which role, the email job, the activity rows and the nudges are the service's.
  */
-import { paginationQuerySchema } from '@rocketflare/shared/pagination'
+
 import {
   bulkInviteRequestSchemaFor,
   inviteMemberRequestSchemaFor,
   type TenantRole,
-} from '@rocketflare/shared/tenants'
-import type { z } from 'zod'
-import { platformOf } from '../middleware/platform'
-import { requestRoleContracts } from '../middleware/units'
+} from '@rocketflare/kit-contracts/org/tenants'
+import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { requestRoleContracts } from '@rocketflare/kit-core/http/middleware/units'
+import { paginated } from '@rocketflare/kit-core/http/pagination'
+import { withAccountAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { validate, validateFor } from '@rocketflare/kit-core/http/validate'
 import {
   bulkInviteAs,
   inviteMemberAs,
@@ -24,12 +29,8 @@ import {
   listMyPendingInvitations,
   resendInvitationAs,
   revokeInvitationAs,
-} from '../services/invitation-admin'
-import type { AppContext } from '../types'
-import { paginated } from '../utils/routes/pagination'
-import { withAccountAuth, withAuthAndDb } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
-import { validate, validateFor } from '../utils/routes/validate'
+} from '@rocketflare/kit-core/org/invitation-admin'
+import type { z } from 'zod'
 
 export const invitationsRouter = createRouter()
 

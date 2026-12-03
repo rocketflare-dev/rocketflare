@@ -21,7 +21,7 @@
  *   it (parses); promoting it again is its declared 409.
  */
 
-import type { AnyRouteContract } from '@rocketflare/shared/routes/contract'
+import type { AnyRouteContract } from '@rocketflare/kit-contracts/routes/contract'
 import {
   documentFactsRoute,
   entityCardRoute,
@@ -33,7 +33,7 @@ import {
   promoteCandidatesRoute,
   promoteEntityRoute,
   reviewFactRoute,
-} from '@rocketflare/shared/routes/knowledge'
+} from '@rocketflare/kit-contracts/routes/knowledge'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

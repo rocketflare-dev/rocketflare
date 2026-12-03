@@ -1,7 +1,7 @@
 // `IfCan` / `IfCannot` follow the session's rules; outside an `AbilityProvider` they deny.
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { IfCan, IfCannot } from '@/ui/components/permissions'
+import { IfCan, IfCannot } from '../../../../packages/kit-ui/src/components/permissions'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { makeSession, makeTenant, renderWithProviders } from './helpers/renderWithProviders'
 

@@ -5,9 +5,10 @@
  * app role unable to bypass RLS. Locally the test owner is a real superuser, which is why this
  * needs its own throwaway owner role to catch a regression.
  */
+
+import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { APP_ROLE } from '@/db/schema/rls'
 import { applyDbRoles } from '../../scripts/db-roles'
 import { testDatabaseUrl } from '../helpers/db'
 import { isEphemeralTestRun } from '../helpers/db-safety'

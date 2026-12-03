@@ -7,7 +7,10 @@
  * admit; a first save takes the unit's mode; a core prompt cannot be `groups`; and nothing
  * crosses an organisation.
  */
-import { promptListResponseSchema, promptWithResolvedSchema } from '@rocketflare/shared/ai/prompts'
+import {
+  promptListResponseSchema,
+  promptWithResolvedSchema,
+} from '@rocketflare/kit-contracts/ai/prompts'
 import { EXAMPLE_QUALIFY_LEAD_PROMPT } from '@rocketflare/shared/example-sales/index'
 import {
   createTestSession,

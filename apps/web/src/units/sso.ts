@@ -9,10 +9,13 @@
  * Tests replace this module (`vi.mock('@/units/sso')`) to run the policy over fixtures.
  */
 
-import { evaluateSsoPolicyForAll, type SsoDecision } from '../api/auth/sso-policy'
-import type { Logger } from '../api/utils/core/logger'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import {
+  evaluateSsoPolicyForAll,
+  type SsoDecision,
+} from '@rocketflare/kit-core/identity/sign-in/sso-policy'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { AppConfig } from '../config'
-import type { Database } from '../db/client'
 import { serverUnits } from './server'
 
 export function ssoDecisionFor(

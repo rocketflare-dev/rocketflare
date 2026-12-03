@@ -13,9 +13,11 @@
  * - another tenant's events and limits are never read, written or removed from this one;
  * - a change writes its `autonomy.changed` audit row and its activity row.
  */
+
+import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { recordAudit } from '@/api/services/agents/audit'
 import { activityEvents, auditEvents, autonomyLimits, users } from '@/db/schema'
 import {
   bearerHeader,
@@ -28,7 +30,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

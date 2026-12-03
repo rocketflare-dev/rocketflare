@@ -12,7 +12,7 @@ import {
   getPreferencesRoute,
   updateMeRoute,
   updatePreferencesRoute,
-} from '@rocketflare/shared/routes/me'
+} from '@rocketflare/kit-contracts/routes/me'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'

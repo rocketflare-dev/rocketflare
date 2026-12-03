@@ -1,6 +1,6 @@
+import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type NavGuard, useNavGuard } from '@/ui/hooks/useNavGuard'
 import {
   makeSession,
   makeTenant,

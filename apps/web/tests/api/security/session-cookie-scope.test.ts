@@ -7,12 +7,17 @@
  * port and is not `Secure`. Every reader — the auth middleware, the CSRF check, logout and the
  * WebSocket upgrade (the middleware's own helper) — agrees on the name.
  */
+
+import {
+  cookieNameFor,
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
-import { cookieNameFor, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/api/auth/cookies'
 import { createTestSession, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 

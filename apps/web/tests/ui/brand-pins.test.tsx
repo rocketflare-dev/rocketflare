@@ -6,10 +6,11 @@
  * build writes it from `APP_NAME` (`tests/config/page-identity.test.ts`). The dev quick-login
  * buttons are the seeded accounts, shown only when the server offers dev login (development).
  */
+
+import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import SideNav from '@/ui/components/SideNav'
 import Login from '@/ui/pages/Login'
 import {
   type FetchLike,

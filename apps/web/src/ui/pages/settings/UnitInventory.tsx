@@ -20,9 +20,13 @@ import {
   MAX_AUTONOMY_VALUES,
   type MaxAutonomy,
   type ToolSetAssessment,
-} from '@rocketflare/shared/ai/governance'
-import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@/ui/components/shared'
-import { useSetAutonomyLimit, useUnitInventory } from '@/ui/hooks/useUnitInventory'
+} from '@rocketflare/kit-contracts/ai/governance'
+import {
+  EmptyState,
+  SectionPanel,
+  SectionPanelSkeleton,
+} from '@rocketflare/kit-ui/components/shared'
+import { useSetAutonomyLimit, useUnitInventory } from '@rocketflare/kit-ui/hooks/useUnitInventory'
 
 const TIER_LABELS: Record<AutonomyTier, string> = {
   suggest: 'Suggest',

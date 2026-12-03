@@ -5,11 +5,12 @@
  * person no longer able to act (blocked), holds nothing.
  */
 
+import { unitAccessDefaults } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { accessScopeForUser } from '@/api/services/access'
-import { unitAccessDefaults } from '@/api/services/domain-settings'
-import { runRequester } from '@/api/services/member-ability'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, users } from '@/db/schema'
 import { kit } from '@/kit'
@@ -17,7 +18,6 @@ import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/a
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

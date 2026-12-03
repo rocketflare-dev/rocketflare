@@ -5,14 +5,13 @@
  * unchanged after. What a hook does with an answer it branches on is pinned in its own test below
  * the tables, or in the page test that already covers it.
  */
-import { act } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { useCreateAccessRequest } from '@/ui/hooks/useAccessRequests'
-import { activityQueryOptions } from '@/ui/hooks/useActivity'
+
+import { useCreateAccessRequest } from '@rocketflare/kit-ui/hooks/useAccessRequests'
+import { activityQueryOptions } from '@rocketflare/kit-ui/hooks/useActivity'
 import {
   adminAccessRequestsQueryOptions,
   useDecideAccessRequest,
-} from '@/ui/hooks/useAdminAccessRequests'
+} from '@rocketflare/kit-ui/hooks/useAdminAccessRequests'
 import {
   adminTenantQueryOptions,
   adminTenantsQueryOptions,
@@ -21,34 +20,37 @@ import {
   useLeaveSupport,
   useSetTenantExternalOrg,
   useSuspendTenant,
-} from '@/ui/hooks/useAdminTenants'
+} from '@rocketflare/kit-ui/hooks/useAdminTenants'
 import {
   adminUserQueryOptions,
   adminUsersQueryOptions,
   useBlockUser,
   useSetGlobalAdmin,
-} from '@/ui/hooks/useAdminUsers'
-import { apiKeysQueryOptions, useCreateApiKey, useRevokeApiKey } from '@/ui/hooks/useApiKeys'
-import { appInfoQueryOptions } from '@/ui/hooks/useAppInfo'
+} from '@rocketflare/kit-ui/hooks/useAdminUsers'
+import {
+  apiKeysQueryOptions,
+  useCreateApiKey,
+  useRevokeApiKey,
+} from '@rocketflare/kit-ui/hooks/useApiKeys'
 import {
   useBudgetOverview,
   useRemoveBudgetOverride,
   useSetBudgetOverride,
-} from '@/ui/hooks/useBudgetOverrides'
+} from '@rocketflare/kit-ui/hooks/useBudgetOverrides'
 import {
   domainGrantsQueryOptions,
   useRemoveDomainGrant,
   useSetDomainGrant,
   useUpdateDomainSettings,
-} from '@/ui/hooks/useDomainGrants'
+} from '@rocketflare/kit-ui/hooks/useDomainGrants'
 import {
   featureFlagsQueryOptions,
   useClearTenantOverride,
   useFlagOverrides,
   useSetTenantOverride,
   useUpdateFeatureFlag,
-} from '@/ui/hooks/useFeatureFlags'
-import { useMyFeedback, useRateAnswer } from '@/ui/hooks/useFeedback'
+} from '@rocketflare/kit-ui/hooks/useFeatureFlags'
+import { useMyFeedback, useRateAnswer } from '@rocketflare/kit-ui/hooks/useFeedback'
 import {
   useAddGroupMembers,
   useCreateGroup,
@@ -64,8 +66,8 @@ import {
   useSetMemberGroups,
   useUpdateGroup,
   useUpdateGroupType,
-} from '@/ui/hooks/useGroups'
-import { homeSummaryQueryOptions } from '@/ui/hooks/useHome'
+} from '@rocketflare/kit-ui/hooks/useGroups'
+import { homeSummaryQueryOptions } from '@rocketflare/kit-ui/hooks/useHome'
 import {
   invitationDetailsQueryOptions,
   invitationsQueryOptions,
@@ -74,7 +76,7 @@ import {
   useInviteMember,
   useResendInvitation,
   useRevokeInvitation,
-} from '@/ui/hooks/useInvitations'
+} from '@rocketflare/kit-ui/hooks/useInvitations'
 import {
   mcpSettingsQueryOptions,
   mcpToolsQueryOptions,
@@ -83,21 +85,25 @@ import {
   useRevokeAllMcpConnections,
   useRevokeMcpConnection,
   useUpdateMcpSettings,
-} from '@/ui/hooks/useMcp'
-import { membersQueryOptions, useRemoveMember, useUpdateMemberRole } from '@/ui/hooks/useMembers'
+} from '@rocketflare/kit-ui/hooks/useMcp'
+import {
+  membersQueryOptions,
+  useRemoveMember,
+  useUpdateMemberRole,
+} from '@rocketflare/kit-ui/hooks/useMembers'
 import {
   notificationsQueryOptions,
   unreadCountQueryOptions,
   useMarkNotificationsRead,
-} from '@/ui/hooks/useNotifications'
-import { pendingInvitationsQueryOptions } from '@/ui/hooks/usePendingInvitations'
+} from '@rocketflare/kit-ui/hooks/useNotifications'
+import { pendingInvitationsQueryOptions } from '@rocketflare/kit-ui/hooks/usePendingInvitations'
 import {
   meQueryOptions,
   preferencesQueryOptions,
   useUpdatePreferences,
   useUpdateProfile,
   useUploadAvatar,
-} from '@/ui/hooks/useProfile'
+} from '@rocketflare/kit-ui/hooks/useProfile'
 import {
   tenantQueryOptions,
   tenantSettingsQueryOptions,
@@ -105,8 +111,11 @@ import {
   useDeleteTenant,
   useUpdateTenant,
   useUpdateTenantSettings,
-} from '@/ui/hooks/useTenant'
-import { useContracts } from '@/ui/lib/kit-ui'
+} from '@rocketflare/kit-ui/hooks/useTenant'
+import { useContracts } from '@rocketflare/kit-ui/kit-ui'
+import { act } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { appInfoQueryOptions } from '../../../../packages/kit-ui/src/hooks/useAppInfo'
 import { itPins, mutate, pinHook, recordRequests, runQueryFn, sentPins } from './helpers/hook-pins'
 import { IDS, jsonResponse, makeSession } from './helpers/renderWithProviders'
 import { UPLOAD_ID, UPLOAD_PUT_URL, uploadRoutes } from './helpers/uploads'

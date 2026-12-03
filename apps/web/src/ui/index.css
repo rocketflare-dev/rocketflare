@@ -12,7 +12,7 @@
 
 @import "../shared/theme-tokens.css";
 @import "./theme.css";
-@import "./styles/kit.css";
+@import "@rocketflare/kit-ui/styles.css";
 
 @plugin "daisyui";
 @plugin "@tailwindcss/typography";

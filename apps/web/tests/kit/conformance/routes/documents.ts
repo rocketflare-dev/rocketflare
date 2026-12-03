@@ -37,7 +37,7 @@ import {
   retryDocumentRoute,
   searchDocumentsRoute,
   setDocumentVisibilityRoute,
-} from '@rocketflare/shared/routes/documents'
+} from '@rocketflare/kit-contracts/routes/documents'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

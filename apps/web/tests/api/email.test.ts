@@ -3,16 +3,20 @@
  * key → one POST to Resend with the Bearer header; a Resend error is reported, never thrown.
  * Under EMAIL_SENDER=cloudflare the platform's mailer (the `EMAIL` binding) sends, never Resend.
  */
+
+import {
+  createTestEnv,
+  RecordingSendEmail,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
 import {
   accessRequestDecidedEmail,
   invitationEmail,
   magicLinkEmail,
   sendEmail,
-} from '@/api/services/email'
-import { loadConfig } from '@/config'
+} from '../../../../packages/kit-core/src/email/outbound'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, RecordingSendEmail } from '../mocks/bindings'
 
 const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
 

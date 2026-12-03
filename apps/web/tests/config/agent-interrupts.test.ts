@@ -11,6 +11,21 @@
  * - **the payload validators** — the route and the UI both call `interruptPayloadSchema(spec)`, so
  *   a client-side pass and the server's 400 agree by construction, and this is what proves it.
  */
+
+import {
+  ARTIFACT_JSON_MAX_CHARS,
+  ARTIFACT_TABLE_MAX_ROWS,
+  agentArtifactSchema,
+} from '@rocketflare/kit-contracts/ai/artifacts'
+import {
+  AGENT_INTERRUPT_KINDS,
+  type AgentInterruptSpec,
+  aguiReasonFor,
+  formValuesSchemaFor,
+  INTERRUPT_REJECTION,
+  interruptPayloadSchema,
+  rejectionFor,
+} from '@rocketflare/kit-contracts/ai/interrupts'
 import {
   ACTIVE_RUN_STATUSES,
   AGENT_RESUME_EVENT,
@@ -21,20 +36,6 @@ import {
   isRunActive,
   WORKFLOW_EVENT_TYPE_PATTERN,
 } from '@rocketflare/shared/ai/agents'
-import {
-  ARTIFACT_JSON_MAX_CHARS,
-  ARTIFACT_TABLE_MAX_ROWS,
-  agentArtifactSchema,
-} from '@rocketflare/shared/ai/artifacts'
-import {
-  AGENT_INTERRUPT_KINDS,
-  type AgentInterruptSpec,
-  aguiReasonFor,
-  formValuesSchemaFor,
-  INTERRUPT_REJECTION,
-  interruptPayloadSchema,
-  rejectionFor,
-} from '@rocketflare/shared/ai/interrupts'
 import { describe, expect, it } from 'vitest'
 
 const RUN = '11111111-1111-4111-8111-111111111111'

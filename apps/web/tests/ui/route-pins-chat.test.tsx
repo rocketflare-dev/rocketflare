@@ -5,7 +5,8 @@
  * `ai_not_configured` from creating a conversation or sending a turn is the page's (no toast, the
  * typed error), a 401 before the stream reaches the 401 handler, anything else toasts.
  */
-import { describe, expect, it } from 'vitest'
+
+import { ApiError, setUnauthorizedHandler } from '@rocketflare/kit-ui/api/api-client'
 import {
   useCompactConversation,
   useConversation,
@@ -14,9 +15,13 @@ import {
   useCreateConversation,
   useDeleteConversation,
   useSendMessage,
-} from '@/ui/hooks/useChat'
-import { AiNotConfiguredError, isAiNotConfigured, runChatTurn } from '@/ui/lib/aguiStream'
-import { ApiError, setUnauthorizedHandler } from '@/ui/lib/api-client'
+} from '@rocketflare/kit-ui/hooks/useChat'
+import {
+  AiNotConfiguredError,
+  isAiNotConfigured,
+  runChatTurn,
+} from '@rocketflare/kit-ui/streams/aguiStream'
+import { describe, expect, it } from 'vitest'
 import { envelope, type PinCase, pinRequests, recordFetch } from './helpers/route-pins'
 import { aguiRun, sseResponse } from './helpers/sse'
 

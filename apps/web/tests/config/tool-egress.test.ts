@@ -8,27 +8,27 @@
 
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { isRetryableRunError } from '@/api/services/agents/runtime'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import { buildAgentTools } from '@/api/services/ai/tools'
+import { isRetryableRunError } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import {
+  coreToolUnit,
+  installedToolUnits,
+  pluginToolUnits,
+} from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   missingEgress,
   readToolEgress,
   stubToolContext,
   type ToolUnit,
-} from '@/api/services/ai/tools/egress'
+} from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import {
   refuseUnansweredEgress,
   ToolEgressUnansweredError,
   unansweredEgress,
-} from '@/api/services/ai/tools/egress-required'
-import {
-  coreToolUnit,
-  installedToolUnits,
-  pluginToolUnits,
-} from '@/api/services/ai/tools/tool-units'
+} from '@rocketflare/kit-ai/tool-loop/internal/egress-required'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { serverUnits } from '@/units/server'
 import { egressProblems, unitToolDeclarations } from '../../../../scripts/lib/plugin-lib.mjs'

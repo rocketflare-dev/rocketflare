@@ -12,9 +12,8 @@
  *     re-applied rather than re-asked, the salvage call is journaled, and two loops under one key
  *     in one attempt throw.
  */
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import { attemptKeys, EffectKeyConflictError } from '@/api/services/agents/keys'
+
+import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
 import {
   type RecordedModelTurn,
   type RecordedToolCall,
@@ -24,8 +23,13 @@ import {
   type ToolLoopEvent,
   type ToolLoopJournal,
   UNKNOWN_OUTCOME_RESULT,
-} from '@/api/services/ai/agent-loop'
-import type { ChatMessage } from '@/api/services/ai/types'
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import {
+  attemptKeys,
+  EffectKeyConflictError,
+} from '../../../../packages/kit-agents/src/runtime/keys'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 /** One store across attempts; `attempt()` is a fresh journal over it, as `executeRun` builds one. */
@@ -293,7 +297,7 @@ describe('runToolLoop with a journal', () => {
 
   it('a handler that asks a person forgets its started marker, so the resumed attempt runs it', async () => {
     const store = memoryStore()
-    const { InterruptRequested } = await import('@/api/services/ai/agent-loop')
+    const { InterruptRequested } = await import('@rocketflare/kit-ai/tool-loop/agent-loop')
     let answered = false
     const book = vi.fn(async () => {
       if (!answered) {

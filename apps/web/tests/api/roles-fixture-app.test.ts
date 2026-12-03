@@ -9,19 +9,19 @@
  * - a member who reads no prompts: `GET /api/ai/prompts` answers them 403 where the kit's app
  *   answers 200, while an admin is unaffected.
  */
-import type { SessionResponse } from '@rocketflare/shared/auth'
-import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@/api/kit-unit'
-import { KIT_UNIT_IDS } from '@/api/units'
-import { kit } from '@/kit'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import {
   abilityFromPackedRules,
   kitRoles,
   type RoleCells,
   type RoleMatrix,
   withCells,
-} from '@/permissions'
+} from '@rocketflare/kit-core/permissions/internal'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenant,

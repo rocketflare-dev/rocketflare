@@ -8,8 +8,8 @@
  */
 import { fireEvent, render } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { ConfirmModal } from '@/ui/components/shared/ConfirmModal'
-import { Modal } from '@/ui/components/shared/Modal'
+import { ConfirmModal } from '../../../../packages/kit-ui/src/components/shared/ConfirmModal'
+import { Modal } from '../../../../packages/kit-ui/src/components/shared/Modal'
 
 function nested() {
   const outerClose = vi.fn()

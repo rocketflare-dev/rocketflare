@@ -5,7 +5,7 @@
  * modal's picker; and a row holding a role the app no longer declares stays editable, so an owner
  * can repair it. Under the kit's own contracts (`testKitUi()`), none of it is offered.
  */
-import { buildKitContracts } from '@rocketflare/shared/kit/contracts'
+import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { screen, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'

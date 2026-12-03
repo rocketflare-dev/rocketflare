@@ -1,3 +1,4 @@
+import { RecordingMailer } from '@rocketflare/kit-core/testing/internal/email'
 import { describe, expect, it } from 'vitest'
 import {
   ConfigError,
@@ -9,7 +10,6 @@ import {
   loadConfig,
   oauthRedirectUri,
 } from '@/config'
-import { RecordingMailer } from '../mocks/email'
 
 const base = {
   APP_ENV: 'development',

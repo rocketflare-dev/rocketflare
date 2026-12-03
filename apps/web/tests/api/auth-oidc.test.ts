@@ -5,13 +5,16 @@
  * against the issuer's JWKS. A fetch stub plays the issuer (discovery, token, JWKS, userinfo) and
  * signs real id_tokens with a jose key pair, so every check `jwtVerify` makes is exercised for real.
  */
-import { logoutResponseSchema } from '@rocketflare/shared/auth'
+import { logoutResponseSchema } from '@rocketflare/kit-contracts/identity/auth'
+import { setTenantExternalOrg } from '@rocketflare/kit-core/admin/internal/admin'
+import {
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { exportJWK, generateKeyPair, type JWTPayload, SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@/api/auth/cookies'
-import { resetOidcCaches } from '@/api/auth/providers/oidc'
-import { setTenantExternalOrg } from '@/api/services/admin'
 import {
   accessRequests,
   oauthProviders,
@@ -20,6 +23,7 @@ import {
   userSessions,
   users,
 } from '@/db/schema'
+import { resetOidcCaches } from '../../../../packages/kit-core/src/identity/providers/oidc'
 import {
   createTestSession,
   createTestTenant,
@@ -31,7 +35,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -42,7 +45,9 @@ vi.stubEnv('TENANCY_MODE', 'multi')
  * exactly as without it.
  */
 vi.mock('@/units/sso', async () => {
-  const { evaluateSsoPolicyForAll } = await import('@/api/auth/sso-policy')
+  const { evaluateSsoPolicyForAll } = await import(
+    '@rocketflare/kit-core/identity/sign-in/sso-policy'
+  )
   const fixtures = [
     {
       shared: { id: 'acme' },

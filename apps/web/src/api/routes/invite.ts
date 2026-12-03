@@ -4,14 +4,15 @@
  * UI sends signed-out users to `/login?returnUrl=/invite/<token>`; the email must match). Accept
  * is transactional and answers with the session response so the UI can switch straight in.
  */
-import { resolveCookieAuth } from '../middleware/auth'
-import { platformOf } from '../middleware/platform'
-import { requestRoles } from '../middleware/units'
-import { buildSessionResponse } from '../services/auth'
-import { acceptInvitation, getInvitationDetails } from '../services/invitations'
-import { NotFoundError, UnauthorizedError } from '../utils/core/errors'
-import { makeDefer } from '../utils/routes/route-helpers'
-import { createRouter } from '../utils/routes/router'
+
+import { NotFoundError, UnauthorizedError } from '@rocketflare/kit-core/http/errors'
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { requestRoles } from '@rocketflare/kit-core/http/middleware/units'
+import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
+import { acceptInvitation, getInvitationDetails } from '@rocketflare/kit-core/org/invitations'
 
 export const inviteRouter = createRouter()
 

@@ -9,26 +9,32 @@
  *   sentence on the row and on one non-retried `error` event with no code, no ledger row, its
  *   exclusive slot free for the next run — and nothing after its first model use runs.
  */
+
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { enqueueRun, getRun, listEvents, runOnce } from '@rocketflare/kit-agents/runs/internal/runs'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import {
+  createExecutionContext,
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { agentCtx } from '@rocketflare/kit-sdk/ai'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, listEvents, runOnce } from '@/api/services/agents/runs'
-import { runTimeline } from '@/api/services/agents/timeline'
-import { AiNotConfiguredError } from '@/api/services/ai/errors'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
 import { loadConfig } from '@/config'
 import { agentRunEffects, aiSpans, aiUsage, auditEvents } from '@/db/schema'
 import { kit } from '@/kit'
-import { agentCtx } from '@/plugins/api/ai'
+import { runTimeline } from '../../../../packages/kit-agents/src/runs/timeline'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { createExecutionContext, createTestEnv, type TestEnv, testRuns } from '../mocks/bindings'
-import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 

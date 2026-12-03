@@ -1,9 +1,9 @@
+import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
-import { overrideHardNavigateForTests } from '@/ui/lib/navigation'
 import Login, { LOGIN_ERROR_COPY } from '@/ui/pages/Login'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import {
   makeSession,
   renderWithProviders,

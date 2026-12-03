@@ -3,6 +3,8 @@
  * issuer granted (and only that one), and the email fallback never reaches an account linked to a
  * different subject at the issuer.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { oauthProviders, tenantUsers, users } from '@/db/schema'
@@ -16,7 +18,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

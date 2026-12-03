@@ -1,6 +1,10 @@
 import { act, render, screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { showToast, ToastContainer, useToastStore } from '@/ui/components/shared/Toast'
+import {
+  showToast,
+  ToastContainer,
+  useToastStore,
+} from '../../../../packages/kit-ui/src/components/shared/Toast'
 
 describe('Toast', () => {
   it('renders a toast via showToast and can be dismissed', () => {

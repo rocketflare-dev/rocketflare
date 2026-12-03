@@ -10,38 +10,41 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { contracts } from '@rocketflare/shared/contracts'
-import ts from 'typescript6'
-import { describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { ZodError } from 'zod'
+import type { Database } from '@rocketflare/kit-core/db/client'
 import {
   buildJobEnvelope,
   enqueueJob,
   JobsQueueNotConfiguredError,
   requireJobsQueue,
-} from '@/api/services/jobs'
-import { createLogger } from '@/api/utils/core/logger'
-import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
-import { kit } from '@/kit'
-import { cloudflareJobs } from '@/platform/cloudflare/jobs'
-import { cloudflarePlatform } from '@/platform/cloudflare/platform'
+} from '@rocketflare/kit-core/jobs/internal/producer'
+import {
+  jobsWithContracts,
+  platformWithContracts,
+  SEND_BATCH_LIMIT,
+} from '@rocketflare/kit-core/jobs/validated-jobs'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import {
   EMPTY_PLATFORM,
   type JobSendRequest,
   type JobsQueue,
   type Platform,
   type ValidatedJobs,
-} from '@/platform/types'
+} from '@rocketflare/kit-core/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import {
-  jobsWithContracts,
-  platformWithContracts,
-  SEND_BATCH_LIMIT,
-} from '@/platform/validated-jobs'
-import { jobCtx } from '@/plugins/api/jobs'
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { jobCtx } from '@rocketflare/kit-sdk/jobs'
+import { contracts } from '@rocketflare/shared/contracts'
+import ts from 'typescript6'
+import { describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { ZodError } from 'zod'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
+import { cloudflareJobs } from '../../../../packages/kit-platform-cloudflare/src/jobs'
 import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs } from '../mocks/bindings'
 
 const ping = (n: number) => ({
   type: 'email.send' as const,

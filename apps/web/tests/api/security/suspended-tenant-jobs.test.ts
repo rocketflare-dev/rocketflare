@@ -7,14 +7,18 @@
  * longer exists, `activity.record` for a suspended one.
  */
 
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { resolveEmbeddingsModel } from '@rocketflare/kit-ai/models/internal/resolve'
+import { setTenantSuspended } from '@rocketflare/kit-core/admin/internal/admin'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { processJobsBatch } from '@/api/queues/jobs'
-import { setTenantSuspended } from '@/api/services/admin'
-import { ingestText } from '@/api/services/ai/ingest'
-import { resolveEmbeddingsModel } from '@/api/services/ai/resolve'
-import { buildJobEnvelope } from '@/api/services/jobs'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
@@ -22,7 +26,6 @@ import { createTestTenantWithUser, createTestUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { testPlatform } from '../../helpers/platform'
-import { createTestEnv, stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const STALE = 'an-earlier-embeddings-model'

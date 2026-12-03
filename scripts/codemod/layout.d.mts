@@ -55,11 +55,14 @@ export function renderTree(
   placed: readonly PlacedFile[],
   options: { before: (p: PlacedFile) => string | null; layout?: Readonly<Record<string, PackageLayout>> }
 ): string
-/** The in-place table `kit-files.mjs` reads, from the placements. */
-export function inPlaceTable(placed: readonly PlacedFile[]): {
-  generatedBy: string
-  packages: Record<string, Record<string, string>>
-}
+/** The reviewed tree, repo-relative. */
+export const TREE_DOC: string
+/** The reviewed tree's file rows. */
+export function treeRows(text: string): { pkg: string; dest: string; file: string; tier: Tier }[]
+/** After the move: the tree's rows as the planner's files, tiers from the map. */
+export function movedFiles(root: string): PlannedFile[]
+/** After the move: where the tree and the folders differ. */
+export function movedProblems(root: string): { file: string; error: string }[]
 export function plannedFiles(
   root: string,
   options?: { edges?: boolean }

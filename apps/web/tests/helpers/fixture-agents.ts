@@ -25,11 +25,11 @@
  * (`@rocketflare/shared/ai/agents`) would read a barrel before the fixture is in it.
  */
 
-import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
-import type { AgentKey } from '@rocketflare/shared/kit/agents'
-import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
+import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@/api/services/agents/definition'
 
 const KEY_A = 'fixture-agent'
 const KEY_B = 'fixture-agent-b'

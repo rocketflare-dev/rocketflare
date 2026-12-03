@@ -12,8 +12,8 @@ import {
   MAX_BACKOFF_MS,
   websocketClient,
   websocketUrl,
-} from '@/ui/lib/websocketClient'
-import { useWebSocketStore } from '@/ui/stores/websocketStore'
+} from '../../../../packages/kit-ui/src/streams/websocketClient'
+import { useWebSocketStore } from '../../../../packages/kit-ui/src/streams/websocketStore'
 
 class FakeSocket {
   static instances: FakeSocket[] = []

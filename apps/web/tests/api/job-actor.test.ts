@@ -3,25 +3,37 @@
  * it (`services/job-actor.ts`, `api/queues/jobs.ts`). One test per case. What an UNSTAMPED
  * envelope does is pinned separately, in `job-actor-pins.test.ts`, against the kit before stamps.
  */
-import type { CoreJobType, JobEnvelope } from '@rocketflare/shared/kit/jobs'
+
+import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
+import { runActor } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import type { CoreJobType, JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
+import { writeActivity } from '@rocketflare/kit-core/activity/internal/activity-writer'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import {
+  jobsActingAs,
+  LOST_ACCESS_POLICY,
+  platformActingAs,
+} from '@rocketflare/kit-core/jobs/internal/job-actor'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { PUBLIC_ACTOR, personActor } from '@rocketflare/kit-core/permissions/internal'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  waitOnExecutionContext,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { JobContext } from '@/api/queues/jobs'
-import { processJobsBatch } from '@/api/queues/jobs'
-import type { ScheduledTask } from '@/api/scheduled'
-import { writeActivity } from '@/api/services/activity-writer'
-import { recordAudit } from '@/api/services/agents/audit'
-import { runActor } from '@/api/services/agents/runtime'
-import { jobsActingAs, LOST_ACCESS_POLICY, platformActingAs } from '@/api/services/job-actor'
-import { buildJobEnvelope } from '@/api/services/jobs'
-import { type CoreUnit, KIT_UNIT_IDS } from '@/api/units'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, auditEvents, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { PUBLIC_ACTOR, personActor } from '@/permissions'
-import { systemActor } from '@/permissions/system-actor'
-import type { Platform } from '@/platform/types'
 import {
   createTestApiKey,
   createTestSession,
@@ -35,13 +47,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { receiveEmail, runCron } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import {
-  createExecutionContext,
-  createTestEnv,
-  stubs,
-  type TestEnv,
-  waitOnExecutionContext,
-} from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
@@ -425,9 +430,11 @@ describe('the producer stamps', () => {
     const units = kit.units.map(u =>
       u === agentsUnit ? { ...u, scheduledTasks: { ...u.scheduledTasks, '7 7 * * *': [task] } } : u
     )
-    const { dispatchScheduled } = await import('@/api/scheduled')
+    const { dispatchScheduled } = await import('@rocketflare/kit-core/jobs/internal/scheduled')
     const { testHost } = await import('../helpers/entry-points')
-    const { invocationOf } = await import('@/platform/cloudflare/invocation')
+    const { invocationOf } = await import(
+      '@rocketflare/kit-platform-cloudflare/internal/invocation'
+    )
     const host = { ...testHost, units, contracts: testHost.contracts }
     const reports = await dispatchScheduled(host, invocationOf(host, env, ctx), '7 7 * * *')
     await waitOnExecutionContext(ctx)

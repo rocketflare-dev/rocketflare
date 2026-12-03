@@ -25,12 +25,23 @@
  *   for each planted conflict caught, does the side the system prefers (`preferredFact` for a
  *   conflict, the superseding fact for a supersession) equal the planted `winner`?
  */
+
+import {
+  type ExtractionReport,
+  extractDocumentFacts,
+} from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { getPrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { knowledgeEntities, knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import {
   type EntityFactsSchema,
   isPreferredOver,
   type SourceKind,
-} from '@rocketflare/shared/ai/knowledge-facts'
-import { estimateCostMicrocents } from '@rocketflare/shared/ai/pricing'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { estimateCostMicrocents } from '@rocketflare/kit-contracts/ai/pricing'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
+import { tenants } from '@rocketflare/kit-core/schema'
 import { and, eq, inArray } from 'drizzle-orm'
 import {
   createHarness,
@@ -40,13 +51,6 @@ import {
   type JudgeContext,
 } from 'vitest-evals'
 import { z } from 'zod'
-import { withEvalScope } from '@/api/observability/context'
-import { setTenantOverride } from '@/api/services/features'
-import { type ExtractionReport, extractDocumentFacts } from '@/api/services/knowledge/extract'
-import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
-import { getPrompt } from '@/api/services/prompts'
-import { knowledgeEntities, knowledgeFacts } from '@/db/schema/pkg/ai'
-import { tenants } from '@/db/schema/pkg/core'
 import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/helpers/platform'
 import type { Corpus } from './corpus'

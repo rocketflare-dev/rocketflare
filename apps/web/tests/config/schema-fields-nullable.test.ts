@@ -8,14 +8,15 @@
  * The schemas come from the server's own converter (`toolInputSchema`), so this follows what an
  * agent's input actually looks like on the wire.
  */
+
+import { toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { toolInputSchema } from '@/api/services/ai/agent-loop'
 import {
   fieldsFromJsonSchema,
   initialValuesFor,
   submittableValues,
-} from '@/ui/components/agents/fields/schemaFields'
+} from '../../../../packages/kit-ui/src/components/agents/fields/schemaFields'
 
 const input = z.object({
   topic: z.string().min(1).max(100),

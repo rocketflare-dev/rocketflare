@@ -9,12 +9,16 @@
  * `openai_compatible` against Google's OpenAI-compatible endpoint (the client appends
  * `/chat/completions`).
  */
-import type { AiProvider } from '@rocketflare/shared/ai/config'
-import { PROVIDER_PRESETS } from '@rocketflare/shared/ai/config'
-import { encrypt, requireEncryptionKey } from '@/api/auth/oauth-encryption'
-import { aiConfigs } from '@/db/schema/pkg/ai'
-import type { AiInferenceDatabase } from '@/db/schema/pkg/ai-inference-database'
-import type { CoreConfig } from '@/kit-config/core'
+
+import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
+import { aiConfigs } from '@rocketflare/kit-ai/schema'
+import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
+import { PROVIDER_PRESETS } from '@rocketflare/kit-contracts/ai/config'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
+import {
+  encrypt,
+  requireEncryptionKey,
+} from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
 
 export interface EvalProvider {
   /** The env var holding its key (`apps/web/.dev.vars` or the environment). */

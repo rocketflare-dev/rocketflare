@@ -7,10 +7,7 @@
  *   - a `queued` row whose instance was never created gets one;
  *   - a park whose every ask has expired is settled `cancelled`.
  */
-import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, vi } from 'vitest'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
-import { agentDirectory } from '@/api/services/agents/registry'
+
 import {
   ATTEMPT_DEAD_MS,
   claimRun,
@@ -19,19 +16,28 @@ import {
   listEvents,
   parkRun,
   requestCancel,
-} from '@/api/services/agents/runs'
-import { runSweepLostRuns, SWEEP_STALE_MS } from '@/api/services/agents/sweeps'
-import type { Logger } from '@/api/utils/core/logger'
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, vi } from 'vitest'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { runSweepLostRuns, SWEEP_STALE_MS } from '../../../../packages/kit-agents/src/runs/sweeps'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 // Every case backdates a run past the sweep's staleness: one sweep at a time across files.

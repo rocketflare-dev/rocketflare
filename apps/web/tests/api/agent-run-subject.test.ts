@@ -15,35 +15,44 @@
  * - a child run has its parent's subject;
  * - `ctx.nudge` sends the agent's own unit's entities, tenant-wide, and refuses another unit's.
  */
-import {
-  agentRunSchema,
-  createAgentRunRequestSchema,
-  parseRunSubject,
-  type RunSubject,
-} from '@rocketflare/shared/ai/agents'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
-import { requestInterrupt } from '@/api/services/agents/interrupts'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import {
   enqueueRun,
   expireParkedRun,
   getRun,
   parkRun,
   requestCancel,
-} from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
-import { collectingRealtime } from '@/api/services/realtime'
-import type { Logger } from '@/api/utils/core/logger'
-import { createAgentRunWorkflow } from '@/api/workflows/agent-run'
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import {
+  agentRunSchema,
+  createAgentRunRequestSchema,
+  parseRunSubject,
+  type RunSubject,
+} from '@rocketflare/shared/ai/agents'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
-import { kitRoles } from '@/permissions/roles'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -58,14 +67,6 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import {
-  createExecutionContext,
-  createTestEnv,
-  stubs,
-  type TestEnv,
-  testRuns,
-} from '../mocks/bindings'
-import { createFakeWorkflowStep } from '../mocks/cloudflare-workers'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

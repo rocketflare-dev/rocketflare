@@ -6,12 +6,14 @@
  * Each case builds its own organisation, so no case sees another's writes. Recorded on the base
  * before any rule moved; every case is its own test.
  */
+
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, describe, it } from 'vitest'
-import { hashToken } from '@/api/utils/core/hash'
-import { randomToken } from '@/api/utils/core/ids'
 import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import {
   createTestSession,
   createTestTenant,
@@ -23,7 +25,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { pinFile } from '../helpers/pins'
 import { request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

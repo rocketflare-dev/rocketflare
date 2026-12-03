@@ -4,12 +4,12 @@
  * (`since`/`until`), each agent's own line, and — with no runs — the onboarding that starts one.
  * The agent is the test fixture.
  */
-import type { HomeSummary } from '@rocketflare/shared/home'
+import type { HomeSummary } from '@rocketflare/kit-contracts/home'
+import { chartDays, runHeadline, runMeta } from '@rocketflare/kit-ui/components/agents/home-runs'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { chartDays, runHeadline, runMeta } from '@/ui/lib/home-runs'
-import { queryKeys } from '@/ui/lib/query-keys'
 import HomeRuns from '@/ui/pages/agents/HomeRuns'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {
   IDS,

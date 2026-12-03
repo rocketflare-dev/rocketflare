@@ -4,7 +4,7 @@
  * action does with a 409 (the item moved: no toast, the family refetched) and any other failure (a
  * toast).
  */
-import { describe, expect } from 'vitest'
+
 import {
   isStaleItem,
   useDocumentFacts,
@@ -18,7 +18,8 @@ import {
   usePromoteEntity,
   useReviewFact,
   useReviewItems,
-} from '@/ui/hooks/useKnowledge'
+} from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { describe, expect } from 'vitest'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const ID = 'ent/1 ?'

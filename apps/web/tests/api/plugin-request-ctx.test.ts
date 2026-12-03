@@ -6,18 +6,21 @@
  * the values are what a plugin route would read and send.
  */
 
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { authMiddleware } from '@/api/middleware/auth'
-import { configMiddleware } from '@/api/middleware/config'
-import { errorHandler } from '@/api/middleware/error-handler'
-import { requestIdMiddleware, requestLogger } from '@/api/middleware/request-logger'
+import { authMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
 import {
   CONTENT_SECURITY_POLICY,
   EMBEDDABLE_CONTENT_SECURITY_POLICY,
   securityHeaders,
-} from '@/api/middleware/security-headers'
-import type { AppEnv } from '@/api/types'
+} from '@rocketflare/kit-core/http/middleware/security-headers'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { requestCtx } from '@/plugins/api'
 import {

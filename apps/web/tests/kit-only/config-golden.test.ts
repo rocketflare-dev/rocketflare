@@ -23,7 +23,7 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
-import type { SharedPlugin } from '@rocketflare/shared/plugins/types'
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 

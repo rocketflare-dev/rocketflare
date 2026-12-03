@@ -9,7 +9,7 @@
  */
 
 import path from 'node:path'
-import { ENTITY_TYPE_RE, parseValueRef } from '@rocketflare/shared/ai/knowledge-facts'
+import { ENTITY_TYPE_RE, parseValueRef } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 import {

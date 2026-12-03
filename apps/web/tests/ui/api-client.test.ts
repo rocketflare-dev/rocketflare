@@ -1,7 +1,7 @@
+import { ApiError, api, setUnauthorizedHandler } from '@rocketflare/kit-ui/api/api-client'
+import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { ApiError, api, setUnauthorizedHandler } from '@/ui/lib/api-client'
-import { queryClient } from '@/ui/lib/queryClient'
 import { jsonResponse } from './helpers/renderWithProviders'
 
 function stubFetch(response: Response | (() => Response)) {

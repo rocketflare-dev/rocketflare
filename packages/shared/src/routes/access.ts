@@ -1,16 +1,2 @@
-/**
- * `/api/access-requests` — a signed-in person with no organisation asks for one (`route:access`).
- * The global admin's side is `routes/admin`.
- */
-import { accessRequestSchema, createAccessRequestSchema } from '../access-requests'
-import { defineRoute } from './contract'
-
-/** `POST /api/access-requests` → 201: the request, pending; the session then names it. */
-export const createAccessRequestRoute = defineRoute({
-  id: 'access.create',
-  method: 'POST',
-  path: '/api/access-requests',
-  body: createAccessRequestSchema,
-  response: accessRequestSchema,
-  status: [201],
-})
+// Moved to @rocketflare/kit-contracts/routes/access. Kept for published plugins built against 0.52; removed once each has its package major.
+export * from '@rocketflare/kit-contracts/routes/access'

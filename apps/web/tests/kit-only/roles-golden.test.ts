@@ -43,18 +43,29 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { ACTIONS, type Actions, CORE_SUBJECTS } from '@rocketflare/shared/kit/permissions'
+import {
+  ACTIONS,
+  type Actions,
+  CORE_SUBJECTS,
+} from '@rocketflare/kit-contracts/registry/permissions'
+import { tenantAuthContext } from '@rocketflare/kit-core/http/middleware/auth'
+import {
+  buildAbility,
+  type DomainRoles,
+  packRules,
+} from '@rocketflare/kit-core/permissions/internal'
+import {
+  authRequester,
+  runRequester,
+} from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { abilityFromPackedRules as uiAbilityFromPackedRules } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { describe, expect, it } from 'vitest'
-import { tenantAuthContext } from '@/api/middleware/auth'
-import { authRequester, runRequester } from '@/api/services/member-ability'
-import type { CoreUnit } from '@/api/units'
-import { isGovernedUnit } from '@/api/units'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { buildAbility, type DomainRoles, packRules } from '@/permissions'
 import { memberCan } from '@/plugins/api'
-import { abilityFromPackedRules as uiAbilityFromPackedRules } from '@/ui/components/permissions/AbilityContext'
-import { createTestEnv } from '../mocks/bindings'
 import { ADDED_FEATURE_KEYS, ADDED_PLUGINS, shippedUnits } from './added-plugins'
 import { scriptedDatabase } from './fixtures/scripted-database'
 

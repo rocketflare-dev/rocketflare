@@ -9,17 +9,17 @@
  * seeded, never fetched) and records every request but `/auth/session`; each answer is the test's
  * (`respond`), JSON 200 `{}` by default.
  */
-import type { SessionResponse } from '@rocketflare/shared/auth'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
+import { AuthProvider } from '@rocketflare/kit-ui/hooks/useAuth'
+import { KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
+import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
-import { AbilityProvider } from '@/ui/components/permissions/AbilityContext'
-import { AuthProvider } from '@/ui/hooks/useAuth'
-import { KitUiProvider } from '@/ui/lib/kit-ui'
-import { NavigationBridge } from '@/ui/lib/navigation'
-import { queryKeys } from '@/ui/lib/query-keys'
+import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
 import { testAppKitUi } from '../../helpers/test-app'
 import { createTestQueryClient, jsonResponse, makeSession } from './renderWithProviders'
 

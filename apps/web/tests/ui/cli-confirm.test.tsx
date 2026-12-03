@@ -2,10 +2,11 @@
  * `/cli/confirm`: nothing is created until the person presses Continue; the POST's answer is where
  * the browser goes next, and Cancel creates nothing.
  */
+
+import * as navigation from '@rocketflare/kit-ui/navigation/navigation'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import * as navigation from '@/ui/lib/navigation'
 import CliConfirm from '@/ui/pages/CliConfirm'
 import {
   errorResponse,

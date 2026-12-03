@@ -9,20 +9,21 @@
  * query with no staging entity behind it (`GET /mentioned`).
  */
 
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import {
   entityActionResponseSchema,
   entityCardSchema,
   mentionedFactsResponseSchema,
   promoteCandidatesResponseSchema,
-} from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { buildAgentTools } from '@/api/services/ai/tools'
-import { setTenantOverride } from '@/api/services/features'
-import { overrideKnowledgeEntityTypesForTests } from '@/api/services/knowledge/registry'
-import type { EntityTypeRegistration } from '@/api/services/knowledge/types'
 import { loadConfig } from '@/config'
 import { groups, groupTypes, knowledgeEntities, knowledgeFacts } from '@/db/schema'
 import {
@@ -38,7 +39,6 @@ import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

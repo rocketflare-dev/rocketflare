@@ -11,9 +11,13 @@
  * `--provider fireworks|gemini` puts the target on a tenant `ai_configs` row instead
  * (`providers.ts`); `--judge-provider` does the same for the judge.
  */
-import type { ModelRuntime } from '@/platform/types'
+import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
+import {
+  createTestEnv,
+  type TestEnv,
+  withWorkersAi,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testApp } from '../../web/tests/helpers/test-app'
-import { createTestEnv, type TestEnv, withWorkersAi } from '../../web/tests/mocks/bindings'
 import { evalProvider, evalReranker } from './providers'
 
 export const EVAL_MODEL = process.env.EVAL_MODEL || undefined

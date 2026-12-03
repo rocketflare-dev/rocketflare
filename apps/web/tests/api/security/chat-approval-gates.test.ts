@@ -3,11 +3,13 @@
  * (`requiresApproval` or `requiresApprovalWhen`) is not offered to the model and cannot run there.
  * The gated tools arrive the way a real one would, from a plugin (`withServerPlugins`).
  */
-import { conversationSchema } from '@rocketflare/shared/ai/chat'
+
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { Tool } from '@/api/services/ai/agent-loop'
-import { overrideResolveChatForTests } from '@/api/services/ai/resolve'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { aguiFrames, FakeChatClient } from '../../helpers/ai'
 import {
@@ -18,7 +20,6 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv } from '../../mocks/bindings'
 
 const handlers = {
   always: vi.fn(async () => 'written'),

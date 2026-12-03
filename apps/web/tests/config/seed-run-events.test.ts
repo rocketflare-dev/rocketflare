@@ -3,13 +3,14 @@
  * model: a seeded run must show the steps its output claims, in the shapes the runtime records,
  * and a failed or cancelled one must stop where it stopped — never a bare Started → Finished.
  */
-import { describe, expect, it } from 'vitest'
+
 import {
   buildTimeline,
   groupTimeline,
   selectWorkStats,
   type TimelineEvent,
-} from '@/ui/components/agents/timeline/timelineModel'
+} from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
+import { describe, expect, it } from 'vitest'
 import {
   modelCall,
   pastRunEvents,

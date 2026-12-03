@@ -3,15 +3,16 @@
  * spending the token or signing anyone in. The emailed-link flow (the confirm page's own form) and
  * a client that sends no fetch metadata at all still sign in.
  */
+
+import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { requestMagicLink } from '@/api/auth/magic-link-sign-in'
 import { loadConfig } from '@/config'
 import { magicLinkTokens } from '@/db/schema'
 import { createTestTenantWithUser, SESSION_COOKIE_NAME } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'

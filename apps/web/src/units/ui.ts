@@ -5,12 +5,13 @@
  * `units/server.ts`; it imports UI halves only, so it is safe in the main bundle exactly as the
  * plugin UI barrel is.
  */
+
+import type { AnyUiPlugin, UiUnit } from '@rocketflare/kit-sdk/plugin-types'
 import { APP_DOMAIN_UIS } from '../app-ui'
-import type { AnyUiPlugin, UiUnit } from '../plugins/types'
 import { type UI_PLUGINS, uiPlugins } from '../plugins/ui'
 import { liveList } from './live-list'
 
-export type { UiUnit } from '../plugins/types'
+export type { UiUnit } from '@rocketflare/kit-sdk/plugin-types'
 
 /**
  * A unit as the app installed it: every slot typed as `UiUnit` types it, and `queryKeys` exactly as

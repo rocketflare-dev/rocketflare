@@ -30,18 +30,16 @@
  * `manage Group` (admin+), like the Groups tab; changes save at once with no success toast.
  */
 import { ArrowLongRightIcon, PuzzlePieceIcon, TrashIcon } from '@heroicons/react/24/outline'
-import type { BudgetCaps, BudgetTarget } from '@rocketflare/shared/budgets'
+import type { BudgetCaps, BudgetTarget } from '@rocketflare/kit-contracts/budgets'
 import type {
   DomainAccess,
   DomainGrant,
   DomainGrantRole,
   DomainSettings,
   DomainUnit,
-} from '@rocketflare/shared/domain-grants'
-import { DOMAIN_GRANT_ROLES } from '@rocketflare/shared/domain-grants'
-import type { Group } from '@rocketflare/shared/groups'
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
+} from '@rocketflare/kit-contracts/org/domain-grants'
+import { DOMAIN_GRANT_ROLES } from '@rocketflare/kit-contracts/org/domain-grants'
+import type { Group } from '@rocketflare/kit-contracts/org/groups'
 import {
   ConfirmModal,
   EmptyState,
@@ -49,20 +47,22 @@ import {
   SectionPanelSkeleton,
   SettingRow,
   SettingToggle,
-} from '@/ui/components/shared'
+} from '@rocketflare/kit-ui/components/shared'
 import {
   useBudgetOverview,
   useRemoveBudgetOverride,
   useSetBudgetOverride,
-} from '@/ui/hooks/useBudgetOverrides'
+} from '@rocketflare/kit-ui/hooks/useBudgetOverrides'
 import {
   useDomainGrants,
   useRemoveDomainGrant,
   useSetDomainGrant,
   useUpdateDomainSettings,
-} from '@/ui/hooks/useDomainGrants'
-import { useGroups } from '@/ui/hooks/useGroups'
-import { INVENTORY_VIEW, useUnitHref } from '@/ui/hooks/useUnitHref'
+} from '@rocketflare/kit-ui/hooks/useDomainGrants'
+import { useGroups } from '@rocketflare/kit-ui/hooks/useGroups'
+import { INVENTORY_VIEW, useUnitHref } from '@rocketflare/kit-ui/hooks/useUnitHref'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { DomainFlows } from './DomainFlows'
 import { DomainNav, type UnitMarkers } from './DomainNav'
 import { settingsTabPath } from './tabs'

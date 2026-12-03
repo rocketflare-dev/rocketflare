@@ -229,7 +229,8 @@ export const GUARD_RULES = [
     tier: 'steer',
     // The routes the kit ships, by name: an app's own `api/routes/<feature>.ts` is its own file,
     // in this session and every later one. `tests/kit-only/kit-guard-hook.test.ts` keeps the
-    // list equal to the kit's directory.
+    // list equal to the kit's directory. The protocol routers moved into their packages, which
+    // `kit-packages` below covers.
     paths: [
       'apps/web/src/api/routes/access-requests.ts',
       'apps/web/src/api/routes/activity.ts',
@@ -237,7 +238,6 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/agents-audit.ts',
       'apps/web/src/api/routes/agents-autonomy.ts',
       'apps/web/src/api/routes/agents.ts',
-      'apps/web/src/api/routes/agui.ts',
       'apps/web/src/api/routes/ai-agent-models.ts',
       'apps/web/src/api/routes/ai-config.ts',
       'apps/web/src/api/routes/ai-documents.ts',
@@ -253,23 +253,19 @@ export const GUARD_RULES = [
       'apps/web/src/api/routes/groups.ts',
       'apps/web/src/api/routes/health.ts',
       'apps/web/src/api/routes/home.ts',
-      'apps/web/src/api/routes/identity-events.ts',
       'apps/web/src/api/routes/invitations.ts',
       'apps/web/src/api/routes/invite.ts',
       'apps/web/src/api/routes/keys.ts',
       'apps/web/src/api/routes/knowledge.ts',
       'apps/web/src/api/routes/mcp-connections.ts',
       'apps/web/src/api/routes/mcp-settings.ts',
-      'apps/web/src/api/routes/mcp.ts',
       'apps/web/src/api/routes/me.ts',
       'apps/web/src/api/routes/members.ts',
       'apps/web/src/api/routes/notifications.ts',
-      'apps/web/src/api/routes/oauth.ts',
       'apps/web/src/api/routes/tenant.ts',
       'apps/web/src/api/routes/tenants.ts',
       'apps/web/src/api/routes/traces.ts',
       'apps/web/src/api/routes/uploads.ts',
-      'apps/web/src/api/routes/ws.ts',
     ],
     why: 'A route the kit ships; a later kit release changes it in place.',
     instead:

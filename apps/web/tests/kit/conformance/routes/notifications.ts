@@ -11,7 +11,7 @@ import {
   listNotificationsRoute,
   markNotificationsReadRoute,
   unreadCountRoute,
-} from '@rocketflare/shared/routes/notifications'
+} from '@rocketflare/kit-contracts/routes/notifications'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'

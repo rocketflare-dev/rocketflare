@@ -1,10 +1,10 @@
+import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { BrandFavicon } from '@/ui/components/BrandFavicon'
-import { LogoMark } from '@/ui/components/shared/LogoMark'
-import { queryKeys } from '@/ui/lib/query-keys'
 import Login from '@/ui/pages/Login'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
+import { LogoMark } from '../../../../packages/kit-ui/src/components/shared/LogoMark'
 import { renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 
 const METHODS = { magicLink: true, providers: [], devLogin: false }

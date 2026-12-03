@@ -2,7 +2,8 @@
  * Tenant lifecycle: create (owner + selected), read/patch (admin+ name, owner-only
  * slug), delete with slug confirmation (owner), settings, `GET /api/tenants`, single-mode 404s.
  */
-import { slugify } from '@rocketflare/shared/tenants'
+import { slugify } from '@rocketflare/kit-contracts/org/tenants'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { activityEvents, tenantSettings, tenants, tenantUsers } from '@/db/schema'
@@ -16,7 +17,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

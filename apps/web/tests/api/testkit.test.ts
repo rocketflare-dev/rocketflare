@@ -12,7 +12,15 @@
  * is pinned by `tests/config/testkit-alias.test.ts`, which needs no database.
  */
 
-import { buildRoleContracts } from '@rocketflare/shared/kit/roles'
+import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
+import {
+  actorRef,
+  kitRoles,
+  withAppRoles,
+  withCells,
+} from '@rocketflare/kit-core/permissions/internal'
+import { instanceOf } from '@rocketflare/kit-core/permissions/internal/subjects'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   setupTestDatabase,
@@ -29,9 +37,6 @@ import {
   makeWorkflowCtx,
 } from '@testkit/unit'
 import { describe, expect, it } from 'vitest'
-import { KIT_UNIT_IDS } from '@/api/units'
-import { actorRef, kitRoles, withAppRoles, withCells } from '@/permissions'
-import { instanceOf } from '@/permissions/subjects'
 
 const db = setupTestDatabase()
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.

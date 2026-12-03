@@ -12,9 +12,6 @@
  * - a compaction with nothing outside the window is a 409, otherwise it ENQUEUES.
  */
 import { createMongoAbility } from '@casl/ability'
-import type { AppAbility } from '@rocketflare/shared/permissions'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
 import {
   compactConversationAs,
   conversationForTurnAs,
@@ -23,18 +20,24 @@ import {
   deleteConversationAs,
   getConversationAs,
   listConversationsAs,
-} from '@/api/services/ai/conversations'
+} from '@rocketflare/kit-ai/chat/conversations'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { AppAbility } from '@rocketflare/shared/permissions'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
 import { activityEvents, conversations, messages } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv({ CHAT_HISTORY_MAX_CHARS: '1000' })

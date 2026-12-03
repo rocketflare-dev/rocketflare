@@ -15,35 +15,49 @@
  *   - replay over a run whose decisions are scoped by `ctx.map`.
  */
 
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import {
+  enqueueRun,
+  getRun,
+  listEvents,
+  requestCancel,
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import { replayRun } from '@rocketflare/kit-agents/runtime/internal/replay'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import {
+  overrideResolveChatForTests,
+  overrideResolveDecisionsForTests,
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type {
+  DecisionAnswers,
+  DecisionRequest,
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
+import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
+import { isUniqueViolation } from '@rocketflare/kit-core/db/client'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   type AgentRun,
   agentRunSchema,
   createAgentRunBatchResponseSchema,
   createAgentRunResponseSchema,
 } from '@rocketflare/shared/ai/agents'
-import type { DecisionAnswers, DecisionRequest } from '@rocketflare/shared/ai/decisions'
-import { paginatedResponse } from '@rocketflare/shared/pagination'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { AgentContext, AnyAgentDefinition } from '@/api/services/agents/definition'
-import { listInterrupts } from '@/api/services/agents/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { replayRun } from '@/api/services/agents/replay'
-import { enqueueRun, getRun, listEvents, requestCancel } from '@/api/services/agents/runs'
-import { claimStep, executeRun } from '@/api/services/agents/runtime'
-import { runToolLoop, type Tool } from '@/api/services/ai/agent-loop'
-import { AiError } from '@/api/services/ai/errors'
-import {
-  overrideResolveChatForTests,
-  overrideResolveDecisionsForTests,
-} from '@/api/services/ai/resolve'
-import type { ChatClient } from '@/api/services/ai/types'
-import type { Logger } from '@/api/utils/core/logger'
 import { loadConfig } from '@/config'
-import { isUniqueViolation } from '@/db/client'
 import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
-import { kitRoles } from '@/permissions/roles'
+import { listInterrupts } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -51,7 +65,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv, testRuns } from '../mocks/bindings'
 
 const state: { client: ChatClient | null; asks: number } = { client: null, asks: 0 }
 

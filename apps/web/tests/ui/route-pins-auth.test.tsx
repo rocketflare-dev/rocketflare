@@ -3,14 +3,18 @@
  * it does with each answer it branches on (`helpers/hook-pins.tsx`). Written before the hooks
  * were built from their contracts; they must pass unchanged after.
  */
+
+import { sessionQueryOptions, useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { authMethodsQueryOptions } from '@rocketflare/kit-ui/hooks/useAuthMethods'
+import { useCliSignIn } from '@rocketflare/kit-ui/hooks/useCliSignIn'
+import {
+  linkedProvidersQueryOptions,
+  useUnlinkProvider,
+} from '@rocketflare/kit-ui/hooks/useProfile'
+import { useSignIn } from '@rocketflare/kit-ui/hooks/useSignIn'
+import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import { act } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { sessionQueryOptions, useAuth } from '@/ui/hooks/useAuth'
-import { authMethodsQueryOptions } from '@/ui/hooks/useAuthMethods'
-import { useCliSignIn } from '@/ui/hooks/useCliSignIn'
-import { linkedProvidersQueryOptions, useUnlinkProvider } from '@/ui/hooks/useProfile'
-import { useSignIn } from '@/ui/hooks/useSignIn'
-import { overrideHardNavigateForTests } from '@/ui/lib/navigation'
 import { mutate, pinHook, recordRequests, sentPins } from './helpers/hook-pins'
 import { errorResponse, IDS, jsonResponse, makeSession } from './helpers/renderWithProviders'
 

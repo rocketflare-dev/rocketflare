@@ -11,31 +11,32 @@
  * - the tenant is the auth context's: an override, a pinned config and a revert stay inside it;
  * - each write records its activity row through the caller's `defer`, never inline.
  */
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
+
 import {
   assignAgentModelAs,
   listAgentModelsAs,
   revertAgentModelAs,
-} from '@/api/services/ai/agent-models'
+} from '@rocketflare/kit-ai/models/agent-models'
 import {
   getPromptAs,
   listPromptsAs,
   overridePromptAs,
   revertPromptAs,
-} from '@/api/services/ai/prompt-admin'
+} from '@rocketflare/kit-ai/prompts/prompt-admin'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import type { Database } from '@/db/client'
 import { activityEvents, agentModels, aiConfigs } from '@/db/schema'
-import type { MembershipRole } from '@/db/schema/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@/permissions/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '../mocks/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

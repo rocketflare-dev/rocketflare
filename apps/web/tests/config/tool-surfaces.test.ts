@@ -2,15 +2,16 @@
  * The pure half of the tool seam: which surface a tool is offered on, and what an MCP client is
  * told about it — the scope a call needs and the annotations it lists, defaulted from the tool.
  */
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import type { Tool } from '@/api/services/ai/agent-loop'
+
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   mcpToolProfile,
   mcpUnavailableReason,
   offeredOn,
   toolSurfaces,
-} from '@/api/services/ai/tools/surfaces'
+} from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 const tool = (extra: Partial<Tool> = {}): Tool => ({
   name: 'a_tool',

@@ -3,9 +3,14 @@
  * invitation, a removed member's pending invitations end with their membership, and an
  * invitation never changes a membership the issuer manages.
  */
+
+import { reconcileIdpClaims } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { reconcileIdpClaims } from '@/api/services/idp-tenancy'
 import { loadConfig } from '@/config'
 import { teamInvitations, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
@@ -20,7 +25,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, stubs } from '../../mocks/bindings'
 
 const db = setupTestDatabase()
 const newEmail = () => `invitee_${uniqueId().toLowerCase()}@example.test`

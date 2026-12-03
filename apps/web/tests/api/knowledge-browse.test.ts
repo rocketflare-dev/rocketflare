@@ -13,10 +13,11 @@
 import {
   documentFactsResponseSchema,
   knowledgeEntityListSchema,
-} from '@rocketflare/shared/ai/knowledge-facts'
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { setTenantOverride } from '@/api/services/features'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
@@ -28,7 +29,6 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { linkConflict, seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

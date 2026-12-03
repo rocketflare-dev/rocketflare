@@ -29,7 +29,7 @@ import {
   removeGroupMemberRoute,
   updateGroupRoute,
   updateGroupTypeRoute,
-} from '@rocketflare/shared/routes/groups'
+} from '@rocketflare/kit-contracts/routes/groups'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {

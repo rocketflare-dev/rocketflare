@@ -5,16 +5,17 @@
  * assembly merges them (`kitUi.queryKeys`), so a unit's `realtimeRoots` are checked as well.
  * Reconnect/backoff mechanics are covered in websocket-client.test.ts.
  */
+
+import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
+import { WebSocketStatus } from '@rocketflare/kit-ui/components/shell/WebSocketStatus'
 import { REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '@/ui/components/shared/Toast'
-import { WebSocketProvider } from '@/ui/components/WebSocketProvider'
-import { WebSocketStatus } from '@/ui/components/WebSocketStatus'
 import { kitUi } from '@/ui/kit'
-import { queryKeys } from '@/ui/lib/query-keys'
-import { websocketClient } from '@/ui/lib/websocketClient'
-import { useWebSocketStore } from '@/ui/stores/websocketStore'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
+import { websocketClient } from '../../../../packages/kit-ui/src/streams/websocketClient'
+import { useWebSocketStore } from '../../../../packages/kit-ui/src/streams/websocketStore'
 import { IDS, makeSession, makeTenant, renderWithProviders } from './helpers/renderWithProviders'
 
 class FakeSocket {
