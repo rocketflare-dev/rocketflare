@@ -115,7 +115,7 @@
     "kit-agents/./services/agents/inventory#tenantInventory": { "kind": "function", "tier": "public", "hash": "311d48183390", "refs": ["AgentDirectory","AgentToolContext","AppAbility","AuthContext","InventorySourceUnit","KitContracts","UnitInventoryResponse"] },
     "kit-agents/./services/agents/kit-unit#AgentDirectoryMissingError": { "kind": "class", "tier": "public", "hash": "662123ee66da", "refs": [] },
     "kit-agents/./services/agents/kit-unit#agentDirectoryOf": { "kind": "function", "tier": "public", "hash": "5c3d235bf33b", "refs": ["AgentDirectory","AnyAgentDefinition","CoreUnit"] },
-    "kit-agents/./services/agents/kit-unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "2c9f18751c78", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","ScheduledTask","TenantSuspendedContext"] },
+    "kit-agents/./services/agents/kit-unit#createKitAgentsUnit": { "kind": "function", "tier": "public", "hash": "2d64e01a102a", "refs": ["AgentDirectory","AnyAgentDefinition","Database","EventSubscriber","HomeContext","PromptDefinition","ScheduledTask","TenantSuspendedContext"] },
     "kit-agents/./services/agents/kit-unit#sweepLostRunsTask": { "kind": "function", "tier": "public", "hash": "56a722c538f7", "refs": ["AgentDirectory","ScheduledTask"] },
     "kit-agents/./services/agents/loop-admission#OUTSIDE_RUN_AGENT_KEY": { "kind": "const", "tier": "public", "hash": "1532b8372b0d", "refs": [] },
     "kit-agents/./services/agents/loop-admission#admissionOutsideRuntime": { "kind": "function", "tier": "public", "hash": "581a6da272cc", "refs": ["Actor","AgentDirectory","AgentsConfig","AgentsDatabase","Logger","ToolApproval","ToolLoopAdmission"] },

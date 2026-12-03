@@ -65,8 +65,8 @@
       ],
       "registries": [
         "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
+        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
         "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
-        "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
         "apps/web/scripts/seed.ts#exampleAgents"
@@ -75,12 +75,17 @@
         "edits": [
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "specifiers": ["summarizeTextAgent"]
+            "specifiers": ["summarizeTextAgent", "summarizeTextPrompt"]
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
             "entries": ["summarize-text"],
             "in": "CORE_AGENTS"
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["summarize-text"],
+            "in": "AGENT_PROMPTS"
           },
           {
             "file": "packages/shared/src/ai/example-agents.ts",
@@ -121,15 +126,6 @@
               "summarizeTextInputSchema",
               "summarizeTextOutputSchema"
             ]
-          },
-          {
-            "file": "apps/web/src/api/services/prompts.ts",
-            "entries": ["summarize-text"],
-            "in": "CORE_PROMPT_REGISTRY"
-          },
-          {
-            "file": "apps/web/src/api/services/prompts.ts",
-            "statements": ["SUMMARIZE_TEXT_DEFAULT"]
           },
           {
             "file": "apps/web/src/ui/pages/agents/forms/index.ts",
@@ -186,8 +182,8 @@
       ],
       "registries": [
         "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
+        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
         "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
-        "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/forms/index.ts#CORE_AGENT_FORMS",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
         "apps/web/scripts/seed.ts#exampleAgents"
@@ -196,12 +192,17 @@
         "edits": [
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "specifiers": ["researchTopicAgent"]
+            "specifiers": ["researchTopicAgent", "researchTopicPrompt"]
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
             "entries": ["research-topic"],
             "in": "CORE_AGENTS"
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["research-topic"],
+            "in": "AGENT_PROMPTS"
           },
           {
             "file": "packages/shared/src/ai/example-agents.ts",
@@ -253,15 +254,6 @@
             ]
           },
           {
-            "file": "apps/web/src/api/services/prompts.ts",
-            "entries": ["research-topic"],
-            "in": "CORE_PROMPT_REGISTRY"
-          },
-          {
-            "file": "apps/web/src/api/services/prompts.ts",
-            "statements": ["RESEARCH_TOPIC_DEFAULT"]
-          },
-          {
             "file": "apps/web/src/ui/pages/agents/forms/index.ts",
             "specifiers": ["researchTopicForm"]
           },
@@ -309,8 +301,8 @@
       ],
       "registries": [
         "apps/web/src/api/services/agents/registry.ts#CORE_AGENTS",
+        "apps/web/src/api/services/agents/registry.ts#AGENT_PROMPTS",
         "packages/shared/src/ai/example-agents.ts#CORE_AGENT_KEYS",
-        "apps/web/src/api/services/prompts.ts#CORE_PROMPT_REGISTRY",
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS"
       ],
       "requires": {
@@ -320,12 +312,17 @@
         "edits": [
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
-            "specifiers": ["triageResearchAgent"]
+            "specifiers": ["triageResearchAgent", "triageResearchPrompt"]
           },
           {
             "file": "apps/web/src/api/services/agents/registry.ts",
             "entries": ["triage-research"],
             "in": "CORE_AGENTS"
+          },
+          {
+            "file": "apps/web/src/api/services/agents/registry.ts",
+            "entries": ["triage-research"],
+            "in": "AGENT_PROMPTS"
           },
           {
             "file": "packages/shared/src/ai/example-agents.ts",
@@ -369,15 +366,6 @@
               "triageResearchInputSchema",
               "triageResearchOutputSchema"
             ]
-          },
-          {
-            "file": "apps/web/src/api/services/prompts.ts",
-            "entries": ["triage-research"],
-            "in": "CORE_PROMPT_REGISTRY"
-          },
-          {
-            "file": "apps/web/src/api/services/prompts.ts",
-            "statements": ["TRIAGE_RESEARCH_DEFAULT"]
           },
           {
             "file": "apps/web/src/ui/pages/agents/outputs/index.ts",
@@ -429,15 +417,9 @@
     {
       "id": "example-cli-commands",
       "kind": "example",
-      "label": "The members / keys / activity CLI commands (the read-list pattern)",
-      "anchor": "apps/cli/src/commands/members.ts",
-      "paths": [
-        "apps/cli/src/commands/members.ts",
-        "apps/cli/src/commands/keys.ts",
-        "apps/cli/src/commands/activity.ts",
-        "apps/cli/tests/commands.test.ts",
-        "apps/cli/tests/route-pins-examples.test.ts"
-      ],
+      "label": "The members / keys / activity CLI commands registered in cli.ts (the read-list pattern; the commands themselves are the kit’s)",
+      "anchor": "apps/cli/tests/example-commands.test.ts",
+      "paths": ["apps/cli/tests/example-commands.test.ts"],
       "registries": ["apps/cli/src/cli.ts"],
       "remove": {
         "edits": [
@@ -579,26 +561,16 @@
       "anchor": "apps/web/src/ui/pages/chat/ChatPage.tsx",
       "paths": [
         "apps/web/src/ui/pages/chat/**",
-        "apps/web/src/ui/hooks/useHandOver.ts",
-        "apps/web/src/ui/components/ai/**",
         "apps/web/src/api/routes/chat.ts",
-        "apps/web/src/api/services/ai/chat-turn.ts",
-        "apps/web/src/api/services/ai/chat-history.ts",
-        "apps/web/src/api/services/ai/conversations.ts",
-        "apps/web/tests/api/conversations-rules.test.ts",
-        "apps/web/src/api/queues/handlers/chat-compact.ts",
-        "apps/web/tests/api/chat-compaction.test.ts",
-        "apps/web/tests/config/chat-history.test.ts",
-        "apps/web/src/api/routes/agui.ts",
         "apps/web/tests/api/agui-run.test.ts",
         "apps/web/tests/api/chat.test.ts",
         "apps/web/tests/api/chat-tools.test.ts",
-        "apps/web/tests/ui/chat-page.test.tsx",
-        "apps/web/tests/ui/chat-hand-over.test.tsx"
+        "apps/web/tests/ui/chat-page.test.tsx"
       ],
       "registries": [
         "apps/web/src/api/index.ts",
         "apps/web/src/ui/App.tsx",
+        "apps/web/src/ui/nav.ts#NAV",
         "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS"
       ]
     },
@@ -606,75 +578,54 @@
       "id": "feature-agents",
       "kind": "optional-feature",
       "label": "The agent runtime (workflow, runs, run pages)",
-      "anchor": "apps/web/src/api/workflows/agent-run.ts",
+      "anchor": "apps/web/src/ui/pages/agents/AgentsPage.tsx",
       "paths": [
-        "apps/web/src/api/workflows/**",
-        "apps/web/src/api/services/agents/**",
-        "apps/web/src/api/routes/agents.ts",
         "apps/web/src/ui/pages/agents/**",
-        "apps/web/src/ui/components/agents/**",
-        "apps/web/src/ui/hooks/useLiveRun.ts",
-        "apps/web/src/ui/hooks/useMayAnswer.ts",
-        "apps/web/src/ui/hooks/useCitationSources.ts",
-        "apps/web/src/ui/lib/home-runs.ts",
-        "apps/web/tests/api/agui-projection.test.ts",
+        "apps/web/src/api/routes/agents.ts",
+        "apps/web/src/api/routes/agents-audit.ts",
+        "apps/web/src/api/routes/agents-autonomy.ts",
         "apps/web/tests/api/agent-volume.test.ts",
+        "apps/web/tests/api/agent-run-routes.test.ts",
+        "apps/web/tests/ui/home-runs.test.tsx",
+        "apps/web/tests/ui/agents-page.test.tsx",
+        "apps/web/tests/ui/run-page.test.tsx",
+        "apps/web/tests/ui/run-agent-modal.test.tsx",
+        "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
         "apps/web/scripts/agent-replay.ts",
         "apps/web/scripts/lib/agent-replay.ts",
         "apps/web/tests/config/agent-replay-script.test.ts",
-        ".claude/skills/rf-agent-replay/**",
-        "packages/shared/src/ai/agents.ts",
-        "apps/web/src/plugins/api/agent-runs.ts",
-        "apps/web/tests/api/plugin-agent-runs.test.ts",
-        "apps/web/tests/api/agent-run-routes.test.ts",
-        "apps/web/tests/api/agent-run-runtime.test.ts",
-        "apps/web/tests/ui/home-runs.test.tsx"
+        ".claude/skills/rf-agent-replay/**"
       ],
       "registries": [
-        "apps/web/src/worker.ts",
+        "apps/web/src/kit.ts#kitUnits",
         "apps/web/src/api/index.ts",
         "apps/web/src/ui/App.tsx",
-        "apps/web/src/plugins/types.ts#ServerPlugin.agents",
-        "apps/web/src/plugins/api/jobs.ts#BackgroundMethods.startAgentRun",
-        "apps/web/src/plugins/api/index.ts#StartAgentRun",
-        "apps/web/src/plugins/api/index.ts#listBindableAgents",
-        "apps/web/src/plugins/api/emit.ts#EventCtx.startAgentRun",
-        "apps/web/src/plugins/api/emit.ts#EventCtx.startBoundAgent",
-        "apps/web/src/api/services/events/subscribers.ts#agentTriggerSubscribers",
-        "apps/web/tests/kit/unit.ts#recordingAgentRuns",
-        "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS",
-        "apps/web/src/api/services/home.ts#homeSummary"
+        "apps/web/src/ui/nav.ts#NAV",
+        "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS"
       ]
     },
     {
       "id": "feature-knowledge",
       "kind": "optional-feature",
       "label": "Documents, ingestion and hybrid search",
-      "anchor": "apps/web/src/api/services/ai/ingest.ts",
+      "anchor": "apps/web/src/ui/pages/documents/DocumentsPage.tsx",
       "paths": [
-        "apps/web/src/api/services/ai/ingest.ts",
-        "apps/web/src/api/services/ai/retrieval.ts",
-        "apps/web/src/api/services/ai/document-content.ts",
-        "apps/web/src/api/services/ai/convert.ts",
-        "apps/web/src/api/routes/ai-documents.ts",
-        "apps/web/src/api/services/ai/documents.ts",
-        "apps/web/tests/api/knowledge-document-rules.test.ts",
         "apps/web/src/ui/pages/documents/**",
-        "apps/web/src/ui/components/documents/**",
-        "apps/web/src/ui/hooks/useShareableGroups.ts",
-        "apps/web/src/ui/lib/knowledge-search.ts",
-        "apps/web/src/api/queues/handlers/document-index.ts",
-        "apps/web/src/api/queues/handlers/document-convert.ts",
-        "apps/web/src/plugins/api/knowledge.ts",
-        "apps/web/tests/api/plugin-ingest.test.ts",
-        "apps/web/src/api/services/ai/home-knowledge.ts"
+        "apps/web/src/ui/pages/knowledge/**",
+        "apps/web/src/api/routes/ai-documents.ts",
+        "apps/web/src/api/routes/knowledge.ts",
+        "apps/web/tests/ui/documents-page.test.tsx",
+        "apps/web/tests/ui/document-view.test.tsx",
+        "apps/web/tests/ui/search-page.test.tsx",
+        "apps/web/tests/ui/knowledge-browse.test.tsx",
+        "apps/web/tests/ui/knowledge-review.test.tsx",
+        "apps/web/tests/ui/knowledge-entity-page.test.tsx"
       ],
       "registries": [
         "apps/web/src/api/index.ts",
         "apps/web/src/ui/App.tsx",
-        "apps/web/src/plugins/api/index.ts",
-        "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS",
-        "apps/web/src/api/services/home.ts#homeSummary"
+        "apps/web/src/ui/nav.ts#NAV",
+        "apps/web/src/ui/pages/home-sections.ts#HOME_SECTIONS"
       ]
     },
     {
@@ -689,11 +640,11 @@
       "id": "demo-seed",
       "kind": "example",
       "label": "The --demo block of the seed script",
-      "anchor": "apps/web/src/api/services/ai/deterministic-embedding.ts",
-      "paths": ["apps/web/src/api/services/ai/deterministic-embedding.ts"],
+      "anchor": "apps/web/scripts/lib/seed.ts",
+      "paths": ["apps/web/scripts/lib/seed.ts"],
       "registries": ["apps/web/scripts/lib/seed.ts#seedDemo"],
       "remove": {
-        "keep": "the --demo workspace of apps/web/scripts/lib/seed.ts is the kit’s, and deterministic-embedding.ts is also what the test harness embeds with — trim the demo by hand if you want; the example agents and domains you remove take their demo data with them"
+        "keep": "the --demo workspace of apps/web/scripts/lib/seed.ts is the kit’s (its embeddings come from the kit’s deterministic embedder, which the test harness uses too) — trim the demo by hand if you want; the example agents and domains you remove take their demo data with them"
       }
     },
     {

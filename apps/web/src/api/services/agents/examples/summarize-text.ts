@@ -29,10 +29,33 @@ import {
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/agents'
 import { approvalPayloadSchema } from '@rocketflare/shared/ai/interrupts'
+import type { PromptDefinition } from '@rocketflare/shared/ai/prompts'
 import { z } from 'zod'
 import { callStructuredTool } from '../../ai/agent-loop'
 import { ingestText } from '../../ai/ingest'
 import type { AgentDefinition } from '../definition'
+
+/**
+ * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an
+ * organisation may override in Settings → Prompts. `../registry.ts` registers it (`AGENT_PROMPTS`).
+ */
+const SUMMARIZE_TEXT_DEFAULT = `You are a summarisation agent inside {{appName}}, working for {{tenantName}}.
+
+Read the text the user provides and call the \`submit_summary\` tool exactly once with:
+- \`summary\`: a faithful summary in the requested style ({{style}}) — no new facts, no opinions;
+- \`keyPoints\`: the 3–8 most important points as short, self-contained sentences.
+
+Keep the author's terminology. If the text is too short to summarise, return it verbatim as the
+summary with a single key point. Never call any other tool and never answer in prose.`
+
+export const summarizeTextPrompt = {
+  key: 'summarize-text',
+  title: 'Summarize text (example agent)',
+  description:
+    'System prompt for the `summarize-text` agent run (one forced `submit_summary` tool call).',
+  variables: ['appName', 'tenantName', 'style'],
+  defaultText: SUMMARIZE_TEXT_DEFAULT,
+} as const satisfies PromptDefinition
 
 export const SUBMIT_SUMMARY_TOOL = 'submit_summary'
 

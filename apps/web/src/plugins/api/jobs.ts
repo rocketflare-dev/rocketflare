@@ -76,8 +76,8 @@ export interface BackgroundMethods {
    * cap (429 `agent_runs_limit`), the daily budget (429 `ai_budget_exceeded`), the Workflow start
    * (503 `agent_runs_not_configured` without the binding). Pass an `idempotencyKey` naming the
    * work (`receipt:<documentId>`) so a redelivered message answers the first run, `deduplicated`,
-   * instead of starting a second. Part of `feature-agents`: an app without the agent runtime has
-   * no such method.
+   * instead of starting a second. In an app without the agents unit (`feature-agents` removed) it
+   * throws `AgentDirectoryMissingError`.
    */
   startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>
   /**

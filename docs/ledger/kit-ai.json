@@ -495,7 +495,7 @@
     "kit-ai/./services/knowledge/types#EntityResolveScope": { "kind": "interface", "tier": "public", "hash": "b2a4f2150ae4", "refs": ["AccessScope","Database"] },
     "kit-ai/./services/knowledge/types#EntityResolver": { "kind": "type", "tier": "public", "hash": "f15023460dc7", "refs": ["EntityCandidate","EntityResolveScope"] },
     "kit-ai/./services/knowledge/types#EntityTypeRegistration": { "kind": "interface", "tier": "public", "hash": "f7a797729137", "refs": ["EntityFactsSchema","EntityResolver","EntityTypeDeclaration"] },
-    "kit-ai/./services/prompts#CORE_PROMPT_REGISTRY": { "kind": "const", "tier": "kit-internal", "hash": "d115c753e5d7", "refs": [] },
+    "kit-ai/./services/prompts#CORE_PROMPT_REGISTRY": { "kind": "const", "tier": "kit-internal", "hash": "462b1fd0407b", "refs": [] },
     "kit-ai/./services/prompts#MergedPromptRegistry": { "kind": "type", "tier": "kit-internal", "hash": "f6e64cb1ed8b", "refs": ["CORE_PROMPT_REGISTRY","PromptDefinition","RegistryPromptKey"] },
     "kit-ai/./services/prompts#PromptUnit": { "kind": "interface", "tier": "kit-internal", "hash": "f036c15ff428", "refs": ["CoreUnit","PromptDefinition"] },
     "kit-ai/./services/prompts#RegistryPromptKey": { "kind": "type", "tier": "kit-internal", "hash": "4428ff613e3d", "refs": ["CORE_PROMPT_REGISTRY","DeclaredBy","RegisteredUnits"] },

@@ -125,6 +125,17 @@ describe('check-ui-bundle: the eager entry chunk', () => {
   })
 })
 
+describe('check-ui-bundle: the run workspace', () => {
+  it('is its own chunk, unless the app has no run page', () => {
+    const dist = build('index-Entry1.js', { 'index-Entry1.js': 'shell' })
+    rmSync(path.join(dist, 'assets', 'RunPage-Zz99.js'))
+    expect(checkUiBundle(dist)).toEqual([
+      'the run workspace is not its own lazy chunk (RunPage-*.js)',
+    ])
+    expect(checkUiBundle(dist, { runPage: false })).toEqual([])
+  })
+})
+
 describe('check-ui-bundle: the build report', () => {
   it('is required, and must be this build’s', () => {
     const missing = build('index-Entry1.js', { 'index-Entry1.js': 'shell' }, null)

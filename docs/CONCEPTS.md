@@ -1670,8 +1670,9 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `services/agents/registry.ts` (the app's, like the examples it lists) builds `agentDirectory`
   from `CORE_AGENTS` and every unit's agents. A route and a script hand it to the services they
   call (`enqueueRun({ agents, … })`, `executeRun(…, { agents })`, a deps object's `agents`, or an
-  `agents` argument after `db`/`cfg`); `src/kit.ts` hands it to the agents unit
-  (`createKitAgentsUnit(agentDirectory)`), which uses it for its cron tasks, Home and trigger
+  `agents` argument after `db`/`cfg`); `src/kit.ts` hands it to the agents unit with the app's own
+  agents' prompts (`createKitAgentsUnit(agentDirectory, AGENT_PROMPTS)`; the kit's own prompts
+  are `CORE_PROMPT_REGISTRY`'s), which uses it for its cron tasks, Home and trigger
   subscribers and CARRIES it, so kit code holding only the unit list reads it back with
   `agentDirectoryOf(units)` (`services/agents/kit-unit.ts`): the Workflow body's `agents` default
   and the `startAgentRun` / `startBoundAgent` a background or event context carries. A list with
@@ -2804,7 +2805,9 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   "this is the kit", asked only through `readManifest()`), `history[]`, `retiredSurfaces`
   (never deleted), and the **surface manifest**. Surfaces are `example`, `optional-feature` and
   `plugin`, each with an anchor file whose existence is its presence (delete the anchor to opt
-  out). An `example` surface also carries its `remove` recipe — the lines it owns in files it does
+  out). An `optional-feature` surface lists only its scaffold (route, page, nav and Home entries,
+  registration lines): removing it leaves the kit's services in place. An
+  `example` surface also carries its `remove` recipe — the lines it owns in files it does
   not (`edits`), the commands run after (`run`), the steps left to a person (`steps`), or `keep`
   with the reason it is never removed — which `pnpm examples remove <id…>|--all [--apply]`
   (`scripts/lib/examples-lib.mjs`) carries out after printing the plan, refusing an example a

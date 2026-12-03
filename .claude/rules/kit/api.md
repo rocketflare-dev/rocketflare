@@ -177,7 +177,8 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 - Feature code never imports an AI SDK, reads `ai_configs` / `agent_models` or decrypts a key —
   `services/ai/resolve.ts` is the only seam; 503 `ai_not_configured` is thrown before any row is
   written or any stream opens. **Never log or return a credential** (`hasCredential`,
-  `redactSecrets`). A prompt is a `CORE_PROMPT_REGISTRY` entry, never a string in a route
+  `redactSecrets`). A prompt is a registry entry (the kit's in `CORE_PROMPT_REGISTRY`, an agent's or a unit's in its
+  unit's `prompts`), never a string in a route
 - Services are plain modules `(db, cfg, logger, …args)` — dependencies are passed, never read from
   `c.env`, `process.env` or a module-level `config` (`src/api/services/CLAUDE.md`)
 - `apps/web/src/config.ts` composes the packages' config slices (`kit-config/core.ts`,

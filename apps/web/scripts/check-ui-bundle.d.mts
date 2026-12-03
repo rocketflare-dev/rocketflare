@@ -26,7 +26,7 @@ export interface UiBundleMeasure {
 }
 
 /** The problems with the bundle in `dist` (`index.html` + `assets/`); empty when it holds. */
-export function checkUiBundle(dist: string): string[]
+export function checkUiBundle(dist: string, options?: { runPage?: boolean }): string[]
 /** The measurements from `dist` and the build report beside it, or why there are none. */
 export function measureUiBundle(dist: string): UiBundleMeasure | { problem: string }
 /** One line per measure, for the success message. */

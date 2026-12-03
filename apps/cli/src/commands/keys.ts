@@ -1,6 +1,7 @@
 /** The CLI's `keys list` — `listApiKeysRoute`; accepts a bare array or a paginated envelope of `apiKeySchema`. */
-// EXAMPLE (surface `example-cli-commands` in .rocketflare.json): one of the three read-list
-// commands that document the pattern. `pnpm examples remove example-cli-commands` deletes all three.
+// One of the three read-list commands that document the pattern. The command is the kit's; its
+// registration in `src/cli.ts` is an example (surface `example-cli-commands` in .rocketflare.json),
+// which `pnpm examples remove example-cli-commands` takes out, leaving this file.
 import { listApiKeysRoute } from '@rocketflare/shared/routes/keys'
 import { type CommandContext, requireClient } from '../context'
 import { callRoute } from '../routes'
