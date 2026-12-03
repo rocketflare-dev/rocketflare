@@ -57,7 +57,7 @@ tenantRouter.patch('/', validate('json', updateTenantRequestSchema), async c => 
 })
 
 tenantRouter.delete('/', validate('json', deleteTenantRequestSchema), async c => {
-  const { db, tenantId, cfg, realtime } = withAuthAndDb(c)
+  const { db, tenantId, cfg, logger, realtime } = withAuthAndDb(c)
   requireMultiTenant(cfg)
   guardOwner(c)
   const tenant = await getTenant(db, tenantId)
@@ -68,7 +68,7 @@ tenantRouter.delete('/', validate('json', deleteTenantRequestSchema), async c =>
     )
   }
   await operationLock(c.env.RATE_LIMIT_KV, `tenant:delete:${tenantId}`, () =>
-    deleteTenant(db, tenantId, c.env.JOBS_QUEUE, realtime)
+    deleteTenant(db, tenantId, { jobs: c.env.JOBS_QUEUE, env: c.env, logger, realtime })
   )
   return c.body(null, 204)
 })

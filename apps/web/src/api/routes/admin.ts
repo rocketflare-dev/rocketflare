@@ -21,7 +21,7 @@ import {
   updateFeatureFlagRequestSchema,
 } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
-import { deleteTenantRequestSchema } from '@rocketflare/shared/tenants'
+import { adminDeleteTenantRequestSchema } from '@rocketflare/shared/tenants'
 import { resolveCookieAuth } from '../middleware/auth'
 import { operationLock } from '../middleware/rate-limit'
 import {
@@ -122,22 +122,38 @@ adminRouter.put(
  * tenancy created, which never has an owner — this is the only way to remove it. Its activity log
  * goes with it, so the deletion is logged here.
  */
-adminRouter.delete('/tenants/:id', validate('json', deleteTenantRequestSchema), async c => {
+adminRouter.delete('/tenants/:id', validate('json', adminDeleteTenantRequestSchema), async c => {
   const { db, cfg, logger, user, realtime } = withAuth(c)
   requireMultiTenant(cfg)
   const tenantId = uuidParam(c, 'id')
   const tenant = await getTenant(db, tenantId)
-  if (c.req.valid('json').confirm !== tenant.slug) {
+  const { confirm, force } = c.req.valid('json')
+  if (confirm !== tenant.slug) {
     throw new BadRequestError(
       'Type the organisation slug to confirm deletion',
       'confirmation_mismatch'
     )
   }
-  await operationLock(c.env.RATE_LIMIT_KV, `tenant:delete:${tenantId}`, () =>
-    deleteTenant(db, tenantId, c.env.JOBS_QUEUE, realtime)
+  if (force) {
+    logger.warn(
+      { tenantId, tenantSlug: tenant.slug, adminUserId: user.id },
+      'organisation deletion forced by a global admin'
+    )
+  }
+  const { skippedUnits } = await operationLock(
+    c.env.RATE_LIMIT_KV,
+    `tenant:delete:${tenantId}`,
+    () =>
+      deleteTenant(db, tenantId, { jobs: c.env.JOBS_QUEUE, env: c.env, logger, realtime, force })
   )
   logger.info(
-    { tenantId, tenantSlug: tenant.slug, adminUserId: user.id },
+    {
+      tenantId,
+      tenantSlug: tenant.slug,
+      adminUserId: user.id,
+      forced: force === true,
+      skippedUnits,
+    },
     'organisation deleted by a global admin'
   )
   return c.body(null, 204)

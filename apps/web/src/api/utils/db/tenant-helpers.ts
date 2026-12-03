@@ -238,6 +238,70 @@ export async function runTenantDeletedHooks(
   }
 }
 
+export const TENANT_DELETING_HOOK_TIMEOUT_MS = 10_000
+
+export interface TenantDeletingHooksOptions {
+  /** Skip a unit whose hook throws or times out. A refusal is never skipped. */
+  force?: boolean
+  logger?: Pick<Logger, 'warn'>
+  units?: readonly AnyServerPlugin[]
+  timeoutMs?: number
+}
+
+async function withinTimeout<T>(work: Promise<T>, timeoutMs: number): Promise<T> {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const expiry = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => reject(new Error(`no answer within ${timeoutMs} ms`)), timeoutMs)
+  })
+  try {
+    return await Promise.race([work, expiry])
+  } finally {
+    clearTimeout(timer)
+  }
+}
+
+/** Every unit's `onTenantDeleting`, in order, before the delete; stops at the first that objects. */
+export async function runTenantDeletingHooks(
+  db: Database,
+  tenant: Tenant,
+  env: AppBindings,
+  options: TenantDeletingHooksOptions = {}
+): Promise<{ skippedUnits: string[] }> {
+  const timeoutMs = options.timeoutMs ?? TENANT_DELETING_HOOK_TIMEOUT_MS
+  const skippedUnits: string[] = []
+  for (const unit of options.units ?? serverUnits) {
+    const hook = unit.hooks?.onTenantDeleting
+    if (!hook) continue
+    const unitId = unit.shared.id
+    let refusal: Awaited<ReturnType<typeof hook>>
+    try {
+      refusal = await withinTimeout(hook(db, tenant, env), timeoutMs)
+    } catch (err) {
+      options.logger?.warn(
+        { err, tenantId: tenant.id, unit: unitId, forced: options.force === true },
+        'tenant delete: unit onTenantDeleting hook failed'
+      )
+      if (!options.force) {
+        throw new ConflictError(
+          `The organisation was not deleted: ${unitId} could not prepare for it.`,
+          ERROR_CODES.tenantDeletionHookFailed,
+          { unit: unitId }
+        )
+      }
+      skippedUnits.push(unitId)
+      continue
+    }
+    if (refusal) {
+      throw new ConflictError(
+        refusal.refuse || `${unitId} does not allow this organisation to be deleted.`,
+        ERROR_CODES.tenantDeletionRefused,
+        { unit: unitId }
+      )
+    }
+  }
+  return { skippedUnits }
+}
+
 /**
  * After a tenant's status changed (`setTenantSuspended`): every plugin's `onTenantStatusChanged`,
  * each in its own try/catch, a failure logged and swallowed — the status change has committed and

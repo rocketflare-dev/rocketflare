@@ -291,6 +291,13 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   names are DERIVED** — declare a FINITE key set derived from the tenant id and loop it
   (`NotificationsHub`'s `idFromName(tenantId)`); one DO per ROW cannot be purged. A purge-intent
   ledger is **deferred until somebody needs it**.
+- **`onTenantDeleting(db, tenant, env)` is the exception: awaited BEFORE the cascade, and it can
+  stop the delete.** The tenant's rows are still there — export or archive them, clean up what the
+  cascade will not reach. Return `{ refuse: '<reason>' }` to refuse on purpose (409
+  `tenant_deletion_refused`, your reason shown, no override); a throw or more than 10 s blocks the
+  delete (409 `tenant_deletion_hook_failed`) until a global admin forces past it. Idempotent, and
+  a later unit may still stop the delete: nothing irreversible outside Postgres here — that is
+  `onTenantDeleted`'s job.
 - `visibilityResources` — its predicate is ANDed onto the tenant one and counted in 409
   `group_in_use`. `rlsExcludedTables` / `unscopedAllowlist` — its entries in the two enforcement
   tests, keyed as the kit keys its own (path under `apps/web/` → reason).

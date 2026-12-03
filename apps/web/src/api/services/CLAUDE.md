@@ -23,7 +23,9 @@ Plain modules; routes validate → authorise → call a service → respond. AI 
   without it a `cloudflare` deployment logs the mail instead of sending it
 - **Deleting a tenant**: `deleteTenant` proves the queue binding (`requireJobsQueue`) BEFORE the
   `DELETE` — a deployment that cannot purge must fail while the tenant still exists — then enqueues
-  `tenant.purge` with the id and slug (`../queues/CLAUDE.md`)
+  `tenant.purge` with the id and slug (`../queues/CLAUDE.md`). Between the two it awaits every
+  unit's `onTenantDeleting` (`runTenantDeletingHooks`): a refusal is 409 `tenant_deletion_refused`,
+  a throw or timeout 409 `tenant_deletion_hook_failed` unless `deps.force` (the admin route only)
 - `utils/db/tenant-helpers.ts` `onTenantCreated` is post-commit: every installed plugin's hook, each
   best-effort in its own try/catch and handed `features`
 

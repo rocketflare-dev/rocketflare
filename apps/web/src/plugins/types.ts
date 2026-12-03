@@ -384,6 +384,13 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * through it, never through a module-level global.
      */
     onTenantDeleted?: (db: Database, tenantId: string, env: AppBindings) => Promise<void>
+    /** Awaited BEFORE the cascade, rows intact; a throw or timeout blocks, a refusal is a 409. */
+    onTenantDeleting?: (
+      db: Database,
+      tenant: Tenant,
+      env: AppBindings
+      // biome-ignore lint/suspicious/noConfusingVoidType: a hook with nothing to refuse returns nothing
+    ) => Promise<TenantDeletionRefusal | void>
     /**
      * A global admin suspended (`'suspended'`) or reactivated (`'active'`) a tenant. Run after the
      * status update has committed, per plugin, each in its own try/catch — best-effort like the
@@ -434,6 +441,11 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * any plugin means by a "cube".
    */
   extensions?: Readonly<Record<string, readonly unknown[]>>
+}
+
+/** A unit's deliberate "this organisation is never deleted", shown to the caller as the 409. */
+export interface TenantDeletionRefusal {
+  refuse: string
 }
 
 export type PluginRouteTier = 'shell' | 'noTenant' | 'public' | 'workspace'

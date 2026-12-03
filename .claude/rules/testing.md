@@ -458,6 +458,6 @@ the whole rule, and it is why neither half duplicates the other.
 - **A fixture server plugin without a mock.** `withServerPlugins(fixtures, { replace? })`
   (`tests/helpers/server-plugins.ts`) splices fixtures into the real `serverPlugins` for one file
   and restores it after, so the file shares the `api` registry (`plugin-tools`, `mcp-plugin-tools`,
-  `plugin-tenant-status-hook`, `security/chat-approval-gates`). Only consumers that read the barrel
+  `plugin-tenant-status-hook`, `plugin-tenant-deleting-hook`, `security/chat-approval-gates`). Only consumers that read the barrel
   at CALL time see a fixture — the tool builder, the MCP listing, the tenant hooks; one read at
   module load (mounts, `API_PREFIXES`, the agent and prompt registries) still needs the mock

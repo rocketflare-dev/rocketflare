@@ -17,8 +17,10 @@ import { and, eq } from 'drizzle-orm'
 import { type AppConfig, isIdpManaged } from '../../config'
 import type { Database } from '../../db/client'
 import { tenantSettings, tenants, tenantUserSettings } from '../../db/schema'
-import type { AuthContext } from '../types'
+import type { AppBindings, AuthContext } from '../types'
 import { ConflictError, ForbiddenError, NotFoundError } from '../utils/core/errors'
+import type { Logger } from '../utils/core/logger'
+import { runTenantDeletingHooks } from '../utils/db/tenant-helpers'
 import { enqueueJob, type JobsQueue, requireJobsQueue } from './jobs'
 import { nudge, type Realtime, realtimeEvent } from './realtime'
 
@@ -97,6 +99,15 @@ export async function updateTenant(
   return toTenantDto(row)
 }
 
+export interface DeleteTenantDeps {
+  jobs: JobsQueue | undefined | null
+  env: AppBindings
+  logger?: Pick<Logger, 'warn'>
+  realtime?: Realtime
+  /** A global admin's override: skip units whose `onTenantDeleting` failed (never a refusal). */
+  force?: boolean
+}
+
 /**
  * Cascades through every `tenantRef` FK — one statement removes the organisation's world INSIDE
  * Postgres — then enqueues `tenant.purge` for everything outside it (R2 objects, a plugin's own
@@ -108,14 +119,22 @@ export async function updateTenant(
  * must fail while the tenant is still there to describe. And the message is sent AFTER the row is
  * gone, carrying the slug the row will no longer be able to supply, so nothing is purged for an
  * organisation that still exists.
+ *
+ * Before any of it, every unit's `onTenantDeleting` runs against the intact rows and may stop it.
  */
 export async function deleteTenant(
   db: Database,
   tenantId: string,
-  jobs: JobsQueue | undefined | null,
-  realtime?: Realtime
-): Promise<void> {
-  const queue = requireJobsQueue(jobs)
+  deps: DeleteTenantDeps
+): Promise<{ skippedUnits: string[] }> {
+  const { realtime } = deps
+  const queue = requireJobsQueue(deps.jobs)
+  const tenant = await db.query.tenants.findFirst({ where: eq(tenants.id, tenantId) })
+  if (!tenant) throw new NotFoundError('Organisation not found')
+  const { skippedUnits } = await runTenantDeletingHooks(db, tenant, deps.env, {
+    force: deps.force,
+    logger: deps.logger,
+  })
   const [row] = await db
     .delete(tenants)
     .where(eq(tenants.id, tenantId))
@@ -127,6 +146,7 @@ export async function deleteTenant(
   })
   // Members still connected refetch the session and land on /select-tenant.
   nudge(realtime, realtimeEvent('tenant.changed', tenantId, { id: tenantId }))
+  return { skippedUnits }
 }
 
 function toSettingsDto(row: typeof tenantSettings.$inferSelect): TenantSettingsDto {

@@ -131,6 +131,10 @@ export const ERROR_CODES = {
   idpManaged: 'idp_managed',
   /** 403: the caller already owns `MAX_OWNED_TENANTS_PER_USER` organisations. */
   tenantLimitReached: 'tenant_limit_reached',
+  /** 409: a unit's `onTenantDeleting` refused the delete on purpose; no override applies. */
+  tenantDeletionRefused: 'tenant_deletion_refused',
+  /** 409: a unit's `onTenantDeleting` threw or timed out; a global admin may `force` past it. */
+  tenantDeletionHookFailed: 'tenant_deletion_hook_failed',
   /** 409: another tenant is already linked to that OIDC issuer org (`tenants.external_org_id`). */
   externalOrgTaken: 'external_org_taken',
   /**
