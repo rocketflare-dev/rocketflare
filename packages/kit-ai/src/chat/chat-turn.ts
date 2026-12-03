@@ -224,7 +224,7 @@ export function streamChatTurn(c: AppContext, params: ChatTurnParams): Response 
         // without it a thread whose provider changed cannot be priced or explained after the fact.
         provider: resolved.provider,
         model: resolved.model,
-        // `rocketflare traces show <this message id>` resolves through this column.
+        // The CLI's `traces show <this message id>` resolves through this column.
         traceId,
       })
       await sdb

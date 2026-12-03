@@ -3,6 +3,7 @@ paths:
   - apps/web/src/ui/**
   - apps/web/vite.config.ts
   - apps/web/postcss.config.js
+  - packages/kit-ui/src/**
 ---
 
 # UI Patterns
@@ -28,10 +29,10 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   reads too) and `ui/brand/` (the mark, the sign-in drawing), handed in as `createKitUi({ brand })`.
   Kit components read it through `useBrand()` and never name a brand value
 - The stylesheet: `ui/index.css` is the app's entry — it imports `theme-tokens.css`, `theme.css`,
-  then the kit's `ui/styles/kit.css`, in that order (the tokens before the kit's rules; an
+  then the kit's `packages/kit-ui/src/styles/kit.css`, in that order (the tokens before the kit's rules; an
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
-  `KIT_TOKENS` (`ui/lib/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
+  `KIT_TOKENS` (`packages/kit-ui/src/styles/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
   blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
@@ -42,7 +43,7 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   `kit.css`, and `tests/config/ui-sources.test.ts` holds both); unscoped, v4 scans the whole
   repo and DaisyUI emits a component per stray class-like word. Never `@source` node_modules without
   measuring. Safelist (`@source inline(...)`, in `kit.css`) only prop-built classes, never data or a dependency
-- Heroicons only (`components/icons` marks use `currentColor`); `<details>/<summary>` dropdowns;
+- Heroicons only (kit-ui's `components/identity/ProviderIcons.tsx` marks use `currentColor`); `<details>/<summary>` dropdowns;
   `<dialog>` `Modal` capped at `max-h-[85vh]` — the BODY scrolls, title and actions stay; a child's
   `autoFocus` gets focus when it opens (React sets no attribute, so `showModal()` alone would not). No new
   UI library without a stated reason in the PR
@@ -84,7 +85,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   and the brand step. Tokens (`--surface-*`, `--text-*`, `--border-*`, `--tone-*`) or DaisyUI
   semantic classes; raw values live only in custom-property definitions and `theme-tokens.css`
 - `tiny-type` — under 12px is unreadable for many people. `text-xs` (12px) is the floor; quieten
-  with `.text-muted`, not size. DaisyUI's `-xs` controls are lifted to it in `ui/styles/kit.css`
+  with `.text-muted`, not size. DaisyUI's `-xs` controls are lifted to it in `packages/kit-ui/src/styles/kit.css`
 - `hard-shadow` — an offset shadow with no blur is a print costume, not depth
 - `nested-card` — a card inside a card doubles every edge and wastes the padding. Inside a
   `SectionPanel`, group with space, a `--border-subtle` divider or `.surface-inset`
@@ -107,15 +108,17 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 
 ## Data layer
 
-- Imports: `@/ui/...` and `@rocketflare/shared/...` (never a relative path into `packages/`); never
+- Imports: `@/ui/...`, `@rocketflare/kit-ui/...` and `@rocketflare/shared/...` (never a relative
+  path into `packages/`); never
   import from `src/api`, `src/db` or `src/permissions` — the ability MATRIX is server code, the UI
   only unpacks rules
-- From the kit's UI (`components/`, `hooks/`, `lib/`, `stores/`) a page, the app's shell files, a
-  domain or a plugin imports the module a block or area OFFERS — the `components/shared` barrel, a
-  hook, a component, a `lib/` module written for callers — never a block's own parts
-  (`components/shared/Modal`, a timeline row, a private helper). These modules become the kit UI
-  package's subpaths in 1.0, one each, and a part is not one, so an import of it will not resolve
-- All HTTP via `lib/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
+- From the kit's UI (`@rocketflare/kit-ui`: `components/`, `hooks/`, `api/`, `streams/`,
+  `navigation/`, `display/`; `packages/kit-ui/README.md`) a page, the app's shell files, a domain or
+  a plugin imports the module a block or area OFFERS — the `components/shared` barrel, a hook, a
+  component, a module written for callers — never a block's own parts (`components/shared/Modal`,
+  a timeline row, a private helper). Those are the package's public subpaths, one each; a part is
+  not one, so an import of it does not resolve
+- All HTTP via kit-ui's `api/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
   typed `ApiError` from the shared envelope, a `schema` option that zod-parses the response with
   the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC (D13)
 - **A schema embedding an agent or flag key** (the agent list, a run, the flag admin contracts) is
@@ -125,9 +128,9 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   may import the composer
 - Server data lives ONLY in the query cache. One hook file per resource, `hooks/use<Resource>.ts`,
   exporting `xQueryOptions()` factories + `useX()` + mutation hooks; keys from the `queryKeys`
-  factory in `lib/query-keys.ts` (the kit's families) or a unit's own `query-keys.ts` — never
+  factory in kit-ui's `api/query-keys.ts` (the kit's families) or a unit's own `query-keys.ts` — never
   inline key arrays. An app's own families outside a domain go to `createKitUi({ queryKeys })` in
-  `ui/kit.ts`; `kitUi.queryKeys` merges them all and refuses a root declared twice. `lib/queryClient.ts` is the
+  `ui/kit.ts`; `kitUi.queryKeys` merges them all and refuses a root declared twice. kit-ui's `api/queryClient.ts` is the
   module-level client
 - Mutations live in the resource hook and invalidate via `queryKeys`. Write methods toast errors by
   default (`showErrorToast`). **Toasts are for errors only**: success shows in the UI itself (the
@@ -156,7 +159,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 ## State
 
 TanStack Query owns server state — never add a store for it. zustand owns only
-`stores/websocketStore.ts` (written by `lib/websocketClient.ts`); theme/density are DOM attributes.
+kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); theme/density are DOM attributes.
 
 ## Realtime (D8) — DB is the truth, the WebSocket is a nudge
 
@@ -173,8 +176,8 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 ## Streaming (AG-UI over SSE, D17)
 
 - SSE is consumed with **`fetch`, never `EventSource`** (GET-only, cannot carry the CSRF header),
-  through `lib/sse.ts`, never `api-client`'s `request()`. Transports, socket client, frame order:
-  `lib/CLAUDE.md`
+  through kit-ui's `streams/sse.ts`, never `api-client`'s `request()`. Transports, socket client,
+  frame order: `packages/kit-ui/README.md`
 - **Spec AG-UI frames carry no `event:` line**; the type is inside the JSON, so nothing may key on
   the SSE event field. A new event is an AG-UI type added to `kitAguiEventSchema`, or a CUSTOM
   member, in `@rocketflare/shared/ai/agui` first — an APP's CUSTOM events use its own prefix,
@@ -198,7 +201,8 @@ TanStack Query owns server state — never add a store for it. zustand owns only
   reading `session.features`. **Never `{ action: 'access', subject: 'Feature:x' }`**: a global
   admin's `manage all` satisfies it, so they would see a nav item whose routes the server 404s. A
   `NavGuard` LIST means AND — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })`.
-  One const per feature, in `lib/feature-guards.ts` for an app's own flag (core ships none), beside
+  One const per feature: in the app's own UI for an app's own flag (core ships none; the helper is
+  `featureGuard`, `@rocketflare/kit-ui/navigation/feature-guards`), beside
   the route for a plugin's. Tests drive the REAL `useNavGuard`, for a global admin and an owner
 
 ## Conventions
@@ -206,9 +210,9 @@ TanStack Query owns server state — never add a store for it. zustand owns only
 - **A page is layout and choices.** Route params, layout, copy, and which blocks and hooks it
   uses. A server call or its loading/error state goes in a resource hook (`hooks/use<Resource>.ts`),
   never `api` or `useQuery` in the page; a role or permission rule beyond one `can()` goes in a
-  hook over a pure `lib/` function (`useMemberAccess` over `lib/member-access.ts`), so it can be
+  hook over a pure function (`useMemberAccess` over kit-ui's `components/permissions/member-access.ts`), so it can be
   tested without a screen; a form's rules and state go in a hook beside it; a pure model or
-  formatter longer than a few lines goes in `lib/`; a part another page reuses goes in
+  formatter longer than a few lines goes in its own module beside it; a part another page reuses goes in
   `components/<area>/`. A component never imports a page: it takes what is the app's to choose
   (a registry, a callback) as a prop
 - Check `components/shared/` before writing a modal, empty state, toast, pagination control or
@@ -224,9 +228,9 @@ TanStack Query owns server state — never add a store for it. zustand owns only
   the nav (`KIT_NAV` items in `ui/nav.ts`, plain data for the pure, tested `filterNavConfig`); fed from a root the
   server already nudges — **never a poll** — with **a dot on the icon when the nav is
   collapsed**
-- **A notification's `data` is its deep link** (`lib/notificationLink.ts`, unknown → `null`),
+- **A notification's `data` is its deep link** (kit-ui's `navigation/notificationLink.ts`, unknown → `null`),
   shared by the bell AND the list
-- `components/ai/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
+- kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
   barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
   only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown
   renderer (`tests/config/ui-bundle.test.ts` checks the source, and `scripts/check-ui-bundle.mjs`

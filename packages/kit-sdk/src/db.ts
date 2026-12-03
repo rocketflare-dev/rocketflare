@@ -16,7 +16,7 @@ import type { Tenant } from '@rocketflare/kit-core/schema'
 import type { PluginContext } from './types'
 
 /**
- * The driver seam, for a plugin (`apps/web/src/db/CLAUDE.md`). The app runs on two drivers
+ * The driver seam, for a plugin (`packages/kit-core/src/db/README.md`). The app runs on two drivers
  * whose raw results and errors differ — postgres.js returns the rows array, Neon a `{ rows,
  * rowCount }` object; drizzle wraps each driver's error differently — so a plugin never casts or
  * indexes a raw result or reads `err.code` by hand: `rows<T>(result)` for the rows,

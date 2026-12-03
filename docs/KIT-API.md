@@ -44,7 +44,7 @@ of a public module, so a name two modules export counts twice):
 | AI (inference, knowledge, chat) | 342 | 228 |
 | agents | 199 | 139 |
 | MCP | 38 | 34 |
-| the Cloudflare platform (`apps/web/src/platform/cloudflare`) | 27 | 20 |
+| the Cloudflare platform (`packages/kit-platform-cloudflare/src`) | 27 | 20 |
 | UI (`apps/web/src/ui`) | 650 | 566 |
 | the plugin API (`@/plugins/api` and siblings) | 390 | 391 |
 | CLI (`apps/cli/src`) | 136 | 111 |
@@ -213,10 +213,10 @@ A route the CLI or the UI calls is described once, in `@rocketflare/shared/route
 answers (`json`, `ndjson`, `sse` or a redirect), its status codes, the errors it declares (status,
 code and when), and the cookies it sets. The callers are built from the same object:
 
-- the CLI: `callRoute(client, route, call)` (`apps/cli/src/routes.ts`), which fills the path,
+- the CLI: `callRoute(client, route, call)` (`packages/kit-cli/src/routes.ts`), which fills the path,
   sends the body and parses the answer with the contract's response schema;
 - the UI: `routeUrl(route, call)` for a URL and `callRoute(route, call)` for a request
-  (`apps/web/src/ui/lib/route-call.ts`);
+  (`packages/kit-ui/src/api/route-call.ts`);
 - anywhere: `pathOf(route, …params)` for the path alone.
 
 The route suite for an area sends each contract's requests through your app's real middleware and

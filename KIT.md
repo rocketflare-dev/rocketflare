@@ -52,7 +52,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   raw results only through `rows()`/`affected()`
 - **Auth**: openid-client (Google, Microsoft, any OIDC issuer — jose-verified `id_token`, off by default) + magic link + dev-login; `__Host-session`; API keys; KV rate limit
 - **Async / realtime**: Queues (`JOBS_QUEUE`), `NotificationsHub` DO `/ws`, R2 (`FILES`), cron, Workflows
-- **AI**: `services/ai/resolve` (`agent_models` → tenant `ai_configs` → platform key → Workers AI via
+- **AI**: kit-ai's `models/internal/resolve.ts` (`agent_models` → tenant `ai_configs` → platform key → Workers AI via
   `[ai]`, zero key → 503); Anthropic / OpenAI-compatible / Workers AI chat streamed as **AG-UI**
   (`@ag-ui/core` pinned; SSE or protobuf; `POST /api/agui/run` is the protocol endpoint), chat calls
   the knowledge tools, agents on `AGENT_RUN_WORKFLOW` (projected to AG-UI on read) with typed
@@ -61,7 +61,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   spans → Langfuse/Phoenix/any backend, always also `ai_spans` → `rocketflare traces`); evals (D33:
   `apps/evals`, vitest-evals on vitest 4, `pnpm eval`, never in the gate) + thumbs feedback →
   `rocketflare evals promote`
-- **MCP**: core server at `/mcp` and `/mcp/t/<slug>` (`services/mcp/`, `routes/mcp.ts`); OAuth only,
+- **MCP**: core server at `/mcp` and `/mcp/t/<slug>` (`packages/kit-mcp`); OAuth only,
   the app is its own authorization server (no API keys, no cookies); dark unless `FEATURES_ENABLED`
   names `mcp`. A feature reaches MCP as a TOOL (`.claude/rules/kit/tools.md`), never a route (`/rf-mcp`)
 - **Analytics**: not core — the opt-in `analytics` PLUGIN (D31, `/rf-plugin add analytics`; the
@@ -106,34 +106,38 @@ pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's 
 ## Architecture
 
 ```
-apps/web/          @rocketflare/web — wrangler*.toml, worker-configuration.d.ts, .dev.vars(.example), .env.test,
-│                  drizzle.config.ts, migrations/, scripts/, tests/
-│  src/worker.ts   export default { fetch, queue, scheduled }; class NotificationsHub extends createNotificationsHub(), AgentRunWorkflow
-│  src/kit.ts     the app's assembly: kit.config(env), kit.platform(env, config) → the per-invocation Platform
-│  src/platform/   types.ts (the neutral Platform: realtime, jobs, storage, runs…) · cloudflare/ (cloudflarePlatform, the hub DO)
-│  src/config.ts   the app's config: kit-config/ + services/{ai,agents,mcp}/config.ts slices,
-│                  its own appConfig, units' vars → loadConfig(env) (kit.config); c.get('config')
+apps/web/          @rocketflare/web, the app's scaffold — wrangler*.toml, worker-configuration.d.ts,
+│                  .dev.vars(.example), .env.test, drizzle.config.ts, migrations/, scripts/, tests/
+│  src/worker.ts   export default { fetch, queue, scheduled }; class NotificationsHub, AgentRunWorkflow
+│  src/kit.ts      the app's assembly: kit.config(env), kit.platform(env, config), its units and roles
+│  src/config.ts   the app's config: every package's slice + its own appConfig + units' vars → loadConfig
 │  src/env.ts      AppBindings (Cloudflare.Env + HYPERDRIVE?), registered as the kit's RegisteredBindings
-│  src/permissions/  CASL role matrix as data (kit.roles; docs/ROLES.md) + isGlobalAdmin   src/db/  client, tenant-scope, schema/
-│  src/api/        index.ts (Hono app, middleware order, ASSETS catch-all) · queue.ts · scheduled.ts ·
-│                  middleware/ · auth/ · routes/ (thin) · services/ (ai/, agents/, mcp/, prompts.ts) ·
-│                  workflows/ · observability/ · utils/ · queues/
-│  src/ui/         React app
+│  src/api/        index.ts (Hono app, middleware order, mounts, ASSETS catch-all) · routes/ (thin) ·
+│                  services/agents/ (the agent registry and the example agents)
+│  src/db/schema/  the schema barrel (every package's slice, plugins', domains') and relations()
+│  src/ui/         the React app: App.tsx, kit.ts (createKitUi), nav.ts, pages/, brand/, theme.css
 │  src/app.ts      the app's own domains (+ app-ui.ts, app-schema.ts; app-owned, never ported)
 │  src/<domain>/   an app domain: index.ts (defineDomain), server/, ui/, db/, public.ts — e.g.
 │                  example-hr/, example-sales/ (§20); src/units/ merges plugins + domains
-│  src/plugins/    D31 seam: types.ts, api/ (the context family a plugin imports) + the
-│                  server/ui/schema/worker-exports barrels (one line per installed plugin)
-│                  + each plugin's tree — `example-feature/` vendored as the reference one, and
-│                  `analytics/` (cubes, dashboards, fact tables) once you opt in to it
-│                  (per-dir CLAUDE.md: permissions, db/schema, api/*, ui, plugins, plugins/<id>)
-apps/cli/          @rocketflare/cli — src/cli.ts, commands/*, api.ts (only fetch site), config.ts, login.ts,
-                   plugins/ (CLI_PLUGINS barrel + each plugin's commands), app.ts (domains' commands)
+│  src/plugins/    the plugin seam: api/ (what a plugin imports), the server/ui/schema/worker-exports
+│                  barrels (one line per installed plugin), each plugin's tree (`example-feature/`
+│                  vendored as the reference one; `analytics/` once you opt in to it)
+apps/cli/          @rocketflare/cli — src/cli.ts (assembles kit-cli's commands), app.ts (domains'
+                   commands), plugins/ (CLI_PLUGINS barrel + each plugin's commands)
 apps/evals/        @rocketflare/evals — vitest-evals suites over apps/web in-process: kit/ (targets, judges),
                    suites/, datasets/*.jsonl, baselines/; `pnpm eval` only, never the gate (docs/EVALS.md)
-packages/shared/   @rocketflare/shared — src/*.ts zod contracts, errors, pagination, permissions,
-                   plugins/ (SharedPlugin + the SHARED_PLUGINS barrel + each plugin's contracts),
-                   app.ts + <domain>/ (each domain's contracts), units.ts (both lists) (CLAUDE.md)
+packages/kit-*/    the kit's code, sealed: each package's README.md says what it holds and where things go
+│  kit-contracts   zod contracts for every kit route, record, event and job; the registry builders
+│  kit-core        the server foundation: db, http, identity, org, permissions, jobs, files, events…
+│  kit-ai          models, prompts, decisions, the tool loop, spend, knowledge, chat
+│  kit-agents      durable agent runs: runtime, runs, asks, budgets, governance, traces and evals
+│  kit-mcp         the MCP server and its OAuth authorisation server
+│  kit-platform-cloudflare  the Platform on Cloudflare: one adapter per binding, the Workflow and DO
+│  kit-ui          React: components, hooks, the API and stream clients, navigation, the stylesheet
+│  kit-sdk         what a domain or a plugin is handed: the context family, the plugin slot types
+│  kit-cli         the CLI framework and the generic commands, as factories
+packages/shared/   @rocketflare/shared — the app's contracts: units.ts, app.ts, contracts.ts, each domain's
+                   and plugin's contracts, and a stub per public kit-contracts module (CLAUDE.md)
 scripts/           bootstrap.sh → bootstrap.mjs (10 steps), rename.mjs, upgrade.mjs (port a kit
                    release into a copy), release-check.mjs (deploy gates),
                    kit-update-check.mjs (SessionStart: tells a copy about a newer kit release), lib/;
@@ -145,11 +149,17 @@ docs/upgrades/     one porting note per kit release (+ unreleased/ fragments and
                    ships check.mjs, rf-security tools/ (runner, guard hook)
 ```
 
-**`packages/shared`.** Private, no build: `@rocketflare/shared/<module>` → `./src/<module>.ts` (incl. `ai/*`,
-`plugins/<id>`). Imports only `zod`, siblings, type-only `@casl/ability`, and `@ag-ui/core` (pinned,
-zod-only, no platform APIs) in `src/ai/agui.ts` alone — the AG-UI wire format is validated by the
-protocol's own schemas on both sides, which a mirror cannot give. A fifth dependency needs the same
-written justification, and `apps/web/tests/config/shared-imports.test.ts` enforces the list.
+**`packages/kit-*`.** One package per capability, no build: `@rocketflare/kit-<name>/<subpath>` →
+`./src/<subpath>.ts(x)` through each `package.json`'s `exports`. A module's path says its tier: listed
+in `exports` is public, under an `internal/` folder is for other kit packages only, not listed is
+private. An app, a domain or a plugin imports public subpaths only. A package imports only packages
+earlier in the order contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli.
+
+**Contracts.** `packages/kit-contracts` and `packages/shared` import only `zod`, siblings, type-only
+`@casl/ability`, and `@ag-ui/core` (pinned, zod-only, no platform APIs) in kit-contracts'
+`src/ai/agui.ts` alone — the AG-UI wire format is validated by the protocol's own schemas on both
+sides, which a mirror cannot give. A fifth dependency needs the same written justification, and
+`apps/web/tests/config/shared-imports.test.ts` enforces the list.
 
 **`apps/cli`.** `login` opens `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback`; the server
 mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored `0600` in
@@ -158,8 +168,8 @@ mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored 
 
 ## Config model
 
-`[vars]` in both tomls, read via `loadConfig(env)` — each kit package's slice (`kit-config/core.ts`,
-`services/{ai,agents,mcp}/config.ts`) composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `APP_ENV` (`development|staging|production`) ·
+`[vars]` in both tomls, read via `loadConfig(env)` — each kit package's slice (`packages/kit-*/src/config.ts`)
+composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `APP_ENV` (`development|staging|production`) ·
 `APP_SLUG` (the app's machine name, default `src/brand.ts` `slug`, no kit default: the jobs queue
 `<slug>-jobs` and the API-key prefix `<snake>_`; `APP_NAME`/`EMAIL_FROM` default from `BRAND.name`) ·
 `APP_NAME` / `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket|type|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL`
@@ -208,27 +218,32 @@ own files, read after the kit's.
 
 ## Changing the core
 
-In a copy, kit core is editable but steered (`scripts/kit-guard.mjs`, CONCEPTS §13): the first edit
-to a core file in a session is refused once with the seam that fits, and made again it goes through.
-The existing seam first (`plugins/types.ts`, `@/plugins/api`, theme tokens), then a new file wired
-in with one line, then a recorded local edit. Only a file the guard flags needs a
-`.rocketflare.json` `localEdits` entry: one with a real reason, shown to the user in your final
-message (a kit bug is `kind: "fix"`, worth reporting upstream).
+**The kit packages (`packages/kit-*`) are sealed:** an app does not edit them; it extends them
+through their seams (a domain's or a plugin's slots, `@rocketflare/kit-sdk`, the public subpaths,
+theme tokens), and an upgrade replaces them whole. The rest of the kit's code in a copy (the routes,
+pages and wiring under `apps/web/src`, `apps/cli/src`, `scripts/`) is the app's scaffold, editable
+but steered (`scripts/kit-guard.mjs`, CONCEPTS §13): the first edit to a core file in a session is
+refused once with the seam that fits, and made again it goes through. Today the guard steers an edit
+to a package file the same way. The existing seam first, then a new file wired in with one line,
+then a recorded local edit. Only a file the guard flags needs a `.rocketflare.json` `localEdits`
+entry: one with a real reason, shown to the user in your final message (a kit bug is
+`kind: "fix"`, worth reporting upstream; a change to a package always is).
 Generated files are refused: run the command named. UI work passes `pnpm design:lint`.
 
 ## Non-Negotiables
 
 - **Gate**: `pnpm gate` (lint → typecheck → test → build) passes before every commit — the same
   command a copy's CI job runs
-- **Driver seam**: app code is driver-agnostic; `apps/web/src/db/client.ts` is the only place
-  `postgres` and `neon` differ, the guard in `driver-results.test.ts` bans the rest, and
+- **Driver seam**: app code is driver-agnostic; `packages/kit-core/src/db/client.ts` is the only
+  place `postgres` and `neon` differ, the guard in `driver-results.test.ts` bans the rest, and
   `tests/driver/` proves it under both drivers and is never skipped per driver
-  (`apps/web/src/db/CLAUDE.md`)
+  (`packages/kit-core/README.md`)
 - **Tenant isolation**: every domain query filters by `tenantId` from the auth context; every tenant
   table calls `tenantIsolation()` (RLS inert; `rls-coverage.test.ts` enforces), a plugin's tables
   included — and a plugin adding a query surface of its own (the analytics plugin's cubes) owns the
   test that proves it scopes, because the kit cannot
-- **Contracts first**: zod schema in `packages/shared/src/` → route `validate()` → UI/CLI parse the same
+- **Contracts first**: zod schema in `packages/kit-contracts/src/` (the kit's) or `packages/shared/src/`
+  (the app's) → route `validate()` → UI/CLI parse the same
   schema; errors are `{ error, statusCode, code?, details? }`
 - **shared is private** — never publish it; never import `apps/web` from `packages/shared` or `apps/cli`
 - **Routes enqueue, never run**: long work → `JOBS_QUEUE` or `AGENT_RUN_WORKFLOW`; side effects in
@@ -237,7 +252,9 @@ Generated files are refused: run the command named. UI work passes `pnpm design:
   `apps/web/wrangler{,.staging}.toml`; account-scoped names differ (parity test)
 - **Secrets** never in a toml, git or a response (`hasCredential`); `.dev.vars` comments hold no other
   credentials; the CLI never prints a full key; `gitleaks` in CI
-- **No `process.env` / Node-only APIs in `apps/web/src/`** (`pg`, `ws`, `node:fs`…); `build:api` catches it
+- **No `process.env` / Node-only APIs in `apps/web/src/` or the server packages `packages/kit-*`**
+  (`pg`, `ws`, `node:fs`…); `apps/web/tests/config/node-apis.test.ts` holds it (a type check cannot:
+  pino's and undici's types pull in `@types/node`)
 - **Release = root version**: git tag == root `package.json` `version` (ships web + cli)
 - **Docs in sync**: a behaviour change updates the docs that describe it in the same PR — in the kit
   CONCEPTS / SETUP / DEPLOY / `KIT.md` / rules, in an app its own (`docs/app/`, its `CLAUDE.md`

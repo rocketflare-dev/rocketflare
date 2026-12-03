@@ -9,7 +9,7 @@
  * below follow the same rule for the facts a row POINTS at — a conflict partner, an entity's
  * facts — and are written with a literal alias for the inner `knowledge_facts` (`kf2`) and an
  * UNALIASED inner `documents`, which shadows any outer one, because `visibleDocuments` renders
- * `"documents".…` and must bind to the inner row (`src/api/services/CLAUDE.md`, Visibility).
+ * `"documents".…` and must bind to the inner row (kit-core's `permissions/README.md`, "Row visibility").
  */
 
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'

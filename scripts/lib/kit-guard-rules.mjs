@@ -17,9 +17,9 @@
  *   the same lines.
  *
  * Every `instead` names a seam that exists in this kit: a member of `ServerPlugin` / `UiPlugin` /
- * `SharedPlugin` (`apps/web/src/plugins/types.ts`, `packages/shared/src/plugins/types.ts`), an
- * export of `@/plugins/api`, `@/db/schema/kit`, or a documented config var or command. Where
- * there is no seam the rule says so, rather than inventing one.
+ * `SharedPlugin` (`@rocketflare/kit-sdk/plugin-types`, `@rocketflare/kit-contracts/plugins/api`),
+ * a slot of `defineDomain`, an export of `@/plugins/api`, `@/db/schema/kit`, or a documented config
+ * var or command. Where there is no seam the rule says so, rather than inventing one.
  */
 
 import { PACKAGE_KINDS, PACKAGES_DIR } from './source-roots.mjs'
@@ -122,7 +122,7 @@ export const GUARD_RULES = [
     id: 'app-guidance',
     tier: 'open',
     // `guidance.app` in `.rocketflare.json`: the app's half of every guidance pair. A per-directory
-    // `CLAUDE.md` sits inside steered directories (`permissions/`, `api/middleware/`), and is the
+    // `CLAUDE.md` sits inside steered directories (`api/routes/`), and is the
     // app's all the same.
     paths: ['CLAUDE.md', '**/CLAUDE.md', '.claude/rules/app/**', 'docs/app/**'],
     why: "The app's own guidance: every `CLAUDE.md` below its `@KIT.md` line, its rules and its documents. `kit:upgrade` never changes them.",
@@ -207,7 +207,7 @@ export const GUARD_RULES = [
     paths: ['apps/web/src/permissions/**'],
     why: 'The CASL role matrix the server enforces and the UI mirrors.',
     instead:
-      "A new noun: `SharedPlugin.subjects` + `ServerPlugin.grants` (per role). An app's own core subject is a line in `permissions/abilities.ts` (docs/ADAPTING.md §3) — ledger it.",
+      'A new noun: `SharedPlugin.subjects` + `ServerPlugin.grants` (per role), a domain has the same slots. What a role may do: `withCells` in `apps/web/src/kit.ts` (docs/ROLES.md). The matrix itself is in the sealed `@rocketflare/kit-core` package.',
   },
   {
     id: 'plugin-seam',
@@ -274,10 +274,10 @@ export const GUARD_RULES = [
   {
     id: 'queue-dispatch',
     tier: 'steer',
-    paths: ['apps/web/src/platform/cloudflare/queue.ts'],
+    paths: ['packages/kit-platform-cloudflare/src/queue.ts'],
     why: 'The queue entry: routes a batch to the jobs consumer, whose retries, acknowledgement and dispatch serve every job type.',
     instead:
-      "A job: `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, or an app's own core job in `coreHandlers` (`api/queues/jobs.ts`). There is no seam for changing dispatch itself.",
+      'A job: `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, a domain has the same slots. There is no seam for changing dispatch itself.',
   },
   {
     id: 'observability',
@@ -293,9 +293,9 @@ export const GUARD_RULES = [
     // Every kit workspace package (`lib/source-roots.mjs`): the kit's code once it is moved out of
     // `apps/web/src`, so moving a file never takes it out of the guard.
     paths: [`${PACKAGES_DIR}/${PACKAGE_KINDS.kit}*/**`],
-    why: "A kit package, ported whole by `kit:upgrade`; the kit's code, not the app's.",
+    why: "A sealed kit package: the kit's code, not the app's. An app does not edit it, and an upgrade replaces it whole.",
     instead:
-      "The seam the package exposes: a unit's slots (`defineDomain`, `ServerPlugin`), the plugin API (`@/plugins/api`), or the app's own file wired in with one line. A change the seams cannot carry is a recorded local edit, and worth raising upstream.",
+      "The seam the package exposes: a unit's slots (`defineDomain`, `ServerPlugin`), the package's public subpaths (its README.md lists them), the plugin API (`@/plugins/api`), or the app's own file wired in with one line. A change the seams cannot carry is, for now, a recorded local edit, and worth raising upstream.",
   },
   {
     id: 'kit-tooling',

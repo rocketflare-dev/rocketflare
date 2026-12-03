@@ -55,7 +55,7 @@ It is set in two layers:
   schema>`, so a raw `execute()` is `unknown` and the old `tx as unknown as Database` casts are gone.
   The neon handle is neon-http with its `transaction` delegated to a lazily created `Pool` (max 1)
   that `close()` ends. `rows()` / `affected()` read either result shape; `@/plugins/api` exports
-  them to plugins. The file is the driver SEAM (`apps/web/src/db/CLAUDE.md`): it also parses raw
+  them to plugins. The file is the driver SEAM (`packages/kit-core/src/db/README.md`): it also parses raw
   arrays under postgres.js with Neon's own parsers (`ARRAY_PARSERS`) and reads a driver error's
   SQLSTATE through the cause chain (`pgErrorCode()`, `isUniqueViolation()`).
 - **`loadConfig`** — `DATABASE_DRIVER` (enum, default `postgres`), `NEON_LOCAL_PROXY` (URL);

@@ -2,7 +2,7 @@
  * Thumbs up/down on an AI answer — an assistant message in chat, or a finished agent run's
  * output. Pressing a thumb votes; pressing the same thumb again withdraws the vote. The vote is
  * stored in `ai_feedback` and recorded in the answer's trace, and a thumbs-down is where
- * `rocketflare feedback list --rating down` → `rocketflare evals promote` starts.
+ * the CLI's `feedback list --rating down` → `evals promote` starts.
  *
  * The state comes from the parent (one `useMyFeedback` query per page of answers, not one per
  * bubble); this component only renders it and fires the mutation.

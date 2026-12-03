@@ -77,7 +77,11 @@ by a core change to the kit's tenancy. An app-owned plugin they already have sta
 choose to move it (the adoption recipe in `docs/CONCEPTS.md` §20). Core is still right when the
 change is to the kit's
 OWN tables (`tenants`, `users`, `tenant_users`, `documents`…), to auth or tenancy, or to a
-cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. A domain that needs another domain imports its
+cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. That code
+lives in the sealed `packages/kit-*` packages: the app never edits them and an upgrade replaces
+them, so "core" means the app's scaffold files (`apps/web/src/kit.ts`, `api/index.ts`, the
+config) or, when no seam carries the change, a recorded local edit (`localEdits`, worth raising
+upstream) until copy-out and eject arrive; say so to the developer. A domain that needs another domain imports its
 `public.ts` and lists it in `dependsOn`, or handles its event; `example-hr/` and `example-sales/`
 show both. A domain that reads from a plugin (its published entries or its tables) lists the
 plugin in `dependsOn` too.
@@ -165,7 +169,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   `type` string is the version seam, so a breaking payload is a new type, never an edited schema.
 - **The realtime `entity` string IS the query-key family root.** `entity.changed { entity: 'order' }`
   invalidates `queryKeys.orders` only if that family is named `['order']`. Pick the string once and
-  use it in the service nudge and in `lib/query-keys.ts`.
+  use it in the service nudge and in the family's query keys (a domain's `query-keys.ts`).
 - **Analytics is an opt-in PLUGIN** (D31), so "and a dashboard" means the analytics plugin is
   installed (`/rf-plugin add analytics` if `pnpm plugin list` lacks it) —
   and where the cube goes depends on whose feature it is: inside the plugin's tree for an app that
@@ -176,7 +180,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   enforcing tenant scoping in the cube layer.
 - **The gate** — `pnpm gate` (lint, typecheck, test, build) — passes before every commit, and a
   behaviour change updates `docs/CONCEPTS.md` in the same PR. Raw SQL goes through the driver
-  seam (`apps/web/src/db/CLAUDE.md`): `rows()`, `isUniqueViolation()`, session state only inside a
+  seam (`packages/kit-core/src/db/README.md`): `rows()`, `isUniqueViolation()`, session state only inside a
   transaction.
 - **An agent that classifies, routes, screens or picks uses `ctx.decide`, not a prompt** (D37).
   When their feature has a step like "is this relevant?", "which team?", "how severe?", "which of
@@ -245,7 +249,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   not coach a new extraction job, a prompt or a column the model fills in. **Register an entity
   type** and the kit's `knowledge.extract` job does the rest: in the domain that owns the thing
   (or a plugin), its `knowledgeEntityTypes` slot, type `<id>.<name>` — a bare name is refused
-  (the header of `apps/web/src/api/services/knowledge/types.ts` is the template; a plugin's worked
+  (the header of `packages/kit-ai/src/knowledge/facts/types.ts` is the template; a plugin's worked
   example is `apps/web/src/plugins/example-feature/knowledge/entity-types.ts`). Settle with them:
   - **The type and its table.** `table` + `labelColumn` (+ `aliasColumns`) when the rows already
     exist, so the default trigram resolver matches a mention to a row; no table when the thing

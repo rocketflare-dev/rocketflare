@@ -260,17 +260,20 @@ export function ledgerEntryOfModule(modulePath) {
  * directory can be answered once and a particular module inside it more precisely.
  */
 export const SUGGESTED_ENTRY = [
-  ['apps/web/src/db/schema/rls', "import { tenantIsolation } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/_helpers', "import { tenantRef, timestamps } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/tenants', "import { tenants } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/users', "import { users } from '@/db/schema/kit'"],
-  ['apps/web/src/db/schema/groups', "import { groups } from '@/db/schema/kit'"],
+  ['packages/kit-core/src/db/internal/rls', "import { tenantIsolation } from '@/db/schema/kit'"],
+  [
+    'packages/kit-core/src/db/internal/columns',
+    "import { tenantRef, timestamps } from '@/db/schema/kit'",
+  ],
+  ['packages/kit-core/src/org/tables/tenants', "import { tenants } from '@/db/schema/kit'"],
+  ['packages/kit-core/src/identity/tables/users', "import { users } from '@/db/schema/kit'"],
+  ['packages/kit-core/src/org/internal/tables/groups', "import { groups } from '@/db/schema/kit'"],
   [
     'apps/web/src/db/schema',
     "import { tenantRef, timestamps, tenantIsolation, tenants, users } from '@/db/schema/kit' — for a row TYPE, import type { Tenant } from '@/plugins/api'; for the whole merged namespace, allTables() from '@/plugins/api/peers'",
   ],
   [
-    'apps/web/src/db/client',
+    'packages/kit-core/src/db/client',
     "the handle is ctx.db; for a signature, import type { Database } from '@/plugins/api'",
   ],
   [
@@ -278,75 +281,78 @@ export const SUGGESTED_ENTRY = [
     "the value is ctx.config; for a signature, import type { PluginConfig } from '@/plugins/api'",
   ],
   [
-    'apps/web/src/api/utils/core/logger',
+    'packages/kit-core/src/observability/logger',
     "the value is ctx.logger; for a signature, import type { Logger } from '@/plugins/api'",
   ],
   [
-    'apps/web/src/api/utils/core/errors',
+    'packages/kit-core/src/http/errors',
     'throw through the context: ctx.notFound(…), ctx.forbidden(…), ctx.conflict(…)',
   ],
   [
-    'apps/web/src/api/utils/routes/route-helpers',
+    'packages/kit-core/src/http/route-helpers',
     "const ctx = requestCtx(c) — import { requestCtx } from '@/plugins/api'",
   ],
-  ['apps/web/src/api/utils/routes/router', "import { createRouter } from '@/plugins/api'"],
-  ['apps/web/src/api/utils/routes/validate', "import { validate } from '@/plugins/api'"],
+  ['packages/kit-core/src/http/router', "import { createRouter } from '@/plugins/api'"],
+  ['packages/kit-core/src/http/validate', "import { validate } from '@/plugins/api'"],
   [
-    'apps/web/src/api/utils/routes/pagination',
+    'packages/kit-core/src/http/pagination',
     "ctx.page(items, total, query) — or import { pageWindow } from '@/plugins/api'",
   ],
   [
-    'apps/web/src/api/middleware/permissions',
+    'packages/kit-core/src/http/middleware/internal/permissions',
     'ctx.guard(action, subject) / ctx.can(action, subject)',
   ],
-  ['apps/web/src/api/middleware/feature', "import { requireFeature } from '@/plugins/api'"],
-  ['apps/web/src/api/services/jobs', 'ctx.enqueue(input) — the binding is already bound'],
   [
-    'apps/web/src/api/services/realtime',
+    'packages/kit-core/src/http/middleware/feature',
+    "import { requireFeature } from '@/plugins/api'",
+  ],
+  [
+    'packages/kit-core/src/jobs/internal/producer',
+    'ctx.enqueue(input) — the binding is already bound',
+  ],
+  [
+    'packages/kit-core/src/realtime/internal/realtime',
     "ctx.nudge(entity, id) — or import { realtimeEvent, nudge } from '@/plugins/api'",
   ],
-  ['apps/web/src/api/services/notifications', "import { notify, notifyMany } from '@/plugins/api'"],
-  ['apps/web/src/api/services/activity', "import { recordActivity } from '@/plugins/api'"],
   [
-    'apps/web/src/api/services/storage',
+    'packages/kit-core/src/notifications/notifications',
+    "import { notify, notifyMany } from '@/plugins/api'",
+  ],
+  ['packages/kit-core/src/activity/activity', "import { recordActivity } from '@/plugins/api'"],
+  [
+    'packages/kit-core/src/files/internal/storage',
     'ctx.storage() — 503 storage_not_configured without the binding',
   ],
   [
-    'apps/web/src/api/services/access',
+    'packages/kit-core/src/permissions/internal/access',
     "import { sharedWithMyGroups } from '@/plugins/api'; the scope is ctx.scope",
   ],
   [
-    'apps/web/src/api/services/ai/agent-loop',
+    'packages/kit-ai/src/tool-loop/agent-loop',
     "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
   ],
+  ['packages/kit-ai/src/knowledge/tools', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  ['packages/kit-ai/src/tool-loop', "import { toolCtx, agentCtx } from '@/plugins/api'"],
   [
-    'apps/web/src/api/services/ai/kit',
-    "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
+    'packages/kit-ai/src/models/internal/tracing',
+    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
   ],
-  ['apps/web/src/api/services/ai/tools', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  ['packages/kit-ai/src', "import { recordUsage, AiNotConfiguredError } from '@/plugins/api'"],
+  ['packages/kit-agents/src', "import { toolCtx, agentCtx } from '@/plugins/api'"],
   [
-    'apps/web/src/api/services/ai/tracing',
+    'packages/kit-core/src/observability',
     "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
   ],
   [
-    'apps/web/src/api/services/ai',
-    "import { recordUsage, AiNotConfiguredError } from '@/plugins/api'",
-  ],
-  ['apps/web/src/api/services/agents', "import { toolCtx, agentCtx } from '@/plugins/api'"],
-  [
-    'apps/web/src/api/observability',
-    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
-  ],
-  [
-    'apps/web/src/api/queues/jobs',
+    'packages/kit-core/src/jobs/internal/consumer',
     "const ctx = jobCtx(raw) — import { jobCtx } from '@/plugins/api'",
   ],
   [
-    'apps/web/src/api/scheduled',
+    'packages/kit-core/src/jobs/internal/scheduled',
     "const ctx = cronCtx(raw) — import { cronCtx } from '@/plugins/api'",
   ],
-  ['apps/web/src/api/workflows', "import { workflowCtx } from '@/plugins/api'"],
-  ['apps/web/src/api/types', "import type { PluginBindings } from '@/plugins/api'"],
+  ['packages/kit-agents/src/runtime', "import { workflowCtx } from '@/plugins/api'"],
+  ['packages/kit-core/src/http/types', "import type { PluginBindings } from '@/plugins/api'"],
   [
     'apps/web/src/plugins/server',
     "import { extensions } from '@/plugins/api/peers' — never the barrel",
@@ -355,15 +361,27 @@ export const SUGGESTED_ENTRY = [
     'apps/web/src/plugins/schema',
     "import { allTables } from '@/plugins/api/peers' — never the barrel",
   ],
-  ['apps/web/src/ui/components/SideNav', "import type { NavItem } from '@/plugins/api/ui-wiring'"],
-  ['apps/web/src/ui/hooks/useNavGuard', "import { useNavGuard } from '@/plugins/api/ui-wiring'"],
-  ['apps/web/src/ui/lib/feature-guards', "import { featureGuard } from '@/plugins/api/ui-wiring'"],
+  [
+    'packages/kit-ui/src/components/shell/SideNav',
+    "import type { NavItem } from '@/plugins/api/ui-wiring'",
+  ],
+  [
+    'packages/kit-ui/src/hooks/useNavGuard',
+    "import { useNavGuard } from '@/plugins/api/ui-wiring'",
+  ],
+  [
+    'packages/kit-ui/src/navigation/feature-guards',
+    "import { featureGuard } from '@/plugins/api/ui-wiring'",
+  ],
   ['apps/web/src/ui/pages/Home', "import type { QuickLink } from '@/plugins/api/ui-wiring'"],
-  ['apps/web/src/ui/components/shared', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
-  ['apps/web/src/ui/components', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
-  ['apps/web/src/ui/lib/api-client', "import { api } from '@/plugins/api/ui'"],
-  ['apps/web/src/ui/lib/format', "import { formatDate } from '@/plugins/api/ui'"],
-  ['apps/web/src/ui/hooks', "import { useAuth, usePermissions } from '@/plugins/api/ui'"],
+  [
+    'packages/kit-ui/src/components/shared',
+    "import { … } from '@/plugins/api/ui' (a lazy page only)",
+  ],
+  ['packages/kit-ui/src/components', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
+  ['packages/kit-ui/src/api/api-client', "import { api } from '@/plugins/api/ui'"],
+  ['packages/kit-ui/src/display/format', "import { formatDate } from '@/plugins/api/ui'"],
+  ['packages/kit-ui/src/hooks', "import { useAuth, usePermissions } from '@/plugins/api/ui'"],
   // The test harness. Longest prefix wins, so the particular modules answer before the catch-all.
   [
     'apps/web/tests/helpers/auth',
@@ -371,7 +389,10 @@ export const SUGGESTED_ENTRY = [
   ],
   ['apps/web/tests/helpers/db', "import { setupTestDatabase } from '@testkit/integration'"],
   ['apps/web/tests/helpers/request', "import { request, json } from '@testkit/integration'"],
-  ['apps/web/tests/mocks/bindings', "import { createTestEnv, stubs } from '@testkit/integration'"],
+  [
+    'packages/kit-platform-cloudflare/src/testing/internal/bindings',
+    "import { createTestEnv, stubs } from '@testkit/integration'",
+  ],
   [
     'apps/web/tests/ui/helpers/renderWithProviders',
     "import { renderWithProviders, makeSession, makeUser, rulesFor } from '@testkit/integration'",
@@ -380,10 +401,10 @@ export const SUGGESTED_ENTRY = [
     'apps/web/tests',
     "the harness is '@testkit/integration'; a context builder (makeRequestCtx, makeJobCtx, makeToolCtx…) is '@testkit/unit'",
   ],
-  ['apps/cli/src/context', "import { requireClient } from '../api'"],
-  ['apps/cli/src/api', "import { CliApiError } from '../api'"],
-  ['apps/cli/src/errors', "import { CliError } from '../api'"],
-  ['apps/cli/src/utils/output', "import { renderTable, formatPagination } from '../api'"],
+  ['packages/kit-cli/src/context', "import { requireClient } from '../api'"],
+  ['packages/kit-cli/src/api', "import { CliApiError } from '../api'"],
+  ['packages/kit-cli/src/errors', "import { CliError } from '../api'"],
+  ['packages/kit-cli/src/output', "import { renderTable, formatPagination } from '../api'"],
 ]
 
 /** The replacement import for a resolved kit module, longest prefix first, else the catch-all. */

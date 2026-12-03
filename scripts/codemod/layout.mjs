@@ -405,6 +405,8 @@ export function movedProblems(root) {
   for (const id of LAYOUT_PACKAGES) {
     const src = `packages/${id}/src`
     for (const f of walk(src)) {
+      // An area guide (README.md and its CLAUDE.md) is guidance, not a module: the tree lists code.
+      if (f.endsWith('.md')) continue
       const dest = f.slice(src.length + 1)
       if (!named.has(`${id}/${dest}`) && !WRITTEN_BY_THE_MOVE.has(dest)) {
         problems.push({ file: f, error: 'in no row of the reviewed tree' })

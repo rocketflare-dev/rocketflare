@@ -166,9 +166,10 @@ export function sessionStartText({ core }) {
   ]
   if (core) {
     lines.push(
+      'The kit packages (packages/kit-*) are sealed: extend them through their seams, never edit them.',
       'Kit core is editable but steered: the first edit to a core file in a session is paused once',
-      'with the seam that usually fits (plugin slots in apps/web/src/plugins/types.ts, `@/plugins/api`,',
-      'theme tokens, docs/design/brand.css); make the edit again and it goes through.',
+      'with the seam that usually fits (plugin slots in `@rocketflare/kit-sdk/plugin-types`,',
+      '`@/plugins/api`, theme tokens, docs/design/brand.css); make the edit again and it goes through.',
       'Your own code, the examples, Home and the design docs are free, and need no record.',
       'Only a file the guard flags (that pause, or the Stop check) needs an entry in .rocketflare.json',
       '`localEdits` ({ path, kind: "fix"|"change", reason, seamConsidered, date }), and',

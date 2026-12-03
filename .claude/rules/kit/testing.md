@@ -6,20 +6,21 @@ paths:
   - apps/web/docker-compose.test.yml
   - apps/cli/tests/**
   - apps/cli/vitest.config.ts
+  - packages/kit-*/src/testing/**
+  - packages/kit-contracts/type-tests/**
 ---
 
 # Testing Patterns
 
-Vitest in `apps/web` (all commands below are root scripts that delegate there, or run inside
-`apps/web`), nine projects (`apps/web/vitest.config.ts`): `api` + `api-isolated` + `api-fixtures` (Node, **real Postgres** on 5433, a database per checkout),
+Vitest in `apps/web` (the commands below are root scripts delegating there), nine projects (`apps/web/vitest.config.ts`): `api` + `api-isolated` + `api-fixtures` (Node, **real Postgres** on 5433),
 `driver` (D35: `tests/driver/**` runs the driver seam's CONFORMANCE suites,
 `@testkit/conformance/database`, through `openDatabase`, under both drivers; `tests/driver/CLAUDE.md`),
 `ui` + `ui-isolated` (jsdom + Testing Library), `config` (Node, no database: wrangler parity, env schema, pure
 helpers, the driver guards `driver-results.test.ts` and `driver-conformance.test.ts`, and every
 installed plugin's own `src/plugins/*/tests/config/**`), and `kit-only` (Node, no database:
 `tests/kit-only/**`, the KIT's own tests — see below), and `config-isolated` beside `config`. Each
-shared-registry project sets `isolate: false` in `vitest.config.ts`, so no command line carries
-`--no-isolate`. The full web suite is two `vitest run` invocations (`api`, then the rest).
+shared-registry project sets `isolate: false`, so no command line carries
+`--no-isolate`. The full web suite is two `vitest run`s (`api`, then the rest).
 
 **`pnpm test` is the one full test run** (`scripts/test.mjs`, the plan in
 `scripts/lib/test-plan.mjs`, unit-tested in `tests/kit-only/gate.test.ts`), and the `test` step of
@@ -40,29 +41,28 @@ the plugin CI that plugin repositories call from the kit, the manifest's kit-sta
 `scripts/**` machinery or the rf-security runner (`plugin-*`, `upgrade-*`, `manifest-lib`,
 `surface`, `repo-paths`, `bundle*`, `deployer`, `release-version-only`, `gate*`,
 `bootstrap-lib`, `prereqs-sh`, the dev-tooling and `provision-*` helpers, `patch-toml`,
-`design-docs`, `rf-security/`). A copy runs that tooling but does not write it: it arrives through
-`kit:upgrade` already tested by the kit's gate, so re-running its end-to-end suites on every app
-commit buys the app nothing. `scripts/rename.mjs` deletes the directory — and every other
+`design-docs`, `rf-security/`). A copy runs that tooling but does not write it: the kit's gate already
+tested it, so re-running its suites on every app commit buys nothing. `scripts/rename.mjs` deletes the directory — and every other
 `kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
 hooks — when a copy is born and unwires `--project kit-only`; the project is registered only while the directory exists;
 `kit:upgrade` never ports one; `tests/config/kit-manifest.test.ts` fails a copy that carries one.
-A test of anything the APP ships — its config, its composition (plugins well-formed, the MCP
-seam, wrangler parity), its code's pure halves — stays in `config`; the copy's gate is where it earns
-its keep. Such a test never judges the checkout's own state — its tomls, version or provisioning —
-because a copy's differ by design (renamed, then provisioned with real KV ids). Build a fixture
+A test of anything the APP ships (its config, its composition: plugins well-formed, the MCP
+seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
+copy's differ by design. Build a fixture
 (`tests/kit-only/fixtures/`: the toml snapshots feed the patcher's tests), and put the claim about
-THIS checkout in `kit-only`.
+THIS checkout in `kit-only`. A test reading a kit file names it by key, `<package>/<subpath>`
+(`kitFile`, `readKitFile`, `kitFiles` in `scripts/lib/kit-files.mjs`), never a computed path.
 
 **The security audit's runner** (`.claude/skills/rf-security/tools/`, `docs/SECURITY-AUDIT.md`) is
 tested in `kit-only` by `tests/kit-only/rf-security/`: child-process runs of `audit.mjs` and
-`guard-hook.mjs` over a synthetic run in the OS temp directory (`fixture.ts` plays the agents'
-part; `RF_SECURITY_RUNS` points the runs root there), never a real run's files. A confirmed audit
+`guard-hook.mjs` over a synthetic run in the OS temp directory (`fixture.ts` plays the agents';
+`RF_SECURITY_RUNS` points the runs root there), never a real run's files. A confirmed audit
 finding, once fixed, lands as a permanent regression test in `tests/api/security/`, named for the
 behaviour rather than the attack.
 
 ## Tests run under Node, against the real Hono app
 
-- `app.request(req, env, ctx)` with `env = createTestEnv(overrides)` from `apps/web/tests/mocks/bindings.ts`:
+- `app.request(req, env, ctx)` with `env = createTestEnv(overrides)` from kit-platform-cloudflare's `testing/internal/bindings.ts`:
   `DATABASE_URL` from `apps/web/.env.test`, `MemoryKV` as `RATE_LIMIT_KV`, a `RecordingQueue` as
   `JOBS_QUEUE`, a `MemoryR2Bucket` as `FILES`, a `RecordingDurableObjectNamespace` as
   `NOTIFICATIONS_HUB`, a `RecordingAi` as `AI` (deterministic 1024-dim vectors; `respond` overridable),
@@ -84,20 +84,20 @@ behaviour rather than the attack.
   JOBS_QUEUE: undefined })` / `{ FILES: undefined }` / `{ NOTIFICATIONS_HUB: undefined }` /
   `{ AGENT_RUN_WORKFLOW: undefined }` / `{ AI: undefined }` exercise the missing-binding branches
   (throws / 503 / no-op / 503 `agent_runs_not_configured` / next embeddings tier)
-- `cloudflare:workers` is aliased to `apps/web/tests/mocks/cloudflare-workers.ts` (stub `DurableObject`,
+- `cloudflare:workers` is aliased to kit-platform-cloudflare's `testing/internal/cloudflare-workers.ts` (stub `DurableObject`,
   `WorkflowEntrypoint`, plus `createFakeWorkflowStep(options)` → `{ step, calls, waits, names }` —
   runs each `step.do` callback inline and records `{ name, config? }`; `waitForEvent` is a RECORDER,
-  not a throw, with an `events[]` payload queue, an `onWait` hook (the test's stand-in for a person
-  clicking Approve, which must flip the row BEFORE the wait resolves) and a `FakeWorkflowTimeoutError`
+  not a throw, with an `events[]` payload queue, an `onWait` hook (the stand-in for a person clicking
+  Approve: it must flip the row BEFORE the wait resolves) and a `FakeWorkflowTimeoutError`
   for the expiry path. `names` is every step name in order, because the one property no fake can
   check is that they are DISTINCT per round) so worker modules import under Node
-- `apps/web/tests/helpers/request.ts` `request()` / `json()` drive the app through every middleware with a
-  per-file random client IP (rate-limit isolation); `apps/web/tests/helpers/auth.ts` factories
+- `tests/helpers/request.ts` `request()` / `json()` drive the app through every middleware with a
+  per-file random client IP (rate-limit isolation); `tests/helpers/auth.ts` factories
   (`createTestUser`, `createTestTenant`, `linkUserToTenant`, `createTestTenantWithUser`,
   `createTestSession` → cookie value, `createTestApiKey` → plaintext) use `uniqueId()` suffixes —
   slug-safe (`[a-z0-9]+-[a-z0-9]+`), so a factory tenant's slug passes `SLUG_RE` in a request;
   `inject('seed')` gives the run's seeded owner/tenant/API key/session (`TestSeed`)
-- No `@cloudflare/vitest-pool-workers` (D15): it cannot reach a real Postgres through Hyperdrive
+- No `@cloudflare/vitest-pool-workers`: it cannot reach a real Postgres through Hyperdrive
 
 ## Database discipline
 
@@ -106,7 +106,7 @@ behaviour rather than the attack.
   `vitest.config.ts` (`scripts/lib/test-db.mjs`) and created by global setup on first use, so a
   worktree's run never truncates another checkout's tables. Never hard-code `rocketflare_test` in
   a test: read `DATABASE_URL`. `pnpm test:db:prune` drops the databases of removed checkouts
-- `apps/web/tests/setup.ts` (globalSetup, memoised on `globalThis` because two projects share it):
+- `tests/setup.ts` (globalSetup, memoised on `globalThis` because two projects share it):
   this checkout's database (created if new) → roles → migrate → grants → **truncate once** → seed one user/tenant/API key exposed via `provide()`/`inject()`.
   A failure there (no `.env.test` loaded, a migration Postgres refuses) is printed as itself by
   `tests/helpers/startup-error.ts`, not as Vite's `code.charCodeAt is not a function`
@@ -116,8 +116,8 @@ behaviour rather than the attack.
   on your own rows; and where the outcome depends on the caller's stubs (`runSweepLostRuns` asks the
   file's own Workflow stub), hold `itSweeps`/`withSweepLock` (`tests/helpers/sweeps.ts`) from the
   backdate to the last assertion
-- `apps/web/tests/helpers/db.ts` `safetyCheck()` refuses to run unless `NODE_ENV=test` and `DATABASE_URL`'s
-  HOST is local. Never point tests at Neon — except `pnpm test` on a throwaway gate branch, which
+- `tests/helpers/db.ts` `safetyCheck()` refuses to run unless `NODE_ENV=test` and `DATABASE_URL`'s
+  host is local. Never point tests at Neon, except `pnpm test` on a throwaway gate branch, which
   needs `TEST_DATABASE_BRANCH=gate-<short>-<attempt>` and `TEST_DATABASE_ENDPOINT` = the URL's
   `ep-…` id (rules and reasons: `tests/helpers/db-safety.ts`, unit-tested in
   `tests/config/db-safety.test.ts`). The runner sets `TEST_DATABASE_EPHEMERAL=1` for that target;
@@ -125,12 +125,12 @@ behaviour rather than the attack.
   `isEphemeralTestRun(process.env)` and a stated reason (`db-roles.test.ts`)
 - **Time limits scale with the target, never per test.** `vitest.config.ts` multiplies the test,
   hook and teardown limits by one latency factor (`tests/helpers/latency.ts`): 1 locally under
-  `postgres` (vitest's 5 s stays the tripwire for a genuinely slow test; the process-driving `config`/`kit-only` projects get 20 s, hooks too), 4 under `neon` through
+  `postgres` (vitest's 5 s stays the tripwire for a genuinely slow test), 4 under `neon` through
   the proxy, 12 on a real Neon branch. `TEST_LATENCY_FACTOR` raises it (never lowers it) on a slow
-  machine — a coding sandbox running a test by hand; anything but a positive number throws. No test carries a numeric budget of its own: a test that is slow only on a slow link is
+  machine (a sandbox running a test by hand); anything but a positive number throws. No test carries a numeric budget of its own: a test that is slow only on a slow link is
   walking to a limit query by query, so it LOWERS that limit — `runStreamBody`'s injectable
   `maxMs`, `AgentRunWorkflow.maxInterruptRounds` — and asserts the behaviour at it. The one
-  project-level exception is `config` and `kit-only` (`PROCESS_TEST_TIMEOUT`, 20 s × the factor):
+  project-level exception is `config` and `kit-only` (`PROCESS_TEST_TIMEOUT`, 20 s × the factor, hooks too):
   they drive the kit's tooling end to end through child processes, which slow with CPU load, not
   with a database link
 - Per-file `apps/web/tests/api-setup.ts` closes clients after each file (connection budget: forks × pools)
@@ -143,7 +143,7 @@ behaviour rather than the attack.
 - **Both drivers (D35), one seam.** `.env.test` sets `DATABASE_DRIVER=postgres`, so the narrow
   scripts and the suite run postgres.js; `pnpm test` then runs the `driver` project under `neon`
   through the proxy on :4433 (compose profile `neon`). App code does not branch on the driver, so
-  the conformance pass is what proves the deployed path (`apps/web/src/db/CLAUDE.md`). Fixture
+  the conformance pass proves the deployed path (`packages/kit-core/src/db/README.md`). Fixture
   handles (`setupTestDatabase` → `getScriptDatabase(url, env, schema)`) follow the same var and
   use the WebSocket pool under `neon`; the request path is neon-http, as deployed. A raw result is
   read with `rows()` / `affected()` in tests too
@@ -170,7 +170,7 @@ keys `AGENT_KEYS` held at import, so the fixture must be there first.
 Spies and stubs need no marker. Vitest restores every `vi.spyOn` spy (on `globalThis.fetch`
 included) after each file even in a shared registry, and the per-file setups (`tests/api-setup.ts`,
 `tests/ui/setup.ts`, `tests/config/setup.ts`) run `vi.unstubAllGlobals()` and `vi.unstubAllEnvs()`.
-Prefer a seam to a module mock — in ui tests too: `overrideHardNavigateForTests` (`@/ui/lib/navigation`, restored by `tests/ui/setup.ts`) records full-page navigations, and `SettingsLayout` takes a `plugins` prop for fixture tabs. `overrideResolveChatForTests` (a fake chat client) is reset by
+Prefer a seam to a module mock — in ui tests too: `overrideHardNavigateForTests` (`@rocketflare/kit-ui/navigation/navigation`, restored by `tests/ui/setup.ts`) records full-page navigations, and `SettingsLayout` takes a `plugins` prop for fixture tabs. `overrideResolveChatForTests` (a fake chat client) is reset by
 `api-setup.ts` after each file, so a file using it shares the registry.
 
 `isMarkedIsolated` (`apps/web/tests/helpers/isolation.ts`) compares the trimmed first line to
@@ -198,7 +198,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
 ## Testing background work — plain functions, no platform
 
 - Queue consumer (`apps/web/tests/api/jobs-consumer.test.ts` is the template): build messages with
-  `buildJobEnvelope(input)` from `services/jobs.ts` (or a deliberately invalid body for the poison
+  `buildJobEnvelope(input)` from kit-core's `jobs/internal/producer.ts` (or a deliberately invalid body for the poison
   path) and call the plain function directly —
 
   ```ts
@@ -217,18 +217,18 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   binding fakes: its `jobs` validates, then sends to `stubs(env).queue`) and `contracts`; code on
   `platform.jobs` alone can take `RecordingJobsQueue` (`@testkit/unit`, validates the same)
 - Durable Object: declare the class as `worker.ts` does (`class NotificationsHub extends
-  createNotificationsHub() {}`, `@/platform/cloudflare/notifications-hub`), instantiate it with a fake `DurableObjectState`
+  createNotificationsHub() {}`, `@rocketflare/kit-platform-cloudflare/notifications-hub`), instantiate it with a fake `DurableObjectState`
   (`getWebSockets(tag)` over tagged fake sockets with `send` spies) and call the RPC methods; the
   101 upgrade cannot run under Node (`notifications-hub.test.ts`, which stubs
   `WebSocketRequestResponsePair` with `vi.stubGlobal`). Route tests for `/ws` stop at the forwarded request
 - Nudges: `stubs(env).hub.broadcasts` after `waitOnExecutionContext(ctx)` — assert the tenant id,
   the method and the event `type`; `realtime-nudges.test.ts` covers the kit's emitters. A
-  hand-built `Realtime` is `{ defer, hub: testHub(env) }` (`mocks/bindings.ts`: the hub the app
+  hand-built `Realtime` is `{ defer, hub: testHub(env) }` (kit-platform-cloudflare's `testing/internal/bindings.ts`: the hub the app
   builds over the namespace stub) when the test reads `stubs(env).hub`; code written against the
-  platform takes the neutral `RecordingRealtimeHub` (`mocks/realtime-hub.ts`, also `@testkit/unit`:
+  platform takes the neutral `RecordingRealtimeHub` (kit-core's `testing/internal/realtime-hub.ts`, also `@testkit/unit`:
   `sends`, `closes`, `accepted`) and needs no Durable Object fake
 - Workflow (`agent-run-workflow.test.ts`, a fake chat client through `overrideResolveChatForTests`):
-  the step bodies are plain functions in `services/agents/runtime.ts` — `claimStep(db, platform,
+  the step bodies are plain functions in kit-agents' `runtime/internal/runtime.ts` — `claimStep(db, platform,
   logger, params)`, `executeRun(db, cfg, env, logger, params, { agents, platform })`,
   `finishStep(db, platform, logger, params, outcome?)`, `platform: testPlatform(env)` (its `runs`
   IS `stubs(env).workflow`; a neutral `RecordingRunEngine` is `@testkit/unit`'s) — call them against
@@ -239,7 +239,7 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   result; `RecordingRunEngine.serve(body)` replays a body as it does (`agent-run-engine.test.ts`). Test the claim-row gate: `claimRun` on a settled row returns
   `null` and `claimStep` returns `false`; a cancel while `queued` never reaches `execute`
 - A route that resolves chat through the REAL seam (a plugin's `streamChat`): `scriptPlatformChat(env,
-  turns)` (`tests/mocks/bindings.ts`, re-exported by `@testkit/integration`) scripts the `AI` binding
+  turns)` (the binding fakes, re-exported by `@testkit/integration`) scripts the `AI` binding
   stub's chat answers — `{ text?, toolCalls?: [{ name, input }], usage? }` per turn — and returns
   the recorded calls; `createTestEnv({ AI: undefined })` is the 503 (`plugin-stream-chat.test.ts`)
 - AI seam: `overrideResolveChatForTests(async () => ({ client: new FakeChatClient(script), provider,
@@ -461,7 +461,7 @@ the whole rule, and it is why neither half duplicates the other.
   string needs neither. The core route and runtime tests (`agent-run-routes`, `agent-run-runtime`)
   run on the fixture agent; the example's own files test only what is the example's. A test of an example's own behaviour is listed in that surface's
   `paths`; `tests/kit-only/example-surfaces.test.ts` fails a test outside the surface that names
-  the key or imports one of its files. `tests/api-setup.ts` imports `@/db/client` inside its hook
+  the key or imports one of its files. `tests/api-setup.ts` imports `@rocketflare/kit-core/db/client` inside its hook
   for this reason: a static import there evaluates the barrels before the test's `vi.mock` exists
 - **A fixture server plugin without a mock.** `withServerPlugins(fixtures, { replace? })`
   (`tests/helpers/server-plugins.ts`) splices fixtures into the real `serverPlugins` for one file

@@ -83,7 +83,7 @@ suites on vitest 4, §9 — never part of the gate).
   (`seesAllRows`, `holdsIn`, `rolesThatCan`); what stays a name is listed with its reason in
   `tests/kit-only/role-name-comparisons.test.ts`. Deleting a tenant, the slug, and assigning,
   removing or inviting `owner` need an explicit `role === 'owner'` check (the owner backstops,
-  tested under a matrix granting them away). **The matrix is app data**: `kitRoles` (`apps/web/src/permissions/roles.ts`,
+  tested under a matrix granting them away). **The matrix is app data**: `kitRoles` (`packages/kit-core/src/permissions/roles.ts`,
   + the directory's `CLAUDE.md`) holds one cell per role × core subject, and the app passes the
   matrix it wants as `kit.roles` in `src/kit.ts` — the default, or `withCells(kitRoles, role,
   cells)` with cells replaced (a role is narrowed by replacing a cell, never by a `cannot`). The
@@ -135,7 +135,7 @@ suites on vitest 4, §9 — never part of the gate).
   `reviewedAt`, is not built); "administer without reading" is not checked on the kit's admin
   pages or on plugin pages; per-tenant roles do not exist.
 - **Admin area.** `/admin` + `/api/admin/*` behind `globalAdminMiddleware` is the only cross-tenant
-  surface, and every service it calls (`services/admin-console.ts`) asserts the flag again. A global admin with no membership can still reach it, so there is always someone to
+  surface, and every service it calls (`packages/kit-core/src/admin/admin-console.ts`) asserts the flag again. A global admin with no membership can still reach it, so there is always someone to
   approve the first request. Entering a tenant creates a real `support` membership; it lasts only
   as long as the role: when `is_global_admin` clears, by demotion, a claim going or a suspension,
   every `support` row of that person goes in the same transaction.
@@ -197,7 +197,7 @@ suites on vitest 4, §9 — never part of the gate).
   every request). A restrictable resource has an explicit `visibility` column (`tenant | groups`)
   plus a junction table. **The column decides and the rows only grant**, so an empty grant list
   means "owner and admins only". It never falls back to "public". The predicate is SQL in
-  `services/access.ts` (`accessScopeOf` → `visibleDocuments` / plugin predicates), **ANDed with the
+  `packages/kit-core/src/permissions/internal/access.ts` (`accessScopeOf` → `visibleDocuments` / plugin predicates), **ANDed with the
   tenant predicate, never substituted for it**. Admin-level roles bypass it. On kit resources groups grant READ only; a plugin may define its own
   grants over its own resources (`edit`, `publish`) and enforces them itself.
   Deleting a group that still grants something is 409 `group_in_use` (`?force=1` narrows).
@@ -244,7 +244,7 @@ suites on vitest 4, §9 — never part of the gate).
   re-derived, so a run keeps the unit it started in; `conversations.domain` is `core` for the app's
   chat (every thread today). Both are NOT NULL with default `core`, so a fixture that inserts a row
   needs nothing, and both are on the wire (`AgentRun.domain`, `Conversation.domain`, optional so an
-  older server still parses). **Who sees a run** (`services/agents/visibility.ts`, the one rule the
+  older server still parses). **Who sees a run** (`packages/kit-agents/src/runs/visibility.ts`, the one rule the
   runs list, `GET /runs/:id`, cancel, steering, the inbox, `/stats`, Home and feedback share): its
   requester, or an admin of its unit — `isRunAdmin`: the role held there has `seesAllRows` and an
   unconditional `update AgentRun` in the matrix, so a tenant admin+ sees
@@ -261,7 +261,7 @@ suites on vitest 4, §9 — never part of the gate).
   `enabled = false` is the **kill switch**: off for everyone, owners and global admins included,
   because off means the unit's code does not run. The session query reads the rows beside the
   grants (the Bearer, MCP and run-requester paths read them per request), and
-  `resolveOpenDomains` (`permissions/domains.ts`) folds them into **`AuthContext.domains`**: the
+  `resolveOpenDomains` (`packages/kit-core/src/permissions/internal/domains.ts`) folds them into **`AuthContext.domains`**: the
   installed unit ids this person may open, `[]` with no tenant; `grantedDomains` beside it lists
   the units they hold any grant in. It is read like `features` — an array, never CASL, so
   `manage all` opens nothing. **The doors**: a unit's API mounts answer 404 `domain_unavailable`
@@ -306,7 +306,7 @@ suites on vitest 4, §9 — never part of the gate).
   /api/domain-grants/:domain` runs `runUnitToggledHooks` in `waitUntil` after the commit — for a
   unit that declares `publicSites.cache` it writes a new value to the unit's switch
   (`platform.publicSiteSwitches`, `PublicSiteSwitches`: on Cloudflare the key
-  `public-site-switch:<id>` in `RATE_LIMIT_KV`, `platform/cloudflare/public-site-switches.ts`;
+  `public-site-switch:<id>` in `RATE_LIMIT_KV`, `packages/kit-platform-cloudflare/src/public-site-switches.ts`;
   `null` without the binding, and then nothing is written), which the kit's public-site cache key carries, so no page stored before the
   switch is served after it (per unit, not per organisation: every site of that unit renders once
   more; KV propagation and the site's `generationMaxAgeSeconds` bound the delay, about a minute),
@@ -356,7 +356,7 @@ suites on vitest 4, §9 — never part of the gate).
   kit's); its override row (`prompt_overrides`) carries `domain`, stamped at write, and
   `visibility` (`tenant | groups`), which the admin sets in Settings → Prompts (`PUT { text,
   visibility? }`; a first save without one takes the unit's access mode, a core prompt refuses
-  `groups` with 400 `invalid_visibility`). Who reads one (`services/prompt-visibility.ts`, shared by
+  `groups` with 400 `invalid_visibility`). Who reads one (`packages/kit-ai/src/prompts/prompt-visibility.ts`, shared by
   `GET /api/ai/prompts` and `GET /:key`): an admin of its unit always; anyone else only while they
   may open the unit, and for `groups` only while one of their groups holds a grant in it. A hidden
   prompt is left out of the list and is the same 404 `prompt_not_found` as an unknown key. Writing
@@ -391,30 +391,30 @@ suites on vitest 4, §9 — never part of the gate).
   validate, call one service with the caller's `auth` and the effects it needs (`defer`,
   `realtime`, and for a grant the `audit` writer and the bindings), and answer; none calls
   `guardPermission`. Each service asserts its own action first (`assertCan`) and then a raw path
-  id's shape (`requireUuid`), so 403 still comes before 404: `services/group-admin.ts`
+  id's shape (`requireUuid`), so 403 still comes before 404: `packages/kit-core/src/org/group-admin.ts`
   (`manage Group`, `read Group` for `GET /mine`; the 409 `group_in_use` refusal and its counts,
   `?force=1` passed in as `{ force }`; the `entity.changed` and `access.changed` nudges; also the
   People page's `PUT /api/members/:userId/groups`, `setMemberGroupsAs`),
-  `services/domain-grant-admin.ts` (`manage Group` on the TENANT role, so a group granted `admin`
+  `packages/kit-core/src/org/domain-grant-admin.ts` (`manage Group` on the TENANT role, so a group granted `admin`
   of a unit cannot grant; each change and its audit row in one transaction; the toggled hooks when
-  a switch moved), `services/api-keys.ts` (`manage ApiKey`; `toApiKeyDto` — the prefix, never the
-  key or its hash, after creation), `services/notifications.ts` (the inbox, `read` / `update
-  Notification` and the `(tenant, user)` predicate) and `services/activity.ts` (`listActivity`,
+  a switch moved), `packages/kit-core/src/identity/api-keys/api-key-admin.ts` (`manage ApiKey`; `toApiKeyDto` — the prefix, never the
+  key or its hash, after creation), `packages/kit-core/src/notifications/notifications.ts` (the inbox, `read` / `update
+  Notification` and the `(tenant, user)` predicate) and `packages/kit-core/src/activity/activity.ts` (`listActivity`,
   admin-level on the tenant role). Lists return `{ items, total }`. They are pinned without HTTP by
   `tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
   `keys-inbox-activity-rules.test.ts`.
 - **The member, invitation, tenant, profile, access-request and admin routes are thin too.**
   `routes/members.ts`, `invitations.ts`, `tenant.ts`, `tenants.ts`, `me.ts`, `access-requests.ts`
-  and `admin.ts` hold no permission check, query or transaction. `services/members.ts`
+  and `admin.ts` hold no permission check, query or transaction. `packages/kit-core/src/org/members.ts`
   (`listMembers`, `changeMemberRole`, `removeMember`) asserts `read` / `manage TenantMember`, then
-  the raw `:userId`; `services/invitation-admin.ts` asserts `read` / `manage Invitation` and records
-  the four activity rows through `defer`; `services/tenant-admin.ts` owns the admin-level rename and
+  the raw `:userId`; `packages/kit-core/src/org/invitation-admin.ts` asserts `read` / `manage Invitation` and records
+  the four activity rows through `defer`; `packages/kit-core/src/org/tenant-admin.ts` owns the admin-level rename and
   settings checks, the owner-only slug change and delete, the 409 `idp_managed` slug, the slug
   confirmation, the `tenant:delete:<id>` and `tenant:create:<userId>` locks, an API key's
-  one-organisation list and the selection after a create; `services/profile.ts` is `/api/me`
+  one-organisation list and the selection after a create; `packages/kit-core/src/identity/profile.ts` is `/api/me`
   (every query names the caller). What is about the whole account (create an organisation, my
   pending invitations, an access request) asserts a signed-in session in the service as well as in
-  `withAccountAuth` (`assertAccountSession`, 403 `insufficient_scope`). **`services/admin-console.ts`
+  `withAccountAuth` (`assertAccountSession`, 403 `insufficient_scope`). **`packages/kit-core/src/admin/admin-console.ts`
   asserts the global-admin flag in every entry point** (`assertGlobalAdmin`, the middleware's
   403), so an app that remounts the admin router without `globalAdminMiddleware` exposes nothing;
   it also owns `requireMultiTenant` (now `utils/core/tenancy.ts`), the feature-key registry
@@ -462,7 +462,7 @@ the operator's record of what it spent is lost with the organisation.
 ## 2. Auth
 
 - **Where it lives: the routes are scaffold, the checks are not.** `api/routes/auth/*` only read
-  the request and apply an answer; every security decision is in the identity layer, `api/auth/`
+  the request and apply an answer; every security decision is in the identity layer, `packages/kit-core/src/identity/`
   (the future `kit-identity`), so an app that rewrites a login route keeps it by calling the same
   functions: `oauth-sign-in.ts` (the flow cookie, the state check, account linking, IdP-managed
   tenancy), `magic-link-sign-in.ts` (the request policy, the Origin check, single use),
@@ -541,8 +541,8 @@ the operator's record of what it spent is lost with the organisation.
 - **IdP-managed tenancy (`OIDC_MANAGED_TENANCY=true`)**: the issuer, not the app, says which of
   its orgs the person may use the app in. Its id_token carries them under `OIDC_ORGS_CLAIM`
   (default `orgs`): `[{ id, name, slug?, role }]`. The callback reads them from the payload
-  `oidc.ts` already verified (zod, `@rocketflare/shared/idp`; missing or malformed → ignored and
-  logged, the sign-in is plain OIDC) and runs `reconcileIdpClaims` (`services/idp-tenancy.ts`) on
+  `oidc.ts` already verified (zod, `@rocketflare/kit-contracts/identity/internal/idp`; missing or malformed → ignored and
+  logged, the sign-in is plain OIDC) and runs `reconcileIdpClaims` (`packages/kit-core/src/identity/idp/internal/idp-tenancy.ts`) on
   **every** sign-in, before `establishSession` — linked users never reach `admitUser`, so it cannot
   live there. Roles map through `OIDC_ROLE_MAP` (`issuerRole:appRole` pairs, the app role `admin`,
   `member` or a role the app declares with `idp`; never `owner` or `support`; an unmapped role
@@ -597,7 +597,7 @@ the operator's record of what it spent is lost with the organisation.
   SSO, and `oidcOnly` turns the kit's non-SSO methods off. A plugin link is not listed on the profile's
   sign-in methods and cannot be unlinked there (`DELETE /auth/providers/:provider` knows only the
   kit's providers).
-- **SSO required per email domain (`ServerPlugin.ssoPolicy`, `api/auth/sso-policy.ts`)**: once an
+- **SSO required per email domain (`ServerPlugin.ssoPolicy`, `packages/kit-core/src/identity/sign-in/sso-policy.ts`)**: once an
   organisation turns SSO on, its people may sign in ONLY through it. Core cannot know which
   domains are theirs — the connections and their DNS-verified domains live in a plugin — so it
   ASKS every installed plugin, in parallel, once per sign-in ATTEMPT (never per request: a minted
@@ -627,7 +627,7 @@ the operator's record of what it spent is lost with the organisation.
 - **Hardening (D12)**: random tokens hashed with SHA-256, a required encryption key, CSRF by origin
   allow-list (Bearer is exempt), and a sliding-window rate limit on login routes
   (`platform.rateLimiter`, KV on Cloudflare) that no-ops without `RATE_LIMIT_KV`. Return paths pass one rule, `isSameOriginPath` in
-  `@rocketflare/shared/paths`: no control character or backslash anywhere, then same-origin
+  kit-contracts' `packages/kit-contracts/src/paths.ts`: no control character or backslash anywhere, then same-origin
   (`redirectToSchema`, `safeRedirectPath`, `safeReturnUrl`). The OAuth flow cookie is `__Host-`.
 - **CLI handoff (D26)**: `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback` allows only
   loopback targets and creates nothing: a signed-in person goes to `/cli/confirm`, and only its
@@ -691,13 +691,13 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   DO/Workflow classes; `api/index.ts` exports `app` so tests call `app.request(req, env, ctx)`.
 - **Config (D3/D4)**: `loadConfig(env)` validates `Cloudflare.Env` with zod once per isolate.
   Routes read `c.get('config')`. Each kit package declares a config SLICE (its keys and its checks
-  across them): kit-core's in `kit-config/core.ts`, kit-ai's, kit-agents' and kit-mcp's in
-  `services/{ai,agents,mcp}/config.ts`. The app's `src/config.ts` composes them with
+  across them): kit-core's in `packages/kit-core/src/config.ts`, kit-ai's, kit-agents' and kit-mcp's in
+  `packages/kit-{ai,agents,mcp}/src/config.ts`. The app's `src/config.ts` composes them with
   `buildConfig({ slices, units })`, adds its own typed vars in `appConfig`, and validates each
   plugin's and domain's `config` shape beside them (untyped: a unit reads its keys with its own
   shape). The type is inferred per slice and intersected, so `AppConfig` keeps every key's type and
   has no index signature; the app registers it (`src/env.ts`) and kit code imports `AppConfig` from
-  `kit-config/registry.ts`, never `src/config.ts`. Where nothing carries a config yet (the config
+  `packages/kit-core/src/config/registry.ts`, never `src/config.ts`. Where nothing carries a config yet (the config
   and request-logger middleware, the tool gate's stub context) kit code is handed the loader,
   `kit.config`. A key declared by two slices stops the app at load (`ConfigSliceCollisionError`).
   Known gap: a package function still takes the whole `AppConfig`; narrowing each to its slice
@@ -755,22 +755,22 @@ path); no per-PR previews.
   Hyperdrive — any Postgres). A missing var means `postgres`; the kit's tomls say `neon`;
   `.dev.vars` and `.env.test` say `postgres`, so local work and the suite run postgres.js; the seam
   below is what makes that a safe stand-in for the deployed driver.
-  `openDatabase(env, schema)` (`db/client.ts`) is the one resolver — URL `PREVIEW_DATABASE_URL ??
+  `openDatabase(env, schema)` (`packages/kit-core/src/db/client.ts`) is the one resolver — URL `PREVIEW_DATABASE_URL ??
   DATABASE_URL` under `neon`, `?? poolerUrl ??` in between under `postgres` (`poolerUrl`: a
   platform's pooled connection string, which the Cloudflare opener fills from
   `HYPERDRIVE.connectionString`; the driver seam names no binding) — and
   the client is built per request / consumer message / step / cron run and closed in `waitUntil` or
   `finally`. The entry points open it through the app's `kit.database(env, config)`
-  (`src/kit.ts` → `cloudflareDatabase`, `src/platform/cloudflare/database.ts`, the one reader of
+  (`src/kit.ts` → `cloudflareDatabase`, `packages/kit-platform-cloudflare/src/database.ts`, the one reader of
   `HYPERDRIVE`: `cloudflareDatabaseEnv` turns it into `poolerUrl`), the Workflow step and a
   plugin's `workflowCtx` included, and a request, cron tick or inbound message closes it only
-  after every promise it deferred has SETTLED (`platform/deferred.ts`, `closeWhenSettled`): a
+  after every promise it deferred has SETTLED (`packages/kit-core/src/platform/internal/deferred.ts`, `closeWhenSettled`): a
   deferred write never runs on a closed handle, which postgres.js 3.x would answer by reconnecting
   and leaking that connection. No LISTEN/NOTIFY, advisory lock or PREPARE on the request path under either.
   Why two: Hyperdrive caps an account at 25 configs (a fleet of apps cannot each have one) and
   sandboxes have no TCP out, but Hyperdrive is also how a copy reaches a Postgres that is not Neon.
   Detail and the switch: `docs/DEPLOY.md` § Database driver, `docs/NEON-DRIVER.md`.
-- **The driver seam: code never sees the driver** (`src/db/CLAUDE.md`). `db/client.ts` is the only
+- **The driver seam: code never sees the driver** (`packages/kit-core/src/db/README.md`). `packages/kit-core/src/db/client.ts` is the only
   place the two differ, and every divergence is either normalised there or banned everywhere else.
   Normalised: a raw `db.execute()` is `unknown` (`Database` is drizzle's `PgDatabase` base) and is
   read with `rows()` / `affected()`, because postgres.js returns an array with `.count` and Neon
@@ -797,7 +797,7 @@ path); no per-PR previews.
   iterating locally — no workflow passes `--skip`). It is the pre-commit gate and a copy's one CI
   job. `pnpm gate --list --json` is the contract a step-by-step runner reads:
   `{ schema: 1, steps: [{ id, command, database }] }` in run order, validated by
-  `packages/shared/src/gate.ts`; `schema` rises only when an existing field changes meaning, so a
+  `packages/kit-contracts/src/gate.ts`; `schema` rises only when an existing field changes meaning, so a
   reader tolerates a new step or field. There is no generated-files step: `typecheck` regenerates
   `worker-configuration.d.ts` and compiles against it (commit what changes); the
   plugin API diff (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check
@@ -864,7 +864,7 @@ path); no per-PR previews.
   connection (`db-roles`) waits for the database (`waitForDatabase`, `scripts/lib/sql.ts`) exactly
   as the migrator does, because the neon driver reports a WebSocket that failed before Postgres
   answered as an `ErrorEvent` with no message, and one such failure used to fail the whole run.
-  Every Neon `Pool` comes from `createNeonPool` (`db/client.ts`), whose `error` listeners turn a
+  Every Neon `Pool` comes from `createNeonPool` (`packages/kit-core/src/db/client.ts`), whose `error` listeners turn a
   dropped connection into a rejected query rather than an uncaught exception that kills the run.
   `migrate.ts`,
   `db-roles.ts` and `seed.ts` `process.exit` when done, as `db:check` does: Cloudflare's container
@@ -946,20 +946,20 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   with backoff up to `max_retries`. A missing binding throws. Consumers await everything and never
   use `waitUntil`. The queue is the platform's `jobs` member (below): producers enqueue through
   `platformOf(c).jobs` or a job's `ctx.platform.jobs`, and the Worker's `queue` entry is
-  `queueHandler(kit)` (`src/platform/cloudflare/queue.ts`), which hands kit-core's
+  `queueHandler(kit)` (`packages/kit-platform-cloudflare/src/queue.ts`), which hands kit-core's
   `processJobsBatch` a neutral `JobBatch` and the batch's platform. Queued today: `tenant.purge`, invitation and access-decision emails,
   `document.index`/`document.convert`/`document.reembed`, `chat.compact`. The magic link stays
   inline. A message that fails all its `max_retries` lands in the dead-letter queue
   (`<app>-jobs-dlq`, `-staging` on staging; no consumer bound, inspected from the dashboard) rather
   than being deleted.
   Detail: `.claude/rules/kit/api.md`.
-- **Who background work runs as (the actor).** One `Actor` type (`permissions/actor.ts`): a
+- **Who background work runs as (the actor).** One `Actor` type (`packages/kit-core/src/permissions/internal/actor.ts`): a
   `person` (`userId`, `tenantId`, `role`, `groupIds`, and `via` — `session`, `apiKey`, `mcp`,
   `runRequester` or `callback`), a unit's `system` actor (`unit`, optional `onBehalfOf`, no
   `userId`), or the `public`. A person is built only where an ability is built from a credential
-  (`middleware/auth.ts`, `services/member-ability.ts`); a system actor only by the dispatchers —
+  (`middleware/auth.ts`, `packages/kit-core/src/permissions/internal/member-ability.ts`); a system actor only by the dispatchers —
   the job consumer, the cron and inbound-email dispatchers, the event delivery and the agent-run
-  Workflow (`systemActor`, kit-internal, `permissions/system-actor.ts`); the public actor only on
+  Workflow (`systemActor`, kit-internal, `packages/kit-core/src/permissions/internal/system-actor.ts`); the public actor only on
   the public-route path. A kit-only scan pins all three. Every context carries one as `actor`: the
   request's auth context, `JobContext`, `TaskContext` (cron and email), the event delivery, the
   agent run's `AgentContext`, and `PluginContext` (optional and deprecated there, required at 1.0).
@@ -975,7 +975,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   stamp's), through the agent run's own membership read (`currentEnqueuer`; a global admin passes
   in any tenant). `tenant.purge`, `activity.record` and `event.deliver` are never gated: they run as
   their unit's system actor on the person's behalf. **Lost access** is one value,
-  `LOST_ACCESS_POLICY` in `services/job-actor.ts`: `'refuse'` (the kit's) acks the job without
+  `LOST_ACCESS_POLICY` in `packages/kit-core/src/jobs/internal/job-actor.ts`: `'refuse'` (the kit's) acks the job without
   running it, runs its unit's `onJobDropped` and writes a `job.refused` activity row (as kit-core's
   system actor, naming the person, the job type and `via`; a job whose payload names no tenant is
   only logged, `jobs: the person who enqueued it no longer has access; refused`);
@@ -993,9 +993,9 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   tomls, keeping any expression another installed plugin, an app domain's source, or the kit
   (`KIT_CRONS`) still declares — provisioning only ever adds them.
   `scheduled.ts` looks up the task by expression; the Worker's `scheduled` entry is
-  `scheduledHandler(kit)` (`src/platform/cloudflare/scheduled.ts`), which hands kit-core's
+  `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`), which hands kit-core's
   `dispatchScheduled(inv, cron)` an `Invocation` (config, platform, database opener and a recorded
-  `waitUntil`, `src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
+  `waitUntil`, `packages/kit-core/src/platform/host.ts`); a task gets `ctx.platform`, required. `0 4 * * *` prunes; `16 * * * *`
   (hourly, so an idle Neon compute can suspend between sweeps) runs `sweepLostRuns` — up to 100
   active runs untouched for 10 minutes, oldest first, each
   through `sweepRun`: a `queued` row that never got its instance gets one, `queued`/`running`
@@ -1010,11 +1010,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   code 4001). **"DB is the truth, WebSocket is a
   nudge"**: events carry ids, and the UI invalidates the query-key roots from
   `REALTIME_INVALIDATIONS`. The `entity` of `entity.changed` IS the query-key root. All nudges go
-  through `services/realtime.ts` inside `defer`, after commit.
+  through `packages/kit-core/src/realtime/internal/realtime.ts` inside `defer`, after commit.
 - **The platform seam.** Kit code reaches runtime capabilities through `Platform`
-  (`src/platform/types.ts`, the names Rocketpod uses), never a binding: the app's `src/kit.ts`
+  (`packages/kit-core/src/platform/types.ts`, the names Rocketpod uses), never a binding: the app's `src/kit.ts`
   maps its bindings to one per invocation (`kit.platform(env, config)` →
-  `cloudflarePlatform`, `src/platform/cloudflare/`). A request reads `platformOf(c)` (set by
+  `cloudflarePlatform`, `packages/kit-platform-cloudflare/src/`). A request reads `platformOf(c)` (set by
   `platformMiddleware`, right after `configMiddleware`); a queue batch gets one from the host that
   `worker.ts` hands `queueHandler` (`JobContext.platform`, required), a cron tick and an inbound
   message from `invocationOf(host, env, ctx)` (`TaskContext.platform`, required); the Workflow class
@@ -1027,7 +1027,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `createNotificationsHub()`, exported by `worker.ts` as `class NotificationsHub extends …` (a
   class, never a `const`, or the generated binding type turns `any`).
   Rate limits and operation locks are the second: `platform.rateLimiter` / `platform.locks`
-  (`src/platform/cloudflare/rate-limits.ts`, a KV sliding window and `op_lock:<key>` entries in
+  (`packages/kit-platform-cloudflare/src/rate-limits.ts`, a KV sliding window and `op_lock:<key>` entries in
   `RATE_LIMIT_KV`; both `null` without the binding, and then nothing is limited and a locked
   operation simply runs). The policy stays in `middleware/rate-limit.ts` (`rateLimit`,
   `enforceRateLimit`, `operationLock`); a service that limits or locks takes the one capability it
@@ -1035,12 +1035,12 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   never a silent "no limit".
   The public-site kill switch is the same KV's third use, and a capability of its own:
   `platform.publicSiteSwitches` (`PublicSiteSwitches`, `read(unitId)` / `write(unitId, value)`;
-  `src/platform/cloudflare/public-site-switches.ts`, `public-site-switch:<id>` in `RATE_LIMIT_KV`;
-  `null` without the binding). `services/public-site-switch.ts` keeps the policy (the value, when
+  `packages/kit-platform-cloudflare/src/public-site-switches.ts`, `public-site-switch:<id>` in `RATE_LIMIT_KV`;
+  `null` without the binding). `packages/kit-core/src/org/public-site-switch.ts` keeps the policy (the value, when
   to bump it) and takes the capability as a required argument.
   Storage is the third: `platform.storage` (the kit's store, `FILES`) and `platform.bucket(binding,
   s3Name?)` (an upload target's or a plugin's own bucket, by binding name), both `StorageService |
-  null` (`src/platform/cloudflare/storage.ts`, the R2 adapter and the SigV4 presigner beside it).
+  null` (`packages/kit-platform-cloudflare/src/storage.ts`, the R2 adapter and the SigV4 presigner beside it).
   `presignPut` is present only with the R2 key pair AND the bucket's S3 name; without it the
   upload service hands out the Worker's own URL, which writes with `put(…, { ifAbsent: true })`
   (`StorageObjectExistsError` when an object is there). A route passes `platformOf(c).storage`
@@ -1060,17 +1060,17 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   Hosted models and document conversion are the fourth: `platform.ai` (`ModelRuntime`, `run(model,
   inputs)` — on Cloudflare the `AI` binding itself) and `platform.converter` (`DocumentConverter`,
   Workers AI `toMarkdown`), both `null` without the binding (§9), from
-  `src/platform/cloudflare/ai.ts`, the one file that reads `AI`.
+  `packages/kit-platform-cloudflare/src/ai.ts`, the one file that reads `AI`.
   The run engine is the fifth: `platform.runs` (`RunEngine`: `create`, `get(id)` → `status`,
   `terminate`, `sendEvent` — on Cloudflare the `AGENT_RUN_WORKFLOW` binding itself) and
   `platform.versionId` (`CF_VERSION_METADATA.id`), both `null` without the binding, from
-  `src/platform/cloudflare/runs.ts`. Every service that starts, wakes or cancels a run takes
+  `packages/kit-platform-cloudflare/src/runs.ts`. Every service that starts, wakes or cancels a run takes
   `runs: AgentRunEngine | null` as a REQUIRED argument (`null` → 503 `agent_runs_not_configured` on
   a start, a no-op on a wake). The Workflow class is `createAgentRunWorkflow(kit)`
-  (`api/workflows/agent-run.ts`), declared by `worker.ts` as a class.
+  (`packages/kit-platform-cloudflare/src/agent-run.ts`), declared by `worker.ts` as a class.
   The runtime's own email sender is the sixth: `platform.mailer` (`Mailer`, `send(OutgoingEmail)` →
   `{ id }`, rejecting on any refusal), on Cloudflare Email Sending through the `EMAIL`
-  `[[send_email]]` binding (`src/platform/cloudflare/mailer.ts`, the one file that reads it; `null`
+  `[[send_email]]` binding (`packages/kit-platform-cloudflare/src/mailer.ts`, the one file that reads it; `null`
   without it, which neither shipped toml declares). `sendEmail` uses it only under
   `EMAIL_SENDER=cloudflare` (§6); Resend is kit-core's over `fetch` and needs no platform.
 
@@ -1112,7 +1112,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   thing the browser can name. Writes go object first, then row, and a failed insert deletes the
   object. Downloads still stream through the Worker, which is what applies the tenant and
   visibility checks.
-- **Uploads (`services/uploads/`, `/api/uploads`)**: direct to R2 when the R2 key pair is set
+- **Uploads (`packages/kit-core/src/files/`, `/api/uploads`)**: direct to R2 when the R2 key pair is set
   (opt-in), through the Worker otherwise; the client cannot tell which. There are three steps:
   1. `POST /api/uploads { target, name, contentType, size, fields? }` runs every check the target
      makes BEFORE a byte moves: permission, 415 type, 413 size, 400 `file_empty`, 503
@@ -1121,7 +1121,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
      500 `upload_key_invalid`), and nothing may be stored there yet (409 `upload_key_exists`). It
      records a `pending_uploads` row and answers a `PUT` URL valid for 10 minutes: a
      presigned R2 URL (the store's `presignPut`: SigV4 over the S3 API,
-     `platform/cloudflare/sigv4.ts`) when the key pair and the bucket's S3 name are set, else the
+     `packages/kit-platform-cloudflare/src/sigv4.ts`) when the key pair and the bucket's S3 name are set, else the
      Worker's own `/api/upload-content/:id?token=`.
   2. The `PUT` must carry the declared `Content-Type` and `Content-Length` and `If-None-Match: *`.
      R2 holds them because the URL signs them; the Worker URL holds the same rules itself (token
@@ -1147,7 +1147,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   - `pending_uploads.user_id` is `set null` when the person is deleted: the row outlives them, can
     be neither `PUT` nor confirmed, and the prune deletes its object.
   - The targets are the core `avatars`, `uploads` (kit-core's unit) and `documents` (kit-ai's,
-    `services/ai/upload-target.ts`), plus each plugin's or domain's `uploadTargets` (§16), composed
+    `packages/kit-ai/src/knowledge/documents/upload-target.ts`), plus each plugin's or domain's `uploadTargets` (§16), composed
     in unit order by `uploadTargets(units)` over the request's `unitsOf(c)`.
   - Signing needs `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME` (vars) and an R2 API token's
     `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` (secrets), plus a CORS rule on the bucket. Provision
@@ -1164,7 +1164,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   tenant's file is 404) with ETag/304; **only allowlisted types render inline, everything else is
   an attachment**. Uploaders can delete their own files, admins any. A document-owned file is 409
   `owned_by_document`. Every one of those decisions — and the inline/attachment and framing
-  choice — is `services/ai/files.ts` (`openFile`, `deleteFile`); the route only applies its answer.
+  choice — is `packages/kit-ai/src/knowledge/documents/files.ts` (`openFile`, `deleteFile`); the route only applies its answer.
 - **Framing is opt-in per response**: only a route that proved the type (`isEmbeddableMimeType`, PDF)
   sets `embeddable`, which relaxes `DENY` to `SAMEORIGIN` for that one response. It is set before
   the 304 early return. Never use a path allowlist for this. A plugin route reaches the same flag
@@ -1196,13 +1196,13 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   own rule goes at its end and wins over the kit's at equal specificity. The order is forced:
   with the kit's stylesheet before the tokens, shared rules are emitted in another order, and an
   `@import` after a rule is refused. A rebrand edits `theme-tokens.css` and `theme.css`, never
-  `kit.css`. Every token the kit reads is in `KIT_TOKENS` (`ui/lib/tokens.ts`) with a fallback
+  `kit.css`. Every token the kit reads is in `KIT_TOKENS` (`packages/kit-ui/src/styles/tokens.ts`) with a fallback
   built from DaisyUI's colours; `kit.css` opens with those fallbacks in a zero-specificity
   `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
   `theme.css` in step, and holds the fallbacks alone to the contrast floors.
   **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
-  role name. `THEMES` (`ui/components/ThemeToggle.tsx`) is the list; the rename, `--colour` and
+  role name. `THEMES` (`packages/kit-ui/src/components/shell/ThemeToggle.tsx`) is the list; the rename, `--colour` and
   `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
   other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
   `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
@@ -1233,18 +1233,18 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   which the test and the design pages share.
 - **Pages are layout and choices.** A file under `ui/pages/` holds route params, layout, copy and
   which blocks to use; what a rewritten page would still want lives beside it: server calls and
-  their state in `ui/hooks/` (`useSignIn`, `useOAuthConsent`, `useMemberAccess`,
-  `useShareableGroups`, `useLiveRun`, `useMayAnswer`…), pure rules and models in `ui/lib/`
-  (`member-access.ts`, `knowledge-search.ts`, `home-runs.ts`…), reusable blocks in
-  `ui/components/` (`components/agents/` — the run timeline, the action panel, the schema form
+  their state in `packages/kit-ui/src/hooks/` (`useSignIn`, `useOAuthConsent`, `useMemberAccess`,
+  `useShareableGroups`, `useLiveRun`, `useMayAnswer`…), pure rules and models beside the component that serves them, or in kit-ui's `display/`
+  (`member-access.ts`, `knowledge-search.ts`, `home-runs.ts`, `format.ts`…), reusable blocks in
+  `packages/kit-ui/src/components/` (`components/agents/` — the run timeline, the action panel, the schema form
   builders, the runs table, the run modal; `components/documents/` — the add forms;
-  `components/ai/ChatStatsPanel`). A block never imports a page; a page passes it what is the app's
+  `components/chat/ChatStatsPanel`). A block never imports a page; a page passes it what is the app's
   to choose. The forms registry (`pages/agents/forms`) and the outputs registry stay in pages, as
   app-owned choices: each page that opens `RunAgentModal` passes it the app's `formFor`, which
   `createFormFor` (`components/agents/forms/registry.ts`) builds over the registered forms.
 - **The UI assembly** is `ui/kit.ts`, the browser twin of `src/kit.ts`: `createKitUi({ units, nav,
-  quickLinks, settings })` (`ui/lib/kit-ui.tsx`) over the app's units (`units/ui.ts`), its nav
-  (`ui/nav.ts`: groups of `KIT_NAV` items, picked by id, `ui/lib/kit-nav.ts`), the Home quick links
+  quickLinks, settings })` (`packages/kit-ui/src/kit-ui.tsx`) over the app's units (`units/ui.ts`), its nav
+  (`ui/nav.ts`: groups of `KIT_NAV` items, picked by id, `packages/kit-ui/src/navigation/kit-nav.ts`), the Home quick links
   (`pages/home-links.ts`) and the core settings tabs with their guard (`pages/settings/tabs.ts`).
   It ANDs each unit's `{ domain }` into its doors and composes the nav with the units' groups.
   `App.tsx` mounts it outermost (`KitUiProvider`); the kit's chrome reads it with `useKitUi()`
@@ -1317,7 +1317,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   membership apart ("· 1 support visitor", `team.support`), because People lists it. One request, `GET /api/home/summary` (`@rocketflare/shared/home`),
   feeds every section; each renders nothing when its part is `null`. On the server, core answers
   Team and Activity; chat, agents, knowledge and AI spend are each a unit's `homeSections` part
-  (spend: the kit AI unit's, `services/ai/home-spend.ts`), so `services/home.ts` reads no feature's
+  (spend: the kit AI unit's, `packages/kit-ai/src/spend/home-spend.ts`), so `packages/kit-core/src/home/home.ts` reads no feature's
   tables. A plugin does not edit the
   registry: it contributes `UiPlugin.homeCards`. The hand-rolled SVG primitives the sections use
   are in `components/shared/`: `RunsChart` (bars over days, stacked by status), `TrendLine` (only
@@ -1377,7 +1377,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   clears the cache and redirects to `/login?returnUrl=`.
 - **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page.
   `/login?as=` dev sign-in only works when the server reports `devLogin` and the email is a seeded
-  account — one of `devAccounts(domain)` (`ui/lib/dev-accounts.ts`) over the app's
+  account — one of `devAccounts(domain)` (`packages/kit-ui/src/components/identity/dev-accounts.ts`) over the app's
   `devAccountDomain` (`src/brand.ts`): the assembly builds the list for the quick-login buttons
   (`useKitUi().devAccounts`) and the seed's entry hands the same call to `pnpm seed`, so the two
   cannot drift. The three tenant accounts are `@example.test`; the global admin is
@@ -1391,7 +1391,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   (`docs/ROLES.md`, Known gaps).
 - **Data**: `api-client.ts` parses with shared schemas, there is one hook file per resource, and
   every kit hook builds its request from its route's contract and parses with its answer (`callRoute` / `routeUrl`,
-  `ui/lib/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
+  `packages/kit-ui/src/api/route-call.ts`), so it writes no path; the two AG-UI stream clients take their URL,
   method and terminal events from the stream's contract. Keys come from `queryKeys` (the kit's) or the unit's own; the app's UI assembly merges the kit's,
   the app's own (`createKitUi({ queryKeys })`) and every unit's into `kitUi.queryKeys` and refuses a
   root two of them declare, at start. zustand holds only websocket state. Detail: `.claude/rules/kit/ui.md`,
@@ -1435,8 +1435,8 @@ opting in is a manual `plugin add` — the bootstrap has no flag for it.
 
 ## 9. AI layer
 
-Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompts.ts`,
-`api/workflows/agent-run.ts`. Contracts: `packages/shared/src/ai/*`. Rules: `.claude/rules/kit/api.md`
+Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packages/kit-ai/src/prompts/internal/registry.ts`,
+`packages/kit-platform-cloudflare/src/agent-run.ts`. Contracts: `packages/shared/src/ai/*`. Rules: `.claude/rules/kit/api.md`
 § AI services.
 
 - **One resolver (D17)**: `resolveChat` / `resolveEmbeddings` are the only readers of `ai_configs`
@@ -1458,7 +1458,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   There is no Vercel AI SDK and no Bedrock (a SigV4 adapter behind `ChatClient` is the extension).
   Workers AI quirks — two response shapes, per-model `tool_choice`/streaming lists, fragmentary tool
   calls, GLM's own `<tool_call>…<arg_key>` markup passed through unparsed, schema-flattening retry —
-  are in `services/ai/CLAUDE.md`. The floor model was chosen
+  are in `packages/kit-ai/src/models/README.md`. The floor model was chosen
   because it can run the *agents*. Defaults: `claude-haiku-5-5`, `gpt-6-luna`.
 - **The request body is per MODEL, not per provider** (`shared/src/ai/models.ts`). Claude 4.5 and
   earlier take a thinking budget. 4.6+ take `adaptive`. "Off" is `disabled`, Sonnet 5.5's
@@ -1473,7 +1473,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   in checkpoints and never in chat history. Each adapter recovers ONCE from a refusal the traits
   misjudged (thinking, sampling, forced tool, effort, a replayed block's signature) and remembers
   it. So an unknown id costs one call, and it is read as the newest generation.
-- **Kit** (`services/ai/agent-loop.ts`): `runStreamingChat`, `runToolLoop`, `callStructuredTool`, prompt
+- **Kit** (`packages/kit-ai/src/tool-loop/agent-loop.ts`): `runStreamingChat`, `runToolLoop`, `callStructuredTool`, prompt
   caching helpers. Prompts are code (`PROMPT_REGISTRY`) with per-tenant override rows.
 - **AG-UI is the wire protocol (D28)**: `@ag-ui/core` is pinned exactly and imported only by
   `shared/src/ai/agui.ts`. The kit emits 15 events plus a `kit.` CUSTOM namespace (apps use their
@@ -1486,7 +1486,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   tools (`CHAT_KNOWLEDGE_TOOLS`), capped at 6 turns. **One tool list, filtered per surface**:
   `buildAgentTools(ctx)` builds every tool (the knowledge tools, then each plugin's `tools`), and
   chat, agent runs and the MCP server each ask `toolsFor('chat' | 'agents' | 'mcp', ctx)`
-  (`services/ai/tools/surfaces.ts`). A tool names its surfaces (`Tool.surfaces`, absent =
+  (`packages/kit-ai/src/tool-loop/internal/surfaces.ts`). A tool names its surfaces (`Tool.surfaces`, absent =
   all); on `mcp` a terminal tool or one with an approval gate is never offered, and
   `mcpToolProfile(tool)` derives the scope a call needs (`mcp:read`, or `mcp:write` for
   `sideEffects`) and the annotations (`readOnlyHint`/`destructiveHint`/`idempotentHint` from
@@ -1499,7 +1499,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   reads as `true`). Every kit tool answers both. **`egress` is required** (`readsContent` stays
   optional): it is a required field of the `Tool` type itself, so neither `defineTool` nor a plain
   `Tool` object compiles without it, a terminal tool included (it answers `false`), and since an
-  `as unknown as Tool` cast compiles anyway, the **value check** (`services/ai/tools/egress.ts`) CALLS every unit's `tools(ctx)`
+  `as unknown as Tool` cast compiles anyway, the **value check** (`packages/kit-ai/src/tool-loop/internal/egress.ts`) CALLS every unit's `tools(ctx)`
   with a stub context (every flag on, every permission, no database) and reads `egress` off the
   values; a tool without it FAILS the gate (`tests/config/tool-egress.test.ts`, naming the unit,
   the tool and the file) and `pnpm plugin check` (`<unit>:egress:<tool>`). A builder that queries
@@ -1512,7 +1512,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   its unit): chat, an agent run (settled `failed`, never retried) and the MCP server all refuse,
   and nothing runs — for a tool the gate never saw. A copy that jumps past the release that made it required gets the
   `tool-egress` manual decision from `kit:upgrade` (§13). **The autonomy tier and the
-  trifecta** (`services/ai/tools/governance.ts`, one pure judge for the gate, the runtime and
+  trifecta** (`packages/kit-ai/src/tool-loop/internal/governance.ts`, one pure judge for the gate, the runtime and
   the inventory) are computed from those facts, never declared. A write is `sideEffects: true`;
   egress is `egress: true`, and a tool that does not answer counts as egress; approved means
   `requiresApproval: true` (a `requiresApprovalWhen` predicate is not). A set whose every tool
@@ -1520,7 +1520,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   anything else is `act`. The **trifecta** is a set holding a `readsContent` tool and an egress
   tool nothing answers (one tool can be both — a page fetch). An egress tool is answered by
   `requiresApproval: true`, by a **source rule** (`Tool.egressGuard: { urlInput, urlFrom }`,
-  `services/ai/egress-guard.ts`), or by a **recorded acceptance** (`Tool.egressAccepted:
+  `packages/kit-ai/src/tool-loop/internal/egress-guard.ts`), or by a **recorded acceptance** (`Tool.egressAccepted:
   '<reason>'`, shown with its reason in the inventory). A source rule is the kit's, judged in
   the dispatch of every surface so a plugin cannot skip it — the tool loop, `runStreamingChat`
   and `toolsFor('mcp')` — modelled on the URL-provenance rule of hosted web-fetch tools: the
@@ -1555,7 +1555,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   violation is blamed on the unit owning the egress tool); it also warns (`<unit>:autonomy:<agent>`)
   when an agent's ceiling is below the tier of the tools it is OFFERED — only the run can see its
   own tools, so only the run refuses. MCP is never judged: the remote client runs its own loop.
-  **An organisation may tighten a tier, never loosen it** (`services/agents/autonomy-limits.ts`,
+  **An organisation may tighten a tier, never loosen it** (`packages/kit-agents/src/governance/autonomy-limits.ts`,
   `autonomy_limits`, tenant-scoped): an admin sets a limit on one agent or on every agent of one
   unit (`core` included) in Settings → Domains (`PUT|DELETE /api/agents/autonomy-limits/:scope/:key`,
   admin+). `approve` makes every tool with a handler that writes or may egress ask a person on
@@ -1575,7 +1575,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   in `mcp_tool_calls` with that code). Reads are untouched. The limits are read once per turn or
   call, and only when the set holds an ungated write or egress tool. MCP elicitation is not used:
   the server keeps no session to carry the answer, and it would ask the caller, not an approver.
-  **The unit inventory** (`services/agents/inventory.ts`, `GET /api/agents/inventory`, admin+):
+  **The unit inventory** (`packages/kit-agents/src/governance/inventory.ts`, `GET /api/agents/inventory`, admin+):
   for core and every unit, its tools (writes, egress, readsContent, approval, the surfaces each
   is really offered on — chat drops approval-gated tools), its agents (the tier of the tools they
   are offered, `maxAutonomy` and this organisation's limit, the events that start them), crons,
@@ -1621,7 +1621,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   `failed` with the resolver's sentence, as it always did. The Workflow runs `claim → execute#N → (resume#N | expire#N) → finish`, and
   **every step name carries its round**, because a repeated name replays the recorded result.
   That body is `runAgentRun` (`workflows/agent-run-body.ts`), written against the neutral `Step`
-  in `src/platform/types.ts` — the run-engine seam shared with Rocketpod, whose OpenWorkflow
+  in `packages/kit-core/src/platform/types.ts` — the run-engine seam shared with Rocketpod, whose OpenWorkflow
   adapter drives the same body; `AgentRunWorkflow` is the Cloudflare adapter, built by
   `createAgentRunWorkflow(kit)`, which hands the body the host's config and platform (§5: the
   body reaches the engine only as `platform.runs`). A retry resumes:
@@ -1665,7 +1665,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
 - **The agents routes are thin; the rules are services.** `routes/agents.ts` only validates and
   calls one service with the caller's `auth` (its CASL `ability` included), handing in the
   registry as `agentDirectory`; it guards nothing. **No agent service imports the app's list of
-  agents**: `services/agents/definition.ts` says what an agent is (`AgentDefinition`,
+  agents**: `packages/kit-agents/src/definition.ts` says what an agent is (`AgentDefinition`,
   `AgentContext`, and `AgentDirectory` — `keys()`, `get(key)`, `unitOf(key)`), and
   `services/agents/registry.ts` (the app's, like the examples it lists) builds `agentDirectory`
   from `CORE_AGENTS` and every unit's agents. A route and a script hand it to the services they
@@ -1674,14 +1674,14 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   agents' prompts (`createKitAgentsUnit(agentDirectory, AGENT_PROMPTS)`; the kit's own prompts
   are `CORE_PROMPT_REGISTRY`'s), which uses it for its cron tasks, Home and trigger
   subscribers and CARRIES it, so kit code holding only the unit list reads it back with
-  `agentDirectoryOf(units)` (`services/agents/kit-unit.ts`): the Workflow body's `agents` default
+  `agentDirectoryOf(units)` (`packages/kit-agents/src/unit.ts`): the Workflow body's `agents` default
   and the `startAgentRun` / `startBoundAgent` a background or event context carries. A list with
   no agents unit throws `AgentDirectoryMissingError` there rather than refusing every key as
   unknown: a test passes the app's (`testHost.units`, what every `@testkit` builder uses). The
   zero-context plugin API members (`listAgents()`, `listBindableAgents()`) have no unit list and
   read the registry from the app's own `plugins/api/index.ts`. A test builds its own directory
   with `createAgentDirectory` (`tests/helpers/agent-directory.ts`). Each service entry point asserts its own CASL
-  action first (`assertCan`, `api/utils/core/ability.ts` — the same 403 `guardPermission` throws),
+  action first (`assertCan`, `packages/kit-core/src/permissions/internal/assert-can.ts` — the same 403 `guardPermission` throws),
   then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
   start, cancel, steer or answer, answer validation, the list queries and the stream cursor live in
   `services/agents/` — `visibility.ts` (`canSeeRun`, `canAnswerRun`), `run-reads.ts`,
@@ -1718,7 +1718,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   checkpoint does not) for `AGENT_TRANSCRIPT_RETENTION_DAYS` (default 30, nightly
   `pruneAgentTurns`), which is what makes a tool-loop run strictly replayable. **Cancel reaches
   the call in flight**: each `execute` attempt polls its row every 3 s (`watchCancel`,
-  `services/agents/cancel.ts`) and aborts `ctx.signal` on a cancel; every call through
+  `packages/kit-agents/src/runtime/cancel.ts`) and aborts `ctx.signal` on a cancel; every call through
   `ctx.chat.client` (and `decide`'s client) carries the signal and is RACED against it, so even a
   provider that ignores it (Workers AI) stops being waited for, and an aborted attempt settles
   `cancelled`, never as a retryable `unavailable`. Pass `ctx.signal` to `runToolLoop` and your own
@@ -1860,9 +1860,9 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   cap; tokens include prompt-cache reads and writes), starting from every earlier attempt's rows; over → `failed`, event code
   `agent_budget_exceeded`, never retried. Why: "thousands of cases a day" needs many runs, cheap
   fan-out inside one, and a ledger that can say what each run cost.
-- **Budgets per agent and per domain** (`services/budgets.ts`, `@rocketflare/shared/budgets`; the
+- **Budgets per agent and per domain** (`packages/kit-agents/src/budgets/budgets.ts`, `@rocketflare/shared/budgets`; the
   scope-neutral 429 `BudgetExceededError`, the microcents arithmetic and the chat caps
-  `assertChatBudget` are kit-ai's `services/ai/budgets.ts`, which chat uses without the agents): the
+  `assertChatBudget` are `packages/kit-ai/src/spend/internal/budgets.ts`, which chat uses without the agents): the
   check is a chain, tightest first — **run → agent → domain → tenant** — and the first cap reached
   answers. The run is `meta.budget.maxTokens` / `maxCostUsd` over `AGENT_RUN_MAX_*` (the meter,
   above). The agent is `meta.budget.dailyCostUsd` / `maxActiveRuns`, across all its runs in one
@@ -1887,7 +1887,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   kit chat turn, on both `/api/chat` and `/api/agui/run`, before any row is written (429
   `ai_budget_exceeded`, scope `chat` / `chat_user`). They sum the `chat` and `chat:compaction`
   rows only, so a tool a turn calls stays chat spend and a unit's `streamChat` is its domain's.
-- **The audit record** (`audit_events`, `services/agents/audit.ts`, `@rocketflare/shared/ai/audit`):
+- **The audit record** (`audit_events`, `packages/kit-agents/src/governance/audit.ts`, `@rocketflare/shared/ai/audit`):
   what the agents did and who changed their rules, kept apart from the transcript for
   `AGENT_AUDIT_RETENTION_DAYS` (190, nightly `pruneAuditEvents`), with no foreign key but the
   tenant's, so it outlives the 30-day journal, the run row and the account (a tenant delete
@@ -1935,7 +1935,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   failure emits no `RUN_ERROR` (clients reconnect); `id:` goes on the last frame of a row's group,
   and reconciliation runs once before the first frame. Payloads never go over the tenant-wide DO,
   because run visibility is per run. **The runtime records what a step did** (#117,
-  `services/agents/recording.ts`): every call through `ctx.chat.client` is a `tool.start` /
+  `packages/kit-agents/src/runtime/recording.ts`): every call through `ctx.chat.client` is a `tool.start` /
   `tool.end` pair marked `kind: 'model'` (named for the model; the forced tool, usage, stop reason,
   the tools called and a forced answer's SHAPE — counts, never text), its end written even on a
   throw; a `runToolLoop` that passes `ctx.journal` and no `onEvent` gets a row per text block, tool
@@ -1952,7 +1952,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   rows, tool rows under the model's call ids, and past runs derived from them.
 - **Knowledge (D18)**: `documents` + `chunks` (pgvector HNSW). Text is ingested inline or by job;
   uploads go to R2, then `AI.toMarkdown`, then the same indexer. Every text write strips NUL and
-  the other C0 controls except tab / LF / CR (`stripControlChars`, `api/utils/core/text.ts`) —
+  the other C0 controls except tab / LF / CR (`stripControlChars`, `packages/kit-core/src/db/internal/text.ts`) —
   some PDFs convert with NULs, which Postgres refuses (22021); the span store does the same over
   `ai_spans` (jsonb refuses `\u0000`, 22P05); line endings are normalised to LF before the text
   is stored. **Chunks are structure-aware** (`chunking.ts`, 800/100-token windows): each is an
@@ -1991,7 +1991,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   The response's `lexical` is `no_terms` when Postgres leaves no lexeme after stopwording
   (`numnode(to_tsquery(…)) = 0`, run beside the legs — `anyTermTsquery` keeps every word, so the
   stopword decision is Postgres's), and an empty answer then says the word is too common rather
-  than "no matches". **Reranking** (`services/ai/rerank.ts`, the `RerankFn` seam
+  than "no matches". **Reranking** (`packages/kit-ai/src/models/internal/rerank.ts`, the `RerankFn` seam
   — `(query, documents) => scores` in [0, 1]): the top `RERANK_CANDIDATES` (default 20) fused candidates go to the resolved
   reranker with their title and section in front, are reordered by its score (`rerankScore` on the
   hit; `rank` is the final order, `score` stays the RRF score), filtered by `RERANK_MIN_SCORE` when
@@ -2013,7 +2013,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   non-failed document of the same tenant and `source` answers THAT document (`200`,
   `deduplicated: true`, nothing stored), only when both are tenant-wide so a dedupe never reveals a
   restricted document.
-  **Upkeep** (`services/ai/reindex.ts`): a document is **stale** when it is `indexed`, has text, and
+  **Upkeep** (`packages/kit-ai/src/knowledge/documents/reindex.ts`): a document is **stale** when it is `indexed`, has text, and
   holds a chunk whose `embedding_model` is not (or is null against) the model `resolveEmbeddings`
   picks for the tenant today; `GET /api/ai/documents/health` (admin+) counts documents by status
   plus `staleEmbeddings` (documents) and `staleChunks`. The `document.reembed` job rebuilds them
@@ -2029,7 +2029,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   an `ingest document` span — under the active span, else a root on the request tracer — with
   its embeddings batches nested.
   **Contextual prefixes** (`knowledge-context` flag, off by default, tenant rollout;
-  `services/ai/contextualize.ts` — Anthropic's "Contextual Retrieval"): a passage cut from its
+  `packages/kit-ai/src/knowledge/documents/internal/contextualize.ts` — Anthropic's "Contextual Retrieval"): a passage cut from its
   document often never names what it is about ("the fee rises to £300 from April"). After an
   index whose text changed (`afterTextIndexed`, beside fact extraction), the
   `document.contextualize` job asks a model — prompt key `knowledge-context`, point it at a cheap
@@ -2109,7 +2109,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   (`reviewer_user_id`, `visibility` `tenant|groups`, `private` reserved and never written). A fact
   has no grants of its own: it is read through its document's (`document_id` →
   `visibleDocuments`). Deleting the last fact about a staging entity leaves the entity.
-  **Registry** (`api/services/knowledge/`): an `EntityTypeRegistration` (`types.ts`) is the
+  **Registry** (kit-ai's `knowledge/facts/`): an `EntityTypeRegistration` (`types.ts`) is the
   declaration plus an optional `table` (none = the type lives only as staging entities),
   `idColumn` (default `id`), `labelColumn`, `aliasColumns` (`text` or `text[]`) — drizzle column
   OBJECTS of that table, never strings — and an optional `resolve(name, { db, access, limit })`
@@ -2123,7 +2123,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   unit's `<id>.`, a duplicate, a ref naming an unregistered type, a non-snake_case key, an
   unrenderable facts object, or a column that is not its table's; the entity card route answers
   a bare `:type` with a 400. The reference plugin registers `example-feature.note`.
-  **Extraction** (`api/services/knowledge/extract.ts`, the `knowledge.extract` job): behind the core
+  **Extraction** (`packages/kit-ai/src/knowledge/facts/internal/extract.ts`, the `knowledge.extract` job): behind the core
   flag `knowledge-facts` (default OFF, per tenant) and only once a type is registered — both checked
   when `afterTextIndexed` enqueues it (only for a text that CHANGED: never the unchanged upsert or a
   dedupe) and again in the job. A document is read in heading-bounded sections rebuilt from its
@@ -2201,7 +2201,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   No decisions table, no migration. A run that wrote or removed facts nudges
   `entity.changed { entity: 'knowledge' }` tenant-wide and `knowledge-review-count` to the
   reviewers whose items it moved — the document's, and those of every fact in conflict with its
-  old or new reading (`services/knowledge/notify.ts`; the job sends both before it returns,
+  old or new reading (`packages/kit-ai/src/knowledge/facts/notify.ts`; the job sends both before it returns,
   `collectingRealtime`). **Cost**: every call is a `knowledge.extraction` row (name embeddings
   `knowledge.embeddings`); `knowledgeExtractionAllowed` is checked before each document, and at the
   cap the job re-enqueues itself for the next UTC day. On the kit fixture (`pnpm eval facts`,
@@ -2331,7 +2331,7 @@ Server: `api/services/{ai,agents}/**` (read their `CLAUDE.md`), `services/prompt
   same way, call by call: refused before the call on an unpriced model the deployment pays for —
   judged on who pays for the `agent-decide` model, not the agent's own — and ledgered as each call
   returns, so a decide whose answer fails validation twice still leaves both rows.
-- **Tracing (D32, supersedes D16's Langfuse ingestion client)**: `api/observability/`. Every AI call
+- **Tracing (D32, supersedes D16's Langfuse ingestion client)**: `packages/kit-core/src/observability/`. Every AI call
   site talks to the `Tracer` seam; the recorder batches ended spans and flushes (in `waitUntil`, or
   awaited at the end of a stream, step or job) to two sinks: our own **OTLP/HTTP exporter**
   (`otlp-fetch.ts` — JSON by default, hand-encoded protobuf for backends that take nothing else,
@@ -3030,7 +3030,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   middleware, auth, the tenancy/driver seam, permissions, the plugin types and `plugins/api`, the
   queue dispatcher, the route files the kit ships in `api/routes/` — listed by name, so an app's
   own `api/routes/<feature>.ts` stays open —, observability, `scripts/**`, `tests/config/**`,
-  `ui/styles/**`, the kit's stylesheet; `ui/index.css` and `ui/theme.css` are open). The first edit of an EXISTING steer file in a session is PAUSED: refused once
+  `packages/kit-ui/src/styles/**`, the kit's stylesheet; `ui/index.css` and `ui/theme.css` are open). The first edit of an EXISTING steer file in a session is PAUSED: refused once
   with the guidance — the existing seam (each rule's `instead` names one that exists, or says
   there is none), a new file wired in with one line, or a recorded local edit (a ledger entry
   shown in the final message) — and "make it again; it will go through". The path is recorded as steered in the
@@ -3170,11 +3170,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `features` and the identity methods read it, never a registry. The barrel fills it when a
   plugin builds a context itself, so no published signature changed.
 - **Every context carries the platform** (`PluginContext.platform: PluginPlatform`, the neutral
-  `Platform` of `src/platform/types.ts`): the one its entry point holds — the request's, the queue
+  `Platform` of `packages/kit-core/src/platform/types.ts`): the one its entry point holds — the request's, the queue
   batch's, the cron tick's, the run's. `ctx.enqueue`, `ctx.nudge`, `ctx.storage()`,
   `ctx.startAgentRun` and the knowledge, identity and chat helpers reach the runtime through it,
   never through `env`; `ctx.env` stays, typed as before, for a plugin's own bindings. The SDK files
-  (`plugins/api/*`, `plugins/types.ts`) import nothing from `platform/cloudflare/`
+  (`plugins/api/*`, `plugins/types.ts`) import nothing from `packages/kit-platform-cloudflare/src/`
   (`tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
   `peers.ts` are the APP's files over them, where the runtime is chosen: they add `listAgents`,
   the env-taking `createStepRealtimeFor(env)` and `workflowCtx(step, env, config, logger)`, and give
@@ -3380,7 +3380,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **The shape before the split** (`scripts/lib/plugin-shape.mjs`): `plugin check` also WARNS,
   under `<id>:shape:<rule>:<file>`, about what a plugin must change before plugins become sealed
   packages with a copied scaffold. The rules are:
-  - `fat-route`: the thin-route rule of `.claude/rules/api.md` as code (`routeReasons` in
+  - `fat-route`: the thin-route rule of `.claude/rules/kit/api.md` as code (`routeReasons` in
     `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
     helpers, or runs long. A handler is found whatever its path is written as (a string, a
     template literal, a constant, `on(method, path, …)`), and the warning counts the fat handlers
@@ -3481,7 +3481,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   stays on `can`. `ToolCtx.features()` answers the caller's own resolved flags when it has them
   (chat, MCP) and reads the tenant's once otherwise.
   `ToolCtx.requesterUrls` is the frozen set of http(s) URLs the person wrote themselves
-  (`services/ai/tools/requester-urls.ts`): in chat, their own turns in the conversation; in an
+  (`packages/kit-ai/src/tool-loop/internal/requester-urls.ts`): in chat, their own turns in the conversation; in an
   agent run, the input when a person submitted it through `POST /api/agents/runs` or `/runs/batch`
   (`agent_runs.input_from_requester`), recomputed on every attempt. A run a plugin or an event
   started carries none; a `streamChat` turn's source rule counts that turn's message. A tool that
@@ -3523,7 +3523,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   round-trip the plugin started: HMAC-SHA256 under a key HKDF-derived from
   `OAUTH_ENCRYPTION_KEY`, a `purpose` that is part of the signed body, an absolute expiry
   (default 10 min), `null` for every failure. Signed, not encrypted. The host guards every
-  public mount before its router runs (`api/middleware/public-mounts.ts`): a per-IP KV sliding
+  public mount before its router runs (`packages/kit-core/src/http/middleware/public-mounts.ts`): a per-IP KV sliding
   window in a bucket named after the prefix — default 120 / 60 s, `rateLimit: false` to opt out
   (a webhook sender with fixed IPs that batches), a no-op without `RATE_LIMIT_KV` like every kit
   limit — and the body cap, chosen at middleware step 5 before any parsing: 1 MB unless the
@@ -3535,7 +3535,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Public sites**: `ServerPlugin.publicSites` serves whole hosts from a plugin's router, for
   anonymous readers. `hosts(config)` lists the hosts it answers (lowercase, no port); `null` means
   the plugin's config is bad and it is **dormant**, so every host other than `APP_URL`'s and
-  loopback gets a plain, uncached 503. `api/middleware/public-sites.ts` runs after
+  loopback gets a plain, uncached 503. `packages/kit-core/src/http/middleware/public-sites.ts` runs after
   `databaseMiddleware` and before every mount, and reads the host from the request URL (no
   forwarded header is trusted). On a matching host the plugin's router answers everything, so
   `/api/*`, `/auth/*` and `/ws` are never reached there. GET and HEAD are allowed, plus POST on a
@@ -3552,7 +3552,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   64 KiB, at most `MAX_PUBLIC_MOUNT_BODY_BYTES`) and rate-limit bucket. Two plugins claiming one
   host, or a claim on `APP_URL`'s host, fail the gate (`publicSiteIssues`); at runtime the claim is
   ignored and logged. A site host always gets the strict public CSP from
-  `api/middleware/security-headers.ts`, on hits and misses alike: no script, frame, connection or
+  `packages/kit-core/src/http/middleware/security-headers.ts`, on hits and misses alike: no script, frame, connection or
   form target unless `csp(host, config, pathname)` declares one (`pathname` lets one path carry less
   than the rest of the host; a `connectSrc` or `formAction` path such as `/submit` is pinned to the
   request's origin, so one route opens rather than the host), `style-src <request origin>/site-assets/`
@@ -3723,7 +3723,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Inbound email**: `emailHandlers` route Cloudflare Email Routing mail ("Send to a Worker") to
   a plugin by the recipient's LOCAL PART — `receipts` takes `receipts@…` and `receipts+tag@…`, `*`
   is the catch-all — through the Worker's `email` export (`emailHandler(kit)`,
-  `src/platform/cloudflare/email.ts`, over `dispatchEmail` in `api/email.ts`, which reads only the
+  `packages/kit-platform-cloudflare/src/email.ts`, over `dispatchEmail` in `packages/kit-core/src/email/internal/inbound.ts`, which reads only the
   neutral `InboundEmail`; a plugin's handler still receives Cloudflare's `ForwardableEmailMessage`
   itself, `reply` included). The host validates config, opens one DB client (closed after the
   handler's `waitUntil` work), `setReject`s an address nobody claims and rethrows a handler's
@@ -4034,7 +4034,7 @@ person's permissions and nothing more.** Clients are those that identify themsel
 Client ID Metadata Document — Claude (claude.ai, Desktop, Code) and ChatGPT. Plan and decisions:
 `docs/plans/mcp-server.md` (kit repository). The `rf-mcp` skill drives turning it on, adding a
 tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for a safe tool, and
-`apps/web/src/api/services/mcp/CLAUDE.md` maps the code and its invariants.
+`packages/kit-mcp/README.md` maps the code and its invariants.
 
 - **Deployment gate**: the environment-gated `mcp` flag (§15). Without `mcp` in `FEATURES_ENABLED`,
   `/mcp`, `/oauth/*`, the OAuth `.well-known` documents, `/api/mcp/*` and `/api/mcp-connections`
@@ -4052,12 +4052,12 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   live grant (`mcp_grants`: user, tenant, client, scopes, the exact URL it is for). Never a cookie,
   an API key or a CLI key. `/mcp/t/<slug>` is the same server pinned to one organisation, for a
   client that keys connectors by URL; a token is refused on any URL but its grant's.
-- **The authorization server** (`services/mcp/authorization.ts`, `routes/oauth.ts`): the app is its
+- **The authorization server** (`packages/kit-mcp/src/authorization.ts`, `routes/oauth.ts`): the app is its
   own OAuth 2.1 server, in Postgres. Discovery: RFC 9728 protected-resource metadata for `/mcp` and
   every `/mcp/t/<slug>`, RFC 8414 metadata (also at `openid-configuration`) — S256 only, public
   clients only (`none`), `client_id_metadata_document_supported`, `iss` on every authorization
   response (RFC 9207), and no `registration_endpoint`. **Clients are their metadata document**
-  (`services/mcp/cimd.ts`): `client_id` is an https URL on a public host and the default port; the
+  (`packages/kit-mcp/src/cimd.ts`): `client_id` is an https URL on a public host and the default port; the
   fetch refuses redirects, takes ten seconds and 5 KB at most, needs a JSON type and a document
   naming its own URL; it is cached in `oauth_clients` for a day and a failed refetch fails. Every
   refusal of a fetched document reads the same on the page ("could not be used"), the specific
@@ -4088,7 +4088,7 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   refresh token presented again revokes the grant, **except** a retry within 30 seconds while its
   successor is unused, which gets the same pair back — sealed (AES-GCM) under a key derived from
   the spent token's own plaintext, so the database never holds an openable successor
-  (`services/mcp/seal.ts`). `POST /oauth/revoke` (RFC 7009): a refresh token ends the connection,
+  (`packages/kit-mcp/src/seal.ts`). `POST /oauth/revoke` (RFC 7009): a refresh token ends the connection,
   an access token itself; anything unknown is a silent 200. Rate limits: authorize, continue and
   consent take `authRateLimit`; token and revoke — called from the hosted clients' shared server
   IPs — take 600/min per IP plus 30/min per connection.
@@ -4099,7 +4099,7 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
 - **Connections**: `/api/mcp/connections` lists the organisation's (`manage McpSettings`) with
   revoke and `POST /revoke-all`; `/api/mcp-connections` lists a person's own across organisations
   with revoke — account-wide, so a session only: an API key gets 403 `insufficient_scope`. Activity: `mcp.client_connected`, `mcp.client_revoked` (who, and why).
-- **Who is calling** (`services/mcp/caller.ts`), re-read on every call, nothing cached on the grant:
+- **Who is calling** (`packages/kit-mcp/src/caller.ts`), re-read on every call, nothing cached on the grant:
   401 `invalid_token` with the RFC 9728 challenge when the TOKEN is the problem (unknown, expired,
   revoked, idle past `MCP_GRANT_IDLE_DAYS`, past `MCP_GRANT_MAX_DAYS`, another URL); 403 with a
   code when the PERSON is (`blocked`, `tenant_suspended`, `mcp_disabled`, `mcp_not_allowed` — not a
@@ -4178,22 +4178,22 @@ recipe below ("Adopting an app-owned plugin as a domain"). Both are UNITS ("unit
 tree, the same slots (`ServerPlugin` minus the plugin-only ones), the same namespaces, read by every
 registry through one list (`units/server.ts`, `units/ui.ts`, `@rocketflare/shared/units` — plugins
 first, then domains). The server list reaches job, cron and email dispatch as `kit.units`
-(`src/kit.ts`), and every request as `unitsOf(c)` (`api/middleware/units.ts`, mounted beside the
+(`src/kit.ts`), and every request as `unitsOf(c)` (`packages/kit-core/src/http/middleware/units.ts`, mounted beside the
 platform). The closed sets the units open (job variants, agent keys, the feature registry, the
 realtime events) travel the same way as one object, `kit.contracts` (`@rocketflare/shared/contracts`,
 built once from the shared unit list): a request reads `contractsOf(c)`
-(`api/middleware/contracts.ts`, a bare router without it throws), a job, cron, email, agent or
+(`packages/kit-core/src/http/middleware/contracts.ts`, a bare router without it throws), a job, cron, email, agent or
 tool context `ctx.contracts`, a CLI command its `CommandContext.contracts` (handed in by the
 CLI's entry, `apps/cli/src/cli.ts`), the UI its assembly (`ui/kit.ts` hands `contracts` to
 `createKitUi`; a kit hook or component reads the agent, flag and realtime slices with
 `useContracts()`), and `kit.platform`'s jobs producer validates every send against
 `contracts.jobs` — so no kit code imports a composer for a value. A kit function reading both
-the units and the contracts takes them as ONE `host` (`HostSlice<K>`, `platform/host.ts`: the
+the units and the contracts takes them as ONE `host` (`HostSlice<K>`, `packages/kit-core/src/platform/host.ts`: the
 units and the contract parts it names, never anything per invocation), so the two cannot come
-from different compositions: a route passes `hostOf(c)` (`api/middleware/host.ts`), and every
+from different compositions: a route passes `hostOf(c)` (`packages/kit-core/src/http/middleware/host.ts`), and every
 context that carries both (`kit`, a job's or a plugin's `ctx`) is one as it stands. The server list holds the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
 `kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
-`api/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
+`packages/kit-core/src/units/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
 appended after the kit's. Every other reader takes the list as a required argument — a route
 passes `unitsOf(c)`, a job, cron or email handler `ctx.units`, an agent run the list its
 Workflow step was handed — and nothing reads it at import: `createApp(units)` builds the app, and
@@ -4210,7 +4210,7 @@ after the status write and before the activity row and every `onTenantStatusChan
 to read them fails the suspension, one run's failure is logged) and `onMembershipEnded` (the kit's
 MCP server revokes the person's connections inside the transaction that removed the membership or
 set the block; a throw rolls it back). The org services take the list as a required argument and
-run its hooks in list order (`services/unit-hooks.ts`), so kit-core never imports the agents or
+run its hooks in list order (`packages/kit-core/src/units/unit-hooks.ts`), so kit-core never imports the agents or
 MCP code it triggers. Dispatch
 derives its tables from the list on every batch, tick or message, never at import, and an entry
 still `undefined` when the list is read (an import cycle: a module imported a plugin or domain
