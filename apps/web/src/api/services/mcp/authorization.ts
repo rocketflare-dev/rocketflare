@@ -24,7 +24,9 @@
  *    revokes the grant — except inside `MCP_REFRESH_RETRY_GRACE_MS` while its successor is unused,
  *    where it answers the same successor pair (`seal.ts` says how, without storing a plaintext).
  */
+
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { McpScope } from '@rocketflare/shared/mcp'
 import { MCP_SCOPES } from '@rocketflare/shared/mcp'
 import type { ConsentDetails, ConsentOrganisation } from '@rocketflare/shared/oauth'
@@ -310,7 +312,7 @@ async function candidateTenants(db: KitDatabase, userId: string, fixedTenantId?:
 
 /** What the tools an organisation would expose are built with: the request's bindings and models. */
 export interface McpToolsInvocation {
-  env: Cloudflare.Env
+  env: RegisteredBindings
   platform: Pick<Platform, 'ai' | 'storage'>
   /** The app's units (`unitsOf(c)`): who is admitted, with which grants and features. */
   units: readonly CoreUnit[]

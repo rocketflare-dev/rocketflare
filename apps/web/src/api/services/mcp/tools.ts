@@ -3,7 +3,9 @@
  * grant, then the organisation's exposure. One function, so the `/mcp` server and the consent
  * screen ("the tools that will be available") can never disagree.
  */
+
 import type { KitContracts } from '@rocketflare/shared/kit/contracts'
+import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import type { McpSettings } from '@rocketflare/shared/mcp'
 import { asAppDatabase } from '../../../db/client'
 import type { McpDatabase } from '../../../db/schema/pkg/mcp-database'
@@ -22,7 +24,7 @@ export async function mcpToolsFor(input: {
   /** A handle scoped to the member's tenant (`withTenantScope`). */
   db: McpDatabase
   cfg: McpConfig
-  env: Cloudflare.Env
+  env: RegisteredBindings
   /** The request's hosted models (the knowledge tools' search) and its store (plugin tools). */
   platform: Pick<Platform, 'ai' | 'storage'>
   /** The app's units (`unitsOf(c)`): whose tools are offered, and the caller's doors. */

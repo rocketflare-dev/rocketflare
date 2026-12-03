@@ -18,8 +18,8 @@ import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { deterministicEmbedding } from '@/api/services/ai/deterministic-embedding'
 import { createNotificationsHub } from '@/platform/cloudflare/notifications-hub'
 import { kvLocks, kvRateLimiter } from '@/platform/cloudflare/rate-limits'
-import { cloudflareRealtime } from '@/platform/cloudflare/realtime'
-import { cloudflareRuns } from '@/platform/cloudflare/runs'
+import { cloudflareRealtime, type HubBindings } from '@/platform/cloudflare/realtime'
+import { cloudflareRuns, type RunBindings } from '@/platform/cloudflare/runs'
 import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@/platform/types'
 import { headersOfRawEmail, type InboundEmailInit } from './email'
 import { type RecordedDelivery, recordDelivery } from './jobs-queue'
@@ -831,7 +831,9 @@ export function createTestEnv(overrides: Partial<TestEnv> = {}): TestEnv {
  * in a hand-built `Realtime` when it reads the calls back from `stubs(env).hub`.
  */
 export function testHub(env: TestEnv): RealtimeHub | null {
-  return cloudflareRealtime(env)
+  // In the app `TestEnv` holds the hub's binding; in this package's own program its bindings are
+  // a record of unknowns, which the hub's all-optional bindings type would refuse.
+  return cloudflareRealtime(env as HubBindings)
 }
 
 /**
@@ -840,7 +842,8 @@ export function testHub(env: TestEnv): RealtimeHub | null {
  * `stubs(env).workflow`.
  */
 export function testRuns(env: TestEnv): RunEngine | null {
-  return cloudflareRuns(env)
+  // As `testHub`: the run binding is the app's, unknown to this package compiled alone.
+  return cloudflareRuns(env as RunBindings)
 }
 
 /**
