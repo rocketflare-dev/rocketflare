@@ -177,14 +177,14 @@ describe('the schema barrel across its split into package slices', () => {
     const source = readFileSync(path.join(REPO_ROOT, BARREL), 'utf8')
     const lines = [...source.matchAll(/^export \* from '([^']+)'$/gm)].map(m => m[1] as string)
     // What each line names, wherever the slices are: by a relative path in place, by package name
-    // once they move.
+    // once they move, which Biome sorts before the relative lines.
     expect(lines.map(spec => importTarget(BARREL, spec))).toEqual([
-      'apps/web/src/app-schema.ts',
-      'apps/web/src/plugins/schema.ts',
       SLICES.agents,
       SLICES.ai,
       SLICES.core,
       SLICES.mcp,
+      'apps/web/src/app-schema.ts',
+      'apps/web/src/plugins/schema.ts',
       RELATIONS,
     ])
   })
