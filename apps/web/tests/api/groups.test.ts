@@ -3,16 +3,10 @@
  * when groups are bolted on carelessly — a duplicate name, a group id borrowed from another
  * tenant, and a delete that quietly changes who can see what.
  */
+import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import {
-  documentGroups,
-  documents,
-  groupMembers,
-  groups,
-  groupTypes,
-  tenantUsers,
-} from '@/db/schema'
+import { groupMembers, groups, groupTypes, tenantUsers } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

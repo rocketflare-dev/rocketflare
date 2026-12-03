@@ -19,6 +19,7 @@
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import { searchKnowledgeTool } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import { affected, rows } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
@@ -29,7 +30,6 @@ import {
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { chunks, documents } from '@/db/schema'
 import {
   ingestPlatformDocument,
   PlatformEmbeddingsError,

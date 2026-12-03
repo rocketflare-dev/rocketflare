@@ -1,20 +1,12 @@
 /**
- * kit-ai's schema slice: chat, documents, knowledge, model configuration and usage. A kit-ai file
- * imports its tables from here and kit-core's from `./core` (`files` among them: an uploaded
- * original is core's), never from the app's barrel. Its `many()` fields on `users` and `tenants`
- * are `./ai-relations.ts`. `pkg/core.ts` explains the layout.
+ * kit-ai's schema: every table the package owns, as its three units' slices — the AI base's
+ * (`./models/schema.ts`), chat's (`./chat/schema.ts`) and knowledge's (`./knowledge/schema.ts`).
+ * A kit-ai file imports its tables from here or from the table's own file, and kit-core's from
+ * kit-core, never from the app's barrel. The app's barrel lists the three slices, one line per
+ * registered unit, so a copy that leaves a unit out leaves its tables out. Its `many()` fields on
+ * `users` and `tenants` are `./relations.ts`.
  */
 
-export * from './chat/tables/conversations'
-export * from './chat/tables/messages'
-export * from './knowledge/tables/chunks'
-export * from './knowledge/tables/document-groups'
-export * from './knowledge/tables/documents'
-export * from './knowledge/tables/knowledge-entities'
-export * from './knowledge/tables/knowledge-facts'
-export * from './knowledge/tables/knowledge-value-judgements'
-export * from './models/tables/agent-models'
-export * from './models/tables/ai-configs'
-export * from './prompts/tables/prompt-overrides'
-export * from './spend/tables/ai-usage'
-export * from './tool-loop/tables/autonomy-limits'
+export * from './chat/schema'
+export * from './knowledge/schema'
+export * from './models/schema'

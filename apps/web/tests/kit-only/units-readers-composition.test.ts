@@ -68,6 +68,8 @@ const agentDirectory = createAgentDirectory(
   ),
   appAgents.unitOf
 )
+/** Kit units added after the fixture was written: probed apart from it. */
+const ADDED_KIT_UNITS = new Set(['kit:chat', 'kit:knowledge'])
 const SHIPPED_FEATURE_KEYS = FEATURE_KEYS.filter(key => !ADDED_FEATURE_KEYS.has(key))
 const shipped = (keys: readonly string[]) => keys.filter(key => !ADDED_FEATURE_KEYS.has(key))
 
@@ -76,7 +78,9 @@ async function compose() {
   const env = createTestEnv()
   const cfg = loadConfig(env)
   const db = emptyDatabase()
-  const ids = [...units.map(u => u.id), 'core', 'nope']
+  // Probed by id: the units the fixture knew. kit-ai's chat and knowledge units came later, as
+  // kit units no domain-scoped reader accepts; `kit units added later` below checks them alone.
+  const ids = [...units.map(u => u.id).filter(id => !ADDED_KIT_UNITS.has(id)), 'core', 'nope']
   const known = (fn: (id: string) => void) =>
     Object.fromEntries(
       ids.map(id => {
@@ -99,7 +103,7 @@ async function compose() {
     ])
     surfaces[`${surface}:offered`] = built.filter(t => offeredOn(t, surface)).map(t => t.name)
   }
-  const unitIds = units.map(u => u.id)
+  const unitIds = units.map(u => u.id).filter(id => !ADDED_KIT_UNITS.has(id))
   const requester = stub.requester
   if (!requester) throw new Error('the stub tool context carries a requester')
   const member = (domains: string[]) =>
@@ -193,5 +197,21 @@ describe("the units readers' composition", () => {
     const after = JSON.parse(JSON.stringify(await compose())) as Record<string, unknown>
     expect(Object.keys(after)).toEqual(Object.keys(BEFORE))
     for (const key of Object.keys(BEFORE)) expect(after[key], key).toEqual(BEFORE[key])
+  })
+
+  it('treats the kit units added later as every kit unit: never a domain target, placed nowhere', async () => {
+    const units = shippedUnits(kit.units)
+    const db = emptyDatabase()
+    for (const id of ADDED_KIT_UNITS) {
+      expect(
+        units.some(u => u.id === id),
+        id
+      ).toBe(true)
+      expect(() => assertBudgetTarget(agentDirectory, units, 'domain', id), id).toThrow()
+      expect(() => assertAutonomyTarget(agentDirectory, units, 'domain', id), id).toThrow()
+      expect(await unitPlacement(db, units, 't', id), id).toEqual(
+        await unitPlacement(db, units, 't', 'kit:ai')
+      )
+    }
   })
 })

@@ -13,6 +13,7 @@
  *   `entity.changed` tenant-wide plus `access.changed` to exactly the people whose access moved.
  */
 
+import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import {
   addGroupMembersAs,
   createGroupAs,
@@ -42,14 +43,7 @@ import {
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import {
-  activityEvents,
-  documentGroups,
-  documents,
-  groupMembers,
-  groups,
-  groupTypes,
-} from '@/db/schema'
+import { activityEvents, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

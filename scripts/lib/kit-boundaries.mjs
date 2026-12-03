@@ -886,7 +886,8 @@ const platformBound = where => where.kind !== 'shell' && where.group !== PLATFOR
  * The imports inside each package that has contexts, between files of its contexts, each with
  * `kind: 'context'` when it reaches a LATER context. Kept apart from `edges`, so the package-level
  * counts are the same with or without contexts. An import of a pure `export *` barrel (kit-ai's
- * schema slice re-exports every context's tables) is followed to the file that declares each name
+ * schema re-exports each unit's slice, which re-exports its tables) is followed, through nested
+ * barrels, to the file that declares each name
  * it takes and recorded as `<barrel>#<name>`, since the edge to the barrel itself says nothing; a
  * name none of the barrel's files exports, and a namespace import, stay an edge to the barrel.
  */
@@ -895,9 +896,19 @@ function contextEdgesOf(facts, where) {
     const t = facts.get(file)?.types
     return t && t.stars.length > 0 && t.exported.size === 0 && t.reexports.length === 0
   }
-  const declaring = (file, name) => {
+  // Through nested barrels too: kit-ai's whole-package slice re-exports each unit's slice.
+  const declaring = (file, name, seen = new Set()) => {
+    if (seen.has(file)) return undefined
+    seen.add(file)
     const { types, resolved } = facts.get(file)
-    return types.stars.map(s => resolved.get(s)).find(f => facts.get(f)?.types.exported.has(name))
+    for (const f of types.stars.map(s => resolved.get(s))) {
+      if (facts.get(f)?.types.exported.has(name)) return f
+      if (f && barrel(f)) {
+        const deeper = declaring(f, name, seen)
+        if (deeper) return deeper
+      }
+    }
+    return undefined
   }
   const out = new Map()
   for (const [file, { self, deps, resolved, types }] of facts) {

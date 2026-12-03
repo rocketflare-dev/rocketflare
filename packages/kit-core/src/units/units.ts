@@ -2,8 +2,8 @@
  * What kit-core reads from a unit — the kit's own, an installed plugin or an app domain — and the
  * one list the app's host hands every entry point (`kit.units`, `src/kit.ts`). The kit's own
  * code arrives as units too (`kind: 'kit'`): the jobs and cron tasks of each kit package
- * (`api/kit-unit.ts`, `services/ai/kit-unit.ts`, `services/agents/kit-unit.ts`,
- * `services/mcp/kit-unit.ts`), so the dispatch tables are derived from the list instead of naming
+ * (kit-core's, kit-ai's three — the AI base, chat and knowledge — kit-agents' and kit-mcp's
+ * `unit.ts`), so the dispatch tables are derived from the list instead of naming
  * the packages above kit-core.
  *
  * Nothing here holds or reads an app's list: a dispatcher is GIVEN the units, at call time.
@@ -178,6 +178,8 @@ export interface CoreUnit {
 export const KIT_UNIT_IDS = Object.freeze({
   core: 'kit:core',
   ai: 'kit:ai',
+  chat: 'kit:chat',
+  knowledge: 'kit:knowledge',
   agents: 'kit:agents',
   mcp: 'kit:mcp',
 } as const)

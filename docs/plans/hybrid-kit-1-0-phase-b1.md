@@ -1741,3 +1741,99 @@ behaviour changed: four doc comments, three comment paths); the "Testing it" com
 package typecheck scripts' existence; every carried-over constant and per-mount detail against the
 code (identifiers were grepped, values not all re-traced); CONCEPTS read end to end for prose
 that went false without naming a path.
+
+## As built: kit-ai split into units (`kit/b1-ai-split`, 2026-12-03)
+
+### Design (written before the code)
+
+**The problem.** kit-ai registered as one unit, `kit:ai`. A copy that removed the chat or the
+knowledge scaffold kept that feature's jobs, its upload target, its tools (on chat, agent runs and
+MCP), its Home part, its prompts in Settings → Prompts and its tables, because they all arrived
+with the one unit.
+
+**Three units, one package, no module moves.** The unit is a matter of registration; the folder
+layout is unchanged.
+
+| Unit | Id | File | Owns |
+|---|---|---|---|
+| the AI base | `kit:ai` (kept) | `unit.ts` (`kitAiUnit`) | models and resolution, prompts, decisions, the tool loop, spend; Home's `spend` part; tables `ai_configs`, `agent_models`, `prompt_overrides`, `ai_usage`, `autonomy_limits`; prompts `agent-decide`, `evals-judge` |
+| chat | `kit:chat` (new) | `chat/unit.ts` (`kitChatUnit`) | job `chat.compact`; Home's `chat` part; prompts `chat`, `chat-compaction`; tables `conversations`, `messages` |
+| knowledge | `kit:knowledge` (new) | `knowledge/unit.ts` (`kitKnowledgeUnit`) | jobs `document.index`, `.convert`, `.reembed`, `.contextualize`, `knowledge.extract`; what a dropped document job leaves (`onJobDropped`); the `documents` upload target and visibility resource; Home's `knowledge` part; the four knowledge tools (`search_knowledge`, `get_document`, `list_documents`, `lookup_facts`) on chat, agent runs and MCP; prompts `knowledge-extract`, `knowledge-context`, `knowledge-decide`; the re-embed when the embeddings model changes; tables `documents`, `chunks`, `document_groups`, `knowledge_entities`, `knowledge_facts`, `knowledge_value_judgements` |
+
+None of the three has a cron or an event (the AI crons are kit-core's and kit-agents'; the kit's only
+event is `kit.run.settled`). Edges: chat and knowledge each `dependsOn` `kit:ai`; chat does not
+depend on knowledge; nothing depends on chat or knowledge. `dependsOn` is a governed-unit field the
+admin screens read; on kit units it is only checked by the composition test (every edge present).
+
+**Registration, one line per unit per twin.** `src/kit.ts` lists `kitAiUnit`, `kitChatUnit`,
+`kitKnowledgeUnit`. The schema twin (`db/schema/index.ts`) lists one slice per unit:
+`kit-ai/models/schema` (the base's tables: the set the inference context's database view already
+types), `kit-ai/chat/schema`, `kit-ai/knowledge/schema`; the relations twin spreads one part per
+unit (`kit-ai/chat/relations`, `kit-ai/knowledge/relations`, the base's in `kit-ai/models/relations`).
+The CLI twin is the `docs` and `facts` registrations in `cli.ts` (knowledge; chat has no command).
+The UI twin is the scaffold already in the surfaces (nav items, `App.tsx` routes, Home sections).
+**The contracts twin gets no line** (below).
+
+**Public subpaths: additions only.** The root `schema.ts` and `relations.ts` stay what §1.4 says,
+every table kit-ai owns (they are imported for chat and knowledge tables by kit-agents, the evals,
+the seed and tests), now composed of the three slices; `aiUserRelations` / `aiTenantRelations` stay
+the whole package's. New subpaths: `chat/unit`, `chat/schema`, `chat/relations`, `knowledge/unit`,
+`knowledge/schema`, `knowledge/relations`, `models/schema`, `models/relations`. The one public member
+whose shape changes is `kitAiUnit` itself: it becomes the base. Nothing outside the app's `kit.ts`
+imports it (both plugin repositories: zero imports of `kit-ai/unit`, zero readers of `kit:ai` or
+`KIT_UNIT_IDS`, zero `dependsOn` naming a kit unit). `KIT_UNIT_IDS` gains `chat` and `knowledge`.
+
+**The crossing.** `models/configs.ts` (inference) called `knowledge/documents/reindex.ts` after a
+save that changed the embeddings model. Cut by a unit slot: a kit-ai unit may carry
+`onEmbeddingsModelChanged`; the knowledge unit's is the re-embed. `saveAiConfig` / `deleteAiConfig`
+take the app's `units` (required, so a caller cannot silently lose the re-embed) and call every
+unit's hook after the commit. Without knowledge, an embeddings change re-embeds nothing, as there is
+nothing to re-embed. The contexts baseline drops its one crossing.
+
+**Tools.** The tool list (`knowledge/tools/index.ts`, used by chat, agent runs and MCP alike) adds
+the four knowledge tools only when `kit:knowledge` is in the context's `units`; plugin and domain
+tools are unaffected. Chat without knowledge answers with whatever tools remain (none in a bare
+kit); `CHAT_KNOWLEDGE_TOOLS` keeps its meaning. The tool names stay reserved (a plugin may not
+take `search_knowledge` in a copy without knowledge either).
+
+**Prompts.** A core prompt that belongs to chat or knowledge is in the merged registry only when
+its unit is in the list: Settings → Prompts, `isPromptKey` and the override routes then treat it as
+unknown. The kit's own types are unchanged (`RegistryPromptKey` still names it), so no caller
+changes.
+
+**What kit-agents and kit-mcp take from chat and knowledge, and what happens when one is absent.**
+
+- *Knowledge tools* (agent runs through `toolsFor('agents')`, MCP through `toolsFor('mcp')`, the
+  inventory and the egress check through `assembleAgentTools`): absent unit, absent tools. An agent
+  that looks a knowledge tool up by name gets nothing (the example `triage-research` does so; it is
+  an example).
+- *Chat's tables* in kit-agents' `evals/` (thumbs on a chat message, an eval case from a message,
+  a trace looked up by message id): with chat absent these answer the same 404 as an unknown id
+  instead of querying a table that is gone. Their deps take an optional `units` (absent = chat
+  present, the old behaviour); the app's routes pass `unitsOf(c)`.
+- *Chat's AG-UI pieces* (kit-agents' run projection, kit-sdk's `streamChat`): code, not the
+  feature; they keep working without the chat unit.
+- *kit-mcp* takes nothing else: its server lists `toolsFor('mcp')`.
+
+**Jobs with no unit.** The consumer acknowledges a job whose type no registered unit handles (with
+a warning) instead of throwing into a retry loop; with the feature's routes gone nothing enqueues
+one.
+
+**Left as they are, for the owner (contract sets, not registrations).** The closed contract sets
+are kit-contracts' public constants and stay whole: `CORE_JOB_VARIANTS` keeps the six chat and
+knowledge job types (a type with no handler, never sent), `CORE_FEATURES` keeps `knowledge-facts`
+and `knowledge-context` (listed, inert, in Admin → Feature flags and `features list`),
+`CORE_SUBJECTS` keeps `Conversation` and `Document` (cells in the role matrix, nothing behind them),
+the AG-UI names and activity types stay. Moving them into per-unit contract units (the mechanism
+plugins and domains use) would change those public members; recommended for the owner as a 1.0
+decision, not done here. kit-ai's config slice stays one slice: `CHAT_*` and `KNOWLEDGE_*` stay
+accepted, all optional with defaults.
+
+**The recipe.** `feature-chat` and `feature-knowledge` gain a `remove` recipe in the manifest
+(their scaffold paths, plus edits: the unit line in `kit.ts`, the slice lines in the schema and
+relations twins, the mounts, the `App.tsx` routes and lazy imports, the nav items, the Home
+section, and for knowledge the CLI registrations), applied by `pnpm examples remove <id>`, which
+learns to remove an optional feature that has a recipe when it is named (never with `--all`). Two
+small additions to the edit kinds make that possible without line-matching: `entries` keys an
+array element that is a member expression (`KIT_NAV.chat`), a tuple (`['/api/chat', …]`) or an
+object with an `id`; and a `jsx` edit removes `<Route path="…">` elements.

@@ -10,6 +10,7 @@
  * domain an app may delete.
  */
 
+import { documents } from '@rocketflare/kit-ai/schema'
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import { createInvitation } from '@rocketflare/kit-core/org/invitations'
 import {
@@ -19,7 +20,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { activityEvents, auditEvents, documents, teamInvitations } from '@/db/schema'
+import { activityEvents, auditEvents, teamInvitations } from '@/db/schema'
 import {
   createTestGlobalAdmin,
   createTestSession,

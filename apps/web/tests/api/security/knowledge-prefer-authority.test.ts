@@ -6,6 +6,7 @@
  * for an admin, who may prefer either side. A member can still reject their own side.
  */
 
+import { knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import { factReviewResponseSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import {
@@ -15,7 +16,6 @@ import {
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { knowledgeFacts } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

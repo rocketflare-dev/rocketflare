@@ -16,7 +16,7 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { DatabaseImplementation } from '@testkit/conformance/database'
 import { loadConfig } from '@/config'
-import * as appSchema from '@/db/schema'
+import { registeredSchema as appSchema } from '@/db/registered-schema'
 import { runMigrations } from '../../scripts/migrate'
 import { testDatabaseUrl } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'

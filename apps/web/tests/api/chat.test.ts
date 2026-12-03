@@ -11,10 +11,12 @@
  * depends on: `data:`-only frames with **no `event:` line** by default, and length-prefixed
  * protobuf when the client negotiates it.
  */
+
 import { decode as decodeProto } from '@ag-ui/proto'
 import { AiError, AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatParams } from '@rocketflare/kit-ai/models/types'
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { chatRunResultSchema, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import {
   conversationSchema,
@@ -22,7 +24,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/chat'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { aiUsage, conversations, messages } from '@/db/schema'
+import { aiUsage } from '@/db/schema'
 import {
   aguiFrames,
   aguiTypes,

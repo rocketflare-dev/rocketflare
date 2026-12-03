@@ -22,6 +22,7 @@ import {
 } from '@rocketflare/kit-agents/budgets/budgets'
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { BudgetExceededError } from '@rocketflare/kit-ai/spend/internal/budgets'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import { budgetOverviewSchema } from '@rocketflare/kit-contracts/budgets'
@@ -36,7 +37,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
-import { agentRuns, aiUsage, budgetOverrides, conversations, messages } from '@/db/schema'
+import { agentRuns, aiUsage, budgetOverrides } from '@/db/schema'
 import {
   AgentBudgetExceededError,
   budgetFor,

@@ -7,13 +7,14 @@
  * anything is written; an unreadable type is a 415.
  */
 
+import { chunks, documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { chunks, documentGroups, documents, files, groups, groupTypes } from '@/db/schema'
+import { files, groups, groupTypes } from '@/db/schema'
 import { deleteIngestedDocument, ingestDocument, ingestDocumentFile } from '@/plugins/api'
 import { createTestTenant, createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

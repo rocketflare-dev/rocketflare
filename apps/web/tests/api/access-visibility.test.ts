@@ -19,6 +19,7 @@
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   createTestEnv,
@@ -28,7 +29,7 @@ import { makeRequestCtx } from '@testkit/unit'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { documentGroups, documents, files, groupMembers, groups, groupTypes } from '@/db/schema'
+import { files, groupMembers, groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

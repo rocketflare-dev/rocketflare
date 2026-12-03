@@ -11,6 +11,7 @@
  *   activity through the caller's `defer`;
  * - a compaction with nothing outside the window is a 409, otherwise it ENQUEUES.
  */
+
 import { createMongoAbility } from '@casl/ability'
 import {
   compactConversationAs,
@@ -21,6 +22,7 @@ import {
   getConversationAs,
   listConversationsAs,
 } from '@rocketflare/kit-ai/chat/conversations'
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -32,7 +34,7 @@ import type { AppAbility } from '@rocketflare/shared/permissions'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { activityEvents, conversations, messages } from '@/db/schema'
+import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

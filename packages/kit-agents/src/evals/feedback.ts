@@ -43,6 +43,7 @@ import {
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { aiSpans } from '@rocketflare/kit-core/schema'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
 import { adminUnitsOf, isTenantRunAdmin, type RunViewer } from '../runs/visibility'
@@ -270,6 +271,17 @@ interface FeedbackScope {
   tenantId: string
   /** Its `ability` (asserted) and the role views that decide which runs the rater may read. */
   auth: Pick<AuthContext, 'ability' | 'actor'> & RunViewer
+  /** The app's units (`unitsOf(c)`): without the chat unit a message target is a 404. */
+  units?: readonly CoreUnit[]
+}
+
+/**
+ * Whether the app registers the chat unit (`kit:chat`), whose `messages` a message target reads.
+ * Without it the table is gone, so a message id is as unknown as a made-up one. `undefined` (a
+ * caller that passes no units) keeps the behaviour from before chat was a unit of its own.
+ */
+function hasChat(units: readonly CoreUnit[] | undefined): boolean {
+  return units === undefined || units.some(unit => unit.id === KIT_UNIT_IDS.chat)
 }
 
 /** The rater as the target rules read them: admin-level, and the units a grant makes them admin of. */
@@ -288,6 +300,9 @@ export async function recordFeedbackAs(
   input: CreateFeedbackRequest
 ): Promise<Feedback> {
   assertCan(deps.auth.ability, 'create', 'Feedback')
+  if (input.target === 'message' && !hasChat(deps.units)) {
+    throw new NotFoundError('Message not found', 'message_not_found')
+  }
   const actor = feedbackActorOf(deps.tenantId, deps.auth)
   return feedbackSchema.parse(await recordFeedback(deps.db, deps.tracer, actor, input))
 }

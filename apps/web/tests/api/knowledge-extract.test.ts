@@ -21,6 +21,12 @@ import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
 } from '@rocketflare/kit-ai/models/internal/resolve'
+import {
+  documents,
+  knowledgeEntities,
+  knowledgeFacts,
+  knowledgeValueJudgements,
+} from '@rocketflare/kit-ai/schema'
 import { preferredFact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -39,13 +45,7 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
-import {
-  aiUsage,
-  documents,
-  knowledgeEntities,
-  knowledgeFacts,
-  knowledgeValueJudgements,
-} from '@/db/schema'
+import { aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleDocumentIndex } from '../../../../packages/kit-ai/src/knowledge/documents/document-index'
 import type { ReviewReader } from '../../../../packages/kit-ai/src/knowledge/facts/facts-read'

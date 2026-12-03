@@ -8,6 +8,7 @@
 
 import { exportEvalCaseAs } from '@rocketflare/kit-agents/evals/evals'
 import { evalExportQuerySchema } from '@rocketflare/kit-contracts/ai/evals'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
@@ -16,5 +17,7 @@ export const evalsRouter = createRouter()
 
 evalsRouter.get('/export', validate('query', evalExportQuerySchema), async c => {
   const { db, tenantId, auth } = withAuthAndDb(c)
-  return c.json(await exportEvalCaseAs({ db, tenantId, auth }, c.req.valid('query')))
+  return c.json(
+    await exportEvalCaseAs({ db, tenantId, auth, units: unitsOf(c) }, c.req.valid('query'))
+  )
 })

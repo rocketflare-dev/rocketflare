@@ -4,6 +4,7 @@
  * retry); an embeddings failure → row `failed` with a redacted error and `retry({ delaySeconds })`.
  */
 
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import { backoffSeconds, processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -14,7 +15,6 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

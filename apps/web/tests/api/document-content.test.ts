@@ -6,6 +6,7 @@
  * body (no existence oracle), no passage item carries an `embedding`, and a document with no text
  * is a 409 rather than an empty window.
  */
+import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import {
   DOCUMENT_EXCERPT_CHARS,
   DOCUMENT_WINDOW_MAX_CHARS,
@@ -16,7 +17,6 @@ import {
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { chunks, documents } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,

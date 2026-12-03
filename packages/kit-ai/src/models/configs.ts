@@ -12,8 +12,10 @@
  * provider that needs a key answers 400 `api_key_required`, and one that needs none drops it.
  * `isDefault` swaps the scope's default inside the same transaction (clear-others-then-set — the
  * partial unique index rejects the reverse order), and the first row in a scope is always made
- * default. A save or delete that changes which EMBEDDINGS model the tenant resolves enqueues a
- * `document.reembed` once it has committed — and still succeeds when it cannot.
+ * default. A save or delete that changes which EMBEDDINGS model the tenant resolves calls every
+ * unit's `onEmbeddingsModelChanged` once it has committed (the knowledge unit's enqueues a
+ * `document.reembed`, and the save still succeeds when it cannot); with no such unit registered
+ * there is nothing embedded to redo.
  */
 import {
   type AiConfig,
@@ -28,6 +30,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/config'
 import { modelTraits } from '@rocketflare/kit-contracts/ai/internal/models'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { asAppDatabase, type Database } from '@rocketflare/kit-core/db/client'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { enforceRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
@@ -40,12 +43,9 @@ import type { ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { Platform, RateLimiter } from '@rocketflare/kit-core/platform/types'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, eq, ne } from 'drizzle-orm'
 import type { AiConfig as KitAiConfig } from '../config'
-import {
-  type AiKnowledgeDatabase,
-  reembedAfterEmbeddingsChange,
-} from '../knowledge/documents/reindex'
 import { testConfig } from './connection-test'
 import type { AiInferenceDatabase } from './internal/database'
 import { readiness, resolveEmbeddingsModel } from './internal/resolve'
@@ -66,13 +66,48 @@ interface AiConfigResolveDeps extends AiConfigScope {
   platform: Pick<Platform, 'ai'>
 }
 
-/** A save or delete: the activity `defer`, a logger for a re-embed that could not be enqueued, the queue. */
+/**
+ * A save or delete: the activity `defer`, the app's units (whose `onEmbeddingsModelChanged` runs
+ * after an embeddings change), a logger for a follow-on that could not be enqueued, the queue.
+ */
 interface AiConfigWriteDeps extends AiConfigResolveDeps {
-  /** The knowledge context's view: a save may start a re-embed (`reindex.ts`). */
-  db: AiKnowledgeDatabase
   defer: Defer
+  /** The app's units (`unitsOf(c)`): required, so a caller cannot silently skip their hooks. */
+  units: readonly CoreUnit[]
   logger: Pick<Logger, 'warn'>
   jobs: ValidatedJobs | undefined | null
+}
+
+/** What a unit's {@link EmbeddingsModelChangeUnit.onEmbeddingsModelChanged} is handed. */
+export interface EmbeddingsModelChange {
+  /** The caller's handle, as the app's whole database: a unit reads its own tables through it. */
+  db: Database
+  cfg: KitAiConfig
+  platform: Pick<Platform, 'ai'>
+  logger: Pick<Logger, 'warn'>
+  jobs: ValidatedJobs | undefined | null
+  tenantId: string
+  /** The embeddings model the tenant resolved before the change (null: none). */
+  before: string | null
+}
+
+/**
+ * A unit that redoes work when a tenant's embeddings model changes (the knowledge unit: the
+ * re-embed). Called after the save or delete has committed, in unit order; a throw fails the
+ * request, so a hook that may fail on a queue catches and logs, as the re-embed does.
+ */
+export interface EmbeddingsModelChangeUnit {
+  onEmbeddingsModelChanged?(change: EmbeddingsModelChange): Promise<void>
+}
+
+/** Every registered unit's {@link EmbeddingsModelChangeUnit.onEmbeddingsModelChanged}, in order. */
+async function embeddingsModelChanged(
+  units: readonly CoreUnit[],
+  change: EmbeddingsModelChange
+): Promise<void> {
+  for (const unit of units as readonly (CoreUnit & EmbeddingsModelChangeUnit)[]) {
+    await unit.onEmbeddingsModelChanged?.(change)
+  }
 }
 
 /** The row as it may leave the server: `hasCredential`, never the encrypted key. */
@@ -334,7 +369,15 @@ export async function saveAiConfig(
   })
   // After the commit: a re-embed job must never see the old default.
   if (body.scope === 'embeddings') {
-    await reembedAfterEmbeddingsChange(db, cfg, platform, logger, jobs, tenantId, embeddingsBefore)
+    await embeddingsModelChanged(deps.units, {
+      db: asAppDatabase(db),
+      cfg,
+      platform,
+      logger,
+      jobs,
+      tenantId,
+      before: embeddingsBefore,
+    })
   }
 
   defer(() =>
@@ -378,7 +421,15 @@ export async function deleteAiConfig(
     .returning()
   if (!row) throw new NotFoundError('AI config not found')
   if (row.scope === 'embeddings') {
-    await reembedAfterEmbeddingsChange(db, cfg, platform, logger, jobs, tenantId, embeddingsBefore)
+    await embeddingsModelChanged(deps.units, {
+      db: asAppDatabase(db),
+      cfg,
+      platform,
+      logger,
+      jobs,
+      tenantId,
+      before: embeddingsBefore,
+    })
   }
   defer(() =>
     recordActivityAs(

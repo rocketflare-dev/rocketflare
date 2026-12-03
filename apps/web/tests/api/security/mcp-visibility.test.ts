@@ -9,6 +9,7 @@
  */
 
 import { CORE_TOOL_NAMES, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
+import { documents } from '@rocketflare/kit-ai/schema'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -16,7 +17,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { documents, groupMembers, groups, groupTypes } from '@/db/schema'
+import { groupMembers, groups, groupTypes } from '@/db/schema'
 import { MCP_GET_DOCUMENT_MAX_CHARS } from '../../../../../packages/kit-mcp/src/server'
 import {
   createTestSession,

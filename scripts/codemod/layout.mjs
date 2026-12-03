@@ -344,6 +344,26 @@ export const TREE_DOC = 'docs/plans/hybrid-kit-1-0-phase-b1-tree.md'
 const WRITTEN_BY_THE_MOVE = new Set(['registry.test-d.ts'])
 
 /**
+ * Files added to a moved package after the move, `<package>/<path under src/>`. The reviewed tree
+ * is the record of the move and lists none of them; each is placed by the package shape rules
+ * (§1.4) and named here, so the check still catches a file nobody accounted for.
+ */
+export const ADDED_AFTER_THE_MOVE = Object.freeze(
+  new Set([
+    // kit-ai's chat and knowledge as units of their own, each with its schema slice and relation
+    // part, and the AI base unit's slice and part beside the inference context's database view.
+    'kit-ai/chat/unit.ts',
+    'kit-ai/chat/schema.ts',
+    'kit-ai/chat/relations.ts',
+    'kit-ai/knowledge/unit.ts',
+    'kit-ai/knowledge/schema.ts',
+    'kit-ai/knowledge/relations.ts',
+    'kit-ai/models/schema.ts',
+    'kit-ai/models/relations.ts',
+  ])
+)
+
+/**
  * The reviewed tree's file rows: `{ pkg, dest, file, tier }` per `| new | old | tier | import |`
  * row under each package's heading, in the tree's order.
  */
@@ -408,7 +428,11 @@ export function movedProblems(root) {
       // An area guide (README.md and its CLAUDE.md) is guidance, not a module: the tree lists code.
       if (f.endsWith('.md')) continue
       const dest = f.slice(src.length + 1)
-      if (!named.has(`${id}/${dest}`) && !WRITTEN_BY_THE_MOVE.has(dest)) {
+      if (
+        !named.has(`${id}/${dest}`) &&
+        !WRITTEN_BY_THE_MOVE.has(dest) &&
+        !ADDED_AFTER_THE_MOVE.has(`${id}/${dest}`)
+      ) {
         problems.push({ file: f, error: 'in no row of the reviewed tree' })
       }
     }

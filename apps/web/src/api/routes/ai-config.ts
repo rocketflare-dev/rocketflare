@@ -26,6 +26,7 @@ import {
 } from '@rocketflare/kit-contracts/ai/config'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { clientIp } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
@@ -81,7 +82,17 @@ aiConfigRouter.post('/test', validate('json', testAiConfigRequestSchema), async 
 aiConfigRouter.post('/', validate('json', upsertAiConfigRequestSchema), async c => {
   const { db, tenantId, cfg, auth, defer, logger } = withAuthAndDb(c)
   const { config, created } = await saveAiConfig(
-    { db, cfg, platform: platformOf(c), tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
+    {
+      db,
+      cfg,
+      platform: platformOf(c),
+      tenantId,
+      auth,
+      defer,
+      units: unitsOf(c),
+      logger,
+      jobs: platformOf(c).jobs,
+    },
     c.req.valid('json')
   )
   return c.json(config, created ? 201 : 200)
@@ -92,7 +103,17 @@ aiConfigRouter.post('/', validate('json', upsertAiConfigRequestSchema), async c 
 aiConfigRouter.delete('/:id', async c => {
   const { db, tenantId, cfg, auth, defer, logger } = withAuthAndDb(c)
   await deleteAiConfig(
-    { db, cfg, platform: platformOf(c), tenantId, auth, defer, logger, jobs: platformOf(c).jobs },
+    {
+      db,
+      cfg,
+      platform: platformOf(c),
+      tenantId,
+      auth,
+      defer,
+      units: unitsOf(c),
+      logger,
+      jobs: platformOf(c).jobs,
+    },
     c.req.param('id')
   )
   return c.body(null, 204)

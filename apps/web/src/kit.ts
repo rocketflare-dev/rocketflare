@@ -14,6 +14,8 @@
  */
 
 import { createKitAgentsUnit } from '@rocketflare/kit-agents/unit'
+import { kitChatUnit } from '@rocketflare/kit-ai/chat/unit'
+import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import { kitAiUnit } from '@rocketflare/kit-ai/unit'
 import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
 import { kitRoles, type RoleMatrix, withAppRoles } from '@rocketflare/kit-core/permissions/roles'
@@ -27,7 +29,7 @@ import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platfor
 import { contracts } from '@rocketflare/shared/contracts'
 import { AGENT_PROMPTS, agentDirectory } from './api/services/agents/registry'
 import { type AppConfig, loadConfig } from './config'
-import * as schema from './db/schema'
+import { registeredSchema } from './db/registered-schema'
 import type { AppBindings } from './env'
 import { provideApp } from './units/app-units'
 import { liveList } from './units/live-list'
@@ -42,10 +44,17 @@ import { type AppUnit, serverUnits } from './units/server'
  */
 const roles = withAppRoles(kitRoles, contracts.roles)
 
-/** The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. */
+/**
+ * The kit's own units, lowest package first. Their tasks run before any plugin's or domain's. Chat
+ * and knowledge are optional features: leaving one's line out (with its scaffold, `pnpm examples
+ * remove feature-chat` / `feature-knowledge`) removes its jobs, tools, upload target, prompts and
+ * Home part; its tables leave with its line in `db/schema/index.ts`.
+ */
 const kitUnits = [
   createKitCoreUnit(roles),
   kitAiUnit,
+  kitChatUnit,
+  kitKnowledgeUnit,
   createKitAgentsUnit(agentDirectory, AGENT_PROMPTS),
   kitMcpUnit,
 ] as const
@@ -92,7 +101,8 @@ export const kit = {
    * A database handle for one invocation over the app's whole schema (`db/schema`): the driver
    * `DATABASE_DRIVER` picks, over Hyperdrive.
    */
-  database: (env: AppBindings, config: AppConfig) => cloudflareDatabase(env, config, schema),
+  database: (env: AppBindings, config: AppConfig) =>
+    cloudflareDatabase(env, config, registeredSchema),
 } satisfies CoreHost & EnvHost<AppBindings> & { readonly roles: RoleMatrix }
 
 // A plugin's Workflow class, and a plugin context assembled by hand (a plugin's test), are filled

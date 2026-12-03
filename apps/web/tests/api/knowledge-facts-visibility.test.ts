@@ -14,6 +14,7 @@
 
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import type { SearchKnowledgeResult } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import { knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import {
   entityCardSchema,
   knowledgeReviewListSchema,
@@ -29,7 +30,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes, knowledgeFacts } from '@/db/schema'
+import { groupMembers, groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

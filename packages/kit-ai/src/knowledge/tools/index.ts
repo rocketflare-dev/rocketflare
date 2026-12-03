@@ -20,7 +20,7 @@ import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/kit-contracts/mcp'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { Tool, ToolSurface } from '../../tool-loop/agent-loop'
 import type { AgentToolContext, ToolSourceUnit } from '../../tool-loop/internal/context'
 import { refuseUnansweredEgress } from '../../tool-loop/internal/egress-required'
@@ -73,9 +73,6 @@ export async function assembleAgentTools(
 ): Promise<{ tools: Tool[]; owners: Map<string, string> }> {
   const log = loggerFor(ctx.cfg, {})
   const units = openUnits(ctx)
-  const platformSources = await pluginKnowledgeSources(units, ctx.scope, (pluginId, err) =>
-    log.warn({ err, pluginId }, 'plugin knowledgeSources failed; its sources are left out')
-  )
   const contributed = await Promise.allSettled(
     units.map(async p => (await pluginTools(p, ctx)) ?? [])
   )
@@ -96,19 +93,41 @@ export async function assembleAgentTools(
     (pluginId, tool, problem) =>
       loggerFor(ctx.cfg, { pluginId }).warn({ tool }, `plugin tool left out: ${problem}`)
   )
-  // Knowledge facts (D43) ride on the tenant's flag: `lookup_facts` and search's facts block.
+  const tools = [...(await knowledgeTools(ctx, units, log)), ...fromPlugins]
+  for (const name of CORE_TOOL_NAMES) owners.set(name, 'core')
+  for (const tool of tools) toolOwners.set(tool, owners.get(tool.name) ?? 'core')
+  return { tools, owners }
+}
+
+/**
+ * The knowledge unit's tools, offered while it is registered (`kit:knowledge` in `ctx.units`): a
+ * copy that leaves the unit out has no knowledge base, so chat, agent runs and MCP get the other
+ * units' tools alone (and no plugin's `knowledgeSources` is asked). Knowledge facts ride on the
+ * tenant's flag: `lookup_facts` and search's facts block. `units` are the open units, whose
+ * platform sources search covers.
+ */
+async function knowledgeTools(
+  ctx: AgentToolContext,
+  units: readonly ToolSourceUnit[],
+  log: ReturnType<typeof loggerFor>
+): Promise<Tool[]> {
+  if (!knowledgeRegistered(ctx.units)) return []
+  const platformSources = await pluginKnowledgeSources(units, ctx.scope, (pluginId, err) =>
+    log.warn({ err, pluginId }, 'plugin knowledgeSources failed; its sources are left out')
+  )
   const features = ctx.features ?? (await tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId))
   const facts = features.includes('knowledge-facts')
-  const tools = [
+  return [
     searchKnowledgeTool(ctx, { platformSources, facts }) as Tool,
     getDocumentTool(ctx) as Tool,
     listDocumentsTool(ctx) as Tool,
     ...(facts ? [lookupFactsTool(ctx) as Tool] : []),
-    ...fromPlugins,
   ]
-  for (const name of CORE_TOOL_NAMES) owners.set(name, 'core')
-  for (const tool of tools) toolOwners.set(tool, owners.get(tool.name) ?? 'core')
-  return { tools, owners }
+}
+
+/** Is the knowledge unit in this list: does the app have a knowledge base at all. */
+export function knowledgeRegistered(units: readonly { readonly id: string }[]): boolean {
+  return units.some(unit => unit.id === KIT_UNIT_IDS.knowledge)
 }
 
 /**
@@ -140,7 +159,11 @@ export function openUnits(ctx: AgentToolContext): readonly ToolSourceUnit[] {
   return off?.size ? governed.filter(unit => !off.has(unit.id)) : governed
 }
 
-/** Every name a core tool answers to, whether or not this tenant is offered it right now. */
+/**
+ * Every name a core tool answers to, whether or not this tenant is offered it right now — and
+ * whether or not the app registers the knowledge unit: the names stay reserved, so a plugin's tool
+ * never takes one in a copy without knowledge.
+ */
 export const CORE_TOOL_NAMES: readonly string[] = Object.values(KNOWLEDGE_TOOLS)
 
 /**

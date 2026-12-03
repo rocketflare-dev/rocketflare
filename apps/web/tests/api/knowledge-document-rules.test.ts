@@ -32,6 +32,7 @@ import {
   setDocumentVisibility,
 } from '@rocketflare/kit-ai/knowledge/documents/documents'
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { chunks, documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { documentContentQuerySchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
@@ -47,16 +48,7 @@ import {
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import {
-  activityEvents,
-  chunks,
-  documentGroups,
-  documents,
-  files,
-  groupMembers,
-  groups,
-  groupTypes,
-} from '@/db/schema'
+import { activityEvents, files, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

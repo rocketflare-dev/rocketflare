@@ -545,6 +545,9 @@ export const SHELL = Object.freeze({
     `${SVC}/agents/examples/**`,
     `${SCHEMA}/index.ts`,
     `${SCHEMA}/relations.ts`,
+    // The barrel's value under the type the kit's code compiles against (`env.ts`): what every
+    // database opener is handed.
+    `${W}/db/registered-schema.ts`,
     ...files(`${W}/plugins`, ['server', 'ui', 'schema', 'worker-exports']),
     // The plugin API's barrel, its peers entry and its UI entry, over the SDK (H5; see kit-sdk).
     `${W}/plugins/api/index.ts`,
@@ -1089,11 +1092,22 @@ const CORE_ENTRIES = Object.freeze([
 
 /** kit-ai's public modules. */
 const AI_ENTRIES = Object.freeze([
-  // The unit, its config slice, its schema slice and relations, and the usage table.
+  // The AI base unit, its config slice, the whole package's schema and relations, and the usage
+  // table.
   'unit',
   'config',
   'schema',
   'relations',
+  // Each unit's own schema slice and relation part (the AI base's in `models/`), and the chat and
+  // knowledge units: what the app lists one line per registered unit.
+  'models/schema',
+  'models/relations',
+  'chat/unit',
+  'chat/schema',
+  'chat/relations',
+  'knowledge/unit',
+  'knowledge/schema',
+  'knowledge/relations',
   'spend/tables/ai-usage',
   // The AG-UI protocol router.
   'chat/agui-router',

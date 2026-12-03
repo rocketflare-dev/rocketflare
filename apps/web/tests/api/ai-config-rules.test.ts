@@ -98,6 +98,7 @@ const deps = (
   tenantId,
   auth,
   defer,
+  units: kit.units,
   logger: quietLogger,
   jobs: testPlatform(env).jobs,
   rateLimiter: null,

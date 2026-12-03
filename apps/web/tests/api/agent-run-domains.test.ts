@@ -11,8 +11,10 @@
  * - the tenant predicate is never replaced: a grant never reaches another tenant's runs;
  * - the migration's backfill maps `<unit>.<name>` keys to the unit and leaves the rest `core`.
  */
+
 import { readdirSync, readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
+import { conversations } from '@rocketflare/kit-ai/schema'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -21,14 +23,7 @@ import { agentRunSchema, agentStatsResponseSchema } from '@rocketflare/shared/ai
 import { eq, inArray, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { unitOfAgent } from '@/api/services/agents/registry'
-import {
-  agentRuns,
-  conversations,
-  domainGrants,
-  groupMembers,
-  groups,
-  groupTypes,
-} from '@/db/schema'
+import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

@@ -139,9 +139,9 @@ describe('Home parts over the units', () => {
       ])
     )
     expect(owners).toEqual({
-      chat: [KIT_UNIT_IDS.ai],
+      chat: [KIT_UNIT_IDS.chat],
       agents: [KIT_UNIT_IDS.agents],
-      knowledge: [KIT_UNIT_IDS.ai],
+      knowledge: [KIT_UNIT_IDS.knowledge],
       spend: [KIT_UNIT_IDS.ai],
     })
   })

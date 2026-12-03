@@ -32,7 +32,7 @@ import {
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/example-agents'
 import { BRAND } from '../src/brand'
-import * as schema from '../src/db/schema'
+import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
 import { serverUnits } from '../src/units/server'
 import { runSeed } from './lib/seed'
@@ -42,7 +42,7 @@ import { runSeed } from './lib/seed'
 // registry `--feature` writes to), its example agents' schemas, and its brand's name and dev
 // accounts (the domain the login page's quick-login buttons use too), handed to the seed library.
 void runSeed({
-  openDatabase: url => getScriptDatabase(url, process.env, schema),
+  openDatabase: url => getScriptDatabase(url, process.env, registeredSchema),
   units: serverUnits,
   contracts: kit.contracts,
   exampleAgents: {

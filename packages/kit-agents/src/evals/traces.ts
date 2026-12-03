@@ -29,6 +29,7 @@ import { isTraceId, traceIdForRun } from '@rocketflare/kit-core/observability/in
 import { traceUrlFor } from '@rocketflare/kit-core/observability/internal/tracing'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { aiSpans } from '@rocketflare/kit-core/schema'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
 import type { AgentsConfig } from '../config'
 import type { AgentsDatabase } from '../internal/database'
@@ -159,7 +160,12 @@ async function listTraces(
  * trace id) or an assistant message (the turn that wrote it). Both lookups carry the tenant, so
  * another tenant's run id is exactly as unknown as a made-up one.
  */
-async function resolveTraceId(db: AgentsDatabase, tenantId: string, id: string): Promise<string> {
+async function resolveTraceId(
+  db: AgentsDatabase,
+  tenantId: string,
+  id: string,
+  chat: boolean
+): Promise<string> {
   if (isTraceId(id)) return id
   const [run] = await db
     .select({ id: agentRuns.id, traceId: agentRuns.traceId })
@@ -167,6 +173,7 @@ async function resolveTraceId(db: AgentsDatabase, tenantId: string, id: string):
     .where(and(eq(agentRuns.tenantId, tenantId), eq(agentRuns.id, id)))
     .limit(1)
   if (run) return run.traceId ?? traceIdForRun(run.id)
+  if (!chat) throw new NotFoundError('No trace for that id', 'trace_not_found')
   const [message] = await db
     .select({ traceId: messages.traceId })
     .from(messages)
@@ -180,9 +187,10 @@ async function getTrace(
   db: AgentsDatabase,
   cfg: AgentsConfig,
   tenantId: string,
-  id: string
+  id: string,
+  chat: boolean
 ): Promise<TraceDetail> {
-  const traceId = await resolveTraceId(db, tenantId, id)
+  const traceId = await resolveTraceId(db, tenantId, id, chat)
   const spanRows = await db
     .select()
     .from(aiSpans)
@@ -222,6 +230,17 @@ interface TraceReader {
   cfg: AgentsConfig
   tenantId: string
   auth: Pick<AuthContext, 'ability' | 'actor'>
+  /** The app's units (`unitsOf(c)`): without the chat unit a message id is never looked up. */
+  units?: readonly CoreUnit[]
+}
+
+/**
+ * Whether the app registers the chat unit (`kit:chat`), whose `messages` a message target reads.
+ * Without it the table is gone, so a message id is as unknown as a made-up one. `undefined` (a
+ * caller that passes no units) keeps the behaviour from before chat was a unit of its own.
+ */
+function hasChat(units: readonly CoreUnit[] | undefined): boolean {
+  return units === undefined || units.some(unit => unit.id === KIT_UNIT_IDS.chat)
 }
 
 /** `GET /api/traces`: `read Trace` (403), then the tenant's traces. */
@@ -236,5 +255,7 @@ export async function listTracesAs(
 /** `GET /api/traces/:id`: `read Trace` (403), then one trace by trace, run or message id (404). */
 export async function getTraceAs(deps: TraceReader, id: string): Promise<TraceDetail> {
   assertCan(deps.auth.ability, 'read', 'Trace')
-  return traceDetailSchema.parse(await getTrace(deps.db, deps.cfg, deps.tenantId, id))
+  return traceDetailSchema.parse(
+    await getTrace(deps.db, deps.cfg, deps.tenantId, id, hasChat(deps.units))
+  )
 }

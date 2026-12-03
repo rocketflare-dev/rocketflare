@@ -16,12 +16,13 @@
  * not-found and changes nothing; the few writes that do succeed are idempotent per role.
  */
 
+import { conversations } from '@rocketflare/kit-ai/schema'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { aiConfigs, conversations, users } from '@/db/schema'
+import { aiConfigs, users } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,

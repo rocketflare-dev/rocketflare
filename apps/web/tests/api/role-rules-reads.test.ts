@@ -21,6 +21,7 @@
  */
 
 import { promptKeys } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
@@ -30,8 +31,6 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { afterAll, beforeAll, describe, it } from 'vitest'
 import {
   agentRuns,
-  documentGroups,
-  documents,
   domainGrants,
   domainSettings,
   groupMembers,

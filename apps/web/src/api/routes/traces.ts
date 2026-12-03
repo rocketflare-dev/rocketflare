@@ -10,6 +10,7 @@
 import { getTraceAs, listTracesAs } from '@rocketflare/kit-agents/evals/traces'
 import type { RouteResponse } from '@rocketflare/kit-contracts/routes/contract'
 import { getTraceRoute, listTracesRoute } from '@rocketflare/kit-contracts/routes/traces'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
@@ -26,6 +27,9 @@ tracesRouter.get('/', validate('query', listTracesRoute.query), async c => {
 
 tracesRouter.get('/:id', validate('param', getTraceRoute.params), async c => {
   const { db, cfg, tenantId, auth } = withAuthAndDb(c)
-  const body = await getTraceAs({ db, cfg, tenantId, auth }, c.req.valid('param').id)
+  const body = await getTraceAs(
+    { db, cfg, tenantId, auth, units: unitsOf(c) },
+    c.req.valid('param').id
+  )
   return c.json(body satisfies RouteResponse<typeof getTraceRoute>)
 })
