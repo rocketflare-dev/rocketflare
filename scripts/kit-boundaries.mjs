@@ -447,11 +447,13 @@ function problemsExit(result) {
   let failed = false
   if (result.problems.length > 0) {
     failed = true
-    console.error(`kit:boundaries: ${result.problems.length} file(s) not classified exactly once:`)
+    console.error(`kit:boundaries: ${result.problems.length} file(s) the package map cannot place:`)
     for (const p of result.problems) {
       console.error(`  ${p.file}: ${p.error}${p.claims.length ? ` (${p.claims.join(', ')})` : ''}`)
     }
-    console.error('  Place each in scripts/lib/kit-packages.mjs.')
+    console.error(
+      '  Place each in scripts/lib/kit-packages.mjs; a moved package is its folder, its old paths hold only stubs, and its exports are its lists.'
+    )
   }
   // Never baselined: a package that reaches the app does not compile on its own.
   if (result.escapes.length > 0) {

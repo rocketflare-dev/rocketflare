@@ -791,23 +791,43 @@ export const PACKAGE_ROOTS = Object.freeze({
 
 const MODULE_EXTENSION = /\.(?:d\.ts|tsx?|mts|cts|mjs|cjs|jsx?)$/
 
+/** A path under a package's `src/` as a subpath: no extension, no trailing `/index`; `.` is the root. */
+function moduleSubpath(rel) {
+  const bare = rel.replace(MODULE_EXTENSION, '')
+  const module = (bare === 'index' ? '' : bare.replace(/\/index$/, '')).replace(/\/$/, '')
+  return module === '' ? '.' : `./${module}`
+}
+
 /**
- * A file's future subpath in package `id` (`./services/jobs`, `.`), or null when no root of the
- * package holds it. A file already moved into `packages/<id>/src/` is at its subpath there. It
- * does not check that the package claims the file; `classifyFile` does.
+ * Where a file of package `id` at an OLD path (today's checkout) goes when the package moves:
+ * `packages/<id>/src/<to><rest>` from the longest `[from, to]` root of `roots[id]` that prefixes
+ * it, or null when none does. The same prefix fold works on a glob (`apps/web/src/api/services/ai/**`
+ * → `packages/kit-ai/src/services/ai/**`), which is how a moved package's contexts are read.
+ *
+ * **This is the one seam the layout plugs into.** `subpathOf` and the codemod's `destinationOf`
+ * both go through it, so replacing the prefix fold with an explicit old → new path table changes
+ * this function's body and nothing that calls it. A glob has no row in such a table: contexts
+ * then become folder claims rather than relocated globs.
+ */
+export function movedPathOf(id, oldPath, roots = PACKAGE_ROOTS) {
+  const sorted = [...(roots[id] ?? [])].sort((a, b) => b[0].length - a[0].length)
+  const root = sorted.find(([from]) => oldPath.startsWith(from))
+  if (!root) return null
+  return `${packageSrc(id)}${root[1]}${oldPath.slice(root[0].length)}`
+}
+
+/**
+ * A file's subpath in package `id` (`./services/jobs`, `.`), or null when the package cannot
+ * hold it. Two states, one answer: a file already moved is read from where it sits under
+ * `packages/<id>/src/`; a file not yet moved is read from where `movedPathOf` would put it. So a
+ * ledger row, an entry and a baseline keep the same key before and after the move. It does not
+ * check that the package claims the file; `classifyFile` does.
  */
 export function subpathOf(id, file, roots = PACKAGE_ROOTS) {
-  // A file already in its package folder is at its subpath (`packages/<id>/src/<subpath>`).
-  const moved = [`packages/${id}/src/`, '']
-  const sorted = [moved, ...(roots[id] ?? [])].sort((a, b) => b[0].length - a[0].length)
-  const root = sorted.find(([from]) => file.startsWith(from))
-  if (!root) return null
-  const rel = file.slice(root[0].length).replace(MODULE_EXTENSION, '')
-  const module = `${root[1]}${rel === 'index' ? '' : rel.replace(/\/index$/, '')}`.replace(
-    /\/$/,
-    ''
-  )
-  return module === '' ? '.' : `./${module}`
+  const src = packageSrc(id)
+  if (file.startsWith(src)) return moduleSubpath(file.slice(src.length))
+  const moved = movedPathOf(id, file, roots)
+  return moved === null ? null : moduleSubpath(moved.slice(src.length))
 }
 
 /** Where kit-ui's files sit today; an entry below is a module path under it, without extension. */
@@ -1644,10 +1664,7 @@ export function entryTier(
   { entries = PACKAGE_ENTRIES, internal = INTERNAL_ENTRIES, roots = PACKAGE_ROOTS } = {}
 ) {
   const sub = subpathOf(id, file, roots)
-  if (!sub) return null
-  if ((entries[id] ?? []).some(e => entrySubpath(e) === sub)) return 'public'
-  if ((internal[id] ?? []).some(e => entrySubpath(e) === sub)) return 'kit-internal'
-  return null
+  return sub ? subpathTier(id, sub, { entries, internal }) : null
 }
 
 /** Probed in order for an entry's file, as `./source-roots.mjs` resolves a package subpath. */
@@ -1662,29 +1679,87 @@ const ENTRY_PROBES = [
   '/index.mjs',
 ]
 
+// ---------------------------------------------------------------- a package that has moved
+
+/** Where a moved package lives: `packages/<id>/`, its files under `src/`. */
+export const packageFolder = id => `packages/${id}/`
+/** A moved package's source root: every subpath is read from under it. */
+export const packageSrc = id => `packages/${id}/src/`
+
+/**
+ * True when package `id` has moved in the checkout at `repoRoot`: its folder holds a
+ * `package.json`. A moved package is claimed by its folder alone (its globs are ignored and may be
+ * empty), and its entries are read from there. A folder without a `package.json` is a half-made
+ * package: its files are still its own (`classifyFile`), but its globs keep claiming the old paths.
+ */
+export function isMoved(id, repoRoot) {
+  if (typeof repoRoot !== 'string') throw new Error('isMoved: repoRoot is required')
+  return fs.existsSync(path.join(repoRoot, packageFolder(id), 'package.json'))
+}
+
+/** The ids of `packages` that have moved in the checkout at `repoRoot`. */
+export function movedPackages(repoRoot, packages = KIT_PACKAGES) {
+  return new Set(packages.map(p => p.id).filter(id => isMoved(id, repoRoot)))
+}
+
+/**
+ * The tier of subpath `sub` (`./x`, `.`) in package `id`: `public`, `kit-internal`, or null when
+ * it is on neither list. What a stub at an old path names is checked with it.
+ */
+export function subpathTier(
+  id,
+  sub,
+  { entries = PACKAGE_ENTRIES, internal = INTERNAL_ENTRIES } = {}
+) {
+  if ((entries[id] ?? []).some(e => entrySubpath(e) === sub)) return 'public'
+  if ((internal[id] ?? []).some(e => entrySubpath(e) === sub)) return 'kit-internal'
+  return null
+}
+
 /**
  * Package `id`'s listed modules for the ledger and the Phase B codemod: `{ subpath, tier, file }`
- * each, sorted by subpath. `subpath` is the future subpath (`./services/jobs`, `.`): the key of
- * the package's `exports` and of the ledger's rows. `tier` is `public` or `kit-internal`. `file` is
- * the module's file today, repo-relative. Throws when an entry names no file of the package, or
- * more than one, so a stale list stops its reader rather than dropping a row.
+ * each, sorted by subpath. `subpath` is the module's subpath (`./services/jobs`, `.`): the key of
+ * the package's `exports` and of the ledger's rows, the same before and after the move. `tier` is
+ * `public` or `kit-internal`. `file` is where the module is in the checkout at `repoRoot`,
+ * repo-relative: under `packages/<id>/src/` once the package has moved (`isMoved`), at its old
+ * path before. Throws when an entry names no file of the package, or more than one, so a stale list
+ * stops its reader rather than dropping a row. Every list is injectable, for fixtures.
+ *
+ * **The lists stay here after the move.** A moved package's `package.json` `exports` is written
+ * from them and held equal to them (`exportsDrift`), so there is one source of truth with a
+ * generated copy, not two: `exports` cannot say a module's tier, and these lists can.
  */
-export function packageEntries(id, { repoRoot = REPO_ROOT } = {}) {
-  const group = KIT_PACKAGES.find(p => p.id === id)
+export function packageEntries(
+  id,
+  {
+    repoRoot = REPO_ROOT,
+    packages = KIT_PACKAGES,
+    entries = PACKAGE_ENTRIES,
+    internal = INTERNAL_ENTRIES,
+    roots = PACKAGE_ROOTS,
+  } = {}
+) {
+  const group = packages.find(p => p.id === id)
   if (!group) throw new Error(`packageEntries: no package ${id}`)
+  const moved = isMoved(id, repoRoot)
+  const src = packageSrc(id)
   const include = group.files.filter(g => !g.startsWith('!')).map(globToRegExp)
   const exclude = group.files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1)))
-  const claims = f => include.some(re => re.test(f)) && !exclude.some(re => re.test(f))
+  // A moved package's folder is its claim; before the move, its globs are.
+  const claims = moved
+    ? f => f.startsWith(src)
+    : f => include.some(re => re.test(f)) && !exclude.some(re => re.test(f))
+  const places = moved ? [[src, '']] : (roots[id] ?? [])
   const fileOf = entry => {
     const found = new Set()
-    for (const [from, to] of PACKAGE_ROOTS[id]) {
+    for (const [from, to] of places) {
       const rel = entry === '.' ? '' : `${entry}/`.startsWith(to) ? entry.slice(to.length) : null
       if (rel === null) continue
       const base = `${from}${rel}`.replace(/\/$/, '')
       for (const probe of rel === '' ? ENTRY_PROBES.filter(p => p.startsWith('/')) : ENTRY_PROBES) {
         const f = `${base}${probe}`
         if (!claims(f) || !fs.existsSync(path.join(repoRoot, f))) continue
-        if (subpathOf(id, f) === entrySubpath(entry)) found.add(f)
+        if (subpathOf(id, f, roots) === entrySubpath(entry)) found.add(f)
       }
     }
     if (found.size !== 1) {
@@ -1694,9 +1769,62 @@ export function packageEntries(id, { repoRoot = REPO_ROOT } = {}) {
     return [...found][0]
   }
   return [
-    ...(PACKAGE_ENTRIES[id] ?? []).map(entry => ({ entry, tier: 'public' })),
-    ...(INTERNAL_ENTRIES[id] ?? []).map(entry => ({ entry, tier: 'kit-internal' })),
+    ...(entries[id] ?? []).map(entry => ({ entry, tier: 'public' })),
+    ...(internal[id] ?? []).map(entry => ({ entry, tier: 'kit-internal' })),
   ]
     .map(({ entry, tier }) => ({ subpath: entrySubpath(entry), tier, file: fileOf(entry) }))
     .sort((a, b) => a.subpath.localeCompare(b.subpath))
+}
+
+/**
+ * Keys of a moved package's `exports` that are not modules: kit-ui's stylesheet, which the app's
+ * `index.css` imports by name. Written by the codemod beside the entries, and held with them.
+ */
+export const EXTRA_EXPORTS = Object.freeze({
+  'kit-ui': Object.freeze({ './styles.css': `./src/${KIT_UI_STYLESHEET}` }),
+})
+
+/**
+ * What moved package `id`'s `package.json` `exports` must be: one key per listed module, public
+ * and kit-internal, each `./src/<file>` relative to the package folder, plus `EXTRA_EXPORTS`.
+ * Read from the moved files, so it throws as `packageEntries` does when a list names no file.
+ */
+export function expectedExports(id, options = {}) {
+  const folder = packageFolder(id)
+  const out = {}
+  for (const e of packageEntries(id, options)) out[e.subpath] = `./${e.file.slice(folder.length)}`
+  return { ...out, ...(options.extra ?? EXTRA_EXPORTS)[id] }
+}
+
+/**
+ * How moved package `id`'s `exports` differs from its lists, one line each (`missing ./x`,
+ * `unlisted ./y`, `./z → ./src/a.ts, expected ./src/z.ts`); empty when they agree or the
+ * package has not moved. Key order is not compared. A string target and a conditional one
+ * (`{ types, default }`) are both read; a condition that differs from `default` is reported.
+ */
+export function exportsDrift(id, options = {}) {
+  const repoRoot = options.repoRoot
+  if (!isMoved(id, repoRoot)) return []
+  const manifest = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, packageFolder(id), 'package.json'), 'utf8')
+  )
+  let want
+  try {
+    want = expectedExports(id, options)
+  } catch (e) {
+    return [e.message]
+  }
+  const have = manifest.exports ?? {}
+  const out = []
+  for (const [key, target] of Object.entries(want)) {
+    if (!(key in have)) out.push(`missing ${key}`)
+    else {
+      const got = have[key]
+      const targets = typeof got === 'string' ? [got] : Object.values(got ?? {})
+      const wrong = targets.find(t => t !== target) ?? (targets.length === 0 ? '(none)' : null)
+      if (wrong !== null) out.push(`${key} → ${wrong}, expected ${target}`)
+    }
+  }
+  for (const key of Object.keys(have)) if (!(key in want)) out.push(`unlisted ${key}`)
+  return out
 }

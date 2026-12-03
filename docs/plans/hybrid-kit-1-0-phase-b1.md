@@ -763,3 +763,52 @@ without an extension, which the string rewrite (needles carry `.ts`) will miss, 
 `ledger-hash.test.ts` pins it; the tsconfigs' `src/kit/**/*` globs are JSON the codemod does not
 rewrite, so S0h's `kit/` → `registry/` must change them; `--apply` leaves the emptied
 `packages/shared/type-tests/` folders on disk (untracked, harmless).
+
+---
+
+## As built: S0g, the map knows a moved package
+
+Built on `kit/b1-map` (2026-12-03), in `scripts/lib/kit-packages.mjs`, the classifier in
+`scripts/lib/kit-boundaries.mjs`, and two lines of the codemod. Fixtures in
+`apps/web/tests/kit-only/kit-packages-moved.test.ts` (15 tests; every rule below was mutated
+and a test failed each time).
+
+- **Moved** means `packages/<id>/package.json` exists in the checkout handed in (`isMoved`,
+  `movedPackages`). `compileMap({ repoRoot })` (or `{ moved }`) empties a moved package's globs
+  and keeps them as `old`; without a root nothing has moved, so the map never reads a tree it was
+  not given. `analyse` and `planMove` pass theirs.
+- **The folder is the only claim** for a file under `packages/kit-<x>/`, whatever another glob
+  says. Contexts divide `src/` only; a moved kit-ai's context globs are relocated with it.
+- **One seam for the layout:** `movedPathOf(id, oldPath, roots)` (old path or glob → path in
+  the package). `subpathOf` reads a moved file under `src/` and an unmoved one through it; the
+  codemod's `destinationOf` is it. S0h replaces its body with the `LAYOUT` lookup; contexts then
+  need folder claims, since a table has no row for a glob.
+- **Entries:** `packageEntries` reads a moved package from its folder under the same subpaths.
+  The lists stay in the map (they carry the tier; `exports` cannot), and `exports` is a generated
+  copy held to them: `expectedExports`/`exportsDrift`, reported by `kit:boundaries` as a problem
+  of `packages/<id>/package.json`. `EXTRA_EXPORTS` holds kit-ui's `./styles.css`; the codemod
+  reads it.
+- **Stubs:** a file whose statements are only re-exports of one `@rocketflare/kit-<x>[/<sub>]`
+  specifier, at least one `export *` (`stubTarget`), at an old path of a moved package, is shell
+  with `stub` set. It must name a public module, and the one that moved from that path; else, and
+  for any other file at an old path, a problem (never baselined). A plugin's import of a stub at a
+  declared entry is declared. Reports count an import of a stub as one of its module.
+- **Unmoved tree:** the boundaries output, baselines, ledgers, `docs/plugin-api.md` and
+  thin-pages regenerate byte-identical; every file's classification, every violation list and
+  every package's entries are identical. The only differences are kit-tools' own line counts and
+  one edge (`b1-lib` → `kit-packages`), from editing those files.
+- **Scratch proof** (kit-contracts, kit-cli, kit-ui moved by `b1.mjs --apply`, map unpatched):
+  `kit:boundaries` ok with every baseline unchanged, its entries table identical; the twelve
+  package ledgers byte-identical; `plugin-entries.json` loses 55 rows (47 of the five kit-internal
+  contracts modules, 8 of the three private ones: no stub for either); `kit:thin-pages` and
+  `plugin-api-doc --check` ok; entries' subpaths and tiers identical for all twelve packages.
+  Hand edits, none in the map: kit-ui's `@types/react`/`@types/react-dom` (the ledger's type
+  walk needs them, §3.2), and restoring `example-feature`'s imports (S0d), after which
+  `pnpm plugin check example-feature` passed. Seen there: `package-info.ts` now resolves to
+  kit-cli's own `package.json` (S0a's escape).
+- **Not verified:** a move of the six server packages on a real tree (the all-nine fixture
+  checks every real file's package, context and subpath, and every entry, by path); the gate on
+  a moved tree.
+- **Left for S0h / S2:** S0h, `movedPathOf`'s body and contexts as folders. S2 writes `exports`
+  from `packageEntries` (`expectedExports`), keeps `EXTRA_EXPORTS`, and passes `repoRoot` from
+  the guards that still call `compileMap()` bare (`runtime-names-guard`, `schema-slices`: S0i's).

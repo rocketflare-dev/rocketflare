@@ -32,9 +32,9 @@ import {
   scopeFiles,
 } from '../lib/kit-boundaries.mjs'
 import {
+  EXTRA_EXPORTS,
   entryTier,
   KIT_PACKAGES,
-  KIT_UI_STYLESHEET,
   PACKAGE_ROOTS,
   subpathOf,
 } from '../lib/kit-packages.mjs'
@@ -174,13 +174,16 @@ export function specifierLiterals(file, text) {
 
 /** The whole plan over one checkout. `only` limits the move to those packages. */
 export function planMove(root, { only = ORDER, privateRelative = false } = {}) {
-  const map = compileMap()
+  // The checkout's own state: a package already moved there is its folder, and its old paths
+  // hold only stubs (shell), so a re-run over a partly moved tree moves nothing twice.
+  const map = compileMap({ repoRoot: root })
   const domains = appDomainIds(root)
   const scope = scopeFiles(root, checkoutScope(root))
   const where = new Map()
   const problems = []
+  const readFile = f => fs.readFileSync(path.join(root, f), 'utf8')
   for (const file of scope) {
-    const w = classifyFile(file, { map, domains })
+    const w = classifyFile(file, { map, domains, read: readFile })
     if (w.error) problems.push({ file, error: w.error })
     where.set(file, w)
   }
@@ -490,7 +493,7 @@ function apply(root, plan, only) {
         fs.writeFileSync(owner, json(left))
       }
     }
-    const extra = id === 'kit-ui' ? { './styles.css': `./src/${KIT_UI_STYLESHEET}` } : {}
+    const extra = EXTRA_EXPORTS[id] ?? {}
     const ext = Object.fromEntries(
       [...(plan.external.get(id) ?? new Map()).keys()]
         .filter(n => !n.startsWith('@rocketflare/'))
