@@ -6,9 +6,10 @@
  * the hook through stdin is kit-only (`tests/kit-only/kit-guard-hook.test.ts`). The `config`
  * project: no database.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import {
   classifyGuardPath,
   guardSettings,
@@ -136,9 +137,9 @@ describe('the rules', () => {
   })
 
   it('names only seams this checkout carries', () => {
-    // The members a steer rule tells you to reach for must exist where it says they do.
-    const types = path.join(REPO_ROOT, 'apps/web/src/plugins/types.ts')
-    if (!existsSync(types)) return
+    // The members a steer rule tells you to reach for must exist where it says they do: in the
+    // SDK's plugin types, which `apps/web/src/plugins/types.ts` re-exports for published plugins.
+    const types = path.join(REPO_ROOT, kitFile('kit-sdk/plugin-types'))
     const source = readFileSync(types, 'utf8')
     const members = new Set(
       GUARD_RULES.flatMap(r =>
