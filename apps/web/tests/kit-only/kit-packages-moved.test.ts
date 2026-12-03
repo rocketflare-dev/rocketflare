@@ -5,8 +5,9 @@
  * the folder under the same subpaths, so the ledger's keys do not change; its `exports` is held
  * equal to its lists; a stub left at an old path is shell, recognised by one rule, never a package
  * file or a crossing, and refused for a module that is not public; a stray file at an old path is
- * refused; and the map reads only the tree it is handed. The unmoved checkout is
- * `kit-boundaries.test.ts`; the rest of the classifier is `kit-boundaries-lib.test.ts`.
+ * refused; and the map reads only the tree it is handed. This checkout, with the nine moved, is
+ * held to the same at the end; the rest of it is `kit-boundaries.test.ts`, and the rest of the
+ * classifier `kit-boundaries-lib.test.ts`.
  */
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
@@ -16,6 +17,7 @@ import {
   type AnalyseOptions,
   analyse,
   buildMatrix,
+  checkoutScope,
   classifyFile,
   compileMap,
   entriesReport,
@@ -31,7 +33,6 @@ import {
   movedPackages,
   movedPathOf,
   packageEntries,
-  SCOPE,
   subpathOf,
 } from '../../../../scripts/lib/kit-packages.mjs'
 
@@ -498,49 +499,33 @@ const NINE = [
   'kit-cli',
 ]
 
-describe('the real map with the nine packages moved', () => {
-  it('lists the nine', () => {
+describe('this checkout, with the nine packages moved', () => {
+  it('lists the nine, each moved', () => {
     expect(NINE.every(id => KIT_PACKAGES.some(p => p.id === id))).toBe(true)
+    expect(NINE.filter(id => !isMoved(id, REPO_ROOT))).toEqual([])
   })
 
-  it('places every file of the nine at its moved path in the same package, context and subpath', () => {
-    const before = compileMap()
-    const after = compileMap({ moved: new Set(NINE) })
-    const files = scopeFiles(REPO_ROOT, SCOPE)
+  it('claims every file under a package’s src/ for that package, by its folder alone', () => {
+    const map = compileMap({ repoRoot: REPO_ROOT })
+    const files = scopeFiles(REPO_ROOT, checkoutScope(REPO_ROOT))
     let checked = 0
-    for (const file of files) {
-      const was = classifyFile(file, { map: before, domains: [] })
-      if ('error' in was || !NINE.includes(was.group)) continue
-      const moved = movedPathOf(was.group, file)
-      expect(moved, file).not.toBeNull()
-      const now = classifyFile(moved as string, { map: after, domains: [] })
-      expect(now, file).toEqual(was)
-      expect(subpathOf(was.group, moved as string), file).toBe(subpathOf(was.group, file))
-      checked++
+    for (const id of NINE) {
+      for (const file of files.filter(f => f.startsWith(`packages/${id}/src/`))) {
+        const w = classifyFile(file, { map, domains: [] })
+        expect('group' in w && w.group, file).toBe(id)
+        expect(subpathOf(id, file), file).not.toBeNull()
+        checked++
+      }
     }
     expect(checked).toBeGreaterThan(600)
   })
 
-  it('reads every entry of the nine from the moved tree under the same subpath and tier', () => {
-    // A fixture tree holding each listed module at its moved path, and a manifest per package.
-    const rows = new Map(NINE.map(id => [id, packageEntries(id, { repoRoot: REPO_ROOT })]))
-    const tree: Record<string, string> = {}
-    for (const [id, list] of rows) {
-      tree[`packages/${id}/package.json`] = '{}'
-      for (const e of list) tree[movedPathOf(id, e.file) as string] = ''
-    }
-    const root = repo(tree)
-    expect(movedPackages(root)).toEqual(new Set(NINE))
-    for (const [id, list] of rows) {
-      expect(packageEntries(id, { repoRoot: root }), id).toEqual(
-        list.map(e => ({ ...e, file: movedPathOf(id, e.file) }))
-      )
-    }
-    // Each moved package's exports, as the codemod writes them, agree with the lists.
+  it('reads every entry of the nine from its package folder, and each manifest agrees', () => {
     for (const id of NINE) {
-      const want = expectedExports(id, { repoRoot: root })
-      writeFileSync(path.join(root, `packages/${id}/package.json`), MANIFEST(id, want))
-      expect(exportsDrift(id, { repoRoot: root }), id).toEqual([])
+      const list = packageEntries(id, { repoRoot: REPO_ROOT })
+      expect(list.length, id).toBeGreaterThan(0)
+      for (const e of list) expect(e.file.startsWith(`packages/${id}/src/`), e.file).toBe(true)
+      expect(exportsDrift(id, { repoRoot: REPO_ROOT }), id).toEqual([])
     }
   })
 })
