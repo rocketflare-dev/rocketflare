@@ -2049,6 +2049,26 @@ shown, file by file, before the move (S2) runs.
 - **Guard gaps, for the guard's own slice:** `packages/kit-*` is steered, not sealed (the plan
   wants a sealed tier naming copy-out, patch and eject); a package's `CLAUDE.md` matches the
   app-guidance glob and passes silently; six steer rules match only moved paths.
+- **The layout is not a tight freeze (owner, 2026-12-03):** "you can move all the files … it just
+  needs to be internally consistent over time." Small moves need no sign-off; the layout data,
+  `exports`, ledgers, stubs, READMEs and tree must agree afterwards. The tree and each package's
+  `exports` are now generated from the folders (`node scripts/codemod/layout.mjs --write`); the
+  recipe "How to move a module after the move" is in the design doc's "As built: structure fixes".
+- **Structure fixes, phase 1, merged (`kit/b1-structure`):** the audit prune in
+  `kit-agents/governance/`; one public home for `requireMultiTenant` (`org/tenancy`) and for
+  `hasFeature` (`features/flags`); the LIKE helpers public through `kit-sdk/db` and the plugin
+  API (882 → 885 members); `FILE_SCOPES` from kit-contracts only; comments outside kit-ai name
+  only what exists, held by a test; three guides split under their caps. `BudgetExceededError`
+  stays in kit-ai `spend/`. Phase 2 (after the unit split): the file service to kit-core
+  `files/`, `autonomy_limits` to kit-agents, kit-ai's comments.
+- **kit-ai is three units, merged (`kit/b1-ai-split`):** `kit:ai` (base), `kit:chat`,
+  `kit:knowledge`, each one line in `apps/web/src/kit.ts`. `pnpm examples remove feature-chat` or
+  `feature-knowledge` removes the whole feature; a full app generates no migration and loses no
+  ledger row; kit-ai has no context crossing left. A removed copy lints, typechecks and builds;
+  what fails there is the kit's own tests of the removed feature (B2). Removing knowledge also
+  takes the two example domains and two example agents. Open for 1.0: the closed contract sets
+  (job types, subjects, the two knowledge flags, the `documents` upload target id) stay whole
+  and inert after a removal. Measured, not built: what removing kit-agents would leave.
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
