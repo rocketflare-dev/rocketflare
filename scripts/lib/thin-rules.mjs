@@ -19,12 +19,11 @@ const parseSync = (...args) => {
   return cachedParseSync(...args)
 }
 
+import { kitFile } from './kit-files.mjs'
 import { APP_SOURCE } from './source-roots.mjs'
 
 /** The folder measured. The plan's pages are the kit's; a domain's or plugin's are its own. */
 export const PAGES_ROOT = `${APP_SOURCE}/ui/pages/`
-/** The UI's transports and cache: where the `api` and `query` rules look. */
-const UI_LIB = `${APP_SOURCE}/ui/lib/`
 /** The source scanned for importers of a page file (tests excluded on purpose). */
 export const SOURCE_ROOT = `${APP_SOURCE}/`
 /** The route table: importing a page from it is what a page is for, not reuse. */
@@ -32,25 +31,42 @@ export const ROUTE_TABLE = `${APP_SOURCE}/ui/App.tsx`
 
 export const REASONS = Object.freeze(['api', 'query', 'access', 'state', 'hook', 'logic', 'widget'])
 
-export const API_MODULES = [
-  `${UI_LIB}api-client.ts`,
-  `${UI_LIB}sse.ts`,
-  `${UI_LIB}aguiStream.ts`,
-  `${UI_LIB}runAguiStream.ts`,
-  `${UI_LIB}websocketClient.ts`,
+/**
+ * The UI's transports and cache, where the `api` and `query` rules look: kit-ui's modules, named
+ * by key (`./kit-files.mjs`) so the rules find them wherever the package sits. A page's import
+ * is compared with these after it resolves, so a path that names no file here would let every
+ * server call through: `kitFile` throws instead.
+ */
+const API_KEYS = [
+  'kit-ui/api/api-client',
+  'kit-ui/streams/sse',
+  'kit-ui/streams/aguiStream',
+  'kit-ui/streams/runAguiStream',
+  'kit-ui/streams/websocketClient',
 ]
+const QUERY_KEYS = ['kit-ui/api/query-keys', 'kit-ui/api/queryClient']
 /**
  * What a transport exports that calls nothing: reading an error, raising a toast. A page may
  * import these; anything else of an API module is a server call.
  */
-export const API_PASSIVE = new Map([
+const PASSIVE_BY_KEY = [
   [
-    `${UI_LIB}api-client.ts`,
+    'kit-ui/api/api-client',
     new Set(['ApiError', 'isApiError', 'parseErrorBody', 'showToast', 'showErrorToast']),
   ],
-  [`${UI_LIB}aguiStream.ts`, new Set(['AiNotConfiguredError', 'isAiNotConfigured'])],
-])
-export const QUERY_MODULES = [`${UI_LIB}query-keys.ts`, `${UI_LIB}queryClient.ts`]
+  ['kit-ui/streams/aguiStream', new Set(['AiNotConfiguredError', 'isAiNotConfigured'])],
+]
+
+let uiModules = null
+/** `{ api, passive, query }`: the files of the modules above, resolved once, on first use. */
+export function kitUiModules() {
+  uiModules ??= {
+    api: API_KEYS.map(key => kitFile(key)),
+    passive: new Map(PASSIVE_BY_KEY.map(([key, names]) => [kitFile(key), names])),
+    query: QUERY_KEYS.map(key => kitFile(key)),
+  }
+  return uiModules
+}
 
 /**
  * Where the page rule looks, for one tree. The kit's own pages are judged with these; a plugin's
@@ -62,11 +78,12 @@ export const KIT_PAGE_RULES = Object.freeze({
   sourceRoot: SOURCE_ROOT,
   routeTable: ROUTE_TABLE,
   /** `(target, names) → true` when this value import calls the server. */
-  callsServer: (target, names) =>
-    API_MODULES.includes(target) &&
-    [...names].some(n => !(API_PASSIVE.get(target) ?? new Set()).has(n)),
+  callsServer: (target, names) => {
+    const { api, passive } = kitUiModules()
+    return api.includes(target) && [...names].some(n => !(passive.get(target) ?? new Set()).has(n))
+  },
   /** `(target) → true` when this value import holds the query cache. */
-  holdsCache: target => QUERY_MODULES.includes(target),
+  holdsCache: target => kitUiModules().query.includes(target),
 })
 
 export const ROLE_LITERALS = new Set(['owner', 'admin', 'member', 'support'])
@@ -289,13 +306,13 @@ export function parse(file, text) {
  * FAT, one reason per kind, when:
  *
  * - `api`     it talks to the server itself: imports the API client's callers (anything of
- *             `lib/api-client` but its error type and toasts), a stream or socket transport
- *             (`lib/sse`, `lib/aguiStream`, `lib/runAguiStream`, `lib/websocketClient`,
- *             `@ag-ui/*`), or calls `fetch` / `new EventSource` / `new WebSocket`. Server calls
+ *             kit-ui's `api/api-client` but its error type and toasts), a stream or socket
+ *             transport (kit-ui's `streams/sse`, `streams/aguiStream`, `streams/runAguiStream`,
+ *             `streams/websocketClient`, `@ag-ui/*`), or calls `fetch` / `new EventSource` / `new WebSocket`. Server calls
  *             live in a resource hook.
  *             Reading an error (`ApiError`, `isAiNotConfigured`) or raising a toast is not.
  * - `query`   it defines cache behaviour: a value import from `@tanstack/react-query`, or of the
- *             query keys or the module-level client (`lib/query-keys`, `lib/queryClient`). Queries,
+ *             query keys or the module-level client (kit-ui's `api/query-keys`, `api/queryClient`). Queries,
  *             mutations and invalidation live in a resource hook.
  * - `access`  it decides who may do what: a comparison of a `role` with a tenant role literal
  *             (`owner`, `admin`, `member`, `support`), or one expression combining two or more
