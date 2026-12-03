@@ -714,3 +714,34 @@ Node 26, the shared test Postgres on :5433 (a database per checkout). Deleted af
 | Cannot resolve by name | 589 (581 from tests; 3 escapes) | 236 test imports of private modules (made relative); 2 escapes (S0a) |
 | Text naming a moved file by path | 4,070 mentions | 1,534: code 254 in 94 files; guidance 140 in 34; manifests 171 in 4; other 44; history 825 and plans 100, never rewritten |
 | Cycles | none | none |
+
+---
+
+## As built
+
+### S0b and S0c: `SPLIT` empty, surfaces off package files (branch `kit/b1-surfaces`)
+
+- **`SPLIT`: 8 entries → 0.** `prompts.ts` (kit-ai → ai, shell) was cut: the three example
+  prompts now live in their agents' files (`examples/<key>.ts`), are listed in `registry.ts`'s
+  `AGENT_PROMPTS`, and reach the prompt registry through `createKitAgentsUnit(agents, prompts)`;
+  `CORE_PROMPT_REGISTRY` keeps the kit's seven. Dropped with evidence: `abilities.ts` (a generic
+  builder over units, no subject named), `routes/chat.ts` (no drizzle; the rules are in
+  `services/ai/conversations.ts`), `ChatPage.tsx` and `FactsBrowser.tsx` (thin by
+  `kit:thin-pages --report`), `agui.ts`, `mcp.ts`, `oauth.ts` (protocol routers, wholly their
+  package's; `agui.ts`'s three thread queries are a package-internal tidy-up).
+- **Surfaces: 51 entries named a file of the nine → 0** (measured on the base: 4 anchors,
+  31 paths, 10 registries, 6 recipe edits; the design's 40 counted the manifest entries before
+  the recipes). `tests/kit-only/surfaces-off-packages.test.ts` re-measures and pins the six
+  entries left in kit-tools and kit-evals (agent replay, the evals tree, the demo seed) for B2.
+  `feature-chat`, `-agents`, `-knowledge` are their pages, routes, page tests, mounts, `App.tsx`
+  routes, `NAV` items and `HOME_SECTIONS` entries (agents: also its unit's line in `kit.ts`),
+  anchored on their page; `example-cli-commands` is the registrations in `cli.ts` (anchor: a new
+  `apps/cli/tests/example-commands.test.ts`); `demo-seed` is `seed.ts` (the embedder stays in
+  kit-ai: the platform fake and the seed both use it).
+- **Removal proofs** (scratch clone, scaffold removed by hand): each feature's routes answer 404,
+  its pages and nav items are gone from the build, and the agents unit's two crons stop. What
+  stays: the services and their jobs (`chat.compact`, the `document.*` jobs), the `documents`
+  upload target, Home's server sections (computed, not rendered), the `AgentRunWorkflow` export.
+  The kit's own tests of the removed feature fail in such a copy (agents 63 files, knowledge 36,
+  chat 13 + 6), as on 0.52; they move into the packages with S2.
+- `check-ui-bundle` asks for the `RunPage` chunk only when the app has the page.

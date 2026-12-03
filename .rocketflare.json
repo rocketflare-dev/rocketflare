@@ -587,6 +587,10 @@
         "apps/web/tests/api/agent-volume.test.ts",
         "apps/web/tests/api/agent-run-routes.test.ts",
         "apps/web/tests/ui/home-runs.test.tsx",
+        "apps/web/tests/ui/agents-page.test.tsx",
+        "apps/web/tests/ui/run-page.test.tsx",
+        "apps/web/tests/ui/run-agent-modal.test.tsx",
+        "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
         "apps/web/scripts/agent-replay.ts",
         "apps/web/scripts/lib/agent-replay.ts",
         "apps/web/tests/config/agent-replay-script.test.ts",
@@ -607,8 +611,15 @@
       "anchor": "apps/web/src/ui/pages/documents/DocumentsPage.tsx",
       "paths": [
         "apps/web/src/ui/pages/documents/**",
+        "apps/web/src/ui/pages/knowledge/**",
         "apps/web/src/api/routes/ai-documents.ts",
-        "apps/web/src/api/routes/knowledge.ts"
+        "apps/web/src/api/routes/knowledge.ts",
+        "apps/web/tests/ui/documents-page.test.tsx",
+        "apps/web/tests/ui/document-view.test.tsx",
+        "apps/web/tests/ui/search-page.test.tsx",
+        "apps/web/tests/ui/knowledge-browse.test.tsx",
+        "apps/web/tests/ui/knowledge-review.test.tsx",
+        "apps/web/tests/ui/knowledge-entity-page.test.tsx"
       ],
       "registries": [
         "apps/web/src/api/index.ts",

@@ -234,8 +234,12 @@ export function measureUiBundle(dist) {
   }
 }
 
-/** The problems with the bundle in `dist` (`index.html` + `assets/`); empty when it holds. */
-export function checkUiBundle(dist) {
+/**
+ * The problems with the bundle in `dist` (`index.html` + `assets/`); empty when it holds.
+ * `runPage`: the app has the run workspace (`ui/pages/agents/RunPage.tsx`; an app that removed
+ * the `feature-agents` surface has not), so it must be its own chunk.
+ */
+export function checkUiBundle(dist, { runPage = true } = {}) {
   const assets = path.join(dist, 'assets')
   if (!existsSync(assets)) return [`${assets} does not exist — run vite build first`]
   const chunks = readdirSync(assets).filter(f => f.endsWith('.js'))
@@ -261,7 +265,7 @@ export function checkUiBundle(dist) {
   }
   // The run workspace is reached from a notification by people who may never open any other AI
   // surface, so the shell must not pay for it.
-  if (chunks.filter(f => f.startsWith('RunPage-')).length !== 1) {
+  if (runPage && chunks.filter(f => f.startsWith('RunPage-')).length !== 1) {
     problems.push('the run workspace is not its own lazy chunk (RunPage-*.js)')
   }
   for (const file of chunks) {
@@ -331,7 +335,8 @@ export function describeUiBundle(m) {
 }
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
-  const problems = checkUiBundle(DIST)
+  const runPage = existsSync(new URL('../src/ui/pages/agents/RunPage.tsx', import.meta.url))
+  const problems = checkUiBundle(DIST, { runPage })
   if (problems.length) {
     console.error(
       `✖ ui bundle (.claude/rules/kit/ui.md, chunk discipline):\n  ${problems.join('\n  ')}`
