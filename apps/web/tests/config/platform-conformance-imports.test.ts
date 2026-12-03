@@ -10,26 +10,43 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
+import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
 
+const REPO = path.resolve(__dirname, '../../../..')
 const DIR = path.resolve(__dirname, '../kit/conformance/platform')
+const DIR_REL = path.relative(REPO, DIR).split(path.sep).join('/')
 
-/** What a platform suite may import. */
-const ALLOWED = new Set([
-  'vitest',
-  'zod',
-  '@rocketflare/shared/kit/jobs',
-  '@rocketflare/shared/ai/config',
-  '@rocketflare/shared/ai/embeddings',
-  '@rocketflare/shared/kit/realtime',
-  '@/platform/types',
+/** The libraries a platform suite may import, by name. */
+const LIBRARIES = new Set(['vitest', 'zod'])
+
+/**
+ * The files a platform suite may import, by package and subpath (`scripts/lib/kit-files.mjs`), so
+ * the list holds wherever the packages are and however the import is spelled.
+ */
+const ALLOWED_MODULES = [
+  'kit-contracts/kit/jobs',
+  'kit-contracts/ai/config',
+  'kit-contracts/ai/embeddings',
+  'kit-contracts/kit/realtime',
+  'kit-core/platform/types',
   // The kit's Workers AI adapters: written against `ModelRuntime` alone (`platform-ai.test.ts`
   // holds them to it), they are how every caller reads a hosted model's answer.
-  '@/api/services/ai/client',
-  '@/api/services/ai/errors',
-  '@/api/services/ai/rerank',
-  '@/api/services/ai/types',
-  '../index',
+  'kit-ai/services/ai/client',
+  'kit-ai/services/ai/errors',
+  'kit-ai/services/ai/rerank',
+  'kit-ai/services/ai/types',
+]
+/** The suites' own marker module, beside them. */
+const ALLOWED = new Set([
+  ...ALLOWED_MODULES.map(key => kitFile(key)),
+  importTarget(`${DIR_REL}/x.ts`, '../index'),
 ])
+
+/** What `specifier` reaches from a suite: its file, or the specifier itself for a library. */
+const reached = (file: string, specifier: string) =>
+  LIBRARIES.has(specifier)
+    ? specifier
+    : (importTarget(`${DIR_REL}/${file}`, specifier) ?? `unresolved ${specifier}`)
 
 function importsOf(file: string): string[] {
   const source = ts.createSourceFile(
@@ -80,7 +97,16 @@ describe('the platform conformance suites import only the neutral seam', () => {
     )
   })
 
+  it('resolves every allowed module', () => {
+    expect([...ALLOWED].every(Boolean)).toBe(true)
+  })
+
   it.each(SUITES)('%s', file => {
-    expect(importsOf(file).filter(specifier => !ALLOWED.has(specifier))).toEqual([])
+    expect(
+      importsOf(file).filter(specifier => {
+        const target = reached(file, specifier)
+        return !LIBRARIES.has(target) && !ALLOWED.has(target)
+      })
+    ).toEqual([])
   })
 })

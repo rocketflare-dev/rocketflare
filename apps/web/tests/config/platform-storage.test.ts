@@ -25,6 +25,7 @@ import { kit } from '@/kit'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { cloudflareBucket, cloudflareStorage, createR2Storage } from '@/platform/cloudflare/storage'
 import { StorageObjectExistsError } from '@/platform/types'
+import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
 import { createTestEnv, MemoryR2Bucket, stubs } from '../mocks/bindings'
 import { MemoryStorage } from '../mocks/storage'
 
@@ -163,18 +164,19 @@ describe('the neutral side names no R2', () => {
   // These hold the upload policy and its callers; only `src/platform/cloudflare/` may know it is
   // R2. The upload service's nightly prune reaches its buckets through the cron's platform too.
   const NEUTRAL = [
-    'platform/types.ts',
-    'api/services/storage.ts',
-    'api/services/uploads/service.ts',
-    'api/services/uploads/targets.ts',
-    'api/routes/files.ts',
-    'api/routes/ai-documents.ts',
-    'api/routes/uploads.ts',
-    'api/queues/handlers/tenant-purge.ts',
-    'api/queues/handlers/document-convert.ts',
+    'kit-core/platform/types',
+    'kit-core/services/storage',
+    'kit-core/services/uploads/service',
+    'kit-core/services/uploads/targets',
+    'apps/web/src/api/routes/files.ts',
+    'apps/web/src/api/routes/ai-documents.ts',
+    'apps/web/src/api/routes/uploads.ts',
+    'kit-core/queues/handlers/tenant-purge',
+    'kit-ai/queues/handlers/document-convert',
   ]
+  /** A kit key's or an app path's text (`scripts/lib/kit-files.mjs`), wherever the file is. */
   const source = (file: string) =>
-    readFileSync(fileURLToPath(new URL(`../../src/${file}`, import.meta.url)), 'utf8')
+    readFileSync(fileURLToPath(new URL(`../../../../${fileOf(file)}`, import.meta.url)), 'utf8')
 
   it.each(NEUTRAL)('%s', file => {
     const text = source(file)
@@ -188,7 +190,7 @@ describe('the neutral side names no R2', () => {
 
   it('the R2 implementation loads outside the Workers runtime', () => {
     // `pnpm seed` and the plugin API reach `cloudflarePlatform` under Node.
-    for (const file of ['platform/cloudflare/storage.ts', 'platform/cloudflare/sigv4.ts']) {
+    for (const file of ['kit-platform-cloudflare/storage', 'kit-platform-cloudflare/sigv4']) {
       expect(source(file)).not.toMatch(/from 'cloudflare:workers'/)
     }
   })

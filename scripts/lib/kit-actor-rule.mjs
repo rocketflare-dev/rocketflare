@@ -43,7 +43,9 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { analyse } from './kit-boundaries.mjs'
+import { analyse, classifyFile, compileMap } from './kit-boundaries.mjs'
+import { kitFile } from './kit-files.mjs'
+import { subpathOf } from './kit-packages.mjs'
 import { packageEntries } from './ledger-entries.mjs'
 import { createProgram, loadTypeScript } from './ledger-hash.mjs'
 import { LEDGER_ENTRIES } from './surface.mjs'
@@ -74,8 +76,8 @@ export const PLUGIN_ENTRIES = Object.freeze([
 /** The group a plugin entry's own file is reported under (the shell barrel is no package's). */
 export const PLUGIN_ENTRY_GROUP = 'plugin-entries'
 
-/** Where `Actor` and its kinds are declared. */
-export const ACTOR_FILE = 'apps/web/src/permissions/actor.ts'
+/** Where `Actor` and its kinds are declared: package and subpath (`./kit-files.mjs`). */
+export const ACTOR_FILE = 'kit-core/permissions/actor'
 export const ACTOR_TYPES = Object.freeze(['Actor', 'PersonActor', 'SystemActor', 'PublicActor'])
 
 /** The baseline of judged functions that fail: may only shrink. */
@@ -102,58 +104,58 @@ export const EXEMPTION_KINDS = Object.freeze(['deprecated', 'read-only', 'by-des
 
 /**
  * Named exemptions: a judged function that touches a tenant's rows with no actor, matched by file
- * and name. Each has a `kind` the checker confirms and a `reason` in words.
+ * (a kit file by package and subpath, `./kit-files.mjs`) and name. Each has a `kind` the checker confirms and a `reason` in words.
  */
 export const ACTOR_EXEMPT = Object.freeze([
   Object.freeze({
-    file: 'apps/web/src/api/services/activity.ts',
+    file: 'kit-core/services/activity',
     name: 'recordActivity',
     kind: 'deprecated',
     reason: `${DEPRECATED_REASON}: the old form of \`recordActivityAs\`, which six published plugins call; handed no context, it records no actor (the three columns stay null, as every row before them)`,
   }),
   Object.freeze({
-    file: 'apps/web/src/api/services/notifications.ts',
+    file: 'kit-core/services/notifications',
     name: 'notify',
     kind: 'by-design',
     reason:
       'a notification is a message TO `userId`, with no actor columns; the act that caused it is recorded by the caller’s own activity or audit row',
   }),
   Object.freeze({
-    file: 'apps/web/src/api/services/notifications.ts',
+    file: 'kit-core/services/notifications',
     name: 'notifyMany',
     kind: 'by-design',
     reason: 'as `notify`: messages to people, the act recorded by the caller’s own row',
   }),
   Object.freeze({
-    file: 'apps/web/src/api/services/ai/usage.ts',
+    file: 'kit-ai/services/ai/usage',
     name: 'recordUsage',
     kind: 'by-design',
     reason:
       'a meter: `userId` is who is billed and whose daily cap it counts against, `domain` the unit; who acted is on the activity or audit row of the same work',
   }),
   Object.freeze({
-    file: 'apps/web/src/api/services/domain-switch.ts',
+    file: 'kit-core/services/domain-switch',
     name: 'requireUnitOn',
     kind: 'read-only',
     reason:
       'a guard whose answer is the same for every caller by design: a unit switched off runs no code whoever calls',
   }),
   Object.freeze({
-    file: 'apps/web/src/api/services/ai/ingest.ts',
+    file: 'kit-ai/services/ai/ingest',
     name: 'ingestText',
     kind: 'by-design',
     reason:
       'the step under the doors that admit a caller (the documents route’s `create Document`, the SDK’s `ingestDocument(ctx, …)`, an agent’s tool); the jobs it queues are stamped by the producer it is handed',
   }),
   Object.freeze({
-    file: 'apps/web/src/plugins/api/ai.ts',
+    file: 'kit-sdk/ai',
     name: 'chatModelAvailableWith',
     kind: 'read-only',
     reason:
       'its answer is the organisation’s configuration (is a chat model set up?): the same for every caller',
   }),
   Object.freeze({
-    file: 'apps/web/src/plugins/api/index.ts',
+    file: 'kit-sdk',
     name: 'chatModelAvailable',
     kind: 'read-only',
     reason: 'the published form of `chatModelAvailableWith`, over the app’s platform: as it',
@@ -371,9 +373,13 @@ export function measureActorRule({
   repoRoot = REPO_ROOT,
   cache = new Map(),
   uses = [],
-  exemptions = ACTOR_EXEMPT,
+  exemptions: named = ACTOR_EXEMPT,
   pluginEntries = PLUGIN_ENTRIES,
 } = {}) {
+  // A kit key names its file wherever the package is; any other entry is a repo path already.
+  const exemptions = named.map(e =>
+    /^kit-[a-z-]+(?:\/|$)/.test(e.file) ? { ...e, file: kitFile(e.file, { repoRoot }) } : e
+  )
   const ts = loadTypeScript()
   const SF = ts.SymbolFlags
   const placed = analyse(repoRoot).files
@@ -474,7 +480,7 @@ export function measureActorRule({
   // -- the actor types
   const actorSymbols = new Set()
   {
-    const sf = program.getSourceFile(path.join(repoRoot, ACTOR_FILE))
+    const sf = program.getSourceFile(path.join(repoRoot, kitFile(ACTOR_FILE, { repoRoot })))
     const mod = sf && checker.getSymbolAtLocation(sf)
     if (!mod) throw new Error(`${ACTOR_FILE}: not in the program`)
     for (const s of checker.getExportsOfModule(mod)) {
@@ -540,21 +546,40 @@ export function formatActorBaseline(lines) {
  */
 export function checkActorRule(measure, baseline) {
   const failing = measure.functions.filter(f => f.judged && f.fails).map(f => `${f.file}#${f.name}`)
-  const known = new Set(baseline)
+  const known = new Set(baseline.map(actorLineKey))
   const now = new Set(failing)
+  const nowKeys = new Set(failing.map(actorLineKey))
   return {
     failing: [...now].sort(),
-    failures: [...now].filter(k => !known.has(k)).sort(),
-    fixed: baseline.filter(k => !now.has(k)).sort(),
+    failures: [...now].filter(k => !known.has(actorLineKey(k))).sort(),
+    fixed: baseline.filter(k => !nowKeys.has(actorLineKey(k))).sort(),
     stale: measure.stale,
     problems: measure.problems,
   }
 }
 
-/** The baseline `--update` writes: today's lines MINUS what no longer fails. Never adds one. */
+/**
+ * The baseline `--update` writes: today's lines MINUS what no longer fails. Never adds one; a line
+ * whose package file moved is written at the file's new path.
+ */
 export function updatedActorBaseline(check, baseline) {
-  const now = new Set(check.failing)
-  return baseline.filter(k => now.has(k))
+  const known = new Set(baseline.map(actorLineKey))
+  return check.failing.filter(k => known.has(actorLineKey(k)))
+}
+
+let classifier = null
+/**
+ * A baseline line as the function it names: `<package>/<subpath>#<name>` for a package file, so a
+ * line written before the package moved still names the same function after; any other line as is.
+ */
+export function actorLineKey(line) {
+  const at = line.lastIndexOf('#')
+  if (at === -1) return line
+  const file = line.slice(0, at)
+  classifier ??= compileMap()
+  const placed = classifyFile(file, { map: classifier, domains: [] })
+  const sub = placed.kind === 'package' ? subpathOf(placed.group, file) : null
+  return sub ? `${placed.group}/${sub.replace(/^\.\/?/, '')}${line.slice(at)}` : line
 }
 
 /** Counts per package: `{ [pkg]: { functions, touch, fail } }`, and by reach and tier. */

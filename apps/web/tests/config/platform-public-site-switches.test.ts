@@ -7,14 +7,13 @@
  * stores each unit's value under `public-site-switch:<unit id>` (a stored format) with no TTL;
  * and the kit-core service writes a fresh value each time and reads back null with no store.
  */
-import { readFileSync } from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
 import { bumpPublicSiteSwitch, readPublicSiteSwitch } from '@/api/services/public-site-switch'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { cloudflarePlatform } from '@/platform/cloudflare/platform'
 import { EMPTY_PLATFORM } from '@/platform/types'
+import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { createTestEnv, MemoryKV } from '../mocks/bindings'
 
 describe('Cloudflare: the platform builder', () => {
@@ -56,10 +55,7 @@ describe('the kill switch service', () => {
   })
 
   it('names no KV and reads no binding', () => {
-    const source = readFileSync(
-      fileURLToPath(new URL('../../src/api/services/public-site-switch.ts', import.meta.url)),
-      'utf8'
-    )
+    const source = readKitFile('kit-core/services/public-site-switch')
     expect(source).not.toMatch(/RATE_LIMIT_KV|KVNamespace|AppBindings/)
   })
 })

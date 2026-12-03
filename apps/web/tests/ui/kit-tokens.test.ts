@@ -7,7 +7,7 @@
  *
  * Pure parsing — the jsdom project only because it lives beside `contrast.test.ts`.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { KIT_TOKENS } from '@/ui/lib/tokens'
@@ -19,12 +19,14 @@ import {
   stripComments,
   themeTokens,
 } from '../../../../scripts/lib/contrast.mjs'
+import { importTarget, kitFile, kitFiles, readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 
-const UI = path.resolve(__dirname, '../../src/ui')
-const read = (rel: string) => readFileSync(path.join(UI, rel), 'utf8')
-const KIT_CSS = stripComments(read('styles/kit.css'))
-const THEME_CSS = read('theme.css')
-const BRAND_CSS = read('../shared/theme-tokens.css')
+const REPO = path.resolve(__dirname, '../../../..')
+const SRC = path.resolve(__dirname, '../../src')
+const read = (rel: string) => readFileSync(path.join(SRC, rel), 'utf8')
+const KIT_CSS = stripComments(readKitFile('kit-ui/styles/kit.css'))
+const THEME_CSS = read('ui/theme.css')
+const BRAND_CSS = read('shared/theme-tokens.css')
 const NAMES = Object.keys(KIT_TOKENS)
 
 /** The body of the one `:where(:root) { … }` block of the kit's stylesheet. */
@@ -36,13 +38,9 @@ function fallbackBlock(css: string): string {
 
 /** The kit's UI source: the folders the kit's stylesheet scans (`kit-ui`), every .ts/.tsx. */
 function kitUiSources(): string[] {
-  const walk = (abs: string): string[] =>
-    readdirSync(abs, { withFileTypes: true }).flatMap(e =>
-      e.isDirectory() ? walk(path.join(abs, e.name)) : [path.join(abs, e.name)]
-    )
-  return ['components', 'hooks', 'lib', 'stores']
-    .flatMap(dir => walk(path.join(UI, dir)))
-    .filter(f => /\.tsx?$/.test(f))
+  return kitFiles(['kit-ui/components', 'kit-ui/hooks', 'kit-ui/lib', 'kit-ui/stores'], {
+    match: /\.tsx?$/,
+  })
 }
 
 /** Every custom property `text` reads: `var(--x)`, Tailwind's `(--x)`, and a quoted `'--x'`. */
@@ -75,7 +73,7 @@ describe('KIT_TOKENS', () => {
     const unknown = new Map<string, string>()
     const sources = [
       { file: 'styles/kit.css', text: KIT_CSS },
-      ...kitUiSources().map(f => ({ file: path.relative(UI, f), text: readFileSync(f, 'utf8') })),
+      ...kitUiSources().map(f => ({ file: f, text: readFileSync(path.join(REPO, f), 'utf8') })),
     ]
     for (const { file, text } of sources) {
       for (const token of tokensRead(text)) {
@@ -102,13 +100,18 @@ describe("the app's entry stylesheet", () => {
   it('imports the brand, then the theme tokens, then the kit', () => {
     // The tokens must come before the kit's rules: with the kit's stylesheet first, shared rules
     // are emitted in another order, and an `@import` after a rule is refused outright.
-    const imports = [...stripComments(read('index.css')).matchAll(/^@import\s+"([^"]+)"/gm)]
-    expect(imports.map(m => m[1])).toEqual([
+    const imports = [...stripComments(read('ui/index.css')).matchAll(/^@import\s+"([^"]+)"/gm)]
+    expect(imports.map(m => m[1]).slice(0, 3)).toEqual([
       'tailwindcss',
       '../shared/theme-tokens.css',
       './theme.css',
-      './styles/kit.css',
     ])
+    // The kit's stylesheet last, wherever kit-ui is: by a relative path in place, by the
+    // package's `styles.css` export once it has moved.
+    expect(imports).toHaveLength(4)
+    expect(importTarget('apps/web/src/ui/index.css', imports[3][1])).toBe(
+      kitFile('kit-ui/styles/kit.css')
+    )
   })
 })
 

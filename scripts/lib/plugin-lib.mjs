@@ -17,6 +17,7 @@ import fs from 'node:fs'
 import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { kitFile } from './kit-files.mjs'
 import { pluginDevProblems } from './plugin-dev.mjs'
 import { shapeExceptionProblems } from './plugin-shape.mjs'
 import { sortManifestProblems } from './plugin-sort.mjs'
@@ -4105,7 +4106,7 @@ export function egressProblems(report, declarations = [], builders = []) {
   const fileOf = (unit, tool, kind) =>
     declarations.find(d => d.pluginId === unit && d.tools.some(t => t.name === tool))?.file ??
     (unit === 'core'
-      ? 'apps/web/src/api/services/ai/tools/index.ts'
+      ? kitFile('kit-ai/services/ai/tools')
       : kind === 'domain'
         ? `apps/web/src/${unit}/`
         : `apps/web/src/plugins/${unit}/`)
@@ -4209,7 +4210,7 @@ export function governanceProblems(report, declarations = []) {
   const out = []
   const fileOf = f =>
     f.unitKind === 'core'
-      ? 'apps/web/src/api/services/ai/tools/index.ts'
+      ? kitFile('kit-ai/services/ai/tools')
       : f.unitKind === 'domain'
         ? `apps/web/src/${f.unit}/`
         : `apps/web/src/plugins/${f.unit}/`

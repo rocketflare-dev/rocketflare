@@ -8,7 +8,7 @@
  * plugins kit.yml's CI job adds are left out: their exports and their tables' relations
  * (`./added-plugins.ts`).
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
   createTableRelationsHelpers,
@@ -20,12 +20,31 @@ import {
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
+import { importTarget, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { createExportReader } from '../../../../scripts/lib/module-exports.mjs'
 import { resolveSpecifier } from '../../../../scripts/lib/surface.mjs'
 import { addedPluginSchemaFiles } from './added-plugins'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
+/** The app's barrel and relations (shell), and the kit's files by package and subpath. */
 const SCHEMA_DIR = 'apps/web/src/db/schema'
+const BARREL = `${SCHEMA_DIR}/index.ts`
+const RELATIONS = `${SCHEMA_DIR}/relations.ts`
+const KIT_FACADE = kitFile('kit-sdk/db/schema/kit')
+const SLICES = {
+  core: kitFile('kit-core/db/schema/pkg/core'),
+  ai: kitFile('kit-ai/db/schema/pkg/ai'),
+  agents: kitFile('kit-agents/db/schema/pkg/agents'),
+  mcp: kitFile('kit-mcp/db/schema/pkg/mcp'),
+} as const
+/** Every package's schema folder: one folder in place, one per package once they move. */
+const SCHEMA_FOLDERS = [
+  'kit-core/db/schema',
+  'kit-ai/db/schema',
+  'kit-agents/db/schema',
+  'kit-mcp/db/schema',
+  'kit-sdk/db/schema',
+]
 
 interface Before {
   barrel: string[]
@@ -81,11 +100,11 @@ function relationsNow(): Before['relations'] {
 
 describe('the schema barrel across its split into package slices', () => {
   it('exports the same names, of the same kinds', () => {
-    expect(exportsOf(`${SCHEMA_DIR}/index.ts`).filter(e => !added.has(e))).toEqual(before.barrel)
+    expect(exportsOf(BARREL).filter(e => !added.has(e))).toEqual(before.barrel)
   })
 
   it('leaves the declared plugin entry `@/db/schema/kit` unchanged', () => {
-    expect(exportsOf(`${SCHEMA_DIR}/kit.ts`)).toEqual(before.kit)
+    expect(exportsOf(KIT_FACADE)).toEqual(before.kit)
   })
 
   it('composes the same relations: every table, field, target and column', () => {
@@ -94,36 +113,36 @@ describe('the schema barrel across its split into package slices', () => {
 
   it('puts every kit table file in exactly one slice, the one its package owns', () => {
     const map = compileMap()
-    const slices = ['core', 'ai', 'agents', 'mcp'] as const
     const sliceOf = new Map<string, string>()
-    for (const slice of slices) {
-      const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, `pkg/${slice}.ts`), 'utf8')
+    for (const [slice, sliceFile] of Object.entries(SLICES)) {
+      const source = readFileSync(path.join(REPO_ROOT, sliceFile), 'utf8')
       // A slice re-exports each file whole: `export *`, or every name written out (kit-core's).
-      for (const [, file] of source.matchAll(
-        /^export (?:\*|\{[^}]*\}) from '\.\.\/([a-z_-]+)'$/gm
-      )) {
-        expect(sliceOf.has(file as string), `${file} is in two slices`).toBe(false)
-        const own = reader.exportsOf(`${SCHEMA_DIR}/${file}.ts`).map(e => e.name)
-        const sliced = new Set(reader.exportsOf(`${SCHEMA_DIR}/pkg/${slice}.ts`).map(e => e.name))
+      for (const [, specifier] of source.matchAll(/^export (?:\*|\{[^}]*\}) from '([^']+)'$/gm)) {
+        const file = importTarget(sliceFile, specifier as string) as string
+        expect(file, `${sliceFile}: ${specifier} names a file`).toBeTruthy()
+        expect(sliceOf.has(file), `${file} is in two slices`).toBe(false)
+        const own = reader.exportsOf(file).map(e => e.name)
+        const sliced = new Set(reader.exportsOf(sliceFile).map(e => e.name))
         expect(
           own.filter(n => !sliced.has(n)),
           `${file}: names the slice leaves out`
         ).toEqual([])
-        sliceOf.set(file as string, slice)
+        sliceOf.set(file, slice)
         // The slice's package owns the file (the package map in scripts/lib/kit-packages.mjs).
-        const owner = classifyFile(`${SCHEMA_DIR}/${file}.ts`, { map, domains: [] })
+        const owner = classifyFile(file, { map, domains: [] })
         expect('group' in owner ? owner.group : owner, file).toBe(`kit-${slice}`)
       }
     }
-    // The barrel, the shell's relations and the plugin facade are not tables of any package.
-    const tableFiles = readdirSync(path.join(REPO_ROOT, SCHEMA_DIR))
-      .filter(f => f.endsWith('.ts') && !['index.ts', 'relations.ts', 'kit.ts'].includes(f))
-      .map(f => f.replace(/\.ts$/, ''))
+    // The barrel, the shell's relations and the plugin facade are not tables of any package; the
+    // slices and their parts sit in `pkg/`.
+    const tableFiles = kitFiles(SCHEMA_FOLDERS, { match: /\.ts$/ }).filter(
+      f => !f.includes('/pkg/') && ![BARREL, RELATIONS, KIT_FACADE].includes(f)
+    )
     expect([...sliceOf.keys()].sort()).toEqual(tableFiles.sort())
   })
 
   it('composes the kit relation parts in `relations.ts`, writing no kit field inline', () => {
-    const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, 'relations.ts'), 'utf8')
+    const source = readFileSync(path.join(REPO_ROOT, RELATIONS), 'utf8')
     // Every field of a kit table's `relations()` call comes from a part (`pkg/*-relations.ts`).
     expect(source).not.toMatch(/helpers\.(many|one)\(/)
     const spreads = [...source.matchAll(/\.\.\.(\w+)\(helpers\)/g)].map(m => m[1])
@@ -148,7 +167,7 @@ describe('the schema barrel across its split into package slices', () => {
     const importers = analyse(REPO_ROOT)
       .edges.filter(
         (e: { to: string; fromGroup?: string }) =>
-          e.to === `${SCHEMA_DIR}/index.ts` && e.fromGroup?.startsWith('kit-')
+          e.to === BARREL && e.fromGroup?.startsWith('kit-')
       )
       .map((e: { from: string }) => e.from)
       .sort()
@@ -156,16 +175,18 @@ describe('the schema barrel across its split into package slices', () => {
   })
 
   it('reaches no table file directly from the barrel: it composes the slices', () => {
-    const source = readFileSync(path.join(REPO_ROOT, SCHEMA_DIR, 'index.ts'), 'utf8')
-    const lines = [...source.matchAll(/^export \* from '([^']+)'$/gm)].map(m => m[1])
-    expect(lines).toEqual([
-      '../../app-schema',
-      '../../plugins/schema',
-      './pkg/agents',
-      './pkg/ai',
-      './pkg/core',
-      './pkg/mcp',
-      './relations',
+    const source = readFileSync(path.join(REPO_ROOT, BARREL), 'utf8')
+    const lines = [...source.matchAll(/^export \* from '([^']+)'$/gm)].map(m => m[1] as string)
+    // What each line names, wherever the slices are: by a relative path in place, by package name
+    // once they move.
+    expect(lines.map(spec => importTarget(BARREL, spec))).toEqual([
+      'apps/web/src/app-schema.ts',
+      'apps/web/src/plugins/schema.ts',
+      SLICES.agents,
+      SLICES.ai,
+      SLICES.core,
+      SLICES.mcp,
+      RELATIONS,
     ])
   })
 })

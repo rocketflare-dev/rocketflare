@@ -59,6 +59,7 @@ import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
 import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
 import { queryKeys } from '@/ui/lib/query-keys'
 import { serverUnits } from '@/units/server'
+import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
 import {
   DECLARED_ENTRIES,
@@ -987,11 +988,11 @@ describe('installed plugins', () => {
   })
 
   it('keeps the feature resolver off the barrel, which reads plugins before createRouter exists', () => {
-    const file = 'apps/web/src/permissions/features.ts'
-    const specifiers = staticImports(readFileSync(path.join(REPO_ROOT, file), 'utf8')).map(
-      i => i.specifier
+    const file = kitFile('kit-core/permissions/features')
+    const targets = staticImports(readFileSync(path.join(REPO_ROOT, file), 'utf8')).map(i =>
+      importTarget(file, i.specifier)
     )
-    expect(specifiers).not.toContain('../plugins/server')
+    expect(targets).not.toContain('apps/web/src/plugins/server.ts')
   })
 
   it('keeps every UI entry free of pages and heavy dependencies', () => {

@@ -12,6 +12,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
 import {
   applyBrand,
   applyReplacements,
@@ -23,7 +24,8 @@ import {
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const names = deriveNames('my-app', 'My App', { domain: 'example.com' })
-const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
+/** A file's text: a kit file by package and subpath, anything else by its repo path. */
+const read = (rel: string) => readFileSync(path.join(REPO_ROOT, fileOf(rel)), 'utf8')
 /** The file as a renamed copy would hold it. */
 const renamed = (rel: string) =>
   rel === BRAND_TS
@@ -41,10 +43,7 @@ describe('a renamed copy: the app’s names move', () => {
     expect(brand).toContain("name: 'My App',")
     // Nothing else holds them: the queue and the key prefix are derived at run time, so the
     // rename changes nothing in either file but the workspace scope, which Phase B settles.
-    for (const file of [
-      'apps/web/src/api/services/jobs.ts',
-      'apps/web/src/api/utils/core/hash.ts',
-    ]) {
+    for (const file of ['kit-core/services/jobs', 'kit-core/utils/core/hash']) {
       expect(renamed(file), file).toBe(read(file).replaceAll('@rocketflare/', '@my-app/'))
     }
   })
@@ -61,7 +60,7 @@ describe('a renamed copy: the app’s names move', () => {
   })
 
   it('the names stopped on, which a copy holds data under', () => {
-    expect(renamed('apps/web/src/db/schema/rls.ts')).toContain("APP_ROLE = 'my_app_app'")
+    expect(renamed('kit-core/db/schema/rls')).toContain("APP_ROLE = 'my_app_app'")
     expect(renamed('scripts/lib/test-db.mjs')).toContain("COMMENT_PREFIX = 'my-app-test-checkout:'")
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(renamed('apps/web/scripts/lib/seed.ts')).toContain('`my-app-demo:${key}`')
@@ -70,18 +69,16 @@ describe('a renamed copy: the app’s names move', () => {
 
 describe('a renamed copy: the kit’s names stay', () => {
   it('its name, the OTLP scope and the reserved plugin-id word', () => {
-    expect(renamed('packages/shared/src/kit/name.ts')).toContain("KIT_NAME = 'rocketflare'")
+    expect(renamed('kit-contracts/kit/name')).toContain("KIT_NAME = 'rocketflare'")
   })
 
   it('the span attributes and the process-wide Symbols', () => {
-    const attrs = renamed('apps/web/src/api/observability/genai-attributes.ts')
+    const attrs = renamed('kit-core/observability/genai-attributes')
     expect(attrs).toContain("tenantId: 'rocketflare.tenant_id'")
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(attrs).toContain('attrs[`rocketflare.${key}`]')
-    expect(renamed('apps/web/src/api/services/traces.ts')).toContain(
-      "attributes->>'rocketflare.name'"
-    )
-    expect(renamed('apps/web/src/api/services/domain-switch.ts')).toContain(
+    expect(renamed('kit-agents/services/traces')).toContain("attributes->>'rocketflare.name'")
+    expect(renamed('kit-core/services/domain-switch')).toContain(
       "Symbol.for('rocketflare.publicUnit')"
     )
     expect(renamed('apps/web/tests/helpers/network-guard.ts')).toContain(
@@ -90,15 +87,13 @@ describe('a renamed copy: the kit’s names stay', () => {
   })
 
   it('the signed-state label, the eval targets, the tooling switches and the themes', () => {
-    expect(renamed('apps/web/src/plugins/api/secrets.ts')).toContain(
-      "STATE_KEY_INFO = 'rocketflare:signed-state:v1'"
-    )
+    expect(renamed('kit-sdk/secrets')).toContain("STATE_KEY_INFO = 'rocketflare:signed-state:v1'")
     expect(renamed('apps/evals/kit/judge-harness.ts')).toContain("name: 'rocketflare-judge'")
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(renamed('apps/evals/kit/agent-target.ts')).toContain('`rocketflare-agent:${agentKey}`')
     expect(renamed('apps/evals/kit/skill-target.ts')).toContain('a copy of the Rocketflare kit')
     expect(renamed('scripts/kit-guard.mjs')).toContain('ROCKETFLARE_GUARD=0')
-    expect(renamed('apps/web/src/ui/components/ThemeToggle.tsx')).toContain(
+    expect(renamed('kit-ui/components/ThemeToggle')).toContain(
       "THEMES = ['rocketflare-light', 'rocketflare-dark']"
     )
   })

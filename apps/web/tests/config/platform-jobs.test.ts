@@ -8,7 +8,7 @@
  * The capability's rules themselves are the conformance suite's
  * (`platform-jobs-conformance.test.ts`), run on Cloudflare and on the in-memory recorder.
  */
-import { readdirSync, readFileSync } from 'node:fs'
+import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { contracts } from '@rocketflare/shared/contracts'
 import ts from 'typescript6'
@@ -39,6 +39,7 @@ import {
   SEND_BATCH_LIMIT,
 } from '@/platform/validated-jobs'
 import { jobCtx } from '@/plugins/api/jobs'
+import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
 import { createTestEnv, stubs } from '../mocks/bindings'
 
@@ -171,18 +172,19 @@ describe('the jobs capability carries the app’s contracts', () => {
 
 // ---- The neutral side never names a Cloudflare queue type ----------------------------------
 
-const SRC = path.resolve(__dirname, '../../src')
+const REPO = path.resolve(__dirname, '../../../..')
 
-/** What `queueHandler` (the Cloudflare entry) calls, and every producer that takes a queue. */
+/**
+ * What `queueHandler` (the Cloudflare entry) calls, and every producer that takes a queue:
+ * repo-relative, by package and subpath (`scripts/lib/kit-files.mjs`).
+ */
 const NEUTRAL_FILES = [
-  'platform/types.ts',
-  'platform/host.ts',
-  'api/queues/jobs.ts',
-  ...readdirSync(path.join(SRC, 'api/queues/handlers'))
-    .filter(f => f.endsWith('.ts'))
-    .map(f => `api/queues/handlers/${f}`),
-  'api/services/jobs.ts',
-  'api/services/events/emit.ts',
+  kitFile('kit-core/platform/types'),
+  kitFile('kit-core/platform/host'),
+  kitFile('kit-core/queues/jobs'),
+  ...kitFiles(['kit-core/queues/handlers', 'kit-ai/queues/handlers'], { match: /\.ts$/ }),
+  kitFile('kit-core/services/jobs'),
+  kitFile('kit-core/services/events/emit'),
 ]
 
 /** The Workers runtime's queue and invocation globals (`worker-configuration.d.ts`). */
@@ -201,7 +203,7 @@ const CLOUDFLARE_TYPES = new Set([
 function referencesOf(file: string): { modules: string[]; types: string[] } {
   const source = ts.createSourceFile(
     file,
-    readFileSync(path.join(SRC, file), 'utf8'),
+    readFileSync(path.join(REPO, file), 'utf8'),
     ts.ScriptTarget.Latest,
     true
   )
@@ -226,8 +228,8 @@ function referencesOf(file: string): { modules: string[]; types: string[] } {
 
 describe('the jobs consumer and producers are platform-neutral', () => {
   it('the guard sees a Cloudflare type where there is one', () => {
-    expect(referencesOf('platform/cloudflare/queue.ts').types).toContain('MessageBatch')
-    expect(referencesOf('platform/cloudflare/jobs.ts').types).toContain('Queue')
+    expect(referencesOf(kitFile('kit-platform-cloudflare/queue')).types).toContain('MessageBatch')
+    expect(referencesOf(kitFile('kit-platform-cloudflare/jobs')).types).toContain('Queue')
   })
 
   it.each(NEUTRAL_FILES)(

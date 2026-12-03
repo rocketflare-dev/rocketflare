@@ -126,3 +126,5 @@ export function formatActorMeasure(measure: {
 }): string[]
 
 export function readUses(files: readonly string[]): PluginUses[]
+/** A baseline line as `<package>/<subpath>#<name>` for a package file, else as is. */
+export function actorLineKey(line: string): string

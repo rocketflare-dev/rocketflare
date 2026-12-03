@@ -11,6 +11,7 @@
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { kitDir } from '../../../../scripts/lib/kit-files.mjs'
 
 /**
  * The source-level half, which runs whether or not there is a build: `components/shared` is the
@@ -21,7 +22,7 @@ import { describe, expect, it } from 'vitest'
  */
 describe('components/shared', () => {
   it('imports no markdown renderer, directly or through components/ai', () => {
-    const dir = path.resolve(__dirname, '../../src/ui/components/shared')
+    const dir = path.resolve(__dirname, '../../../..', kitDir('kit-ui/components/shared'))
     const offenders = readdirSync(dir)
       .filter(f => f.endsWith('.ts') || f.endsWith('.tsx'))
       .filter(file => {

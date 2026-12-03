@@ -25,6 +25,7 @@ import {
   updatedBaseline,
 } from '../../../../scripts/lib/kit-conformance.mjs'
 import type { ContractDeclaration } from '../../../../scripts/lib/kit-conformance-contracts.d.mts'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 /** A template literal's hole, as a route literal is written. */
@@ -65,7 +66,7 @@ describe('the conformance rule over this checkout', () => {
   it('finds no path literal in the CLI: every command calls a route through its contract', () => {
     expect(run.routes.filter(r => r.package === 'kit-cli')).toEqual([])
     const viaContract = run.callerNames.get('route:members') ?? []
-    expect(viaContract.map(c => c.file)).toContain('apps/cli/src/commands/members.ts')
+    expect(viaContract.map(c => c.file)).toContain(kitFile('kit-cli/commands/members'))
   })
 })
 

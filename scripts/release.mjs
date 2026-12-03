@@ -66,6 +66,7 @@ import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
 import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from './lib/git-lib.mjs'
+import { kitDir, kitFile } from './lib/kit-files.mjs'
 import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { MANIFEST_FILE, readManifest } from './lib/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
@@ -192,44 +193,68 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
  * "Cadence"): authentication, tenant scoping and row-level security, the identity and plugin
  * seams, and how the model is handed tools. A release touching one prints a WARNING, never a
  * failure, recommending a diff-scoped `standard` audit (`/rf-security standard <prev>..HEAD`).
+ *
+ * A kit package's files are named by package and subpath (`kit-core/auth/**`,
+ * `./lib/kit-files.mjs`), so the list follows the packages when they move; the app's own by path.
  */
 export const AUDIT_CADENCE_GLOBS = Object.freeze([
   // Authentication: sessions, keys, magic links, OAuth/OIDC providers, the auth routes
-  'apps/web/src/api/auth/**',
+  'kit-core/auth/**',
   'apps/web/src/api/routes/auth/**',
   'apps/web/src/units/sso.ts',
-  'apps/web/src/api/middleware/auth.ts',
-  'apps/web/src/api/middleware/csrf.ts',
-  'apps/web/src/api/middleware/permissions.ts',
-  'apps/web/src/api/middleware/public-mounts.ts',
-  'apps/web/src/api/services/auth.ts',
+  'kit-core/middleware/auth',
+  'kit-core/middleware/csrf',
+  'kit-core/middleware/permissions',
+  'kit-core/middleware/public-mounts',
+  'kit-core/services/auth',
   // Tenancy, roles and row-level security
-  'apps/web/src/permissions/**',
+  'kit-core/permissions/**',
   'packages/shared/src/permissions.ts',
-  'apps/web/src/api/services/access.ts',
-  'apps/web/src/api/services/access-sql.ts',
-  'apps/web/src/api/services/member-ability.ts',
-  'apps/web/src/api/services/idp-tenancy.ts',
-  'apps/web/src/db/tenant-scope.ts',
-  'apps/web/src/db/schema/rls.ts',
+  'kit-core/services/access',
+  'kit-core/services/access-sql',
+  'kit-core/services/member-ability',
+  'kit-core/services/idp-tenancy',
+  'kit-core/db/tenant-scope',
+  'kit-core/db/schema/rls',
   // The identity and plugin seams
-  'apps/web/src/plugins/api/identity*',
-  'apps/web/src/plugins/api/auth.ts',
-  'apps/web/src/plugins/api/access.ts',
-  'apps/web/src/plugins/api/secrets.ts',
-  'apps/web/src/plugins/api/types.ts',
-  'apps/web/src/plugins/types.ts',
-  'packages/shared/src/plugins/types.ts',
+  'kit-sdk/identity*',
+  'kit-sdk/auth',
+  'kit-sdk/access',
+  'kit-sdk/secrets',
+  'kit-sdk/types',
+  'kit-sdk/plugins/types',
+  'kit-contracts/plugins/types',
   // AI tool binding and the agent loop
-  'apps/web/src/api/services/ai/tools/**',
-  'apps/web/src/api/services/agents/runtime.ts',
-  'apps/web/src/api/services/ai/agent-loop.ts',
-  'apps/web/src/api/services/ai/chat-turn.ts',
+  'kit-ai/services/ai/tools/**',
+  'kit-agents/services/agents/runtime',
+  'kit-ai/services/ai/agent-loop',
+  'kit-ai/services/ai/chat-turn',
 ])
 
+/**
+ * A cadence entry as a repo-path glob: a kit key's file or folder where the package is now (the
+ * part before the first segment with a `*` is the key), or an app path as written.
+ */
+export function cadenceGlob(entry, { repoRoot } = {}) {
+  if (!/^kit-[a-z-]+(?:\/|$)/.test(entry)) return entry
+  const segments = entry.split('/')
+  const wild = segments.findIndex(s => s.includes('*'))
+  if (wild === -1) return kitFile(entry, { repoRoot })
+  const head = segments.slice(0, wild).join('/')
+  return `${kitDir(head, { repoRoot })}/${segments.slice(wild).join('/')}`
+}
+
+/** `AUDIT_CADENCE_GLOBS` as repo-path globs over the checkout at `repoRoot` (this one by default). */
+export function auditCadenceGlobs({ repoRoot } = {}) {
+  return AUDIT_CADENCE_GLOBS.map(e => cadenceGlob(e, { repoRoot }))
+}
+
 /** The changed paths a security audit should look at before the release, in input order. */
-export function auditCadencePaths(changed, globs = AUDIT_CADENCE_GLOBS) {
-  return (changed ?? []).filter(f => matchesAny(f, globs))
+export function auditCadencePaths(changed, globs) {
+  const list = changed ?? []
+  if (list.length === 0) return []
+  const patterns = globs ?? auditCadenceGlobs()
+  return list.filter(f => matchesAny(f, patterns))
 }
 
 /** The warning `pnpm kit:release` prints for those paths, or [] when there are none. */
