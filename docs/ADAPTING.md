@@ -338,7 +338,7 @@ A model you leave out shows "—" on Settings → Usage rather than a wrong numb
    `apps/web/src/ui/CLAUDE.md`.
 6. Tests — `tests/api/agent-runs.test.ts` (enqueue → row + `stubs(env).workflow.created`) and a
    runtime test handing `overrideResolveChatForTests` a `FakeChatClient` script
-   that answers the terminal tool (`.claude/rules/kit/testing.md`). An agent that interrupts needs one
+   that answers the terminal tool (`.claude/rules/kit/testing-api.md`). An agent that interrupts needs one
    more: park it, answer it, re-enter `execute` and assert there is still exactly ONE interrupt row
    and one copy of whatever it wrote — `tests/api/agent-research.test.ts` is the template, and
    `createFakeWorkflowStep({ onWait })` is how a test stands in for a person clicking Approve.
