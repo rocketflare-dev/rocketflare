@@ -38,7 +38,8 @@ make a line go away without saying so in the commit; a page that needs a decisio
   to a later one (`scripts/kit-boundaries-contexts-baseline.txt`), and imports of a package's
   module the importer may not reach (`scripts/kit-boundaries-internal-baseline.txt`).
 - Every package lists its public modules (`PACKAGE_ENTRIES`) and the ones only other kit
-  packages may import (`INTERNAL_ENTRIES`), written as future subpaths (`PACKAGE_ROOTS`). A new
+  packages may import (`INTERNAL_ENTRIES`), written as future subpaths (the place `LAYOUT` in
+  `scripts/lib/kit-layout.mjs` gives the file; `movedPathOf` is the one lookup). A new
   module meant for callers joins its package's list in its group, in the same commit as its first
   importer from outside. A plugin imports only the declared plugin entries; a published plugin's
   known deep import is recorded in `PUBLISHED_PLUGIN_CROSSINGS` (`scripts/lib/surface.mjs`) with
@@ -46,7 +47,8 @@ make a line go away without saying so in the commit; a page that needs a decisio
   plugin entry, run `pnpm kit:ledger` (it also writes `docs/ledger/plugin-entries.json`) and then
   `pnpm plugin export example-feature --in-place`: the reference manifest's `hashes` are pinned.
 - `kit-ai` holds four contexts, lowest first: `spend`, `inference`, `knowledge`, `conversation`
-  (`contexts` in the map; plan §17, decision 24). A new kit-ai file goes in one of them. If it
+  (`contexts` in the map, each claiming folders of the package's tree after the move; plan §17,
+  decision 24). A new kit-ai file goes in one of them. If it
   needs a later context, take the value as a parameter or publish an event; do not add a line.
 - After removing a crossing or a read, run `pnpm kit:boundaries --update` and commit the shorter
   file. Never edit a baseline by hand, and never hand-merge one: resolve the source, run
