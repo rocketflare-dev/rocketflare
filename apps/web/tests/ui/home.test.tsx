@@ -1,111 +1,22 @@
 /**
- * Home: the sections registry (order, placement, guards), each core and feature section in its
- * populated and empty state from ONE `GET /api/home/summary`, the composer's "Connect a model"
- * card and its hand-over to Chat, the poll decision, and the activity feed's arrival motion. The
- * agents section is in `home-runs.test.tsx` (it needs the fixture agent).
+ * Home: the sections registry (order, placement, guards), each core section in its populated and
+ * empty state from ONE `GET /api/home/summary`, the poll decision, and the activity feed's arrival
+ * motion. Each feature's own section has its own file, removed with the feature: the agents
+ * section in `home-runs.test.tsx` (it needs the fixture agent), the chat composer in
+ * `home-chat.test.tsx`, the documents section in `home-documents.test.tsx`.
  */
-import type { ActivityEvent } from '@rocketflare/kit-contracts/activity'
-import type {
-  HomeDocument,
-  HomeSummary,
-  HomeTeam as HomeTeamPart,
-} from '@rocketflare/kit-contracts/home'
 import { arrivedIds } from '@rocketflare/kit-ui/hooks/useArrivals'
 import { HOME_POLL_MS, homePollInterval } from '@rocketflare/kit-ui/hooks/useHome'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
-import { Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import HomeComposer, { friendlyTitle, suggestedPrompts } from '@/ui/pages/chat/HomeComposer'
-import HomeDocuments, { documentState } from '@/ui/pages/documents/HomeDocuments'
 import Home, { greeting } from '@/ui/pages/Home'
 import { HomeActivity } from '@/ui/pages/home/HomeActivity'
 import { HomeSpend, spendDirection } from '@/ui/pages/home/HomeSpend'
 import { HomeTeam, roleCounts, teamDescription } from '@/ui/pages/home/HomeTeam'
 import { HOME_SECTIONS, type HomeSection, sectionsFor } from '@/ui/pages/home-sections'
 import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
-import {
-  IDS,
-  jsonResponse,
-  makeSession,
-  makeTenant,
-  renderWithProviders,
-  stubFetch,
-} from './helpers/renderWithProviders'
-
-const DOC_ID = '33333333-3333-4333-8333-333333333333'
-const at = '2025-06-01T10:00:00.000Z'
-const days = (n: number) =>
-  Array.from({ length: n }, (_, i) => ({
-    date: `2025-05-${String(i + 10).padStart(2, '0')}`,
-    succeeded: 0,
-    failed: 0,
-    cancelled: 0,
-    active: 0,
-  }))
-
-const DOC: HomeDocument = {
-  id: DOC_ID,
-  title: 'Fire safety audit',
-  status: 'indexed',
-  error: null,
-  chunkCount: 12,
-  factCount: null,
-  createdAt: new Date(at),
-}
-
-const TEAM: HomeTeamPart = {
-  members: [
-    { userId: IDS.user, name: 'Olivia Bennett', avatarUrl: null, role: 'owner' },
-    { userId: IDS.otherUser, name: 'Marcus Adeyemi', avatarUrl: null, role: 'admin' },
-  ],
-  total: 2,
-  roles: { owner: 1, admin: 1, member: 0 },
-  support: 0,
-  invitations: {
-    total: 1,
-    recent: [
-      {
-        id: '44444444-4444-4444-8444-444444444444',
-        email: 'bob@example.test',
-        createdAt: new Date(at),
-      },
-    ],
-  },
-}
-
-const INVITED: ActivityEvent = {
-  id: '55555555-5555-4555-8555-555555555555',
-  tenantId: IDS.tenant,
-  userId: IDS.user,
-  type: 'member.invited',
-  subjectType: 'Invitation',
-  subjectId: null,
-  metadata: { email: 'bob@example.test', role: 'member' },
-  createdAt: new Date(at),
-  actor: { name: 'Olivia Bennett', email: 'owner@example.test' },
-}
-
-function summary(overrides: Partial<HomeSummary> = {}): HomeSummary {
-  return {
-    chat: { ready: true },
-    agents: { days: days(14), recent: [], previous: { runs: 0, succeeded: 0 }, byAgent: [] },
-    knowledge: { recent: [DOC], total: 1, pending: 0 },
-    team: TEAM,
-    spend: null,
-    activity: [INVITED],
-    ...overrides,
-  }
-}
-
-const member = () => makeSession({ tenant: makeTenant({ role: 'member' }) })
-
-/** Render one section with the summary already cached (no fetch needed for the summary). */
-function renderSection(ui: React.ReactElement, data: HomeSummary, session = makeSession()) {
-  stubFetch({ 'GET /api/home/summary': data })
-  const result = renderWithProviders(ui, { session })
-  result.queryClient.setQueryData(queryKeys.home.summary, data)
-  return result
-}
+import { at, DOC, INVITED, member, renderSection, summary, TEAM } from './helpers/home-summary'
+import { IDS, makeSession, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 
 describe('home-sections registry', () => {
   const Stub = () => null
@@ -220,124 +131,6 @@ describe('homePollInterval', () => {
     ).toBe(HOME_POLL_MS)
   })
 })
-
-describe('HomeComposer', () => {
-  it('reads a machine-made title as nothing, and a file name as words', () => {
-    expect(friendlyTitle('Summary 2026-09-17 08:31')).toBeNull()
-    expect(friendlyTitle('2026-09-17')).toBeNull()
-    expect(friendlyTitle('fleet_maintenance_schedule.pdf')).toBe('fleet maintenance schedule')
-    expect(friendlyTitle('Board minutes 2026-09-17')).toBe('Board minutes 2026-09-17')
-    expect(friendlyTitle('A'.repeat(60))).toHaveLength(40)
-  })
-
-  it('skips machine-made titles, and falls back to one plain prompt', () => {
-    const doc = DOC
-    expect(suggestedPrompts([{ ...doc, id: 'a', title: 'Summary 2026-09-17 08:31' }, doc])).toEqual(
-      ['Summarise “Fire safety audit”']
-    )
-    expect(suggestedPrompts([{ ...doc, title: 'Summary 2026-09-17 08:31' }])).toEqual([
-      'What is in our newest documents?',
-    ])
-  })
-
-  it('suggests prompts from indexed documents only', () => {
-    const doc = DOC
-    expect(suggestedPrompts([doc, { ...doc, id: 'x', title: 'Draft', status: 'pending' }])).toEqual(
-      ['Summarise “Fire safety audit”']
-    )
-    expect(suggestedPrompts(undefined)).toEqual([])
-  })
-
-  it('becomes "Connect a model" with a link to AI settings when no model resolves', async () => {
-    renderSection(<HomeComposer />, summary({ chat: { ready: false } }))
-    expect(await screen.findByRole('heading', { name: 'Connect a model' })).toBeInTheDocument()
-    expect(screen.queryByRole('textbox')).not.toBeInTheDocument()
-    expect(screen.getByRole('link', { name: 'Connect a model' })).toHaveAttribute(
-      'href',
-      '/settings?tab=ai'
-    )
-  })
-
-  it('tells a member to ask an administrator, with no dead link', async () => {
-    renderSection(<HomeComposer />, summary({ chat: { ready: false } }), member())
-    expect(await screen.findByText(/Ask an administrator/)).toBeInTheDocument()
-    expect(screen.queryByRole('link', { name: 'Connect a model' })).not.toBeInTheDocument()
-  })
-
-  it('on Enter starts a conversation and opens Chat carrying the message', async () => {
-    const CONVERSATION = '66666666-6666-4666-8666-666666666666'
-    function ChatProbe() {
-      const location = useLocation()
-      return <p>Chat opened with {JSON.stringify(location.state)}</p>
-    }
-    const data = summary()
-    const fetch = stubFetch({
-      'GET /api/home/summary': data,
-      'POST /api/chat/conversations': jsonResponse({
-        id: CONVERSATION,
-        tenantId: IDS.tenant,
-        userId: IDS.user,
-        title: 'New conversation',
-        provider: 'anthropic',
-        model: 'claude',
-        lastMessageAt: null,
-        createdAt: at,
-        updatedAt: at,
-      }),
-    })
-    const { queryClient } = renderWithProviders(
-      <Routes>
-        <Route path="/" element={<HomeComposer />} />
-        <Route path="/chat/:id" element={<ChatProbe />} />
-      </Routes>,
-      { session: makeSession() }
-    )
-    queryClient.setQueryData(queryKeys.home.summary, data)
-    const box = await screen.findByRole('textbox', { name: 'Ask anything' })
-    fireEvent.change(box, { target: { value: 'What changed this week?' } })
-    fireEvent.keyDown(box, { key: 'Enter' })
-    expect(
-      await screen.findByText('Chat opened with {"chatHandOver":"What changed this week?"}')
-    ).toBeInTheDocument()
-    expect(
-      fetch.mock.calls.some(
-        ([input, init]) =>
-          String(input).includes('/api/chat/conversations') && init?.method === 'POST'
-      )
-    ).toBe(true)
-  })
-})
-
-describe('HomeDocuments', () => {
-  it('lists documents with where each one is', async () => {
-    const data = summary()
-    const doc = DOC
-    expect(documentState(doc)).toBe('12 passages')
-    expect(documentState({ ...doc, factCount: 1 })).toBe('12 passages · 1 fact')
-    expect(documentState({ ...doc, status: 'pending' })).toBe('Indexing…')
-    expect(documentState({ ...doc, status: 'failed' })).toBe('Could not be indexed')
-
-    renderSection(<HomeDocuments />, data)
-    expect(await screen.findByRole('link', { name: /Fire safety audit/ })).toHaveAttribute(
-      'href',
-      `/documents/${DOC_ID}`
-    )
-  })
-
-  it('is a drop zone when the organisation has no documents', async () => {
-    renderSection(<HomeDocuments />, summary({ knowledge: { recent: [], total: 0, pending: 0 } }))
-    expect(
-      await screen.findByRole('button', { name: /Drop a document here, or choose one/ })
-    ).toBeInTheDocument()
-    expect(screen.getByLabelText('Upload document')).toBeInTheDocument()
-  })
-
-  it('renders nothing when the reader may not read documents', async () => {
-    const { container } = renderSection(<HomeDocuments />, summary({ knowledge: null }))
-    await waitFor(() => expect(container).toBeEmptyDOMElement())
-  })
-})
-
 describe('HomeTeam', () => {
   it('counts the roles in words', () => {
     expect(roleCounts({ owner: 1, admin: 2, member: 0 })).toBe('1 owner · 2 admins')

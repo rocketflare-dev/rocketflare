@@ -572,6 +572,7 @@
         "apps/web/tests/api/chat.test.ts",
         "apps/web/tests/api/chat-tools.test.ts",
         "apps/web/tests/ui/chat-page.test.tsx",
+        "apps/web/tests/ui/home-chat.test.tsx",
         "apps/web/tests/api/schema-relations-chat.test.ts",
         "apps/web/tests/api/chat-without-knowledge.test.ts"
       ],
@@ -682,6 +683,7 @@
         "apps/web/src/api/routes/ai-documents.ts",
         "apps/web/src/api/routes/knowledge.ts",
         "apps/web/tests/ui/documents-page.test.tsx",
+        "apps/web/tests/ui/home-documents.test.tsx",
         "apps/web/tests/ui/document-view.test.tsx",
         "apps/web/tests/ui/search-page.test.tsx",
         "apps/web/tests/ui/knowledge-browse.test.tsx",
