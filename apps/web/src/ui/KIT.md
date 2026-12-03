@@ -6,13 +6,16 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
 
 ## Read before editing
 
+- The kit's UI blocks this app's pages compose (the shell components, guards, hooks, the API and
+  stream clients, navigation, display helpers, the stylesheet) are the sealed package
+  `@rocketflare/kit-ui`: `packages/kit-ui/README.md` says what each folder holds and where a new
+  block goes. An app does not edit it; it composes it.
 - The run page, timeline, action panel, agent forms/outputs, `useAgents` / `useRunStream` /
   `useNavBadges` → `pages/agents/CLAUDE.md`
 - Knowledge list, document viewer, search, `Provenance` / `DocumentCard` / `DocumentLink`, `useDocuments` →
   `pages/documents/CLAUDE.md`
 - The chat page or `useChat` / `useSendMessage` → `pages/chat/CLAUDE.md`
 - A Settings tab (AI providers, agent models, groups, people) → `pages/settings/CLAUDE.md`
-- `lib/` transports (api-client, websocket client, SSE, AG-UI streams) → `lib/CLAUDE.md`
 - Anything a plugin contributes (`UiPlugin`, `src/plugins/<id>/ui/`) →
   `apps/web/src/plugins/CLAUDE.md`
 
@@ -28,63 +31,36 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
   `LogoMark` draws when no `APP_LOGO_URL` is set) and `LoginArt.tsx` (the sign-in panel's drawing,
   coloured by the `.login-art` rules at the end of `index.css`). A rebrand edits these and
   `src/brand.ts`, never a kit component; the kit reads them only through `useBrand()`.
-- `App.tsx` — providers `KitUiProvider` → `ErrorBoundary` → `QueryClientProvider` → `AuthProvider` →
-  `AbilityProvider` → `WebSocketProvider` → `BrowserRouter`; dev-only `ReactQueryDevtools` in a
+- `App.tsx` — providers `KitUiProvider` (with `dev={import.meta.env.DEV}`) → `ErrorBoundary` →
+  `QueryClientProvider` → `AuthProvider` → `AbilityProvider` → `WebSocketProvider` →
+  `BrowserRouter`; dev-only `ReactQueryDevtools` in a
   `Suspense`. Route table in three tiers: public (`/login`, `/magic-link/sent`,
   `/magic-link/confirm`, `/invite/:token`), signed-in (`/cli/confirm`), signed-in-without-tenant (`/consent` — an AI client's OAuth consent, `/select-tenant`, `/pending`,
   `/no-access` — `ProtectedRoute requireTenant={false}`), and the shell (`/*` — `ProtectedRoute`,
   `Layout` mounted ONCE, nested `<Routes>` beneath it; each `<main>` has its own `ErrorBoundary`
-  reset on pathname). A kit page's `RequireGuard` is the const its `KIT_NAV` item carries (`lib/kit-nav.ts`). The units' routes (`kitUi.units`) are mapped per tier inside the same `Suspense`; a `workspace`-tier route lives in the shell, and `Layout`'s `workspace` prop gives it the rail, no padding and the full height.
-- The stylesheet: `index.css` is the app's entry (imports, the `@source` globs for pages, plugins
-  and domains, then the app's own rules); `theme.css` the semantic tokens per theme, whose header
-  comment is the rebrand instructions; `styles/kit.css` the kit's structure and primitives, the
-  token fallbacks (`lib/tokens.ts` `KIT_TOKENS`), its own `@source` lines and the safelist. A
-  rebrand edits `theme.css` and `../shared/theme-tokens.css`, never `styles/kit.css`. The two theme
-  names (`rocketflare-light`, `rocketflare-dark`) are fixed in every app: `THEMES` in
-  `components/ThemeToggle.tsx` is the list, and `tests/config/theme-names.test.ts` holds
-  `index.html`, `public/assets/theme-init.js` and both stylesheets to it.
-- `components/knowledge/` — knowledge facts (D43): `FactParts` (`FactStateBadge`, `FactItem`,
-  `FactDoubt` — the inline "Is this still right?" —, `useCanSettle`), `PossibleMatch`,
-  `ReviewItem`, `EntityFactsCard` (the chat card). Markdown-free, NOT in the eager barrel: only
-  lazy pages (documents, knowledge, chat via `ChatBubble`) import them. Hooks: `useKnowledge.ts`,
-  all under `['knowledge']`, which the server nudges — except the nav badge's count,
-  `['knowledge-review-count']`, nudged to the affected reviewers only.
-- `components/agents/` — the agent blocks pages compose (`RunTimeline` and its model, the
-  action panel and interrupts, `SchemaForm` / `JsonForm` / `FieldSet`, `RunsTable`,
-  `RunStatusBadge`, `RunInputSummary`, `RunAgentModal` and `createFormFor` — the caller passes the
-  app's `formFor` from `pages/agents/forms`); lazy pages only (the timeline renders `Markdown`).
-  `components/documents/` — Knowledge's add forms (`IngestTextForm`, `UploadDocumentForm`).
-- `components/` — the shell: `Layout` (slots `headerStart` = `OrgSwitcher`, `headerCenter` =
-  the `center` plugin header items, `headerEnd` = the `end` plugin header items +
-  `NotificationsBell` + `UserMenu`, `sidebarFooter`; `PluginHeaderSlot` renders a placement's
-  `UiPlugin.header` items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the same way), `SideNav` (the assembly's `nav` — the app's `ui/nav.ts` composed with
-  the units' groups by `composeNav` — filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`), guards (`ProtectedRoute`,
-  `RequireGuard`, `AdminRoute`, `GlobalAdminRoute`), `permissions/` (`AbilityProvider` unpacks
-  `session.permissions`; `IfCan`/`IfCannot`), realtime (`WebSocketProvider`, `WebSocketStatus`,
-  `ConnectionBanner`), `shared/` (generic primitives + the visibility trio + `Provenance` /
-  `DocumentCard` / `DocumentLink`, all markdown-free — the eager barrel), `ai/` (`Markdown`, `ChatBubble`,
-  `StatRows`, `FeedbackThumbs` — lazy chunks only).
-- `hooks/` — `useAuth` (session, `status`, `selectTenant`, `logout`, `applySession`,
-  `useTenancyMode`), `usePermissions` (`can/cannot/isOwnerLevel/isAdminLevel/isGlobalAdmin`; here `isAdminLevel` is `manage TenantMember`, not the server's deprecated row-visibility one),
-  `useNavGuard` (the ONE place nav and route guards are decided), `useFeature` (in
-  `useFeatureFlags.ts`), then one file per resource. Non-obvious ones: `useProfile` also holds the
-  avatar upload (`useUploadAvatar`, `validateAvatarFile`, `AVATAR_ACCEPT`); `useGroups` is one
-  `['groups']` family and `useMyGroups` is the only one a plain member may call; `useAiUsage` keys
-  on the PRESET and derives the window in `queryFn`; `useSearch` is mutation-style.
-- `lib/` — see `lib/CLAUDE.md`. `stores/websocketStore.ts` — the one zustand store.
-- What the rest of the app imports of `components/`, `hooks/`, `lib/` and `stores/` is the module
-  a block or area offers (the `components/shared` barrel, a hook, a component, a `lib/` module for
-  callers), never a block's parts: each such module is one subpath of the kit's UI package in
-  1.0. A test of the kit's own UI may reach a part; a page may not.
+  reset on pathname). A kit page's `RequireGuard` is the const its `KIT_NAV` item carries
+  (kit-ui's `navigation/kit-nav.ts`). The units' routes (`kitUi.units`) are mapped per tier inside the same `Suspense`; a `workspace`-tier route lives in the shell, and `Layout`'s `workspace` prop gives it the rail, no padding and the full height.
+- The stylesheet: `index.css` is the app's entry (imports `@rocketflare/kit-ui/styles.css`, the
+  `@source` globs for pages, plugins and domains, then the app's own rules); `theme.css` the
+  semantic tokens per theme, whose header comment is the rebrand instructions. The kit's
+  structure and primitives, the token fallbacks (`KIT_TOKENS`) and the safelist are kit-ui's
+  `styles/`. A rebrand edits `theme.css` and `../shared/theme-tokens.css`, never the kit's
+  stylesheet. The two theme names (`rocketflare-light`, `rocketflare-dark`) are fixed in every
+  app: `THEMES` in kit-ui's `components/shell/ThemeToggle.tsx` is the list, and
+  `tests/config/theme-names.test.ts` holds `index.html`, `public/assets/theme-init.js` and both
+  stylesheets to it.
+- What a page imports of the kit is the module a block or area offers (the
+  `@rocketflare/kit-ui/components/shared` barrel, a hook, a component, a client), never a block's
+  parts: each is one public subpath of `@rocketflare/kit-ui`, and a private part does not resolve.
 - `main.tsx` is the entry. What it imports statically is the start-up set, which `vite.config.ts`
   groups into the entry, a `vendor` chunk and a `plugins` chunk (`.claude/rules/kit/ui.md`, chunk
   discipline);
-  `scripts/check-ui-bundle.mjs` holds it to the ceilings in `vite.config.ts`.
+  `apps/web/scripts/check-ui-bundle.mjs` holds it to the ceilings in `vite.config.ts`.
 - `pages/` — route components, lazy except Home/Login/NotFound: layout and choices (`.claude/rules/kit/ui.md`
-  → Conventions), their logic in hooks, lib and components. Home lays out
+  → Conventions), their logic in kit-ui's hooks and components. Home lays out
   `home-sections.ts` (each feature's area: `chat/HomeComposer`, `agents/HomeRuns`,
   `documents/HomeDocuments`; core Team, AI spend, Activity in `home/`) over one `useHome()` query
-  (`GET /api/home/summary`). `admin/` is nested routes under
+  (`GET /api/home/summary`). `knowledge/` is the entity page. `admin/` is nested routes under
   `AdminLayout` (the `globalAdmin` guard). `public/` — static assets copied as-is.
 
 ## Routes and guards
@@ -105,7 +81,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
   `replaceSession()`: `setQueryData` on the session, then `resetQueries`/`removeQueries` on
   everything tenant-scoped. Never `queryClient.clear()` while observers are mounted.
 - Global 401 (`notifyUnauthorized`): the handler acts only when a session WAS cached, drops it, and
-  `navigateTo`s `/login?returnUrl=` unless already on a public path (D20). OAuth, dev-login and
+  `navigateTo`s `/login?returnUrl=` unless already on a public path. OAuth, dev-login and
   logout are full-page (`hardNavigate`) so the cookie round-trips cleanly; logout follows a
   `200 { endSessionUrl }`, else lands on `/login?signedOut=1`.
 - `Login.tsx` lays out what `GET /auth/methods` offers; its actions (dev login, `?as=`, OAuth,
@@ -115,8 +91,9 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
   `methods.oidcOnly` shows the one SSO button and never redirects to `/auth/oidc` on its own —
   signing in is always a click. `?as=<email>` (what `pnpm bootstrap` opens) calls
   `POST /auth/dev-login` once on mount, ONLY when `methods.devLogin` is true AND the email is in
-  `useKitUi().devAccounts` (`devAccounts(brand.devAccountDomain)`, `lib/dev-accounts.ts` — the same
-  call `scripts/seed.ts` hands the seed, and what the quick-login buttons show); never widen the
+  `useKitUi().devAccounts` (`devAccounts(brand.devAccountDomain)`, kit-ui's
+  `components/identity/dev-accounts.ts` — the same
+  call `apps/web/scripts/seed.ts` hands the seed, and what the quick-login buttons show); never widen the
   allow-list beyond the seeded accounts.
 - Roles render through `useRoleLabel()` / `RoleBadge` (labels and tones from
   `useContracts().roles`, so an app's added role is labelled where it is declared), never the raw
@@ -136,7 +113,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
 - "Create organisation" (`OrgSwitcher`, `/select-tenant`, its `?create=1` link) renders only when
   `canCreateTenant` (from the session — `tenantCreationRefusal` server-side) is true: never under
   IdP-managed tenancy or while an access request is pending or rejected.
-- Single-tenant mode (`useTenancyMode()`, D25) hides `OrgSwitcher`, `/select-tenant` (redirects
+- Single-tenant mode (`useTenancyMode()`) hides `OrgSwitcher`, `/select-tenant` (redirects
   home), org create/delete and the slug field, the `new_org` approve branch, and collapses
   `/admin/tenants` to the one detail.
 - `useAppInfo` (`GET /api/health`) also carries the deployment's branding — name, sign-in tagline

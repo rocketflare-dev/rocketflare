@@ -1,9 +1,9 @@
 # Chat UI (`/chat/:conversationId?`)
 
 `ChatPage` is `guard read Conversation` (every role; ownership is server-side) and lazy — its chunk
-carries the markdown renderer. The turn logic lives in `hooks/useChat.ts` and `lib/aguiStream.ts`;
+carries the markdown renderer. The turn logic lives in `hooks/useChat.ts` and kit-ui's `streams/aguiStream.ts`;
 the SSE transport rules are in `.claude/rules/kit/ui.md` → Streaming.
-The page lays out; the inspector is `components/ai/ChatStatsPanel.tsx` and Home's hand-over
+The page lays out; the inspector is kit-ui's `components/chat/ChatStatsPanel.tsx` and Home's hand-over
 (`chatHandOverState`, `useHandOverMessage`) is `hooks/useHandOver.ts`.
 
 ## A turn (`useSendMessage`)
