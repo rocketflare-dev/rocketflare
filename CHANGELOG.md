@@ -8,6 +8,11 @@ If you are running a copy: `pnpm kit:upgrade` tells you which of these you are m
 Jumping a whole series at once? A roll-up in [`docs/upgrades/rollups/`](docs/upgrades/rollups/)
 orders its notes into one document: [0.47–0.49](docs/upgrades/rollups/0.47-0.49.md).
 
+## 0.52.2 — 2026-12-03
+
+`pnpm plugin add`, `pnpm plugin upgrade` and `pnpm provision` now write a plugin's cron even when the toml already quotes that expression in a comment, so the analytics plugin's `"15 * * * *"` reaches `[triggers]` again. `pnpm plugin add <local path>@<ref>` now installs the plugin as it is at that ref; it used to read the checkout's working tree, ignore the ref, and still name it in the plan. `pnpm plugin export <id> <dir>` now writes `rocketflare-plugin.json` and the anchor copy in the exported tree as the same manifest and the same bytes, Biome-formatted as `plugin add` leaves the anchor. `pnpm plugin upgrade --to <branch>` now reads the branch where it is now, and refuses a name that is both a tag and a branch at different commits. `pnpm plugin upgrade --apply` now removes the files a plugin's new release no longer ships when they are unchanged since install, and lists the ones the app changed instead of deleting them. `pnpm plugin upgrade` now replaces a file the app has not changed since install and writes the anchor from the target's manifest, so an unedited install upgrades with no reject.
+[Porting note](docs/upgrades/0.52.2.md).
+
 ## 0.52.1 — 2026-12-02
 
 Google sign-in sends the client id and secret in the body of the code exchange, because Google's token endpoint answers `invalid_client` to the form-encoded HTTP Basic credentials sent before.
