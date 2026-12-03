@@ -128,7 +128,7 @@ function keyProblem(written: string, file: string, keysInFile: ReadonlySet<strin
   // Every file of the package under this subpath is in the folder: none sits under another root.
   const outside = [...owner]
     .filter(([f, by]) => by === id && !f.startsWith(`${dir}/`))
-    .filter(([f]) => `${(subpathOf(id, f) as string).slice(2)}/`.startsWith(`${subpath}/`))
+    .filter(([f]) => `${(subpathOf(id, f) ?? './').slice(2)}/`.startsWith(`${subpath}/`))
     .map(([f]) => f)
   if (outside.length > 0) {
     return `${key} is the folder ${dir}, but ${id} has files under ${subpath} elsewhere: ${outside.slice(0, 3).join(', ')}`

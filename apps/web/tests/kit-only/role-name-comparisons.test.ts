@@ -17,7 +17,7 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
+import { fileOf, IN_PLACE_ROOTS } from '../../../../scripts/lib/kit-files.mjs'
 import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
 
 const REPO = path.join(import.meta.dirname, '../../../..')
@@ -161,9 +161,16 @@ function comparisons(sources: Iterable<[string, string]>): Record<string, number
   return counts
 }
 
-/** `src/` as above, and every kit package that has its own folder: repo-relative paths. */
+/** Packages whose files sit in `src/` before they move: the ones this rule reads. */
+const FROM_SRC = Object.entries(IN_PLACE_ROOTS)
+  .filter(([, roots]) => roots.some(([from]) => from.startsWith('apps/web/src/')))
+  .map(([id]) => id)
+
+/** `src/` as above, and each of those packages once it has its own folder: repo-relative paths. */
 function* kitSources(): Generator<[string, string]> {
-  const moved = listPackages(REPO, { kinds: ['kit'] }).map(p => path.join(REPO, p.dir, 'src'))
+  const moved = listPackages(REPO, { kinds: ['kit'] })
+    .filter(p => FROM_SRC.includes(p.name))
+    .map(p => path.join(REPO, p.dir, 'src'))
   for (const file of [SRC, ...moved].flatMap(walk)) {
     yield [path.relative(REPO, file).split(path.sep).join('/'), readFileSync(file, 'utf8')]
   }

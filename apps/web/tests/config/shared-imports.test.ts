@@ -107,6 +107,8 @@ function sharedSources(root: string = SHARED_ROOT): string[] {
 }
 
 interface Specifier {
+  /** The contracts root the file is under (`packages/shared`, `packages/kit-contracts`). */
+  root: string
   file: string
   /** The package root — `@casl/ability/extra` counts as `@casl/ability`; the allow-list is per package. */
   module: string
@@ -140,7 +142,7 @@ function specifiersIn(root: string): Specifier[] {
           const typeOnly = ts.isImportDeclaration(node)
             ? Boolean(node.importClause?.isTypeOnly)
             : node.isTypeOnly
-          found.push({ file, module: packageOf(module), typeOnly })
+          found.push({ root, file, module: packageOf(module), typeOnly })
         }
       }
       ts.forEachChild(node, visit)
@@ -148,6 +150,7 @@ function specifiersIn(root: string): Specifier[] {
     visit(source)
     found.push(
       ...[...source.text.matchAll(/\bimport\(\s*['"]([^'".][^'"]*)['"]\s*\)/g)].map(m => ({
+        root,
         file,
         module: packageOf(m[1] as string),
         typeOnly: false,
@@ -620,6 +623,10 @@ function unitContractOffenders(sources: ReadonlyMap<string, string>): string[] {
 const STUB_LINE = new RegExp(
   `^export (?:\\*|\\{ default \\}) from '${PACKAGE_SCOPE.replace('/', '\\/')}(?:${CONTRACT_PACKAGES.join('|')})(?:/[^']*)?'$`
 )
+/** True when `file` under `root` is a stub (see `isStub`). */
+const isStubFile = (root: string, file: string) =>
+  isStub(readFileSync(path.join(root, file), 'utf8'))
+
 function isStub(text: string): boolean {
   const lines = text
     .replace(/\/\*[\s\S]*?\*\//g, '')
@@ -678,9 +685,15 @@ describe('src/kit — the generic contracts never reach the app', () => {
   })
 
   it('names only zod and type-only @casl/ability from src/kit', () => {
+    // A sibling is reached by a relative path in place and by its package's name once moved; a
+    // stub left at a moved module's old place re-exports the package and holds nothing else.
+    const sibling = (module: string) =>
+      CONTRACT_PACKAGES.some(name => module === `${PACKAGE_SCOPE}${name}`)
     const offenders = specifiers()
       .filter(s => s.file.startsWith('src/kit/'))
+      .filter(s => !isStubFile(s.root, s.file))
       .filter(s => !(s.module === 'zod' || (s.module === '@casl/ability' && s.typeOnly)))
+      .filter(s => !sibling(s.module))
       .map(s => `${s.file} imports ${s.module}`)
     expect(offenders).toEqual([])
   })
