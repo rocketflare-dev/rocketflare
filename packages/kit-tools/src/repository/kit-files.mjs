@@ -50,20 +50,11 @@ export const KIT_PACKAGE_IDS = Object.freeze([
 ])
 
 /**
- * Where the files of each package placed by folder sit before it moves: `[folder, subpath
- * prefix]` pairs. A file `<folder><rest>` is at subpath `<prefix><rest>` in its package.
+ * Where the files of each package placed by folder sat before it moved: `[folder, subpath prefix]`
+ * pairs (a file `<folder><rest>` was at subpath `<prefix><rest>`). Empty: all twelve packages
+ * have moved, so a key resolves under `packages/<id>/src/` only.
  */
-export const IN_PLACE_ROOTS = Object.freeze({
-  'kit-tools': [
-    ['scripts/', ''],
-    ['apps/web/scripts/', 'web/'],
-  ],
-  'kit-testkit': [
-    ['apps/web/tests/kit/', ''],
-    ['apps/web/tests/', ''],
-  ],
-  'kit-evals': [['apps/evals/kit/', '']],
-})
+export const IN_PLACE_ROOTS = Object.freeze({})
 
 /** The extensions a module key is probed with, in order, as a package subpath resolves. */
 const MODULE_PROBES = [

@@ -42,24 +42,22 @@ import { besideDestination, LAYOUT, layoutDestination, layoutSubpath } from './k
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 
-/** The folders whose files must all classify. Anything else is out of scope. */
+/**
+ * The folders outside `packages/` whose files must all classify (each workspace package's folder is
+ * added per checkout, `checkoutScope`). Anything else is out of scope: the kit repository's own
+ * tooling under `scripts/` (`MAINTAINER`) and the 0.x upgrader's copies of its libraries beside
+ * it, which no package holds.
+ */
 export const SCOPE = Object.freeze([
   'apps/web/src/',
   'apps/cli/src/',
-  'packages/shared/src/',
-  'apps/evals/kit/',
   // The app's eval suites over the eval kit: in scope, so what they import of it is seen.
   'apps/evals/suites/',
-  // The test support that becomes `kit-testkit`: `@testkit/*`, helpers, mocks, setup files.
-  'apps/web/tests/kit/',
-  'apps/web/tests/helpers/',
-  'apps/web/tests/mocks/',
-  'apps/web/tests/setup.ts',
-  'apps/web/tests/api-setup.ts',
+  // The app's test setup beside the test kit's, and its hand-in to the test kit (shell): in
+  // scope, so an import of either from the kit is seen.
   'apps/web/tests/api-fixtures-setup.ts',
-  // The app's hand-in to the test kit (shell): in scope, so an import of it from the kit is seen.
   'apps/web/tests/test-app.ts',
-  'scripts/',
+  // The app's own script entries, which hand its database and units to kit-tools.
   'apps/web/scripts/',
 ])
 

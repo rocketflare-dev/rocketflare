@@ -35,7 +35,9 @@ describe('the @testkit alias', () => {
     const tsconfig = JSON.parse(read('tsconfig.json')) as {
       compilerOptions: { paths: Record<string, string[]> }
     }
-    expect(tsconfig.compilerOptions.paths['@testkit/*']).toEqual(['./tests/kit/*'])
+    expect(tsconfig.compilerOptions.paths['@testkit/*']).toEqual([
+      '../../packages/kit-testkit/src/*',
+    ])
   })
 
   it('is registered in vitest.config.ts, so a test resolves it', () => {
@@ -48,8 +50,8 @@ describe('the @testkit alias', () => {
 
   it('names two entries that exist', () => {
     for (const entry of [
-      'packages/kit-testkit/src/integration.ts',
-      'packages/kit-testkit/src/unit.ts',
+      '../../packages/kit-testkit/src/integration.ts',
+      '../../packages/kit-testkit/src/unit.ts',
     ]) {
       expect(existsSync(path.join(WEB_ROOT, entry)), entry).toBe(true)
     }

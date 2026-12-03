@@ -33,8 +33,9 @@ const alias = {
    * builders. It is registered HERE and in `tsconfig.json`, and deliberately NOT in
    * `vite.config.ts` — so a `src/` file importing it fails the build instead of shipping the
    * harness into the browser bundle. `tests/config/testkit-alias.test.ts` pins all three halves.
+   * The name stays for plugins; it names the test kit package's source (`@rocketflare/kit-testkit`).
    */
-  '@testkit': path.resolve(import.meta.dirname, './tests/kit'),
+  '@testkit': path.resolve(import.meta.dirname, '../../packages/kit-testkit/src'),
   // Worker-only module: DurableObject / WorkflowEntrypoint base classes. Tests run under Node
   // (real Postgres, `app.request(req, env)` with the platform package's binding fakes), not
   // workerd. The stand-in is one of those fakes, found by its kit key wherever the package sits.

@@ -3,7 +3,7 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"], "@testkit/*": ["./tests/kit/*"] }
+    "paths": { "@/*": ["./src/*"], "@testkit/*": ["../../packages/kit-testkit/src/*"] }
   },
   "include": ["src/**/*", "tests/**/*", "scripts/**/*", "*.ts", "worker-configuration.d.ts"],
   "exclude": ["dist", "node_modules", ".wrangler"]
