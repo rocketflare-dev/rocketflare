@@ -13,7 +13,9 @@
  */
 
 import path from 'node:path'
-import { movedPathOf } from '../lib/kit-packages.mjs'
+import { entryTier, movedPathOf } from '../lib/kit-packages.mjs'
+import { packageOfPath } from '../lib/source-roots.mjs'
+import { pluginIdOfPath } from '../lib/surface.mjs'
 
 const posix = path.posix
 
@@ -93,6 +95,31 @@ export function destinationClashes(moves) {
     byDest.set(dest, list)
   }
   return [...byDest].filter(([, list]) => list.length > 1)
+}
+
+// ---------------------------------------------------------------- plugins and stubs
+
+/** A file of an installed plugin's trees, which the move never rewrites. */
+export const isPluginTree = file =>
+  pluginIdOfPath(file) !== null || packageOfPath(file)?.kind === 'plugin'
+
+/** Declared plugin entries a published plugin imports by their old path (docs/plugin-api.md). */
+const PLUGIN_STUB_FILES = new Set([
+  'apps/web/src/plugins/types.ts',
+  'apps/web/src/plugins/api/ui-wiring.ts',
+  'apps/web/src/db/schema/kit.ts',
+  'apps/cli/src/plugins/api.ts',
+  'apps/cli/src/plugins/types.ts',
+])
+
+/**
+ * True when moving `file` of package `pkg` leaves a stub at its old path: a public module of
+ * kit-contracts (every shared module is a declared plugin entry) or one of the declared entries
+ * above. A kit-internal module was never a plugin's to import.
+ */
+export function leavesStub(pkg, file) {
+  if (pkg !== 'kit-contracts' && !PLUGIN_STUB_FILES.has(file)) return false
+  return entryTier(pkg, file) === 'public'
 }
 
 /** True when a specifier names a path (relative or absolute), not a bare package or alias. */
@@ -289,7 +316,9 @@ export function exportsMap(entries, pkgDir, extra = {}) {
  * A package's `package.json`. `deps` are the kit packages it imports (workspace links), `external`
  * the third-party names its source imports with the version the workspace pins, `peers` the names
  * that must be one installed copy (declared as peers, and as dev dependencies on the same version
- * for its own typecheck).
+ * for its own typecheck). `reactTypes` are the React type packages a package with JSX compiles
+ * against alone (`@types/react`, `@types/react-dom`, the workspace's versions): its own program
+ * has no app to lend them, and without them a ledger hash that names a React type moves.
  */
 export function packageJson({
   id,
@@ -301,12 +330,18 @@ export function packageJson({
   sideEffects,
   node,
   programs = [],
+  reactTypes = {},
 }) {
   const sortObj = o => Object.fromEntries(Object.entries(o).sort(([a], [b]) => a.localeCompare(b)))
   const workspace = Object.fromEntries(deps.map(d => [`@rocketflare/${d}`, 'workspace:*']))
   const own = Object.fromEntries(Object.entries(external).filter(([n]) => !peers.includes(n)))
   const peer = Object.fromEntries(Object.entries(external).filter(([n]) => peers.includes(n)))
-  const dev = { ...peer, typescript: '^7.0.2', ...(node ? { '@types/node': '^26.6.6' } : {}) }
+  const dev = {
+    ...peer,
+    typescript: '^7.0.2',
+    ...(node ? { '@types/node': '^26.6.6' } : {}),
+    ...reactTypes,
+  }
   return {
     name: `@rocketflare/${id}`,
     version,
@@ -340,9 +375,168 @@ export function tsconfigFor({ types, jsx, extraInclude = [] }) {
  */
 export function stubSource(specifier, { hasDefault = false, reason }) {
   return [
-    `// Moved to ${specifier} (Phase B). ${reason}`,
+    `// Moved to ${specifier}. ${reason}`,
     `export * from '${specifier}'`,
     ...(hasDefault ? [`export { default } from '${specifier}'`] : []),
     '',
   ].join('\n')
+}
+
+// ---------------------------------------------------------------- stylesheets
+
+/** `@import "x"` / `@source "x"` lines of a stylesheet (never `@source inline(…)`). */
+const CSS_PATH_LINE = /^(\s*@(import|source)\s+)(["'])([^"']+)\3(.*)$/
+
+/** Every path an `@import` or `@source` line of `text` names: `{ value, how }` in line order. */
+export function cssLiterals(text) {
+  const out = []
+  for (const line of text.split('\n')) {
+    const m = CSS_PATH_LINE.exec(line)
+    if (m) out.push({ value: m[4], how: m[2] })
+  }
+  return out
+}
+
+/** True when a stylesheet path is a glob (`@source "../components/**\/*.{ts,tsx}"`). */
+export const isCssGlob = value => /[*?{[]/.test(value)
+
+/**
+ * `text` with each `@import` / `@source` path replaced by `rewrite({ value, how })` (null keeps
+ * it). A rewritten `@source` line identical to one already kept is dropped: several globs of a
+ * moved stylesheet collapse onto its package's one glob.
+ */
+export function rewriteStylesheet(text, rewrite) {
+  const kept = new Set()
+  const out = []
+  for (const line of text.split('\n')) {
+    const m = CSS_PATH_LINE.exec(line)
+    if (!m) {
+      out.push(line)
+      continue
+    }
+    const value = rewrite({ value: m[4], how: m[2] })
+    const next = value === null || value === m[4] ? line : `${m[1]}${m[3]}${value}${m[3]}${m[5]}`
+    if (next !== line && kept.has(next)) continue
+    kept.add(next)
+    out.push(next)
+  }
+  return out.join('\n')
+}
+
+/**
+ * The `@source` glob of a moved stylesheet (`dest`) that scans its package's whole `src/`, with
+ * the file pattern of the glob it replaces (`*.{ts,tsx}`): a package is scanned by its own
+ * stylesheet, whatever folders the layout gave its files.
+ */
+export function packageSourceGlob(dest, pkgDir, original) {
+  const pattern = original.slice(original.lastIndexOf('/') + 1)
+  let rel = posix.relative(posix.dirname(dest), `${pkgDir}/src`)
+  if (rel === '') rel = '.'
+  if (!rel.startsWith('.')) rel = `./${rel}`
+  return `${rel}/**/${pattern}`
+}
+
+// ---------------------------------------------------------------- companion programs
+
+/**
+ * A moved program's `include` globs: a glob naming a folder of its package's old source
+ * (`src/kit/**\/*`) names the folder the layout gave those files (`src/registry/**\/*`).
+ * `folderOf(oldFolder)` answers the new folder (package-relative) when every file under the old
+ * one went to one folder with the same paths below it, else null (the glob is kept and the
+ * caller reports it). Other globs are kept.
+ */
+export function rewriteInclude(include, folderOf) {
+  return include.map(glob => {
+    const m = /^src\/(.+?)\/(\*\*\/\*.*)$/.exec(glob)
+    if (!m) return glob
+    const to = folderOf(`src/${m[1]}`)
+    return to ? `${to}/${m[2]}` : glob
+  })
+}
+
+// ---------------------------------------------------------------- the alone program's registry
+
+/**
+ * What a package's own typecheck registers in place of the app's `src/env.ts`, by the highest
+ * server package its program reaches: the schema its database view needs
+ * (`DatabaseRegistry.schema`) and the config its slice reads (`ConfigRegistry.config`), as
+ * `[kit key of the module, type name]`. Compiled alone, kit-core's carriers (`c.get('db')`,
+ * `JobContext`, `testHost.config(env)`) fall back to kit-core's own schema and config, and a
+ * package's reads of its tables or keys through them fail. kit-mcp needs the agents' config as
+ * well as its own: configs do not stack as the database views do. Measured (plan §18, Phase B, B1).
+ */
+export const ALONE_REGISTRATIONS = Object.freeze({
+  'kit-ai': {
+    schema: [['kit-ai/internal/database', 'AiSchema']],
+    config: [['kit-ai/config', 'AiConfig']],
+  },
+  'kit-agents': {
+    schema: [['kit-agents/internal/database', 'AgentsSchema']],
+    config: [['kit-agents/config', 'AgentsConfig']],
+  },
+  'kit-mcp': {
+    schema: [['kit-mcp/internal/database', 'McpSchema']],
+    config: [
+      ['kit-mcp/config', 'McpConfig'],
+      ['kit-agents/config', 'AgentsConfig'],
+    ],
+  },
+})
+
+/**
+ * The registrations package `id` compiles against: those of the highest of `ALONE_REGISTRATIONS`'
+ * packages among itself and `deps` (the kit packages it imports), or null when it reaches none.
+ */
+export function aloneRegistrationsOf(id, deps) {
+  const reach = new Set([id, ...deps])
+  const top = Object.keys(ALONE_REGISTRATIONS).findLast(p => reach.has(p))
+  return top ? ALONE_REGISTRATIONS[top] : null
+}
+
+/** The file a package's alone registrations live in, under its `src/`; never exported. */
+export const ALONE_REGISTRY_FILE = 'registry.test-d.ts'
+
+/**
+ * The text of package `id`'s `src/registry.test-d.ts` for registrations `reg`
+ * (`aloneRegistrationsOf`), or null for none. A module of its own package is imported relatively
+ * (from `src/`), another package's by name; package names first, as the lint sorts them.
+ */
+export function aloneRegistrySource(id, reg) {
+  if (!reg) return null
+  const spec = key => {
+    const [pkg, ...rest] = key.split('/')
+    return pkg === id ? `./${rest.join('/')}` : `@rocketflare/${key}`
+  }
+  const imports = new Map()
+  for (const [key, name] of [...reg.schema, ...reg.config]) {
+    const s = spec(key)
+    imports.set(s, [...(imports.get(s) ?? []), name])
+  }
+  const lines = [
+    '/**',
+    " * The type registrations this package's own typecheck compiles against, in place of an app's",
+    " * `src/env.ts`: without them kit-core's carriers fall back to kit-core's schema and config, and",
+    " * this package's reads of its own tables and keys through them fail. Test-only: no entry exports",
+    " * it, and an app's program never loads it.",
+    ' */',
+    ...[...imports]
+      .sort(([a], [b]) =>
+        a.startsWith('.') === b.startsWith('.') ? a.localeCompare(b) : a.startsWith('.') ? 1 : -1
+      )
+      .map(([s, names]) => `import type { ${names.sort().join(', ')} } from '${s}'`),
+    '',
+    "declare module '@rocketflare/kit-core/db/client' {",
+    '  interface DatabaseRegistry {',
+    `    schema: ${reg.schema.map(([, n]) => n).join(' & ')}`,
+    '  }',
+    '}',
+    '',
+    "declare module '@rocketflare/kit-core/config/registry' {",
+    '  interface ConfigRegistry {',
+    `    config: ${reg.config.map(([, n]) => n).join(' & ')}`,
+    '  }',
+    '}',
+    '',
+  ]
+  return lines.join('\n')
 }

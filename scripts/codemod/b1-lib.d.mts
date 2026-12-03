@@ -20,6 +20,8 @@ export function withoutPrograms(script: string, programs: readonly string[]): st
 export function destinationClashes(
   moves: readonly { file: string; dest: string }[]
 ): [string, string[]][]
+export function isPluginTree(file: string): boolean
+export function leavesStub(pkg: string, file: string): boolean
 export function isRelative(specifier: string): boolean
 export function relativeSpecifier(fromFile: string, toFile: string, original: string): string
 export function packageSpecifier(id: string, subpath: string, scope?: string): string
@@ -66,6 +68,7 @@ export function packageJson(args: {
   sideEffects: boolean | string[]
   node: boolean
   programs?: readonly string[]
+  reactTypes?: Record<string, string>
 }): Record<string, unknown>
 export function tsconfigFor(args: {
   types: string[]
@@ -76,3 +79,27 @@ export function stubSource(
   specifier: string,
   options: { hasDefault?: boolean; reason: string }
 ): string
+
+export function cssLiterals(text: string): { value: string; how: string }[]
+export function isCssGlob(value: string): boolean
+export function rewriteStylesheet(
+  text: string,
+  rewrite: (literal: { value: string; how: string }) => string | null
+): string
+export function packageSourceGlob(dest: string, pkgDir: string, original: string): string
+export function rewriteInclude(
+  include: readonly string[],
+  folderOf: (folder: string) => string | null
+): string[]
+
+export interface AloneRegistrations {
+  schema: readonly (readonly [string, string])[]
+  config: readonly (readonly [string, string])[]
+}
+export const ALONE_REGISTRATIONS: Readonly<Record<string, AloneRegistrations>>
+export function aloneRegistrationsOf(
+  id: string,
+  deps: Iterable<string>
+): AloneRegistrations | null
+export const ALONE_REGISTRY_FILE: string
+export function aloneRegistrySource(id: string, reg: AloneRegistrations | null): string | null

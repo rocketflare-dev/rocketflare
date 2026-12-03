@@ -12,11 +12,20 @@
  *   node scripts/codemod/b1.mjs --json               the whole plan as JSON
  *   node scripts/codemod/b1.mjs --apply --root <dir> --packages kit-contracts,kit-cli
  *     [--private-relative]   a test importing a module its package does not export: by relative path
+ *     [--stage]              stage the moves and rewrites alone (the move's first, mechanical
+ *                            commit); the stubs and manifests it writes stay unstaged for the next
  *
  * Each file goes where the map's one seam, `movedPathOf`, puts it: the nine packages that move
  * first by the layout (`../lib/kit-layout.mjs`: new folders, `internal/` by tier, renames), the
  * rest by their folder roots. So the subpath a moved module is named by is the one the entry lists
  * and the ledger already use.
+ *
+ * An installed plugin's trees are never rewritten (`plugins/<id>/` in each workspace): a
+ * published plugin cannot be, and the vendored `example-feature` stands in for one. They keep
+ * their old import paths, which the stubs serve; a plugin import of a moved file that gets no
+ * stub stops the move. Stylesheets are rewritten too: `@import` of a moved stylesheet by its
+ * package's export (`@rocketflare/kit-ui/styles.css`), and a moved stylesheet's own `@source`
+ * globs become one glob over its package's `src/`.
  *
  * `--apply` refuses this script's own checkout: it runs on a scratch clone of the base branch,
  * is deterministic, and is re-run from a clean clone rather than resumed. Moving a subset is
@@ -36,30 +45,48 @@ import {
   createResolver,
   scopeFiles,
 } from '../lib/kit-boundaries.mjs'
-import { EXTRA_EXPORTS, entryTier, KIT_PACKAGES, subpathOf } from '../lib/kit-packages.mjs'
+import {
+  EXTRA_EXPORTS,
+  entryTier,
+  exportsDrift,
+  KIT_PACKAGES,
+  subpathOf,
+} from '../lib/kit-packages.mjs'
 import { UI_SHARED_LIBRARIES } from '../lib/source-roots.mjs'
 import { appDomainIds } from '../lib/units.mjs'
 import {
+  ALONE_REGISTRY_FILE,
+  aloneRegistrationsOf,
+  aloneRegistrySource,
   applyReplacements,
   COMPANIONS,
   companionOf,
+  cssLiterals,
   destinationClashes,
   destinationOf,
   exportsMap,
   externalName,
   findCycles,
+  isCssGlob,
+  isPluginTree,
+  isRelative,
+  leavesStub,
   packageGraph,
   packageJson,
+  packageSourceGlob,
   programName,
   relativeSpecifier,
   requote,
   rewriteImport,
+  rewriteInclude,
+  rewriteStylesheet,
   stubSource,
   tsconfigFor,
   withoutPrograms,
 } from './b1-lib.mjs'
 
 const SELF_ROOT = path.resolve(import.meta.dirname, '../..')
+const posix = path.posix
 const CODE = /\.(?:tsx?|mts|cts|mjs|cjs|jsx?)$/
 const ORDER = KIT_PACKAGES.map(p => p.id)
 
@@ -85,15 +112,6 @@ const PATH_CALLS = new Set([
   'vi.importMock',
   'require',
   'require.resolve',
-])
-
-/** Declared plugin entries a published plugin imports by their old path (docs/plugin-api.md). */
-const PLUGIN_STUB_FILES = new Set([
-  'apps/web/src/plugins/types.ts',
-  'apps/web/src/plugins/api/ui-wiring.ts',
-  'apps/web/src/db/schema/kit.ts',
-  'apps/cli/src/plugins/api.ts',
-  'apps/cli/src/plugins/types.ts',
 ])
 
 // ---------------------------------------------------------------- reading the checkout
@@ -236,6 +254,7 @@ export function planMove(
   const resolve = createResolver(root)
   const tierOf = (pkg, file) => entryTier(pkg, file)
   const rewrites = []
+  const pluginImports = []
   const pkgEdges = []
   const external = new Map()
   const fileEdges = []
@@ -267,6 +286,14 @@ export function planMove(
       const importer = { file, dest: moving.get(file)?.dest ?? file, pkg: fromPkg }
       const target = { file: r.file, dest: moving.get(r.file)?.dest ?? r.file, pkg: toPkg }
       if (importer.dest === file && target.dest === r.file) continue
+      // A plugin's tree keeps its old paths: the stub at the old path serves them.
+      if (isPluginTree(file)) {
+        pluginImports.push({ file, specifier: l.value, target: r.file })
+        if (!leavesStub(toPkg, r.file)) {
+          problems.push({ file, error: `imports ${l.value}, which moves and leaves no stub` })
+        }
+        continue
+      }
       const out = rewriteImport({
         importer,
         target,
@@ -289,7 +316,73 @@ export function planMove(
       rewrites.push({ file, ...l, to: out.specifier, kind: out.kind, target: r.file, toPkg })
     }
   }
-  return { moves, moving, rewrites, pkgEdges, fileEdges, external, problems, read, subpath: sub }
+  const stylesheets = planStylesheets(root, { scope, moving, pkgOf, problems, read })
+  return {
+    moves,
+    moving,
+    rewrites,
+    stylesheets,
+    pluginImports,
+    pkgEdges,
+    fileEdges,
+    external,
+    problems,
+    read,
+    subpath: sub,
+  }
+}
+
+/**
+ * The stylesheets the move rewrites, as `[file, newText]`. A path naming a moved stylesheet from
+ * outside its package becomes the package's export of it (`EXTRA_EXPORTS`); from inside, the
+ * relative path between the new places. A moved stylesheet's `@source` globs scan its package's
+ * whole `src/` (one glob per file pattern). Anything else that would stop resolving is a problem.
+ */
+function planStylesheets(root, { scope, moving, pkgOf, problems, read }) {
+  const files = new Set(scope.filter(f => f.endsWith('.css')))
+  for (const r of EXTRA_ROOTS)
+    for (const f of walkFiles(root, r)) if (f.endsWith('.css')) files.add(f)
+  const out = []
+  for (const file of [...files].sort()) {
+    if (isPluginTree(file)) continue
+    const text = read(file)
+    if (cssLiterals(text).length === 0) continue
+    const self = moving.get(file)
+    const dest = self?.dest ?? file
+    const next = rewriteStylesheet(text, ({ value }) => {
+      if (!isRelative(value)) return null
+      if (isCssGlob(value)) {
+        if (!self) return null
+        const base = posix.join(posix.dirname(file), value.slice(0, value.search(/[*?{[]/)))
+        const strangers = [...scope].filter(
+          f => f.startsWith(base) && !f.endsWith('.css') && pkgOf(f) !== self.pkg
+        )
+        if (strangers.length > 0) {
+          problems.push({ file, error: `@source ${value} scans files outside ${self.pkg}` })
+          return null
+        }
+        return packageSourceGlob(dest, `packages/${self.pkg}`, value)
+      }
+      const targetOld = posix.join(posix.dirname(file), value)
+      const target = moving.get(targetOld)
+      if (target && self?.pkg === target.pkg) return relativeSpecifier(dest, target.dest, value)
+      if (target) {
+        const own = `./${posix.relative(`packages/${target.pkg}`, target.dest)}`
+        const key = Object.entries(EXTRA_EXPORTS[target.pkg] ?? {}).find(([, f]) => f === own)?.[0]
+        if (key) return `@rocketflare/${target.pkg}/${key.slice(2)}`
+        problems.push({ file, error: `${value} moves and its package does not export it` })
+        return null
+      }
+      if (!self) return null
+      if (pkgOf(targetOld) !== self.pkg) {
+        problems.push({ file, error: `${value} stays outside ${self.pkg}` })
+        return null
+      }
+      return relativeSpecifier(dest, targetOld, value)
+    })
+    if (next !== text) out.push([file, next])
+  }
+  return out
 }
 
 // ---------------------------------------------------------------- reports
@@ -453,6 +546,32 @@ const PEERS = [...UI_SHARED_LIBRARIES, 'drizzle-orm', 'hono']
 
 const NODE_TYPED = new Set(['kit-cli', 'kit-tools', 'kit-testkit', 'kit-evals'])
 
+/**
+ * The Workers runtime types the platform package compiles against alone (no other package
+ * names a Workers type): `wrangler types` without the app's env, at the compatibility date and
+ * flags of the app's `wrangler.toml`. Generated, so the lint skips it (`biome.json`).
+ */
+const RUNTIME_TYPES = 'worker-runtime.d.ts'
+
+function writeRuntimeTypes(root, dir) {
+  const out = path.join(root, dir, RUNTIME_TYPES)
+  execFileSync(
+    path.join(SELF_ROOT, 'apps/web/node_modules/.bin/wrangler'),
+    ['types', '--include-env=false', '-c', path.join(root, 'apps/web/wrangler.toml'), out],
+    { cwd: path.join(root, 'apps/web'), stdio: 'pipe' }
+  )
+  const biome = path.join(root, 'biome.json')
+  const text = fs.readFileSync(biome, 'utf8')
+  const skip = `"!${dir}/${RUNTIME_TYPES}"`
+  if (text.includes(skip)) return
+  const anchor = '"!apps/web/worker-configuration.d.ts",'
+  if (!text.includes(anchor)) throw new Error(`biome.json: no ${anchor} to add ${skip} after`)
+  fs.writeFileSync(biome, text.replace(anchor, `${anchor}\n      ${skip},`))
+}
+
+/** Packages with JSX: compiled `react-jsx`, against React's types. */
+const JSX_PACKAGES = new Set(['kit-ui', 'kit-sdk', 'kit-testkit'])
+
 function apply(root, plan, only) {
   const version = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8')).version
   const versions = workspaceVersions(root)
@@ -471,11 +590,47 @@ function apply(root, plan, only) {
   for (const [file, reps] of byFile) {
     fs.writeFileSync(path.join(root, file), applyReplacements(plan.read(file), reps))
   }
+  for (const [file, text] of plan.stylesheets) fs.writeFileSync(path.join(root, file), text)
+  // A moved program's `include` names its package's folders where the layout put them.
+  for (const m of plan.moving.values()) {
+    if (!/\/tsconfig\.[^/]+\.json$/.test(m.file)) continue
+    const config = JSON.parse(plan.read(m.file))
+    if (!Array.isArray(config.include)) continue
+    const oldDir = posix.dirname(m.file)
+    const include = rewriteInclude(config.include, folder => {
+      const under = [...plan.moving.values()].filter(
+        x => x.pkg === m.pkg && x.file.startsWith(`${oldDir}/${folder}/`)
+      )
+      const dirs = new Set(
+        under.map(x => {
+          const below = x.file.slice(`${oldDir}/${folder}/`.length)
+          return x.dest.endsWith(`/${below}`) ? x.dest.slice(0, -below.length - 1) : null
+        })
+      )
+      const [dir] = dirs
+      return under.length > 0 && dirs.size === 1 && dir
+        ? posix.relative(`packages/${m.pkg}`, dir)
+        : null
+    })
+    if (include.join() === config.include.join()) continue
+    const text = plan.read(m.file)
+    let next = text
+    for (const [i, glob] of config.include.entries()) {
+      if (glob !== include[i]) next = next.replace(JSON.stringify(glob), JSON.stringify(include[i]))
+    }
+    fs.writeFileSync(path.join(root, m.file), next)
+    byFile.set(m.file, [])
+  }
   // 2. Move the files (git mv keeps history readable in the diff).
   for (const m of plan.moving.values()) {
     fs.mkdirSync(path.join(root, path.dirname(m.dest)), { recursive: true })
     execFileSync('git', ['mv', m.file, m.dest], { cwd: root })
   }
+  // The first commit's content: every rewritten file where it now is, and every move.
+  const mechanical = new Set([
+    ...[...byFile.keys()].map(f => plan.moving.get(f)?.dest ?? f),
+    ...plan.stylesheets.map(([f]) => plan.moving.get(f)?.dest ?? f),
+  ])
   // 3. Each package's package.json and tsconfig.json.
   const deps = new Map()
   for (const e of plan.pkgEdges) {
@@ -517,24 +672,28 @@ function apply(root, plan, only) {
       sideEffects: id === 'kit-ui' ? ['**/*.css'] : false,
       node: NODE_TYPED.has(id),
       programs,
+      reactTypes: JSX_PACKAGES.has(id)
+        ? {
+            '@types/react': versions['@types/react'],
+            '@types/react-dom': versions['@types/react-dom'],
+          }
+        : {},
     })
     fs.writeFileSync(path.join(root, dir, 'package.json'), json(pj))
+    const drift = exportsDrift(id, { repoRoot: root })
+    if (drift.length > 0) throw new Error(`${dir}/package.json exports: ${drift.join('; ')}`)
     const types =
-      id === 'kit-platform-cloudflare'
-        ? ['./worker-runtime.d.ts']
-        : NODE_TYPED.has(id)
-          ? ['node']
-          : []
-    const jsx = id === 'kit-ui' || id === 'kit-sdk' || id === 'kit-testkit'
+      id === 'kit-platform-cloudflare' ? [`./${RUNTIME_TYPES}`] : NODE_TYPED.has(id) ? ['node'] : []
+    const jsx = JSX_PACKAGES.has(id)
     fs.writeFileSync(path.join(root, dir, 'tsconfig.json'), json(tsconfigFor({ types, jsx })))
+    if (id === 'kit-platform-cloudflare') writeRuntimeTypes(root, dir)
+    const registry = aloneRegistrySource(id, aloneRegistrationsOf(id, deps.get(id) ?? []))
+    if (registry) fs.writeFileSync(path.join(root, dir, 'src', ALONE_REGISTRY_FILE), registry)
   }
   // 4. Stubs at the old paths a published plugin imports.
   const stubs = []
   for (const m of plan.moving.values()) {
-    const contractsModule = m.pkg === 'kit-contracts'
-    if (!contractsModule && !PLUGIN_STUB_FILES.has(m.file)) continue
-    // Public modules only: a kit-internal one was never a plugin's to import.
-    if (entryTier(m.pkg, m.file) !== 'public') continue
+    if (!leavesStub(m.pkg, m.file)) continue
     const spec = `@rocketflare/${m.pkg}/${plan.subpath(m.pkg, m.file).slice(2)}`
     const text = plan.read(m.file)
     fs.writeFileSync(
@@ -577,7 +736,7 @@ function apply(root, plan, only) {
     )
     fs.writeFileSync(f, json(m))
   }
-  return { stubs, rewritten: byFile.size }
+  return { stubs, rewritten: byFile.size, mechanical: [...mechanical].sort() }
 }
 
 /** A package's entries with each file's path after the move. */
@@ -643,8 +802,17 @@ function main(argv) {
   const t0 = Date.now()
   const res = apply(root, plan, only)
   console.log(
-    `\nApplied: ${plan.moving.size} files moved, ${res.rewritten} files rewritten, ${res.stubs.length} stubs, ${Date.now() - t0} ms.`
+    `\nApplied: ${plan.moving.size} files moved, ${res.rewritten} files rewritten, ${plan.stylesheets.length} stylesheets, ${res.stubs.length} stubs, ${plan.pluginImports.length} plugin imports left to the stubs, ${Date.now() - t0} ms.`
   )
+  if (has('--stage')) {
+    // `git mv` staged each move with its old text; stage every rewritten file's new text.
+    for (let i = 0; i < res.mechanical.length; i += 200) {
+      execFileSync('git', ['add', '--', ...res.mechanical.slice(i, i + 200)], { cwd: root })
+    }
+    console.log(
+      `Staged the moves and ${res.mechanical.length} rewritten files; the rest is unstaged.`
+    )
+  }
   return 0
 }
 
