@@ -2001,14 +2001,17 @@ shown, file by file, before the move (S2) runs.
     package's `exports` is a generated copy of the map's entry lists.
   - Guards find kit files through `scripts/lib/kit-files.mjs`, keyed `<package>/<subpath>`.
   - The exact layout is data (`scripts/codemod/layout.mjs`, 702 files) with a generated tree,
-    `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`. **It waits for the owner's sign-off.** After it:
+    `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`. **The owner signed it off on 2026-12-03**, with:
+    the three large flat folders kept (UI `hooks/`, contract `routes/`, `kit-sdk`); `kit-agents/evals/`
+    keeps its name; a file keeps its own name where it repeats its folder (no `index.ts`). Next:
     S0h (re-key the ledgers), then S2 (the move).
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
     `scripts/lib/ledger-hash.mjs` that carries no extension.
   - Removing chat or knowledge leaves their jobs and the `documents` upload target, because kit:ai
-    is one unit. Proposed to the owner: split it, as its own slice after the move.
+    is one unit. The owner (2026-12-03): few will remove chat or knowledge, but a copy that does
+    should be clean; so split it, as its own slice after the move, not before.
   - The kit tests that pin the default nav and Home fail in a copy that removed a feature; settle
     where they live with the test move (B2).
   - `agent-run-settled`'s depth-limit test drives nine runs in a row (1.8 s alone): seed the chain
