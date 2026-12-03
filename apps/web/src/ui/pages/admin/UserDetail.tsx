@@ -3,8 +3,6 @@
  * memberships, and linked sign-in providers.
  */
 import { ArrowLeftIcon, UserIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import {
   ConfirmModal,
@@ -13,9 +11,15 @@ import {
   SectionPanel,
   SectionPanelSkeleton,
 } from '@rocketflare/kit-ui/components/shared'
-import { useAdminUser, useBlockUser, useSetGlobalAdmin } from '@rocketflare/kit-ui/hooks/useAdminUsers'
-import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
+import {
+  useAdminUser,
+  useBlockUser,
+  useSetGlobalAdmin,
+} from '@rocketflare/kit-ui/hooks/useAdminUsers'
+import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
 
 export default function UserDetail() {
   const { id = '' } = useParams()

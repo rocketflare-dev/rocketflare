@@ -4,21 +4,21 @@
  * screen ("the tools that will be available") can never disagree.
  */
 
+import { type ToolSourceUnit, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { McpSettings } from '@rocketflare/kit-contracts/mcp'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type { McpSettings } from '@rocketflare/kit-contracts/mcp'
-import { asAppDatabase } from '@rocketflare/kit-core/db/client'
-import type { McpDatabase } from './internal/database'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { asAppDatabase } from '@rocketflare/kit-core/db/client'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
-import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { type ToolSourceUnit, toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { McpConfig } from './config'
-import { MCP_GET_DOCUMENT_MAX_CHARS } from './server'
+import type { McpDatabase } from './internal/database'
 import { exposedOverMcp } from './internal/settings'
+import { MCP_GET_DOCUMENT_MAX_CHARS } from './server'
 
 export async function mcpToolsFor(input: {
   /** A handle scoped to the member's tenant (`withTenantScope`). */

@@ -36,19 +36,13 @@ import type {
   SearchRequest,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
-import { and, eq, gte, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import { type KitDatabase, rows } from '@rocketflare/kit-core/db/client'
-import { chunks, documents } from '../../schema'
-import type { AiKnowledgeDatabase } from './database'
-import type { AiSpendDatabase } from '../../spend/internal/database'
 import { traceEmbed, traceStep } from '@rocketflare/kit-core/observability/internal/context'
 import { rerankOutcomeAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import { CHARS_PER_TOKEN } from '../documents/internal/chunking'
+import { and, eq, gte, inArray, isNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
-import { visibleDocuments } from '../documents/document-visibility'
 import { AiNotConfiguredError } from '../../models/internal/errors'
-import { anyTermTsquery, candidatePoolSize, type FusedItem, fuseDenseLegs } from './fusion'
 import { applyRerank, RERANK_CANDIDATES, type RerankOutcome } from '../../models/internal/rerank'
 import {
   type ResolvedEmbeddings,
@@ -57,7 +51,13 @@ import {
   resolvePlatformEmbeddings,
   resolveRerank,
 } from '../../models/internal/resolve'
+import { chunks, documents } from '../../schema'
+import type { AiSpendDatabase } from '../../spend/internal/database'
 import { embedCounted, type KnowledgeUsageInput, recordKnowledgeUsage } from '../../spend/usage'
+import { visibleDocuments } from '../documents/document-visibility'
+import { CHARS_PER_TOKEN } from '../documents/internal/chunking'
+import type { AiKnowledgeDatabase } from './database'
+import { anyTermTsquery, candidatePoolSize, type FusedItem, fuseDenseLegs } from './fusion'
 
 export {
   anyTermTsquery,

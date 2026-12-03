@@ -5,11 +5,14 @@
  * card passes.
  */
 
+import type { PluginHomeCard } from '@rocketflare/kit-sdk/plugin-types'
+import {
+  PluginHomeCards,
+  pluginHomeCards,
+} from '@rocketflare/kit-ui/components/plugins/PluginHomeCards'
 import { screen } from '@testing-library/react'
 import { lazy } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import type { PluginHomeCard } from '@rocketflare/kit-sdk/plugin-types'
-import { PluginHomeCards, pluginHomeCards } from '@rocketflare/kit-ui/components/plugins/PluginHomeCards'
 import {
   makeSession,
   makeTenant,

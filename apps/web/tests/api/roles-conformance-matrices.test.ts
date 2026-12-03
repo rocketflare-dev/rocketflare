@@ -12,7 +12,6 @@
  * all four. That is what lets an app change its matrix and edit no kit test.
  */
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
-import { describeRoles } from '@testkit/conformance/roles'
 import {
   actorRef,
   kitRoles,
@@ -21,6 +20,7 @@ import {
   withCells,
   withProperties,
 } from '@rocketflare/kit-core/permissions/internal'
+import { describeRoles } from '@testkit/conformance/roles'
 import { testHost } from '../helpers/entry-points'
 import { rolesImplementation } from './roles-host'
 

@@ -12,13 +12,16 @@
  * protobuf when the client negotiates it.
  */
 import { decode as decodeProto } from '@ag-ui/proto'
-import { chatRunResultSchema, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
-import { conversationSchema, conversationWithMessagesSchema } from '@rocketflare/kit-contracts/ai/chat'
-import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
 import { AiError, AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatParams } from '@rocketflare/kit-ai/models/types'
+import { chatRunResultSchema, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
+import {
+  conversationSchema,
+  conversationWithMessagesSchema,
+} from '@rocketflare/kit-contracts/ai/chat'
+import { and, eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
 import { aiUsage, conversations, messages } from '@/db/schema'
 import {
   aguiFrames,

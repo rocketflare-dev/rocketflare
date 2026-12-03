@@ -4,16 +4,16 @@
  */
 
 import { devLoginRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
-import { ssoDecisionFor } from '../../../units/sso'
+import { UnauthorizedError } from '@rocketflare/kit-core/http/errors'
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
+import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
 import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { devSignIn } from '@rocketflare/kit-core/identity/sign-in/dev-login'
 import { loginRequestMeta } from '@rocketflare/kit-core/identity/sign-in/login'
-import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
-import { UnauthorizedError } from '@rocketflare/kit-core/http/errors'
-import { createRouter } from '@rocketflare/kit-core/http/router'
-import { validate } from '@rocketflare/kit-core/http/validate'
+import { ssoDecisionFor } from '../../../units/sso'
 
 export const devLoginRouter = createRouter()
 

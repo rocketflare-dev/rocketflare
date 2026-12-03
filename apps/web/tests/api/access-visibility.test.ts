@@ -15,13 +15,18 @@
  * leaves) must hide the document from everyone but its owner and admins, and a hidden document
  * must answer the SAME 404 as one that does not exist.
  */
-import { makeRequestCtx } from '@testkit/unit'
-import { eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { makeRequestCtx } from '@testkit/unit'
+import { eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { documentGroups, documents, files, groupMembers, groups, groupTypes } from '@/db/schema'
 import {
@@ -36,7 +41,6 @@ import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

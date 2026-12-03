@@ -6,11 +6,15 @@
  * now — kit and app, kit and unit, app and unit, unit and unit — naming both sources, when the
  * assembly is built (the app's start). A distinct root from each source merges, in source order.
  */
+
+import { createKitUi, type KitUiUnit } from '@rocketflare/kit-ui/kit-ui'
+import { KIT_NAV, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
-import { KIT_NAV, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
-import { createKitUi, type KitUiUnit } from '@rocketflare/kit-ui/kit-ui'
-import { type QueryFamilies, QueryKeyRootCollisionError } from '../../../../packages/kit-ui/src/api/query-key-merge'
+import {
+  type QueryFamilies,
+  QueryKeyRootCollisionError,
+} from '../../../../packages/kit-ui/src/api/query-key-merge'
 import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 
 const unit = (id: string, families: QueryFamilies): KitUiUnit => ({

@@ -15,15 +15,15 @@ import type {
 } from '@rocketflare/kit-contracts/identity/api-keys'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import { and, count, desc, eq } from 'drizzle-orm'
-import type { KitDatabase } from '../../db/client'
-import { type ApiKey, apiKeys } from '../tables/api-keys'
+import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
-import { mintApiKey } from './internal/api-keys'
-import type { AuthContext } from '../../http/types'
-import { assertCan, requireUuid } from '../../permissions/internal/assert-can'
+import type { KitDatabase } from '../../db/client'
 import { NotFoundError } from '../../http/errors'
 import type { Defer } from '../../http/route-helpers'
-import { recordActivityAs } from '../../activity/activity'
+import type { AuthContext } from '../../http/types'
+import { assertCan, requireUuid } from '../../permissions/internal/assert-can'
+import { type ApiKey, apiKeys } from '../tables/api-keys'
+import { mintApiKey } from './internal/api-keys'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface ApiKeyAdminScope {

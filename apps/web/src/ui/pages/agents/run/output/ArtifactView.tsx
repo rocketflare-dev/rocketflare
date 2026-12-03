@@ -10,10 +10,14 @@ import { ArrowDownTrayIcon, DocumentMagnifyingGlassIcon } from '@heroicons/react
 import type { AgentArtifact } from '@rocketflare/kit-contracts/ai/artifacts'
 import { documentPath } from '@rocketflare/kit-contracts/ai/embeddings'
 import { filePath } from '@rocketflare/kit-contracts/files'
-import { Link } from 'react-router'
-import { JsonDisclosure, pretty, truncate } from '@rocketflare/kit-ui/components/agents/timeline/toolResults'
+import {
+  JsonDisclosure,
+  pretty,
+  truncate,
+} from '@rocketflare/kit-ui/components/agents/timeline/toolResults'
 import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
 import { formatBytes } from '@rocketflare/kit-ui/display/format'
+import { Link } from 'react-router'
 
 export function ArtifactView({ artifact }: { artifact: AgentArtifact }) {
   return (

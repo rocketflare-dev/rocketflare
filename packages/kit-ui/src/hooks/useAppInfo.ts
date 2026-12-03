@@ -2,10 +2,10 @@ import { brandingSchema } from '@rocketflare/kit-contracts/branding'
 import { getHealthRoute } from '@rocketflare/kit-contracts/routes/health'
 import { useQuery } from '@tanstack/react-query'
 import { z } from 'zod'
-import { type AppEnv, isAppEnv } from '../components/shell/environment'
-import { useBrand } from '../kit-ui'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { type AppEnv, isAppEnv } from '../components/shell/environment'
+import { useBrand } from '../kit-ui'
 
 /**
  * `GET /api/health` (`getHealthRoute`): `{ status: 'ok', version, env, ...Branding }`, read

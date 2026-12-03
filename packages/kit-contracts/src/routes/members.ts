@@ -2,9 +2,9 @@
  * `/api/members` — the people of the caller's organisation (`route:members`).
  */
 import { myGroupsSchema, setMemberGroupsRequestSchema } from '../org/groups'
-import type { KitContractsSlice } from '../registry/contracts'
-import { paginatedResponse, paginationQuerySchema } from '../pagination'
 import { memberSchema, updateMemberRoleRequestSchemaFor } from '../org/tenants'
+import { paginatedResponse, paginationQuerySchema } from '../pagination'
+import type { KitContractsSlice } from '../registry/contracts'
 import { defineRoute } from './contract'
 
 /** The app's role contracts: what a request may give. */

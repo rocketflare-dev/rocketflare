@@ -6,7 +6,7 @@
  * never thrown. Content is dropped HERE unless `OBSERVABILITY_CAPTURE_CONTENT=true`, so no sink can
  * leak what was never kept.
  */
-import type { Logger } from './logger'
+
 import { inEvalScope } from './internal/context'
 import {
   ATTR,
@@ -31,6 +31,7 @@ import type {
   TraceParams,
   Tracer,
 } from './internal/tracer'
+import type { Logger } from './logger'
 
 /** One finished span, as both sinks receive it. */
 export interface RecordedSpan {

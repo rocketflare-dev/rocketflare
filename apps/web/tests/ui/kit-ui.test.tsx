@@ -5,12 +5,9 @@
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
 import { CORE_FEATURES } from '@rocketflare/kit-contracts/registry/features'
-import { render, screen, within } from '@testing-library/react'
-import { testKitUi } from '@testkit/integration'
-import { afterEach, describe, expect, it, vi } from 'vitest'
+import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
-import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
 import {
   createKitUi,
   KitUiMissingError,
@@ -20,7 +17,10 @@ import {
   useContracts,
   useKitUi,
 } from '@rocketflare/kit-ui/kit-ui'
-import { useUiExtensions } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
+import { KIT_NAV } from '@rocketflare/kit-ui/navigation/kit-nav'
+import { render, screen, within } from '@testing-library/react'
+import { testKitUi } from '@testkit/integration'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { makeSession, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 
 const OWN: NavGuard = { action: 'read', subject: 'Thing' }

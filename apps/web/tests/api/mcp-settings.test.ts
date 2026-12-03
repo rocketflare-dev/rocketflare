@@ -4,10 +4,12 @@
  * a subset, recorded in the activity log, tenant-scoped (a group from another organisation is
  * refused), and the call log listed without arguments.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
+import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import {
   createTestSession,
   createTestTenant,
@@ -18,7 +20,6 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { connectMcp, mcpClient, mcpTestEnv } from '../helpers/mcp'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

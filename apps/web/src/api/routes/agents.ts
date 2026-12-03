@@ -20,26 +20,8 @@
  * unit through a domain grant every run of that unit's agents (`services/agents/visibility.ts`).
  */
 
-import {
-  agentRunListQuerySchema,
-  agentStatsQuerySchema,
-  bindableAgentListQuerySchema,
-  createAgentRunBatchRequestSchema,
-  createAgentRunRequestSchema,
-} from '@rocketflare/shared/ai/agents'
-import {
-  createSteeringNoteRequestSchema,
-  interruptInboxQuerySchema,
-  resolveInterruptRequestSchema,
-} from '@rocketflare/kit-contracts/ai/interrupts'
-import unitDoors from '../../units/public-functions.json'
-import { contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
-import { answerInterrupt, listInterruptInbox } from '@rocketflare/kit-agents/interrupts/asks'
 import { tenantInventory } from '@rocketflare/kit-agents/governance/inventory'
-import { agentDirectory, listAgentInfo } from '../services/agents/registry'
+import { answerInterrupt, listInterruptInbox } from '@rocketflare/kit-agents/interrupts/asks'
 import {
   agentsOpenTo,
   bindableAgentsOpenTo,
@@ -58,11 +40,29 @@ import {
 } from '@rocketflare/kit-agents/runs/run-reads'
 import { resolveStreamCursor, streamRunAgui } from '@rocketflare/kit-agents/runs/run-stream'
 import { agentStats } from '@rocketflare/kit-agents/runs/stats'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
+import {
+  createSteeringNoteRequestSchema,
+  interruptInboxQuerySchema,
+  resolveInterruptRequestSchema,
+} from '@rocketflare/kit-contracts/ai/interrupts'
+import { contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import {
+  agentRunListQuerySchema,
+  agentStatsQuerySchema,
+  bindableAgentListQuerySchema,
+  createAgentRunBatchRequestSchema,
+  createAgentRunRequestSchema,
+} from '@rocketflare/shared/ai/agents'
+import unitDoors from '../../units/public-functions.json'
+import { agentDirectory, listAgentInfo } from '../services/agents/registry'
 import { agentsAuditRouter } from './agents-audit'
 import { agentsAutonomyRouter } from './agents-autonomy'
 

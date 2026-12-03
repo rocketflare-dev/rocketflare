@@ -4,8 +4,6 @@
  * "resend" mints a new token (the old link dies). Accept never demotes an existing higher role.
  */
 
-import { roleIn, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
-import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import type {
   Invitation,
   InvitationDetails,
@@ -13,8 +11,36 @@ import type {
   MembershipRole,
   TenantRole,
 } from '@rocketflare/kit-contracts/org/tenants'
+import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import { roleIn, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
 import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm'
+import { recordActivityAs } from '../activity/activity'
+import type { CoreConfig } from '../config'
+import { hashToken } from '../crypto/internal/hash'
+import { randomToken } from '../crypto/internal/ids'
 import type { KitDatabase } from '../db/client'
+import { invitationEmail } from '../email/outbound'
+import {
+  ApiError,
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  RateLimitedError,
+} from '../http/errors'
+import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
+import { asCount, pageWindow } from '../http/pagination'
+import { enqueueJob, type ValidatedJobs } from '../jobs/internal/producer'
+import { notify, notifyMany } from '../notifications/notifications'
+import type { Logger } from '../observability/logger'
+import type { Actor } from '../permissions/internal/actor'
+import {
+  organisationAdmins,
+  type RoleMatrix,
+  roleContractsOf,
+  roleHolds,
+  roleProperties,
+} from '../permissions/roles'
+import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 import {
   type InvitationRole,
   invitationSendCounters,
@@ -26,33 +52,7 @@ import {
   userSessions,
   users,
 } from '../schema'
-import type { CoreConfig } from '../config'
-import type { Actor } from '../permissions/internal/actor'
-import {
-  organisationAdmins,
-  type RoleMatrix,
-  roleContractsOf,
-  roleHolds,
-  roleProperties,
-} from '../permissions/roles'
-import { isOwnerLevel, type RoleView } from '../http/middleware/internal/permissions'
-import {
-  ApiError,
-  ConflictError,
-  ForbiddenError,
-  NotFoundError,
-  RateLimitedError,
-} from '../http/errors'
-import { hashToken } from '../crypto/internal/hash'
-import { randomToken } from '../crypto/internal/ids'
-import type { Logger } from '../observability/logger'
 import { assertMayOwnAnother } from './internal/tenant-creation'
-import { asCount, pageWindow } from '../http/pagination'
-import { recordActivityAs } from '../activity/activity'
-import { invitationEmail } from '../email/outbound'
-import { enqueueJob, type ValidatedJobs } from '../jobs/internal/producer'
-import { notify, notifyMany } from '../notifications/notifications'
-import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 
 const INVITATION_TTL_MS = 7 * 24 * 60 * 60 * 1000
 

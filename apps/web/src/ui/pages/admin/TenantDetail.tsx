@@ -10,8 +10,6 @@ import {
   BuildingOffice2Icon,
   ExclamationTriangleIcon,
 } from '@heroicons/react/24/outline'
-import { useState } from 'react'
-import { Link, useParams } from 'react-router'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import {
   ConfirmModal,
@@ -21,6 +19,7 @@ import {
   SectionPanel,
   SectionPanelSkeleton,
 } from '@rocketflare/kit-ui/components/shared'
+import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
 import {
   useAdminDeleteTenant,
   useAdminTenant,
@@ -30,7 +29,8 @@ import {
   useSuspendTenant,
 } from '@rocketflare/kit-ui/hooks/useAdminTenants'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
-import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
+import { useState } from 'react'
+import { Link, useParams } from 'react-router'
 
 export default function TenantDetail() {
   const { id = '' } = useParams()

@@ -13,10 +13,10 @@ import type {
 } from '@rocketflare/kit-contracts/identity/user-settings'
 import { eq } from 'drizzle-orm'
 import type { KitDatabase } from '../db/client'
-import { type User, users } from './tables/users'
 import type { AuthContext } from '../http/types'
-import { toPublicUser } from './admission'
 import { getUserPreferences, updateUserPreferences } from '../org/tenants'
+import { toPublicUser } from './admission'
+import { type User, users } from './tables/users'
 
 /** The caller and, when one is selected, the tenant they act in. */
 export interface ProfileScope {

@@ -4,8 +4,12 @@
  * path and query, body, headers); none of these hooks branches on a status, so a write's failure
  * toasts and a read's does not.
  */
-import { afterEach, describe, expect, vi } from 'vitest'
-import { useAgentModels, useDeleteAgentModel, useUpsertAgentModel } from '@rocketflare/kit-ui/hooks/useAgentModels'
+
+import {
+  useAgentModels,
+  useDeleteAgentModel,
+  useUpsertAgentModel,
+} from '@rocketflare/kit-ui/hooks/useAgentModels'
 import {
   useAiConfigs,
   useAiProviders,
@@ -17,6 +21,7 @@ import {
 } from '@rocketflare/kit-ui/hooks/useAiConfig'
 import { useAiUsageSummary } from '@rocketflare/kit-ui/hooks/useAiUsage'
 import { useClearPrompt, usePrompts, useUpdatePrompt } from '@rocketflare/kit-ui/hooks/usePrompts'
+import { afterEach, describe, expect, vi } from 'vitest'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const mutate =

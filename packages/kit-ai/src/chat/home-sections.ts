@@ -6,8 +6,8 @@
  */
 import type { HomeSections } from '@rocketflare/kit-core/home/home'
 import { homeKnowledge } from '../knowledge/home-knowledge'
-import { homeSpend } from '../spend/home-spend'
 import { readiness } from '../models/internal/resolve'
+import { homeSpend } from '../spend/home-spend'
 
 export const aiHomeSections: HomeSections = {
   async chat({ db, cfg, platform, auth }) {

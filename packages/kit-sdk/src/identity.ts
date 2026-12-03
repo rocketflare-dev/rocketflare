@@ -53,25 +53,15 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
 import type { MembershipSource } from '@rocketflare/kit-contracts/org/tenants'
-import { and, eq, sql } from 'drizzle-orm'
-import { z } from 'zod'
-import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { establishSession, loginRequestMeta } from '@rocketflare/kit-core/identity/sign-in/login'
-import {
-  type LoginErrorCode,
-  loginErrorPath,
-  safeRedirectPath,
-} from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
-import {
-  findProviderLink,
-  linkPluginIdentity,
-  type PluginProviderKey,
-} from '@rocketflare/kit-core/identity/providers/oauth-providers'
-import { type SsoCheck, ssoAllows, ssoRequiredLoginPath } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
+import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { admitUser, findUserByEmail, isBootstrapAdmin } from '@rocketflare/kit-core/identity/admission'
-import { isUnitOff, requireUnitOn } from '@rocketflare/kit-core/org/internal/domain-switch'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import {
+  admitUser,
+  findUserByEmail,
+  isBootstrapAdmin,
+} from '@rocketflare/kit-core/identity/admission'
 import {
   blockDeprovisioned,
   deprovisionIdpMember,
@@ -79,13 +69,37 @@ import {
   removeIdpMembership,
   upsertIdpMembership,
 } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
-import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
-import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import {
+  findProviderLink,
+  linkPluginIdentity,
+  type PluginProviderKey,
+} from '@rocketflare/kit-core/identity/providers/oauth-providers'
+import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import {
+  type LoginErrorCode,
+  loginErrorPath,
+  safeRedirectPath,
+} from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
+import { establishSession, loginRequestMeta } from '@rocketflare/kit-core/identity/sign-in/login'
+import {
+  type SsoCheck,
+  ssoAllows,
+  ssoRequiredLoginPath,
+} from '@rocketflare/kit-core/identity/sign-in/sso-policy'
+import { isUnitOff, requireUnitOn } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
-import { oauthProviders, tenants, tenantUsers, type User, users } from '@rocketflare/kit-core/schema'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
+import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  oauthProviders,
+  tenants,
+  tenantUsers,
+  type User,
+  users,
+} from '@rocketflare/kit-core/schema'
+import { and, eq, sql } from 'drizzle-orm'
+import { z } from 'zod'
 import type { MembershipRole } from './auth'
 import type { PluginContext } from './types'
 

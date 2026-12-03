@@ -15,14 +15,17 @@
  * text column over the contract's closed set, so a third engine is a contract change, not a migration.
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
-import type { DecisionAnswers, DecisionRequest } from '@rocketflare/kit-contracts/ai/internal/decisions'
+import type {
+  DecisionAnswers,
+  DecisionRequest,
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { DECISION_METHODS } from '@rocketflare/kit-contracts/ai/internal/decisions'
-import { relations } from 'drizzle-orm'
-import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
-import { agentRuns } from '../../runs/tables/agent-runs'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { relations } from 'drizzle-orm'
+import { index, integer, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { agentRuns } from '../../runs/tables/agent-runs'
 
 export const agentRunDecisions = pgTable(
   'agent_run_decisions',

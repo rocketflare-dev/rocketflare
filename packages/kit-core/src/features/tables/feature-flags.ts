@@ -37,8 +37,8 @@ import {
 } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '../../db/internal/columns'
 import { tenantIsolation } from '../../db/internal/rls'
-import { tenants } from '../../org/tables/tenants'
 import { users } from '../../identity/tables/users'
+import { tenants } from '../../org/tables/tenants'
 
 /** Mirrors `FEATURE_FLAG_STATES` in `@rocketflare/shared/features`; `pgEnum` values are append-only. */
 export const featureFlagStateEnum = pgEnum('feature_flag_state', ['off', 'on', 'rollout'])

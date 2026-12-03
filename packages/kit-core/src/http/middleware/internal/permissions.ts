@@ -6,9 +6,15 @@
  * What a role IS beyond its rules (sees every row, the platform's role) is read from the matrix's
  * role properties (`seesAllRows`, `rolePropertiesOf`), never from its name.
  */
-import type { Actions, CoreSubject, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
+
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import type {
+  Actions,
+  CoreSubject,
+  Subjects,
+} from '@rocketflare/kit-contracts/registry/permissions'
 import { abilityRoles } from '../../../permissions/internal/abilities'
+import { assertCan } from '../../../permissions/internal/assert-can'
 import { type DomainRoles, unitRoleOf } from '../../../permissions/internal/domains'
 import {
   kitRoles,
@@ -17,9 +23,8 @@ import {
   roleHolds,
   roleProperties,
 } from '../../../permissions/roles'
-import type { AppContext, AuthContext } from '../../types'
-import { assertCan } from '../../../permissions/internal/assert-can'
 import { ForbiddenError, UnauthorizedError } from '../../errors'
+import type { AppContext, AuthContext } from '../../types'
 
 /** The auth context or a 401 — for helpers that must not run unauthenticated. */
 export function requireAuth(c: AppContext): AuthContext {

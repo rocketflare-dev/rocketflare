@@ -14,18 +14,23 @@
  *
  * The plugin is a fixture (`withServerPlugins`), not an installed one.
  */
-import { and, eq } from 'drizzle-orm'
-import { afterAll, describe, expect, it, vi } from 'vitest'
-import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { requestSignInEmail as sendSignInEmail } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+
+import type { Database } from '@rocketflare/kit-core/db/client'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { requestSignInEmail as sendSignInEmail } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
-import { createRouter } from '@rocketflare/kit-core/http/router'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { afterAll, describe, expect, it, vi } from 'vitest'
 import { type AppConfig, loadConfig } from '@/config'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import { domainSettings, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
@@ -36,7 +41,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

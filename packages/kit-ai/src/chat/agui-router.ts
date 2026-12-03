@@ -42,25 +42,24 @@ import {
   kitRunAgentInputSchema,
   readRunAgentTail,
 } from '@rocketflare/kit-contracts/ai/agui'
-import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { and, desc, eq } from 'drizzle-orm'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import {
-  type ConversationRow,
-  conversations,
-  type MessageRow,
-  messages,
-} from '../schema'
-import type { AiDatabase } from '../internal/database'
+  BadRequestError,
+  isUniqueViolation,
+  NotFoundError,
+} from '@rocketflare/kit-core/http/errors'
 import { guardPermission } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { assertChatBudget } from '../spend/internal/budgets'
-import { HISTORY_FETCH_LIMIT, prepareChatTurn, streamChatTurn } from './chat-turn'
-import { resolveChat } from '../models/internal/resolve'
-import { BadRequestError, isUniqueViolation, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { and, desc, eq } from 'drizzle-orm'
+import type { AiDatabase } from '../internal/database'
+import { resolveChat } from '../models/internal/resolve'
+import { type ConversationRow, conversations, type MessageRow, messages } from '../schema'
+import { assertChatBudget } from '../spend/internal/budgets'
+import { HISTORY_FETCH_LIMIT, prepareChatTurn, streamChatTurn } from './chat-turn'
 
 export const aguiRouter = createRouter()
 

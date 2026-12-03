@@ -4,9 +4,9 @@
  * group is what makes "this new starter belongs in Finance and EMEA" one dialog.
  */
 import type { Member } from '@rocketflare/kit-contracts/org/tenants'
-import { useEffect, useState } from 'react'
 import { EmptyState, Modal, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import { useGroups, useSetMemberGroups } from '@rocketflare/kit-ui/hooks/useGroups'
+import { useEffect, useState } from 'react'
 
 export function MemberGroupsModal({
   member,

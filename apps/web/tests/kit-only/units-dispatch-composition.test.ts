@@ -8,9 +8,9 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { jobDispatchOf } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { scheduledTasksOf } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { describe, expect, it } from 'vitest'
 import { kit } from '@/kit'
 import { shippedUnits } from './added-plugins'
 

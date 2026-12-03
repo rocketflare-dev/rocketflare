@@ -14,8 +14,8 @@
 import { type DocumentContent, KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { z } from 'zod'
 import type { Tool } from '../../tool-loop/agent-loop'
-import { readDocumentWindow } from '../documents/document-content'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
+import { readDocumentWindow } from '../documents/document-content'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 
 /** Documents offered back when the model names one that does not exist. */

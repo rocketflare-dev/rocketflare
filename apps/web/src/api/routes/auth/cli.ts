@@ -4,11 +4,11 @@
  * `redirect_uri` rule, the key and its activity record are `api/auth/cli-login.ts`.
  */
 import { cliConfirmRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
-import { cliLoginStart, confirmCliLogin } from '@rocketflare/kit-core/identity/sign-in/cli-login'
 import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
 import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { cliLoginStart, confirmCliLogin } from '@rocketflare/kit-core/identity/sign-in/cli-login'
 
 export const cliAuthRouter = createRouter()
 

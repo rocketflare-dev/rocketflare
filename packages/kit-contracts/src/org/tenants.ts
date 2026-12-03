@@ -10,10 +10,10 @@
  * schemas (`memberSchema`, `invitationSchema`…) are those functions over the kit's four.
  */
 import { z } from 'zod'
-import { groupRefSchema } from './groups'
+import { paginationMetaSchema } from '../pagination'
 import type { RegisteredRole } from '../registry/registry'
 import { heldRoleSchema } from '../registry/roles'
-import { paginationMetaSchema } from '../pagination'
+import { groupRefSchema } from './groups'
 
 /** The kit's three assignable roles. An app's own: `contracts.roles.assignableRoleSchema`. */
 export const tenantRoleSchema = z.enum(['owner', 'admin', 'member'])

@@ -2,8 +2,9 @@
  * The paths that answer their own CORS (any origin, never credentials) are recognised with or
  * without one trailing slash, so the credentialed app-wide CORS never answers for one of them.
  */
-import { describe, expect, it } from 'vitest'
+
 import { isMcpPath } from '@rocketflare/kit-core/http/middleware/cors'
+import { describe, expect, it } from 'vitest'
 
 describe('the paths with their own CORS', () => {
   it('are the same path with one trailing slash', () => {

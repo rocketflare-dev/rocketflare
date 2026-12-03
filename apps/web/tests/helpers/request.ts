@@ -5,7 +5,6 @@
  * one the app hands the test kit (`./test-app.ts`).
  */
 
-import type { Hono } from 'hono'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import {
   createExecutionContext,
@@ -13,6 +12,7 @@ import {
   type TestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { Hono } from 'hono'
 import { loadTestApp } from './test-app'
 
 /**

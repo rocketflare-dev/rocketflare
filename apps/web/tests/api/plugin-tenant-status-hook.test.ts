@@ -3,11 +3,16 @@
  * after the status has changed, with the new status and the bindings; a hook that throws is
  * logged and costs neither the next plugin its turn nor the admin the action.
  */
-import { eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { runTenantStatusChangedHooks } from '@rocketflare/kit-core/org/internal/tenant-creation'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { tenants } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
@@ -19,7 +24,6 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const heard: { tenantId: string; status: string; stored: string | undefined; hasKv: boolean }[] = []
 

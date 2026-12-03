@@ -9,25 +9,34 @@
  * `POST /:id/retry` (owner or admin; convert vs index; 409 `document_not_failed`; 404 across
  * tenants and for a hidden document). Plus the inline ingest span the embed batches nest under.
  */
+
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   documentsHealthSchema,
   reembedResponseSchema,
   retryDocumentResponseSchema,
 } from '@rocketflare/kit-contracts/ai/embeddings'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { createTracer, type RecordedSpan } from '../../../../packages/kit-core/src/observability/recorder'
-import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import { handleDocumentReembed } from '../../../../packages/kit-ai/src/knowledge/documents/document-reembed'
-import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
-import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
-import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
-import { REEMBED_BATCH_CHUNKS } from '../../../../packages/kit-ai/src/knowledge/documents/reindex'
-import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { aiConfigs, chunks, documents } from '@/db/schema'
 import { kit } from '@/kit'
+import { handleDocumentReembed } from '../../../../packages/kit-ai/src/knowledge/documents/document-reembed'
+import { REEMBED_BATCH_CHUNKS } from '../../../../packages/kit-ai/src/knowledge/documents/reindex'
+import {
+  createTracer,
+  type RecordedSpan,
+} from '../../../../packages/kit-core/src/observability/recorder'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -40,7 +49,6 @@ import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

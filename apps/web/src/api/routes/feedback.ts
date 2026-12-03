@@ -10,6 +10,13 @@
  * - `GET /` — every vote in the tenant (`read Feedback`, admin+): the promotion queue behind
  *   `rocketflare feedback list`.
  */
+
+import {
+  listFeedbackAs,
+  myFeedbackAs,
+  recordFeedbackAs,
+  withdrawFeedbackAs,
+} from '@rocketflare/kit-agents/evals/feedback'
 import {
   createFeedbackRequestSchema,
   feedbackListQuerySchema,
@@ -17,12 +24,6 @@ import {
   feedbackMineResponseSchema,
   feedbackTargetParamSchema,
 } from '@rocketflare/kit-contracts/ai/evals'
-import {
-  listFeedbackAs,
-  myFeedbackAs,
-  recordFeedbackAs,
-  withdrawFeedbackAs,
-} from '@rocketflare/kit-agents/evals/feedback'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'

@@ -4,26 +4,27 @@
  * a bad date, at a cost that does not grow with its length, and the section's other facts are
  * still written.
  */
-import { contracts } from '@rocketflare/shared/contracts'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { extractDocumentFacts } from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
 } from '@rocketflare/kit-ai/models/internal/resolve'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
-import { extractDocumentFacts } from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
-import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
-import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { contracts } from '@rocketflare/shared/contracts'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
 import { testPlatform } from '../../helpers/platform'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

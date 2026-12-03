@@ -12,11 +12,11 @@
  * `@/plugins/api` reaches — gains no static path to the plugin barrel the registry reads.
  */
 
-import type { AiKnowledgeDatabase } from '../internal/database'
-import type { HostSlice } from '@rocketflare/kit-core/platform/host'
-import type { AiConfig } from '../../config'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { HostSlice } from '@rocketflare/kit-core/platform/host'
+import type { AiConfig } from '../../config'
+import type { AiKnowledgeDatabase } from '../internal/database'
 import { knowledgeEntityTypes } from './internal/registry'
 
 export async function enqueueKnowledgeExtraction(

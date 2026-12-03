@@ -26,11 +26,15 @@ import {
   consentDecisionSchema,
   oauthRequestIdSchema,
 } from '@rocketflare/kit-contracts/oauth'
-import { cors } from 'hono/cors'
+import { NotFoundError, UnauthorizedError } from '@rocketflare/kit-core/http/errors'
 import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { authRateLimit, rateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { validate } from '@rocketflare/kit-core/http/validate'
+import { cors } from 'hono/cors'
 import {
   consentDetails,
   decideConsent,
@@ -46,10 +50,6 @@ import {
   type TokenAnswer,
 } from './authorization'
 import { mcpResourceUrl } from './internal/tokens'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
-import { NotFoundError, UnauthorizedError } from '@rocketflare/kit-core/http/errors'
-import { createRouter } from '@rocketflare/kit-core/http/router'
-import { validate } from '@rocketflare/kit-core/http/validate'
 import { mcpDeploymentGate } from './mcp-router'
 
 export const oauthRouter = createRouter()

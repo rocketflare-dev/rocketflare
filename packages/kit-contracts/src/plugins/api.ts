@@ -26,20 +26,7 @@ export type { ApiErrorBody, ErrorCode } from '../errors'
 /** The error envelope every failure uses, including validation. Success bodies are bare. */
 export { apiErrorSchema, ERROR_CODES } from '../errors'
 export type { GroupRef, ResourceVisibility } from '../org/groups'
-// ---- from the kit's generic contracts (`src/kit/`) — types, and a few constants -----------------
-//
-// The kit's modules import no composer, so runtime imports are safe; only what a plugin's contract
-// module names at runtime (the settled event's name, the entity-name rule) is one. `JobType` / `Subjects` here are
-// the REGISTERED unions (the app's, through `KitRegistry`) — the same types the composers export.
-export type { RunSettledPayload, RunSubject } from '../registry/agents'
-/** The kit's own run-settled event, to subscribe to (a handler, or an agent trigger) — never to emit. */
-export { KIT_RUN_SETTLED_EVENT, RUN_FOLLOW_UP_MAX_DEPTH } from '../registry/agents'
-export type { FeatureDefinition, FeatureFlagState, FeatureRolloutUnit } from '../registry/features'
-export type { JobInput, JobOf, JobType } from '../registry/jobs'
-export type { Actions, Subjects } from '../registry/permissions'
-export type { RealtimeEvent, RealtimeEventType } from '../registry/realtime'
-/** The rule a unit's entity names follow: its query-key roots, nudges and run subject types. */
-export { UNIT_ENTITY_RE, unitEntityProblem } from '../registry/realtime'
+export type { MembershipRole } from '../org/tenants'
 export type { PaginationMeta, PaginationQuery } from '../pagination'
 // ---- contracts a plugin builds its own schemas out of -------------------------------------------
 //
@@ -54,7 +41,20 @@ export {
 } from '../pagination'
 /** The rule a return path must pass — the one `redirectToSchema` and the SPA use. */
 export { isSameOriginPath } from '../paths'
-export type { MembershipRole } from '../org/tenants'
+// ---- from the kit's generic contracts (`src/kit/`) — types, and a few constants -----------------
+//
+// The kit's modules import no composer, so runtime imports are safe; only what a plugin's contract
+// module names at runtime (the settled event's name, the entity-name rule) is one. `JobType` / `Subjects` here are
+// the REGISTERED unions (the app's, through `KitRegistry`) — the same types the composers export.
+export type { RunSettledPayload, RunSubject } from '../registry/agents'
+/** The kit's own run-settled event, to subscribe to (a handler, or an agent trigger) — never to emit. */
+export { KIT_RUN_SETTLED_EVENT, RUN_FOLLOW_UP_MAX_DEPTH } from '../registry/agents'
+export type { FeatureDefinition, FeatureFlagState, FeatureRolloutUnit } from '../registry/features'
+export type { JobInput, JobOf, JobType } from '../registry/jobs'
+export type { Actions, Subjects } from '../registry/permissions'
+export type { RealtimeEvent, RealtimeEventType } from '../registry/realtime'
+/** The rule a unit's entity names follow: its query-key roots, nudges and run subject types. */
+export { UNIT_ENTITY_RE, unitEntityProblem } from '../registry/realtime'
 // ---- the plugin interface itself ---------------------------------------------------------------
 export type {
   AgentKeyOf,

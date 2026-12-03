@@ -28,10 +28,6 @@
  * a second fetch.
  */
 import { ChevronLeftIcon, ChevronRightIcon, CpuChipIcon } from '@heroicons/react/24/outline'
-import type { AgentInfo, AgentRunWithEvents } from '@rocketflare/shared/ai/agents'
-import { isRunActive } from '@rocketflare/shared/ai/agents'
-import { useMemo, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
 import { ActionRequiredPanel } from '@rocketflare/kit-ui/components/agents/interrupts/ActionRequiredPanel'
 import { RunInputSummary } from '@rocketflare/kit-ui/components/agents/RunInputSummary'
 import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
@@ -45,13 +41,23 @@ import {
   selectWorkStats,
 } from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
 import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
-import { EmptyState, PageHeader, SectionPanel, SkeletonRows, URLTabs } from '@rocketflare/kit-ui/components/shared'
+import {
+  EmptyState,
+  PageHeader,
+  SectionPanel,
+  SkeletonRows,
+  URLTabs,
+} from '@rocketflare/kit-ui/components/shared'
+import { eventLabel, runWaitMs } from '@rocketflare/kit-ui/display/format'
 import { useAgentList, useAgentRun, useCreateAgentRun } from '@rocketflare/kit-ui/hooks/useAgents'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useLiveRun } from '@rocketflare/kit-ui/hooks/useLiveRun'
 import { useMayAnswer } from '@rocketflare/kit-ui/hooks/useMayAnswer'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
-import { eventLabel, runWaitMs } from '@rocketflare/kit-ui/display/format'
+import type { AgentInfo, AgentRunWithEvents } from '@rocketflare/shared/ai/agents'
+import { isRunActive } from '@rocketflare/shared/ai/agents'
+import { useMemo, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import { outputFor } from './outputs'
 import { RunArtifactsTab } from './run/output/RunArtifactsTab'
 import { RunInspectTab } from './run/output/RunInspectTab'

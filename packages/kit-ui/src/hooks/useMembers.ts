@@ -1,10 +1,11 @@
 /** Tenant members: `GET /api/members`, role change, removal. Admin-level surface. */
+
+import type { TenantRole, UpdateMemberRoleRequest } from '@rocketflare/kit-contracts/org/tenants'
 import {
   listMembersRoute,
   removeMemberRoute,
   updateMemberRoleRoute,
 } from '@rocketflare/kit-contracts/routes/members'
-import type { TenantRole, UpdateMemberRoleRequest } from '@rocketflare/kit-contracts/org/tenants'
 import {
   keepPreviousData,
   queryOptions,
@@ -12,9 +13,9 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useContracts } from '../kit-ui'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { useContracts } from '../kit-ui'
 
 export interface MembersFilters {
   page?: number

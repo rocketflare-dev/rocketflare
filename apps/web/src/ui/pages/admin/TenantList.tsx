@@ -5,8 +5,6 @@
 
 import { BuildingOffice2Icon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import type { TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
-import { useState } from 'react'
-import { Link, Navigate } from 'react-router'
 import {
   EmptyState,
   PaginationControls,
@@ -14,9 +12,11 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
+import { timeAgo } from '@rocketflare/kit-ui/display/format'
 import { useAdminTenants } from '@rocketflare/kit-ui/hooks/useAdminTenants'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
-import { timeAgo } from '@rocketflare/kit-ui/display/format'
+import { useState } from 'react'
+import { Link, Navigate } from 'react-router'
 
 const FILTERS: { value: TenantStatus | 'all'; label: string }[] = [
   { value: 'all', label: 'All' },

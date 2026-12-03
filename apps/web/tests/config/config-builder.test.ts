@@ -5,22 +5,23 @@
  * order, once every key parsed; and two slices declaring one key are refused. Over fixture slices,
  * and over the app's own: `AppConfig` is exactly its slices' intersection.
  */
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { z } from 'zod'
+
 import type { AgentsConfig, AgentsSliceConfig } from '@rocketflare/kit-agents/config'
 import type { AiConfig, AiSliceConfig } from '@rocketflare/kit-ai/config'
-import type { McpConfig, McpSliceConfig } from '@rocketflare/kit-mcp/config'
-import { type AppConfig, type ComposedConfig, ConfigError, loadConfig } from '@/config'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
 import {
   buildConfig,
   type ConfigOf,
   ConfigSliceCollisionError,
   configSlice,
 } from '@rocketflare/kit-core/config/build'
-import type { CoreConfig } from '@rocketflare/kit-core/config'
 import type { AppConfig as RegisteredAppConfig } from '@rocketflare/kit-core/config/registry'
-import { testHost } from '../helpers/entry-points'
+import type { McpConfig, McpSliceConfig } from '@rocketflare/kit-mcp/config'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { z } from 'zod'
+import { type AppConfig, type ComposedConfig, ConfigError, loadConfig } from '@/config'
+import { testHost } from '../helpers/entry-points'
 
 const low = configSlice(
   { LOW_NAME: z.string().default('low'), LOW_ON: z.enum(['yes', 'no']).default('no') },

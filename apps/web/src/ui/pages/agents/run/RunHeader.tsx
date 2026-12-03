@@ -13,10 +13,11 @@
  * terminates the Workflow instance and settles the row), so a run whose loop stopped polling can
  * never strand somebody on "Cancelling…" or hold an exclusive agent's only slot forever.
  */
+
+import { formatDuration } from '@rocketflare/kit-ui/display/format'
+import { useCancelAgentRun } from '@rocketflare/kit-ui/hooks/useAgents'
 import type { AgentRun } from '@rocketflare/shared/ai/agents'
 import { isRunActive } from '@rocketflare/shared/ai/agents'
-import { useCancelAgentRun } from '@rocketflare/kit-ui/hooks/useAgents'
-import { formatDuration } from '@rocketflare/kit-ui/display/format'
 
 export function RunHeader({
   run,

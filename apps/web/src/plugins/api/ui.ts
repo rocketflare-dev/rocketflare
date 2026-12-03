@@ -100,6 +100,10 @@ export {
 // ---- What reads the app's assembly ------------------------------------------------------------------
 
 import {
+  uiExtensionSourcesOf,
+  uiExtensionsOf,
+} from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
+import {
   type NavigationChecks,
   type NavigationEntry,
   type NavigationSources,
@@ -107,7 +111,6 @@ import {
   navigationEntries as navigationEntriesOf,
 } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
 import { kitUi } from '../../ui/kit'
-import { uiExtensionSourcesOf, uiExtensionsOf } from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 
 /**
  * The UI twin of `extensions()` in `@/plugins/api/peers`: every unit's `UiPlugin.extensions[key]`

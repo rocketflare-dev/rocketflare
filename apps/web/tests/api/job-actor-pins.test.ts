@@ -10,14 +10,21 @@
  * and the handler's context carries exactly the members it always did (no `actor`). One test per
  * kit job type.
  */
+
+import { exportAudit, recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  waitOnExecutionContext,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
-import { exportAudit, recordAudit } from '@rocketflare/kit-agents/governance/audit'
-import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { activityEvents, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
@@ -33,12 +40,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { runCron } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import {
-  createExecutionContext,
-  createTestEnv,
-  stubs,
-  waitOnExecutionContext,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

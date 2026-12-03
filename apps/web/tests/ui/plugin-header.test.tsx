@@ -6,13 +6,16 @@
  * `end` item ahead of the kit's own widgets.
  */
 
+import type { PluginHeaderItem } from '@rocketflare/kit-sdk/plugin-types'
+import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
+import {
+  PluginHeaderSlot,
+  pluginHeaderItems,
+} from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { lazy } from 'react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { PluginHeaderItem } from '@rocketflare/kit-sdk/plugin-types'
 import App from '@/ui/App'
-import { PluginHeaderSlot, pluginHeaderItems } from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
-import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import {
   makeSession,
   makeTenant,

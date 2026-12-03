@@ -7,7 +7,6 @@
 import { ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { updateTenantSettingsRequestSchema } from '@rocketflare/kit-contracts/org/tenant-settings'
 import { updateTenantRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
-import { useState } from 'react'
 import {
   FieldError,
   fieldErrorFor,
@@ -27,6 +26,7 @@ import {
   useUpdateTenant,
   useUpdateTenantSettings,
 } from '@rocketflare/kit-ui/hooks/useTenant'
+import { useState } from 'react'
 
 type Issues = { path: PropertyKey[]; message: string }[] | undefined
 

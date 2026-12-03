@@ -7,8 +7,8 @@
 import { type Hook, zValidator } from '@hono/zod-validator'
 import type { Context, Next, ValidationTargets } from 'hono'
 import type { ZodSchema } from 'zod'
-import type { AppEnv } from './types'
 import { ValidationError } from './errors'
+import type { AppEnv } from './types'
 
 const hook: Hook<unknown, AppEnv, string> = result => {
   if (!result.success) {

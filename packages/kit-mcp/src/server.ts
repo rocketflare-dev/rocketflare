@@ -12,18 +12,18 @@
  * organisation, and every error is a plain sentence.
  */
 import { McpServer, type ScopeChallengeHandler } from '@modelcontextprotocol/server'
-import type { McpCallOutcome } from '@rocketflare/kit-contracts/mcp'
-import type { PinoLogger } from 'hono-pino'
-import { mcpToolCalls } from './schema'
-import type { McpDatabase } from './internal/database'
-import type { RateLimiter } from '@rocketflare/kit-core/platform/types'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import { isApiError } from '@rocketflare/kit-core/http/errors'
-import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { mcpToolProfile } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import type { McpCallOutcome } from '@rocketflare/kit-contracts/mcp'
+import { isApiError } from '@rocketflare/kit-core/http/errors'
+import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { RateLimiter } from '@rocketflare/kit-core/platform/types'
+import type { PinoLogger } from 'hono-pino'
 import type { McpCaller } from './caller'
 import type { McpConfig } from './config'
+import type { McpDatabase } from './internal/database'
+import { mcpToolCalls } from './schema'
 
 /** One answer's ceiling. A client's model pays for every character, and pages a document itself. */
 export const MCP_RESULT_MAX_CHARS = 60_000

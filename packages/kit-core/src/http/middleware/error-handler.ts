@@ -12,7 +12,6 @@ import type { ErrorHandler, NotFoundHandler } from 'hono'
 import { HTTPException } from 'hono/http-exception'
 import type { ContentfulStatusCode } from 'hono/utils/http-status'
 import { ZodError } from 'zod'
-import type { AppContext, AppEnv } from '../types'
 import {
   classifyInfrastructureError,
   type InfrastructureFault,
@@ -21,6 +20,7 @@ import {
   RateLimitedError,
   ValidationError,
 } from '../errors'
+import type { AppContext, AppEnv } from '../types'
 import { fallbackLogger, requestLogPath } from './request-logger'
 
 /** One fixed, greppable line per fault — production has structured logs and nothing else. */

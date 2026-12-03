@@ -3,8 +3,12 @@
  * (a real `support` membership the org's owners can see). Entering answers the new session, which
  * is applied; leaving refreshes it.
  */
-import type { SetTenantExternalOrgRequest, SuspendTenantRequest } from '@rocketflare/kit-contracts/admin'
+import type {
+  SetTenantExternalOrgRequest,
+  SuspendTenantRequest,
+} from '@rocketflare/kit-contracts/admin'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import type { TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
 import {
   deleteAdminTenantRoute,
   enterSupportRoute,
@@ -14,7 +18,6 @@ import {
   setTenantExternalOrgRoute,
   suspendTenantRoute,
 } from '@rocketflare/kit-contracts/routes/admin'
-import type { TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
 import {
   keepPreviousData,
   queryOptions,
@@ -22,10 +25,10 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { useAuth } from './useAuth'
-import { navigateTo } from '../navigation/navigation'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { navigateTo } from '../navigation/navigation'
+import { useAuth } from './useAuth'
 
 export interface AdminTenantsFilters {
   page?: number

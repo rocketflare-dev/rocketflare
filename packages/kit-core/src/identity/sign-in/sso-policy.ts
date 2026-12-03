@@ -41,15 +41,18 @@
  *   a person to a button that does not exist.
  */
 
-import type { Database, KitDatabase } from '../../db/client'
-import { asAppDatabase } from '../../db/client'
 import type { CoreConfig } from '../../config'
 import type { AppConfig } from '../../config/registry'
 import { asAppConfig } from '../../config/registry'
-import { isBootstrapAdmin } from '../admission'
-import { isUnitOff } from '../../org/internal/domain-switch'
+import type { Database, KitDatabase } from '../../db/client'
+import { asAppDatabase } from '../../db/client'
 import type { Logger } from '../../observability/logger'
-import { type PluginLoginMethodDeclaration, pluginLoginMethods } from './internal/plugin-login-methods'
+import { isUnitOff } from '../../org/internal/domain-switch'
+import { isBootstrapAdmin } from '../admission'
+import {
+  type PluginLoginMethodDeclaration,
+  pluginLoginMethods,
+} from './internal/plugin-login-methods'
 
 /** What a plugin's `ssoPolicy` answers for an email whose domain one of its connections claims. */
 export interface SsoRequirement {

@@ -18,10 +18,16 @@ import type {
   TenantSummary,
   User,
 } from '@rocketflare/kit-contracts/identity/auth'
-import { getSessionRoute, logoutRoute, selectTenantRoute } from '@rocketflare/kit-contracts/routes/session'
+import {
+  getSessionRoute,
+  logoutRoute,
+  selectTenantRoute,
+} from '@rocketflare/kit-contracts/routes/session'
 import { type QueryClient, queryOptions, useQuery, useQueryClient } from '@tanstack/react-query'
 import { createContext, type ReactNode, useCallback, useContext, useEffect, useMemo } from 'react'
 import { ApiError, setUnauthorizedHandler } from '../api/api-client'
+import { queryKeys } from '../api/query-keys'
+import { callRoute } from '../api/route-call'
 import {
   currentPath,
   currentPathname,
@@ -29,8 +35,6 @@ import {
   loginUrl,
   navigateTo,
 } from '../navigation/navigation'
-import { queryKeys } from '../api/query-keys'
-import { callRoute } from '../api/route-call'
 
 export type AuthStatus = 'loading' | 'authenticated' | 'unauthenticated'
 

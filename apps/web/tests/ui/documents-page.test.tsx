@@ -8,12 +8,15 @@
  * (any row for admin+); a failed row offers Retry (owner or admin+), which posts, re-reads the
  * list and toasts only on an error. Search lives on `/search` (`search-page.test.tsx`).
  */
-import { DOCUMENT_UPLOAD_ACCEPT, INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
+import {
+  DOCUMENT_UPLOAD_ACCEPT,
+  INGEST_TEXT_MAX_CHARS,
+} from '@rocketflare/kit-contracts/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import { withKitDefaultRoles } from '../helpers/roles'
 import {
   errorResponse,

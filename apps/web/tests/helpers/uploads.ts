@@ -4,7 +4,10 @@
  * URL), then `POST /api/uploads/:id/confirm`. Each step is exported too, for a test about one of
  * them.
  */
-import { type CreateUploadResponse, createUploadResponseSchema } from '@rocketflare/kit-contracts/uploads'
+import {
+  type CreateUploadResponse,
+  createUploadResponseSchema,
+} from '@rocketflare/kit-contracts/uploads'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { json, request } from './request'
 

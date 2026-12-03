@@ -5,32 +5,37 @@
  * entirely: its page fetcher (an egress tool) ran beside organisation content with nothing to answer
  * for it. Now the loop's tools are judged whether or not it has a journal.
  */
-import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, listEvents } from '@rocketflare/kit-agents/runs/internal/runs'
 import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import {
   runToolLoop,
   type Tool,
   type ToolLoopAdmission,
   ToolLoopNotAdmittedError,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
-import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { auditEvents } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 

@@ -8,8 +8,9 @@
  * `cli.ts` loops over `cliPlugins` and calls `register(program, action)` once each, after the
  * built-in commands, so `rocketflare --help` lists them together.
  */
-import { exampleFeatureCli } from './example-feature'
+
 import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
+import { exampleFeatureCli } from './example-feature'
 
 export const CLI_PLUGINS = [exampleFeatureCli] as const satisfies readonly AnyCliPlugin[]
 

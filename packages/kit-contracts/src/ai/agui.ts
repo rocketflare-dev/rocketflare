@@ -42,8 +42,8 @@ import { z } from 'zod'
 import { agentArtifactSchema } from './artifacts'
 import { MAX_MESSAGE_LENGTH, tokenUsageSchema } from './chat'
 import { aiProviderSchema } from './config'
-import { agentDecisionEventDataSchema } from './internal/decisions'
 import { documentCardSchema } from './embeddings'
+import { agentDecisionEventDataSchema } from './internal/decisions'
 import {
   type AgentRunInterrupt,
   agentInterruptResolvedEventDataSchema,

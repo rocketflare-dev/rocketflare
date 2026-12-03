@@ -13,13 +13,13 @@
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { and, eq } from 'drizzle-orm'
-import { tenants, tenantUsers } from '../schema'
+import { ApiError, ForbiddenError, UnauthorizedError } from '../http/errors'
 import { resolveCookieAuth } from '../http/middleware/auth'
 import { allowedOrigins } from '../http/middleware/cors'
 import { isAllowedOrigin } from '../http/middleware/csrf'
 import { platformOf } from '../http/middleware/platform'
-import { ApiError, ForbiddenError, UnauthorizedError } from '../http/errors'
 import { createRouter } from '../http/router'
+import { tenants, tenantUsers } from '../schema'
 
 export const wsRouter = createRouter()
 

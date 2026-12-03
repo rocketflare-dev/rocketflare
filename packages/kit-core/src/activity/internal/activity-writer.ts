@@ -6,9 +6,9 @@
  * once the recorders are moved over.
  */
 import type { KitDatabase } from '../../db/client'
-import { activityEvents } from './tables/activity-events'
 import { type Actor, actorColumns } from '../../permissions/internal/actor'
 import type { ActivityInput } from '../activity'
+import { activityEvents } from './tables/activity-events'
 
 /** Append one `activity_events` row, its actor columns from `actor` (null for none). */
 export async function writeActivity(

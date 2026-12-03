@@ -17,8 +17,8 @@ import {
   SparklesIcon,
   UserGroupIcon,
 } from '@heroicons/react/24/outline'
-import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 import type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
+import { SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 
 export type { SettingsTabInfo } from '@rocketflare/kit-ui/kit-ui'
 export { settingsTabPath } from '@rocketflare/kit-ui/navigation/settings-path'

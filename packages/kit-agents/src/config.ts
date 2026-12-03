@@ -5,10 +5,15 @@
  * The app composes it in its `src/config.ts`. `AgentsConfig` is this slice's keys and those of the
  * packages below it: what a kit-agents function reads.
  */
-import { z } from 'zod'
-import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
-import { optionalBoolean, optionalCap, optionalPositiveInt } from '@rocketflare/kit-core/config/internal/vars'
+
 import type { AiConfig } from '@rocketflare/kit-ai/config'
+import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
+import {
+  optionalBoolean,
+  optionalCap,
+  optionalPositiveInt,
+} from '@rocketflare/kit-core/config/internal/vars'
+import { z } from 'zod'
 
 export const agentsConfig = configSlice({
   /**

@@ -22,11 +22,10 @@ import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/or
 import type { SQL } from 'drizzle-orm'
 import type { Database, KitDatabase } from '../../db/client'
 import { asAppDatabase } from '../../db/client'
-import type { CoreUnit } from '../../units/units'
 import { ForbiddenError } from '../../http/errors'
-import { type AccessScope, accessScopeOf } from './access-sql'
-
 import { assertGroupsInTenant, listUserGroups } from '../../org/internal/groups'
+import type { CoreUnit } from '../../units/units'
+import { type AccessScope, accessScopeOf } from './access-sql'
 
 // Re-exported so no core importer moves: the function now lives in the leaf, because a plugin's
 // `http.ts` reaching THIS module closes a cycle through the plugin barrel (see access-sql.ts).

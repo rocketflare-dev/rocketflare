@@ -18,7 +18,6 @@ import {
   updatePromptRequestSchema,
 } from '@rocketflare/kit-contracts/ai/prompts'
 import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
-import { type FormEvent, useRef, useState } from 'react'
 import {
   ConfirmModal,
   EmptyState,
@@ -28,10 +27,11 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
+import { formatDateTime } from '@rocketflare/kit-ui/display/format'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { useClearPrompt, usePrompts, useUpdatePrompt } from '@rocketflare/kit-ui/hooks/usePrompts'
-import { formatDateTime } from '@rocketflare/kit-ui/display/format'
+import { type FormEvent, useRef, useState } from 'react'
 
 export default function PromptsSettings() {
   const { can } = usePermissions()

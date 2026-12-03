@@ -9,6 +9,7 @@
  * returns a `pending` ask beside a `cancelled` run, which is a screen nobody can act on.
  */
 
+import { runSpend } from '@rocketflare/kit-ai/spend/usage'
 import type { AgentRunAguiResponse } from '@rocketflare/kit-contracts/ai/agui'
 import type {
   AgentRun,
@@ -18,18 +19,16 @@ import type {
   AgentRunWithEvents,
 } from '@rocketflare/kit-contracts/registry/agents'
 import { isRunActive } from '@rocketflare/kit-contracts/registry/agents'
-import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
-import { type AgentRunRow, agentRuns } from './tables/agent-runs'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
-import { runSpend } from '@rocketflare/kit-ai/spend/usage'
-import { projectRunToAgui } from './agui-projection'
-import { listArtifacts, toAgentArtifact } from './artifacts'
-import { listDecisions } from '../runtime/internal/decisions'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
 import { runAssignedTo } from '../interrupts/hitl'
 import { listInterrupts, toAgentRunInterrupt } from '../interrupts/interrupts'
+import { listDecisions } from '../runtime/internal/decisions'
+import { projectRunToAgui } from './agui-projection'
+import { listArtifacts, toAgentArtifact } from './artifacts'
 import {
   type AgentRunEngine,
   expireParkedRun,
@@ -39,16 +38,17 @@ import {
   toAgentRun,
   toAgentRunEvent,
 } from './internal/runs'
+import { type AgentRunRow, agentRuns } from './tables/agent-runs'
 
 /** The realtime handle these services forward to the run runtime. */
 export type RunRealtime = Realtime
 
-import type { AgentsDatabase } from '../internal/database'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { Defer } from '@rocketflare/kit-core/platform/types'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { AgentsConfig } from '../config'
 import type { AgentDirectory } from '../definition'
+import type { AgentsDatabase } from '../internal/database'
 import { announceRunSettled, type SettledDeps } from './internal/settled'
 import { nudgeSubject } from './subject'
 import { runTimeline } from './timeline'

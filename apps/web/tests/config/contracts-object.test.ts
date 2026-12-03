@@ -6,6 +6,14 @@
  * exact union of what the units declare, never widened to `string`. The `expectTypeOf` lines are
  * checked by `pnpm typecheck`.
  */
+
+import type { AgentKey, AgentKeyFrom, AgentRun } from '@rocketflare/kit-contracts/registry/agents'
+import type { KitContracts, KitContractsFrom } from '@rocketflare/kit-contracts/registry/contracts'
+import type { FeatureName, FeatureNameFrom } from '@rocketflare/kit-contracts/registry/features'
+import type { JobEnvelope, JobInput, JobType } from '@rocketflare/kit-contracts/registry/jobs'
+import type { Subjects, SubjectsFrom } from '@rocketflare/kit-contracts/registry/permissions'
+import type { RealtimeEventType } from '@rocketflare/kit-contracts/registry/realtime'
+import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
 import type { AgentKey as ComposedAgentKey } from '@rocketflare/shared/ai/agents'
 import * as agents from '@rocketflare/shared/ai/agents'
 import { contracts } from '@rocketflare/shared/contracts'
@@ -16,13 +24,6 @@ import type {
   JobType as ComposedJobType,
 } from '@rocketflare/shared/jobs'
 import * as jobs from '@rocketflare/shared/jobs'
-import type { AgentKey, AgentKeyFrom, AgentRun } from '@rocketflare/kit-contracts/registry/agents'
-import type { KitContracts, KitContractsFrom } from '@rocketflare/kit-contracts/registry/contracts'
-import type { FeatureName, FeatureNameFrom } from '@rocketflare/kit-contracts/registry/features'
-import type { JobEnvelope, JobInput, JobType } from '@rocketflare/kit-contracts/registry/jobs'
-import type { Subjects, SubjectsFrom } from '@rocketflare/kit-contracts/registry/permissions'
-import type { RealtimeEventType } from '@rocketflare/kit-contracts/registry/realtime'
-import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
 import type {
   FeatureName as ComposedFeature,
   Subjects as ComposedSubjects,

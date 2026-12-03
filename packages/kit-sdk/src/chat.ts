@@ -42,6 +42,29 @@
  */
 
 import {
+  aguiTextSegmenter,
+  aguiToolEvents,
+  createAguiEncoder,
+  kitCustom,
+} from '@rocketflare/kit-ai/chat/internal/agui'
+import { workersAiStreamsTools } from '@rocketflare/kit-ai/models/internal/client'
+import {
+  AiError,
+  describeAiError,
+  normalizeAiError,
+} from '@rocketflare/kit-ai/models/internal/errors'
+import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
+import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
+import type { StopReason } from '@rocketflare/kit-ai/models/types'
+import type { RegistryPromptKey } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
+import {
+  runStreamingChat,
+  type StreamingToolCall,
+  type Tool,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { requesterUrlsFromTexts } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
   type KitAguiEvent,
@@ -52,32 +75,13 @@ import {
   CHAT_MAX_TOOL_TURNS,
   type TokenUsage,
 } from '@rocketflare/kit-contracts/ai/chat'
-import { stream } from 'hono/streaming'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import {
-  runStreamingChat,
-  type StreamingToolCall,
-  type Tool,
-} from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import {
-  aguiTextSegmenter,
-  aguiToolEvents,
-  createAguiEncoder,
-  kitCustom,
-} from '@rocketflare/kit-ai/chat/internal/agui'
-import { workersAiStreamsTools } from '@rocketflare/kit-ai/models/internal/client'
-import { AiError, describeAiError, normalizeAiError } from '@rocketflare/kit-ai/models/internal/errors'
-import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
-import { requesterUrlsFromTexts } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
-import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
-import type { StopReason } from '@rocketflare/kit-ai/models/types'
-import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
-import type { RegistryPromptKey } from '@rocketflare/kit-ai/prompts/internal/registry'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
-import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { stream } from 'hono/streaming'
 import { type ToolCtx, toolCtx } from './ai'
 
 /** One prior turn of the plugin's own conversation, oldest first. */
@@ -208,7 +212,9 @@ export async function streamChat(c: AppContext, options: StreamChatOptions): Pro
   const { units, contracts } = hostOf(c)
 
   // ---- everything that can fail as JSON, before the first frame ----
-  const { promptOwner, resolvePrompt } = await import('@rocketflare/kit-ai/prompts/internal/registry')
+  const { promptOwner, resolvePrompt } = await import(
+    '@rocketflare/kit-ai/prompts/internal/registry'
+  )
   const pluginId = promptOwner(units, options.promptKey)
   if (!pluginId) {
     throw new Error(

@@ -28,21 +28,11 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { isEmbeddableImageMimeType, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
+import type { PaginationMeta, PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import type { JobEnvelope, JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
-import type { PaginationMeta, PaginationQuery } from '@rocketflare/kit-contracts/pagination'
-import { apiKeyIdOf } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { can as canDo, guardPermission } from '@rocketflare/kit-core/http/middleware/internal/permissions'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/internal/access'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
-import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
-import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
 import {
   BadRequestError,
   ConflictError,
@@ -51,11 +41,24 @@ import {
   ServiceUnavailableError,
   UnauthorizedError,
 } from '@rocketflare/kit-core/http/errors'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import {
+  can as canDo,
+  guardPermission,
+} from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { pageWindow, paginated } from '@rocketflare/kit-core/http/pagination'
 import { uuidParam, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { apiKeyIdOf } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
+import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/internal/access'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
 import { tenantEmitter } from './emit'
 import { type DurableObjectNamespaceLike, durableObject, nudgeEntity } from './events'
@@ -334,15 +337,21 @@ export function requestCtx(c: AppContext): RequestCtx {
      */
     visibility: {
       resolve: async input => {
-        const { resolveRequestedVisibility } = await import('@rocketflare/kit-core/permissions/internal/access')
+        const { resolveRequestedVisibility } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
         return resolveRequestedVisibility(route.db, ctx.scope, input)
       },
       set: async (kind, resourceId, input) => {
-        const { setResourceGroups } = await import('@rocketflare/kit-core/permissions/internal/access')
+        const { setResourceGroups } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
         return setResourceGroups(route.db, units, ctx.scope, kind, resourceId, input)
       },
       grantsFor: async (kind, resourceIds) => {
-        const { grantsForResources } = await import('@rocketflare/kit-core/permissions/internal/access')
+        const { grantsForResources } = await import(
+          '@rocketflare/kit-core/permissions/internal/access'
+        )
         return grantsForResources(route.db, units, route.tenantId, kind, [...resourceIds])
       },
     },

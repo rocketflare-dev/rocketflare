@@ -7,13 +7,19 @@
  * The app's own file, not the test kit's: it builds the app (`createApp`) over another unit list,
  * which only the app can import.
  */
+
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import {
+  type RoleMatrix,
+  roleContractsOf,
+  roleMatrixOf,
+} from '@rocketflare/kit-core/permissions/internal'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { RolesImplementation } from '@testkit/conformance/roles'
 import type { Hono } from 'hono'
 import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { type RoleMatrix, roleContractsOf, roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import {
   createTestSession,
   createTestTenant,
@@ -24,7 +30,6 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 export function rolesImplementation(
   name: string,

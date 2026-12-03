@@ -8,17 +8,30 @@
  */
 
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type {
   Actions,
   AppAbility,
   ShapedSubject,
   Subjects,
 } from '@rocketflare/kit-contracts/registry/permissions'
-import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { KitDatabase } from '../../db/client'
-import { tenants, tenantUsers, users } from '../../schema'
 import type { CoreConfig } from '../../config'
+import type { KitDatabase } from '../../db/client'
+import { listFeatureFlagRows } from '../../features/internal/features'
+import { seesAllRows } from '../../http/middleware/internal/permissions'
+import type { AuthContext } from '../../http/types'
+import { listUserDomainGrants } from '../../org/internal/domain-grants'
+import {
+  listDomainSettings,
+  openDomainsFor,
+  unitAccessDefaults,
+  unitsOff,
+} from '../../org/internal/domain-settings'
+import { listUserGroups } from '../../org/internal/groups'
+import type { HostSlice } from '../../platform/host'
+import { tenants, tenantUsers, users } from '../../schema'
+import type { CoreUnit } from '../../units/units'
 import {
   type ActorVia,
   buildAbility,
@@ -31,15 +44,7 @@ import {
   roleContractsOf,
   roleMatrixOf,
 } from '../internal'
-import type { HostSlice } from '../../platform/host'
-import { seesAllRows } from '../../http/middleware/internal/permissions'
-import type { AuthContext } from '../../http/types'
-import type { CoreUnit } from '../../units/units'
 import type { AccessScope } from './access-sql'
-import { listUserDomainGrants } from '../../org/internal/domain-grants'
-import { listDomainSettings, openDomainsFor, unitAccessDefaults, unitsOff } from '../../org/internal/domain-settings'
-import { listFeatureFlagRows } from '../../features/internal/features'
-import { listUserGroups } from '../../org/internal/groups'
 
 /**
  * One requester's CASL check. A subject that may carry a conditional rule (`AgentRun`, `Document`,

@@ -3,8 +3,7 @@
  * the same key, noun and usage key, so the group-delete refusal counts and words them first, and
  * a resource's grants are written and read back through the registry by its key.
  */
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+
 import {
   countGroupGrants,
   grantsForResources,
@@ -12,6 +11,8 @@ import {
   visibilityResourceFor,
   visibilityResources,
 } from '@rocketflare/kit-core/permissions/internal/access'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
 import { documentGroups, documents, groups, groupTypes } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

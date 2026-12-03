@@ -2,7 +2,10 @@
  * Provider registry. `/auth/methods` and the generic OAuth router both read from here;
  * an id that is not in the registry, or one whose secrets are absent, is a 404.
  */
-import { type OAuthProviderName, oauthProviderNameSchema } from '@rocketflare/kit-contracts/identity/auth'
+import {
+  type OAuthProviderName,
+  oauthProviderNameSchema,
+} from '@rocketflare/kit-contracts/identity/auth'
 import type { CoreConfig } from '../../config'
 import { isOidcOnly } from '../../config'
 import { googleProvider } from './google'

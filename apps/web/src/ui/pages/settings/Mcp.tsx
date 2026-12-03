@@ -10,8 +10,6 @@
  * deployment ships `mcp` (the tab's guard).
  */
 import type { McpConnectPolicy, McpExposure, McpToolListing } from '@rocketflare/kit-contracts/mcp'
-import { sharedUnits } from '@rocketflare/shared/units'
-import { type ReactNode, useMemo, useState } from 'react'
 import { McpConnectionsTable } from '@rocketflare/kit-ui/components/mcp/McpConnectionsTable'
 import {
   ConfirmModal,
@@ -31,6 +29,8 @@ import {
   useRevokeMcpConnection,
   useUpdateMcpSettings,
 } from '@rocketflare/kit-ui/hooks/useMcp'
+import { sharedUnits } from '@rocketflare/shared/units'
+import { type ReactNode, useMemo, useState } from 'react'
 
 /** The name a CLI wants: lower-case, dashes, nothing else (`Acme Tools` → `acme-tools`). */
 export function cliServerName(name: string): string {

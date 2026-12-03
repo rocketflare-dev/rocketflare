@@ -6,11 +6,6 @@
  */
 
 import type {
-  AccessRequest,
-  AccessRequestListQuery,
-  DecideAccessRequest,
-} from '@rocketflare/kit-contracts/identity/access-requests'
-import type {
   AdminTenantDetail,
   AdminTenantListItem,
   AdminTenantListQuery,
@@ -19,10 +14,47 @@ import type {
   AdminUserListQuery,
 } from '@rocketflare/kit-contracts/admin'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import type {
+  AccessRequest,
+  AccessRequestListQuery,
+  DecideAccessRequest,
+} from '@rocketflare/kit-contracts/identity/access-requests'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { and, asc, desc, eq, ilike, inArray, isNotNull, or, sql } from 'drizzle-orm'
+import { recordActivityAs } from '../../activity/activity'
+import type { CoreConfig } from '../../config'
+import { isIdpManaged } from '../../config'
 import type { KitDatabase } from '../../db/client'
+import { containsPattern } from '../../db/internal/like'
+import { accessRequestDecidedEmail } from '../../email/outbound'
+import { ConflictError, isUniqueViolation, NotFoundError } from '../../http/errors'
+import { asCount, pageWindow } from '../../http/pagination'
+import { nameFromEmail } from '../../identity/admission'
+import {
+  deleteUserSessions,
+  updateSelectedTenant,
+  userTenantIds,
+} from '../../identity/sessions/internal/sessions'
+import { enqueueJob, type ValidatedJobs } from '../../jobs/internal/producer'
+import { notify } from '../../notifications/notifications'
+import type { Logger } from '../../observability/logger'
+import {
+  createTenantForUser,
+  runTenantStatusChangedHooks,
+} from '../../org/internal/tenant-creation'
+import { revokeEveryInvitationIssuedBy } from '../../org/invitations'
+import { endSupportMemberships } from '../../org/members'
+import type { Actor } from '../../permissions/internal/actor'
+import { kitRoles, type RoleMatrix, roleProperties } from '../../permissions/roles'
+import type { Platform } from '../../platform/types'
+import {
+  closeTenantSockets,
+  closeUserSockets,
+  nudge,
+  type Realtime,
+  realtimeEvent,
+} from '../../realtime/internal/realtime'
 import {
   accessRequests,
   oauthProviders,
@@ -32,33 +64,8 @@ import {
   userSessions,
   users,
 } from '../../schema'
-import type { CoreConfig } from '../../config'
-import { isIdpManaged } from '../../config'
-import type { Actor } from '../../permissions/internal/actor'
-import { kitRoles, type RoleMatrix, roleProperties } from '../../permissions/roles'
-import type { Platform } from '../../platform/types'
-import { deleteUserSessions, updateSelectedTenant, userTenantIds } from '../../identity/sessions/internal/sessions'
-import type { CoreUnit } from '../../units/units'
-import { ConflictError, isUniqueViolation, NotFoundError } from '../../http/errors'
-import type { Logger } from '../../observability/logger'
-import { containsPattern } from '../../db/internal/like'
-import { createTenantForUser, runTenantStatusChangedHooks } from '../../org/internal/tenant-creation'
-import { asCount, pageWindow } from '../../http/pagination'
-import { recordActivityAs } from '../../activity/activity'
-import { nameFromEmail } from '../../identity/admission'
-import { accessRequestDecidedEmail } from '../../email/outbound'
-import { revokeEveryInvitationIssuedBy } from '../../org/invitations'
-import { enqueueJob, type ValidatedJobs } from '../../jobs/internal/producer'
-import { endSupportMemberships } from '../../org/members'
-import { notify } from '../../notifications/notifications'
-import {
-  closeTenantSockets,
-  closeUserSockets,
-  nudge,
-  type Realtime,
-  realtimeEvent,
-} from '../../realtime/internal/realtime'
 import { runMembershipEndedHooks, runTenantSuspendedHooks } from '../../units/unit-hooks'
+import type { CoreUnit } from '../../units/units'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 

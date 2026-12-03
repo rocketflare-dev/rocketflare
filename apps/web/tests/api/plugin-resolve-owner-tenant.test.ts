@@ -3,14 +3,15 @@
  * (the oldest row), so those cases insert an older one inside a transaction and roll it back:
  * other test files share this database, and a committed row would become their single tenant.
  */
+
+import type { Database } from '@rocketflare/kit-core/db/client'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import type { Tenant } from '@/db/schema'
 import { resolveOwnerTenant } from '@/plugins/api'
 import { createTestTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const single = loadConfig(createTestEnv({ TENANCY_MODE: 'single' }))

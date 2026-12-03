@@ -10,13 +10,14 @@
  * Plugins first, so a collision (which the boundary check refuses) resolves the way it did before
  * domains existed. Like the barrels it reads, this module never imports a composer (it builds what they publish).
  */
-import { exampleAgentsUnit } from './ai/example-agents'
-import { SHARED_DOMAINS, sharedDomains } from './app'
+
+import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { defineRoles, type RoleKeyFrom } from '@rocketflare/kit-contracts/registry/roles'
 import type { ContractUnit } from '@rocketflare/kit-contracts/registry/units'
+import { exampleAgentsUnit } from './ai/example-agents'
+import { SHARED_DOMAINS, sharedDomains } from './app'
 import { SHARED_PLUGINS } from './plugins/index'
-import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
 
 /**
  * The example agents' keys and input/output schemas, re-exported for `ai/agents.ts`, which

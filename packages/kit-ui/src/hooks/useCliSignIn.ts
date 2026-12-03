@@ -5,8 +5,8 @@
 import type { CliConfirmRequest } from '@rocketflare/kit-contracts/identity/auth'
 import { confirmCliSignInRoute } from '@rocketflare/kit-contracts/routes/auth'
 import { useState } from 'react'
-import { hardNavigate } from '../navigation/navigation'
 import { callRoute } from '../api/route-call'
+import { hardNavigate } from '../navigation/navigation'
 
 export type CliSignInPhase = 'idle' | 'working' | 'cancelled' | 'failed'
 

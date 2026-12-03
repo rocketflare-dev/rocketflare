@@ -11,24 +11,28 @@
  * its tables and the lower packages': `CoreSchema` in `db/client.ts`, `pkg/<package>-database.ts`
  * above it) is not a schema member either.
  */
-export { platformTenantRef, RESOURCE_VISIBILITY_VALUES, tenantRef, timestamps } from './db/internal/columns'
-export {
-  type AccessRequest,
-  accessRequestStatusEnum,
-  accessRequests,
-  accessRequestsRelations,
-  type NewAccessRequest,
-} from './identity/tables/access-requests'
+
 export {
   type ActivityEvent,
   activityEvents,
   activityEventsRelations,
   type NewActivityEvent,
 } from './activity/internal/tables/activity-events'
-export { type AiSpanRow, aiSpans, aiSpansRelations, type NewAiSpanRow } from './observability/tables/ai-spans'
-export { type ApiKey, apiKeys, apiKeysRelations, type NewApiKey } from './identity/tables/api-keys'
-export { type DomainGrantRow, domainGrants } from './org/tables/domain-grants'
-export { type DomainSettingsRow, domainSettings } from './org/tables/domain-settings'
+export {
+  platformTenantRef,
+  RESOURCE_VISIBILITY_VALUES,
+  tenantRef,
+  timestamps,
+} from './db/internal/columns'
+export {
+  APP_ROLE,
+  membershipIsolation,
+  platformReadable,
+  RLS_EXCLUDED_TABLES,
+  RLS_REVOKED_TABLES,
+  tenantIsolation,
+} from './db/internal/rls'
+export { type PluginEventRow, pluginEvents } from './events/internal/tables/plugin-events'
 export {
   type FeatureFlagRow,
   featureFlagStateEnum,
@@ -49,6 +53,52 @@ export {
   filesRelations,
   type NewFileRow,
 } from './files/internal/tables/files'
+export { type PendingUploadRow, pendingUploads } from './files/tables/pending-uploads'
+export {
+  type AccessRequest,
+  accessRequestStatusEnum,
+  accessRequests,
+  accessRequestsRelations,
+  type NewAccessRequest,
+} from './identity/tables/access-requests'
+export { type ApiKey, apiKeys, apiKeysRelations, type NewApiKey } from './identity/tables/api-keys'
+export {
+  type MagicLinkToken,
+  magicLinkTokens,
+  type NewMagicLinkToken,
+} from './identity/tables/magic-link-tokens'
+export {
+  type NewOauthProvider,
+  type OauthProvider,
+  oauthProviders,
+  oauthProvidersRelations,
+} from './identity/tables/oauth-providers'
+export {
+  type NewUserSession,
+  type UserSession,
+  userSessions,
+  userSessionsRelations,
+} from './identity/tables/user-sessions'
+export {
+  type BlockedSource,
+  GLOBAL_ADMIN_SOURCES,
+  type GlobalAdminSource,
+  type NewUser,
+  type User,
+  users,
+} from './identity/tables/users'
+export {
+  type NewNotification,
+  type Notification,
+  notifications,
+  notificationsRelations,
+} from './notifications/tables/notifications'
+export {
+  type AiSpanRow,
+  aiSpans,
+  aiSpansRelations,
+  type NewAiSpanRow,
+} from './observability/tables/ai-spans'
 export {
   type GroupMemberRow,
   type GroupRow,
@@ -62,30 +112,18 @@ export {
   type NewGroupRow,
   type NewGroupTypeRow,
 } from './org/internal/tables/groups'
+export {
+  MEMBERSHIP_SOURCES,
+  type MembershipRole,
+  type MembershipSource,
+  type NewTenantUser,
+  type TenantUser,
+  tenantUsers,
+  tenantUsersRelations,
+} from './org/internal/tables/tenant-users'
+export { type DomainGrantRow, domainGrants } from './org/tables/domain-grants'
+export { type DomainSettingsRow, domainSettings } from './org/tables/domain-settings'
 export { invitationSendCounters } from './org/tables/invitation-send-counters'
-export { type MagicLinkToken, magicLinkTokens, type NewMagicLinkToken } from './identity/tables/magic-link-tokens'
-export {
-  type NewNotification,
-  type Notification,
-  notifications,
-  notificationsRelations,
-} from './notifications/tables/notifications'
-export {
-  type NewOauthProvider,
-  type OauthProvider,
-  oauthProviders,
-  oauthProvidersRelations,
-} from './identity/tables/oauth-providers'
-export { type PendingUploadRow, pendingUploads } from './files/tables/pending-uploads'
-export { type PluginEventRow, pluginEvents } from './events/internal/tables/plugin-events'
-export {
-  APP_ROLE,
-  membershipIsolation,
-  platformReadable,
-  RLS_EXCLUDED_TABLES,
-  RLS_REVOKED_TABLES,
-  tenantIsolation,
-} from './db/internal/rls'
 export {
   type InvitationRole,
   type NewTeamInvitation,
@@ -106,27 +144,4 @@ export {
   tenantUserSettings,
   tenantUserSettingsRelations,
 } from './org/tables/tenant-user-settings'
-export {
-  MEMBERSHIP_SOURCES,
-  type MembershipRole,
-  type MembershipSource,
-  type NewTenantUser,
-  type TenantUser,
-  tenantUsers,
-  tenantUsersRelations,
-} from './org/internal/tables/tenant-users'
 export { type NewTenant, type Tenant, tenantStatusEnum, tenants } from './org/tables/tenants'
-export {
-  type NewUserSession,
-  type UserSession,
-  userSessions,
-  userSessionsRelations,
-} from './identity/tables/user-sessions'
-export {
-  type BlockedSource,
-  GLOBAL_ADMIN_SOURCES,
-  type GlobalAdminSource,
-  type NewUser,
-  type User,
-  users,
-} from './identity/tables/users'

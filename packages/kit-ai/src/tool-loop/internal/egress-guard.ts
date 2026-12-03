@@ -28,8 +28,8 @@
  * consulted.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { normaliseRequesterUrl } from './requester-urls'
 import type { ChatMessage, ContentBlock } from '../../models/types'
+import { normaliseRequesterUrl } from './requester-urls'
 
 /**
  * A source rule on an egress tool that requests a URL. Declarative on purpose: the kit judges

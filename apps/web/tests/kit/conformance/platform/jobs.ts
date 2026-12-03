@@ -57,9 +57,9 @@
  * already holding the same contracts is not wrapped twice, so nothing is parsed twice.
  */
 import { buildJobSchemas, type JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
+import type { JobBatch, ValidatedJobs } from '@rocketflare/kit-core/platform/types'
 import { expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
-import type { JobBatch, ValidatedJobs } from '@rocketflare/kit-core/platform/types'
 import { conformance } from '../index'
 
 /** The contracts a producer validates against, as the interface names them. */

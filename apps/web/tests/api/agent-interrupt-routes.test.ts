@@ -19,26 +19,37 @@
  *   re-checked against the tool's stored schema.
  */
 
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { agentRunSchema, agentRunWithEventsSchema } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
-import { interruptInboxItemSchema } from '@rocketflare/kit-contracts/ai/interrupts'
-import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
-import { eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { upsertArtifact } from '../../../../packages/kit-agents/src/runs/artifacts'
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { listInterrupts, requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, getRun, listEvents, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import { interruptInboxItemSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { agentRunSchema, agentRunWithEventsSchema } from '@rocketflare/shared/ai/agents'
+import { eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunInterrupts, agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  listInterrupts,
+  requestInterrupt,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { upsertArtifact } from '../../../../packages/kit-agents/src/runs/artifacts'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,
@@ -52,14 +63,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import {
-  createExecutionContext,
-  createTestEnv,
-  stubs,
-  type TestEnv,
-  testRuns,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

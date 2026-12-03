@@ -9,13 +9,17 @@
  * Which units a grant may name comes from the caller (on a request `unitsOf(c)`, the app's
  * `kit.units`), and is only ever a governed one: a kit unit is never grantable.
  */
-import type { DomainGrant, DomainGrantRole, DomainUnit } from '@rocketflare/kit-contracts/org/domain-grants'
+import type {
+  DomainGrant,
+  DomainGrantRole,
+  DomainUnit,
+} from '@rocketflare/kit-contracts/org/domain-grants'
 import { and, asc, eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
-import { domainGrants, groupMembers, groups, groupTypes } from '../../schema'
-import type { HeldDomainGrant } from '../../permissions/internal/domains'
-import { type CoreUnit, isGovernedUnit } from '../../units/units'
 import { NotFoundError } from '../../http/errors'
+import type { HeldDomainGrant } from '../../permissions/internal/domains'
+import { domainGrants, groupMembers, groups, groupTypes } from '../../schema'
+import { type CoreUnit, isGovernedUnit } from '../../units/units'
 import { assertGroupsInTenant } from './groups'
 
 /** The grants one person holds in one tenant, through every group they are in. */

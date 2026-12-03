@@ -20,11 +20,11 @@ import {
   type FactState,
   OPEN_REVIEW_FACT_STATES,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { Provenance, sourceFromFact } from '../shared'
+import { formatDate } from '../../display/format'
 import { useAuth } from '../../hooks/useAuth'
 import { isStaleItem, useReviewFact } from '../../hooks/useKnowledge'
 import { usePermissions } from '../../hooks/usePermissions'
-import { formatDate } from '../../display/format'
+import { Provenance, sourceFromFact } from '../shared'
 
 const STATE_LABELS: Record<FactState, string> = {
   accepted: 'Accepted',

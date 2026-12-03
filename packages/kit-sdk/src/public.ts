@@ -31,17 +31,17 @@
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { DomainUnavailableError, isUnitOff } from '@rocketflare/kit-core/org/internal/domain-switch'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
 import {
   BadRequestError,
   ForbiddenError,
   NotFoundError,
   UnauthorizedError,
 } from '@rocketflare/kit-core/http/errors'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { DomainUnavailableError, isUnitOff } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { Actions, Subjects } from './auth'
 import { type BackgroundMethods, backgroundMethods } from './jobs'
@@ -92,7 +92,9 @@ export async function memberCan(
     throw new DomainUnavailableError(unitId)
   }
   // Function-scope import: `member-ability` builds abilities from the plugin barrel (see `http.ts`).
-  const { memberAbility } = await import('@rocketflare/kit-core/permissions/internal/member-ability')
+  const { memberAbility } = await import(
+    '@rocketflare/kit-core/permissions/internal/member-ability'
+  )
   const ability = await memberAbility(ctx.db, ctx.config, ctx, who.tenantId, who.userId)
   return ability?.can(action, subject) ?? false
 }

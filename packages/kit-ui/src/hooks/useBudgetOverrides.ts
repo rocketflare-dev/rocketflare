@@ -2,7 +2,10 @@
  * Budgets: each unit's and agent's caps — the ceiling from code, the organisation's override (which
  * only lowers it), the cap in force and today's spend. `manage AiConfig` (admin+) throughout.
  */
-import type { BudgetOverrideScope, SetBudgetOverrideRequest } from '@rocketflare/kit-contracts/budgets'
+import type {
+  BudgetOverrideScope,
+  SetBudgetOverrideRequest,
+} from '@rocketflare/kit-contracts/budgets'
 import {
   getBudgetOverviewRoute,
   removeBudgetOverrideRoute,

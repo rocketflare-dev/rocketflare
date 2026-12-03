@@ -11,10 +11,7 @@
  * - the tenant is the auth context's: another tenant's trace, answer and vote are invisible;
  * - the rater is derived from `auth`: a member cannot rate another member's run, an admin can.
  */
-import { eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import { usageSummaryAs } from '@rocketflare/kit-ai/spend/usage'
+
 import { exportEvalCaseAs } from '@rocketflare/kit-agents/evals/evals'
 import {
   listFeedbackAs,
@@ -23,16 +20,20 @@ import {
   withdrawFeedbackAs,
 } from '@rocketflare/kit-agents/evals/feedback'
 import { getTraceAs, listTracesAs } from '@rocketflare/kit-agents/evals/traces'
-import { loadConfig } from '@/config'
+import { usageSummaryAs } from '@rocketflare/kit-ai/spend/usage'
 import type { Database } from '@rocketflare/kit-core/db/client'
-import { agentRuns, aiFeedback, conversations, messages } from '@/db/schema'
+import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
-import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { agentRuns, aiFeedback, conversations, messages } from '@/db/schema'
+import { kit } from '@/kit'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

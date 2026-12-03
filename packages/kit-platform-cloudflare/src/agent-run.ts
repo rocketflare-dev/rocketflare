@@ -14,13 +14,13 @@
  */
 
 import { WorkflowEntrypoint, type WorkflowEvent, type WorkflowStep } from 'cloudflare:workers'
+import type { AgentRunParams } from '@rocketflare/kit-agents/runs/internal/runs'
+import { runAgentRun } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
+import type { ExecuteOutcome } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import { MAX_INTERRUPT_ROUNDS } from '@rocketflare/kit-contracts/registry/agents'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import { cloudflareStep } from './step'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
-import type { AgentRunParams } from '@rocketflare/kit-agents/runs/internal/runs'
-import type { ExecuteOutcome } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { runAgentRun } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
+import { cloudflareStep } from './step'
 
 /**
  * The Workflow class over the app's host. Each `run()` builds the invocation's config and platform

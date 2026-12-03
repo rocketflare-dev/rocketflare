@@ -3,12 +3,13 @@
  * (`db/schema/relations.ts`), on tables lower packages own. `./ai-relations.ts` says why a part and
  * not a second `relations()` call. Not re-exported by `./agents.ts`.
  */
+
+import { aiUsage } from '@rocketflare/kit-ai/spend/tables/ai-usage'
 import type { TableRelationsHelpers } from 'drizzle-orm'
+import { agentRunInterrupts } from './interrupts/tables/agent-run-interrupts'
 import { agentRunArtifacts } from './runs/tables/agent-run-artifacts'
 import { agentRunEvents } from './runs/tables/agent-run-events'
-import { agentRunInterrupts } from './interrupts/tables/agent-run-interrupts'
 import { agentRuns } from './runs/tables/agent-runs'
-import { aiUsage } from '@rocketflare/kit-ai/spend/tables/ai-usage'
 
 /** kit-agents' `many()` fields on `users`. */
 export const agentsUserRelations = ({ many }: TableRelationsHelpers<'users'>) => ({

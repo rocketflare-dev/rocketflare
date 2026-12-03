@@ -9,9 +9,6 @@
  * runs list does. Lazy in `App.tsx`.
  */
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
-import type { AgentInfo, AgentStats } from '@rocketflare/shared/ai/agents'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
 import {
   formatAvgDuration,
   formatTokens,
@@ -21,9 +18,18 @@ import {
 import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
 import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
 import { ABOVE_ROW, LINK_ROW, ROW_LINK } from '@rocketflare/kit-ui/components/agents/rowLink'
-import { EmptyState, PageHeader, SectionPanel, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
-import { useAgentList, useAgentStats, useAwaitingInterruptCount } from '@rocketflare/kit-ui/hooks/useAgents'
+import {
+  EmptyState,
+  PageHeader,
+  SectionPanel,
+  SkeletonRows,
+} from '@rocketflare/kit-ui/components/shared'
 import { timeAgo } from '@rocketflare/kit-ui/display/format'
+import {
+  useAgentList,
+  useAgentStats,
+  useAwaitingInterruptCount,
+} from '@rocketflare/kit-ui/hooks/useAgents'
 import {
   STACK_BODY,
   STACK_CELL,
@@ -34,6 +40,9 @@ import {
   STACK_ROW,
   STACK_TABLE,
 } from '@rocketflare/kit-ui/styles/stacked-table'
+import type { AgentInfo, AgentStats } from '@rocketflare/shared/ai/agents'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { formFor } from './forms'
 
 export const STATS_DAYS = 30

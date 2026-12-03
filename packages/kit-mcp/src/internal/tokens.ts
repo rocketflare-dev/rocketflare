@@ -12,12 +12,12 @@
  * and they must not name the product.
  */
 import type { McpScope } from '@rocketflare/kit-contracts/mcp'
-import { and, eq, gt, isNull } from 'drizzle-orm'
-import { type McpGrantRow, mcpGrants, mcpTokens } from '../schema'
-import type { McpDatabase } from './database'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
+import { and, eq, gt, isNull } from 'drizzle-orm'
 import type { McpConfig } from '../config'
+import { type McpGrantRow, mcpGrants, mcpTokens } from '../schema'
+import type { McpDatabase } from './database'
 
 export const MCP_ACCESS_TOKEN_PREFIX = 'mcpat_'
 export const MCP_REFRESH_TOKEN_PREFIX = 'mcprt_'

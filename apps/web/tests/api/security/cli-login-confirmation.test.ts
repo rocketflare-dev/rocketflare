@@ -3,6 +3,8 @@
  * the request looks like; the key is minted by the confirming POST, which the cross-site checks
  * guard and whose answer carries the loopback target.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { apiKeys } from '@/db/schema'
@@ -13,7 +15,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'

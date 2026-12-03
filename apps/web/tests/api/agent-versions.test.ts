@@ -9,28 +9,38 @@
  *     order-derived (`label@2`) instead of a key conflict;
  *   - `pinned` with any other policy is refused by `assertVersionMeta`.
  */
+
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import {
+  enqueueRun,
+  getRun,
+  idempotentRunId,
+  listEvents,
+} from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, idempotentRunId, listEvents } from '@rocketflare/kit-agents/runs/internal/runs'
-import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { assertVersionMeta } from '../../../../packages/kit-agents/src/runtime/versions'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
-import type { ChatClient } from '@rocketflare/kit-ai/models/types'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentRunEffects } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import { assertVersionMeta } from '../../../../packages/kit-agents/src/runtime/versions'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: ChatClient } = { client: new FakeChatClient([], 'anthropic') }
 overrideResolveChatForTests(async () => ({

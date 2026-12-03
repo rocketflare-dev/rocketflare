@@ -24,8 +24,8 @@
  * subrequest, so six is the cap rather than sixty.
  */
 import { InterruptRequested } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { decideWithShapes } from './internal/decisions'
 import type { AgentContext } from '../definition'
+import { decideWithShapes } from './internal/decisions'
 
 const AGENT_MAP_DEFAULT_CONCURRENCY = 4
 const AGENT_MAP_MAX_CONCURRENCY = 6

@@ -12,8 +12,8 @@
  * what keeps an organisation that never creates one exactly where it was.
  */
 import type { DomainAccess, DomainGrantRole } from '@rocketflare/kit-contracts/org/domain-grants'
-import { type RoleContracts, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import { type RoleContracts, roleRankIn } from '@rocketflare/kit-contracts/registry/roles'
 import { KIT_ROLE_CONTRACTS } from '../roles'
 
 /** One grant the person holds through one of their groups. */

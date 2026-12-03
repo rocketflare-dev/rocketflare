@@ -18,8 +18,8 @@
  * caller's `defer`.
  */
 
+import type { ToolSourceUnit } from '@rocketflare/kit-ai/knowledge/tools'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type {
   McpSettings,
   McpSettingsResponse,
@@ -29,24 +29,22 @@ import type {
   UpdateMcpSettingsRequest,
 } from '@rocketflare/kit-contracts/mcp'
 import type { McpConnection } from '@rocketflare/kit-contracts/oauth'
-import { and, desc, eq } from 'drizzle-orm'
-import type { z } from 'zod'
-import { asAppDatabase } from '@rocketflare/kit-core/db/client'
-import { mcpToolCalls } from './schema'
-import type { McpDatabase } from './internal/database'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
+import { asAppDatabase } from '@rocketflare/kit-core/db/client'
 import { deploymentFeatures, hasFeature } from '@rocketflare/kit-core/features/internal/resolve'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { assertAccountSession } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import type { ToolSourceUnit } from '@rocketflare/kit-ai/knowledge/tools'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { assertAccountSession } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
 import { assertGroupsInTenant } from '@rocketflare/kit-core/org/internal/groups'
+import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
+import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, desc, eq } from 'drizzle-orm'
+import type { z } from 'zod'
 import type { McpConfig } from './config'
 import {
   type ConnectionStatusFilter,
@@ -55,9 +53,11 @@ import {
   revokeOwnConnection,
   revokeTenantConnection,
 } from './connections'
-import { listMcpTools } from './listing'
+import type { McpDatabase } from './internal/database'
 import { getMcpSettings, updateMcpSettings } from './internal/settings'
 import { mcpResourceUrl } from './internal/tokens'
+import { listMcpTools } from './listing'
+import { mcpToolCalls } from './schema'
 
 const MCP_FEATURE = 'mcp'
 

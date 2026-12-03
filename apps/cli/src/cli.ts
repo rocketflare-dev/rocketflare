@@ -1,4 +1,43 @@
 #!/usr/bin/env node
+import { type CliNames, envNames } from '@rocketflare/kit-cli/cli-names'
+import { runActivityList } from '@rocketflare/kit-cli/commands/activity'
+import {
+  runAgentRunsList,
+  runAgentsInspect,
+  runAgentsInventory,
+  runAgentsList,
+  runAgentsRun,
+} from '@rocketflare/kit-cli/commands/agents'
+import { runAuditExport, runAuditList } from '@rocketflare/kit-cli/commands/agents-audit'
+import { runConfigGet, runConfigPath, runConfigSet } from '@rocketflare/kit-cli/commands/config'
+import {
+  runDocsIngest,
+  runDocsList,
+  runDocsRetry,
+  runDocsSearch,
+} from '@rocketflare/kit-cli/commands/docs'
+import { runEvalsPromote } from '@rocketflare/kit-cli/commands/evals'
+import { runFactsReview, runFactsSettle } from '@rocketflare/kit-cli/commands/facts'
+import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
+import { runFeedbackList } from '@rocketflare/kit-cli/commands/feedback'
+import {
+  runGroupGrants,
+  runGroupMembers,
+  runGroupsList,
+} from '@rocketflare/kit-cli/commands/groups'
+import { runKeysList } from '@rocketflare/kit-cli/commands/keys'
+import { runLogin } from '@rocketflare/kit-cli/commands/login'
+import { runLogout } from '@rocketflare/kit-cli/commands/logout'
+import { runMembersList } from '@rocketflare/kit-cli/commands/members'
+import { runStatus } from '@rocketflare/kit-cli/commands/status'
+import { runTracesList, runTracesShow } from '@rocketflare/kit-cli/commands/traces'
+import { runWhoami } from '@rocketflare/kit-cli/commands/whoami'
+import { CONFIG_KEYS, DEFAULT_SERVER_URL } from '@rocketflare/kit-cli/config'
+import { type CommandContext, createContext } from '@rocketflare/kit-cli/context'
+import { CliError, exitCodeFor } from '@rocketflare/kit-cli/errors'
+import { createLogger } from '@rocketflare/kit-cli/logger'
+import { formatJson } from '@rocketflare/kit-cli/output'
+import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
 /**
  * CLI entry point. Wires commander to the thin command modules; the ONE place that maps
  * errors to exit codes (0 ok · 1 error · 2 not logged in · 3 forbidden) and prints them. Global
@@ -11,37 +50,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { Command, InvalidArgumentError } from 'commander'
 import pkg from '../package.json'
 import { APP_COMMANDS } from './app'
-import { type CliNames, envNames } from '@rocketflare/kit-cli/cli-names'
-import { runActivityList } from '@rocketflare/kit-cli/commands/activity'
-import {
-  runAgentRunsList,
-  runAgentsInspect,
-  runAgentsInventory,
-  runAgentsList,
-  runAgentsRun,
-} from '@rocketflare/kit-cli/commands/agents'
-import { runAuditExport, runAuditList } from '@rocketflare/kit-cli/commands/agents-audit'
-import { runConfigGet, runConfigPath, runConfigSet } from '@rocketflare/kit-cli/commands/config'
-import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from '@rocketflare/kit-cli/commands/docs'
-import { runEvalsPromote } from '@rocketflare/kit-cli/commands/evals'
-import { runFactsReview, runFactsSettle } from '@rocketflare/kit-cli/commands/facts'
-import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
-import { runFeedbackList } from '@rocketflare/kit-cli/commands/feedback'
-import { runGroupGrants, runGroupMembers, runGroupsList } from '@rocketflare/kit-cli/commands/groups'
-import { runKeysList } from '@rocketflare/kit-cli/commands/keys'
-import { runLogin } from '@rocketflare/kit-cli/commands/login'
-import { runLogout } from '@rocketflare/kit-cli/commands/logout'
-import { runMembersList } from '@rocketflare/kit-cli/commands/members'
-import { runStatus } from '@rocketflare/kit-cli/commands/status'
-import { runTracesList, runTracesShow } from '@rocketflare/kit-cli/commands/traces'
-import { runWhoami } from '@rocketflare/kit-cli/commands/whoami'
-import { CONFIG_KEYS, DEFAULT_SERVER_URL } from '@rocketflare/kit-cli/config'
-import { type CommandContext, createContext } from '@rocketflare/kit-cli/context'
-import { CliError, exitCodeFor } from '@rocketflare/kit-cli/errors'
 import { cliPlugins } from './plugins'
-import type { AnyCliPlugin } from '@rocketflare/kit-cli/plugins/types'
-import { createLogger } from '@rocketflare/kit-cli/logger'
-import { formatJson } from '@rocketflare/kit-cli/output'
 
 // `pnpm cli …` runs this from apps/cli; a path the person typed (`--batch ./runs.jsonl`, a plugin's
 // bundle directory) means their own directory, which pnpm passes as INIT_CWD.

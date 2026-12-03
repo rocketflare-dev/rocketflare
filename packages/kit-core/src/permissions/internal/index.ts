@@ -8,34 +8,10 @@ export type {
   Subjects,
 } from '@rocketflare/kit-contracts/registry/permissions'
 export {
-  type AbilityContext,
-  abilityFromPackedRules,
-  abilityRoles,
-  applyFeatureFlags,
-  buildAbility,
-  emptyAbility,
-  getEffectiveRole,
-  packRules,
-  type RoleGrant,
-  RoleMatrixMissingError,
-  roleMatrixIfAny,
-  roleMatrixOf,
-  unknownRoleOf,
-  unpackRules,
-} from './abilities'
-export {
-  type Actor,
-  type ActorColumns,
-  type ActorKind,
-  type ActorVia,
-  actorColumns,
-  actorUserId,
-  type PersonActor,
-  PUBLIC_ACTOR,
-  type PublicActor,
-  personActor,
-  type SystemActor,
-} from './actor'
+  type FeatureSubjectContext,
+  hasFeature,
+  resolveFeatures,
+} from '../../features/internal/resolve'
 export {
   type ActorRef,
   abilityToQuery,
@@ -45,18 +21,6 @@ export {
   type QueryEmitter,
   UntranslatableConditionError,
 } from '../conditions'
-export {
-  accessModeOf,
-  type DomainRoles,
-  type HeldDomainGrant,
-  type OpenDomains,
-  resolveDomainRoles,
-  resolveOpenDomains,
-  type StoredDomainSetting,
-  type UnitAccessDefault,
-  unitRoleOf,
-} from './domains'
-export { type FeatureSubjectContext, hasFeature, resolveFeatures } from '../../features/internal/resolve'
 export {
   BUILT_IN_ROLES,
   type CellRule,
@@ -93,3 +57,43 @@ export {
   type UnitGrantScopeFinding,
   unitGrantScope,
 } from '../unit-grants'
+export {
+  type AbilityContext,
+  abilityFromPackedRules,
+  abilityRoles,
+  applyFeatureFlags,
+  buildAbility,
+  emptyAbility,
+  getEffectiveRole,
+  packRules,
+  type RoleGrant,
+  RoleMatrixMissingError,
+  roleMatrixIfAny,
+  roleMatrixOf,
+  unknownRoleOf,
+  unpackRules,
+} from './abilities'
+export {
+  type Actor,
+  type ActorColumns,
+  type ActorKind,
+  type ActorVia,
+  actorColumns,
+  actorUserId,
+  type PersonActor,
+  PUBLIC_ACTOR,
+  type PublicActor,
+  personActor,
+  type SystemActor,
+} from './actor'
+export {
+  accessModeOf,
+  type DomainRoles,
+  type HeldDomainGrant,
+  type OpenDomains,
+  resolveDomainRoles,
+  resolveOpenDomains,
+  type StoredDomainSetting,
+  type UnitAccessDefault,
+  unitRoleOf,
+} from './domains'

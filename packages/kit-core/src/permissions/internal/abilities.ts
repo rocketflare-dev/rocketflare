@@ -20,8 +20,8 @@ import {
 } from '@rocketflare/kit-contracts/registry/permissions'
 import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId } from '../../units/units'
 import type { Actor } from '../conditions'
-import { type DomainRoles, unitRoleOf } from './domains'
 import { compileRole, isCheckedMatrix, type RoleMatrix } from '../roles'
+import { type DomainRoles, unitRoleOf } from './domains'
 
 type Can = AbilityBuilder<AppAbility>['can']
 type Cannot = AbilityBuilder<AppAbility>['cannot']

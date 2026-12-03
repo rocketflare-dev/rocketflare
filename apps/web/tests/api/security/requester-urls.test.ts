@@ -5,21 +5,26 @@
  * answer, in a run a plugin or an event started — is not in the set, so a tool that fetches the web
  * cannot be pointed at it by text the person never typed.
  */
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
-import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
-import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '../../helpers/ai'
 import {
@@ -33,7 +38,6 @@ import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withServerPlugins } from '../../helpers/server-plugins'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

@@ -17,8 +17,8 @@
  * rather than by two implementations that drift.
  */
 import { CHAT_HISTORY_MAX_MESSAGES } from '@rocketflare/kit-contracts/ai/chat'
-import type { MessageRow } from '../schema'
 import type { SystemPrompt } from '../models/types'
+import type { MessageRow } from '../schema'
 
 /** Rows the model sees for a role. Tool rows are not replayed (see `chat-turn.ts`). */
 const REPLAYABLE = new Set(['user', 'assistant'])

@@ -43,7 +43,16 @@ import {
 } from '@rocketflare/kit-contracts/identity/internal/idp'
 import type { MembershipRole, MembershipSource } from '@rocketflare/kit-contracts/org/tenants'
 import { and, eq, isNull, lt, lte, notInArray, or, sql } from 'drizzle-orm'
+import { recordActivityAs } from '../../../activity/activity'
+import type { CoreConfig } from '../../../config'
 import { isUniqueViolation, type KitDatabase } from '../../../db/client'
+import { ConflictError } from '../../../http/errors'
+import type { Logger } from '../../../observability/logger'
+import { createTenantForUser, uniqueSlug } from '../../../org/internal/tenant-creation'
+import { revokeInvitationsIssuedBy } from '../../../org/invitations'
+import { endSupportMemberships } from '../../../org/members'
+import type { HostSlice } from '../../../platform/host'
+import { closeUserSockets, type Realtime } from '../../../realtime/internal/realtime'
 import {
   accessRequests,
   oauthProviders,
@@ -55,20 +64,15 @@ import {
   userSessions,
   users,
 } from '../../../schema'
-import type { CoreConfig } from '../../../config'
-import type { HostSlice } from '../../../platform/host'
-import { findProviderLink } from '../../providers/oauth-providers'
-import { deleteUserSessions, deleteUserSessionsInTenant, userTenantIds } from '../../sessions/internal/sessions'
-import type { CoreUnit } from '../../../units/units'
-import { ConflictError } from '../../../http/errors'
-import type { Logger } from '../../../observability/logger'
-import { createTenantForUser, uniqueSlug } from '../../../org/internal/tenant-creation'
-import { recordActivityAs } from '../../../activity/activity'
-import { findUserByEmail } from '../../admission'
-import { revokeInvitationsIssuedBy } from '../../../org/invitations'
-import { endSupportMemberships } from '../../../org/members'
-import { closeUserSockets, type Realtime } from '../../../realtime/internal/realtime'
 import { runMembershipEndedHooks } from '../../../units/unit-hooks'
+import type { CoreUnit } from '../../../units/units'
+import { findUserByEmail } from '../../admission'
+import { findProviderLink } from '../../providers/oauth-providers'
+import {
+  deleteUserSessions,
+  deleteUserSessionsInTenant,
+  userTenantIds,
+} from '../../sessions/internal/sessions'
 
 export type IdpLogger = Pick<Logger, 'info' | 'warn'>
 

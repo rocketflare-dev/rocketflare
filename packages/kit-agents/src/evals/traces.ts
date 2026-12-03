@@ -10,6 +10,8 @@
  * admin, support; never a member, even for their own run: a span carries other people's prompts
  * and tool results). Another tenant's id is the same 404 `trace_not_found` as an unknown one.
  */
+
+import { messages } from '@rocketflare/kit-ai/schema'
 import {
   type TraceDetail,
   type TraceListQuery,
@@ -20,18 +22,17 @@ import {
   traceListResponseSchema,
 } from '@rocketflare/kit-contracts/ai/internal/traces'
 import { paginationMeta } from '@rocketflare/kit-contracts/pagination'
-import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
 import { rows } from '@rocketflare/kit-core/db/client'
-import { agentRuns } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { messages } from '@rocketflare/kit-ai/schema'
-import { aiSpans } from '@rocketflare/kit-core/schema'
+import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { isTraceId, traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
 import { traceUrlFor } from '@rocketflare/kit-core/observability/internal/tracing'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { aiSpans } from '@rocketflare/kit-core/schema'
+import { and, asc, eq, type SQL, sql } from 'drizzle-orm'
 import type { AgentsConfig } from '../config'
+import type { AgentsDatabase } from '../internal/database'
+import { agentRuns } from '../schema'
 
 interface TraceAggregateRow extends Record<string, unknown> {
   trace_id: string

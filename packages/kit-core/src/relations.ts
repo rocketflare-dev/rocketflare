@@ -6,18 +6,18 @@
  * fields there, and drizzle allows one call per table. Not re-exported by `./core.ts`.
  */
 import type { TableRelationsHelpers } from 'drizzle-orm'
-import { accessRequests } from './identity/tables/access-requests'
 import { activityEvents } from './activity/internal/tables/activity-events'
-import { apiKeys } from './identity/tables/api-keys'
 import { files } from './files/internal/tables/files'
-import { notifications } from './notifications/tables/notifications'
+import { accessRequests } from './identity/tables/access-requests'
+import { apiKeys } from './identity/tables/api-keys'
 import { oauthProviders } from './identity/tables/oauth-providers'
+import { userSessions } from './identity/tables/user-sessions'
+import { notifications } from './notifications/tables/notifications'
+import { tenantUsers } from './org/internal/tables/tenant-users'
 import { teamInvitations } from './org/tables/team-invitations'
 import { tenantSettings } from './org/tables/tenant-settings'
 import { tenantUserSettings } from './org/tables/tenant-user-settings'
-import { tenantUsers } from './org/internal/tables/tenant-users'
 import { tenants } from './org/tables/tenants'
-import { userSessions } from './identity/tables/user-sessions'
 
 /** kit-core's fields on `users`. */
 export const coreUserRelations = ({ many }: TableRelationsHelpers<'users'>) => ({

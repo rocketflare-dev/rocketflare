@@ -27,24 +27,30 @@ import {
   type UpsertAiConfigRequest,
 } from '@rocketflare/kit-contracts/ai/config'
 import { modelTraits } from '@rocketflare/kit-contracts/ai/internal/models'
-import { and, eq, ne } from 'drizzle-orm'
-import { type AiConfigRow, aiConfigs } from './tables/ai-configs'
-import type { AiInferenceDatabase } from './internal/database'
-import type { Platform, RateLimiter } from '@rocketflare/kit-core/platform/types'
-import { encrypt, requireEncryptionKey } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
-import { enforceRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
+import { enforceRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
+import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import {
+  encrypt,
+  requireEncryptionKey,
+} from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
 import type { ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import type { Platform, RateLimiter } from '@rocketflare/kit-core/platform/types'
+import { and, eq, ne } from 'drizzle-orm'
 import type { AiConfig as KitAiConfig } from '../config'
+import {
+  type AiKnowledgeDatabase,
+  reembedAfterEmbeddingsChange,
+} from '../knowledge/documents/reindex'
 import { testConfig } from './connection-test'
-import { PROVIDERS, providerInfo, providerSupportsScope } from './providers'
-import { type AiKnowledgeDatabase, reembedAfterEmbeddingsChange } from '../knowledge/documents/reindex'
+import type { AiInferenceDatabase } from './internal/database'
 import { readiness, resolveEmbeddingsModel } from './internal/resolve'
+import { PROVIDERS, providerInfo, providerSupportsScope } from './providers'
+import { type AiConfigRow, aiConfigs } from './tables/ai-configs'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface AiConfigScope {

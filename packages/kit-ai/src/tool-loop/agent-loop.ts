@@ -12,21 +12,10 @@ import { aiProviderSchema } from '@rocketflare/kit-contracts/ai/config'
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { AgentPolicy } from '@rocketflare/kit-contracts/registry/agents'
-import { type ZodType, z } from 'zod'
-import { traceToolCall } from '@rocketflare/kit-core/observability/internal/context'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
-import {
-  type EgressGuard,
-  type EgressProvenance,
-  type EgressVerdict,
-  egressApprovalMessage,
-  egressRefusalResult,
-  judgeEgressCall,
-  sourcedUrls,
-  transcriptCalls,
-  urlCredentialProblem,
-} from './internal/egress-guard'
+import { traceToolCall } from '@rocketflare/kit-core/observability/internal/context'
+import { type ZodType, z } from 'zod'
 import { AiError } from '../models/internal/errors'
 import {
   addUsage,
@@ -40,6 +29,17 @@ import {
   toolUsesOf,
   ZERO_USAGE,
 } from '../models/types'
+import {
+  type EgressGuard,
+  type EgressProvenance,
+  type EgressVerdict,
+  egressApprovalMessage,
+  egressRefusalResult,
+  judgeEgressCall,
+  sourcedUrls,
+  transcriptCalls,
+  urlCredentialProblem,
+} from './internal/egress-guard'
 
 // ---- Prompt caching ------------------------------------------------------------------------
 //

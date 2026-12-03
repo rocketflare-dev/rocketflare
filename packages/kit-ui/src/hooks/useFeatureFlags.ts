@@ -26,9 +26,9 @@ import {
   updateFeatureFlagRoute,
 } from '@rocketflare/kit-contracts/routes/admin'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useContracts } from '../kit-ui'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { useContracts } from '../kit-ui'
 
 /** What these hooks parse with: the app's flag contracts (every unit's flag keys). */
 type FeatureContracts = KitContractsSlice<'features'>

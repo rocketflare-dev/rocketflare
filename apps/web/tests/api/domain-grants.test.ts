@@ -12,19 +12,30 @@
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
 
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+import { pluginTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { authMiddleware, unitMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
 import { isAdminLevel } from '@rocketflare/kit-core/http/middleware/internal/permissions'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
-import { pluginTools } from '@rocketflare/kit-ai/knowledge/tools'
-import { authRequester, runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import {
+  abilityFromPackedRules,
+  buildAbility,
+  packRules,
+} from '@rocketflare/kit-core/permissions/internal'
+import {
+  authRequester,
+  runRequester,
+} from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { abilityFromPackedRules, buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
 import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import {
@@ -46,7 +57,6 @@ import {
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

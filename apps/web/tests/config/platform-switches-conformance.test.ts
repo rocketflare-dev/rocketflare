@@ -5,15 +5,16 @@
  * expiry) — and the in-memory fake (`MemoryPublicSiteSwitches`). Another runtime with the
  * capability runs the same suite with its own implementation.
  */
+
+import type { PublicSiteSwitches } from '@rocketflare/kit-core/platform/types'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   describeSwitches,
   type SwitchesImplementation,
 } from '@testkit/conformance/platform/switches'
 import { afterEach, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import type { PublicSiteSwitches } from '@rocketflare/kit-core/platform/types'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { MemoryPublicSiteSwitches } from '../../../../packages/kit-core/src/testing/public-site-switches'
 
 afterEach(() => {

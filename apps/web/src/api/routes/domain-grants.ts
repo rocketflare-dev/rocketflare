@@ -14,6 +14,8 @@
  * answers. It guards nothing itself: `manage Group` on the tenant role, the installed-unit and
  * same-tenant-group checks, the transactions and the nudges are the service's.
  */
+
+import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import {
   domainGrantParamsSchema,
   domainSettingsParamsSchema,
@@ -22,16 +24,15 @@ import {
 } from '@rocketflare/kit-contracts/org/domain-grants'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
-import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 import {
   listDomainGrantsAs,
   removeDomainGrantAs,
   setDomainGrantAs,
   updateDomainSettingsAs,
 } from '@rocketflare/kit-core/org/domain-grant-admin'
-import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import { createRouter } from '@rocketflare/kit-core/http/router'
-import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const domainGrantsRouter = createRouter()
 

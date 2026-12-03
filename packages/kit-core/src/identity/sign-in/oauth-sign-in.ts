@@ -34,15 +34,19 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { randomNonce, randomPKCECodeVerifier, randomState } from 'openid-client'
-import type { KitDatabase } from '../../db/client'
 import type { CoreConfig } from '../../config'
 import { isIdpManaged, isOidcOnly, oauthRedirectUri } from '../../config'
-import { admitUser, findUserByEmail } from '../admission'
-import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../idp/internal/idp-tenancy'
-import type { Realtime } from '../../realtime/internal/realtime'
-import type { CoreUnit } from '../../units/units'
+import type { KitDatabase } from '../../db/client'
 import { ConflictError, NotFoundError, UnauthorizedError } from '../../http/errors'
 import type { Logger } from '../../observability/logger'
+import type { Realtime } from '../../realtime/internal/realtime'
+import type { CoreUnit } from '../../units/units'
+import { admitUser, findUserByEmail } from '../admission'
+import { idpClaimsAdmit, readIdpClaims, reconcileIdpClaims } from '../idp/internal/idp-tenancy'
+import { getProvider, type ProviderDefinition, scopesOf } from '../providers'
+import { requireEncryptionKey } from '../providers/internal/oauth-encryption'
+import { findProviderLink, upsertProviderLink } from '../providers/oauth-providers'
+import { isAccessDeniedAtTokenExchange } from '../providers/oidc'
 import {
   type CookieJar,
   clearFlowCookie,
@@ -50,17 +54,13 @@ import {
   readFlowCookie,
   setFlowCookie,
 } from '../sessions/cookies'
-import { type CurrentAuth, establishSession, loginRequestMeta } from './login'
 import {
   type AuthRedirect,
   type LoginErrorCode,
   loginError,
   safeRedirectPath,
 } from './internal/login-redirects'
-import { requireEncryptionKey } from '../providers/internal/oauth-encryption'
-import { findProviderLink, upsertProviderLink } from '../providers/oauth-providers'
-import { getProvider, type ProviderDefinition, scopesOf } from '../providers'
-import { isAccessDeniedAtTokenExchange } from '../providers/oidc'
+import { type CurrentAuth, establishSession, loginRequestMeta } from './login'
 import { type SsoCheck, ssoAllows, ssoRequiredLoginPath } from './sso-policy'
 
 /** What one OAuth round trip carries in the `__Host-oauth_state` cookie. */

@@ -17,24 +17,27 @@
  * this module imports nothing of the app's.
  */
 
-import { createMiddleware } from 'hono/factory'
-import { dispatchEmail as dispatchEmailFor, type EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
+import {
+  dispatchEmail as dispatchEmailFor,
+  type EmailHandler,
+} from '@rocketflare/kit-core/email/internal/inbound'
 import { contractsMiddleware } from '@rocketflare/kit-core/http/middleware/contracts'
 import { databaseMiddleware } from '@rocketflare/kit-core/http/middleware/database'
 import { unitsMiddleware } from '@rocketflare/kit-core/http/middleware/units'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import {
   dispatchScheduled as dispatchScheduledFor,
   type ScheduledTask,
   scheduledTasksOf,
   type TaskReport,
 } from '@rocketflare/kit-core/jobs/internal/scheduled'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { liveList, liveRecord } from '@rocketflare/kit-core/units/live-record'
 import { tenants as tenantsTable } from '@rocketflare/kit-core/org/tables/tenants'
-import { invocationOf } from '@rocketflare/kit-platform-cloudflare/internal/invocation'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import type { InboundEmail, WaitUntil } from '@rocketflare/kit-core/platform/types'
+import { liveList, liveRecord } from '@rocketflare/kit-core/units/live-record'
+import { invocationOf } from '@rocketflare/kit-platform-cloudflare/internal/invocation'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createMiddleware } from 'hono/factory'
 import { loadTestApp, needTestApp, testApp } from './test-app'
 
 needTestApp()

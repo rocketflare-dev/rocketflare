@@ -17,20 +17,24 @@
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/kit-contracts/mcp'
-import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import type { Tool, ToolSurface } from '../../tool-loop/agent-loop'
 import type { AgentToolContext, ToolSourceUnit } from '../../tool-loop/internal/context'
 import { refuseUnansweredEgress } from '../../tool-loop/internal/egress-required'
-import { getDocumentTool } from './get-document'
 import { acts, refuseChatTrifecta } from '../../tool-loop/internal/governance'
+import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
+import {
+  guardMcpEgress,
+  limitSurfaceTools,
+  unitAutonomyLimits,
+} from '../../tool-loop/surface-limits'
+import { getDocumentTool } from './get-document'
 import { listDocumentsTool } from './list-documents'
 import { lookupFactsTool } from './lookup-facts'
 import { searchKnowledgeTool } from './search-knowledge'
-import { guardMcpEgress, limitSurfaceTools, unitAutonomyLimits } from '../../tool-loop/surface-limits'
-import { hasApprovalGate, offeredOn } from '../../tool-loop/internal/surfaces'
 
 export type { AgentToolContext, ToolSourceUnit } from '../../tool-loop/internal/context'
 export { summariseToolResult } from './internal/event-summary'

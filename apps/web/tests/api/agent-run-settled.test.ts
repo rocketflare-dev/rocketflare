@@ -16,36 +16,26 @@
  * - only the kit emits a `kit.` event; and only the run's unit, a unit depending on it and the
  *   kit's own subscribers hear one.
  */
+
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { enqueueRun, getRun, requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
+import {
+  announceRunSettled,
+  runSettledAudience,
+} from '@rocketflare/kit-agents/runs/internal/settled'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   KIT_RUN_SETTLED_EVENT,
   RUN_FOLLOW_UP_MAX_DEPTH,
   type RunSubject,
 } from '@rocketflare/kit-contracts/registry/agents'
-import { and, eq, sql } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
-import { announceRunSettled, runSettledAudience } from '@rocketflare/kit-agents/runs/internal/settled'
-import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { emitEvent } from '@rocketflare/kit-core/events/internal/emit'
 import type { EventSubscriber } from '@rocketflare/kit-core/events/internal/subscribers'
 import type { AgentEventTrigger } from '@rocketflare/kit-core/events/internal/types'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
-import { loadConfig } from '@/config'
-import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@/db/schema'
-import { kit } from '@/kit'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { deliverEvents } from '../helpers/events'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
-import { withKitDefaultRoles } from '../helpers/roles'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import {
   createExecutionContext,
   createTestEnv,
@@ -54,6 +44,20 @@ import {
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { and, eq, sql } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@/db/schema'
+import { kit } from '@/kit'
+import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
+import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
+import { deliverEvents } from '../helpers/events'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
+import { withKitDefaultRoles } from '../helpers/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

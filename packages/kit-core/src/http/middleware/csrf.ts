@@ -16,8 +16,8 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { createMiddleware } from 'hono/factory'
 import type { CoreConfig } from '../../config'
 import { cookieJar, readSessionToken } from '../../identity/sessions/cookies'
-import type { AppContext, AppEnv } from '../types'
 import { ForbiddenError } from '../errors'
+import type { AppContext, AppEnv } from '../types'
 import { allowedOrigins } from './cors'
 
 const SAME_SITE_FETCH_VALUES = new Set(['same-origin', 'same-site', 'none'])

@@ -8,8 +8,8 @@
  * shell driven by `APP_NAME`.
  */
 import { type CoreConfig, hasEmail } from '../config'
-import type { Mailer } from '../platform/types'
 import type { Logger } from '../observability/logger'
+import type { Mailer } from '../platform/types'
 
 export interface EmailMessage {
   to: string

@@ -13,19 +13,27 @@
  * The database handle is wrapped in a journal that records every write and read by table, and
  * whether it ran on a transaction, and can make one of them throw.
  */
+
+import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { setTenantSuspended, setUserBlocked } from '@rocketflare/kit-core/admin/internal/admin'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import {
+  blockDeprovisioned,
+  removeIdpMembership,
+} from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
+import { removeMember } from '@rocketflare/kit-core/org/members'
+import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import {
+  createTestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq, getTableName, sql, type Table } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { setTenantSuspended, setUserBlocked } from '@rocketflare/kit-core/admin/internal/admin'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { blockDeprovisioned, removeIdpMembership } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
-import { removeMember } from '@rocketflare/kit-core/org/members'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import { activityEvents, mcpGrants, tenants, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenantWithUser, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -33,7 +41,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

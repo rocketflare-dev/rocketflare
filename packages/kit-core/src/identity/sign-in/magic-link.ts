@@ -5,10 +5,10 @@
  * the user row may not exist yet; `admitUser` decides that at verify time.
  */
 import { and, eq, isNull, sql } from 'drizzle-orm'
-import type { KitDatabase } from '../../db/client'
-import { magicLinkTokens } from '../../schema'
 import { hashToken } from '../../crypto/internal/hash'
 import { randomToken } from '../../crypto/internal/ids'
+import type { KitDatabase } from '../../db/client'
+import { magicLinkTokens } from '../../schema'
 
 export const MAGIC_LINK_TTL_MS = 15 * 60 * 1000
 

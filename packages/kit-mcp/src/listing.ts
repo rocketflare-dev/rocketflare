@@ -4,15 +4,24 @@
  * was called in the last 30 days. Built from the admin's own tool context, so a plugin tool that
  * only exists for some tenants shows exactly when it exists for this one.
  */
+
+import {
+  assembleAgentTools,
+  CORE_TOOL_NAMES,
+  openUnits,
+  pluginTools,
+} from '@rocketflare/kit-ai/knowledge/tools'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
+import {
+  mcpToolProfile,
+  mcpUnavailableReason,
+} from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type { McpSettings, McpToolListing } from '@rocketflare/kit-contracts/mcp'
 import { and, count, eq, gte } from 'drizzle-orm'
-import { mcpToolCalls } from './schema'
 import type { McpDatabase } from './internal/database'
-import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { assembleAgentTools, CORE_TOOL_NAMES, openUnits, pluginTools } from '@rocketflare/kit-ai/knowledge/tools'
-import type { AgentToolContext } from '@rocketflare/kit-ai/tool-loop/internal/context'
-import { mcpToolProfile, mcpUnavailableReason } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import { exposedOverMcp, isReadOnlyTool } from './internal/settings'
+import { mcpToolCalls } from './schema'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

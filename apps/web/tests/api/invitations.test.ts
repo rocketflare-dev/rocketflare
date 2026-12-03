@@ -3,10 +3,11 @@
  * accept (email must match; never demotes), pending list across tenants, prune.
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
 import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { createInvitation } from '@rocketflare/kit-core/org/invitations'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 import {
@@ -21,7 +22,6 @@ import {
 import { setupTestDatabase } from '../helpers/db'
 import { RecordingJobsQueue } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

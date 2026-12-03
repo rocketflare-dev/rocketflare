@@ -13,8 +13,8 @@ import type { RoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { createMiddleware } from 'hono/factory'
 import { roleMatrixOf } from '../../permissions/internal/abilities'
 import { type RoleMatrix, roleContractsOf } from '../../permissions/roles'
-import type { AppContext, AppEnv } from '../types'
 import type { CoreUnit } from '../../units/units'
+import type { AppContext, AppEnv } from '../types'
 
 export function unitsMiddleware(units: readonly CoreUnit[]) {
   return createMiddleware<AppEnv>(async (c, next) => {

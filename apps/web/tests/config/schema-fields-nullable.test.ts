@@ -8,9 +8,10 @@
  * The schemas come from the server's own converter (`toolInputSchema`), so this follows what an
  * agent's input actually looks like on the wire.
  */
+
+import { toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   fieldsFromJsonSchema,
   initialValuesFor,

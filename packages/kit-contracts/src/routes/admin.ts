@@ -5,11 +5,7 @@
  *
  * The flag routes embed the app's flag keys, so their schemas are functions of its contracts.
  */
-import {
-  accessRequestListQuerySchema,
-  accessRequestSchema,
-  decideAccessRequestSchemaFor,
-} from '../identity/access-requests'
+
 import {
   adminTenantDetailSchema,
   adminTenantListItemSchema,
@@ -22,11 +18,19 @@ import {
   setTenantExternalOrgRequestSchema,
   suspendTenantRequestSchema,
 } from '../admin'
+import {
+  accessRequestListQuerySchema,
+  accessRequestSchema,
+  decideAccessRequestSchemaFor,
+} from '../identity/access-requests'
 import { sessionResponseSchema } from '../identity/auth'
-import type { KitContractsSlice } from '../registry/contracts'
-import { setTenantOverrideRequestSchema, updateFeatureFlagRequestSchema } from '../registry/features'
-import { paginatedResponse } from '../pagination'
 import { deleteTenantRequestSchema } from '../org/tenants'
+import { paginatedResponse } from '../pagination'
+import type { KitContractsSlice } from '../registry/contracts'
+import {
+  setTenantOverrideRequestSchema,
+  updateFeatureFlagRequestSchema,
+} from '../registry/features'
 import { defineRoute } from './contract'
 
 /** The app's role contracts: what a request may give. */

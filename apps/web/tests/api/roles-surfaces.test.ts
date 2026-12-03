@@ -8,17 +8,13 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
 import { authMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
-import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
-import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import {
   type AppAbility,
   abilityFromPackedRules,
@@ -26,7 +22,15 @@ import {
   emptyAbility,
   packRules,
 } from '@rocketflare/kit-core/permissions/internal'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
 import { memberCan } from '@/plugins/api'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -42,7 +46,6 @@ import {
   testUnitsMiddleware,
 } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

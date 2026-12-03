@@ -7,11 +7,11 @@
  * the app, and the recorder already runs it in `waitUntil`.
  */
 import { KIT_NAME } from '@rocketflare/kit-contracts/registry/internal/name'
-import type { Logger } from './logger'
 import { contentAttributes, GENAI_SEMCONV_SCHEMA_URL } from './internal/genai-attributes'
+import type { SpanAttributeValue } from './internal/tracer'
+import type { Logger } from './logger'
 import { encodeOtlpProtobuf } from './otlp-protobuf'
 import type { RecordedSpan, SpanSink } from './recorder'
-import type { SpanAttributeValue } from './internal/tracer'
 
 export type OtlpProtocol = 'http/json' | 'http/protobuf'
 

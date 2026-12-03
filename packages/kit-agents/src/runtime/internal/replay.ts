@@ -47,6 +47,29 @@
  * hook `rf-agent-tune` uses to prove a compiled variant against the full agent's history.
  */
 
+import { toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import {
+  DECISIONS_FALLBACK_PROMPT_KEY,
+  resolveChat,
+  resolveDecisions,
+  resolveEmbeddings,
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import { addUsage, type ChatClient, ZERO_USAGE } from '@rocketflare/kit-ai/models/types'
+import {
+  type RegistryPromptKey,
+  resolvePrompt,
+} from '@rocketflare/kit-ai/prompts/internal/registry'
+import {
+  InterruptDeclinedError,
+  InterruptRequested,
+  type RecordedModelTurn,
+  type Tool,
+  ToolLoopAdmission,
+  type ToolLoopJournal,
+  type TurnHashes,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { requesterUrlsForRun } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
 import type { AgentArtifact } from '@rocketflare/kit-contracts/ai/artifacts'
 import { agentArtifactInputSchema } from '@rocketflare/kit-contracts/ai/artifacts'
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
@@ -60,8 +83,28 @@ import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/kit-contracts
 import type { AgentKey, AgentRunStatus } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
-import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase, pgErrorCode } from '@rocketflare/kit-core/db/client'
+import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { tenants, tenantUsers } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, asc, desc, eq, gte, inArray, sql } from 'drizzle-orm'
+import type { AgentsConfig } from '../../config'
+import type {
+  AgentContext,
+  AgentDirectory,
+  AgentEvent,
+  AgentInterruptAnswer,
+  AnyAgentDefinition,
+} from '../../definition'
+import type { AgentsDatabase } from '../../internal/database'
+import { approvalsForRun } from '../../interrupts/interrupts'
+import { AgentCancelledError, errorMessage } from '../../runs/internal/runs'
+import { runActor } from '../../runs/run-actor'
+import { subjectOf } from '../../runs/subject'
 import {
   type AgentRunDecisionRow,
   type AgentRunEventRow,
@@ -75,52 +118,12 @@ import {
   agentRuns,
   agentRunTurns,
 } from '../../schema'
-import type { AgentsDatabase } from '../../internal/database'
-import { tenants, tenantUsers } from '@rocketflare/kit-core/schema'
-import { asAppConfig } from '@rocketflare/kit-core/config/registry'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import {
-  InterruptDeclinedError,
-  InterruptRequested,
-  type RecordedModelTurn,
-  type Tool,
-  ToolLoopAdmission,
-  type ToolLoopJournal,
-  type TurnHashes,
-} from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
-import {
-  DECISIONS_FALLBACK_PROMPT_KEY,
-  resolveChat,
-  resolveDecisions,
-  resolveEmbeddings,
-} from '@rocketflare/kit-ai/models/internal/resolve'
-import { toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
-import { requesterUrlsForRun } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
-import { addUsage, type ChatClient, ZERO_USAGE } from '@rocketflare/kit-ai/models/types'
-import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import { type RegistryPromptKey, resolvePrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
-import type { AgentsConfig } from '../../config'
-import { type Decision, decideWithShapes, questionsHash, toDecision } from './decisions'
-import type {
-  AgentContext,
-  AgentDirectory,
-  AgentEvent,
-  AgentInterruptAnswer,
-  AnyAgentDefinition,
-} from '../../definition'
 import { withFanout } from '../fanout'
-import { approvalsForRun } from '../../interrupts/interrupts'
 import { attemptKeys, effectKey } from '../keys'
 import { loopEventSink } from '../recording'
-import { runActor } from '../../runs/run-actor'
-import { AgentCancelledError, errorMessage } from '../../runs/internal/runs'
-import type { RuntimeEnv } from './runtime'
-import { subjectOf } from '../../runs/subject'
 import { groupRunTurns, type LoopRows } from '../turns'
+import { type Decision, decideWithShapes, questionsHash, toDecision } from './decisions'
+import type { RuntimeEnv } from './runtime'
 
 /** `strict`: the record or nothing. `live`: what the record cannot answer is asked for real. */
 export type ReplayMode = 'strict' | 'live'

@@ -18,12 +18,13 @@ import {
   feedbackMineResponseSchema,
   feedbackSchema,
 } from '@rocketflare/kit-contracts/ai/evals'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
 import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
 import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
 import { traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
 import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import {
   agentRunEvents,
@@ -44,7 +45,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -8,8 +8,7 @@
  * What must never count as a source: a link inside a fetched page (an attacker page offering one
  * link per letter), the model's own output, and any other tool's results (the knowledge tools).
  */
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+
 import {
   InterruptRequested,
   type RunToolLoopOptions,
@@ -17,9 +16,14 @@ import {
   runToolLoop,
   type Tool,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { resultUrls, urlCredentialProblem } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
-import { guardMcpEgress } from '../../../../packages/kit-ai/src/tool-loop/surface-limits'
+import {
+  resultUrls,
+  urlCredentialProblem,
+} from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
 import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { guardMcpEgress } from '../../../../packages/kit-ai/src/tool-loop/surface-limits'
 import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '../helpers/ai'
 
 const SEARCHED = 'https://news.example/story'

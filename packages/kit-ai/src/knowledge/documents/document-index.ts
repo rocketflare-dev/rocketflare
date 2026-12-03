@@ -6,12 +6,12 @@
  * `knowledge.extract` (when the tenant has it) unless `skipExtraction` says the text is unchanged.
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
-import { and, eq } from 'drizzle-orm'
-import { documents } from '../../schema'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import { and, eq } from 'drizzle-orm'
+import { documents } from '../../schema'
 import { afterTextIndexed, indexDocument } from './ingest'
-import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 
 export async function handleDocumentIndex(
   job: JobOf<'document.index'>,

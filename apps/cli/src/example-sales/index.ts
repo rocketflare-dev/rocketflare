@@ -3,13 +3,14 @@
  * wired by one line in `apps/cli/src/app.ts`. It imports the CLI through the same declared entry a
  * plugin's commands do (`../plugins/api`) and parses the domain's own shared contract.
  */
+
+import type { CliPlugin, CommandContext } from '@rocketflare/kit-cli/plugins/api'
+import { formatPagination, renderTable, requireClient } from '@rocketflare/kit-cli/plugins/api'
 import {
   EXAMPLE_SALES_ID,
   exampleSalesShared,
   leadListResponseSchema,
 } from '@rocketflare/shared/example-sales/index'
-import type { CliPlugin, CommandContext } from '@rocketflare/kit-cli/plugins/api'
-import { formatPagination, renderTable, requireClient } from '@rocketflare/kit-cli/plugins/api'
 
 export interface LeadListOptions {
   page?: string

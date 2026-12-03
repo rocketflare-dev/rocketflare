@@ -12,12 +12,15 @@
  * - which content types render inline or may be framed, and 503 only after the lookups.
  */
 
-import { filePath } from '@rocketflare/kit-contracts/files'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
 import { deleteFile, openFile } from '@rocketflare/kit-ai/knowledge/documents/files'
+import { filePath } from '@rocketflare/kit-contracts/files'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import {
   activityEvents,
   documentGroups,
@@ -28,13 +31,10 @@ import {
   groupTypes,
   users,
 } from '@/db/schema'
-import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testStorage } from '../helpers/platform'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

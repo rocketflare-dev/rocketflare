@@ -13,12 +13,7 @@
  *   `knowledgeSpendToday` / `knowledgeExtractionAllowed` count the three knowledge features over
  *   the UTC day against `KNOWLEDGE_TENANT_DAILY_COST_USD`.
  */
-import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { encrypt, requireEncryptionKey } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
-import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import { testConfig } from '../../../../packages/kit-ai/src/models/connection-test'
+
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { searchKnowledgeChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import {
@@ -27,16 +22,29 @@ import {
   recordKnowledgeUsage,
   recordUsage,
 } from '@rocketflare/kit-ai/spend/usage'
-import { loadConfig } from '@/config'
+import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import type { Database } from '@rocketflare/kit-core/db/client'
+import {
+  encrypt,
+  requireEncryptionKey,
+} from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
 import { aiConfigs, aiUsage } from '@/db/schema'
 import { searchKnowledge } from '@/plugins/api'
+import { testConfig } from '../../../../packages/kit-ai/src/models/connection-test'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { makeRequestCtx } from '../kit/unit'
-import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

@@ -4,13 +4,13 @@
  * never a raw event code alone.
  */
 import type { ActivityEvent } from '@rocketflare/kit-contracts/activity'
-import { describe, expect, it } from 'vitest'
 import {
   activityGroupSentence,
   activitySentence,
   agentKeyWords,
   groupActivity,
 } from '@rocketflare/kit-ui/display/activity-words'
+import { describe, expect, it } from 'vitest'
 
 const event = (
   type: string,

@@ -15,15 +15,18 @@
  * The event is applied before answering (`applyIdentityEvent`, a handful of indexed writes); a
  * failure answers 5xx and the issuer retries it.
  */
-import { identityEventEnvelopeSchema, identityEventSchema } from '@rocketflare/kit-contracts/identity/internal/idp'
+import {
+  identityEventEnvelopeSchema,
+  identityEventSchema,
+} from '@rocketflare/kit-contracts/identity/internal/idp'
 import { isIdpManaged } from '../../config'
-import { verifyStandardWebhook, webhookHeaders } from './standard-webhooks'
+import { NotFoundError, UnauthorizedError, ValidationError } from '../../http/errors'
 import { platformOf } from '../../http/middleware/platform'
 import { unitsOf } from '../../http/middleware/units'
-import { applyIdentityEvent } from './internal/idp-tenancy'
-import { NotFoundError, UnauthorizedError, ValidationError } from '../../http/errors'
 import { makeDefer } from '../../http/route-helpers'
 import { createRouter } from '../../http/router'
+import { applyIdentityEvent } from './internal/idp-tenancy'
+import { verifyStandardWebhook, webhookHeaders } from './standard-webhooks'
 
 export const identityEventsRouter = createRouter()
 

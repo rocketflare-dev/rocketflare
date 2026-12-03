@@ -23,23 +23,23 @@
  * unique, so the loser fails and is retried.
  */
 import type { DocumentsHealth } from '@rocketflare/kit-contracts/ai/embeddings'
-import { and, asc, count, eq, exists, isNotNull, sql } from 'drizzle-orm'
-import { chunks, type DocumentRow, documents } from '../../schema'
-import type { AiKnowledgeDatabase } from '../internal/database'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   enqueueJob,
   JobsQueueNotConfiguredError,
   requireJobsQueue,
   type ValidatedJobs,
 } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { and, asc, count, eq, exists, isNotNull, sql } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
-import { visibleDocuments } from './document-visibility'
 import { normalizeAiError } from '../../models/internal/errors'
-import { indexDocument, markDocumentFailed } from './ingest'
 import { resolveEmbeddings, resolveEmbeddingsModel } from '../../models/internal/resolve'
+import { chunks, type DocumentRow, documents } from '../../schema'
+import type { AiKnowledgeDatabase } from '../internal/database'
+import { visibleDocuments } from './document-visibility'
+import { indexDocument, markDocumentFailed } from './ingest'
 
 /**
  * The view a caller hands `reembedAfterEmbeddingsChange`: this context's. Re-exported for

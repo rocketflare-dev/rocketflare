@@ -13,6 +13,9 @@
  * chunks (read by every tenant, `platformReadable`).
  */
 import { EMBEDDING_DIM } from '@rocketflare/kit-contracts/ai/config'
+import { platformTenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { platformReadable, tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations, sql } from 'drizzle-orm'
 import {
   customType,
@@ -24,10 +27,7 @@ import {
   uuid,
   vector,
 } from 'drizzle-orm/pg-core'
-import { platformTenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { documents } from './documents'
-import { platformReadable, tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 
 /** Postgres `tsvector` — written only by the generated column, never by the app. */
 const tsvector = customType<{ data: string }>({ dataType: () => 'tsvector' })

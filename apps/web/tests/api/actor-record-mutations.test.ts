@@ -13,29 +13,35 @@
  *   (on its requester's behalf) when the run engine did;
  * - the audit export answers only its own organisation's rows, actor fields included.
  */
+
+import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
+import { enqueueRun, failRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
+import { recordActivity, recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { makeRequestCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
-import { recordActivity, recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { activityEvents, auditEvents } from '@/db/schema'
+import { kit } from '@/kit'
 import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
 } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, failRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
-import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents } from '@/db/schema'
-import { kit } from '@/kit'
-import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -47,7 +53,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

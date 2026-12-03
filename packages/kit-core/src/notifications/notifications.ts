@@ -17,11 +17,11 @@ import type {
 } from '@rocketflare/kit-contracts/notifications'
 import { and, desc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../db/client'
-import { type Notification, notifications } from './tables/notifications'
+import { asCount, pageWindow } from '../http/pagination'
 import type { AuthContext } from '../http/types'
 import { assertCan } from '../permissions/internal/assert-can'
-import { asCount, pageWindow } from '../http/pagination'
 import { nudgeUser, nudgeUsers, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import { type Notification, notifications } from './tables/notifications'
 
 export interface NotifyInput {
   tenantId: string

@@ -38,23 +38,19 @@ import {
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SetVisibilityRequest } from '@rocketflare/kit-contracts/org/groups'
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
-import { and, count, desc, eq, isNotNull, max, min } from 'drizzle-orm'
-import { type DocumentRow, documents } from '../tables/documents'
-import { files } from '@rocketflare/kit-core/files/internal/tables/files'
-import type { AiKnowledgeDatabase } from '../internal/database'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/resolve'
-import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { deleteStoredFile, type StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import { files } from '@rocketflare/kit-core/files/internal/tables/files'
 import { ConflictError, ForbiddenError, NotFoundError } from '@rocketflare/kit-core/http/errors'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { requireJobsQueue, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import {
   type AccessScope,
   accessScopeOf,
@@ -62,29 +58,37 @@ import {
   resolveRequestedVisibility,
   setGroupsOn,
 } from '@rocketflare/kit-core/permissions/internal/access'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { requireJobsQueue, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
-import { deleteDocumentsWithFacts } from '../facts/remove'
-import { nudge, type Realtime, realtimeEvent } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { deleteStoredFile, type StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import {
+  nudge,
+  type Realtime,
+  realtimeEvent,
+} from '@rocketflare/kit-core/realtime/internal/realtime'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, count, desc, eq, isNotNull, max, min } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
+import { AiNotConfiguredError } from '../../models/internal/errors'
+import { resolveEmbeddingsModel } from '../../models/internal/resolve'
+import { deleteDocumentsWithFacts } from '../facts/remove'
+import type { AiKnowledgeDatabase } from '../internal/database'
+import { searchKnowledgeChunks } from '../internal/retrieval'
+import { type DocumentRow, documents } from '../tables/documents'
+import { listDocumentPassages, readDocumentCard, readDocumentWindow } from './document-content'
+import { documentVisibility, visibleDocuments } from './document-visibility'
+import { ingestText, toDocument } from './ingest'
 import {
   countVisibleWithoutContext,
   enqueueContextualizeBackfill,
   KNOWLEDGE_CONTEXT_FEATURE,
 } from './internal/contextualize'
-import { listDocumentPassages, readDocumentCard, readDocumentWindow } from './document-content'
-import { documentVisibility, visibleDocuments } from './document-visibility'
-import { AiNotConfiguredError } from '../../models/internal/errors'
-import { ingestText, toDocument } from './ingest'
 import {
   countVisibleStaleDocuments,
   documentsHealth,
   enqueueReembed,
   retryFailedDocument,
 } from './reindex'
-import { resolveEmbeddingsModel } from '../../models/internal/resolve'
-import { searchKnowledgeChunks } from '../internal/retrieval'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 interface DocumentScope {

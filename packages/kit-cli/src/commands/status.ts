@@ -3,8 +3,8 @@ import { getHealthRoute, healthResponseSchema } from '@rocketflare/kit-contracts
 import chalk from 'chalk'
 import { redactKey } from '../config'
 import { type CommandContext, publicClient } from '../context'
-import { callRoute } from '../routes'
 import { neutralise } from '../output'
+import { callRoute } from '../routes'
 
 /** The answer `status` parses: the health contract's (`@rocketflare/shared/routes/health`). */
 export const healthSchema = healthResponseSchema

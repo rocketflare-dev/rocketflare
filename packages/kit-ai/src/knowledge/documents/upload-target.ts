@@ -11,19 +11,31 @@ import {
   uploadDocumentFieldsSchema,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { buildStorageKey } from '@rocketflare/kit-core/files/internal/storage'
+import {
+  FILES_BINDING,
+  filesBucketName,
+  type UploadTarget,
+} from '@rocketflare/kit-core/files/upload-targets'
+import {
+  ApiError,
+  ServiceUnavailableError,
+  ValidationError,
+} from '@rocketflare/kit-core/http/errors'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { guardPermission } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { ApiError, ServiceUnavailableError, ValidationError } from '@rocketflare/kit-core/http/errors'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import { accessScopeOf, grantsOn, resolveRequestedVisibility } from '@rocketflare/kit-core/permissions/internal/access'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { buildStorageKey } from '@rocketflare/kit-core/files/internal/storage'
-import { FILES_BINDING, filesBucketName, type UploadTarget } from '@rocketflare/kit-core/files/upload-targets'
+import {
+  accessScopeOf,
+  grantsOn,
+  resolveRequestedVisibility,
+} from '@rocketflare/kit-core/permissions/internal/access'
+import { resolveEmbeddings } from '../../models/internal/resolve'
 import { canConvert } from './convert'
 import { documentVisibility } from './document-visibility'
 import { ConversionNotConfiguredError, ingestFile, toDocument } from './ingest'
-import { resolveEmbeddings } from '../../models/internal/resolve'
 
 interface DocumentUploadState extends Record<string, unknown> {
   type: DocumentUploadType

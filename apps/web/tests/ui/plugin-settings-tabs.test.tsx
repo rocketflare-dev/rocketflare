@@ -4,9 +4,9 @@
  * would pass — a plugin's grants hold in every organisation, which is why `can` alone is not enough.
  */
 
+import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import type { AnyUiPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
 import { makeSession, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 

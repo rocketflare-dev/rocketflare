@@ -4,6 +4,14 @@
  * the derived noul confidence, redaction), the LLM fallback's schema/normalisation, and the
  * `sift` / `pick` request builders and the questions fingerprint. No database, no network.
  */
+
+import {
+  PICK_NONE,
+  pickRequest,
+  questionsHash,
+  siftRequest,
+} from '@rocketflare/kit-agents/runtime/internal/decisions'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   choiceConfidence,
   decisionAnswerLabel,
@@ -12,15 +20,16 @@ import {
   scoreConfidence,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { describe, expect, it, vi } from 'vitest'
-import { PICK_NONE, pickRequest, questionsHash, siftRequest } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
   createLlmDecisionClient,
   judgmentSchema,
   renderDecisionPrompt,
   toAnswer,
 } from '../../../../packages/kit-ai/src/decisions/llm'
-import { createTypesafeClient, TYPESAFE_BASE_URL } from '../../../../packages/kit-ai/src/decisions/typesafe'
-import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import {
+  createTypesafeClient,
+  TYPESAFE_BASE_URL,
+} from '../../../../packages/kit-ai/src/decisions/typesafe'
 import { FakeChatClient } from '../helpers/ai'
 
 const noul = { type: 'noul' as const, instructions: 'Is it a greeting?' }

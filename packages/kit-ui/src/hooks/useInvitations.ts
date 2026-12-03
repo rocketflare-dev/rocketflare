@@ -6,6 +6,8 @@
  * invitation may carry the accept `token` and the organisation's name; the banner degrades (no
  * link) when they are absent.
  */
+
+import type { BulkInviteRequest } from '@rocketflare/kit-contracts/org/tenants'
 import {
   acceptInvitationRoute,
   bulkInviteRoute,
@@ -14,7 +16,6 @@ import {
   resendInvitationRoute,
   revokeInvitationRoute,
 } from '@rocketflare/kit-contracts/routes/invitations'
-import type { BulkInviteRequest } from '@rocketflare/kit-contracts/org/tenants'
 import {
   keepPreviousData,
   queryOptions,

@@ -9,13 +9,13 @@ import {
   inviteMemberRequestSchemaFor,
   type TenantRole,
 } from '@rocketflare/kit-contracts/org/tenants'
-import { useState } from 'react'
-import type { z } from 'zod'
 import { FieldError, fieldErrorFor, Modal } from '@rocketflare/kit-ui/components/shared'
 import { useBulkInvite, useInviteMember } from '@rocketflare/kit-ui/hooks/useInvitations'
 import { useMemberAccess } from '@rocketflare/kit-ui/hooks/useMemberAccess'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
 import { useContracts } from '@rocketflare/kit-ui/kit-ui'
+import { useState } from 'react'
+import type { z } from 'zod'
 
 /** Split a pasted list on commas, semicolons, whitespace and newlines; drop blanks and dupes. */
 export function parseEmailList(text: string): string[] {

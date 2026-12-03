@@ -4,9 +4,10 @@
  * The request, cron and email entry points all close through it (`tests/api/deferred-close.test.ts`
  * drives them against Postgres).
  */
-import { describe, expect, it, vi } from 'vitest'
+
 import { trackDeferred } from '@rocketflare/kit-core/platform/internal/deferred'
 import type { WaitUntil } from '@rocketflare/kit-core/platform/types'
+import { describe, expect, it, vi } from 'vitest'
 
 /** A promise the test settles by hand. */
 function gate<T = void>() {

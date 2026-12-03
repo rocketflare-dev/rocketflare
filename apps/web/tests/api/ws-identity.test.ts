@@ -4,6 +4,11 @@
  * tenant's id in them, changes nothing — and a deployment whose platform has no hub fails the
  * upgrade instead of reaching anything.
  */
+
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it, vi } from 'vitest'
 import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
 import {
@@ -14,7 +19,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }

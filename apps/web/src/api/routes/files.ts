@@ -14,8 +14,8 @@
  * viewer's `<object>` carries the relaxed framing headers too.
  */
 
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { deleteFile, openFile } from '@rocketflare/kit-ai/knowledge/documents/files'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 

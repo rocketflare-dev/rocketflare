@@ -11,10 +11,10 @@ import {
 } from '@heroicons/react/24/outline'
 import { useRef } from 'react'
 import { Link } from 'react-router'
+import { initials } from '../../display/format'
 import { useAuth } from '../../hooks/useAuth'
 import { useNavGuard } from '../../hooks/useNavGuard'
 import { useRoleLabel } from '../../hooks/useRoleLabel'
-import { initials } from '../../display/format'
 
 export function UserMenu() {
   const { user, tenant, logout } = useAuth()

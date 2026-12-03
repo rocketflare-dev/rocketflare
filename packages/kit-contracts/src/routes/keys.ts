@@ -3,7 +3,11 @@
  * create answer; a list carries prefixes.
  */
 import { z } from 'zod'
-import { apiKeySchema, createApiKeyRequestSchema, createApiKeyResponseSchema } from '../identity/api-keys'
+import {
+  apiKeySchema,
+  createApiKeyRequestSchema,
+  createApiKeyResponseSchema,
+} from '../identity/api-keys'
 import { paginatedResponse, paginationQuerySchema } from '../pagination'
 import { defineRoute } from './contract'
 

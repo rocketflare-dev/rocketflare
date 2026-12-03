@@ -17,11 +17,11 @@
  * a contract change, not a migration.
  */
 import type { AuditEventData, AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import type { ActorKind, ActorVia } from '@rocketflare/kit-core/permissions/internal/actor'
 import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import type { ActorKind, ActorVia } from '@rocketflare/kit-core/permissions/internal/actor'
+import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const auditEvents = pgTable(
   'audit_events',

@@ -24,6 +24,7 @@ export type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 export { isGuardList, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 export { featureGuard } from '@rocketflare/kit-ui/navigation/feature-guards'
 export type { NavConfig, NavGroup, NavItem } from '@rocketflare/kit-ui/navigation/nav-config'
+export { defineDomainUi } from './domain'
 export type {
   AnyUiDomain,
   AnyUiPlugin,
@@ -39,4 +40,3 @@ export type {
   UiPlugin,
   UiUnit,
 } from './plugin-types'
-export { defineDomainUi } from './domain'

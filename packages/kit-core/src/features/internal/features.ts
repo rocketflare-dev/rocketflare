@@ -30,11 +30,11 @@ import type {
   UpdateFeatureFlagRequest,
 } from '@rocketflare/kit-contracts/registry/features'
 import { and, eq, sql } from 'drizzle-orm'
-import type { KitDatabase } from '../../db/client'
-import { featureFlags, tenantFeatureOverrides, tenants } from '../../schema'
 import type { CoreConfig } from '../../config'
-import { deploymentFeatures, resolveFeatures } from './resolve'
+import type { KitDatabase } from '../../db/client'
 import type { HostSlice } from '../../platform/host'
+import { featureFlags, tenantFeatureOverrides, tenants } from '../../schema'
+import { deploymentFeatures, resolveFeatures } from './resolve'
 
 /** Is this key permitted in this deployment at all? */
 export function availableInEnvironment(

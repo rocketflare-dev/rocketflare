@@ -16,8 +16,8 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import { createMiddleware } from 'hono/factory'
 import { hasFeature } from '../../features/internal/resolve'
-import type { AppEnv } from '../types'
 import { NotFoundError } from '../errors'
+import type { AppEnv } from '../types'
 
 export function requireFeature(feature: FeatureName) {
   return createMiddleware<AppEnv>(async (c, next) => {

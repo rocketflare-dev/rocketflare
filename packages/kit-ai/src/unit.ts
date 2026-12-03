@@ -4,20 +4,20 @@
  * the documents as a restrictable resource, and the chat, knowledge and spend parts of Home.
  */
 import type { CoreJobType, JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
+import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
-import { documents } from './knowledge/tables/documents'
-import type { AiKnowledgeDatabase } from './knowledge/internal/database'
 import { handleChatCompact } from './chat/chat-compact'
+import { aiHomeSections } from './chat/home-sections'
 import { handleDocumentContextualize } from './knowledge/documents/document-contextualize'
 import { handleDocumentConvert } from './knowledge/documents/document-convert'
 import { handleDocumentIndex } from './knowledge/documents/document-index'
 import { handleDocumentReembed } from './knowledge/documents/document-reembed'
-import { handleKnowledgeExtract } from './knowledge/facts/knowledge-extract'
-import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
-import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { documentVisibility } from './knowledge/documents/document-visibility'
-import { aiHomeSections } from './chat/home-sections'
 import { documentsUploadTarget } from './knowledge/documents/upload-target'
+import { handleKnowledgeExtract } from './knowledge/facts/knowledge-extract'
+import type { AiKnowledgeDatabase } from './knowledge/internal/database'
+import { documents } from './knowledge/tables/documents'
 
 /** The core job types kit-ai handles. */
 type KitAiJobType = Extract<

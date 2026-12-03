@@ -9,8 +9,8 @@ import { relations } from 'drizzle-orm'
 import { index, jsonb, pgTable, primaryKey, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '../../db/internal/columns'
 import { tenantIsolation } from '../../db/internal/rls'
-import { tenants } from './tenants'
 import { users } from '../../identity/tables/users'
+import { tenants } from './tenants'
 
 export const tenantUserSettings = pgTable(
   'tenant_user_settings',

@@ -7,6 +7,11 @@
  * Tokens are real rows minted through the authorization server's own service functions
  * (`tests/helpers/mcp.ts`), so every check `/mcp` makes is made for real.
  */
+
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
@@ -23,7 +28,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { KIT_NAME } from '../helpers/kit-name'
 import { connectMcp, enableMcp, mcpClient, mcpPost, mcpTestEnv, toolJson } from '../helpers/mcp'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

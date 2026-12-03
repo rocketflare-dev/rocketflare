@@ -15,10 +15,12 @@
  * Probe ids are absent (a fresh UUID, an unknown key), so a write that is admitted answers its
  * not-found and changes nothing; the few writes that do succeed are idempotent per role.
  */
+
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { aiConfigs, conversations, users } from '@/db/schema'
 import {
   createTestSession,
@@ -31,7 +33,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { mcpTestEnv } from '../helpers/mcp'
 import { request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

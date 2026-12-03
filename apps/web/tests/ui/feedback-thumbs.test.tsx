@@ -3,9 +3,10 @@
  * pressing the pressed thumb again withdraws it with a DELETE. The state is drawn from the prop
  * (the parent's one `/api/feedback/mine` query), and `aria-pressed` says which one is set.
  */
+
+import { FeedbackThumbs } from '@rocketflare/kit-ui/components/chat/FeedbackThumbs'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { FeedbackThumbs } from '@rocketflare/kit-ui/components/chat/FeedbackThumbs'
 import {
   jsonResponse,
   renderWithProviders,

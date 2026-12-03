@@ -11,8 +11,8 @@ import type { TraceDetail, TraceSpan } from '@rocketflare/kit-contracts/ai/inter
 import { getTraceRoute, listTracesRoute } from '@rocketflare/kit-contracts/routes/traces'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
-import { callRoute } from '../routes'
 import { formatDate, formatPagination, neutralise, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 interface TracesListOptions {
   page?: number

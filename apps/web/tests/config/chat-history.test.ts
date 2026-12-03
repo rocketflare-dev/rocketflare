@@ -6,8 +6,12 @@
  */
 import { CHAT_HISTORY_MAX_MESSAGES } from '@rocketflare/kit-contracts/ai/chat'
 import { describe, expect, it } from 'vitest'
-import { pendingCompaction, selectHistoryWindow, withSummary } from '../../../../packages/kit-ai/src/chat/chat-history'
 import type { MessageRow } from '@/db/schema'
+import {
+  pendingCompaction,
+  selectHistoryWindow,
+  withSummary,
+} from '../../../../packages/kit-ai/src/chat/chat-history'
 
 const row = (id: string, content: string, role: MessageRow['role'] = 'user'): MessageRow =>
   ({ id, role, content }) as MessageRow

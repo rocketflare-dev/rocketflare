@@ -19,8 +19,8 @@ import { envNames } from './cli-names'
 import { type CliConfig, type ConfigStore, redactKey } from './config'
 import type { OpenLike } from './context'
 import { CliError } from './errors'
-import { callRoute } from './routes'
 import type { Logger } from './logger'
+import { callRoute } from './routes'
 
 export const CALLBACK_PORT_START = 8765
 export const CALLBACK_PORT_END = 8770

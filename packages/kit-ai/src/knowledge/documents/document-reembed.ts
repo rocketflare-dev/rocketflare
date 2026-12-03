@@ -6,10 +6,10 @@
  * work. A transient failure throws and the consumer retries; the old chunks stay searchable.
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { enqueueReembed, type ReembedLimits, reembedBatch } from './reindex'
-import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 
 export async function handleDocumentReembed(
   job: JobOf<'document.reembed'>,

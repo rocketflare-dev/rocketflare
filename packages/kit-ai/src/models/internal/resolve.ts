@@ -33,24 +33,22 @@ import {
 } from '@rocketflare/kit-contracts/ai/config'
 import type { DecisionMethod } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
-import { and, eq } from 'drizzle-orm'
 import {
-  type AgentModelRow,
-  type AiConfigRow,
-  agentModels,
-  aiConfigs,
-} from '../../schema'
-import type { AiInferenceDatabase } from './database'
+  decrypt,
+  requireEncryptionKey,
+} from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { decrypt, requireEncryptionKey } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
-import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'
+import { and, eq } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
 import { createLlmDecisionClient } from '../../decisions/llm'
 import type { DecisionClient } from '../../decisions/types'
 import { createTypesafeClient } from '../../decisions/typesafe'
+import { type AgentModelRow, type AiConfigRow, agentModels, aiConfigs } from '../../schema'
+import type { ChatClient, EmbeddingsClient, SystemPrompt } from '../types'
+import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'
+import type { AiInferenceDatabase } from './database'
 import { AiNotConfiguredError } from './errors'
 import { createRerankClient, createWorkersAiRerankClient, type RerankClient } from './rerank'
-import type { ChatClient, EmbeddingsClient, SystemPrompt } from '../types'
 
 export interface ResolvedChat {
   client: ChatClient

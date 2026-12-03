@@ -2,11 +2,12 @@
  * Nightly prune: expired sessions, expired/consumed magic links, expired invitations older
  * than 30 days are removed; live rows stay.
  */
-import { eq, inArray } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { runPruneAiSpans, runPruneExpired } from '@rocketflare/kit-core/jobs/internal/scheduled'
+
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
+import { runPruneAiSpans, runPruneExpired } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { eq, inArray } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
 import { aiSpans, magicLinkTokens, teamInvitations, userSessions } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, createTestUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

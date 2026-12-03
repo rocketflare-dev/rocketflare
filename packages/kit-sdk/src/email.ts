@@ -13,13 +13,20 @@
  */
 
 import type { RegisteredEmailMessage } from '@rocketflare/kit-contracts/registry/registry'
-import type { EmailHandler as CoreEmailHandler, EmailContext } from '@rocketflare/kit-core/email/internal/inbound'
+import type {
+  EmailHandler as CoreEmailHandler,
+  EmailContext,
+} from '@rocketflare/kit-core/email/internal/inbound'
 import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
 import { type BackgroundMethods, backgroundMethods } from './jobs'
 import type { PluginContext } from './types'
 
+export {
+  EMAIL_CATCH_ALL,
+  emailLocalPart,
+  emailSubaddress,
+} from '@rocketflare/kit-core/email/internal/email-address'
 export type { EmailContext } from '@rocketflare/kit-core/email/internal/inbound'
-export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from '@rocketflare/kit-core/email/internal/email-address'
 
 /**
  * The message a plugin's handler receives: the runtime's own, as the app registers it

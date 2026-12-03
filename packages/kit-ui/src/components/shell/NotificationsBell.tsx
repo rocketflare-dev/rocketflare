@@ -6,13 +6,13 @@
  */
 import { BellIcon } from '@heroicons/react/24/outline'
 import { Link } from 'react-router'
+import { timeAgo } from '../../display/format'
 import { useAuth } from '../../hooks/useAuth'
 import {
   useMarkNotificationsRead,
   useNotifications,
   useUnreadCount,
 } from '../../hooks/useNotifications'
-import { timeAgo } from '../../display/format'
 import { notificationLink } from '../../navigation/notificationLink'
 import { EmptyState } from '../shared/EmptyState'
 

@@ -24,13 +24,13 @@ import {
   documentTypeLabel,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+import { pageWindow } from '@rocketflare/kit-core/http/pagination'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { and, asc, count, eq, sql } from 'drizzle-orm'
 import { chunks, documents } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
-import { pageWindow } from '@rocketflare/kit-core/http/pagination'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import { visibleDocuments } from './document-visibility'
 import { chunkCharOffsetSql } from '../internal/retrieval'
+import { visibleDocuments } from './document-visibility'
 
 export interface ReadDocumentWindowInput {
   documentId: string

@@ -14,8 +14,6 @@ import {
   upsertAgentModelRequestSchema,
 } from '@rocketflare/kit-contracts/ai/agent-models'
 import { type AiConfig, shortModelName } from '@rocketflare/kit-contracts/ai/config'
-import { type FormEvent, useState } from 'react'
-import { Link } from 'react-router'
 import {
   EmptyState,
   FieldError,
@@ -24,9 +22,15 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
-import { useAgentModels, useDeleteAgentModel, useUpsertAgentModel } from '@rocketflare/kit-ui/hooks/useAgentModels'
+import {
+  useAgentModels,
+  useDeleteAgentModel,
+  useUpsertAgentModel,
+} from '@rocketflare/kit-ui/hooks/useAgentModels'
 import { configsForScope, useAiConfigs } from '@rocketflare/kit-ui/hooks/useAiConfig'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { type FormEvent, useState } from 'react'
+import { Link } from 'react-router'
 
 const SOURCE_LABELS: Record<AgentModelSource, string> = {
   assignment: 'agent',

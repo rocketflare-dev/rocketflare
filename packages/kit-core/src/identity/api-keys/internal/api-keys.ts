@@ -6,17 +6,10 @@
  */
 import type { MembershipRole, TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import type { KitDatabase } from '../../../db/client'
-import {
-  type ApiKey,
-  apiKeys,
-  tenants,
-  tenantUsers,
-  type User,
-  users,
-} from '../../../schema'
 import type { CoreConfig } from '../../../config'
 import { apiKeyPrefix, generateApiKey, hashToken } from '../../../crypto/internal/hash'
+import type { KitDatabase } from '../../../db/client'
+import { type ApiKey, apiKeys, tenants, tenantUsers, type User, users } from '../../../schema'
 
 export type ApiKeyValidation =
   | {

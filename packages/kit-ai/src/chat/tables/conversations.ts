@@ -8,12 +8,12 @@
  */
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
 import type { RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
-import { relations } from 'drizzle-orm'
-import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { relations } from 'drizzle-orm'
+import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 export const conversations = pgTable(
   'conversations',

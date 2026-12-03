@@ -13,9 +13,10 @@
  * the lock is released, because its assertions are done. A new file that calls
  * `runSweepLostRuns` on stale rows must use it too.
  */
+
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 import { sql } from 'drizzle-orm'
 import { it } from 'vitest'
-import type { KitDatabase } from '@rocketflare/kit-core/db/client'
 
 /** Arbitrary, fixed: the advisory lock key every sweep test shares. */
 const SWEEP_LOCK = 7_301_455

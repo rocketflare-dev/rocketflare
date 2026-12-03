@@ -3,7 +3,7 @@
  * its recipient's local part, a message nobody claims is rejected, and a handler failure is
  * rethrown (a temporary failure the sender retries) rather than turned into a bounce.
  */
-import { describe, expect, it, vi } from 'vitest'
+
 import {
   EMAIL_CATCH_ALL,
   type EmailHandler,
@@ -11,11 +11,16 @@ import {
   emailSubaddress,
   resolveEmailHandler,
 } from '@rocketflare/kit-core/email/internal/inbound'
-import { kit } from '@/kit'
 import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
+import {
+  createExecutionContext,
+  createTestEnv,
+  waitOnExecutionContext,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it, vi } from 'vitest'
+import { kit } from '@/kit'
 import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
 import { receiveEmail } from '../helpers/entry-points'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
 function fakeMessage(to: string, from = 'sender@example.com') {

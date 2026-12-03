@@ -12,17 +12,21 @@
  *   auth context's; a change and its audit row commit in ONE transaction (the audit row is written
  *   through the transaction, never the outer handle); the activity row goes through `defer`.
  */
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { exportAuditAs, recordAudit } from '@rocketflare/kit-agents/governance/audit'
-import { removeAutonomyLimitAs, setAutonomyLimitAs } from '@rocketflare/kit-agents/governance/autonomy-limits'
+
 import type { AnyAgentEntry } from '@rocketflare/kit-agents/definition'
+import { exportAuditAs, recordAudit } from '@rocketflare/kit-agents/governance/audit'
+import {
+  removeAutonomyLimitAs,
+  setAutonomyLimitAs,
+} from '@rocketflare/kit-agents/governance/autonomy-limits'
 import type { Database } from '@rocketflare/kit-core/db/client'
-import { activityEvents, auditEvents, autonomyLimits } from '@/db/schema'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
-import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { DomainRoles } from '@rocketflare/kit-core/permissions/internal/domains'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { activityEvents, auditEvents, autonomyLimits } from '@/db/schema'
+import { kit } from '@/kit'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

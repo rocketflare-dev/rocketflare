@@ -18,28 +18,46 @@
  *
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
+
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import {
+  authMiddleware,
+  unitDoorMiddleware,
+  unitMiddleware,
+} from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import { mountPublicRoutes } from '@rocketflare/kit-core/http/middleware/public-mounts'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { jobDispatchOf, unitMayRun } from '@rocketflare/kit-core/jobs/internal/consumer'
+import {
+  type ScheduledTask,
+  UnitTaskUndeclaredError,
+} from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
+import { runUnitToggledHooks } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { kitRoles, resolveOpenDomains } from '@rocketflare/kit-core/permissions/internal'
+import {
+  authRequester,
+  runRequester,
+} from '@rocketflare/kit-core/permissions/internal/member-ability'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+  waitOnExecutionContext,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
-import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
-import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
-import { mountPublicRoutes } from '@rocketflare/kit-core/http/middleware/public-mounts'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
-import { jobDispatchOf, unitMayRun } from '@rocketflare/kit-core/jobs/internal/consumer'
-import { type ScheduledTask, UnitTaskUndeclaredError } from '@rocketflare/kit-core/jobs/internal/scheduled'
-import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
-import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
-import { runUnitToggledHooks } from '@rocketflare/kit-core/org/internal/domain-settings'
-import { authRequester, runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import { readPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { kitRoles, resolveOpenDomains } from '@rocketflare/kit-core/permissions/internal'
 import {
   createRouter,
   DomainUnavailableError,
@@ -54,6 +72,8 @@ import {
 } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import type { ServerUnit } from '@/units/server'
+import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
+import { readPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
 import {
   bearerHeader,
   createTestApiKey,
@@ -75,12 +95,6 @@ import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
-import {
-  createExecutionContext,
-  createTestEnv,
-  stubs,
-  waitOnExecutionContext,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

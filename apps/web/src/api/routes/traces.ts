@@ -6,9 +6,10 @@
  * people's prompts and tool results, so this is not a member surface even for their own runs. The
  * CLI's `rocketflare traces list|show` is the main reader.
  */
+
+import { getTraceAs, listTracesAs } from '@rocketflare/kit-agents/evals/traces'
 import type { RouteResponse } from '@rocketflare/kit-contracts/routes/contract'
 import { getTraceRoute, listTracesRoute } from '@rocketflare/kit-contracts/routes/traces'
-import { getTraceAs, listTracesAs } from '@rocketflare/kit-agents/evals/traces'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'

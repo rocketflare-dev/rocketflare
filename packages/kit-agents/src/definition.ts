@@ -11,8 +11,20 @@
  * `registry.ts` imports the list.
  */
 
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import type { RegistryPromptKey } from '@rocketflare/kit-ai/prompts/internal/registry'
+import type {
+  Tool,
+  ToolApproval,
+  ToolLoopAdmission,
+  ToolLoopCheckpoint,
+  ToolLoopJournal,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentArtifact, AgentArtifactInput } from '@rocketflare/kit-contracts/ai/artifacts'
-import type { AgentInterruptSpec, AgentSteeringNote } from '@rocketflare/kit-contracts/ai/interrupts'
+import type {
+  AgentInterruptSpec,
+  AgentSteeringNote,
+} from '@rocketflare/kit-contracts/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type {
   AgentKey,
@@ -21,28 +33,22 @@ import type {
   RunSubject,
 } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import type {
+  AgentEventBinding,
+  AgentEventTrigger,
+} from '@rocketflare/kit-core/events/internal/types'
+import type { EventName } from '@rocketflare/kit-core/events/registry'
+import type { JobsQueue } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import type {
-  Tool,
-  ToolApproval,
-  ToolLoopAdmission,
-  ToolLoopCheckpoint,
-  ToolLoopJournal,
-} from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import type { ChatClient } from '@rocketflare/kit-ai/models/types'
-import type { EventName } from '@rocketflare/kit-core/events/registry'
-import type { AgentEventBinding, AgentEventTrigger } from '@rocketflare/kit-core/events/internal/types'
-import type { JobsQueue } from '@rocketflare/kit-core/jobs/internal/producer'
-import type { RegistryPromptKey } from '@rocketflare/kit-ai/prompts/internal/registry'
 import type { MeteredCall } from './budgets/meter'
-import type { AgentDecide } from './runtime/internal/decisions'
 import type { MapOptions } from './runtime/fanout'
+import type { AgentDecide } from './runtime/internal/decisions'
 
 /** Emitted by the run into `agent_run_events` (and nudged to viewers). */
 export interface AgentEvent {

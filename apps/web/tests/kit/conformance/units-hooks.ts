@@ -34,17 +34,25 @@
  * The suite imports the kit's dispatchers and the harness; it reads the app only through the
  * implementation it is handed.
  */
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, expect, it } from 'vitest'
+
 import { setTenantSuspended } from '@rocketflare/kit-core/admin/internal/admin'
-import { runUnitToggledHooks } from '@rocketflare/kit-core/org/internal/domain-settings'
-import { removeMember } from '@rocketflare/kit-core/org/members'
-import type { CoreUnit, MembershipEnded, TenantSuspendedContext } from '@rocketflare/kit-core/units/units'
-import { createTenantForUser, runTenantDeletedHooks } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import { type Tenant, tenants, tenantUsers } from '@rocketflare/kit-core/schema'
+import { runUnitToggledHooks } from '@rocketflare/kit-core/org/internal/domain-settings'
+import {
+  createTenantForUser,
+  runTenantDeletedHooks,
+} from '@rocketflare/kit-core/org/internal/tenant-creation'
+import { removeMember } from '@rocketflare/kit-core/org/members'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { type Tenant, tenants, tenantUsers } from '@rocketflare/kit-core/schema'
+import type {
+  CoreUnit,
+  MembershipEnded,
+  TenantSuspendedContext,
+} from '@rocketflare/kit-core/units/units'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, expect, it } from 'vitest'
 import { conformance } from './index'
 
 /** What an app hands the suite. Read inside tests and hooks: the app loads before them. */

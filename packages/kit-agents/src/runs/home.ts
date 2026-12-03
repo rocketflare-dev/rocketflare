@@ -5,6 +5,7 @@
  * the runs they started, admin-level readers every run. Four queries, whatever the volume.
  */
 
+import { aiUsage } from '@rocketflare/kit-ai/schema'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import {
   HOME_RUN_DAYS,
@@ -14,13 +15,12 @@ import {
   runSubject,
 } from '@rocketflare/kit-contracts/home'
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/kit-contracts/registry/agents'
-import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
-import { agentRuns } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { aiUsage } from '@rocketflare/kit-ai/schema'
-import { users } from '@rocketflare/kit-core/schema'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { users } from '@rocketflare/kit-core/schema'
+import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
+import type { AgentsDatabase } from '../internal/database'
+import { agentRuns } from '../schema'
 import { visibleRunsSql } from './visibility'
 
 /** How many runs the list under the chart shows. */

@@ -13,12 +13,13 @@
  * between `fn()` returning and this insert committing repeats the effect. `result` is jsonb, so the
  * rule for callers is "return ids, not rows".
  */
-import { relations } from 'drizzle-orm'
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+
 import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
-import { agentRuns } from '../../runs/tables/agent-runs'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { relations } from 'drizzle-orm'
+import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { agentRuns } from '../../runs/tables/agent-runs'
 
 export const agentRunEffects = pgTable(
   'agent_run_effects',

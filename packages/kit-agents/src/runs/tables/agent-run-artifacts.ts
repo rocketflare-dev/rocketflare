@@ -19,12 +19,12 @@
  */
 import type { AgentArtifactData } from '@rocketflare/kit-contracts/ai/artifacts'
 import { AGENT_ARTIFACT_KINDS } from '@rocketflare/kit-contracts/ai/artifacts'
-import { relations } from 'drizzle-orm'
-import { index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
-import { agentRuns } from './agent-runs'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { relations } from 'drizzle-orm'
+import { index, jsonb, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
+import { agentRuns } from './agent-runs'
 
 export const agentRunArtifacts = pgTable(
   'agent_run_artifacts',

@@ -9,15 +9,15 @@ import {
   updateProfileRequestSchema,
   updateTenantUserSettingsRequestSchema,
 } from '@rocketflare/kit-contracts/identity/user-settings'
+import { withAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 import {
   getMyPreferences,
   getMyProfile,
   updateMyPreferences,
   updateMyProfile,
 } from '@rocketflare/kit-core/identity/profile'
-import { withAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import { createRouter } from '@rocketflare/kit-core/http/router'
-import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const meRouter = createRouter()
 

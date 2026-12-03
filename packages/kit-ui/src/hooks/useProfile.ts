@@ -6,29 +6,33 @@
  * Each request is its route's contract (`@rocketflare/shared/routes/me`, `routes/auth` for the
  * linked providers).
  */
-import { userSchema } from '@rocketflare/kit-contracts/identity/auth'
+
 import {
   AVATAR_MIME_TYPES,
   isAvatarMimeType,
   MAX_UPLOAD_BYTES,
   uploadResponseSchema,
 } from '@rocketflare/kit-contracts/files'
-import { listLinkedProvidersRoute, unlinkProviderRoute } from '@rocketflare/kit-contracts/routes/auth'
+import { userSchema } from '@rocketflare/kit-contracts/identity/auth'
+import type {
+  UpdateProfileRequest,
+  UpdateTenantUserSettingsRequest,
+} from '@rocketflare/kit-contracts/identity/user-settings'
+import {
+  listLinkedProvidersRoute,
+  unlinkProviderRoute,
+} from '@rocketflare/kit-contracts/routes/auth'
 import {
   getMeRoute,
   getPreferencesRoute,
   updateMeRoute,
   updatePreferencesRoute,
 } from '@rocketflare/kit-contracts/routes/me'
-import type {
-  UpdateProfileRequest,
-  UpdateTenantUserSettingsRequest,
-} from '@rocketflare/kit-contracts/identity/user-settings'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAuth } from './useAuth'
 import { api } from '../api/api-client'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { useAuth } from './useAuth'
 
 export function meQueryOptions() {
   return queryOptions({

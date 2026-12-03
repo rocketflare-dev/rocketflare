@@ -19,9 +19,9 @@ import type {
   ConversationContextStats,
   ConversationStats,
 } from '@rocketflare/kit-contracts/ai/chat'
-import { formatCost, Row, Section } from './StatRows'
-import { SkeletonRows } from '../shared'
 import { useCompactConversation, useConversationStats } from '../../hooks/useChat'
+import { SkeletonRows } from '../shared'
+import { formatCost, Row, Section } from './StatRows'
 
 const n = (value: number) => value.toLocaleString()
 

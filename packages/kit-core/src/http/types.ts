@@ -6,20 +6,20 @@
  */
 
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { AppAbility } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { Context } from 'hono'
 import type { PinoLogger } from 'hono-pino'
-import type { Database, DatabaseHandle } from '../db/client'
-import type { User } from '../schema'
 import type { AppConfig } from '../config/registry'
+import type { Database, DatabaseHandle } from '../db/client'
+import type { Tracer } from '../observability/internal/tracer'
 import type { PersonActor } from '../permissions/internal/actor'
 import type { DomainRoles } from '../permissions/internal/domains'
 import type { DeferredWork } from '../platform/internal/deferred'
 import type { Platform } from '../platform/types'
-import type { Tracer } from '../observability/internal/tracer'
+import type { User } from '../schema'
 import type { CoreUnit } from '../units/units'
 
 /**

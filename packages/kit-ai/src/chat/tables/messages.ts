@@ -10,12 +10,12 @@
  */
 import type { ChatRole, TokenUsage, ToolCallRecord } from '@rocketflare/kit-contracts/ai/chat'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
-import { relations } from 'drizzle-orm'
-import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
-import { conversations } from './conversations'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { relations } from 'drizzle-orm'
+import { index, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
+import { conversations } from './conversations'
 
 export const CHAT_ROLES = [
   'user',

@@ -20,17 +20,17 @@
  * re-syncs a whole guide costs one read per page and no embeddings call.
  */
 import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
+import { BadRequestError, ServiceUnavailableError } from '@rocketflare/kit-core/http/errors'
+import { traceEmbed } from '@rocketflare/kit-core/observability/internal/context'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { and, eq, isNull, notInArray, sql } from 'drizzle-orm'
+import type { AiConfig } from '../../../config'
+import type { FetchLike } from '../../../models/internal/client'
+import { resolvePlatformEmbeddings } from '../../../models/internal/resolve'
 import { chunks, documents } from '../../../schema'
 import type { AiKnowledgeDatabase } from '../../internal/database'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { traceEmbed } from '@rocketflare/kit-core/observability/internal/context'
-import { BadRequestError, ServiceUnavailableError } from '@rocketflare/kit-core/http/errors'
-import { chunkText, embeddingInput, headingPathLabel } from './chunking'
-import type { FetchLike } from '../../../models/internal/client'
-import type { AiConfig } from '../../../config'
 import { contentHash, embedInBatches, normalizeDocumentText } from '../ingest'
-import { resolvePlatformEmbeddings } from '../../../models/internal/resolve'
+import { chunkText, embeddingInput, headingPathLabel } from './chunking'
 
 /** 503 `platform_embeddings_not_configured`: no `EMBEDDINGS_API_KEY` and no `[ai]` binding. */
 export class PlatformEmbeddingsError extends ServiceUnavailableError {

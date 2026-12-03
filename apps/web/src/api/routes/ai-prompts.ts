@@ -9,14 +9,15 @@
  * reader may not see is the same 404 `prompt_not_found` as an unknown key — the `visibility` rule
  * (400 `invalid_visibility` on a core prompt) and the activity rows are the service's.
  */
-import { updatePromptRequestSchema } from '@rocketflare/kit-contracts/ai/prompts'
-import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+
 import {
   getPromptAs,
   listPromptsAs,
   overridePromptAs,
   revertPromptAs,
 } from '@rocketflare/kit-ai/prompts/prompt-admin'
+import { updatePromptRequestSchema } from '@rocketflare/kit-contracts/ai/prompts'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'

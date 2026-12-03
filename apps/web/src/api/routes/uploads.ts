@@ -14,7 +14,11 @@
  * (`/api/upload-content/:id?token=`): the token is its credential.
  */
 import { createUploadRequestSchema } from '@rocketflare/kit-contracts/uploads'
-import { confirmUpload, createUpload, receiveLocalUpload } from '@rocketflare/kit-core/files/uploads'
+import {
+  confirmUpload,
+  createUpload,
+  receiveLocalUpload,
+} from '@rocketflare/kit-core/files/uploads'
 import { uuidParam } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'

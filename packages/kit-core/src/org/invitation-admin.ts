@@ -13,16 +13,19 @@
  * Effects arrive as arguments: `jobs` for the email, `defer` for the activity row (recorded after
  * the write, never inline), `realtime` for the `invitation.changed` nudge.
  */
-import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
+
 import type { Invitation, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import type { KitDatabase } from '../db/client'
-import type { CoreConfig } from '../config'
-import { assertAccountSession } from '../identity/api-keys/internal/api-key-session'
-import type { AuthContext } from '../http/types'
-import { assertCan, requireUuid } from '../permissions/internal/assert-can'
-import type { Logger } from '../observability/logger'
-import type { Defer } from '../http/route-helpers'
+import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import { recordActivityAs } from '../activity/activity'
+import type { CoreConfig } from '../config'
+import type { KitDatabase } from '../db/client'
+import type { Defer } from '../http/route-helpers'
+import type { AuthContext } from '../http/types'
+import { assertAccountSession } from '../identity/api-keys/internal/api-key-session'
+import type { ValidatedJobs } from '../jobs/internal/producer'
+import type { Logger } from '../observability/logger'
+import { assertCan, requireUuid } from '../permissions/internal/assert-can'
+import type { Realtime } from '../realtime/internal/realtime'
 import {
   type BulkInviteOutcome,
   bulkInvite,
@@ -32,8 +35,6 @@ import {
   resendInvitation,
   revokeInvitation,
 } from './invitations'
-import type { ValidatedJobs } from '../jobs/internal/producer'
-import type { Realtime } from '../realtime/internal/realtime'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface InvitationAdminScope {

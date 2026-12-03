@@ -9,16 +9,17 @@
  * Everything that can fail as JSON — auth, the role, the query — happens before the first byte;
  * a failure while streaming ends the body with an `{ "error" }` line and no trailer.
  */
+
+import { exportAuditAs } from '@rocketflare/kit-agents/governance/audit'
 import {
   AUDIT_EXPORT_CONTENT_TYPE,
   type AuditExportLine,
   auditExportQuerySchema,
 } from '@rocketflare/kit-contracts/ai/audit'
-import { stream } from 'hono/streaming'
-import { exportAuditAs } from '@rocketflare/kit-agents/governance/audit'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { stream } from 'hono/streaming'
 
 export const agentsAuditRouter = createRouter()
 

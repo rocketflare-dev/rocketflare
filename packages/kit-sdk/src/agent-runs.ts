@@ -27,11 +27,18 @@
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { AgentKey, AgentRunStatus, RunSubject } from '@rocketflare/kit-contracts/registry/agents'
+import type {
+  AgentKey,
+  AgentRunStatus,
+  RunSubject,
+} from '@rocketflare/kit-contracts/registry/agents'
 import { runSubjectSchema } from '@rocketflare/kit-contracts/registry/agents'
 import { writeActivity } from '@rocketflare/kit-core/activity/internal/activity-writer'
+import type {
+  AgentEventBinding,
+  AgentEventTrigger,
+} from '@rocketflare/kit-core/events/internal/types'
 import type { EventName } from '@rocketflare/kit-core/events/registry'
-import type { AgentEventBinding, AgentEventTrigger } from '@rocketflare/kit-core/events/internal/types'
 import { BadRequestError, ValidationError } from '@rocketflare/kit-core/http/errors'
 import { stepRealtime } from './realtime-step'
 import type { PluginContext } from './types'

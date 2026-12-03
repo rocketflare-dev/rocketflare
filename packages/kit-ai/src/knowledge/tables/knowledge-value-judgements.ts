@@ -15,11 +15,11 @@
  */
 import { DECISION_METHODS } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { ENTITY_KINDS } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { sql } from 'drizzle-orm'
-import { check, pgTable, real, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { sql } from 'drizzle-orm'
+import { check, pgTable, real, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 
 export const VALUE_VERDICTS = ['same', 'compatible', 'different'] as const
 export type ValueVerdict = (typeof VALUE_VERDICTS)[number]

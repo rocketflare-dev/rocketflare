@@ -4,15 +4,16 @@
  * (which re-exports `useInviteMember`), so the first page carries none of the organisation's
  * other invitation hooks.
  */
+
+import type { InviteMemberRequest } from '@rocketflare/kit-contracts/org/tenants'
 import {
   inviteMemberRoute,
   listPendingInvitationsRoute,
 } from '@rocketflare/kit-contracts/routes/pending-invitations'
-import type { InviteMemberRequest } from '@rocketflare/kit-contracts/org/tenants'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useContracts } from '../kit-ui'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { useContracts } from '../kit-ui'
 
 export function pendingInvitationsQueryOptions() {
   return queryOptions({

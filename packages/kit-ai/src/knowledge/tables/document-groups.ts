@@ -9,12 +9,13 @@
  * document with `visibility: 'groups'` and zero rows here is visible to its owner and to admins
  * only, which is exactly what deleting the last group it was shared with must leave behind.
  */
-import { index, pgTable, primaryKey, uuid } from 'drizzle-orm/pg-core'
+
 import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
-import { documents } from './documents'
-import { groups } from '@rocketflare/kit-core/org/internal/tables/groups'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { groups } from '@rocketflare/kit-core/org/internal/tables/groups'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { index, pgTable, primaryKey, uuid } from 'drizzle-orm/pg-core'
+import { documents } from './documents'
 
 export const documentGroups = pgTable(
   'document_groups',

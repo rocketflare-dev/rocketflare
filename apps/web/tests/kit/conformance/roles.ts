@@ -50,6 +50,9 @@
  * The suite imports the kit's permission code, the package table slices and the test harness; it
  * reads the app only through the implementation it is handed.
  */
+
+import { agentRuns } from '@rocketflare/kit-agents/schema'
+import { documents } from '@rocketflare/kit-ai/schema'
 import {
   ACTIONS,
   type Actions,
@@ -62,14 +65,7 @@ import {
   SUBJECT_FIELDS,
   TENANT_MEMBER_FIELDS,
 } from '@rocketflare/kit-contracts/registry/subjects'
-import { and, eq, type SQL } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
-import { rulesToSql } from '@rocketflare/kit-core/permissions/internal/rules-sql'
 import type { Database } from '@rocketflare/kit-core/db/client'
-import { agentRuns } from '@rocketflare/kit-agents/schema'
-import { documents } from '@rocketflare/kit-ai/schema'
-import { files, tenantUsers } from '@rocketflare/kit-core/schema'
 import {
   type Actor,
   type AppAbility,
@@ -89,7 +85,16 @@ import {
   roleProperties,
   unknownRoleOf,
 } from '@rocketflare/kit-core/permissions/internal'
-import { CrossTenantInstanceError, instanceOf, tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
+import { rulesToSql } from '@rocketflare/kit-core/permissions/internal/rules-sql'
+import {
+  CrossTenantInstanceError,
+  instanceOf,
+  tenantInstance,
+} from '@rocketflare/kit-core/permissions/internal/subjects'
+import { files, tenantUsers } from '@rocketflare/kit-core/schema'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { and, eq, type SQL } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import { conformance } from './index'
 
 /** A unit list, as `buildAbility` reads it. */

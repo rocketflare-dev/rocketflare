@@ -11,9 +11,9 @@ import {
 } from '@heroicons/react/24/outline'
 import { useRef, useState } from 'react'
 import { Link, useNavigate } from 'react-router'
-import { showToast } from '../shared/Toast'
 import { useAuth } from '../../hooks/useAuth'
 import { RoleBadge } from '../permissions/RoleBadge'
+import { showToast } from '../shared/Toast'
 
 export function OrgSwitcher() {
   const { tenant, tenants, tenancyMode, canCreateTenant, selectTenant } = useAuth()

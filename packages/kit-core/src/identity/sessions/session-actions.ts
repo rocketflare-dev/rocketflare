@@ -3,24 +3,28 @@
  * offer (`GET /auth/methods`), switching the session's organisation (`POST /auth/select-tenant`)
  * and signing out (`POST /auth/logout`).
  */
-import type { AuthMethods } from '@rocketflare/kit-contracts/identity/auth'
+
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import type { AuthMethods } from '@rocketflare/kit-contracts/identity/auth'
 import { and, eq } from 'drizzle-orm'
-import type { KitDatabase } from '../../db/client'
-import { tenantUsers } from '../../org/internal/tables/tenant-users'
-import { tenants } from '../../org/tables/tenants'
 import type { CoreConfig } from '../../config'
 import { hasOidc, isOidcOnly } from '../../config'
-import { unitsOff } from '../../org/internal/domain-switch'
-import { closeSessionSockets, type Realtime } from '../../realtime/internal/realtime'
-import type { AuthContext } from '../../http/types'
+import type { KitDatabase } from '../../db/client'
 import { ForbiddenError } from '../../http/errors'
+import type { AuthContext } from '../../http/types'
 import type { Logger } from '../../observability/logger'
+import { unitsOff } from '../../org/internal/domain-switch'
+import { tenantUsers } from '../../org/internal/tables/tenant-users'
 import { getSingleTenant } from '../../org/internal/tenant-creation'
-import { type CookieJar, clearSessionCookie, readSessionToken } from './cookies'
-import { type LoginMethodSource, pluginLoginMethods } from '../sign-in/internal/plugin-login-methods'
+import { tenants } from '../../org/tables/tenants'
+import { closeSessionSockets, type Realtime } from '../../realtime/internal/realtime'
 import { configuredProviders } from '../providers'
 import { oidcEndSessionUrl } from '../providers/oidc'
+import {
+  type LoginMethodSource,
+  pluginLoginMethods,
+} from '../sign-in/internal/plugin-login-methods'
+import { type CookieJar, clearSessionCookie, readSessionToken } from './cookies'
 import { deleteSessionByToken, updateSelectedTenant, userTenantIds } from './internal/sessions'
 
 /**

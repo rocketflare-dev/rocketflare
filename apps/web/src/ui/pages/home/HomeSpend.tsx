@@ -4,9 +4,9 @@
  * nothing to measure against, a cost figure tells nobody what to do.
  */
 import type { HomeSpendLine, HomeSpendScope } from '@rocketflare/kit-contracts/home'
-import { Link } from 'react-router'
 import { SectionPanel, TrendLine } from '@rocketflare/kit-ui/components/shared'
 import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
+import { Link } from 'react-router'
 import { settingsTabPath } from '../settings/tabs'
 
 const SCOPE_WORDS: Record<HomeSpendScope, string> = {

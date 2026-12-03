@@ -21,6 +21,9 @@
  * the real provider the dense half of the hybrid search is noise, so it is the lexical half
  * (`websearch_to_tsquery`) that finds a seeded passage from `/search` or `search_knowledge`.
  */
+
+import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
+import { devAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import {
   researchTopicInputSchema,
   researchTopicOutputSchema,
@@ -29,10 +32,8 @@ import {
   summarizeTextOutputSchema,
 } from '@rocketflare/shared/ai/example-agents'
 import { BRAND } from '../src/brand'
-import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
 import * as schema from '../src/db/schema'
 import { kit } from '../src/kit'
-import { devAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import { serverUnits } from '../src/units/server'
 import { runSeed } from './lib/seed'
 

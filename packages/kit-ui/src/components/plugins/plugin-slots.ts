@@ -6,8 +6,8 @@
  * where a plugin imports them from.
  */
 import type { ComponentType, LazyExoticComponent } from 'react'
-import type { TabConfig } from '../shared/URLTabs'
 import type { NavGuard } from '../../hooks/useNavGuard'
+import type { TabConfig } from '../shared/URLTabs'
 
 /** Where in the top bar a plugin header item sits. */
 export type PluginHeaderPlacement = 'center' | 'end'

@@ -7,7 +7,8 @@
  * that `accept` admits exactly its member) is the conformance suite's
  * (`platform-realtime-conformance.test.ts`).
  */
-import { describe, expect, it } from 'vitest'
+
+import { EMPTY_PLATFORM, type RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import {
   closeSessionSockets,
   closeTenantSockets,
@@ -19,13 +20,16 @@ import {
   type Realtime,
   realtimeEvent,
 } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
-import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import { EMPTY_PLATFORM, type RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
 
 const member = { tenantId: 't1', userId: 'u1', sessionId: 's1' }
 

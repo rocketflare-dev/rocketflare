@@ -13,15 +13,15 @@
 import type { HomeSummary, HomeTeam } from '@rocketflare/kit-contracts/home'
 import type { MembershipRole, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import { and, asc, desc, eq, inArray, sql } from 'drizzle-orm'
-import type { Database } from '../db/client'
-import { activityEvents, tenantUsers, users } from '../schema'
 import type { AppConfig } from '../config/registry'
-import { roleProperties, rolesWith } from '../permissions/roles'
-import type { Platform } from '../platform/types'
+import type { Database } from '../db/client'
 import { holdsIn, rolesOf } from '../http/middleware/internal/permissions'
 import type { AuthContext } from '../http/types'
-import type { CoreUnit } from '../units/units'
 import { listInvitations } from '../org/invitations'
+import { roleProperties, rolesWith } from '../permissions/roles'
+import type { Platform } from '../platform/types'
+import { activityEvents, tenantUsers, users } from '../schema'
+import type { CoreUnit } from '../units/units'
 
 type TenantAuth = AuthContext & { tenantId: string }
 

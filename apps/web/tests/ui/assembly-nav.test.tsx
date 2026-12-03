@@ -8,10 +8,10 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
-import { screen, within } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import { useNavigationEntries } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
+import { screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
 import {
   makeSession,

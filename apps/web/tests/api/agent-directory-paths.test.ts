@@ -15,19 +15,26 @@
  * The example sales domain's agent is pinned on the same paths in its own surface's tests
  * (`tests/example-sales/api/example-sales.test.ts`).
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import {
+  createExecutionContext,
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { eventCtx } from '@rocketflare/kit-sdk/emit'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS } from '@/api/services/agents/registry'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import { agentRuns } from '@/db/schema'
 import { listAgents, listBindableAgents } from '@/plugins/api'
-import { eventCtx } from '@rocketflare/kit-sdk/emit'
 import { runAgent } from '../helpers/agent-runs'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -36,8 +43,6 @@ import { deliverEvents } from '../helpers/events'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createExecutionContext, createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 
 const db = setupTestDatabase()
 

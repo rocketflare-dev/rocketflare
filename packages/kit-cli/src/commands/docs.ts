@@ -22,8 +22,8 @@ import {
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
-import { callRoute } from '../routes'
 import { formatDate, formatPagination, neutralise, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 const STATUSES = ['pending', 'indexed', 'failed'] as const
 type DocumentStatusOption = (typeof STATUSES)[number]

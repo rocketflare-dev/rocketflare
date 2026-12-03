@@ -8,20 +8,25 @@
  *     writing), `suggest` refuses the loop before its first turn with `agent_autonomy_exceeded`,
  *     a unit's limit holds its agents, and another organisation's limit changes nothing here.
  */
+
+import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { enqueueRun, listEvents } from '@rocketflare/kit-agents/runs/internal/runs'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS, agentDirectory, unitOfAgent } from '@/api/services/agents/registry'
-import { enqueueRun, listEvents } from '@rocketflare/kit-agents/runs/internal/runs'
-import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
-import type { ChatClient } from '@rocketflare/kit-ai/models/types'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { auditEvents, autonomyLimits } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -29,7 +34,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 

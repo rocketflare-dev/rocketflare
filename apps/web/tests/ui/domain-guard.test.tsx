@@ -4,9 +4,10 @@
  * never from the ability, so a global admin's `manage all` opens nothing an admin turned off. An
  * older server's session without `domains` opens every unit.
  */
+
+import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { type NavGuard, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { kitUi } from '@/ui/kit'
 import {
   makeSession,

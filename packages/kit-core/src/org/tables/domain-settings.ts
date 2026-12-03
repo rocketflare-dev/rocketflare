@@ -16,8 +16,8 @@ import type { DomainAccess } from '@rocketflare/kit-contracts/org/domain-grants'
 import { boolean, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '../../db/internal/columns'
 import { tenantIsolation } from '../../db/internal/rls'
-import { tenants } from './tenants'
 import { users } from '../../identity/tables/users'
+import { tenants } from './tenants'
 
 export const domainSettings = pgTable(
   'domain_settings',

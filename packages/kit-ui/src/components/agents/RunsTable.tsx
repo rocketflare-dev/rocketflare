@@ -13,16 +13,9 @@ import {
   agentRunStatusSchema,
 } from '@rocketflare/kit-contracts/registry/agents'
 import { Link, useSearchParams } from 'react-router'
-import {
-  Avatar,
-  EmptyState,
-  PaginationControls,
-  SectionPanel,
-  SkeletonRows,
-} from '../shared'
+import { eventLabel, formatDateTime, runDuration, timeAgoShort } from '../../display/format'
 import { useAgentRuns } from '../../hooks/useAgents'
 import { useAuth } from '../../hooks/useAuth'
-import { eventLabel, formatDateTime, runDuration, timeAgoShort } from '../../display/format'
 import { useContracts } from '../../kit-ui'
 import {
   STACK_BODY,
@@ -33,6 +26,7 @@ import {
   STACK_ROW,
   STACK_TABLE,
 } from '../../styles/stacked-table'
+import { Avatar, EmptyState, PaginationControls, SectionPanel, SkeletonRows } from '../shared'
 import { RunStatusBadge, STATUS_LABELS } from './RunStatusBadge'
 import { LINK_ROW, ROW_LINK } from './rowLink'
 

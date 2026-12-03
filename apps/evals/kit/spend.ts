@@ -5,10 +5,10 @@
  * target's spend — chat turn, agent tool loop and anything they triggered.
  */
 import { createHash } from 'node:crypto'
-import { and, eq, ne, sql } from 'drizzle-orm'
-import type { UsageSummary } from 'vitest-evals'
 import { aiUsage } from '@rocketflare/kit-ai/schema'
 import type { AiSpendDatabase } from '@rocketflare/kit-ai/spend/internal/database'
+import { and, eq, ne, sql } from 'drizzle-orm'
+import type { UsageSummary } from 'vitest-evals'
 
 export const JUDGE_FEATURE = 'evals.judge'
 

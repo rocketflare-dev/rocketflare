@@ -25,32 +25,22 @@
  *    where it answers the same successor pair (`seal.ts` says how, without storing a plaintext).
  */
 
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import { mcpToolProfile } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type { McpScope } from '@rocketflare/kit-contracts/mcp'
 import { MCP_SCOPES } from '@rocketflare/kit-contracts/mcp'
 import type { ConsentDetails, ConsentOrganisation } from '@rocketflare/kit-contracts/oauth'
-import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
-import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import { tenants, tenantUsers } from '@rocketflare/kit-core/schema'
-import {
-  type McpGrantRow,
-  mcpGrants,
-  mcpTokens,
-  type OAuthClientRow,
-  type OAuthRequestRow,
-  oauthClients,
-  oauthRequests,
-} from './schema'
-import type { McpDatabase } from './internal/database'
-import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { isIdpManaged } from '@rocketflare/kit-core/config'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { hashToken, safeEqual } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken, toBase64Url } from '@rocketflare/kit-core/crypto/internal/ids'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { mcpToolProfile } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { tenants, tenantUsers } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
 import { resolveMcpMember } from './caller'
 import {
   isLoopbackRedirect,
@@ -60,7 +50,7 @@ import {
   resolveOAuthClient,
 } from './cimd'
 import type { McpConfig } from './config'
-import { openWith, sealWith } from './seal'
+import type { McpDatabase } from './internal/database'
 import {
   createMcpGrant,
   generateMcpTokenPair,
@@ -70,6 +60,16 @@ import {
   mcpGrantLapsed,
   mcpResourceUrl,
 } from './internal/tokens'
+import {
+  type McpGrantRow,
+  mcpGrants,
+  mcpTokens,
+  type OAuthClientRow,
+  type OAuthRequestRow,
+  oauthClients,
+  oauthRequests,
+} from './schema'
+import { openWith, sealWith } from './seal'
 import { mcpToolsFor } from './tools'
 
 export const OAUTH_REQUEST_TTL_MS = 10 * 60 * 1000

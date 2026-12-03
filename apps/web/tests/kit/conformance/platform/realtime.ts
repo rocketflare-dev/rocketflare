@@ -44,8 +44,8 @@
  * an upgrade, `null` without the `NOTIFICATIONS_HUB` binding.
  */
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
-import { expect, it } from 'vitest'
 import type { RealtimeHub, RealtimeMember } from '@rocketflare/kit-core/platform/types'
+import { expect, it } from 'vitest'
 import { conformance } from '../index'
 
 /** One admitted connection, as its client sees it. */

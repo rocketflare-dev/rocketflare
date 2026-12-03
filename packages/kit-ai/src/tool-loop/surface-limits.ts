@@ -20,10 +20,10 @@
  */
 import { lowerAutonomy, type MaxAutonomy } from '@rocketflare/kit-contracts/ai/governance'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { and, eq } from 'drizzle-orm'
-import { autonomyLimits } from '../schema'
-import type { AiInferenceDatabase } from '../models/internal/database'
 import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { and, eq } from 'drizzle-orm'
+import type { AiInferenceDatabase } from '../models/internal/database'
+import { autonomyLimits } from '../schema'
 import type { Tool } from './agent-loop'
 import { judgeEgressCall } from './internal/egress-guard'
 import { acts } from './internal/governance'

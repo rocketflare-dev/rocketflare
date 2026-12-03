@@ -7,6 +7,9 @@
  * runtime reader; feature code never queries this table.
  */
 import type { AiProvider, AiScope, ThinkingSetting } from '@rocketflare/kit-contracts/ai/config'
+import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations, sql } from 'drizzle-orm'
 import {
   boolean,
@@ -18,9 +21,6 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
-import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 
 /** Mirrors `AI_PROVIDERS` / `AI_SCOPES` in `@rocketflare/shared/ai/config`; text enums so a new value is no migration. */
 export const AI_PROVIDER_VALUES = [

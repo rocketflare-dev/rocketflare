@@ -17,6 +17,8 @@
  * conversation, and says so in the answer (`containsTenantData: true`).
  */
 
+import { SEARCH_KNOWLEDGE_TOOL } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import { messages } from '@rocketflare/kit-ai/schema'
 import type { ToolCallRecord } from '@rocketflare/kit-contracts/ai/chat'
 import type {
   EvalCase,
@@ -29,15 +31,16 @@ import {
   evalCaseSchema,
   evalExportResponseSchema,
 } from '@rocketflare/kit-contracts/ai/evals'
-import type { AgentToolEndEventData, AgentToolStartEventData } from '@rocketflare/kit-contracts/registry/agents'
-import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
-import { agentRunEvents, agentRuns, aiFeedback } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { messages } from '@rocketflare/kit-ai/schema'
+import type {
+  AgentToolEndEventData,
+  AgentToolStartEventData,
+} from '@rocketflare/kit-contracts/registry/agents'
+import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { NotFoundError } from '@rocketflare/kit-core/http/errors'
-import { SEARCH_KNOWLEDGE_TOOL } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import { and, asc, desc, eq, lt, or } from 'drizzle-orm'
+import type { AgentsDatabase } from '../internal/database'
+import { agentRunEvents, agentRuns, aiFeedback } from '../schema'
 
 /** Earlier turns a promoted chat case keeps — enough to reproduce the turn, not the whole thread. */
 const EVAL_EXPORT_HISTORY_MAX = 12

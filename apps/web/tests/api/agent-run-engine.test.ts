@@ -17,14 +17,8 @@
  * - the Workflow class: `createAgentRunWorkflow(kit)` builds the config and the platform from its
  *   host once per `run()` and hands them to the body.
  */
-import { AGENT_RESUME_EVENT } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { listInterrupts, resolveInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   type AgentRunParams,
   enqueueRun,
@@ -33,17 +27,36 @@ import {
   requestCancel,
   resumeRun,
 } from '@rocketflare/kit-agents/runs/internal/runs'
+import { runAgentRun } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
 import { claimStep } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
-import { runAgentRun } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
-import { type AppConfig, loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
-import { kit } from '@/kit'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import type { Platform, Step } from '@rocketflare/kit-core/platform/types'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
+import {
+  createExecutionContext,
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createFakeWorkflowStep,
+  workflowStepOf,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { AGENT_RESUME_EVENT } from '@rocketflare/shared/ai/agents'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { type AppConfig, loadConfig } from '@/config'
+import { agentRuns } from '@/db/schema'
+import { kit } from '@/kit'
+import {
+  listInterrupts,
+  resolveInterrupt,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -51,8 +64,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { RecordingRunEngine } from '../kit/unit'
-import { createExecutionContext, createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createFakeWorkflowStep, workflowStepOf } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 
 const db = setupTestDatabase()
 

@@ -22,8 +22,8 @@
  */
 import { z } from 'zod'
 import { agentArtifactEventDataSchema, agentArtifactSchema } from '../ai/artifacts'
-import { agentDecisionEventDataSchema, agentRunDecisionSchema } from '../ai/internal/decisions'
 import { type MaxAutonomy, maxAutonomySchema } from '../ai/governance'
+import { agentDecisionEventDataSchema, agentRunDecisionSchema } from '../ai/internal/decisions'
 import {
   agentApproversSchema,
   agentInterruptEventDataSchema,

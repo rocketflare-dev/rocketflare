@@ -13,6 +13,7 @@
  * app's own.
  */
 import type { JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
+import { jobsWithContracts } from '../../jobs/validated-jobs'
 import type {
   JobBatch,
   JobContracts,
@@ -22,7 +23,6 @@ import type {
   JobsQueue,
   ValidatedJobs,
 } from '../../platform/types'
-import { jobsWithContracts } from '../../jobs/validated-jobs'
 
 export interface RecordedJob {
   body: JobEnvelope

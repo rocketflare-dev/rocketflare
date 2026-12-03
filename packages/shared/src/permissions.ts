@@ -11,7 +11,11 @@
 import type { RawRuleOf } from '@casl/ability'
 import type { PackRule } from '@casl/ability/extra'
 import type { FeatureNameFrom } from '@rocketflare/kit-contracts/registry/features'
-import type { AppAbilityFrom, SubjectsFrom, UnitSubject } from '@rocketflare/kit-contracts/registry/permissions'
+import type {
+  AppAbilityFrom,
+  SubjectsFrom,
+  UnitSubject,
+} from '@rocketflare/kit-contracts/registry/permissions'
 import { type CONTRACT_UNITS, contracts } from './units'
 
 export { CORE_FEATURES } from '@rocketflare/kit-contracts/registry/features'

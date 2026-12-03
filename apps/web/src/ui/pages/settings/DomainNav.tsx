@@ -19,9 +19,9 @@ import {
   WrenchScrewdriverIcon,
 } from '@heroicons/react/24/outline'
 import type { DomainUnit } from '@rocketflare/kit-contracts/org/domain-grants'
-import { Link, useNavigate } from 'react-router'
 import { SectionPanel } from '@rocketflare/kit-ui/components/shared'
 import { INVENTORY_VIEW, useUnitHref } from '@rocketflare/kit-ui/hooks/useUnitHref'
+import { Link, useNavigate } from 'react-router'
 
 /** What the nav shows beside a unit's name. */
 export interface UnitMarkers {

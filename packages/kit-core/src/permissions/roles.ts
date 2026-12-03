@@ -33,6 +33,7 @@
  * Pure data and pure functions: no logger, no database.
  */
 import { AbilityBuilder, createMongoAbility } from '@casl/ability'
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import {
   ACTIONS,
   type Actions,
@@ -53,7 +54,6 @@ import {
   TENANT_MEMBER_FIELDS,
   type TenantMemberField,
 } from '@rocketflare/kit-contracts/registry/subjects'
-import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import {
   type Actor,
   abilityToQuery,

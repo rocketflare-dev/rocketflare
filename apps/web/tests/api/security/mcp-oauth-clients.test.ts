@@ -6,6 +6,8 @@
  */
 import { eq, inArray, like } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { oauthClients, oauthRequests } from '@/db/schema'
 import {
   CIMD_UNUSABLE,
   OAuthClientError,
@@ -13,8 +15,6 @@ import {
   resolveOAuthClient,
 } from '../../../../../packages/kit-mcp/src/cimd'
 import { runPruneMcp } from '../../../../../packages/kit-mcp/src/retention'
-import { loadConfig } from '@/config'
-import { oauthClients, oauthRequests } from '@/db/schema'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { connectMcp, mcpTestEnv } from '../../helpers/mcp'

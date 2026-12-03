@@ -10,9 +10,9 @@
  */
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { z } from 'zod'
-import { lookupFacts } from '../facts/lookup'
 import type { Tool } from '../../tool-loop/agent-loop'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
+import { lookupFacts } from '../facts/lookup'
 
 export const LOOKUP_FACTS_TOOL = KNOWLEDGE_TOOLS.facts
 

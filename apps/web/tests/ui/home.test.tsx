@@ -5,13 +5,16 @@
  * agents section is in `home-runs.test.tsx` (it needs the fixture agent).
  */
 import type { ActivityEvent } from '@rocketflare/kit-contracts/activity'
-import type { HomeDocument, HomeSummary, HomeTeam as HomeTeamPart } from '@rocketflare/kit-contracts/home'
+import type {
+  HomeDocument,
+  HomeSummary,
+  HomeTeam as HomeTeamPart,
+} from '@rocketflare/kit-contracts/home'
+import { arrivedIds } from '@rocketflare/kit-ui/hooks/useArrivals'
+import { HOME_POLL_MS, homePollInterval } from '@rocketflare/kit-ui/hooks/useHome'
 import { act, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
-import { arrivedIds } from '@rocketflare/kit-ui/hooks/useArrivals'
-import { HOME_POLL_MS, homePollInterval } from '@rocketflare/kit-ui/hooks/useHome'
-import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import HomeComposer, { friendlyTitle, suggestedPrompts } from '@/ui/pages/chat/HomeComposer'
 import HomeDocuments, { documentState } from '@/ui/pages/documents/HomeDocuments'
 import Home, { greeting } from '@/ui/pages/Home'
@@ -19,6 +22,7 @@ import { HomeActivity } from '@/ui/pages/home/HomeActivity'
 import { HomeSpend, spendDirection } from '@/ui/pages/home/HomeSpend'
 import { HomeTeam, roleCounts, teamDescription } from '@/ui/pages/home/HomeTeam'
 import { HOME_SECTIONS, type HomeSection, sectionsFor } from '@/ui/pages/home-sections'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import {
   IDS,
   jsonResponse,

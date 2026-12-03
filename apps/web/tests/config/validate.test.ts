@@ -1,9 +1,9 @@
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { json, request } from '../helpers/request'
 
 const router = createRouter()

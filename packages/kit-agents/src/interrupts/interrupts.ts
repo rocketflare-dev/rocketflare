@@ -20,7 +20,12 @@
  * module that both answers questions and settles runs would close an import cycle with the module
  * that owns the lifecycle.
  */
-import type { AgentInterruptSpec, AgentInterruptStatus } from '@rocketflare/kit-contracts/ai/interrupts'
+
+import { type ToolApproval, toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type {
+  AgentInterruptSpec,
+  AgentInterruptStatus,
+} from '@rocketflare/kit-contracts/ai/interrupts'
 import {
   type AgentRunInterrupt,
   aguiReasonFor,
@@ -28,16 +33,15 @@ import {
   interruptRejectionPayloadSchema,
   rejectionFor,
 } from '@rocketflare/kit-contracts/ai/interrupts'
-import { and, asc, eq, inArray } from 'drizzle-orm'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import { type AgentRunInterruptRow, agentRunInterrupts } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { ValidationError } from '@rocketflare/kit-core/http/errors'
-import { type ToolApproval, toolInputSchema } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { markNotificationsReadByData } from '@rocketflare/kit-core/notifications/notifications'
+import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { and, asc, eq, inArray } from 'drizzle-orm'
 import { recordApprovals } from '../governance/audit'
+import type { AgentsDatabase } from '../internal/database'
+import { type AgentRunInterruptRow, agentRunInterrupts } from '../schema'
 
 /** The notification type `notifyApprovers` writes for an ask. */
 export const ASK_NOTIFICATION_TYPE = 'agent_run_awaiting_input'

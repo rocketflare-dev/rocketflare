@@ -5,14 +5,24 @@
  * delivery is a clean no-op, a Worker with no `FILES` binding acks rather than retrying for ever,
  * and a plugin's `onTenantDeleted` runs without one bad hook costing the next its turn.
  */
-import { eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
+
+import {
+  purgeTenantObjects,
+  tenantStoragePrefix,
+} from '@rocketflare/kit-core/files/internal/storage'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
-import { purgeTenantObjects, tenantStoragePrefix } from '@rocketflare/kit-core/files/internal/storage'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { runTenantDeletedHooks } from '@rocketflare/kit-core/org/internal/tenant-creation'
+import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
 import { kit } from '@/kit'
@@ -20,8 +30,6 @@ import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

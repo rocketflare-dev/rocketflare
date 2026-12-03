@@ -13,10 +13,15 @@
  *   found by keyword.
  */
 import { createHash } from 'node:crypto'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { documentSchema, searchResponseSchema } from '@rocketflare/kit-contracts/ai/embeddings'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { loadConfig } from '@/config'
 import { chunks, documents, files } from '@/db/schema'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
@@ -26,7 +31,6 @@ import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { directUpload } from '../helpers/uploads'
-import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

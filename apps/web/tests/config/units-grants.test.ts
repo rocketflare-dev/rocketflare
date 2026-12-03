@@ -10,22 +10,30 @@
  * - every core upload target is carried by exactly one kit unit (the check the keyed core table
  *   used to give), and the kit's targets come before any plugin's.
  */
-import type { AppAbility } from '@rocketflare/shared/permissions'
+
 import { CORE_UPLOAD_TARGETS } from '@rocketflare/kit-contracts/uploads'
+import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
+import { uploadTargets } from '@rocketflare/kit-core/files/upload-targets'
+import { homeSectionsOf } from '@rocketflare/kit-core/home/home'
+import {
+  UnitsNotMountedError,
+  unitsMiddleware,
+  unitsOf,
+} from '@rocketflare/kit-core/http/middleware/units'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { grantableUnits } from '@rocketflare/kit-core/org/internal/domain-grants'
+import {
+  openDomainsFor,
+  unitAccessDefaults,
+} from '@rocketflare/kit-core/org/internal/domain-settings'
+import { buildAbility, RoleMatrixMissingError } from '@rocketflare/kit-core/permissions/internal'
+import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
+import type { AppAbility } from '@rocketflare/shared/permissions'
 import { Hono } from 'hono'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { UnitsNotMountedError, unitsMiddleware, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
-import { grantableUnits } from '@rocketflare/kit-core/org/internal/domain-grants'
-import { openDomainsFor, unitAccessDefaults } from '@rocketflare/kit-core/org/internal/domain-settings'
-import { homeSectionsOf } from '@rocketflare/kit-core/home/home'
-import { uploadTargets } from '@rocketflare/kit-core/files/upload-targets'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AppConfig } from '@/config'
 import { kit } from '@/kit'
-import { buildAbility, RoleMatrixMissingError } from '@rocketflare/kit-core/permissions/internal'
-import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
-import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
 
 /** A kit unit that declares everything an app could govern — none of it may reach a list. */
 const kitFixture: CoreUnit = {

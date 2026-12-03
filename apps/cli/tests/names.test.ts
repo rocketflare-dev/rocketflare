@@ -9,14 +9,19 @@ import { readFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
+import { runStatus } from '@rocketflare/kit-cli/commands/status'
+import { resolveConfigDir } from '@rocketflare/kit-cli/config'
+import {
+  type CommandContext,
+  createContext,
+  publicClient,
+  requireClient,
+} from '@rocketflare/kit-cli/context'
+import { EXIT_NOT_LOGGED_IN, EXIT_OK, NotLoggedInError } from '@rocketflare/kit-cli/errors'
+import { createMemoryOutput } from '@rocketflare/kit-cli/output'
 import { contracts } from '@rocketflare/shared/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FetchLike } from '../../../packages/kit-cli/src/api'
-import { runStatus } from '@rocketflare/kit-cli/commands/status'
-import { resolveConfigDir } from '@rocketflare/kit-cli/config'
-import { type CommandContext, createContext, publicClient, requireClient } from '@rocketflare/kit-cli/context'
-import { EXIT_NOT_LOGGED_IN, EXIT_OK, NotLoggedInError } from '@rocketflare/kit-cli/errors'
-import { createMemoryOutput } from '@rocketflare/kit-cli/output'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '..')

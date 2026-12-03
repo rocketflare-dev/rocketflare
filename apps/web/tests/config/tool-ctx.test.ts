@@ -3,13 +3,14 @@
  * resolved: the requester as given (null for a run nobody started), and the caller's flags
  * without a query when it has them. `db` here is an empty object, so any query would throw.
  */
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
+
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { personActor } from '@rocketflare/kit-core/permissions/internal'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
 import { toolCtx } from '@/plugins/api'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const env = createTestEnv()
 const cfg = loadConfig(env)

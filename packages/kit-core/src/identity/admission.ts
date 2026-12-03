@@ -10,25 +10,18 @@ import type { CreateAccessRequest } from '@rocketflare/kit-contracts/identity/ac
 import type { SessionResponse, TenantSummary } from '@rocketflare/kit-contracts/identity/auth'
 import type { TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import { and, desc, eq, isNull, sql } from 'drizzle-orm'
-import type { KitDatabase } from '../db/client'
-import {
-  accessRequests,
-  teamInvitations,
-  tenants,
-  tenantUsers,
-  type User,
-  users,
-} from '../schema'
+import { recordActivityAs } from '../activity/activity'
 import type { CoreConfig } from '../config'
-import { packRules, type RoleMatrix, roleContractsOf, roleMatrixOf } from '../permissions/internal'
-import type { HostSlice } from '../platform/host'
-import { assertAccountSession } from './api-keys/internal/api-key-session'
+import type { KitDatabase } from '../db/client'
 import type { AuthContext } from '../http/types'
 import type { Logger } from '../observability/logger'
 import { createTenantForUser, getSingleTenant } from '../org/internal/tenant-creation'
-import { recordActivityAs } from '../activity/activity'
 import { issuerMayIssue } from '../org/invitations'
 import { tenantCreationRefusal } from '../org/tenants'
+import { packRules, type RoleMatrix, roleContractsOf, roleMatrixOf } from '../permissions/internal'
+import type { HostSlice } from '../platform/host'
+import { accessRequests, teamInvitations, tenants, tenantUsers, type User, users } from '../schema'
+import { assertAccountSession } from './api-keys/internal/api-key-session'
 
 export interface AdmitInput {
   email: string

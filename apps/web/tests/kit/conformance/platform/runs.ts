@@ -75,8 +75,9 @@
  * Workflows' defaults (5 retries, 10 s exponential, a 10-minute attempt, a 24-hour wait);
  * `AGENT_RESUME_EVENT` matches Workflows' event-type pattern (`config/agent-interrupts.test.ts`).
  */
-import { expect, it } from 'vitest'
+
 import type { RunEngine, Step } from '@rocketflare/kit-core/platform/types'
+import { expect, it } from 'vitest'
 import { conformance } from '../index'
 
 /** A durable run's body, as the suite writes them: its params and its steps. */

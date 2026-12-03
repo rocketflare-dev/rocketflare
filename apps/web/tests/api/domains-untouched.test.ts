@@ -16,25 +16,37 @@
  *   spans every organisation is told to skip none of it;
  * - a `definePublic` function and a public mount answer as plain code would.
  */
-import { agentListResponseSchema, agentRunSchema } from '@rocketflare/shared/ai/agents'
+
+import { chainRunBudget, resolveBudgetChain } from '@rocketflare/kit-agents/budgets/budgets'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
+import {
+  authMiddleware,
+  unitDoorMiddleware,
+  unitMiddleware,
+} from '@rocketflare/kit-core/http/middleware/auth'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import { mountPublicRoutes } from '@rocketflare/kit-core/http/middleware/public-mounts'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { jobDispatchOf, unitMayRun } from '@rocketflare/kit-core/jobs/internal/consumer'
+import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import {
+  createExecutionContext,
+  createTestEnv,
+  waitOnExecutionContext,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { agentListResponseSchema, agentRunSchema } from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '@rocketflare/kit-core/http/middleware/auth'
-import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
-import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
-import { mountPublicRoutes } from '@rocketflare/kit-core/http/middleware/public-mounts'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
-import { jobDispatchOf, unitMayRun } from '@rocketflare/kit-core/jobs/internal/consumer'
-import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
-import { budgetFor } from '../../../../packages/kit-agents/src/budgets/meter'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
-import { chainRunBudget, resolveBudgetChain } from '@rocketflare/kit-agents/budgets/budgets'
-import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
 import { agentRuns, budgetOverrides, domainGrants, domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
@@ -50,6 +62,7 @@ import {
 } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { serverUnits } from '@/units/server'
+import { budgetFor } from '../../../../packages/kit-agents/src/budgets/meter'
 import {
   bearerHeader,
   createTestApiKey,
@@ -72,7 +85,6 @@ import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

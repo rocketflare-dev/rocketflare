@@ -16,13 +16,6 @@
  * `event:` line, or protobuf when the client negotiates it.
  */
 
-import {
-  conversationListQuerySchema,
-  createConversationRequestSchema,
-  sendMessageRequestSchema,
-} from '@rocketflare/kit-contracts/ai/chat'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { prepareChatTurn, streamChatTurn } from '@rocketflare/kit-ai/chat/chat-turn'
 import {
   compactConversationAs,
@@ -33,6 +26,13 @@ import {
   getConversationAs,
   listConversationsAs,
 } from '@rocketflare/kit-ai/chat/conversations'
+import {
+  conversationListQuerySchema,
+  createConversationRequestSchema,
+  sendMessageRequestSchema,
+} from '@rocketflare/kit-contracts/ai/chat'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'

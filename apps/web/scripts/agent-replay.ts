@@ -23,8 +23,8 @@
  * run matches, 1 when any differs or could not be replayed, 2 on a usage error.
  */
 
-import { agentDirectory } from '../src/api/services/agents/registry'
 import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
+import { agentDirectory } from '../src/api/services/agents/registry'
 import * as schema from '../src/db/schema'
 import { kit } from '../src/kit'
 import { runAgentReplay } from './lib/agent-replay'

@@ -18,10 +18,10 @@ import {
   type StoredFile,
 } from '@rocketflare/kit-contracts/files'
 import { eq } from 'drizzle-orm'
-import type { KitDatabase } from '../../db/client'
-import { type FileRow, files } from '../../schema'
-import type { StorageListPage, StorageService } from '../../platform/types'
 import { newId } from '../../crypto/internal/ids'
+import type { KitDatabase } from '../../db/client'
+import type { StorageListPage, StorageService } from '../../platform/types'
+import { type FileRow, files } from '../../schema'
 
 // The seam types are the platform's; re-exported so callers keep importing them from here.
 export {

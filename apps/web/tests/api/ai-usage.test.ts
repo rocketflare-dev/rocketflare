@@ -3,11 +3,12 @@
  * groups per (provider, model, feature) within a range; `GET /api/ai/usage/summary` is admin+,
  * tenant-scoped, and validates the range.
  */
+
+import { recordUsage, summarizeUsage } from '@rocketflare/kit-ai/spend/usage'
 import { aiUsageSummarySchema } from '@rocketflare/kit-contracts/ai/usage'
 import { describe, expect, it } from 'vitest'
-import { recordUsage, summarizeUsage } from '@rocketflare/kit-ai/spend/usage'
-import { tapUsage } from '../../../../packages/kit-ai/src/models/usage-tap'
 import { aiUsage } from '@/db/schema'
+import { tapUsage } from '../../../../packages/kit-ai/src/models/usage-tap'
 import { FakeChatClient } from '../helpers/ai'
 import {
   createTestSession,

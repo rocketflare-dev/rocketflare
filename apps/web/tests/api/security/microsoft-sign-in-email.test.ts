@@ -5,10 +5,14 @@
  * Microsoft account, a failed lookup — neither matches an account nor admits anyone, while an
  * identity already linked from account settings still signs in, and link mode still links.
  */
+
+import {
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-
-import { OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { oauthProviders, users } from '@/db/schema'
 import {
   createTestSession,
@@ -19,7 +23,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'

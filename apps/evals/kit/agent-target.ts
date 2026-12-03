@@ -11,19 +11,13 @@
  * projection read.
  */
 
-import { decisionAnswerLabel } from '@rocketflare/kit-contracts/ai/internal/decisions'
-import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
-import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
-import { and, asc, eq } from 'drizzle-orm'
-import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
-import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
-import { listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
   type AgentDirectory,
   type AnyAgentDefinition,
   agentOf,
 } from '@rocketflare/kit-agents/definition'
 import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
   claimStep,
   EXECUTE_RETRIES,
@@ -31,10 +25,16 @@ import {
   executeRun,
   finishStep,
 } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { getPrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
-import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { agentRunEvents } from '@rocketflare/kit-agents/schema'
+import { getPrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
+import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
+import { decisionAnswerLabel } from '@rocketflare/kit-contracts/ai/internal/decisions'
+import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
+import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
+import { and, asc, eq } from 'drizzle-orm'
+import { createHarness, type Harness, type JsonValue } from 'vitest-evals'
 import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/helpers/platform'
 import { caseWorld } from './fixtures'

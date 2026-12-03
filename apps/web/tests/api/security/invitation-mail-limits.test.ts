@@ -2,6 +2,11 @@
  * Invitation email is bounded: a resend waits out a cooldown, and a Postgres counter caps the mail
  * one person and one tenant may queue per UTC day. The per-person count spans tenants.
  */
+
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { teamInvitations } from '@/db/schema'
@@ -15,7 +20,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const newEmail = () => `mail_${uniqueId().toLowerCase()}@example.test`

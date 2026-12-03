@@ -8,27 +8,28 @@
  * A kit-ai function (`enqueueKnowledgeExtraction`) is held the same way: the kit or a job's context
  * is its host, the contracts alone or the units alone are not.
  */
+
+import type { AgentRunDeps } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
+import type { AiConfig } from '@rocketflare/kit-ai/config'
+import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import { Hono } from 'hono'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import type { MagicLinkDeps } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { contractsMiddleware, contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { unitsMiddleware, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import type { MagicLinkDeps } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import type { TaskContext } from '@rocketflare/kit-core/jobs/internal/scheduled'
-import type { AiConfig } from '@rocketflare/kit-ai/config'
-import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
-import { enqueueKnowledgeExtraction } from '../../../../packages/kit-ai/src/knowledge/facts/enqueue'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import type { CreateTenantForUserInput } from '@rocketflare/kit-core/org/internal/tenant-creation'
-import type { AgentRunDeps } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
-import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
-import { kit } from '@/kit'
-import type { CoreConfig } from '@rocketflare/kit-core/config'
 import type { CoreHost, HostSlice } from '@rocketflare/kit-core/platform/host'
 import type { PluginContext } from '@rocketflare/kit-sdk/types'
+import { Hono } from 'hono'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { kit } from '@/kit'
+import { enqueueKnowledgeExtraction } from '../../../../packages/kit-ai/src/knowledge/facts/enqueue'
 
 declare const db: KitDatabase
 declare const cfg: CoreConfig

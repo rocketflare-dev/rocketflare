@@ -8,20 +8,22 @@
  * Registers a fixture flag (and restores the registry after), like `feature-flags.test.ts`, so
  * this file shares the `api` registry.
  */
+
+import { onNoTenant } from '@rocketflare/kit-core/identity/admission'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
 import { featureSubject } from '@rocketflare/shared/permissions'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/api/index'
-import { onNoTenant } from '@rocketflare/kit-core/identity/admission'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
-import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
-import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
-import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -32,7 +34,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

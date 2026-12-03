@@ -18,11 +18,6 @@
  */
 
 import type {
-  AccessRequest,
-  AccessRequestListQuery,
-  DecideAccessRequest,
-} from '@rocketflare/kit-contracts/identity/access-requests'
-import type {
   AdminTenantDetail,
   AdminTenantListItem,
   AdminTenantListQuery,
@@ -30,6 +25,11 @@ import type {
   AdminUserListItem,
   AdminUserListQuery,
 } from '@rocketflare/kit-contracts/admin'
+import type {
+  AccessRequest,
+  AccessRequestListQuery,
+  DecideAccessRequest,
+} from '@rocketflare/kit-contracts/identity/access-requests'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { KitContracts, KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import type {
@@ -39,21 +39,27 @@ import type {
   UpdateFeatureFlagRequest,
 } from '@rocketflare/kit-contracts/registry/features'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type { KitDatabase } from '../db/client'
 import type { CoreConfig } from '../config'
-import type { Locks, Platform } from '../platform/types'
+import type { KitDatabase } from '../db/client'
+import {
+  clearTenantOverride,
+  listFeatureFlags,
+  listFlagOverrides,
+  setTenantOverride,
+  updateFeatureFlag,
+} from '../features/internal/features'
+import { ForbiddenError, NotFoundError, UnauthorizedError, ValidationError } from '../http/errors'
 import { rolesOf } from '../http/middleware/internal/permissions'
 import type { AuthContext } from '../http/types'
-import type { CoreUnit } from '../units/units'
-import { requireUuid } from '../permissions/internal/assert-can'
-import {
-  ForbiddenError,
-  NotFoundError,
-  UnauthorizedError,
-  ValidationError,
-} from '../http/errors'
+import { buildSessionResponse } from '../identity/admission'
+import type { ValidatedJobs } from '../jobs/internal/producer'
 import type { Logger } from '../observability/logger'
 import { requireMultiTenant } from '../org/tenancy'
+import { deleteTenantConfirmed } from '../org/tenant-admin'
+import { requireUuid } from '../permissions/internal/assert-can'
+import type { Locks, Platform } from '../platform/types'
+import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import type { CoreUnit } from '../units/units'
 import {
   decideAccessRequest,
   enterSupport,
@@ -68,17 +74,6 @@ import {
   setTenantSuspended,
   setUserBlocked,
 } from './internal/admin'
-import { buildSessionResponse } from '../identity/admission'
-import {
-  clearTenantOverride,
-  listFeatureFlags,
-  listFlagOverrides,
-  setTenantOverride,
-  updateFeatureFlag,
-} from '../features/internal/features'
-import type { ValidatedJobs } from '../jobs/internal/producer'
-import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
-import { deleteTenantConfirmed } from '../org/tenant-admin'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>
 

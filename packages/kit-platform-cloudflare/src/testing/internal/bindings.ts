@@ -14,17 +14,34 @@
  * `scriptPlatformChat`, which scripts the Workers AI fake). The test kit hands these on and reads
  * no binding itself; the neutral fakes it builds on are kit-core's (`./runs`, `./storage`, …).
  */
-import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+
 import { deterministicEmbedding } from '@rocketflare/kit-ai/models/internal/deterministic-embedding'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import type {
+  Locks,
+  ModelRuntime,
+  RateLimiter,
+  RealtimeHub,
+  RunEngine,
+} from '@rocketflare/kit-core/platform/types'
+import {
+  headersOfRawEmail,
+  type InboundEmailInit,
+} from '@rocketflare/kit-core/testing/internal/email'
+import {
+  type RecordedDelivery,
+  recordDelivery,
+} from '@rocketflare/kit-core/testing/internal/jobs-queue'
+import {
+  defaultChatAnswer,
+  rerankAnswer,
+  workersAiChatAnswer,
+} from '@rocketflare/kit-core/testing/internal/models'
+import { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
 import { createNotificationsHub } from '../../notifications-hub'
 import { kvLocks, kvRateLimiter } from '../../rate-limits'
 import { cloudflareRealtime, type HubBindings } from '../../realtime'
 import { cloudflareRuns, type RunBindings } from '../../runs'
-import type { Locks, ModelRuntime, RateLimiter, RealtimeHub, RunEngine } from '@rocketflare/kit-core/platform/types'
-import { headersOfRawEmail, type InboundEmailInit } from '@rocketflare/kit-core/testing/internal/email'
-import { type RecordedDelivery, recordDelivery } from '@rocketflare/kit-core/testing/internal/jobs-queue'
-import { defaultChatAnswer, rerankAnswer, workersAiChatAnswer } from '@rocketflare/kit-core/testing/internal/models'
-import { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
 
 // ---- KV -----------------------------------------------------------------------------------
 

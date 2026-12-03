@@ -7,8 +7,6 @@
  * row — means "follow the platform state". A checkbox cannot say the third thing.
  */
 import { TrashIcon } from '@heroicons/react/24/outline'
-import type { FeatureFlag } from '@rocketflare/shared/features'
-import { useState } from 'react'
 import { showToast } from '@rocketflare/kit-ui/components/shared'
 import { useAdminTenants } from '@rocketflare/kit-ui/hooks/useAdminTenants'
 import {
@@ -16,6 +14,8 @@ import {
   useFlagOverrides,
   useSetTenantOverride,
 } from '@rocketflare/kit-ui/hooks/useFeatureFlags'
+import type { FeatureFlag } from '@rocketflare/shared/features'
+import { useState } from 'react'
 
 export function FlagOverrides({ flag }: { flag: FeatureFlag }) {
   const [open, setOpen] = useState(false)

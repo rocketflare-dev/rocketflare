@@ -29,15 +29,14 @@ import type {
   TenantEmit,
 } from '@rocketflare/kit-core/events/internal/types'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
-import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
 import type { DurableObjectNamespaceLike } from './events'
 import { stepRealtime } from './realtime-step'
 import { filesStorage } from './storage'
 import type { PluginContext } from './types'
 
-export type { EventName, EventPayload } from '@rocketflare/kit-core/events/registry'
 export type {
   AgentEventBinding,
   AgentEventTrigger,
@@ -50,6 +49,7 @@ export type {
   TenantEmit,
   TenantEmitInput,
 } from '@rocketflare/kit-core/events/internal/types'
+export type { EventName, EventPayload } from '@rocketflare/kit-core/events/registry'
 
 /**
  * What an emitter needs: the unit of work's database and logger, and its platform's queue (the

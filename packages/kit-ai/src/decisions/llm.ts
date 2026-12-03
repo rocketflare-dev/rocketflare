@@ -21,10 +21,14 @@ import type {
   DecisionQuestion,
   DecisionRequest,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
-import { choiceConfidence, noulConfidence, scoreConfidence } from '@rocketflare/kit-contracts/ai/internal/decisions'
+import {
+  choiceConfidence,
+  noulConfidence,
+  scoreConfidence,
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { z } from 'zod'
-import { callStructuredTool } from '../tool-loop/agent-loop'
 import type { ChatClient, SystemPrompt } from '../models/types'
+import { callStructuredTool } from '../tool-loop/agent-loop'
 import type { DecisionClient, DecisionResult } from './types'
 
 export const DECIDE_TOOL = 'submit_judgments'

@@ -34,14 +34,6 @@ export { cleanDatabase, setupTestDatabase, testDatabaseUrl } from '../helpers/db
 // ---- bindings and the app ----------------------------------------------------------------------
 
 /**
- * `request(path, init?, options?)` drives the REAL app through every middleware and drains
- * `waitUntil` before returning, so a deferred write has landed by the time an assertion runs.
- *
- * **A plugin's tenant-isolation case goes through here and nowhere else.** Driving the real mount as
- * a second tenant is what proves the predicate; a builder from `@testkit/unit` proves the branch.
- */
-export { json, type RequestOptions, request } from '../helpers/request'
-/**
  * `createTestEnv()` is `Cloudflare.Env`-shaped with in-memory stubs; `stubs(env)` is their
  * inspection surface (`queue.messages`, `files.objects`, `hub.broadcasts`, `ai.runs`,
  * `workflow.created`). Pass `{ JOBS_QUEUE: undefined }` and friends to exercise a missing binding.
@@ -54,6 +46,14 @@ export {
   type TestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+/**
+ * `request(path, init?, options?)` drives the REAL app through every middleware and drains
+ * `waitUntil` before returning, so a deferred write has landed by the time an assertion runs.
+ *
+ * **A plugin's tenant-isolation case goes through here and nowhere else.** Driving the real mount as
+ * a second tenant is what proves the predicate; a builder from `@testkit/unit` proves the branch.
+ */
+export { json, type RequestOptions, request } from '../helpers/request'
 
 // ---- a deterministic model --------------------------------------------------------------------
 

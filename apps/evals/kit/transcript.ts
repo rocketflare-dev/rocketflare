@@ -8,10 +8,11 @@
  * is read from the tool RESULTS, never from the dataset's `context` — the model can only be faithful
  * to what it was actually shown.
  */
+
+import { contextFromSearchResult } from '@rocketflare/kit-agents/evals/evals'
 import type { KitAguiEvent } from '@rocketflare/kit-contracts/ai/agui'
 import type { EvalContextDoc } from '@rocketflare/kit-contracts/ai/evals'
 import type { JsonValue, TranscriptEvent } from 'vitest-evals'
-import { contextFromSearchResult } from '@rocketflare/kit-agents/evals/evals'
 
 const SEARCH_TOOL = 'search_knowledge'
 

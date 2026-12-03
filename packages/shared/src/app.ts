@@ -15,9 +15,10 @@
  * the agent keys and the CASL subjects from it. Iterate `sharedDomains`; an EMPTY tuple indexes to
  * `never`.
  */
+
+import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 import { exampleHrShared } from './example-hr/index'
 import { exampleSalesShared } from './example-sales/index'
-import type { SharedDomain } from '@rocketflare/kit-contracts/plugins/types'
 
 export const SHARED_DOMAINS = [
   exampleHrShared,

@@ -9,10 +9,7 @@
  * key, the ids' shape, the self-block and single-mode rollout refusals, the slug confirmation, the
  * lock and the nudges are the service's too.
  */
-import {
-  accessRequestListQuerySchema,
-  decideAccessRequestSchemaFor,
-} from '@rocketflare/kit-contracts/identity/access-requests'
+
 import {
   adminTenantListQuerySchema,
   adminUserListQuerySchema,
@@ -22,16 +19,10 @@ import {
   suspendTenantRequestSchema,
 } from '@rocketflare/kit-contracts/admin'
 import {
-  setTenantOverrideRequestSchema,
-  updateFeatureFlagRequestSchema,
-} from '@rocketflare/shared/features'
+  accessRequestListQuerySchema,
+  decideAccessRequestSchemaFor,
+} from '@rocketflare/kit-contracts/identity/access-requests'
 import { deleteTenantRequestSchema, type TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import type { z } from 'zod'
-import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
-import { contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { requestRoleContracts, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
@@ -52,10 +43,20 @@ import {
   setUserBlockedAs,
   updateFeatureFlagAs,
 } from '@rocketflare/kit-core/admin/admin-console'
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
+import { contractsOf } from '@rocketflare/kit-core/http/middleware/contracts'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { requestRoleContracts, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuth } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate, validateFor } from '@rocketflare/kit-core/http/validate'
+import {
+  setTenantOverrideRequestSchema,
+  updateFeatureFlagRequestSchema,
+} from '@rocketflare/shared/features'
+import type { z } from 'zod'
 
 export const adminRouter = createRouter()
 

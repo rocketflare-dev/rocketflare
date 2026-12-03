@@ -10,11 +10,11 @@
  * protobuf transport is negotiable.
  */
 import { decode as decodeProto } from '@ag-ui/proto'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { conversations, messages } from '@/db/schema'
 import { aguiFrames, aguiTypes, customEvent, FakeChatClient } from '../helpers/ai'
 import {

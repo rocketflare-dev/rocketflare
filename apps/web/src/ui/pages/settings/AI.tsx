@@ -15,7 +15,6 @@ import {
   shortModelName,
   type TestAiConfigResponse,
 } from '@rocketflare/kit-contracts/ai/config'
-import { useState } from 'react'
 import {
   ConfirmModal,
   EmptyState,
@@ -34,6 +33,7 @@ import {
   useUpsertAiConfig,
 } from '@rocketflare/kit-ui/hooks/useAiConfig'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
+import { useState } from 'react'
 import { AiConfigModal, TestVerdict } from './AiConfigModal'
 
 const SCOPES: { scope: AiScope; title: string; description: string }[] = [

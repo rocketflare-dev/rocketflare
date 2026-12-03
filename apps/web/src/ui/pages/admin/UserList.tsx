@@ -2,8 +2,6 @@
 
 import { ChevronRightIcon, UsersIcon } from '@heroicons/react/24/outline'
 import type { AdminUserListQuery } from '@rocketflare/kit-contracts/admin'
-import { useState } from 'react'
-import { Link } from 'react-router'
 import {
   EmptyState,
   PaginationControls,
@@ -11,8 +9,10 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
-import { useAdminUsers } from '@rocketflare/kit-ui/hooks/useAdminUsers'
 import { timeAgo } from '@rocketflare/kit-ui/display/format'
+import { useAdminUsers } from '@rocketflare/kit-ui/hooks/useAdminUsers'
+import { useState } from 'react'
+import { Link } from 'react-router'
 
 type Filter = NonNullable<AdminUserListQuery['filter']> | 'all'
 

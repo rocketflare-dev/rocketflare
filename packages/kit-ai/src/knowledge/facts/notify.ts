@@ -12,10 +12,16 @@
  * `reviewersOfDocument`), never guessed. A missed reviewer refreshes on the next page load; the
  * UI's own mutations invalidate the count for the person acting.
  */
+
+import {
+  nudge,
+  nudgeUsers,
+  type Realtime,
+  realtimeEvent,
+} from '@rocketflare/kit-core/realtime/internal/realtime'
 import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm'
 import { knowledgeFacts } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
-import { nudge, nudgeUsers, type Realtime, realtimeEvent } from '@rocketflare/kit-core/realtime/internal/realtime'
 
 /** The UI's query-key root for the review badge (`queryKeys.knowledgeReviewCount`). */
 export const REVIEW_COUNT_ENTITY = 'knowledge-review-count'

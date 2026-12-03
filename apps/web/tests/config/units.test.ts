@@ -14,11 +14,11 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { declaresTenancy } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { publicUnitOf } from '@rocketflare/kit-core/org/internal/domain-settings'
 import { eventNameProblem } from '@rocketflare/shared/plugins'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
-import { declaresTenancy } from '@rocketflare/kit-core/jobs/internal/scheduled'
-import { publicUnitOf } from '@rocketflare/kit-core/org/internal/domain-settings'
 import { APP_DOMAINS } from '@/app'
 import { APP_DOMAIN_UIS } from '@/app-ui'
 import { serverUnits } from '@/units/server'

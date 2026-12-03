@@ -4,24 +4,33 @@
  * key's schema, the verbatim-quote verifier, the state table, resolution's candidate choice,
  * sections, trust and the preference rule. The database half is `tests/api/knowledge-extract.test.ts`.
  */
+
+import {
+  buildSections,
+  documentReviewer,
+  documentSourceKind,
+} from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import { secondsUntilNextUtcDay } from '@rocketflare/kit-ai/spend/usage'
 import { isPreferredOver, preferredFact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { secondsUntilNextUtcDay } from '@rocketflare/kit-ai/spend/usage'
 import { resolveDatePhrase } from '../../../../packages/kit-ai/src/knowledge/facts/dates'
 import {
   chooseCandidate,
   LINK_THRESHOLD,
   REVIEW_THRESHOLD,
 } from '../../../../packages/kit-ai/src/knowledge/facts/entities'
-import {
-  buildSections,
-  documentReviewer,
-  documentSourceKind,
-} from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
 import { cleanQuote, locateQuote } from '../../../../packages/kit-ai/src/knowledge/facts/quotes'
-import { decideFactState, type HeldFact, windowOrder } from '../../../../packages/kit-ai/src/knowledge/facts/state'
-import { coerceFactValue, valueKey, valueText } from '../../../../packages/kit-ai/src/knowledge/facts/values'
+import {
+  decideFactState,
+  type HeldFact,
+  windowOrder,
+} from '../../../../packages/kit-ai/src/knowledge/facts/state'
+import {
+  coerceFactValue,
+  valueKey,
+  valueText,
+} from '../../../../packages/kit-ai/src/knowledge/facts/values'
 
 const day = (iso: string) => new Date(`${iso}T09:00:00Z`)
 

@@ -11,9 +11,10 @@
  * - **An agent's runs** in a tenant: the agent's daily cap (children it spawned are runs of THEIR
  *   agent).
  */
+
+import { type RunSpend, runSpend, runsSpendToday } from '@rocketflare/kit-ai/spend/usage'
 import { type SQL, sql } from 'drizzle-orm'
 import type { AgentsDatabase } from '../../internal/database'
-import { type RunSpend, runSpend, runsSpendToday } from '@rocketflare/kit-ai/spend/usage'
 
 /** The ids of `runId` and every run below it in `tenantId`, as a subquery. */
 export function runTreeIds(tenantId: string, runId: string): SQL {

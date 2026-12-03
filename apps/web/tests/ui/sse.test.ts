@@ -13,9 +13,18 @@ import {
   type KitAguiEvent,
   kitAguiEventSchema,
 } from '@rocketflare/kit-contracts/ai/agui'
+import {
+  AiNotConfiguredError,
+  isAiNotConfigured,
+  runChatTurn,
+} from '@rocketflare/kit-ui/streams/aguiStream'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { AiNotConfiguredError, isAiNotConfigured, runChatTurn } from '@rocketflare/kit-ui/streams/aguiStream'
-import { parseSseFrame, readSse, SseFrameBuffer, type SseFrameParser } from '../../../../packages/kit-ui/src/streams/sse'
+import {
+  parseSseFrame,
+  readSse,
+  SseFrameBuffer,
+  type SseFrameParser,
+} from '../../../../packages/kit-ui/src/streams/sse'
 import { errorResponse } from './helpers/renderWithProviders'
 import {
   aguiRun,

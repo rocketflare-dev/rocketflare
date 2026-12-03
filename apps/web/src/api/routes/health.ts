@@ -4,8 +4,8 @@
  * the request's DB handle; 503 envelope when the database is unreachable).
  */
 import type { Branding } from '@rocketflare/kit-contracts/branding'
-import { sql } from 'drizzle-orm'
 import { createRouter } from '@rocketflare/kit-core/http/router'
+import { sql } from 'drizzle-orm'
 
 export const healthRouter = createRouter()
 

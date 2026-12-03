@@ -6,11 +6,15 @@
  * without dragging Worker-only classes into Node.
  */
 
+import { aguiRouter } from '@rocketflare/kit-ai/chat/agui-router'
 import { CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
-import type { Context, Hono, MiddlewareHandler } from 'hono'
-import { kit } from '../kit'
-import { describeUnitGrantScope, unitGrantScope } from '@rocketflare/kit-core/permissions/unit-grants'
-import type { AppUnit } from '../units/server'
+import { uploadTargets } from '@rocketflare/kit-core/files/upload-targets'
+import { LOCAL_UPLOAD_PREFIX, MAX_WORKER_UPLOAD_BYTES } from '@rocketflare/kit-core/files/uploads'
+import {
+  apiPrefixes,
+  assertNoReservedPluginPaths,
+  isApiPath,
+} from '@rocketflare/kit-core/http/api-prefixes'
 import {
   authMiddleware,
   globalAdminMiddleware,
@@ -28,21 +32,43 @@ import { contractsMiddleware } from '@rocketflare/kit-core/http/middleware/contr
 import { corsMiddleware } from '@rocketflare/kit-core/http/middleware/cors'
 import { csrfProtection } from '@rocketflare/kit-core/http/middleware/csrf'
 import { databaseMiddleware } from '@rocketflare/kit-core/http/middleware/database'
-import { errorHandler, notFoundBody, notFoundHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import {
+  errorHandler,
+  notFoundBody,
+  notFoundHandler,
+} from '@rocketflare/kit-core/http/middleware/error-handler'
 import { requireFeature } from '@rocketflare/kit-core/http/middleware/feature'
 import { platformMiddleware } from '@rocketflare/kit-core/http/middleware/platform'
-import { mountPublicRoutes, publicBodyLimitOverrides } from '@rocketflare/kit-core/http/middleware/public-mounts'
+import {
+  mountPublicRoutes,
+  publicBodyLimitOverrides,
+} from '@rocketflare/kit-core/http/middleware/public-mounts'
 import { publicSitesMiddleware } from '@rocketflare/kit-core/http/middleware/public-sites'
 import { authRateLimit } from '@rocketflare/kit-core/http/middleware/rate-limit'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
 import { securityHeaders } from '@rocketflare/kit-core/http/middleware/security-headers'
 import { tracerMiddleware } from '@rocketflare/kit-core/http/middleware/tracing'
 import { unitsMiddleware, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { identityEventsRouter } from '@rocketflare/kit-core/identity/idp/identity-events-router'
+import {
+  describeUnitGrantScope,
+  unitGrantScope,
+} from '@rocketflare/kit-core/permissions/unit-grants'
+import { wsRouter } from '@rocketflare/kit-core/realtime/ws-router'
+import { mcpDeploymentGate, mcpRouter } from '@rocketflare/kit-mcp/mcp-router'
+import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
+import type { Context, Hono, MiddlewareHandler } from 'hono'
+import { kit } from '../kit'
+import type { AppUnit } from '../units/server'
 import { accessRequestsRouter } from './routes/access-requests'
 import { activityRouter } from './routes/activity'
 import { adminRouter } from './routes/admin'
 import { agentsRouter } from './routes/agents'
-import { aguiRouter } from '@rocketflare/kit-ai/chat/agui-router'
 import { aiAgentModelsRouter } from './routes/ai-agent-models'
 import { aiConfigRouter } from './routes/ai-config'
 import { aiDocumentsRouter } from './routes/ai-documents'
@@ -59,28 +85,19 @@ import { filesRouter } from './routes/files'
 import { groupsRouter } from './routes/groups'
 import { healthRouter } from './routes/health'
 import { homeRouter } from './routes/home'
-import { identityEventsRouter } from '@rocketflare/kit-core/identity/idp/identity-events-router'
 import { invitationsRouter } from './routes/invitations'
 import { inviteRouter } from './routes/invite'
 import { keysRouter } from './routes/keys'
 import { knowledgeRouter } from './routes/knowledge'
-import { mcpDeploymentGate, mcpRouter } from '@rocketflare/kit-mcp/mcp-router'
 import { mcpConnectionsRouter } from './routes/mcp-connections'
 import { mcpSettingsRouter } from './routes/mcp-settings'
 import { meRouter } from './routes/me'
 import { membersRouter } from './routes/members'
 import { notificationsRouter } from './routes/notifications'
-import { oauthRouter, wellKnownRouter } from '@rocketflare/kit-mcp/oauth-router'
 import { tenantRouter } from './routes/tenant'
 import { tenantsRouter } from './routes/tenants'
 import { tracesRouter } from './routes/traces'
 import { localUploadRouter, uploadsRouter } from './routes/uploads'
-import { wsRouter } from '@rocketflare/kit-core/realtime/ws-router'
-import { LOCAL_UPLOAD_PREFIX, MAX_WORKER_UPLOAD_BYTES } from '@rocketflare/kit-core/files/uploads'
-import { uploadTargets } from '@rocketflare/kit-core/files/upload-targets'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { apiPrefixes, assertNoReservedPluginPaths, isApiPath } from '@rocketflare/kit-core/http/api-prefixes'
-import { createRouter } from '@rocketflare/kit-core/http/router'
 
 /**
  * The Hono app over `units` (`kit.units`): every route, the plugin mounts and the prefixes are

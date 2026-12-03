@@ -8,8 +8,10 @@
 
 import { LinkIcon } from '@heroicons/react/24/outline'
 import { updateProfileRequestSchema } from '@rocketflare/kit-contracts/identity/user-settings'
-import { useEffect, useRef, useState } from 'react'
-import { PROVIDER_ICONS, providerLabel } from '@rocketflare/kit-ui/components/identity/ProviderIcons'
+import {
+  PROVIDER_ICONS,
+  providerLabel,
+} from '@rocketflare/kit-ui/components/identity/ProviderIcons'
 import { McpConnectionsTable } from '@rocketflare/kit-ui/components/mcp/McpConnectionsTable'
 import {
   FieldError,
@@ -18,6 +20,7 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
+import { formatDate, initials } from '@rocketflare/kit-ui/display/format'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
 import { useMyGroups } from '@rocketflare/kit-ui/hooks/useGroups'
@@ -32,8 +35,8 @@ import {
   useUploadAvatar,
   validateAvatarFile,
 } from '@rocketflare/kit-ui/hooks/useProfile'
-import { formatDate, initials } from '@rocketflare/kit-ui/display/format'
 import { hardNavigate } from '@rocketflare/kit-ui/navigation/navigation'
+import { useEffect, useRef, useState } from 'react'
 
 export default function Profile() {
   return (

@@ -13,10 +13,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
+import { assertBudgetTarget } from '@rocketflare/kit-agents/budgets/budgets'
 import {
   type AnyAgentEntry,
   agentDefinitions,
@@ -24,16 +21,19 @@ import {
   createAgentDirectory,
   isInstalledAgent,
 } from '@rocketflare/kit-agents/definition'
+import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
+import { agentTriggerSubscribers, bindableAgents } from '@rocketflare/kit-agents/runs/triggers'
 import {
   AgentDirectoryMissingError,
   agentDirectoryOf,
   createKitAgentsUnit,
 } from '@rocketflare/kit-agents/unit'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { agentTriggerSubscribers, bindableAgents } from '@rocketflare/kit-agents/runs/triggers'
-import { approversFor } from '../../../../packages/kit-agents/src/runs/visibility'
-import { assertBudgetTarget } from '@rocketflare/kit-agents/budgets/budgets'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { approversFor } from '../../../../packages/kit-agents/src/runs/visibility'
 import { importTarget, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 import { testHost } from '../helpers/entry-points'
 

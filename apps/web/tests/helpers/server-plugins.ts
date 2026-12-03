@@ -17,8 +17,9 @@
  * the installed plugins first, so a fixture can never be the set they hold for every later file in
  * the worker. A test that needs a fixture in one of them cannot use this.
  */
-import { afterAll, beforeAll } from 'vitest'
+
 import { knowledgeEntityTypes } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import { afterAll, beforeAll } from 'vitest'
 import { testHost } from './entry-points'
 import { loadTestApp } from './test-app'
 

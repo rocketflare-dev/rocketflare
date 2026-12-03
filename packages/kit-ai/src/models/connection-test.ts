@@ -7,18 +7,20 @@
  * candidate the admin has not saved yet. Nothing credential-shaped leaves this module: the verdict
  * is built from the normalised `AiError`, never the upstream body.
  */
-import type { TestAiConfigRequest, TestAiConfigResponse } from '@rocketflare/kit-contracts/ai/config'
-import { and, eq } from 'drizzle-orm'
-import { type AiConfigRow, aiConfigs } from '../schema'
-import type { AiInferenceDatabase } from './internal/database'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
+import type {
+  TestAiConfigRequest,
+  TestAiConfigResponse,
+} from '@rocketflare/kit-contracts/ai/config'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
-import { createChatClient, createEmbeddingsClient, type FetchLike } from './internal/client'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { and, eq } from 'drizzle-orm'
 import type { AiConfig } from '../config'
 import type { DecisionClient } from '../decisions/types'
 import { createTypesafeClient } from '../decisions/typesafe'
+import { type AiConfigRow, aiConfigs } from '../schema'
+import { createChatClient, createEmbeddingsClient, type FetchLike } from './internal/client'
+import type { AiInferenceDatabase } from './internal/database'
 import { AiError, describeAiError, normalizeAiError } from './internal/errors'
-import { providerSupportsScope } from './providers'
 import {
   createRerankClient,
   createWorkersAiRerankClient,
@@ -31,6 +33,7 @@ import {
   embeddingsClientFromRow,
   rerankClientFromRow,
 } from './internal/resolve'
+import { providerSupportsScope } from './providers'
 import type { ChatClient, EmbeddingsClient } from './types'
 
 /** A test that hangs is worse than one that fails — the admin is watching a spinner. */

@@ -14,13 +14,7 @@
  * Writes are awaited — a result the loop has served the model must already be on disk, or the
  * retry that matters most (the one after a crash) would run the tool again.
  */
-import { and, eq, sql } from 'drizzle-orm'
-import {
-  type AgentRunTurnContent,
-  type AgentRunTurnRow,
-  agentRunTurns,
-} from '../schema'
-import type { AgentsDatabase } from '../internal/database'
+
 import {
   parseRecordedModelTurn,
   type RecordedModelTurn,
@@ -28,6 +22,9 @@ import {
   type ToolLoopJournal,
   type ToolLoopRecord,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { and, eq, sql } from 'drizzle-orm'
+import type { AgentsDatabase } from '../internal/database'
+import { type AgentRunTurnContent, type AgentRunTurnRow, agentRunTurns } from '../schema'
 import { attemptKeys } from './keys'
 
 /** The rows of one loop, as lookups. Shared with replay, which reads the same rows. */

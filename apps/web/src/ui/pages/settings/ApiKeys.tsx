@@ -5,7 +5,6 @@
 
 import { ClipboardIcon, KeyIcon, PlusIcon } from '@heroicons/react/24/outline'
 import { type ApiKey, apiKeyScopeSchema } from '@rocketflare/kit-contracts/identity/api-keys'
-import { useState } from 'react'
 import {
   ConfirmModal,
   EmptyState,
@@ -15,10 +14,15 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
-import { useApiKeys, useCreateApiKeyForm, useRevokeApiKey } from '@rocketflare/kit-ui/hooks/useApiKeys'
+import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
+import {
+  useApiKeys,
+  useCreateApiKeyForm,
+  useRevokeApiKey,
+} from '@rocketflare/kit-ui/hooks/useApiKeys'
 import { useFlash } from '@rocketflare/kit-ui/hooks/useFlash'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
-import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
+import { useState } from 'react'
 
 export default function ApiKeys() {
   const { can } = usePermissions()

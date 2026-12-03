@@ -28,15 +28,15 @@ import {
   type DecisionQuestion,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
-import type { ValueVerdict } from '../../schema'
-import type { AiKnowledgeDatabase } from '../internal/database'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { AiConfig } from '../../config'
 import { AiNotConfiguredError } from '../../models/internal/errors'
 import { type ResolvedDecisions, resolveDecisions } from '../../models/internal/resolve'
-import { recordUsage } from '../../spend/usage'
 import { type PromptUnit, resolvePrompt } from '../../prompts/internal/registry'
+import type { ValueVerdict } from '../../schema'
+import { recordUsage } from '../../spend/usage'
+import type { AiKnowledgeDatabase } from '../internal/database'
 
 /** The prompt key the chat fallback resolves its model and system prompt on. */
 export const KNOWLEDGE_DECIDE_PROMPT_KEY = 'knowledge-decide' as const

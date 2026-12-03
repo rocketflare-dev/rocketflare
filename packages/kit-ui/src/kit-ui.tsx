@@ -18,15 +18,6 @@
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
-import type {
-  PluginHeaderItem,
-  PluginHomeCard,
-  PluginSettingsTab,
-  QuickLink,
-} from './components/plugins/plugin-slots'
-import type { NavGuard } from './hooks/useNavGuard'
-import { type DevAccount, devAccounts, NEUTRAL_DEV_ACCOUNT_DOMAIN } from './components/identity/dev-accounts'
-import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
 import {
   type AppQueryKeys,
   type MergedQueryKeys,
@@ -34,6 +25,19 @@ import {
   type QueryFamilies,
 } from './api/query-key-merge'
 import type { KitQueryKeys } from './api/query-keys'
+import {
+  type DevAccount,
+  devAccounts,
+  NEUTRAL_DEV_ACCOUNT_DOMAIN,
+} from './components/identity/dev-accounts'
+import type {
+  PluginHeaderItem,
+  PluginHomeCard,
+  PluginSettingsTab,
+  QuickLink,
+} from './components/plugins/plugin-slots'
+import type { NavGuard } from './hooks/useNavGuard'
+import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
 
 /** The type parameters of `createKitUi`, so a caller names them from this module. */
 export type { AppQueryKeys, MergedQueryKeys }

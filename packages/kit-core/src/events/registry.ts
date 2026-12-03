@@ -14,14 +14,15 @@
  * The kit's own events (`KIT_EVENTS`: a run settled) are in the table first, so a unit subscribes
  * to them like any other; only the kit emits one (`emitKitEvent`).
  */
-import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
-import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
+
 import {
   type EventNameOf,
   type EventPayloadOf,
   eventNameProblem,
   type SharedPlugin,
 } from '@rocketflare/kit-contracts/plugins/types'
+import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
+import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
 import type { ZodTypeAny } from 'zod'
 
 /** The registered units that are plugins or domains (the example agents' unit declares no events). */

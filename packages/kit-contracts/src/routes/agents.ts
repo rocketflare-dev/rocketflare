@@ -19,9 +19,13 @@ import {
   interruptInboxQuerySchema,
   resolveInterruptRequestSchema,
 } from '../ai/interrupts'
-import { agentRunEventSchema, agentRunRowQuerySchema, agentStatsQuerySchema } from '../registry/agents'
-import type { KitContractsSlice } from '../registry/contracts'
 import { paginatedResponse } from '../pagination'
+import {
+  agentRunEventSchema,
+  agentRunRowQuerySchema,
+  agentStatsQuerySchema,
+} from '../registry/agents'
+import type { KitContractsSlice } from '../registry/contracts'
 import { defineRoute, type RouteError } from './contract'
 
 type Agents = KitContractsSlice<'agents'>

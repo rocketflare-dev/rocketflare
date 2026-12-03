@@ -12,8 +12,8 @@
  * usage never came back to record.
  */
 
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { ChatClient, ChatParams } from '@rocketflare/kit-ai/models/types'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { AgentCancelledError } from '../runs/internal/runs'
 
 /** How often a running attempt reads its own row for a cancel. */

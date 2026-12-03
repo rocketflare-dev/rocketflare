@@ -10,19 +10,27 @@
  *
  * The OAuth/OIDC callback's case lives in `auth-oidc.test.ts`, beside the fake issuer.
  */
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
+
+import type { Database } from '@rocketflare/kit-core/db/client'
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import { createRouter } from '@rocketflare/kit-core/http/router'
 import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
   requestMagicLink,
   requestSignInEmail as sendSignInEmail,
 } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
-import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
-import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
-import { createRouter } from '@rocketflare/kit-core/http/router'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
 import { type AppConfig, loadConfig } from '@/config'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
@@ -31,10 +39,11 @@ import { createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testDatabaseMiddleware } from '../helpers/entry-points'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 vi.mock('@/units/sso', async () => {
-  const { evaluateSsoPolicyForAll } = await import('@rocketflare/kit-core/identity/sign-in/sso-policy')
+  const { evaluateSsoPolicyForAll } = await import(
+    '@rocketflare/kit-core/identity/sign-in/sso-policy'
+  )
   const fixtures = [
     {
       shared: { id: 'acme' },

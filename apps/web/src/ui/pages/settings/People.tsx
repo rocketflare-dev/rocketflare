@@ -15,9 +15,8 @@ import {
   UserGroupIcon,
   UserPlusIcon,
 } from '@heroicons/react/24/outline'
-import type { TenantMemberField } from '@rocketflare/kit-contracts/registry/subjects'
 import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import { useState } from 'react'
+import type { TenantMemberField } from '@rocketflare/kit-contracts/registry/subjects'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import {
   ConfirmModal,
@@ -26,14 +25,23 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
+import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useFlash } from '@rocketflare/kit-ui/hooks/useFlash'
-import { useInvitations, useResendInvitation, useRevokeInvitation } from '@rocketflare/kit-ui/hooks/useInvitations'
+import {
+  useInvitations,
+  useResendInvitation,
+  useRevokeInvitation,
+} from '@rocketflare/kit-ui/hooks/useInvitations'
 import { useMemberAccess } from '@rocketflare/kit-ui/hooks/useMemberAccess'
-import { useMembers, useRemoveMember, useUpdateMemberRole } from '@rocketflare/kit-ui/hooks/useMembers'
+import {
+  useMembers,
+  useRemoveMember,
+  useUpdateMemberRole,
+} from '@rocketflare/kit-ui/hooks/useMembers'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
 import { useRoleLabel } from '@rocketflare/kit-ui/hooks/useRoleLabel'
-import { formatDate, timeAgo } from '@rocketflare/kit-ui/display/format'
+import { useState } from 'react'
 import { InviteModal } from './InviteModal'
 import { MemberGroupsModal } from './MemberGroupsModal'
 

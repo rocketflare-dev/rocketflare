@@ -9,11 +9,11 @@
  * installed is inert. With no rows every cap is what it was.
  */
 import type { BudgetOverrideScope } from '@rocketflare/kit-contracts/budgets'
-import { bigint, integer, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { bigint, integer, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 
 export const budgetOverrides = pgTable(
   'budget_overrides',

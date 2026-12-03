@@ -15,12 +15,12 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { uiExtensionSources, uiExtensions } from '@/plugins/api/ui'
 import App from '@/ui/App'
 import { kitUi } from '@/ui/kit'
-import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import {
   makeSession,
   makeTenant,

@@ -21,6 +21,7 @@
  *   state.
  */
 
+import { kitCustom } from '@rocketflare/kit-ai/chat/internal/agui'
 import {
   AguiEventType,
   KIT_CUSTOM_EVENTS,
@@ -28,8 +29,8 @@ import {
   toAguiInterrupt,
 } from '@rocketflare/kit-contracts/ai/agui'
 import type { AgentArtifact } from '@rocketflare/kit-contracts/ai/artifacts'
-import { agentDecisionEventDataSchema } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { documentCardsFromToolResult } from '@rocketflare/kit-contracts/ai/embeddings'
+import { agentDecisionEventDataSchema } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import type { AgentRunInterrupt } from '@rocketflare/kit-contracts/ai/interrupts'
 import {
   agentInterruptResolvedEventDataSchema,
@@ -38,7 +39,6 @@ import {
 import { entityCardsFromToolResult } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import type { AgentRun, AgentRunEvent } from '@rocketflare/kit-contracts/registry/agents'
 import { isRunActive } from '@rocketflare/kit-contracts/registry/agents'
-import { kitCustom } from '@rocketflare/kit-ai/chat/internal/agui'
 
 /**
  * The rows a run's timeline needs that are NOT in `agent_run_events`. The log records WHERE an ask

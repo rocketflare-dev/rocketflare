@@ -5,13 +5,13 @@
  */
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { Tool } from '../agent-loop'
 
 /** The slice of `AgentContext` the tools need — structural so tests pass `{ db, cfg, env, scope }`. */

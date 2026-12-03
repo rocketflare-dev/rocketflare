@@ -4,9 +4,12 @@
  * click narrows the list to.
  */
 import type { HomeAgents, HomeRun } from '@rocketflare/kit-contracts/home'
-import { type AgentRunStatus, agentRunStatusSchema } from '@rocketflare/kit-contracts/registry/agents'
-import type { ChartDay } from '../shared'
+import {
+  type AgentRunStatus,
+  agentRunStatusSchema,
+} from '@rocketflare/kit-contracts/registry/agents'
 import { runDuration } from '../../display/format'
+import type { ChartDay } from '../shared'
 
 export function chartDays(days: HomeAgents['days']): ChartDay[] {
   return days.map(({ date, ...values }) => ({ date, values }))

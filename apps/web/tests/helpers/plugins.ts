@@ -8,10 +8,11 @@
  * the default state.
  */
 
+import { eventNameProblem } from '@rocketflare/kit-contracts/plugins/types'
 import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
-import { eventNameProblem } from '@rocketflare/kit-contracts/plugins/types'
 import { UPLOAD_TARGET_PATTERN } from '@rocketflare/kit-contracts/uploads'
+import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import {
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
   MAX_PUBLIC_MOUNT_BODY_BYTES,
@@ -22,7 +23,6 @@ import {
   reachesAdminBundle,
   SITE_ASSETS_PATH,
 } from '@rocketflare/kit-core/http/middleware/security-headers'
-import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import type {
   AnyServerPlugin,
   PluginPublicMountOptions,

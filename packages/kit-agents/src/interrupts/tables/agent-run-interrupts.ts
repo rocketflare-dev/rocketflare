@@ -21,14 +21,17 @@
  * whole migration, which is why nothing else here names a run.
  */
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
-import { AGENT_INTERRUPT_KINDS, AGENT_INTERRUPT_STATUSES } from '@rocketflare/kit-contracts/ai/interrupts'
+import {
+  AGENT_INTERRUPT_KINDS,
+  AGENT_INTERRUPT_STATUSES,
+} from '@rocketflare/kit-contracts/ai/interrupts'
+import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations, sql } from 'drizzle-orm'
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { agentRuns } from '../../runs/tables/agent-runs'
-import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
 
 export const agentRunInterrupts = pgTable(
   'agent_run_interrupts',

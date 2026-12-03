@@ -4,22 +4,27 @@
  * that run: the chatting person, the MCP client's person, and an agent run's actor (its requester
  * while their grant holds, else its unit). A plugin reads it as `toolCtx(ctx).actor`.
  */
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
+import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
-import type { AgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
-import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
@@ -30,7 +35,6 @@ import { connectMcp, enableMcp, mcpClient, mcpTestEnv } from '../helpers/mcp'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

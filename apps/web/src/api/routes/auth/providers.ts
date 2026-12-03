@@ -4,11 +4,14 @@
  * `GET /auth/:provider?link=1` (oauth.ts).
  */
 
-import { listProviderLinks, unlinkProvider } from '@rocketflare/kit-core/identity/providers/oauth-providers'
-import { getProvider } from '@rocketflare/kit-core/identity/providers'
-import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
 import { NotFoundError, UnauthorizedError } from '@rocketflare/kit-core/http/errors'
+import { resolveCookieAuth } from '@rocketflare/kit-core/http/middleware/auth'
 import { createRouter } from '@rocketflare/kit-core/http/router'
+import { getProvider } from '@rocketflare/kit-core/identity/providers'
+import {
+  listProviderLinks,
+  unlinkProvider,
+} from '@rocketflare/kit-core/identity/providers/oauth-providers'
 
 export const providerManagementRouter = createRouter()
 

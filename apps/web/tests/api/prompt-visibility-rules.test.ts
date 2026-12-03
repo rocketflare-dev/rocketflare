@@ -11,13 +11,17 @@
  * - a unit's prompt, `tenant` or `groups`, is hidden from a member who may not open the unit;
  * - hidden is left out of the list and is the unknown-key 404, never a 403.
  */
-import { beforeAll, describe, expect, it } from 'vitest'
+
 import { getPromptAs, listPromptsAs } from '@rocketflare/kit-ai/prompts/prompt-admin'
-import { canSeePrompt, type PromptViewer } from '../../../../packages/kit-ai/src/prompts/prompt-visibility'
-import { promptOverrides } from '@/db/schema'
-import { kit } from '@/kit'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { DomainRoles } from '@rocketflare/kit-core/permissions/internal/domains'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { promptOverrides } from '@/db/schema'
+import { kit } from '@/kit'
+import {
+  canSeePrompt,
+  type PromptViewer,
+} from '../../../../packages/kit-ai/src/prompts/prompt-visibility'
 import { createTestTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'

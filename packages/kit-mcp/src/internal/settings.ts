@@ -6,18 +6,22 @@
  * decision: the `/mcp` server and the settings page's "exposed" column both call it, so the page
  * can never claim a tool is hidden that a client can call.
  */
+
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import {
+  mcpToolProfile,
+  mcpUnavailableReason,
+} from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type {
   McpConnectPolicy,
   McpSettings,
   UpdateMcpSettingsRequest,
 } from '@rocketflare/kit-contracts/mcp'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import { type RoleMatrix, roleHolds, roleProperties } from '@rocketflare/kit-core/permissions/roles'
 import { eq } from 'drizzle-orm'
 import { type McpSettingsRow, mcpSettings } from '../schema'
 import type { McpDatabase } from './database'
-import { type RoleMatrix, roleHolds, roleProperties } from '@rocketflare/kit-core/permissions/roles'
-import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { mcpToolProfile, mcpUnavailableReason } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 
 export const DEFAULT_MCP_SETTINGS: McpSettings = {
   enabled: false,

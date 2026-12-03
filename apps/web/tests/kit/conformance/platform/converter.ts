@@ -35,8 +35,8 @@
  * `toMarkdown`; `contentTypes` is exactly the `convert`-kind upload types.
  */
 import { DOCUMENT_UPLOAD_TYPES } from '@rocketflare/kit-contracts/ai/embeddings'
-import { expect, it } from 'vitest'
 import type { DocumentConverter } from '@rocketflare/kit-core/platform/types'
+import { expect, it } from 'vitest'
 import { conformance } from '../index'
 
 /** A fresh converter, and how the suite steers what the next conversion meets. */

@@ -6,15 +6,9 @@
  * a live replay re-runs only `{ replay: 'rerun' }` effects and asks only what the record cannot answer.
  */
 
-import type { TriageResearchInput } from '@rocketflare/shared/ai/agents'
-import type { DecisionAnswers, DecisionRequest } from '@rocketflare/kit-contracts/ai/internal/decisions'
-import { count, eq, sql } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { decideWithShapes } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { triageResearchAgent } from '@/api/services/agents/examples/triage-research'
-import { effectKey } from '../../../../packages/kit-agents/src/runtime/keys'
-import { agentDirectory } from '@/api/services/agents/registry'
+import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { decideWithShapes } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
   diffJson,
   listReplayableRuns,
@@ -23,17 +17,31 @@ import {
   replayRun,
   verdictOf,
 } from '@rocketflare/kit-agents/runtime/internal/replay'
-import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
 } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
+import type {
+  DecisionAnswers,
+  DecisionRequest,
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { TriageResearchInput } from '@rocketflare/shared/ai/agents'
+import { count, eq, sql } from 'drizzle-orm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { triageResearchAgent } from '@/api/services/agents/examples/triage-research'
+import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import {
   agentRunArtifacts,
@@ -42,13 +50,12 @@ import {
   agentRunEvents,
   aiUsage,
 } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import { effectKey } from '../../../../packages/kit-agents/src/runtime/keys'
 import { FakeChatClient, type FakeScript } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 

@@ -8,9 +8,9 @@
  * safe, because only passages still without a context are asked about again.
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { contextualizeDocument } from './internal/contextualize'
-import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 
 export async function handleDocumentContextualize(
   job: JobOf<'document.contextualize'>,

@@ -8,24 +8,19 @@
  * the trace's job, and a timeline is read on a phone).
  */
 
+import { type RunSpend, runSpend } from '@rocketflare/kit-ai/spend/usage'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import type { AgentTimelineEntry } from '@rocketflare/kit-contracts/registry/agent-timeline'
 import type { AgentRunTimeline } from '@rocketflare/kit-contracts/registry/agents'
 import { and, asc, eq } from 'drizzle-orm'
-import {
-  type AgentRunRow,
-  agentRunEffects,
-  agentRuns,
-  agentRunTurns,
-} from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { type RunSpend, runSpend } from '@rocketflare/kit-ai/spend/usage'
+import { runTreeSpend } from '../budgets/internal/run-spend'
 import { budgetFor } from '../budgets/meter'
 import type { AgentsConfig } from '../config'
-import { listDecisions } from '../runtime/internal/decisions'
 import type { AgentDirectory } from '../definition'
+import type { AgentsDatabase } from '../internal/database'
 import { listInterrupts } from '../interrupts/interrupts'
-import { runTreeSpend } from '../budgets/internal/run-spend'
+import { listDecisions } from '../runtime/internal/decisions'
+import { type AgentRunRow, agentRunEffects, agentRuns, agentRunTurns } from '../schema'
 import { agentVersionOf, listEvents, toAgentRun } from './internal/runs'
 
 /** Runtime bookkeeping effects are shown as what they are, not as an agent's `once`. */

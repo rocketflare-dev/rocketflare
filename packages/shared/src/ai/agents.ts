@@ -7,8 +7,8 @@
  * `../units.ts`, the composition module this file already reads).
  */
 
-import type { z } from 'zod'
 import type { AgentKeyFrom } from '@rocketflare/kit-contracts/registry/agents'
+import type { z } from 'zod'
 import { type CONTRACT_UNITS, contracts } from '../units'
 
 export {

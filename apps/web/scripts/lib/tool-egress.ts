@@ -5,16 +5,17 @@
  * and the governance findings — the trifecta and each agent's `maxAutonomy`
  * (`src/api/services/agents/inventory.ts`). Nothing here imports the app.
  */
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+
 import type { AgentDirectory } from '@rocketflare/kit-agents/definition'
 import {
   buildInventory,
   governanceFindings,
   type InventorySourceUnit,
 } from '@rocketflare/kit-agents/governance/inventory'
+import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
 import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/context'
 import { readToolEgress, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
-import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { ConfigLoader } from '@rocketflare/kit-core/platform/host'
 
 /** What the report reads from the app: its units, its contracts, its config loader and its agents. */

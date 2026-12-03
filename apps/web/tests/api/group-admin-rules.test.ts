@@ -13,10 +13,6 @@
  *   `entity.changed` tenant-wide plus `access.changed` to exactly the people whose access moved.
  */
 
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { countGroupGrants } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   addGroupMembersAs,
   createGroupAs,
@@ -34,7 +30,18 @@ import {
   updateGroupTypeAs,
 } from '@rocketflare/kit-core/org/group-admin'
 import { deleteGroup, groupIdsOfType } from '@rocketflare/kit-core/org/internal/groups'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { countGroupGrants } from '@rocketflare/kit-core/permissions/internal/access'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  createTestEnv,
+  stubs,
+  testHub,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import {
   activityEvents,
   documentGroups,
@@ -43,13 +50,10 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
-import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv, stubs, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

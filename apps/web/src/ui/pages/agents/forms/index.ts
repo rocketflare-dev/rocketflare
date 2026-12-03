@@ -8,9 +8,10 @@
  * registered here, then one built from the agent's own JSON Schema, then the JSON textarea. Every
  * page that opens `RunAgentModal` passes it this `formFor`.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
 import { createFormFor } from '@rocketflare/kit-ui/components/agents/forms/registry'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { kitUi } from '@/ui/kit'
 import { researchTopicForm } from './research-topic'
 import { summarizeTextForm } from './summarize-text'

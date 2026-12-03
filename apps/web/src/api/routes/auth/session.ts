@@ -6,17 +6,24 @@
  */
 import type { LogoutResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { selectTenantRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
-import { serverUnits } from '../../../units/server'
-import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { authMethods, selectSessionTenant, signOut } from '@rocketflare/kit-core/identity/sessions/session-actions'
-import { resolveCookieAuth, resolveCookieAuthAllowingSuspended } from '@rocketflare/kit-core/http/middleware/auth'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { UnauthorizedError } from '@rocketflare/kit-core/http/errors'
+import {
+  resolveCookieAuth,
+  resolveCookieAuthAllowingSuspended,
+} from '@rocketflare/kit-core/http/middleware/auth'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { makeDefer, requireMultiTenant } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { buildSessionResponse } from '@rocketflare/kit-core/identity/admission'
+import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
+import {
+  authMethods,
+  selectSessionTenant,
+  signOut,
+} from '@rocketflare/kit-core/identity/sessions/session-actions'
+import { serverUnits } from '../../../units/server'
 
 export const sessionRouter = createRouter()
 

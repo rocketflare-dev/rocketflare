@@ -3,14 +3,15 @@
  * the route answers the same 202 and neither mints a token nor sends anything. The window belongs to
  * the MAILBOX: `+tag` spellings of one address, and dotted spellings of a Gmail address, share it.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { canonicalMailbox } from '../../../../../packages/kit-core/src/email/mailbox'
 import { magicLinkTokens } from '@/db/schema'
+import { canonicalMailbox } from '../../../../../packages/kit-core/src/email/mailbox'
 import { uniqueId } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const recipient = () => `recipient_${uniqueId().toLowerCase()}@example.test`

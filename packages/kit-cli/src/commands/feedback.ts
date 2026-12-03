@@ -8,8 +8,8 @@
 import { listFeedbackRoute } from '@rocketflare/kit-contracts/routes/feedback'
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
-import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 interface FeedbackListOptions {
   rating?: 'up' | 'down'

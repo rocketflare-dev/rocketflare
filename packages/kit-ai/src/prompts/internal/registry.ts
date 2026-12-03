@@ -18,10 +18,10 @@ import {
 import { CORE_UNIT_ID, type RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { RegisteredUnits } from '@rocketflare/kit-contracts/registry/registry'
 import type { DeclaredBy } from '@rocketflare/kit-contracts/registry/units'
-import { and, eq } from 'drizzle-orm'
-import { type PromptOverrideRow, promptOverrides } from '../../schema'
-import type { AiInferenceDatabase } from '../../models/internal/database'
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { and, eq } from 'drizzle-orm'
+import type { AiInferenceDatabase } from '../../models/internal/database'
+import { type PromptOverrideRow, promptOverrides } from '../../schema'
 
 const CHAT_DEFAULT = `You are the assistant built into {{appName}}, helping {{userName}} at {{tenantName}}.
 

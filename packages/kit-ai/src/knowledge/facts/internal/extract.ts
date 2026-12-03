@@ -48,8 +48,26 @@ import {
   type SourceKind,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
+import { stripControlChars } from '@rocketflare/kit-core/db/internal/text'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import { activeSpan, traceStep } from '@rocketflare/kit-core/observability/internal/context'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import type { HostSlice } from '@rocketflare/kit-core/platform/host'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { tenants } from '@rocketflare/kit-core/schema'
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { z } from 'zod'
+import type { AiConfig } from '../../../config'
+import { AiNotConfiguredError } from '../../../models/internal/errors'
+import { type ResolvedChat, resolveChat, resolveEmbeddings } from '../../../models/internal/resolve'
+import { traceChatClient } from '../../../models/internal/tracing'
+import { addUsage, ZERO_USAGE } from '../../../models/types'
+import { resolvePrompt } from '../../../prompts/internal/registry'
 import {
   chunks,
   type DocumentRow,
@@ -57,24 +75,7 @@ import {
   knowledgeEntities,
   knowledgeFacts,
 } from '../../../schema'
-import type { AiKnowledgeDatabase } from '../../internal/database'
 import type { AiSpendDatabase } from '../../../spend/internal/database'
-import { tenants } from '@rocketflare/kit-core/schema'
-import type { HostSlice } from '@rocketflare/kit-core/platform/host'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { activeSpan, traceStep } from '@rocketflare/kit-core/observability/internal/context'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { stripControlChars } from '@rocketflare/kit-core/db/internal/text'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import { callStructuredTool, StructuredOutputError } from '../../../tool-loop/agent-loop'
-import type { AiConfig } from '../../../config'
-import { visibleDocuments } from '../../documents/document-visibility'
-import { AiNotConfiguredError } from '../../../models/internal/errors'
-import { type ResolvedChat, resolveChat, resolveEmbeddings } from '../../../models/internal/resolve'
-import { traceChatClient } from '../../../models/internal/tracing'
-import { addUsage, ZERO_USAGE } from '../../../models/types'
 import {
   embedCounted,
   knowledgeExtractionAllowed,
@@ -82,10 +83,9 @@ import {
   recordUsage,
   secondsUntilNextUtcDay,
 } from '../../../spend/usage'
-import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
-import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
-import { resolvePrompt } from '../../../prompts/internal/registry'
-import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { callStructuredTool, StructuredOutputError } from '../../../tool-loop/agent-loop'
+import { visibleDocuments } from '../../documents/document-visibility'
+import type { AiKnowledgeDatabase } from '../../internal/database'
 import { resolveDatePhrase } from '../dates'
 import {
   commitPlanned,
@@ -107,7 +107,6 @@ import {
 import { judgedPairId, loadJudged, storeJudgements } from '../judgements'
 import { nudgeKnowledgeChange, reviewersOfDocument } from '../notify'
 import { locateQuote } from '../quotes'
-import { knowledgeEntityTypes } from './registry'
 import { decidedSql, removeDocumentFacts, removeFacts } from '../remove'
 import { recomputeKey } from '../review'
 import {
@@ -119,6 +118,7 @@ import {
 } from '../state'
 import type { EntityTypeRegistration } from '../types'
 import { coerceFactValue, factCompareKey, valueKey, valueRefOf, valueText } from '../values'
+import { knowledgeEntityTypes } from './registry'
 
 /** The feature flag that turns extraction on for a tenant (default OFF). */
 export const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts' as const

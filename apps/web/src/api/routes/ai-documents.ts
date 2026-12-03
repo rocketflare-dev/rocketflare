@@ -14,16 +14,7 @@
  * return `pending` and a `document.index` job finishes them. `/facets`, `/health`, `/reembed` and
  * `/contextualize` are registered BEFORE `GET /:id`.
  */
-import {
-  documentContentQuerySchema,
-  documentListQuerySchema,
-  ingestTextRequestSchema,
-  searchRequestSchema,
-} from '@rocketflare/kit-contracts/ai/embeddings'
-import { setVisibilityRequestSchema } from '@rocketflare/kit-contracts/org/groups'
-import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+
 import {
   deleteDocument,
   documentFacets,
@@ -40,6 +31,16 @@ import {
   searchDocuments,
   setDocumentVisibility,
 } from '@rocketflare/kit-ai/knowledge/documents/documents'
+import {
+  documentContentQuerySchema,
+  documentListQuerySchema,
+  ingestTextRequestSchema,
+  searchRequestSchema,
+} from '@rocketflare/kit-contracts/ai/embeddings'
+import { setVisibilityRequestSchema } from '@rocketflare/kit-contracts/org/groups'
+import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'

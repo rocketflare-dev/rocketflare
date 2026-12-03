@@ -1,7 +1,7 @@
+import { OrgSwitcher } from '@rocketflare/kit-ui/components/shell/OrgSwitcher'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { OrgSwitcher } from '@rocketflare/kit-ui/components/shell/OrgSwitcher'
 import {
   IDS,
   makeSession,

@@ -19,26 +19,26 @@
  * `storage_not_configured` at the point the bytes are needed, after the lookups.
  */
 import { filePath, isEmbeddableMimeType, isInlineMimeType } from '@rocketflare/kit-contracts/files'
-import { and, eq } from 'drizzle-orm'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import { documents } from '../tables/documents'
+import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import { type FileRow, files } from '@rocketflare/kit-core/files/internal/tables/files'
-import type { AiKnowledgeDatabase } from '../internal/database'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
-import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
   ServiceUnavailableError,
 } from '@rocketflare/kit-core/http/errors'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { type AccessScope, accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
+import { and, eq } from 'drizzle-orm'
+import type { AiKnowledgeDatabase } from '../internal/database'
+import { documents } from '../tables/documents'
 import { visibleDocuments } from './document-visibility'
 
 /** Who acts, in which tenant, and the storage seam (null = no `FILES` binding). */

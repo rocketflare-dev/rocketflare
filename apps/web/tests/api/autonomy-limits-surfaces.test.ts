@@ -6,13 +6,15 @@
  * call log). Reads are untouched, other units are untouched, and another organisation's limit
  * changes nothing here. The tools arrive the way a real one would, from a plugin.
  */
+
+import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import type { MaxAutonomy } from '@rocketflare/kit-contracts/ai/governance'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { autonomyLimits, mcpToolCalls } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { aguiFrames, FakeChatClient } from '../helpers/ai'
@@ -21,7 +23,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { callMcpTool } from '../helpers/mcp'
 import { json, request } from '../helpers/request'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const LIMITED = 'limited-fixture'
 const OTHER = 'other-fixture'

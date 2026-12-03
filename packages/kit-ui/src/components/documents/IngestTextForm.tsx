@@ -3,13 +3,16 @@
  * optional source and who can see it, validated with `ingestTextRequestSchema`. What the add did
  * shows beside the button (toasts are for errors only); the form clears on success.
  */
-import { INGEST_TEXT_MAX_CHARS, ingestTextRequestSchema } from '@rocketflare/kit-contracts/ai/embeddings'
+import {
+  INGEST_TEXT_MAX_CHARS,
+  ingestTextRequestSchema,
+} from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
 import { type FormEvent, useState } from 'react'
-import { AccessPicker, FieldError, fieldErrorFor } from '../shared'
 import { useAuth } from '../../hooks/useAuth'
 import { useIngestText } from '../../hooks/useDocuments'
 import { useShareableGroups } from '../../hooks/useShareableGroups'
+import { AccessPicker, FieldError, fieldErrorFor } from '../shared'
 
 type Issue = { path: PropertyKey[]; message: string }
 

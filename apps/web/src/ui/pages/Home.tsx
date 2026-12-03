@@ -13,14 +13,15 @@
  * gated by its unit's domain); Home never names a plugin. The core quick links are data in
  * `./home-links`, which the navigation search lists.
  */
-import { type ComponentType, Suspense } from 'react'
-import { Link } from 'react-router'
-import { ErrorBoundary } from '@rocketflare/kit-ui/components/shell/ErrorBoundary'
+
 import { PluginHomeCards } from '@rocketflare/kit-ui/components/plugins/PluginHomeCards'
 import { SectionPanel, SectionPanelSkeleton } from '@rocketflare/kit-ui/components/shared'
+import { ErrorBoundary } from '@rocketflare/kit-ui/components/shell/ErrorBoundary'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { useKitUi } from '@rocketflare/kit-ui/kit-ui'
+import { type ComponentType, Suspense } from 'react'
+import { Link } from 'react-router'
 import type { QuickLink } from './home-links'
 import { HOME_SECTIONS, type HomePlacement, type HomeSection, sectionsFor } from './home-sections'
 

@@ -10,8 +10,8 @@
  */
 import { createMiddleware } from 'hono/factory'
 import type { Locks, RateLimiter } from '../../platform/types'
-import type { AppEnv } from '../types'
 import { ConflictError, RateLimitedError } from '../errors'
+import type { AppEnv } from '../types'
 import { platformOf } from './platform'
 
 export interface RateLimitOptions {

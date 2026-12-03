@@ -8,13 +8,13 @@
  * the consumer must not silently drop uploads.
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
-import { and, eq } from 'drizzle-orm'
-import { documents } from '../../schema'
+import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import { and, eq } from 'drizzle-orm'
+import { documents } from '../../schema'
 import { ConversionFailedError } from './convert'
 import { afterTextIndexed, convertAndIndexDocument } from './ingest'
-import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 
 export async function handleDocumentConvert(
   job: JobOf<'document.convert'>,

@@ -6,19 +6,24 @@
  * — and the in-memory message the test kit hands handler tests (`MemoryInboundEmail`). The probe
  * host opens no database: the handler touches none.
  */
+
+import type { EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
+import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
+import { MemoryInboundEmail } from '@rocketflare/kit-core/testing/internal/email'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
+import {
+  createExecutionContext,
+  createTestEnv,
+  MemoryForwardableEmail,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   type DeliveredEmail,
   describeEmail,
   type EmailImplementation,
 } from '@testkit/conformance/platform/email'
-import type { EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
-import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
-import { createExecutionContext, createTestEnv, MemoryForwardableEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { MemoryInboundEmail } from '@rocketflare/kit-core/testing/internal/email'
 
 const cloudflare: EmailImplementation = {
   name: 'Cloudflare Email Routing',

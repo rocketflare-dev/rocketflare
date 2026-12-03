@@ -10,21 +10,22 @@
  * the agent's own ceiling and its audit facts; otherwise the strictest limit the organisation set
  * on any agent or unit applies. Either way the trifecta is refused and every call is audited.
  */
-import type { MaxAutonomy } from '@rocketflare/kit-contracts/ai/governance'
-import { lowerAutonomy } from '@rocketflare/kit-contracts/ai/governance'
-import { and, eq } from 'drizzle-orm'
-import { agentRuns } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { autonomyLimits } from '@rocketflare/kit-ai/schema'
+
 import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
-import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { autonomyLimits } from '@rocketflare/kit-ai/schema'
 import { type ToolApproval, ToolLoopAdmission } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { admitAgentTools, tightenTools } from '@rocketflare/kit-ai/tool-loop/internal/governance'
-import { auditedTools, type ToolAuditDeps } from './audit'
-import { tenantAutonomyFor } from './autonomy-limits'
+import type { MaxAutonomy } from '@rocketflare/kit-contracts/ai/governance'
+import { lowerAutonomy } from '@rocketflare/kit-contracts/ai/governance'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { and, eq } from 'drizzle-orm'
 import type { AgentsConfig } from '../config'
 import type { AgentDirectory } from '../definition'
+import type { AgentsDatabase } from '../internal/database'
+import { agentRuns } from '../schema'
+import { auditedTools, type ToolAuditDeps } from './audit'
+import { tenantAutonomyFor } from './autonomy-limits'
 
 /**
  * A run's admission: before the first turn the loop's tools are refused above the lower of the

@@ -6,7 +6,8 @@
  * `agent_runs_not_configured` and the 409 `interrupt_not_pending` toast nothing, any other failure
  * of a write toasts; a stream refused before its first frame rejects with the envelope.
  */
-import { describe, expect, it } from 'vitest'
+
+import { ApiError, setUnauthorizedHandler } from '@rocketflare/kit-ui/api/api-client'
 import {
   isAgentRunsNotConfigured,
   isInterruptNotPending,
@@ -22,9 +23,9 @@ import {
   useResolveInterrupt,
   useSendSteering,
 } from '@rocketflare/kit-ui/hooks/useAgents'
-import { useRunStream } from '../../../../packages/kit-ui/src/hooks/useRunStream'
 import { useSetAutonomyLimit, useUnitInventory } from '@rocketflare/kit-ui/hooks/useUnitInventory'
-import { ApiError, setUnauthorizedHandler } from '@rocketflare/kit-ui/api/api-client'
+import { describe, expect, it } from 'vitest'
+import { useRunStream } from '../../../../packages/kit-ui/src/hooks/useRunStream'
 import { streamRunAgui } from '../../../../packages/kit-ui/src/streams/runAguiStream'
 import { envelope, type PinCase, pinRequests, recordFetch } from './helpers/route-pins'
 

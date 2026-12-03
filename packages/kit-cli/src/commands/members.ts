@@ -4,8 +4,8 @@
 // which `pnpm examples remove example-cli-commands` takes out, leaving this file.
 import { listMembersRoute } from '@rocketflare/kit-contracts/routes/members'
 import { type CommandContext, requireClient } from '../context'
-import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 interface ListOptions {
   page?: number

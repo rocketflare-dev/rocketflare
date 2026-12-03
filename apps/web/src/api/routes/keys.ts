@@ -8,11 +8,15 @@
  */
 import { createApiKeyRequestSchema } from '@rocketflare/kit-contracts/identity/api-keys'
 import { paginationQuerySchema } from '@rocketflare/kit-contracts/pagination'
-import { createApiKeyAs, listApiKeys, revokeApiKeyAs } from '@rocketflare/kit-core/identity/api-keys/api-key-admin'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import {
+  createApiKeyAs,
+  listApiKeys,
+  revokeApiKeyAs,
+} from '@rocketflare/kit-core/identity/api-keys/api-key-admin'
 
 export const keysRouter = createRouter()
 

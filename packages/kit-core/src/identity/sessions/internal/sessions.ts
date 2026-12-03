@@ -10,14 +10,14 @@
  */
 
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
-import type { FeatureFlagEvaluation } from '@rocketflare/kit-contracts/registry/features'
 import type { MembershipRole, TenantStatus } from '@rocketflare/kit-contracts/org/tenants'
+import type { FeatureFlagEvaluation } from '@rocketflare/kit-contracts/registry/features'
 import { and, eq, isNull, lt, or, sql } from 'drizzle-orm'
-import { type KitDatabase, rows } from '../../../db/client'
-import { tenants, tenantUsers, type User, userSessions, users } from '../../../schema'
-import type { HeldDomainGrant, StoredDomainSetting } from '../../../permissions/internal/domains'
 import { hashToken } from '../../../crypto/internal/hash'
 import { randomToken } from '../../../crypto/internal/ids'
+import { type KitDatabase, rows } from '../../../db/client'
+import type { HeldDomainGrant, StoredDomainSetting } from '../../../permissions/internal/domains'
+import { tenants, tenantUsers, type User, userSessions, users } from '../../../schema'
 import { SESSION_TTL_MS } from '../cookies'
 
 export interface CreateSessionInput {

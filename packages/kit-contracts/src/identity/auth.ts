@@ -4,10 +4,10 @@
  * runs), `/auth/methods`, and the login/tenant-switch request bodies.
  */
 import { z } from 'zod'
-import { sessionAccessRequestSchema } from './access-requests'
+import { isSameOriginPath } from '../paths'
 import { packedRulesSchema } from '../registry/permissions'
 import { heldRoleSchema } from '../registry/roles'
-import { isSameOriginPath } from '../paths'
+import { sessionAccessRequestSchema } from './access-requests'
 
 export const userSchema = z.object({
   id: z.string().uuid(),

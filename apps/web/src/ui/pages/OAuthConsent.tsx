@@ -10,11 +10,11 @@
  */
 import { ExclamationTriangleIcon, LinkIcon } from '@heroicons/react/24/outline'
 import type { ConsentDetails } from '@rocketflare/kit-contracts/oauth'
-import { useSearchParams } from 'react-router'
 import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useConsentDecision, useConsentDetails } from '@rocketflare/kit-ui/hooks/useOAuthConsent'
+import { useSearchParams } from 'react-router'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 

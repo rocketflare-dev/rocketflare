@@ -9,6 +9,8 @@
  * confirmed by a person first (the run parks on the ask). It calls no model; replace the rule
  * with `ctx.decide(...)` and the trigger stays as it is.
  */
+
+import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
 import {
   EXAMPLE_LEAD_FOLLOW_UP_AGENT,
   EXAMPLE_LEAD_FOLLOW_UP_PROMPT,
@@ -20,7 +22,6 @@ import {
   leadFollowUpInputSchema,
   leadFollowUpOutputSchema,
 } from '@rocketflare/shared/example-sales/index'
-import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
 import type { z } from 'zod'
 import type { PluginAgent } from '@/plugins/api'
 import { agentCtx, eventTrigger } from '@/plugins/api'

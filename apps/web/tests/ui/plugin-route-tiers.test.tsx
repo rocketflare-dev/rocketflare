@@ -5,11 +5,11 @@
  */
 
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/ui/App'
-import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import { makeSession, makeTenant, stubFetch, stubSessionFetch } from './helpers/renderWithProviders'
 
 vi.mock('@/plugins/ui', async () => {

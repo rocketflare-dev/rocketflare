@@ -9,6 +9,7 @@
  *   documents answers exactly like a name nobody knows.
  */
 
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import {
   documentFactsResponseSchema,
   entityCardSchema,
@@ -16,12 +17,15 @@ import {
   knowledgeEntityListSchema,
   type LookupFactsResult,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import {
+  type AccessScope,
+  accessScopeForUser,
+} from '@rocketflare/kit-core/permissions/internal/access'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { type AccessScope, accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
-import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
-import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, knowledgeFacts } from '@/db/schema'
 import {
@@ -37,7 +41,6 @@ import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-fact
 import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
 import { withKitDefaultRoles } from '../../helpers/roles'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

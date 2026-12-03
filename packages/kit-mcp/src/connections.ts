@@ -10,15 +10,15 @@
  */
 import type { McpScope } from '@rocketflare/kit-contracts/mcp'
 import type { McpConnection } from '@rocketflare/kit-contracts/oauth'
-import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
-import { tenants, users } from '@rocketflare/kit-core/schema'
-import { mcpGrants, mcpToolCalls, oauthClients } from './schema'
-import type { McpDatabase } from './internal/database'
-import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { tenants, users } from '@rocketflare/kit-core/schema'
+import { and, count, desc, eq, gte, inArray, isNotNull, isNull } from 'drizzle-orm'
 import type { McpConfig } from './config'
+import type { McpDatabase } from './internal/database'
 import { mcpGrantLapsed } from './internal/tokens'
+import { mcpGrants, mcpToolCalls, oauthClients } from './schema'
 
 const DAY_MS = 24 * 60 * 60 * 1000
 

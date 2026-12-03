@@ -11,10 +11,10 @@
  * every tool execution is traced by the core tool runner, in chat and agent runs alike.
  */
 
+import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
 
 export { traceStep } from '@rocketflare/kit-core/observability/internal/context'
 export type {

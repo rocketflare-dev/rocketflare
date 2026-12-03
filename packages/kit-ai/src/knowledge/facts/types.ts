@@ -38,9 +38,9 @@ import type {
   EntityFactsSchema,
   EntityTypeDeclaration,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import type { AnyPgColumn, PgTable } from 'drizzle-orm/pg-core'
 
 /** What a resolver is given besides the mention: a database and WHOSE tenant (and reader) it is. */
 export interface EntityResolveScope {

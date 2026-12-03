@@ -6,9 +6,9 @@
  */
 import type { KitContracts, KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type { CoreUnit } from '../units/units'
-import type { DatabaseHandle } from '../db/client'
 import type { AppConfig } from '../config/registry'
+import type { DatabaseHandle } from '../db/client'
+import type { CoreUnit } from '../units/units'
 import type { DeferredWork } from './internal/deferred'
 import type { Platform } from './types'
 

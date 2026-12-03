@@ -5,8 +5,12 @@
  * `returnUrl`), and the magic link (validated with the shared schema, its refusal shown beside the
  * form, never toasted). `busy` names the one button working, so every other one is disabled.
  */
-import { type MagicLinkRequest, magicLinkRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
+
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import {
+  type MagicLinkRequest,
+  magicLinkRequestSchema,
+} from '@rocketflare/kit-contracts/identity/auth'
 import { pathOf } from '@rocketflare/kit-contracts/routes/contract'
 import {
   devLoginRoute,
@@ -15,10 +19,10 @@ import {
 } from '@rocketflare/kit-contracts/routes/session'
 import { type FormEvent, useEffect, useRef, useState } from 'react'
 import type { SetURLSearchParams } from 'react-router'
-import { fieldErrorFor } from '../components/shared'
 import { ApiError } from '../api/api-client'
-import { hardNavigate } from '../navigation/navigation'
 import { callRoute } from '../api/route-call'
+import { fieldErrorFor } from '../components/shared'
+import { hardNavigate } from '../navigation/navigation'
 
 export function useSignIn({
   returnUrl,

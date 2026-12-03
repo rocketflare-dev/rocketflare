@@ -5,31 +5,16 @@
  * described on the entry, `scripts/seed.ts`.
  */
 import { createHash } from 'node:crypto'
-import { type TokenUsage, tokenUsageSchema } from '@rocketflare/kit-contracts/ai/chat'
+import { agentRunEvents, agentRuns } from '@rocketflare/kit-agents/schema'
 import {
-  type AiProvider,
-  DEFAULT_MODELS,
-  WORKERS_AI_CHAT_MODEL,
-} from '@rocketflare/kit-contracts/ai/config'
-import { estimateCostMicrocents } from '@rocketflare/kit-contracts/ai/pricing'
-import { agentStepEventDataSchema } from '@rocketflare/kit-contracts/registry/agents'
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { TenantRole } from '@rocketflare/kit-contracts/org/tenants'
-import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
-import { databaseUrlTarget } from '../../../../scripts/lib/bootstrap-lib.mjs'
-import { devPorts } from '../../../../scripts/lib/dev-ports.mjs'
-import { mintApiKey } from '@rocketflare/kit-core/identity/api-keys/internal/api-keys'
-import { chunkText, embeddingInput, headingPathLabel } from '@rocketflare/kit-ai/knowledge/documents/internal/chunking'
+  chunkText,
+  embeddingInput,
+  headingPathLabel,
+} from '@rocketflare/kit-ai/knowledge/documents/internal/chunking'
 import {
   DETERMINISTIC_EMBEDDING_MODEL,
   deterministicEmbedding,
 } from '@rocketflare/kit-ai/models/internal/deterministic-embedding'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
-import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
-import { createTenantForUser, getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
-import { closeAllDatabases, type Database, type KitDatabase } from '@rocketflare/kit-core/db/client'
-import { agentRunEvents, agentRuns } from '@rocketflare/kit-agents/schema'
 import {
   aiUsage,
   chunks,
@@ -38,6 +23,24 @@ import {
   documents,
   messages,
 } from '@rocketflare/kit-ai/schema'
+import { type TokenUsage, tokenUsageSchema } from '@rocketflare/kit-contracts/ai/chat'
+import {
+  type AiProvider,
+  DEFAULT_MODELS,
+  WORKERS_AI_CHAT_MODEL,
+} from '@rocketflare/kit-contracts/ai/config'
+import { estimateCostMicrocents } from '@rocketflare/kit-contracts/ai/pricing'
+import type { TenantRole } from '@rocketflare/kit-contracts/org/tenants'
+import { agentStepEventDataSchema } from '@rocketflare/kit-contracts/registry/agents'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
+import { closeAllDatabases, type Database, type KitDatabase } from '@rocketflare/kit-core/db/client'
+import { mintApiKey } from '@rocketflare/kit-core/identity/api-keys/internal/api-keys'
+import {
+  createTenantForUser,
+  getSingleTenant,
+} from '@rocketflare/kit-core/org/internal/tenant-creation'
 import {
   activityEvents,
   apiKeys,
@@ -49,6 +52,10 @@ import {
   tenantUsers,
   users,
 } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
+import { databaseUrlTarget } from '../../../../scripts/lib/bootstrap-lib.mjs'
+import { devPorts } from '../../../../scripts/lib/dev-ports.mjs'
 import {
   applySeedFeatures,
   parseSeedFeatureArgs,

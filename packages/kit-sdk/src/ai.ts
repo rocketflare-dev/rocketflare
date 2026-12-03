@@ -21,12 +21,6 @@
  * shape a plugin can get subtly wrong.
  */
 
-import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
-import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
-import type { AgentKey, RunSubject } from '@rocketflare/kit-contracts/registry/agents'
-import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import type { AgentDecide } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import {
   type AgentContext,
   type AgentDefinition,
@@ -35,6 +29,10 @@ import {
   type AgentInterruptAsk,
   agentDefinitions,
 } from '@rocketflare/kit-agents/definition'
+import type { AgentDecide } from '@rocketflare/kit-agents/runtime/internal/decisions'
+import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
 import type {
   CallStructuredToolOptions,
   RunToolLoopOptions,
@@ -47,31 +45,25 @@ import {
   ToolLoopAdmission,
   toolInputSchema,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
-import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
 import { noRequesterUrls } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
-import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
+import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
+import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import type { AgentKey, RunSubject } from '@rocketflare/kit-contracts/registry/agents'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
-import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
+import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
 import { filesStorage } from './storage'
 import type { Database, PluginBindings, PluginConfig, PluginContext, PluginPlatform } from './types'
 
-export type {
-  AgentDecide,
-  Decision,
-  PickOptions,
-  PickResult,
-  SiftOptions,
-  SiftResult,
-} from '@rocketflare/kit-agents/runtime/internal/decisions'
 export type {
   AgentContext,
   AgentEvent,
@@ -80,6 +72,27 @@ export type {
   OnceOptions,
 } from '@rocketflare/kit-agents/definition'
 export type { MapOptions } from '@rocketflare/kit-agents/runtime/fanout'
+export type {
+  AgentDecide,
+  Decision,
+  PickOptions,
+  PickResult,
+  SiftOptions,
+  SiftResult,
+} from '@rocketflare/kit-agents/runtime/internal/decisions'
+/**
+ * The retrieval primitives, for a plugin that searches a corpus of its own the way the kit
+ * searches `chunks`: `anyTermTsquery` (the lexical half's ANY-word tsquery), `candidatePoolSize`
+ * ("retrieve wide, fuse narrow") and `fuseByRank` (Reciprocal Rank Fusion, `k = 60`). Pure.
+ */
+export type { FusedItem } from '@rocketflare/kit-ai/knowledge/internal/fusion'
+export {
+  anyTermTsquery,
+  candidatePoolSize,
+  fuseByRank,
+} from '@rocketflare/kit-ai/knowledge/internal/fusion'
+export type { ChatMessage, StopReason } from '@rocketflare/kit-ai/models/types'
+export type { UsageInput } from '@rocketflare/kit-ai/spend/usage'
 // The types a tool's, a loop's or an agent's own signatures name: a plugin writing one names
 // them too (the call a handler is told about, a loop's steps, asks and limits, the authoriser).
 export type {
@@ -100,15 +113,6 @@ export type {
   ToolSurface,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 export type { EgressGuard } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
-/**
- * The retrieval primitives, for a plugin that searches a corpus of its own the way the kit
- * searches `chunks`: `anyTermTsquery` (the lexical half's ANY-word tsquery), `candidatePoolSize`
- * ("retrieve wide, fuse narrow") and `fuseByRank` (Reciprocal Rank Fusion, `k = 60`). Pure.
- */
-export type { FusedItem } from '@rocketflare/kit-ai/knowledge/internal/fusion'
-export { anyTermTsquery, candidatePoolSize, fuseByRank } from '@rocketflare/kit-ai/knowledge/internal/fusion'
-export type { ChatMessage, StopReason } from '@rocketflare/kit-ai/models/types'
-export type { UsageInput } from '@rocketflare/kit-ai/spend/usage'
 /**
  * What a unit's `tools(ctx)` builder is handed: the runtime's tool context, as the plugin surface
  * publishes it. Every context the kit builds carries `platform`; a plugin that assembles one by

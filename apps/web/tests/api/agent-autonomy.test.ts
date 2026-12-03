@@ -9,18 +9,24 @@
  *     in this release, not refused;
  *   - `GET /api/agents/inventory` answers admin+ with every unit, core first, and 403 below.
  */
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { enqueueRun, listEvents } from '@rocketflare/kit-agents/runs/internal/runs'
 import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { loadConfig } from '@/config'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
@@ -28,7 +34,6 @@ import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 

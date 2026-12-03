@@ -4,8 +4,8 @@
  * auth middleware — which reaches the plugin barrel — at module scope.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { AuthContext } from '../../../http/types'
 import { ForbiddenError } from '../../../http/errors'
+import type { AuthContext } from '../../../http/types'
 
 export const API_KEY_SESSION_PREFIX = 'api-key:'
 

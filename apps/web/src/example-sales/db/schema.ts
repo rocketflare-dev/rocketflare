@@ -1,6 +1,13 @@
 /** `example-sales`' one table, in the `example_` namespace every example shares. */
+
+import {
+  tenantIsolation,
+  tenantRef,
+  tenants,
+  timestamps,
+  users,
+} from '@rocketflare/kit-sdk/schema-symbols'
 import { index, integer, pgTable, text, uuid } from 'drizzle-orm/pg-core'
-import { tenantIsolation, tenantRef, tenants, timestamps, users } from '@rocketflare/kit-sdk/schema-symbols'
 
 export const exampleLeads = pgTable(
   'example_leads',

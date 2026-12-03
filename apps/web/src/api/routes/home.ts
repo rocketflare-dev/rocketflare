@@ -4,9 +4,9 @@
  * not see is `null`.
  */
 import { homeSummarySchema } from '@rocketflare/kit-contracts/home'
+import { homeSummary } from '@rocketflare/kit-core/home/home'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
-import { homeSummary } from '@rocketflare/kit-core/home/home'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 

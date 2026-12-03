@@ -9,13 +9,14 @@
  *
  * Queries are text + `$n` parameters, identical on both drivers.
  */
-import postgres from 'postgres'
+
 import {
   createNeonPool,
   type DatabaseDriver,
   databaseDriver,
   routeNeonThroughProxy,
 } from '@rocketflare/kit-core/db/client'
+import postgres from 'postgres'
 
 export type Query = <T = Record<string, unknown>>(text: string, params?: unknown[]) => Promise<T[]>
 

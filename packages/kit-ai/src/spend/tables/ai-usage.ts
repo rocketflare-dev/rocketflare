@@ -6,12 +6,12 @@
  * app supplies a pricing table — cheap to record now, impossible to backfill later.
  */
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
-import { sql } from 'drizzle-orm'
-import { bigint, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { sql } from 'drizzle-orm'
+import { bigint, index, integer, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 
 export const aiUsage = pgTable(
   'ai_usage',

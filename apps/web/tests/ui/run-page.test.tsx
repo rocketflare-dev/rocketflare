@@ -13,16 +13,17 @@
  * - an `entity.changed { entity: 'agent-run' }` nudge refetches the run and leaves
  *   `['agent-run-agui']` — the key the stream owns — untouched.
  */
+
+import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
+import { formatDuration, runWaitMs } from '@rocketflare/kit-ui/display/format'
+import { RUN_POLL_MS, runOwesAnswer, runPollInterval } from '@rocketflare/kit-ui/hooks/useAgents'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
-import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
-import { RUN_POLL_MS, runOwesAnswer, runPollInterval } from '@rocketflare/kit-ui/hooks/useAgents'
-import { formatDuration, runWaitMs } from '@rocketflare/kit-ui/display/format'
-import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
-import { websocketClient } from '../../../../packages/kit-ui/src/streams/websocketClient'
 import RunPage from '@/ui/pages/agents/RunPage'
+import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
+import { websocketClient } from '../../../../packages/kit-ui/src/streams/websocketClient'
 import { useWebSocketStore } from '../../../../packages/kit-ui/src/streams/websocketStore'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {

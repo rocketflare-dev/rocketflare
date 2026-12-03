@@ -8,7 +8,10 @@
  * Responses are parsed with the app's agent contracts (`useContracts()`): an agent no unit declares
  * fails the parse. The `…QueryOptions` factories take them as their first argument.
  */
-import type { AgentRunInterrupt, ResolveInterruptRequest } from '@rocketflare/kit-contracts/ai/interrupts'
+import type {
+  AgentRunInterrupt,
+  ResolveInterruptRequest,
+} from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type {
   AgentRun,
@@ -37,11 +40,11 @@ import {
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query'
-import { showToast } from '../components/shared/Toast'
 import { ApiError } from '../api/api-client'
-import { useContracts } from '../kit-ui'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { showToast } from '../components/shared/Toast'
+import { useContracts } from '../kit-ui'
 
 /** What these hooks parse with: the app's agent contracts (every unit's agent keys). */
 type AgentContracts = KitContractsSlice<'agents'>

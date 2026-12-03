@@ -6,6 +6,9 @@
  * cascades the assignment; a foreign config id is 404; an unknown key is 404; member writes 403;
  * 401 anon; a body that sets nothing is 400.
  */
+
+import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
+import { CORE_PROMPT_REGISTRY } from '@rocketflare/kit-ai/prompts/internal/registry'
 import {
   agentModelAssignmentSchema,
   agentModelsListResponseSchema,
@@ -15,9 +18,8 @@ import {
   DEFAULT_MODELS,
   WORKERS_AI_CHAT_MODEL,
 } from '@rocketflare/kit-contracts/ai/config'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
-import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
-import { CORE_PROMPT_REGISTRY } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { loadConfig } from '@/config'
 import {
   createTestSession,
@@ -30,7 +32,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

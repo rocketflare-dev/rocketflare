@@ -9,10 +9,11 @@
  * Also the neutral recording producer with the app's job contracts, as `@testkit/unit` publishes
  * it: `new RecordingJobsQueue()`.
  */
-import { cloudflareStorage } from '@rocketflare/kit-platform-cloudflare/storage'
+
 import type { JobContracts, Platform, StorageService } from '@rocketflare/kit-core/platform/types'
-import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { RecordingJobsQueue as NeutralRecordingJobsQueue } from '@rocketflare/kit-core/testing/internal/jobs-queue'
+import { cloudflareStorage } from '@rocketflare/kit-platform-cloudflare/storage'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { needTestApp, testApp } from './test-app'
 
 needTestApp()

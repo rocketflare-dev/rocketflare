@@ -3,8 +3,9 @@
  * Postgres refuses a NUL in `text` (22021) and in `jsonb` (22P05), so converted text and span
  * content are cleaned before every write.
  */
-import { describe, expect, it } from 'vitest'
+
 import { stripControlChars, stripControlCharsDeep } from '@rocketflare/kit-core/db/internal/text'
+import { describe, expect, it } from 'vitest'
 
 describe('stripControlChars', () => {
   it('removes NUL and C0 controls, keeps tab, line feed and carriage return', () => {

@@ -24,10 +24,11 @@
  * **Payloads are small by rule**: names, counts, token numbers, clipped tool inputs. Never a
  * prompt, a document, file bytes or a credential.
  */
-import type { ToolLoopEvent } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { AiError, describeAiError, redactSecrets } from '@rocketflare/kit-ai/models/internal/errors'
+
 import { summariseToolResult } from '@rocketflare/kit-ai/knowledge/tools/internal/event-summary'
+import { AiError, describeAiError, redactSecrets } from '@rocketflare/kit-ai/models/internal/errors'
 import type { ChatClient, ChatParams, ChatResult } from '@rocketflare/kit-ai/models/types'
+import type { ToolLoopEvent } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { AgentEvent } from '../definition'
 
 /** A tool input kept on a `tool.start` row, as JSON characters. Past it: a clipped preview. */

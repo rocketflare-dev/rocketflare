@@ -11,6 +11,13 @@
  * The example agents' own route behaviour (their defaults, their fields) is in their surfaces'
  * files (`agent-runs.test.ts`), which an app may delete with the example.
  */
+
+import { RECONCILE_LIVENESS_MS } from '@rocketflare/kit-agents/runs/internal/runs'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   agentListResponseSchema,
   agentRunWithEventsSchema,
@@ -19,7 +26,6 @@ import {
 } from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { RECONCILE_LIVENESS_MS } from '@rocketflare/kit-agents/runs/internal/runs'
 import { agentRunEvents, agentRuns } from '@/db/schema'
 import { fieldsFromJsonSchema } from '../../../../packages/kit-ui/src/components/agents/fields/schemaFields'
 import {
@@ -33,7 +39,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

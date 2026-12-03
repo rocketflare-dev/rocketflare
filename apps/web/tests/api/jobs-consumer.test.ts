@@ -5,9 +5,6 @@
  * `activity.record` → row. Every message gets and closes its own DB handle.
  */
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
 import {
   BACKOFF_BASE_SECONDS,
   BACKOFF_MAX_SECONDS,
@@ -15,15 +12,21 @@ import {
   processJobsBatch,
 } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import {
+  createTestEnv,
+  RecordingSendEmail,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, RecordingSendEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

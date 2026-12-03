@@ -4,16 +4,16 @@
  * different email is told so and offered a switch (sign out → login with this page as returnUrl).
  */
 import { CheckCircleIcon, ClockIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
-import { Link, Navigate, useNavigate, useParams } from 'react-router'
+import { ApiError } from '@rocketflare/kit-ui/api/api-client'
 import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
-import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
+import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
+import { formatDate } from '@rocketflare/kit-ui/display/format'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAcceptInvitation, useInvitationDetails } from '@rocketflare/kit-ui/hooks/useInvitations'
-import { ApiError } from '@rocketflare/kit-ui/api/api-client'
-import { formatDate } from '@rocketflare/kit-ui/display/format'
 import { loginUrl } from '@rocketflare/kit-ui/navigation/navigation'
+import { useState } from 'react'
+import { Link, Navigate, useNavigate, useParams } from 'react-router'
 
 export default function InviteAccept() {
   const { token = '' } = useParams()

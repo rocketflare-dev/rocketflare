@@ -15,6 +15,14 @@
  * Every row is the tenant's: the writers take the `tenantId` the run or the route already proved,
  * and the export filters by the caller's tenant before anything else.
  */
+
+import { redactSecrets } from '@rocketflare/kit-ai/models/internal/errors'
+import { aiUsage } from '@rocketflare/kit-ai/schema'
+import {
+  InterruptRequested,
+  type Tool,
+  type ToolApproval,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   AUDIT_EXPORT_MAX_LIMIT,
   type AuditEvent,
@@ -22,7 +30,20 @@ import {
   type AuditEventType,
   type AuditExportQuery,
 } from '@rocketflare/kit-contracts/ai/audit'
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
+import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { holdsIn, type RoleView } from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  type Actor,
+  actorColumns,
+  type PersonActor,
+} from '@rocketflare/kit-core/permissions/internal/actor'
+import { users } from '@rocketflare/kit-core/schema'
 import { and, asc, desc, eq, gt, gte, inArray, lt, lte, or, type SQL, sql } from 'drizzle-orm'
+import type { AgentsDatabase } from '../internal/database'
+import { runActor } from '../runs/run-actor'
 import {
   type AgentRunDecisionRow,
   type AgentRunInterruptRow,
@@ -30,18 +51,6 @@ import {
   agentRuns,
   auditEvents,
 } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { aiUsage } from '@rocketflare/kit-ai/schema'
-import { users } from '@rocketflare/kit-core/schema'
-import { type Actor, actorColumns, type PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { holdsIn, type RoleView } from '@rocketflare/kit-core/http/middleware/internal/permissions'
-import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
-import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
-import { InterruptRequested, type Tool, type ToolApproval } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { redactSecrets } from '@rocketflare/kit-ai/models/internal/errors'
-import { runActor } from '../runs/run-actor'
 
 /** A tool's arguments kept in the record under `AGENT_AUDIT_FULL_ARGS`, as JSON characters. */
 const AUDIT_FULL_ARGS_CHARS = 8_000

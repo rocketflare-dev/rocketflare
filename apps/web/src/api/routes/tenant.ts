@@ -8,8 +8,14 @@
  */
 
 import { updateTenantSettingsRequestSchema } from '@rocketflare/kit-contracts/org/tenant-settings'
-import { deleteTenantRequestSchema, updateTenantRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
+import {
+  deleteTenantRequestSchema,
+  updateTenantRequestSchema,
+} from '@rocketflare/kit-contracts/org/tenants'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 import {
   deleteCurrentTenant,
   getCurrentTenant,
@@ -17,9 +23,6 @@ import {
   updateCurrentTenant,
   updateCurrentTenantSettings,
 } from '@rocketflare/kit-core/org/tenant-admin'
-import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import { createRouter } from '@rocketflare/kit-core/http/router'
-import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const tenantRouter = createRouter()
 

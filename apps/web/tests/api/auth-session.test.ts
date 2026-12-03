@@ -2,13 +2,14 @@
  * Cookie + Bearer authentication: `/auth/session`, `authMiddleware` codes, sliding expiry,
  * logout, select-tenant.
  */
-import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, inject, it, vi } from 'vitest'
-import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { tenants, tenantUsers, userSessions, users } from '@/db/schema'
 import {
   bearerHeader,
@@ -411,7 +412,9 @@ describe('GET /auth/methods', () => {
       '/auth/methods',
       {},
       {
-        env: (await import('@rocketflare/kit-platform-cloudflare/testing/internal/bindings')).createTestEnv({
+        env: (
+          await import('@rocketflare/kit-platform-cloudflare/testing/internal/bindings')
+        ).createTestEnv({
           APP_ENV: 'staging',
           GOOGLE_CLIENT_ID: '',
           GOOGLE_CLIENT_SECRET: '',

@@ -19,6 +19,9 @@
  * Runs, events, effects and decisions are kept as they are. No route reads this table.
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
+import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations, sql } from 'drizzle-orm'
 import {
   index,
@@ -30,10 +33,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { agentRuns } from '../../runs/tables/agent-runs'
-import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 
 export const AGENT_RUN_TURN_ROLES = ['model', 'tool'] as const
 export const agentRunTurnRole = pgEnum('agent_run_turn_role', AGENT_RUN_TURN_ROLES)

@@ -8,7 +8,11 @@
  */
 
 import { magicLinkRequestSchema } from '@rocketflare/kit-contracts/identity/auth'
-import { ssoDecisionFor } from '../../../units/sso'
+import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import type { AppContext } from '@rocketflare/kit-core/http/types'
+import { validate } from '@rocketflare/kit-core/http/validate'
 import { cookieJar } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
   type MagicLinkDeps,
@@ -16,11 +20,7 @@ import {
   requestEmailSignIn,
   verifyMagicLinkSignIn,
 } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
-import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
-import { createRouter } from '@rocketflare/kit-core/http/router'
-import { validate } from '@rocketflare/kit-core/http/validate'
+import { ssoDecisionFor } from '../../../units/sso'
 
 export const magicLinkRouter = createRouter()
 

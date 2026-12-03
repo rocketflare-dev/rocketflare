@@ -15,19 +15,23 @@ import type {
   AgentModelEntry,
   UpsertAgentModelRequest,
 } from '@rocketflare/kit-contracts/ai/agent-models'
-import { and, eq } from 'drizzle-orm'
-import { type AgentModelRow, agentModels } from './tables/agent-models'
-import type { AiInferenceDatabase } from './internal/database'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { type PromptUnit, promptRegistry, type RegistryPromptKey } from '../prompts/internal/registry'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { and, eq } from 'drizzle-orm'
 import type { AiConfig } from '../config'
+import {
+  type PromptUnit,
+  promptRegistry,
+  type RegistryPromptKey,
+} from '../prompts/internal/registry'
 import { requirePromptKey } from '../prompts/prompt-admin'
+import type { AiInferenceDatabase } from './internal/database'
 import { findChatConfigById, planChat, platformChat } from './internal/resolve'
+import { type AgentModelRow, agentModels } from './tables/agent-models'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 interface AgentModelScope {

@@ -15,8 +15,8 @@
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
 import { purgeTenantObjects } from '../files/internal/storage'
-import { runTenantDeletedHooks } from './internal/tenant-creation'
 import type { JobContext } from '../jobs/internal/consumer'
+import { runTenantDeletedHooks } from './internal/tenant-creation'
 
 export async function handleTenantPurge(
   job: JobOf<'tenant.purge'>,

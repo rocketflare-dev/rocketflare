@@ -10,9 +10,9 @@
 import type { MiddlewareHandler } from 'hono'
 import { requestId } from 'hono/request-id'
 import { pinoLogger } from 'hono-pino'
+import { createLogger, type Logger, loggerOptionsFor } from '../../observability/logger'
 import type { ConfigLoader } from '../../platform/host'
 import type { AppEnv } from '../types'
-import { createLogger, type Logger, loggerOptionsFor } from '../../observability/logger'
 
 const rootLoggers = new WeakMap<object, Logger>()
 

@@ -8,10 +8,10 @@
  * never trips across a file's tests.
  */
 import { createHash, randomBytes } from 'node:crypto'
-import { expect } from 'vitest'
-import { oauthClients } from '@rocketflare/kit-mcp/schema'
 import type { McpDatabase } from '@rocketflare/kit-mcp/internal/database'
+import { oauthClients } from '@rocketflare/kit-mcp/schema'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { expect } from 'vitest'
 import { sessionCookieHeader } from './auth'
 import { request } from './request'
 

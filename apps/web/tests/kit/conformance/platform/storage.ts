@@ -51,12 +51,13 @@
  * a check then a write, and a plain put carries no condition; an object written without a type
  * reads as `application/octet-stream`; the neutral files name no R2.
  */
-import { expect, it } from 'vitest'
+
 import {
   StorageObjectExistsError,
   type StorageService,
   type StoredObjectMeta,
 } from '@rocketflare/kit-core/platform/types'
+import { expect, it } from 'vitest'
 import { conformance } from '../index'
 
 /** The named stores a runtime's `bucket()` answers (kit-only). */

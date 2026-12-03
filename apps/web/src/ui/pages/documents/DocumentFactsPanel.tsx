@@ -12,7 +12,6 @@ import {
   entityPath,
   type Fact,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { Link } from 'react-router'
 import {
   FactDoubt,
   FactStateBadge,
@@ -27,6 +26,7 @@ import {
   sourceFromFact,
 } from '@rocketflare/kit-ui/components/shared'
 import { useDocumentFacts } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { Link } from 'react-router'
 
 export function DocumentFactsPanel({ documentId }: { documentId: string }) {
   const facts = useDocumentFacts(documentId)

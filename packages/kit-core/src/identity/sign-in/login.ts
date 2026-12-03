@@ -8,14 +8,14 @@
  * ends then too.
  */
 
-import type { KitDatabase } from '../../db/client'
-import type { User } from '../tables/users'
 import type { CoreConfig } from '../../config'
 import { isIdpManaged } from '../../config'
-import { defaultTenantFor } from '../admission'
+import type { KitDatabase } from '../../db/client'
 import type { AuthContext } from '../../http/types'
+import { defaultTenantFor } from '../admission'
 import { type CookieJar, setSessionCookie } from '../sessions/cookies'
 import { createSession } from '../sessions/internal/sessions'
+import type { User } from '../tables/users'
 
 /**
  * The person the request's session cookie names, resolved only when a step needs it — so a flow

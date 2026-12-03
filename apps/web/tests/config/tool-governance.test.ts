@@ -10,9 +10,6 @@
  */
 
 import { fileURLToPath } from 'node:url'
-import { contracts } from '@rocketflare/shared/contracts'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import {
   buildInventory,
@@ -20,7 +17,7 @@ import {
   inventoryAgent,
   inventoryTool,
 } from '@rocketflare/kit-agents/governance/inventory'
-import { agentDirectory } from '@/api/services/agents/registry'
+import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { readToolEgress, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import {
@@ -32,9 +29,12 @@ import {
   refuseChatTrifecta,
   surfaceToolSet,
 } from '@rocketflare/kit-ai/tool-loop/internal/governance'
-import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
-import { loadConfig } from '@/config'
 import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
+import { contracts } from '@rocketflare/shared/contracts'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
 import { serverUnits } from '@/units/server'
 import {
   declaredToolEgress,

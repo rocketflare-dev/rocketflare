@@ -22,15 +22,22 @@
 import type { AgentApprovers } from '@rocketflare/kit-contracts/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { Actions, AppAbility } from '@rocketflare/kit-contracts/registry/permissions'
-import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
-import { agentRuns } from '../schema'
-import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { type RoleMatrix, roleProperties, rolesThatCan } from '@rocketflare/kit-core/permissions/roles'
-import { instanceOf, tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { holdsIn, seesAllRows } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { rulesToSql, type SubjectColumns } from '@rocketflare/kit-core/permissions/internal/rules-sql'
+import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import {
+  rulesToSql,
+  type SubjectColumns,
+} from '@rocketflare/kit-core/permissions/internal/rules-sql'
+import { instanceOf, tenantInstance } from '@rocketflare/kit-core/permissions/internal/subjects'
+import {
+  type RoleMatrix,
+  roleProperties,
+  rolesThatCan,
+} from '@rocketflare/kit-core/permissions/roles'
+import { and, eq, inArray, or, type SQL } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
+import { agentRuns } from '../schema'
 
 /**
  * A caller of the run services a route calls: the viewer plus the request's CASL ability (its

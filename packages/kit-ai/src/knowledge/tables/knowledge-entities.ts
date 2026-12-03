@@ -20,12 +20,12 @@
 
 import { EMBEDDING_DIM } from '@rocketflare/kit-contracts/ai/config'
 import type { PossibleMatchCandidate } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { sql } from 'drizzle-orm'
-import { type AnyPgColumn, index, jsonb, pgTable, text, uuid, vector } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { sql } from 'drizzle-orm'
+import { type AnyPgColumn, index, jsonb, pgTable, text, uuid, vector } from 'drizzle-orm/pg-core'
 
 export const knowledgeEntities = pgTable(
   'knowledge_entities',

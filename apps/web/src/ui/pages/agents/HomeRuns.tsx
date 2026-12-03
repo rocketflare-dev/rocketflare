@@ -11,10 +11,16 @@
  * Research a topic", started from here.
  */
 import { CheckIcon, CpuChipIcon, PlayIcon, XMarkIcon } from '@heroicons/react/24/outline'
-import type { AgentInfo } from '@rocketflare/shared/ai/agents'
 import type { HomeAgentLine, HomeRun } from '@rocketflare/kit-contracts/home'
-import { useState } from 'react'
-import { Link, useNavigate } from 'react-router'
+import {
+  chartDays,
+  dayBounds,
+  plural,
+  runHeadline,
+  runMeta,
+  runSummary,
+  statusOf,
+} from '@rocketflare/kit-ui/components/agents/home-runs'
 import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
 import { RunStatusBadge } from '@rocketflare/kit-ui/components/agents/RunStatusBadge'
 import {
@@ -29,19 +35,13 @@ import {
   SkeletonRows,
   TrendLine,
 } from '@rocketflare/kit-ui/components/shared'
+import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
 import { useAgentList, useAgentRuns } from '@rocketflare/kit-ui/hooks/useAgents'
 import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
-import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
-import {
-  chartDays,
-  dayBounds,
-  plural,
-  runHeadline,
-  runMeta,
-  runSummary,
-  statusOf,
-} from '@rocketflare/kit-ui/components/agents/home-runs'
+import type { AgentInfo } from '@rocketflare/shared/ai/agents'
+import { useState } from 'react'
+import { Link, useNavigate } from 'react-router'
 import { formFor } from './forms'
 
 /**

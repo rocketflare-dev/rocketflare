@@ -15,20 +15,33 @@
  * - every read names the tenant: one organisation's overrides and spend never reach another's.
  */
 
+import {
+  assertDomainSpend,
+  chainRunBudget,
+  resolveBudgetChain,
+} from '@rocketflare/kit-agents/budgets/budgets'
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { BudgetExceededError } from '@rocketflare/kit-ai/spend/internal/budgets'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import { budgetOverviewSchema } from '@rocketflare/kit-contracts/budgets'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { AgentBudgetExceededError, budgetFor, createRunMeter } from '../../../../packages/kit-agents/src/budgets/meter'
-import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { BudgetExceededError } from '@rocketflare/kit-ai/spend/internal/budgets'
-import { assertDomainSpend, chainRunBudget, resolveBudgetChain } from '@rocketflare/kit-agents/budgets/budgets'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import { agentRuns, aiUsage, budgetOverrides, conversations, messages } from '@/db/schema'
+import {
+  AgentBudgetExceededError,
+  budgetFor,
+  createRunMeter,
+} from '../../../../packages/kit-agents/src/budgets/meter'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -40,7 +53,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'

@@ -16,13 +16,8 @@ import type {
 } from '@rocketflare/kit-contracts/org/groups'
 import { and, asc, count, eq, inArray, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
+import { BadRequestError, ConflictError, isUniqueViolation, NotFoundError } from '../../http/errors'
 import { groupMembers, groups, groupTypes, tenantUsers, users } from '../../schema'
-import {
-  BadRequestError,
-  ConflictError,
-  isUniqueViolation,
-  NotFoundError,
-} from '../../http/errors'
 
 // ---- Group types -----------------------------------------------------------------------------
 

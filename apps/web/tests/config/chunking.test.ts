@@ -7,8 +7,6 @@
  * ranks are carried, ties break deterministically).
  */
 
-import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
-import { describe, expect, it } from 'vitest'
 import {
   CHARS_PER_TOKEN,
   chunkText,
@@ -30,6 +28,8 @@ import {
   RRF_K,
   vectorLiteral,
 } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
+import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
+import { describe, expect, it } from 'vitest'
 
 const words = (n: number, w = 'lorem') => Array.from({ length: n }, (_, i) => `${w}${i}`).join(' ')
 

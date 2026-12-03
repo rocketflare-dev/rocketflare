@@ -1,5 +1,3 @@
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import {
   InterruptRequested,
   runToolLoop,
@@ -7,6 +5,8 @@ import {
   type ToolLoopEvent,
   ToolLoopExhaustedError,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))

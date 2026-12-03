@@ -19,13 +19,15 @@
  * here: a session's open units are the fixture's own, its permissions the rules on core subjects,
  * and the prompts the fixture's and the kit's by name, with every other prompt checked as listed.
  */
+
+import { promptKeys } from '@rocketflare/kit-ai/prompts/internal/registry'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import { BUILT_IN_ROLE_KEYS } from '@rocketflare/kit-contracts/registry/roles'
+import { abilityFromPackedRules } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { afterAll, beforeAll, describe, it } from 'vitest'
-import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { promptKeys } from '@rocketflare/kit-ai/prompts/internal/registry'
 import {
   agentRuns,
   documentGroups,
@@ -38,7 +40,7 @@ import {
   promptOverrides,
 } from '@/db/schema'
 import { kit } from '@/kit'
-import { abilityFromPackedRules } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   bearerHeader,
   createTestApiKey,
@@ -53,7 +55,6 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { pinFile } from '../helpers/pins'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

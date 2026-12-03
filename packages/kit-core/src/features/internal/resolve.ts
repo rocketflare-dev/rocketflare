@@ -19,10 +19,10 @@ import {
   type FeatureFlagEvaluationBase,
   type FeatureName,
 } from '@rocketflare/kit-contracts/registry/features'
-import type { CoreUnit } from '../../units/units'
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
 import type { HostSlice } from '../../platform/host'
+import type { CoreUnit } from '../../units/units'
 
 /**
  * **A feature flag is configuration, not a permission, and is deliberately NOT read through CASL.**

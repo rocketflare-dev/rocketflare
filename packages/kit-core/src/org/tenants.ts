@@ -5,23 +5,26 @@
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type {
-  TenantSettings as TenantSettingsDto,
-  UpdateTenantSettingsRequest,
-} from '@rocketflare/kit-contracts/org/tenant-settings'
-import type { Tenant as TenantDto, UpdateTenantRequest } from '@rocketflare/kit-contracts/org/tenants'
-import type {
   TenantUserSettings as TenantUserSettingsDto,
   UserPreferences,
 } from '@rocketflare/kit-contracts/identity/user-settings'
+import type {
+  TenantSettings as TenantSettingsDto,
+  UpdateTenantSettingsRequest,
+} from '@rocketflare/kit-contracts/org/tenant-settings'
+import type {
+  Tenant as TenantDto,
+  UpdateTenantRequest,
+} from '@rocketflare/kit-contracts/org/tenants'
 import { and, eq } from 'drizzle-orm'
-import type { KitDatabase } from '../db/client'
-import { tenantSettings, tenants, tenantUserSettings } from '../schema'
 import type { CoreConfig } from '../config'
 import { isIdpManaged } from '../config'
-import type { AuthContext } from '../http/types'
+import type { KitDatabase } from '../db/client'
 import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
+import type { AuthContext } from '../http/types'
 import { enqueueJob, requireJobsQueue, type ValidatedJobs } from '../jobs/internal/producer'
 import { nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import { tenantSettings, tenants, tenantUserSettings } from '../schema'
 
 /**
  * Why this person may not create an organisation themselves, or null when they may. The ONE rule

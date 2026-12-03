@@ -12,11 +12,15 @@
  * four rows of chrome in the header above the fold; this panel is already the answer to "what did
  * this run actually do", so they belong in the same list rather than in a second one nobody reads.
  */
-import type { AgentRun } from '@rocketflare/shared/ai/agents'
-import { Link } from 'react-router'
-import { humaniseToolName, type RunWorkStats } from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
+
+import {
+  humaniseToolName,
+  type RunWorkStats,
+} from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
 import { Row, Section } from '@rocketflare/kit-ui/components/chat/StatRows'
 import { formatDateTime, formatDuration, runDuration } from '@rocketflare/kit-ui/display/format'
+import type { AgentRun } from '@rocketflare/shared/ai/agents'
+import { Link } from 'react-router'
 
 export function RunUsageTab({
   run,

@@ -9,8 +9,8 @@
 import { listDomainGrantsRoute } from '@rocketflare/kit-contracts/routes/domain-grants'
 import { getGroupRoute, listGroupsRoute } from '@rocketflare/kit-contracts/routes/groups'
 import { type CommandContext, requireClient } from '../context'
-import { callRoute } from '../routes'
 import { formatDate, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 export async function runGroupsList(ctx: CommandContext): Promise<void> {
   const { data, raw } = await callRoute(requireClient(ctx), listGroupsRoute, {})

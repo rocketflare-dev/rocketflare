@@ -12,6 +12,35 @@
  * barrel, so the kit's own makeup is still pinned exactly. What the contracts degrade to with nothing
  * registered is `packages/shared/type-tests/kit-alone/`, compiled by the shared package's typecheck.
  */
+
+import type {
+  AgentInfo as RegisteredAgentInfo,
+  AgentKey as RegisteredAgentKey,
+  AgentRun as RegisteredAgentRun,
+  AgentRunTimeline as RegisteredAgentRunTimeline,
+  AgentRunWithEvents as RegisteredAgentRunWithEvents,
+  AgentStats as RegisteredAgentStats,
+  CreateAgentRunRequest as RegisteredCreateAgentRunRequest,
+} from '@rocketflare/kit-contracts/registry/agents'
+import {
+  evaluateFeaturesIn,
+  evaluateFlagIn,
+  type EffectiveFeaturesResponse as RegisteredEffectiveFeaturesResponse,
+  type FeatureFlag as RegisteredFeatureFlag,
+  type FeatureFlagEvaluation as RegisteredFeatureFlagEvaluation,
+  type FeatureName as RegisteredFeatureName,
+  type TenantFeatureOverride as RegisteredTenantFeatureOverride,
+} from '@rocketflare/kit-contracts/registry/features'
+import type {
+  JobEnvelopeSchema,
+  JobEnvelope as RegisteredJobEnvelope,
+  JobType as RegisteredJobType,
+} from '@rocketflare/kit-contracts/registry/jobs'
+import type {
+  CoreSubject,
+  FeatureSubject,
+  Subjects as RegisteredSubjects,
+} from '@rocketflare/kit-contracts/registry/permissions'
 import {
   type AgentRunTimeline,
   agentRunTimelineSchema,
@@ -42,34 +71,6 @@ import {
   type TenantFeatureOverride,
 } from '@rocketflare/shared/features'
 import { JOB_TYPES, type JobType, type jobEnvelopeSchema } from '@rocketflare/shared/jobs'
-import type {
-  AgentInfo as RegisteredAgentInfo,
-  AgentKey as RegisteredAgentKey,
-  AgentRun as RegisteredAgentRun,
-  AgentRunTimeline as RegisteredAgentRunTimeline,
-  AgentRunWithEvents as RegisteredAgentRunWithEvents,
-  AgentStats as RegisteredAgentStats,
-  CreateAgentRunRequest as RegisteredCreateAgentRunRequest,
-} from '@rocketflare/kit-contracts/registry/agents'
-import {
-  evaluateFeaturesIn,
-  evaluateFlagIn,
-  type EffectiveFeaturesResponse as RegisteredEffectiveFeaturesResponse,
-  type FeatureFlag as RegisteredFeatureFlag,
-  type FeatureFlagEvaluation as RegisteredFeatureFlagEvaluation,
-  type FeatureName as RegisteredFeatureName,
-  type TenantFeatureOverride as RegisteredTenantFeatureOverride,
-} from '@rocketflare/kit-contracts/registry/features'
-import type {
-  JobEnvelopeSchema,
-  JobEnvelope as RegisteredJobEnvelope,
-  JobType as RegisteredJobType,
-} from '@rocketflare/kit-contracts/registry/jobs'
-import type {
-  CoreSubject,
-  FeatureSubject,
-  Subjects as RegisteredSubjects,
-} from '@rocketflare/kit-contracts/registry/permissions'
 import { FEATURES, type FeatureName, type Subjects } from '@rocketflare/shared/permissions'
 import {
   type AgentKeyOf,

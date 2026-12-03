@@ -26,8 +26,8 @@ import type { Database } from '@rocketflare/kit-core/db/client'
 import type { ConfigLoader, CoreHost } from '@rocketflare/kit-core/platform/host'
 import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import type { Tool } from '../agent-loop'
-import { answersTrifecta } from './egress-guard'
 import type { AgentToolContext } from './context'
+import { answersTrifecta } from './egress-guard'
 
 /** Something that contributes tools: the kit's own list, a plugin, or any later kind of unit. */
 export interface ToolUnit {

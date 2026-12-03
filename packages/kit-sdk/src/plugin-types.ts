@@ -16,36 +16,37 @@
  * subtly wrong, and a restated one would be a second definition to keep in step.
  */
 
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import type { UnitBudget } from '@rocketflare/kit-contracts/budgets'
 import type { DomainAccess } from '@rocketflare/kit-contracts/org/domain-grants'
-import type { JobType } from '@rocketflare/kit-contracts/registry/jobs'
-import type { EffectiveRole } from '@rocketflare/kit-contracts/registry/permissions'
-import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type {
   AgentKeyOf,
   JobTypeOf,
   PromptKeyOf,
   SharedPlugin,
 } from '@rocketflare/kit-contracts/plugins/types'
-import type { Hono, MiddlewareHandler } from 'hono'
-import type { ComponentType, LazyExoticComponent } from 'react'
+import type { JobType } from '@rocketflare/kit-contracts/registry/jobs'
+import type { EffectiveRole } from '@rocketflare/kit-contracts/registry/permissions'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
+import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import type { EventHandler } from '@rocketflare/kit-core/events/internal/types'
+import type {
+  PluginPublicMount,
+  PublicSitesDeclaration,
+} from '@rocketflare/kit-core/http/middleware/internal/public-types'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import type { PluginLoginMethodDeclaration } from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
 import type { SsoPolicy } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
-import type { PluginPublicMount, PublicSitesDeclaration } from '@rocketflare/kit-core/http/middleware/internal/public-types'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import type { RoleGrant } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { VisibilityResource } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import type { EventHandler } from '@rocketflare/kit-core/events/internal/types'
-import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import type { Tenant } from '@rocketflare/kit-core/schema'
-import type { AppConfig } from '@rocketflare/kit-core/config/registry'
-import type { RoleGrant } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
 import type {
   PluginHeaderItem,
@@ -55,6 +56,8 @@ import type {
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import type { PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
+import type { Hono, MiddlewareHandler } from 'hono'
+import type { ComponentType, LazyExoticComponent } from 'react'
 import type { AgentToolContext } from './ai'
 import type { EmailHandler } from './email'
 import type { PluginUploadTarget } from './uploads'

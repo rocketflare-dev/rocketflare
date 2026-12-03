@@ -12,19 +12,23 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
-import { KIT_NAME } from '@rocketflare/kit-contracts/registry/internal/name'
 import { isPluginId } from '@rocketflare/kit-contracts/plugins/types'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cookieNameFor, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { ATTR, rootAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
-import { SCOPE_NAME } from '../../../../packages/kit-core/src/observability/otlp-fetch'
-import { isJobsQueue, jobsQueuePrefix } from '@rocketflare/kit-core/jobs/internal/producer'
+import { KIT_NAME } from '@rocketflare/kit-contracts/registry/internal/name'
 import { apiKeyPrefix, generateApiKey, hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
+import {
+  cookieNameFor,
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
+import { isJobsQueue, jobsQueuePrefix } from '@rocketflare/kit-core/jobs/internal/producer'
+import { ATTR, rootAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '@/brand'
 import { loadConfig } from '@/config'
-import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { signState, verifyState } from '@/plugins/api'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { SCOPE_NAME } from '../../../../packages/kit-core/src/observability/otlp-fetch'
 
 const WEB = path.resolve(__dirname, '../..')
 

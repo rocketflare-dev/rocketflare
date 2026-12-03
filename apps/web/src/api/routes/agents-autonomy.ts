@@ -12,16 +12,20 @@
  * `manage Group` first, and commit the change with its `autonomy.changed` audit row; the activity
  * feed row may lag. A limit reaches the next attempt of every run, including one already going.
  */
+
+import {
+  removeAutonomyLimitAs,
+  setAutonomyLimitAs,
+} from '@rocketflare/kit-agents/governance/autonomy-limits'
 import {
   autonomyLimitParamsSchema,
   setAutonomyLimitRequestSchema,
 } from '@rocketflare/kit-contracts/ai/governance'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
-import { removeAutonomyLimitAs, setAutonomyLimitAs } from '@rocketflare/kit-agents/governance/autonomy-limits'
-import { agentDirectory } from '../services/agents/registry'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { agentDirectory } from '../services/agents/registry'
 
 export const agentsAutonomyRouter = createRouter()
 

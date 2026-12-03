@@ -8,9 +8,6 @@
  * instruction that stands in for `tool_choice`, and the non-streamed replay when tools are present).
  */
 
-import { ADAPTIVE_THINKING_MIN_MAX_TOKENS, defaultModelFor } from '@rocketflare/kit-contracts/ai/config'
-import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
-import { describe, expect, it } from 'vitest'
 import { isRetryableRunError } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import {
   createChatClient,
@@ -26,11 +23,25 @@ import {
   workersAiStreamsTools,
   workersAiSupportsToolChoice,
 } from '@rocketflare/kit-ai/models/internal/client'
-import { AiError, describeAiError, normalizeAiError, redactSecrets } from '@rocketflare/kit-ai/models/internal/errors'
-import { providerInfo, WORKERS_AI_TOOL_CHOICE_MODELS } from '../../../../packages/kit-ai/src/models/providers'
+import {
+  AiError,
+  describeAiError,
+  normalizeAiError,
+  redactSecrets,
+} from '@rocketflare/kit-ai/models/internal/errors'
 import { type ChatDelta, textOf } from '@rocketflare/kit-ai/models/types'
-import { sseResponse } from '../helpers/ai'
+import {
+  ADAPTIVE_THINKING_MIN_MAX_TOKENS,
+  defaultModelFor,
+} from '@rocketflare/kit-contracts/ai/config'
+import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import { RecordingAi } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it } from 'vitest'
+import {
+  providerInfo,
+  WORKERS_AI_TOOL_CHOICE_MODELS,
+} from '../../../../packages/kit-ai/src/models/providers'
+import { sseResponse } from '../helpers/ai'
 
 interface Captured {
   url: string

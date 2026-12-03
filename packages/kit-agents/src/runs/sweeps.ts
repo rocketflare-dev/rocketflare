@@ -4,21 +4,21 @@
  * runs and the ask reminders. Each spans every tenant in one statement or one batch.
  */
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/kit-contracts/registry/agents'
-import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
 import { affected } from '@rocketflare/kit-core/db/client'
-import { agentRunEvents } from './tables/agent-run-events'
-import { agentRunInterrupts } from '../interrupts/tables/agent-run-interrupts'
-import { agentRunTurns } from '../runtime/tables/agent-run-turns'
-import { agentRuns } from './tables/agent-runs'
-import { auditEvents } from '../governance/tables/audit-events'
-import type { AgentsDatabase } from '../internal/database'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { and, asc, eq, exists, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
+import { auditEvents } from '../governance/tables/audit-events'
+import type { AgentsDatabase } from '../internal/database'
 import { claimReminder, notifyApprovers } from '../interrupts/hitl'
+import { agentRunInterrupts } from '../interrupts/tables/agent-run-interrupts'
+import { agentRunTurns } from '../runtime/tables/agent-run-turns'
 import { type AgentRunEngine, sweepRun } from './internal/runs'
 import { announceRunSettled, type SettledDeps } from './internal/settled'
+import { agentRunEvents } from './tables/agent-run-events'
+import { agentRuns } from './tables/agent-runs'
 
 /**
  * Drop the tool-loop journal (`agent_run_turns`) of runs that settled more than

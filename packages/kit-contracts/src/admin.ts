@@ -3,9 +3,9 @@
  * surface that is. List items are deliberately flatter than the tenant-scoped schemas.
  */
 import { z } from 'zod'
-import { heldRoleSchema } from './registry/roles'
-import { paginationQuerySchema } from './pagination'
 import { tenantStatusSchema } from './org/tenants'
+import { paginationQuerySchema } from './pagination'
+import { heldRoleSchema } from './registry/roles'
 
 // ---- Tenants ------------------------------------------------------------------------------
 

@@ -7,6 +7,13 @@
  * new organisation, which the caller then selects; delete answers nothing, so the session is
  * refreshed and `ProtectedRoute` routes.
  */
+
+import type { UpdateTenantSettingsRequest } from '@rocketflare/kit-contracts/org/tenant-settings'
+import type {
+  CreateTenantRequest,
+  Tenant,
+  UpdateTenantRequest,
+} from '@rocketflare/kit-contracts/org/tenants'
 import {
   createTenantRoute,
   deleteTenantRoute,
@@ -15,13 +22,11 @@ import {
   updateTenantRoute,
   updateTenantSettingsRoute,
 } from '@rocketflare/kit-contracts/routes/tenant'
-import type { UpdateTenantSettingsRequest } from '@rocketflare/kit-contracts/org/tenant-settings'
-import type { CreateTenantRequest, Tenant, UpdateTenantRequest } from '@rocketflare/kit-contracts/org/tenants'
 import { queryOptions, useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import { useAuth } from './useAuth'
-import { navigateTo } from '../navigation/navigation'
 import { queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { navigateTo } from '../navigation/navigation'
+import { useAuth } from './useAuth'
 
 export function tenantQueryOptions() {
   return queryOptions({

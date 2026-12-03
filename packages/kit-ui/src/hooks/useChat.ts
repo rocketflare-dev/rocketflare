@@ -12,7 +12,11 @@
  */
 
 import type { KitNoticeCode } from '@rocketflare/kit-contracts/ai/agui'
-import { AguiEventType, KIT_CUSTOM_EVENTS, parseKitCustom } from '@rocketflare/kit-contracts/ai/agui'
+import {
+  AguiEventType,
+  KIT_CUSTOM_EVENTS,
+  parseKitCustom,
+} from '@rocketflare/kit-contracts/ai/agui'
 import type {
   ConversationStats,
   ConversationWithMessages,
@@ -21,7 +25,10 @@ import type {
   TokenUsage,
 } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard } from '@rocketflare/kit-contracts/ai/embeddings'
-import { type ChatEntityCard, chatEntityCardKey } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import {
+  type ChatEntityCard,
+  chatEntityCardKey,
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import {
   compactConversationRoute,
   conversationStatsRoute,
@@ -38,11 +45,11 @@ import {
   useQueryClient,
 } from '@tanstack/react-query'
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { showToast } from '../components/shared/Toast'
-import { type ChatTurnResult, isAiNotConfigured, runChatTurn } from '../streams/aguiStream'
 import { ApiError } from '../api/api-client'
 import { cleanFilters, queryKeys } from '../api/query-keys'
 import { callRoute } from '../api/route-call'
+import { showToast } from '../components/shared/Toast'
+import { type ChatTurnResult, isAiNotConfigured, runChatTurn } from '../streams/aguiStream'
 
 export interface ConversationsFilters {
   page?: number

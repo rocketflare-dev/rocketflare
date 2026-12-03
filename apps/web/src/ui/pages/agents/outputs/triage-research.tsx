@@ -3,13 +3,14 @@
  * there — the route its decisions chose and how much of the search the screen kept. The per-passage
  * probabilities are the `Relevance screen` artifact; each decision is a row in the timeline.
  */
+
+import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
+import { Provenance } from '@rocketflare/kit-ui/components/shared'
+import { useCitationSources } from '@rocketflare/kit-ui/hooks/useCitationSources'
 import {
   type TriageResearchOutput,
   triageResearchOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
-import { Provenance } from '@rocketflare/kit-ui/components/shared'
-import { useCitationSources } from '@rocketflare/kit-ui/hooks/useCitationSources'
 import type { AgentOutput, AgentOutputProps } from './types'
 
 const ROUTE_LABEL: Record<TriageResearchOutput['route'], string> = {

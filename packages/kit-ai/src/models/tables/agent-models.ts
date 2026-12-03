@@ -5,12 +5,13 @@
  * a provider config reverts every agent pointed at it to the tenant default rather than leaving a
  * pointer that would 503 at the next call. `services/ai/resolve.ts` is the ONLY runtime reader.
  */
-import { relations } from 'drizzle-orm'
-import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
+
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
-import { aiConfigs } from './ai-configs'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
 import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { relations } from 'drizzle-orm'
+import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
+import { aiConfigs } from './ai-configs'
 
 export const agentModels = pgTable(
   'agent_models',

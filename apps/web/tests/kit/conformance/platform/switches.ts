@@ -31,8 +31,9 @@
  * `RATE_LIMIT_KV` namespace, `null` without it; each value under `public-site-switch:<unit id>`, a
  * stored format a deployed app's values were written under, with no TTL.
  */
-import { expect, it } from 'vitest'
+
 import type { PublicSiteSwitches } from '@rocketflare/kit-core/platform/types'
+import { expect, it } from 'vitest'
 import { conformance } from '../index'
 
 /** A fresh, empty store of switches, and the clock it reads. */

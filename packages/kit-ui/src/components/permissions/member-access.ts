@@ -16,8 +16,12 @@
  *   global admin may also change the slug).
  */
 import type { TenancyMode } from '@rocketflare/kit-contracts/identity/auth'
+import {
+  type Member,
+  type TenantRole,
+  tenantRoleSchema,
+} from '@rocketflare/kit-contracts/org/tenants'
 import { type RoleContracts, roleIn } from '@rocketflare/kit-contracts/registry/roles'
-import { type Member, type TenantRole, tenantRoleSchema } from '@rocketflare/kit-contracts/org/tenants'
 
 /** The app's roles, as its contracts carry them (`useContracts().roles`). */
 export type MemberRoles = Pick<RoleContracts, 'keys' | 'definitions'>

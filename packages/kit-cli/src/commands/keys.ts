@@ -4,8 +4,8 @@
 // which `pnpm examples remove example-cli-commands` takes out, leaving this file.
 import { listApiKeysRoute } from '@rocketflare/kit-contracts/routes/keys'
 import { type CommandContext, requireClient } from '../context'
-import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 /** The answer `keys list` parses: the contract's. */
 export const keysListSchema = listApiKeysRoute.response

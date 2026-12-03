@@ -17,22 +17,7 @@
  *   with no row hangs with nothing for anybody to answer.
  */
 
-import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
-import { eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import {
-  approvalsForRun,
-  expireInterrupts,
-  interruptExpiryFrom,
-  listInterrupts,
-  parseDurationMs,
-  requestInterrupt,
-  resolveInterrupt,
-} from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   appendEventAtomic,
   claimEffect,
@@ -49,21 +34,45 @@ import {
   resumeRun,
 } from '@rocketflare/kit-agents/runs/internal/runs'
 import { executeRun, isRetryableRunError } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { InterruptDeclinedError, InterruptRequested, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import {
+  InterruptDeclinedError,
+  InterruptRequested,
+  type Tool,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, notifications } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import {
+  approvalsForRun,
+  expireInterrupts,
+  interruptExpiryFrom,
+  listInterrupts,
+  parseDurationMs,
+  requestInterrupt,
+  resolveInterrupt,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
 import { FakeChatClient } from '../helpers/ai'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv, stubs, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: ChatClient | null } = { client: null }
 

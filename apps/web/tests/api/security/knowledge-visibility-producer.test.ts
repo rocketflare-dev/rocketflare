@@ -8,30 +8,37 @@
  * documents every member can open.
  */
 
-import { entityCardSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { contracts } from '@rocketflare/shared/contracts'
-import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import {
+  extractDocumentFacts,
+  type FactCandidate,
+} from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   overrideResolveChatForTests,
   overrideResolveDecisionsForTests,
 } from '@rocketflare/kit-ai/models/internal/resolve'
-import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
+import { entityCardSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
-import { extractDocumentFacts, type FactCandidate } from '@rocketflare/kit-ai/knowledge/facts/internal/extract'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { contracts } from '@rocketflare/shared/contracts'
+import { and, eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { loadConfig } from '@/config'
+import { groupMembers, groups, groupTypes, knowledgeEntities } from '@/db/schema'
 import type {
   EntityQuestion,
   JudgeAnswer,
   KnowledgeJudge,
   ValueQuestion,
 } from '../../../../../packages/kit-ai/src/knowledge/facts/judge'
-import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
-import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
-import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes, knowledgeEntities } from '@/db/schema'
 import { FakeChatClient } from '../../helpers/ai'
 import {
   createTestSession,
@@ -45,7 +52,6 @@ import { testHost } from '../../helpers/entry-points'
 import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { testPlatform } from '../../helpers/platform'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state: { client: FakeChatClient | null; types: EntityTypeRegistration[] } = {
   client: null,

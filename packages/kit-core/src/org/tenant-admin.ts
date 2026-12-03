@@ -19,9 +19,8 @@
  * `realtime` for the nudges, `jobs` for `tenant.purge`, `locks` for the operation lock.
  */
 
-import type { TenantSummary } from '@rocketflare/kit-contracts/identity/auth'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import type { TenantSummary } from '@rocketflare/kit-contracts/identity/auth'
 import type {
   TenantSettings,
   UpdateTenantSettingsRequest,
@@ -31,25 +30,29 @@ import type {
   Tenant as TenantDto,
   UpdateTenantRequest,
 } from '@rocketflare/kit-contracts/org/tenants'
-import type { KitDatabase } from '../db/client'
+import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import { recordActivityAs } from '../activity/activity'
 import type { CoreConfig } from '../config'
 import { isIdpManaged } from '../config'
-import type { Locks } from '../platform/types'
-import { assertAccountSession, isApiKeySession } from '../identity/api-keys/internal/api-key-session'
-import { updateSelectedTenant } from '../identity/sessions/internal/sessions'
+import type { KitDatabase } from '../db/client'
+import { BadRequestError, ConflictError, ForbiddenError } from '../http/errors'
 import { holdsIn, isOwnerLevel } from '../http/middleware/internal/permissions'
 import { operationLock } from '../http/middleware/rate-limit'
-import type { AuthContext } from '../http/types'
-import type { CoreUnit } from '../units/units'
-import { assertCan } from '../permissions/internal/assert-can'
-import { BadRequestError, ConflictError, ForbiddenError } from '../http/errors'
-import { requireMultiTenant } from './tenancy'
-import { createTenantForUser } from './internal/tenant-creation'
 import type { Defer } from '../http/route-helpers'
-import { recordActivityAs } from '../activity/activity'
+import type { AuthContext } from '../http/types'
 import { listTenantSummaries } from '../identity/admission'
+import {
+  assertAccountSession,
+  isApiKeySession,
+} from '../identity/api-keys/internal/api-key-session'
+import { updateSelectedTenant } from '../identity/sessions/internal/sessions'
 import type { ValidatedJobs } from '../jobs/internal/producer'
+import { assertCan } from '../permissions/internal/assert-can'
+import type { Locks } from '../platform/types'
 import type { Realtime } from '../realtime/internal/realtime'
+import type { CoreUnit } from '../units/units'
+import { createTenantForUser } from './internal/tenant-creation'
+import { requireMultiTenant } from './tenancy'
 import {
   deleteTenant,
   getTenant,

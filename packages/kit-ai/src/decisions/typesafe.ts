@@ -19,7 +19,11 @@ import type {
   DecisionAnswers,
   DecisionRequest,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
-import { choiceConfidence, noulConfidence, scoreConfidence } from '@rocketflare/kit-contracts/ai/internal/decisions'
+import {
+  choiceConfidence,
+  noulConfidence,
+  scoreConfidence,
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
 import { z } from 'zod'
 import type { FetchLike } from '../models/internal/client'
 import { AiError, codeForStatus, normalizeAiError, redactSecrets } from '../models/internal/errors'

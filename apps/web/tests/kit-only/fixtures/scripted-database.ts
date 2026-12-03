@@ -4,8 +4,9 @@
  * request (`runRequester`, `memberAbility`) over a membership the test chooses, with no database.
  * Rows are returned as given, so a script names the columns the reader selects.
  */
-import { getTableName, type Table } from 'drizzle-orm'
+
 import type { Database } from '@rocketflare/kit-core/db/client'
+import { getTableName, type Table } from 'drizzle-orm'
 
 export function scriptedDatabase(rows: Readonly<Record<string, readonly unknown[]>>): Database {
   const chain = (): unknown => {

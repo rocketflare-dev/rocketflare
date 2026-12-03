@@ -12,8 +12,8 @@
  */
 import type { JobEnvelope, JobInput } from '@rocketflare/kit-contracts/registry/jobs'
 import type { CoreConfig } from '../../config'
-import type { ValidatedJobs } from '../../platform/types'
 import { newId } from '../../crypto/internal/ids'
+import type { ValidatedJobs } from '../../platform/types'
 
 /**
  * The prefix of the jobs queue's NAME: `<APP_SLUG>-jobs`, the name both tomls give the queue

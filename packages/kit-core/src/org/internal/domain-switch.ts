@@ -5,12 +5,13 @@
  * units are (a static import of `units/server` from here would run every unit's module while the
  * plugin API is half-built). Who may open a unit is `domain-settings.ts`, which re-exports these.
  */
-import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
+
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { and, eq } from 'drizzle-orm'
 import type { Database, KitDatabase } from '../../db/client'
-import { domainSettings } from '../tables/domain-settings'
 import { NotFoundError } from '../../http/errors'
+import { domainSettings } from '../tables/domain-settings'
 
 /** The units turned off for this organisation (installed or not). */
 export async function unitsOff(db: KitDatabase, tenantId: string): Promise<Set<string>> {

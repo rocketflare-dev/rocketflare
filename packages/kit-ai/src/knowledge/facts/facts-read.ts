@@ -32,6 +32,9 @@ import {
   parseValueRef,
   SOURCE_KIND_LABELS,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { containsPattern } from '@rocketflare/kit-core/db/internal/like'
+import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   and,
   asc,
@@ -53,11 +56,8 @@ import {
   knowledgeEntities,
   knowledgeFacts,
 } from '../../schema'
-import type { AiKnowledgeDatabase } from '../internal/database'
-import { NotFoundError } from '@rocketflare/kit-core/http/errors'
-import { containsPattern } from '@rocketflare/kit-core/db/internal/like'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { visibleDocuments } from '../documents/document-visibility'
+import type { AiKnowledgeDatabase } from '../internal/database'
 import {
   entityVisibleSql,
   restoredState,

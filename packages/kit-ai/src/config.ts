@@ -6,15 +6,16 @@
  * The app composes it in its `src/config.ts`. `AiConfig` is this slice's keys and those of the
  * packages below it: what a kit-ai function reads.
  */
-import { z } from 'zod'
-import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
+
 import type { CoreConfig } from '@rocketflare/kit-core/config'
+import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
 import {
   optionalBoolean,
   optionalCap,
   optionalPositiveInt,
   optionalString,
 } from '@rocketflare/kit-core/config/internal/vars'
+import { z } from 'zod'
 
 export const aiConfig = configSlice({
   /** Per-call `max_tokens` when a tenant config sets none; and the tool-loop turn cap. */

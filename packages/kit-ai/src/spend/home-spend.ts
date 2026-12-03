@@ -13,11 +13,11 @@ import {
   type HomeSummary,
   lastUtcDays,
 } from '@rocketflare/kit-contracts/home'
-import { and, eq, gte, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
-import { aiUsage } from './tables/ai-usage'
-import { holdsIn } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import type { HomeContext } from '@rocketflare/kit-core/home/home'
+import { holdsIn } from '@rocketflare/kit-core/http/middleware/internal/permissions'
+import { and, eq, gte, inArray, isNotNull, type SQL, sql } from 'drizzle-orm'
 import type { AiConfig } from '../config'
+import { aiUsage } from './tables/ai-usage'
 
 const KNOWLEDGE_FEATURE_NAMES = Object.values(KNOWLEDGE_USAGE_FEATURES)
 

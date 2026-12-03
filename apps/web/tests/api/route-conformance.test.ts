@@ -10,6 +10,19 @@
  * its own); the batchable one is the second fixture with `exclusive` turned off for this file.
  */
 
+import { enqueueRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
+import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
+import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
+import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import {
+  createTestEnv,
+  scriptPlatformChat,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { describeAccessRoutes } from '@testkit/conformance/routes/access'
 import { describeActivityRoutes } from '@testkit/conformance/routes/activity'
@@ -41,16 +54,7 @@ import { describeUploadsRoutes } from '@testkit/conformance/routes/uploads'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll } from 'vitest'
 import { z } from 'zod'
-import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
-import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
-import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
-import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
-import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
-import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import { loadConfig } from '@/config'
 import {
   accessRequests,
@@ -63,6 +67,7 @@ import {
   messages,
   teamInvitations,
 } from '@/db/schema'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   bearerHeader,
   createTestApiKey,
@@ -81,7 +86,6 @@ import { connectMcp } from '../helpers/mcp'
 import { request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, scriptPlatformChat, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

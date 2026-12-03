@@ -6,16 +6,17 @@
  *
  * Not re-exported by `./ai.ts` (a part is not a schema member), so the barrel's names do not change.
  */
+
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import type { TableRelationsHelpers } from 'drizzle-orm'
+import { conversations } from './chat/tables/conversations'
+import { chunks } from './knowledge/tables/chunks'
+import { documents } from './knowledge/tables/documents'
 import { agentModels } from './models/tables/agent-models'
 import { aiConfigs } from './models/tables/ai-configs'
-import { aiUsage } from './spend/tables/ai-usage'
-import { chunks } from './knowledge/tables/chunks'
-import { conversations } from './chat/tables/conversations'
-import { documents } from './knowledge/tables/documents'
 import { promptOverrides } from './prompts/tables/prompt-overrides'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { aiUsage } from './spend/tables/ai-usage'
 
 /** kit-ai's `many()` fields on `users`. */
 export const aiUserRelations = ({ many }: TableRelationsHelpers<'users'>) => ({

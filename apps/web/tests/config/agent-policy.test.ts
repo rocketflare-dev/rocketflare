@@ -11,8 +11,8 @@
  *   - a salvage that fails FAILS — its error propagates, cancellation included.
  */
 
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import type { ChatMessage, ContentBlock } from '@rocketflare/kit-ai/models/types'
 import {
   InterruptRequested,
   parseToolLoopCheckpoint,
@@ -22,8 +22,8 @@ import {
   type ToolLoopCheckpoint,
   ToolLoopExhaustedError,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
-import type { ChatMessage, ContentBlock } from '@rocketflare/kit-ai/models/types'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 const search = (handler = vi.fn(async ({ q }: { q: string }) => `found ${q}`)) =>

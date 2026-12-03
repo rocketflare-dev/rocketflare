@@ -16,13 +16,6 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
-import { and, eq, inArray } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
-import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { agentRuns, documents } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   actorRef,
   checkMatrix,
@@ -31,6 +24,14 @@ import {
   RoleMatrixInvariantError,
   withCells,
 } from '@rocketflare/kit-core/permissions/internal'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq, inArray } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { agentRuns, documents } from '@/db/schema'
+import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenant,
@@ -42,7 +43,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

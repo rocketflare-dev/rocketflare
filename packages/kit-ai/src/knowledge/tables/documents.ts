@@ -9,13 +9,17 @@
  * `error`. Chunks cascade from here; the file row is deleted by the document route.
  */
 import type { DocumentStatus } from '@rocketflare/kit-contracts/ai/embeddings'
+import {
+  platformTenantRef,
+  RESOURCE_VISIBILITY_VALUES,
+  timestamps,
+} from '@rocketflare/kit-core/db/internal/columns'
+import { platformReadable, tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { files } from '@rocketflare/kit-core/files/internal/tables/files'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations, sql } from 'drizzle-orm'
 import { check, index, integer, pgTable, text, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
-import { platformTenantRef, RESOURCE_VISIBILITY_VALUES, timestamps } from '@rocketflare/kit-core/db/internal/columns'
-import { files } from '@rocketflare/kit-core/files/internal/tables/files'
-import { platformReadable, tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
 
 export const DOCUMENT_STATUS_VALUES = [
   'pending',

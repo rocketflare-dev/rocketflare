@@ -6,27 +6,35 @@
  * Before the fix the close came first: the query then ran on a closed handle, which postgres.js 3.x
  * answers by reconnecting — one connection leaked per request.
  */
-import { contracts } from '@rocketflare/shared/contracts'
-import { sql } from 'drizzle-orm'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
+
+import type { Database, DatabaseHandle } from '@rocketflare/kit-core/db/client'
 import { dispatchEmail } from '@rocketflare/kit-core/email/internal/inbound'
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
 import { databaseMiddleware, deferOrAwait } from '@rocketflare/kit-core/http/middleware/database'
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
-import { dispatchScheduled } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { loadConfig } from '@/config'
-import type { Database, DatabaseHandle } from '@rocketflare/kit-core/db/client'
-import * as appSchema from '@/db/schema'
+import { dispatchScheduled } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
 import { cloudflareDatabase } from '@rocketflare/kit-platform-cloudflare/database'
 import { invocationOf } from '@rocketflare/kit-platform-cloudflare/internal/invocation'
-import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
+import {
+  createExecutionContext,
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { contracts } from '@rocketflare/shared/contracts'
+import { sql } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import * as appSchema from '@/db/schema'
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createExecutionContext, createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 setupTestDatabase()
 

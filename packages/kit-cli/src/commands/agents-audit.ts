@@ -23,8 +23,8 @@ import { exportAuditRoute } from '@rocketflare/kit-contracts/routes/agents'
 import type { QueryValue } from '../api'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
-import { routeLines } from '../routes'
 import { formatDate, renderTable } from '../output'
+import { routeLines } from '../routes'
 
 interface AuditQueryOptions {
   from?: string

@@ -35,6 +35,7 @@
  * answer lands.
  */
 
+import { createAguiEncoder } from '@rocketflare/kit-ai/chat/internal/agui'
 import type { KitAguiEvent } from '@rocketflare/kit-contracts/ai/agui'
 import type { AgentRunEvent } from '@rocketflare/kit-contracts/registry/agents'
 import {
@@ -49,22 +50,17 @@ import {
   RUN_STREAM_SLOW_MS,
   RUN_STREAM_TAIL_LIMIT,
 } from '@rocketflare/kit-contracts/registry/agents'
-import { and, asc, eq, gt } from 'drizzle-orm'
-import { stream } from 'hono/streaming'
-import {
-  type AgentRunEventRow,
-  type AgentRunRow,
-  agentRunEvents,
-} from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import type { AppContext, AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { ValidationError } from '@rocketflare/kit-core/http/errors'
 import { streamDatabase, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import { createAguiEncoder } from '@rocketflare/kit-ai/chat/internal/agui'
+import type { AppContext, AuthContext } from '@rocketflare/kit-core/http/types'
+import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { and, asc, eq, gt } from 'drizzle-orm'
+import { stream } from 'hono/streaming'
+import type { AgentsDatabase } from '../internal/database'
+import { listInterrupts, toAgentRunInterrupt } from '../interrupts/interrupts'
+import { type AgentRunEventRow, type AgentRunRow, agentRunEvents } from '../schema'
 import { createRunProjector, type RunProjectionContext } from './agui-projection'
 import { listArtifacts, toAgentArtifact } from './artifacts'
-import { listInterrupts, toAgentRunInterrupt } from '../interrupts/interrupts'
 import { getRun, toAgentRun, toAgentRunEvent } from './internal/runs'
 
 /**

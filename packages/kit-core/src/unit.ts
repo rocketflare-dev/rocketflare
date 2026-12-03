@@ -11,14 +11,19 @@
  * (`tests/config/units-dispatch.test.ts`) checks every variant has exactly one handler.
  */
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
-import { checkMatrix, type RoleMatrix } from './permissions/roles'
 import { handleActivityRecord } from './activity/activity-record'
 import { handleEmailSend } from './email/email-send'
 import { handleEventDeliver } from './events/event-deliver'
-import { handleTenantPurge } from './org/tenant-purge'
-import type { JobHandler } from './jobs/internal/consumer'
-import { pruneAiSpans, pruneEvents, pruneExpired, prunePendingUploadsTask } from './jobs/internal/scheduled'
 import { fileTarget } from './files/upload-targets'
+import type { JobHandler } from './jobs/internal/consumer'
+import {
+  pruneAiSpans,
+  pruneEvents,
+  pruneExpired,
+  prunePendingUploadsTask,
+} from './jobs/internal/scheduled'
+import { handleTenantPurge } from './org/tenant-purge'
+import { checkMatrix, type RoleMatrix } from './permissions/roles'
 import { type CoreUnit, KIT_UNIT_IDS } from './units/units'
 
 /** The core job types kit-core handles itself. */

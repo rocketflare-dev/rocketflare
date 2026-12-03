@@ -1,9 +1,9 @@
+import { api } from '@rocketflare/kit-ui/api/api-client'
+import { noTenantRoute, useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
+import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { useLocation } from 'react-router'
 import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { noTenantRoute, useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
-import { api } from '@rocketflare/kit-ui/api/api-client'
-import { overrideHardNavigateForTests } from '@rocketflare/kit-ui/navigation/navigation'
 import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import {
   makeSession,

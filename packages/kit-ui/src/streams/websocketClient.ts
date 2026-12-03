@@ -9,7 +9,10 @@
  * State is pushed into `stores/websocketStore.ts`; events go to `onEvent` subscribers
  * (`WebSocketProvider` turns them into query invalidations). Components never touch this module.
  */
-import { type RealtimeEvent, realtimeEventSchema } from '@rocketflare/kit-contracts/registry/realtime'
+import {
+  type RealtimeEvent,
+  realtimeEventSchema,
+} from '@rocketflare/kit-contracts/registry/realtime'
 import { useWebSocketStore } from './websocketStore'
 
 export const BASE_BACKOFF_MS = 1000

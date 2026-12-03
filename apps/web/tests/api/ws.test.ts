@@ -3,8 +3,13 @@
  * a tenant the user is not a member of, and the happy path forwards the upgrade to the per-tenant
  * DO stub with the identity headers (the stub's `fetch` answers 501, which passes straight through).
  */
-import { describe, expect, it, vi } from 'vitest'
+
 import { UPGRADE_REQUIRED_CODE } from '@rocketflare/kit-core/realtime/ws-router'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it, vi } from 'vitest'
 import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
 import {
   createTestSession,
@@ -14,7 +19,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }

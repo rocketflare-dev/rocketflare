@@ -3,7 +3,11 @@
  * vitest.config.ts aliases the module here so files that `extends DurableObject` or
  * `extends WorkflowEntrypoint` still import.
  */
-import { durationMs, type RunInvocation, withinTimeout } from '@rocketflare/kit-core/testing/internal/runs'
+import {
+  durationMs,
+  type RunInvocation,
+  withinTimeout,
+} from '@rocketflare/kit-core/testing/internal/runs'
 
 export class DurableObject<Env = unknown> {
   protected ctx: unknown

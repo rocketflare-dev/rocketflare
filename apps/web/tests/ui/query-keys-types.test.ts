@@ -5,15 +5,16 @@
  * a family nobody declares is a compile error rather than `unknown`; and the app's own families
  * are typed, a kit root among them refused. A unit's own test pins its family in the app's merge.
  */
+
+import { defineDomainUi } from '@rocketflare/kit-sdk/ui-wiring'
+import { createKitUi, type KitUiUnit } from '@rocketflare/kit-ui/kit-ui'
+import { KIT_NAV, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
 import { testKitUi } from '@testkit/integration'
 import { describe, expectTypeOf, it } from 'vitest'
-import { defineDomainUi } from '@rocketflare/kit-sdk/ui-wiring'
 import { kitUi } from '@/ui/kit'
-import { KIT_NAV, SETTINGS_GUARD } from '@rocketflare/kit-ui/navigation/kit-nav'
-import { createKitUi, type KitUiUnit } from '@rocketflare/kit-ui/kit-ui'
+import { type AppUiUnit, uiUnits } from '@/units/ui'
 import type { UnitQueryKeys } from '../../../../packages/kit-ui/src/api/query-key-merge'
 import { type KitQueryKeys, queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
-import { type AppUiUnit, uiUnits } from '@/units/ui'
 
 const assembly = {
   nav: [{ items: [KIT_NAV.home] }],

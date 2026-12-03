@@ -14,7 +14,6 @@ import {
 import { type IdpAppRole, idpAppRoleSchema } from '@rocketflare/kit-contracts/identity/internal/idp'
 import type { RoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import { z } from 'zod'
-import type { Mailer } from './platform/types'
 import { configSlice, type SliceConfig } from './config/build'
 import {
   blankAsUnset,
@@ -26,6 +25,7 @@ import {
   optionalSecret,
   optionalString,
 } from './config/internal/vars'
+import type { Mailer } from './platform/types'
 
 export const LOG_LEVELS = ['trace', 'debug', 'info', 'warn', 'error', 'fatal', 'silent'] as const
 

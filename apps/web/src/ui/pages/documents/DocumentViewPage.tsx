@@ -40,9 +40,12 @@ import {
   windowStart,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { filePath, isEmbeddableMimeType } from '@rocketflare/kit-contracts/files'
-import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useParams, useSearchParams } from 'react-router'
+import { ApiError } from '@rocketflare/kit-ui/api/api-client'
 import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
+import {
+  highlightMatches,
+  looksLikeMarkdown,
+} from '@rocketflare/kit-ui/components/documents/highlight'
 import {
   EmptyState,
   PageHeader,
@@ -52,12 +55,16 @@ import {
   type TabConfig,
   URLTabs,
 } from '@rocketflare/kit-ui/components/shared'
-import { useDocument, useDocumentContent, useDocumentPassages } from '@rocketflare/kit-ui/hooks/useDocuments'
-import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
-import { ApiError } from '@rocketflare/kit-ui/api/api-client'
-import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
 import { formatBytes, formatDateTime } from '@rocketflare/kit-ui/display/format'
-import { highlightMatches, looksLikeMarkdown } from '@rocketflare/kit-ui/components/documents/highlight'
+import {
+  useDocument,
+  useDocumentContent,
+  useDocumentPassages,
+} from '@rocketflare/kit-ui/hooks/useDocuments'
+import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Link, useParams, useSearchParams } from 'react-router'
 import { DocumentFactsPanel } from './DocumentFactsPanel'
 
 /** Content types whose converted text is markdown, so it renders rather than sits in a `<pre>`. */

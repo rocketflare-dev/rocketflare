@@ -12,7 +12,11 @@
  * reserved one. Everything else — namespaces, edges, imports — is the boundary check's
  * (`tests/config/units.test.ts`, `pnpm plugin check`), which can see every unit at once.
  */
-import { isPluginId, RESERVED_UNIT_IDS, type SharedPlugin } from '@rocketflare/kit-contracts/plugins/api'
+import {
+  isPluginId,
+  RESERVED_UNIT_IDS,
+  type SharedPlugin,
+} from '@rocketflare/kit-contracts/plugins/api'
 import type { DomainDefinition, DomainUiDefinition, ServerDomain, UiDomain } from './plugin-types'
 
 /** `null` when `id` may name a domain, else why not. The boundary check applies the same rule. */

@@ -9,8 +9,6 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CliApiError } from '../../../packages/kit-cli/src/api'
 import {
   runAgentsInspect,
   runAgentsInventory,
@@ -19,6 +17,8 @@ import {
 } from '@rocketflare/kit-cli/commands/agents'
 import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
 import { EXIT_ERROR, exitCodeFor } from '@rocketflare/kit-cli/errors'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CliApiError } from '../../../packages/kit-cli/src/api'
 import {
   captureError,
   jsonResponse,

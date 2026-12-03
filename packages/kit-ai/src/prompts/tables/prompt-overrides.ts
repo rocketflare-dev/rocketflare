@@ -10,12 +10,12 @@
  * the unit) or `groups` (only members of a group holding a grant in the unit, plus its admins).
  */
 import type { RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
-import { relations } from 'drizzle-orm'
-import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
+import { relations } from 'drizzle-orm'
+import { pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 
 export const promptOverrides = pgTable(
   'prompt_overrides',

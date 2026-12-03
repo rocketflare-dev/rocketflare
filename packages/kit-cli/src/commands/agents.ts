@@ -27,8 +27,8 @@ import {
 import chalk from 'chalk'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
-import { callRoute } from '../routes'
 import { formatDate, formatPagination, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 /*
  * The run, roster and timeline contracts are built from the app's agent contracts, handed in from

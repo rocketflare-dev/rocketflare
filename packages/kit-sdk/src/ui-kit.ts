@@ -19,21 +19,18 @@
  * of the same function come to look like two different functions. One path.
  */
 
-/**
- * The spinner. It sits OUTSIDE `components/shared`, so it is re-exported from the shared barrel
- * and from here.
- */
-export { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
-/**
- * The core sidebar, for a plugin's own nav TEST.
- *
- * It is here rather than in `./ui-wiring` because it RENDERS — the wiring half must stay weightless,
- * and a plugin's `ui/index.ts` has no business importing a component. What needs it is the test that
- * proves a plugin's nav item obeys the core guards: a test written against a re-implementation of
- * the guard logic hides precisely the bug it is meant to catch. Driving the real `SideNav` is the whole value; anything that re-derives what
- * it does is worthless.
- */
-export { default as SideNav } from '@rocketflare/kit-ui/components/shell/SideNav'
+export type { ApiRequestOptions } from '@rocketflare/kit-ui/api/api-client'
+/** Every request goes through this: `credentials: 'include'`, the shared error envelope, and a
+ * `schema` option that parses the response with the same contract the server validated with. */
+export {
+  ApiError,
+  api,
+  // A plugin embedding a third-party client with its OWN TanStack Query instance never
+  // reaches the app's global QueryCache.onError, so a 401 there would be silent. These two
+  // are how it routes one back into the app's single sign-out path.
+  notifyUnauthorized,
+  setUnauthorizedHandler,
+} from '@rocketflare/kit-ui/api/api-client'
 export type {
   AccessPickerProps,
   Breadcrumb,
@@ -88,6 +85,29 @@ export {
   useToastStore,
   VisibilityModal,
 } from '@rocketflare/kit-ui/components/shared'
+/**
+ * The spinner. It sits OUTSIDE `components/shared`, so it is re-exported from the shared barrel
+ * and from here.
+ */
+export { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
+/**
+ * The core sidebar, for a plugin's own nav TEST.
+ *
+ * It is here rather than in `./ui-wiring` because it RENDERS — the wiring half must stay weightless,
+ * and a plugin's `ui/index.ts` has no business importing a component. What needs it is the test that
+ * proves a plugin's nav item obeys the core guards: a test written against a re-implementation of
+ * the guard logic hides precisely the bug it is meant to catch. Driving the real `SideNav` is the whole value; anything that re-derives what
+ * it does is worthless.
+ */
+export { default as SideNav } from '@rocketflare/kit-ui/components/shell/SideNav'
+export {
+  formatBytes,
+  formatDate,
+  formatDateTime,
+  formatDuration,
+  initials,
+  timeAgo,
+} from '@rocketflare/kit-ui/display/format'
 /** Who is signed in, what they may do, and which groups they are in. */
 export { useAuth, useTenancyMode } from '@rocketflare/kit-ui/hooks/useAuth'
 export { useGroups, useGroupTypes, useMyGroups } from '@rocketflare/kit-ui/hooks/useGroups'
@@ -101,27 +121,10 @@ export type {
   NavigationEntry,
   NavigationSources,
 } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
-export { UNLABELLED_NAV_GROUP, useNavigationEntries } from '@rocketflare/kit-ui/hooks/useNavigationEntries'
+export {
+  UNLABELLED_NAV_GROUP,
+  useNavigationEntries,
+} from '@rocketflare/kit-ui/hooks/useNavigationEntries'
 export { useFeature, usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
-export type { ApiRequestOptions } from '@rocketflare/kit-ui/api/api-client'
-/** Every request goes through this: `credentials: 'include'`, the shared error envelope, and a
- * `schema` option that parses the response with the same contract the server validated with. */
-export {
-  ApiError,
-  api,
-  // A plugin embedding a third-party client with its OWN TanStack Query instance never
-  // reaches the app's global QueryCache.onError, so a 401 there would be silent. These two
-  // are how it routes one back into the app's single sign-out path.
-  notifyUnauthorized,
-  setUnauthorizedHandler,
-} from '@rocketflare/kit-ui/api/api-client'
-export {
-  formatBytes,
-  formatDate,
-  formatDateTime,
-  formatDuration,
-  initials,
-  timeAgo,
-} from '@rocketflare/kit-ui/display/format'
 /** A page may also want the wiring vocabulary — a guard on a sub-route, say. */
 export type { NavGuard } from './ui-wiring'

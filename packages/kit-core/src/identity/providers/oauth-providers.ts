@@ -5,10 +5,10 @@
  */
 import type { OAuthProviderName } from '@rocketflare/kit-contracts/identity/auth'
 import { and, eq } from 'drizzle-orm'
-import { isUniqueViolation, type KitDatabase } from '../../db/client'
-import { oauthProviders } from '../../schema'
 import type { CoreConfig } from '../../config'
+import { isUniqueViolation, type KitDatabase } from '../../db/client'
 import { ConflictError } from '../../http/errors'
+import { oauthProviders } from '../../schema'
 import { encryptToken } from './internal/oauth-encryption'
 import type { OAuthProfile, OAuthTokenSet } from './types'
 

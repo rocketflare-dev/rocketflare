@@ -12,16 +12,11 @@
  * - the matrix rides on kit-core's unit alone, and only a checked matrix compiles;
  * - a unit granting outside its own subjects is reported (confinement), not refused.
  */
+
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
-import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { tenantAuthContext } from '@rocketflare/kit-core/http/middleware/auth'
-import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import {
   type AbilityContext,
   abilityFromPackedRules,
@@ -45,7 +40,13 @@ import {
   withCells,
   withProperties,
 } from '@rocketflare/kit-core/permissions/internal'
+import { authRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
 
 type Matrix = RoleMatrix<string>
 const ROLES = ['owner', 'admin', 'member', 'support'] as const

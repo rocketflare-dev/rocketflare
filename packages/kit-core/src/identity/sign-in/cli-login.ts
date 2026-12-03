@@ -14,16 +14,17 @@
  * URL `?key=&tenant_id=&tenant_name=&state=` for the page to navigate to. `state` is the CLI's own
  * per-login value, passed through untouched. The key is never logged.
  */
-import type { CliConfirmResponse } from '@rocketflare/kit-contracts/identity/auth'
+
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { KitDatabase } from '../../db/client'
-import type { CoreConfig } from '../../config'
+import type { CliConfirmResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { recordActivityAs } from '../../activity/activity'
+import type { CoreConfig } from '../../config'
+import type { KitDatabase } from '../../db/client'
 import { BadRequestError, ForbiddenError, UnauthorizedError } from '../../http/errors'
 import type { Defer } from '../../http/route-helpers'
 import { mintApiKey } from '../api-keys/internal/api-keys'
-import type { CurrentAuth } from './login'
 import type { AuthRedirect } from './internal/login-redirects'
+import type { CurrentAuth } from './login'
 
 /** `http://127.0.0.1:<port>/callback` | `http://localhost:<port>/callback`, nothing else. */
 export function validateCliRedirectUri(value: string | undefined): URL | null {

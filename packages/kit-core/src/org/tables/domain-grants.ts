@@ -13,10 +13,10 @@
 import type { DomainGrantRole } from '@rocketflare/kit-contracts/org/domain-grants'
 import { index, pgTable, primaryKey, text, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '../../db/internal/columns'
-import { groups } from '../internal/tables/groups'
 import { tenantIsolation } from '../../db/internal/rls'
-import { tenants } from './tenants'
 import { users } from '../../identity/tables/users'
+import { groups } from '../internal/tables/groups'
+import { tenants } from './tenants'
 
 export const domainGrants = pgTable(
   'domain_grants',

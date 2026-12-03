@@ -1,17 +1,21 @@
-import * as integration from '@testkit/integration'
-import { describe, expect, it } from 'vitest'
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { scheduledHandler } from '@rocketflare/kit-platform-cloudflare/scheduled'
+import {
+  createExecutionContext,
+  createTestEnv,
+  waitOnExecutionContext,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import * as integration from '@testkit/integration'
+import { describe, expect, it } from 'vitest'
 import { domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
-import { scheduledHandler } from '@rocketflare/kit-platform-cloudflare/scheduled'
 import { perTenantTask } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createExecutionContext, createTestEnv, waitOnExecutionContext } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 /**
  * A fixture unit with tasks on an expression nothing else registers, so a tick of it runs only

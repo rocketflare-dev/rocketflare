@@ -40,8 +40,6 @@ import type {
 } from '@rocketflare/kit-contracts/org/domain-grants'
 import { DOMAIN_GRANT_ROLES } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { Group } from '@rocketflare/kit-contracts/org/groups'
-import { Fragment, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useSearchParams } from 'react-router'
 import {
   ConfirmModal,
   EmptyState,
@@ -63,6 +61,8 @@ import {
 } from '@rocketflare/kit-ui/hooks/useDomainGrants'
 import { useGroups } from '@rocketflare/kit-ui/hooks/useGroups'
 import { INVENTORY_VIEW, useUnitHref } from '@rocketflare/kit-ui/hooks/useUnitHref'
+import { Fragment, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useSearchParams } from 'react-router'
 import { DomainFlows } from './DomainFlows'
 import { DomainNav, type UnitMarkers } from './DomainNav'
 import { settingsTabPath } from './tabs'

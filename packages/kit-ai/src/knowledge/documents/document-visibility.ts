@@ -8,13 +8,17 @@
  * The predicate is ANDed with the tenant predicate and never replaces it; `bypass` (admin-level)
  * drops the visibility half but never the unit-collection half.
  */
+
+import type { VisibilityResource } from '@rocketflare/kit-core/permissions/internal/access'
+import {
+  type AccessScope,
+  sharedWithMyGroups,
+} from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { groups, groupTypes } from '@rocketflare/kit-core/schema'
 import { and, count, eq, inArray, type SQL, sql } from 'drizzle-orm'
+import type { AiKnowledgeDatabase } from '../internal/database'
 import { documentGroups } from '../tables/document-groups'
 import { documents } from '../tables/documents'
-import type { AiKnowledgeDatabase } from '../internal/database'
-import { groups, groupTypes } from '@rocketflare/kit-core/schema'
-import type { VisibilityResource } from '@rocketflare/kit-core/permissions/internal/access'
-import { type AccessScope, sharedWithMyGroups } from '@rocketflare/kit-core/permissions/internal/access-sql'
 
 /**
  * The unit-collection half of document visibility: a `core` document, or one of a unit this

@@ -4,9 +4,6 @@
  */
 import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
 import { useMemo } from 'react'
-import { useAuth } from './useAuth'
-import { usePermissions } from './usePermissions'
-import { useContracts } from '../kit-ui'
 import {
   assignableRolesFor,
   canDeleteTenant,
@@ -17,6 +14,9 @@ import {
   memberRoleLocked,
   offeredRoles,
 } from '../components/permissions/member-access'
+import { useContracts } from '../kit-ui'
+import { useAuth } from './useAuth'
+import { usePermissions } from './usePermissions'
 
 type Row = Pick<Member, 'userId' | 'role' | 'source'>
 

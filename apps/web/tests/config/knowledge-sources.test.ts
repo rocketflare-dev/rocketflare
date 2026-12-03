@@ -4,10 +4,11 @@
  * declaring the slot: deduplicated in plugin order, async answers awaited, a throwing builder
  * reported and skipped, an unnamespaced or `kit:` source reported and dropped.
  */
-import { describe, expect, it } from 'vitest'
-import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+
 import { pluginKnowledgeSources } from '@rocketflare/kit-ai/knowledge/tools'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
+import { describe, expect, it } from 'vitest'
 
 type Fixture = Pick<AnyServerPlugin, 'shared' | 'knowledgeSources'> & { id: string }
 const plugin = (id: string, knowledgeSources?: Fixture['knowledgeSources']): Fixture =>

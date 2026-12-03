@@ -4,10 +4,10 @@
  * state that is legal, meaningful ("only me and admins") and easy to reach by accident.
  */
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
+import { AccessPicker } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
-import { AccessPicker } from '@rocketflare/kit-ui/components/shared'
 import GroupsSettings from '@/ui/pages/settings/Groups'
 import {
   IDS,

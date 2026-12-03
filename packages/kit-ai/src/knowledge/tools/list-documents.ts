@@ -15,8 +15,8 @@ import { and, desc, eq } from 'drizzle-orm'
 import { z } from 'zod'
 import { documents } from '../../schema'
 import type { Tool } from '../../tool-loop/agent-loop'
-import { visibleDocuments } from '../documents/document-visibility'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
+import { visibleDocuments } from '../documents/document-visibility'
 
 export const LIST_DOCUMENTS_TOOL = KNOWLEDGE_TOOLS.list
 export const LIST_DOCUMENTS_DEFAULT_LIMIT = 25

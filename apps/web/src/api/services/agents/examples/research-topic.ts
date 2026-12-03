@@ -35,6 +35,14 @@
  * Finally it records what it produced: a `markdown` artifact for the answer and a `table` artifact
  * for the sources, so the run page has something to open rather than only prose to read.
  */
+
+import type { AgentContext, AgentDefinition } from '@rocketflare/kit-agents/definition'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import { summariseToolResult } from '@rocketflare/kit-ai/knowledge/tools'
+import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { choicePayloadSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import {
   RESEARCH_TOPIC_MAX_CITATIONS,
   type ResearchTopicInput,
@@ -42,14 +50,7 @@ import {
   researchTopicInputSchema,
   researchTopicOutputSchema,
 } from '@rocketflare/shared/ai/agents'
-import { choicePayloadSchema } from '@rocketflare/kit-contracts/ai/interrupts'
-import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
 import { z } from 'zod'
-import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
-import { summariseToolResult } from '@rocketflare/kit-ai/knowledge/tools'
-import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
-import type { AgentContext, AgentDefinition } from '@rocketflare/kit-agents/definition'
 
 /**
  * The agent's system prompt (`meta.promptKey`), an entry of the app's prompt registry that an

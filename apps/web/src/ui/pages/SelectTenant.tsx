@@ -12,13 +12,13 @@ import {
   createTenantRequestSchema,
   slugify,
 } from '@rocketflare/kit-contracts/org/tenants'
-import { useState } from 'react'
-import { Navigate, useNavigate, useSearchParams } from 'react-router'
 import { AuthCard, SignedInAs } from '@rocketflare/kit-ui/components/identity/AuthCard'
 import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import { EmptyState, FieldError, fieldErrorFor } from '@rocketflare/kit-ui/components/shared'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useCreateTenant } from '@rocketflare/kit-ui/hooks/useTenant'
+import { useState } from 'react'
+import { Navigate, useNavigate, useSearchParams } from 'react-router'
 
 export default function SelectTenant() {
   const navigate = useNavigate()

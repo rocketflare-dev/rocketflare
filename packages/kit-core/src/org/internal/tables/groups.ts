@@ -26,9 +26,9 @@ import {
 } from 'drizzle-orm/pg-core'
 import { tenantRef, timestamps } from '../../../db/internal/columns'
 import { tenantIsolation } from '../../../db/internal/rls'
-import { tenantUsers } from './tenant-users'
-import { tenants } from '../../tables/tenants'
 import { users } from '../../../identity/tables/users'
+import { tenants } from '../../tables/tenants'
+import { tenantUsers } from './tenant-users'
 
 export const groupTypes = pgTable(
   'group_types',

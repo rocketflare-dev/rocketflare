@@ -4,7 +4,11 @@
  * admin visiting as `support` and a real owner answer the same way the server would.
  */
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
-import type { Actions, ShapedSubject, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
+import type {
+  Actions,
+  ShapedSubject,
+  Subjects,
+} from '@rocketflare/kit-contracts/registry/permissions'
 import { useMemo } from 'react'
 import { useAbility } from '../components/permissions/AbilityContext'
 import { useAuth } from './useAuth'

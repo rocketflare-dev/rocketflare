@@ -18,6 +18,9 @@ import {
   mcpConnectionListQuerySchema,
 } from '@rocketflare/kit-contracts/oauth'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+import { withAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { validate } from '@rocketflare/kit-core/http/validate'
 import {
   listMyMcpConnectionsAs,
   listTenantMcpConnectionsAs,
@@ -25,9 +28,6 @@ import {
   revokeMyMcpConnectionAs,
   revokeTenantMcpConnectionAs,
 } from '@rocketflare/kit-mcp/admin'
-import { withAuth, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
-import { createRouter } from '@rocketflare/kit-core/http/router'
-import { validate } from '@rocketflare/kit-core/http/validate'
 
 export const mcpConnectionsRouter = createRouter()
 

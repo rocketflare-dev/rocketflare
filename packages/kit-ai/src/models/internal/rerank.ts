@@ -31,9 +31,9 @@
  * Lifted from the global-search plugin, which will call this seam instead of its own copy.
  */
 import { WORKERS_AI_RERANK_MODEL } from '@rocketflare/kit-contracts/ai/config'
-import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
 import { rerankAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
+import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { withDeadline } from './client'
 
 /** How many fused candidates a search hands the reranker. */

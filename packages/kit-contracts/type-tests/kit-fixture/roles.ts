@@ -5,10 +5,10 @@
  * role; and the role schemas a request embeds infer the app's union.
  */
 import type { z } from 'zod'
+import type { MembershipRole, TenantRole } from '../../src/org/tenants'
 import { buildKitContracts, type KitContracts } from '../../src/registry/contracts'
 import type { Role } from '../../src/registry/permissions'
 import type { RegisteredRole } from '../../src/registry/registry'
-import type { MembershipRole, TenantRole } from '../../src/org/tenants'
 import type { Assert, Equal } from '../equal'
 import { FIXTURE_ROLES, FIXTURE_UNITS } from './units'
 

@@ -11,25 +11,24 @@
  * the WebSocket pool for transactions), NOT the pool-only handle scripts and fixtures get.
  */
 
+import {
+  budgetOverview,
+  resolveBudgetChain,
+  setBudgetOverride,
+} from '@rocketflare/kit-agents/budgets/budgets'
+import { agentSpendToday } from '@rocketflare/kit-agents/budgets/internal/run-spend'
+import { createAgentDirectory } from '@rocketflare/kit-agents/definition'
+import { agentRuns } from '@rocketflare/kit-agents/schema'
+import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
+import {
+  ingestPlatformText,
+  prunePlatformText,
+} from '@rocketflare/kit-ai/knowledge/documents/internal/platform-documents'
+import { searchKnowledgeChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
+import { aiUsage } from '@rocketflare/kit-ai/schema'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import { and, eq, sql } from 'drizzle-orm'
-import { Hono } from 'hono'
-import { PinoLogger } from 'hono-pino'
-import { afterAll, expect, it } from 'vitest'
-import { resolveSession } from '@rocketflare/kit-core/identity/sessions/internal/sessions'
-import { evaluateSsoPolicyForAll } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
-import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import { createAgentDirectory } from '@rocketflare/kit-agents/definition'
-import { agentSpendToday } from '@rocketflare/kit-agents/budgets/internal/run-spend'
-import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
-import { ingestPlatformText, prunePlatformText } from '@rocketflare/kit-ai/knowledge/documents/internal/platform-documents'
-import { searchKnowledgeChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
-import { budgetOverview, resolveBudgetChain, setBudgetOverride } from '@rocketflare/kit-agents/budgets/budgets'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
-import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
-import { createLogger } from '@rocketflare/kit-core/observability/logger'
-import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
+import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import {
   affected,
   DATABASE_DRIVERS,
@@ -38,8 +37,15 @@ import {
   pgErrorCode,
   rows,
 } from '@rocketflare/kit-core/db/client'
-import { agentRuns } from '@rocketflare/kit-agents/schema'
-import { aiUsage } from '@rocketflare/kit-ai/schema'
+import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
+import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { resolveSession } from '@rocketflare/kit-core/identity/sessions/internal/sessions'
+import { evaluateSsoPolicyForAll } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
+import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
 import {
   aiSpans,
   featureFlags,
@@ -50,10 +56,11 @@ import {
   userSessions,
   users,
 } from '@rocketflare/kit-core/schema'
-import { withTenantScope } from '@rocketflare/kit-core/db/internal/tenant-scope'
-import type { AppConfig } from '@rocketflare/kit-core/config/registry'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { identityFor, type PluginSignInInput, provisionFor } from '@rocketflare/kit-sdk/identity'
+import { and, eq, sql } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { PinoLogger } from 'hono-pino'
+import { afterAll, expect, it } from 'vitest'
 import {
   createTestSession,
   createTestTenant,

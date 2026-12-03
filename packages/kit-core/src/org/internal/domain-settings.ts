@@ -23,12 +23,12 @@ import type {
   UpdateDomainSettingsRequest,
 } from '@rocketflare/kit-contracts/org/domain-grants'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
-import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { and, eq } from 'drizzle-orm'
 import type { KitDatabase } from '../../db/client'
 import { asAppDatabase } from '../../db/client'
-import { domainSettings } from '../../schema'
+import type { Logger } from '../../observability/logger'
 import {
   accessModeOf,
   type HeldDomainGrant,
@@ -38,8 +38,8 @@ import {
   type UnitAccessDefault,
 } from '../../permissions/internal/domains'
 import type { Platform } from '../../platform/types'
+import { domainSettings } from '../../schema'
 import { type CoreUnit, isGovernedUnit } from '../../units/units'
-import type { Logger } from '../../observability/logger'
 import { bumpPublicSiteSwitch } from '../public-site-switch'
 
 export {

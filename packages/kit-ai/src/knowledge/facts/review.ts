@@ -47,15 +47,7 @@ import {
   type PromoteCandidatesResponse,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
-import type { AnyPgColumn } from 'drizzle-orm/pg-core'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
-import {
-  type KnowledgeEntityRow,
-  knowledgeEntities,
-  knowledgeFacts,
-} from '../../schema'
-import type { AiKnowledgeDatabase } from '../internal/database'
 import {
   BadRequestError,
   ConflictError,
@@ -64,6 +56,10 @@ import {
 } from '@rocketflare/kit-core/http/errors'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { and, asc, eq, getTableColumns, inArray, isNull, sql } from 'drizzle-orm'
+import type { AnyPgColumn } from 'drizzle-orm/pg-core'
+import { type KnowledgeEntityRow, knowledgeEntities, knowledgeFacts } from '../../schema'
+import type { AiKnowledgeDatabase } from '../internal/database'
 import { normaliseName } from './entities'
 import {
   type EntityRef,
@@ -76,9 +72,9 @@ import {
   viewState,
 } from './facts-read'
 import { restoredStateSql } from './facts-sql'
+import { type EntityTypeUnit, knowledgeEntityType } from './internal/registry'
 import { loadJudged, moveJudgements } from './judgements'
 import { nudgeKnowledgeChange, reviewersOfEntity, reviewersOfFacts } from './notify'
-import { type EntityTypeUnit, knowledgeEntityType } from './internal/registry'
 import { resolverFor, rowSearchFor } from './resolve'
 import { decideFactState, type HeldFact } from './state'
 import { factCompareKey } from './values'

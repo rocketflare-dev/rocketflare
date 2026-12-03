@@ -8,8 +8,8 @@
  */
 import { listFeaturesRoute } from '@rocketflare/kit-contracts/routes/features'
 import { type CommandContext, requireClient } from '../context'
-import { callRoute } from '../routes'
 import { renderTable } from '../output'
+import { callRoute } from '../routes'
 
 export async function runFeaturesList(ctx: CommandContext): Promise<void> {
   // Parsed with the app's feature contracts, so every unit's flag is known.

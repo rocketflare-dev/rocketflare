@@ -12,8 +12,7 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it, vi } from 'vitest'
-import { agentDirectory, getAgent, isAgentKey } from '@/api/services/agents/registry'
+import { agentVersionOf } from '@rocketflare/kit-agents/runs/internal/runs'
 import {
   parseRunRecording,
   type ReplayResult,
@@ -21,15 +20,16 @@ import {
   replayRun,
   versionBumpNeeded,
 } from '@rocketflare/kit-agents/runtime/internal/replay'
-import { agentVersionOf } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { RuntimeEnv } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it, vi } from 'vitest'
+import { agentDirectory, getAgent, isAgentKey } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const DIR = join(__dirname, '..', 'agent-recordings')

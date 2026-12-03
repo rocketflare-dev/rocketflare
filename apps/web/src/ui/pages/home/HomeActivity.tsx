@@ -6,13 +6,17 @@
  * on the first render never move, and `prefers-reduced-motion` turns it off (`.activity-arrive`).
  */
 import { ClockIcon } from '@heroicons/react/24/outline'
-import { Link } from 'react-router'
-import { EmptyState, SectionPanel, SectionPanelSkeleton } from '@rocketflare/kit-ui/components/shared'
-import { useArrivals } from '@rocketflare/kit-ui/hooks/useArrivals'
-import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
+import {
+  EmptyState,
+  SectionPanel,
+  SectionPanelSkeleton,
+} from '@rocketflare/kit-ui/components/shared'
 import { activityGroupSentenceIn, groupActivity } from '@rocketflare/kit-ui/display/activity-words'
 import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
+import { useArrivals } from '@rocketflare/kit-ui/hooks/useArrivals'
+import { useHomeSummary } from '@rocketflare/kit-ui/hooks/useHome'
 import { useContracts } from '@rocketflare/kit-ui/kit-ui'
+import { Link } from 'react-router'
 
 export function HomeActivity() {
   const { data, isLoading } = useHomeSummary()

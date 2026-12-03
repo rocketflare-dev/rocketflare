@@ -7,9 +7,10 @@
  * waiting on it, so the interleaving is the same on every run.
  */
 import { aiConfigSchema } from '@rocketflare/kit-contracts/ai/config'
+import { rows } from '@rocketflare/kit-core/db/client'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq, sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { rows } from '@rocketflare/kit-core/db/client'
 import { aiConfigs } from '@/db/schema'
 import {
   createTestSession,
@@ -19,7 +20,6 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { json, request } from '../../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const OTHER_KEY_ENC = 'stored-key-of-the-other-save'

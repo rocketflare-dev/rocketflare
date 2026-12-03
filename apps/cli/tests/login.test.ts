@@ -1,4 +1,6 @@
 /** Login handoff tests: real loopback server, simulated browser redirect, stubbed `open`, redaction. */
+
+import { createMemoryLogger } from '@rocketflare/kit-cli/logger'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   buildAuthUrl,
@@ -8,7 +10,6 @@ import {
   logoutFlow,
   startCallbackServer,
 } from '../../../packages/kit-cli/src/auth'
-import { createMemoryLogger } from '@rocketflare/kit-cli/logger'
 import {
   jsonResponse,
   mockFetch,

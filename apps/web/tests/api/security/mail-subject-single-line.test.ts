@@ -1,8 +1,14 @@
 /** A mail subject is one line, for a new organisation name and for one stored before the rule. */
-import { eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
+
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  createTestEnv,
+  RecordingSendEmail,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
 import { kit } from '@/kit'
@@ -15,7 +21,6 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { testPlatform } from '../../helpers/platform'
 import { request } from '../../helpers/request'
-import { createTestEnv, RecordingSendEmail, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const TWO_LINES = 'Acme\r\nSecond line'

@@ -12,9 +12,8 @@
  *     re-applied rather than re-asked, the salvage call is journaled, and two loops under one key
  *     in one attempt throw.
  */
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import { attemptKeys, EffectKeyConflictError } from '../../../../packages/kit-agents/src/runtime/keys'
+
+import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
 import {
   type RecordedModelTurn,
   type RecordedToolCall,
@@ -25,7 +24,12 @@ import {
   type ToolLoopJournal,
   UNKNOWN_OUTCOME_RESULT,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import type { ChatMessage } from '@rocketflare/kit-ai/models/types'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import {
+  attemptKeys,
+  EffectKeyConflictError,
+} from '../../../../packages/kit-agents/src/runtime/keys'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 /** One store across attempts; `attempt()` is a fresh journal over it, as `executeRun` builds one. */

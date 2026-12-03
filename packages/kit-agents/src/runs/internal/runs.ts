@@ -29,6 +29,10 @@
  * Every query carries the tenant predicate; `runId` alone is never trusted.
  */
 
+import {
+  parseToolLoopCheckpoint,
+  type ToolLoopCheckpoint,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type {
   AgentKey,
@@ -43,8 +47,40 @@ import {
   CLAIMABLE_RUN_STATUSES,
   isRunActive,
 } from '@rocketflare/kit-contracts/registry/agents'
-import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { isUniqueViolation, type KitDatabase, rows } from '@rocketflare/kit-core/db/client'
+import {
+  ApiError,
+  BadRequestError,
+  ForbiddenError,
+  ServiceUnavailableError,
+  ValidationError,
+} from '@rocketflare/kit-core/http/errors'
+import { traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import {
+  DomainUnavailableError,
+  unitPlacement,
+} from '@rocketflare/kit-core/org/internal/domain-settings'
+import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
+import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
+import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
+import type { RunEngine, RunStatus } from '@rocketflare/kit-core/platform/types'
+import {
+  nudge,
+  type Realtime,
+  realtimeEvent,
+} from '@rocketflare/kit-core/realtime/internal/realtime'
+import { tenants } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
+import { assertChainCapacity, resolveBudgetChain } from '../../budgets/budgets'
+import { assertTenantDailyBudget } from '../../budgets/meter'
+import type { AgentsConfig } from '../../config'
+import { type AgentDirectory, agentOf } from '../../definition'
+import { recordRunSettled } from '../../governance/audit'
+import type { AgentsDatabase } from '../../internal/database'
+import { TIMEOUT_REJECTION_NOTE } from '../../interrupts/hitl'
+import { expireInterrupts, listInterrupts, resolveInterrupt } from '../../interrupts/interrupts'
 import {
   type AgentRunEventRow,
   type AgentRunInterruptRow,
@@ -53,32 +89,6 @@ import {
   agentRunEvents,
   agentRuns,
 } from '../../schema'
-import type { AgentsDatabase } from '../../internal/database'
-import { tenants } from '@rocketflare/kit-core/schema'
-import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
-import type { PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
-import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
-import type { RunEngine, RunStatus } from '@rocketflare/kit-core/platform/types'
-import { traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import {
-  ApiError,
-  BadRequestError,
-  ForbiddenError,
-  ServiceUnavailableError,
-  ValidationError,
-} from '@rocketflare/kit-core/http/errors'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { parseToolLoopCheckpoint, type ToolLoopCheckpoint } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { assertChainCapacity, resolveBudgetChain } from '../../budgets/budgets'
-import { DomainUnavailableError, unitPlacement } from '@rocketflare/kit-core/org/internal/domain-settings'
-import { nudge, type Realtime, realtimeEvent } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { recordRunSettled } from '../../governance/audit'
-import { assertTenantDailyBudget } from '../../budgets/meter'
-import type { AgentsConfig } from '../../config'
-import { type AgentDirectory, agentOf } from '../../definition'
-import { TIMEOUT_REJECTION_NOTE } from '../../interrupts/hitl'
-import { expireInterrupts, listInterrupts, resolveInterrupt } from '../../interrupts/interrupts'
 import { runActor } from '../run-actor'
 import { nudgeSubject, subjectColumns, subjectOf } from '../subject'
 

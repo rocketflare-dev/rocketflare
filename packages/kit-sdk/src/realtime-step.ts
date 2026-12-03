@@ -18,9 +18,14 @@
  */
 
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
-import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { nudge, nudgeUser, nudgeUsers, realtimeEvent } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { RealtimeHub } from '@rocketflare/kit-core/platform/types'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  nudge,
+  nudgeUser,
+  nudgeUsers,
+  realtimeEvent,
+} from '@rocketflare/kit-core/realtime/internal/realtime'
 
 export interface StepRealtime {
   /** The `Realtime` a core-shaped service takes as its trailing optional argument. */

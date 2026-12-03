@@ -13,14 +13,14 @@
 import type { ActivityListQuery, ActivityMetadata } from '@rocketflare/kit-contracts/activity'
 import { and, desc, eq, gte, lte, sql } from 'drizzle-orm'
 import type { KitDatabase } from '../db/client'
-import { activityEvents } from './internal/tables/activity-events'
+import { ForbiddenError } from '../http/errors'
+import { holdsIn } from '../http/middleware/internal/permissions'
+import { asCount, pageWindow } from '../http/pagination'
+import type { AuthContext } from '../http/types'
 import { users } from '../identity/tables/users'
 import type { Actor } from '../permissions/internal/actor'
-import { holdsIn } from '../http/middleware/internal/permissions'
-import type { AuthContext } from '../http/types'
-import { ForbiddenError } from '../http/errors'
-import { asCount, pageWindow } from '../http/pagination'
 import { writeActivity } from './internal/activity-writer'
+import { activityEvents } from './internal/tables/activity-events'
 
 export interface ActivityInput {
   tenantId: string

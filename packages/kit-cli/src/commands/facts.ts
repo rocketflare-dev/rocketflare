@@ -14,13 +14,16 @@ import {
   KNOWLEDGE_REVIEW_KINDS,
   type KnowledgeReviewItem,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { listKnowledgeReviewRoute, reviewFactRoute } from '@rocketflare/kit-contracts/routes/knowledge'
+import {
+  listKnowledgeReviewRoute,
+  reviewFactRoute,
+} from '@rocketflare/kit-contracts/routes/knowledge'
 import chalk from 'chalk'
 import { CliApiError } from '../api'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
-import { callRoute } from '../routes'
 import { formatPagination, neutralise, renderTable } from '../output'
+import { callRoute } from '../routes'
 
 interface FactsReviewOptions {
   mine?: boolean

@@ -5,8 +5,7 @@
  * unchanged after. What a hook does with an answer it branches on is pinned in its own test below
  * the tables, or in the page test that already covers it.
  */
-import { act } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
+
 import { useCreateAccessRequest } from '@rocketflare/kit-ui/hooks/useAccessRequests'
 import { activityQueryOptions } from '@rocketflare/kit-ui/hooks/useActivity'
 import {
@@ -28,8 +27,11 @@ import {
   useBlockUser,
   useSetGlobalAdmin,
 } from '@rocketflare/kit-ui/hooks/useAdminUsers'
-import { apiKeysQueryOptions, useCreateApiKey, useRevokeApiKey } from '@rocketflare/kit-ui/hooks/useApiKeys'
-import { appInfoQueryOptions } from '../../../../packages/kit-ui/src/hooks/useAppInfo'
+import {
+  apiKeysQueryOptions,
+  useCreateApiKey,
+  useRevokeApiKey,
+} from '@rocketflare/kit-ui/hooks/useApiKeys'
 import {
   useBudgetOverview,
   useRemoveBudgetOverride,
@@ -84,7 +86,11 @@ import {
   useRevokeMcpConnection,
   useUpdateMcpSettings,
 } from '@rocketflare/kit-ui/hooks/useMcp'
-import { membersQueryOptions, useRemoveMember, useUpdateMemberRole } from '@rocketflare/kit-ui/hooks/useMembers'
+import {
+  membersQueryOptions,
+  useRemoveMember,
+  useUpdateMemberRole,
+} from '@rocketflare/kit-ui/hooks/useMembers'
 import {
   notificationsQueryOptions,
   unreadCountQueryOptions,
@@ -107,6 +113,9 @@ import {
   useUpdateTenantSettings,
 } from '@rocketflare/kit-ui/hooks/useTenant'
 import { useContracts } from '@rocketflare/kit-ui/kit-ui'
+import { act } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
+import { appInfoQueryOptions } from '../../../../packages/kit-ui/src/hooks/useAppInfo'
 import { itPins, mutate, pinHook, recordRequests, runQueryFn, sentPins } from './helpers/hook-pins'
 import { IDS, jsonResponse, makeSession } from './helpers/renderWithProviders'
 import { UPLOAD_ID, UPLOAD_PUT_URL, uploadRoutes } from './helpers/uploads'

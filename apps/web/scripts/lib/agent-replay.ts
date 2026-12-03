@@ -9,12 +9,6 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { resolve } from 'node:path'
 import { pathToFileURL } from 'node:url'
-import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import { count, desc, eq, or } from 'drizzle-orm'
-import { devWorkersAiMode } from '../../../../scripts/lib/dev-ai.mjs'
-import { readDevVarsFile } from '../../../../scripts/lib/dev-ports.mjs'
 import {
   type AgentDirectory,
   type AnyAgentDefinition,
@@ -30,13 +24,19 @@ import {
   replayRun,
 } from '@rocketflare/kit-agents/runtime/internal/replay'
 import type { RuntimeEnv } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { loggerFor } from '@rocketflare/kit-core/observability/logger'
-import { closeAllDatabases, type Database } from '@rocketflare/kit-core/db/client'
 import { agentRuns } from '@rocketflare/kit-agents/schema'
-import { tenants } from '@rocketflare/kit-core/schema'
+import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import { closeAllDatabases, type Database } from '@rocketflare/kit-core/db/client'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { tenants } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { count, desc, eq, or } from 'drizzle-orm'
+import { devWorkersAiMode } from '../../../../scripts/lib/dev-ai.mjs'
+import { readDevVarsFile } from '../../../../scripts/lib/dev-ports.mjs'
 
 /**
  * What a replay needs from the app, handed in by its entry (`scripts/agent-replay.ts`): the agents

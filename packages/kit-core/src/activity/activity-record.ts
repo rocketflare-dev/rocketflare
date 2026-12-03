@@ -4,8 +4,8 @@
  * row shape cannot drift; the row records the job's actor (none for an unstamped envelope).
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
-import { writeActivity } from './internal/activity-writer'
 import type { JobContext } from '../jobs/internal/consumer'
+import { writeActivity } from './internal/activity-writer'
 
 export async function handleActivityRecord(
   job: JobOf<'activity.record'>,

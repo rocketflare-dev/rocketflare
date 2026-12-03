@@ -7,12 +7,14 @@
  * The client's metadata document is seeded in the cache (`tests/helpers/oauth.ts`); the fetch and
  * its guard are unit-tested in `tests/config/mcp-cimd.test.ts`.
  */
+
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { listMcpConnections } from '../../../../packages/kit-mcp/src/connections'
-import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import { loadConfig } from '@/config'
 import { activityEvents, mcpGrants, mcpTokens, oauthRequests } from '@/db/schema'
+import { listMcpConnections } from '../../../../packages/kit-mcp/src/connections'
+import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import {
   createTestSession,
   createTestTenant,
@@ -38,7 +40,6 @@ import {
   validAuthorize,
 } from '../helpers/oauth'
 import { request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

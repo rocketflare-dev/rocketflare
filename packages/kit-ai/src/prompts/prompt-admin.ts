@@ -13,14 +13,13 @@
  */
 import type { PromptWithResolved, UpdatePromptRequest } from '@rocketflare/kit-contracts/ai/prompts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
-import type { AiInferenceDatabase } from '../models/internal/database'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { unitPlacement } from '@rocketflare/kit-core/org/internal/domain-settings'
-import { canSeePrompt, type PromptViewer } from './prompt-visibility'
+import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import type { AiInferenceDatabase } from '../models/internal/database'
 import {
   clearPromptOverride,
   getPrompt,
@@ -31,6 +30,7 @@ import {
   type RegistryPromptKey,
   setPromptOverride,
 } from './internal/registry'
+import { canSeePrompt, type PromptViewer } from './prompt-visibility'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 interface PromptAdminScope {

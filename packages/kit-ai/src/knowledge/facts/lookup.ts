@@ -18,10 +18,10 @@ import {
   parseValueRef,
   preferredFact,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm'
 import { knowledgeFacts } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { entitiesMentionedIn, type FoundEntity, findEntitiesByName } from './entities'
 import {
   type EntityRef,

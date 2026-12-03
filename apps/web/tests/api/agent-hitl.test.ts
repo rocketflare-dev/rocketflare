@@ -9,18 +9,23 @@
  *   - `onTimeout: 'reject'`: an expired ask is answered as a rejection by nobody, and the run is
  *     woken — not cancelled.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
+import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
+import { enqueueRun, getRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { kitRoles } from '@rocketflare/kit-core/permissions/internal'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { askTiming, TIMEOUT_REJECTION_NOTE } from '../../../../packages/kit-agents/src/interrupts/hitl'
-import { listInterrupts, requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { enqueueRun, getRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '../../../../packages/kit-agents/src/runs/sweeps'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { loadConfig } from '@/config'
 import {
   agentRunInterrupts,
@@ -30,7 +35,19 @@ import {
   groupTypes,
   notifications,
 } from '@/db/schema'
-import { kitRoles } from '@rocketflare/kit-core/permissions/internal'
+import {
+  askTiming,
+  TIMEOUT_REJECTION_NOTE,
+} from '../../../../packages/kit-agents/src/interrupts/hitl'
+import {
+  listInterrupts,
+  requestInterrupt,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import {
+  runSendReminders,
+  runSweepLostRuns,
+  SWEEP_STALE_MS,
+} from '../../../../packages/kit-agents/src/runs/sweeps'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -45,7 +62,6 @@ import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { withKitDefaultRoles } from '../helpers/roles'
 import { itSweeps } from '../helpers/sweeps'
-import { createTestEnv, stubs, type TestEnv, testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

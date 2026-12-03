@@ -27,13 +27,18 @@ import type {
   UpdateGroupRequest,
   UpdateGroupTypeRequest,
 } from '@rocketflare/kit-contracts/org/groups'
+import { recordActivityAs } from '../activity/activity'
 import type { KitDatabase } from '../db/client'
-import type { AuthContext } from '../http/types'
-import { assertCan, requireUuid } from '../permissions/internal/assert-can'
 import { ConflictError } from '../http/errors'
 import type { Defer } from '../http/route-helpers'
-import { countGroupGrants, type VisibilityUnit, visibilityResources } from '../permissions/internal/access'
-import { recordActivityAs } from '../activity/activity'
+import type { AuthContext } from '../http/types'
+import {
+  countGroupGrants,
+  type VisibilityUnit,
+  visibilityResources,
+} from '../permissions/internal/access'
+import { assertCan, requireUuid } from '../permissions/internal/assert-can'
+import { nudge, nudgeUsers, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 import {
   addGroupMembers,
   assertGroupsInTenant,
@@ -53,7 +58,6 @@ import {
   updateGroup,
   updateGroupType,
 } from './internal/groups'
-import { nudge, nudgeUsers, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 
 /** Who acts, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface GroupAdminScope {

@@ -17,12 +17,31 @@
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
+import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import type { FeatureFlagEvaluationBase } from '@rocketflare/kit-contracts/registry/features'
-import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
 import { createMiddleware } from 'hono/factory'
-import type { User } from '../../schema'
+import { recordActivityAs } from '../../activity/activity'
 import type { CoreConfig } from '../../config'
+import { listFeatureFlagRows } from '../../features/internal/features'
+import { API_KEY_SESSION_PREFIX } from '../../identity/api-keys/internal/api-key-session'
+import { touchApiKeyUsage, validateApiKey } from '../../identity/api-keys/internal/api-keys'
+import { cookieJar, readSessionToken } from '../../identity/sessions/cookies'
+import {
+  deleteSession,
+  resolveSession,
+  touchSession,
+  touchTenantAccess,
+  updateSelectedTenant,
+} from '../../identity/sessions/internal/sessions'
+import { platformActingAs } from '../../jobs/internal/job-actor'
+import { listUserDomainGrants } from '../../org/internal/domain-grants'
+import {
+  DomainUnavailableError,
+  listDomainSettings,
+  openDomainsFor,
+} from '../../org/internal/domain-settings'
+import { listUserGroups } from '../../org/internal/groups'
 import {
   buildAbility,
   declaredRole,
@@ -36,29 +55,10 @@ import {
   type StoredDomainSetting,
   unknownRoleOf,
 } from '../../permissions/internal'
-import { API_KEY_SESSION_PREFIX } from '../../identity/api-keys/internal/api-key-session'
-import { touchApiKeyUsage, validateApiKey } from '../../identity/api-keys/internal/api-keys'
-import { cookieJar, readSessionToken } from '../../identity/sessions/cookies'
-import {
-  deleteSession,
-  resolveSession,
-  touchSession,
-  touchTenantAccess,
-  updateSelectedTenant,
-} from '../../identity/sessions/internal/sessions'
-import { recordActivityAs } from '../../activity/activity'
-import { listUserDomainGrants } from '../../org/internal/domain-grants'
-import {
-  DomainUnavailableError,
-  listDomainSettings,
-  openDomainsFor,
-} from '../../org/internal/domain-settings'
-import { listFeatureFlagRows } from '../../features/internal/features'
-import { listUserGroups } from '../../org/internal/groups'
-import { platformActingAs } from '../../jobs/internal/job-actor'
-import type { AppContext, AppEnv, AuthContext } from '../types'
+import type { User } from '../../schema'
 import type { CoreUnit } from '../../units/units'
 import { ForbiddenError, UnauthorizedError } from '../errors'
+import type { AppContext, AppEnv, AuthContext } from '../types'
 import { deferOrAwait } from './database'
 import { hostOf } from './host'
 import { seesAllRows } from './internal/permissions'

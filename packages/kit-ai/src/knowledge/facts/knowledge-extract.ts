@@ -12,10 +12,10 @@
  * the list and an open entity page refetch.
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
-import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import { extractDocumentFacts } from './internal/extract'
-import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
+import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import { extractDocumentFacts } from './internal/extract'
 
 export async function handleKnowledgeExtract(
   job: JobOf<'knowledge.extract'>,

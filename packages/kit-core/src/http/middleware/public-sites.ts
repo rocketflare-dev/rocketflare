@@ -27,19 +27,19 @@ import { bodyLimit } from 'hono/body-limit'
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
 import { readPublicSiteSwitch } from '../../org/public-site-switch'
-import type { AppContext, AppEnv, AppVariables } from '../types'
 import { createRouter } from '../router'
+import type { AppContext, AppEnv, AppVariables } from '../types'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './body-limit'
 import { deferOrAwait } from './database'
 import { errorHandler, notFoundHandler } from './error-handler'
-import { platformOf } from './platform'
-import { PUBLIC_MOUNT_RATE_LIMIT } from './public-mounts'
 import type {
   PublicSiteCsp,
   PublicSiteFormPath,
   PublicSitesDeclaration,
   PublicSiteUnit,
 } from './internal/public-types'
+import { platformOf } from './platform'
+import { PUBLIC_MOUNT_RATE_LIMIT } from './public-mounts'
 import { rateLimit } from './rate-limit'
 import { publicSiteCsp } from './security-headers'
 

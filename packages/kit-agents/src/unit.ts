@@ -11,8 +11,8 @@
  * app's agents back with `agentDirectoryOf(units)` instead of importing the app's registry.
  */
 import type { PromptDefinition } from '@rocketflare/kit-contracts/ai/prompts'
-import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AgentDirectory, AnyAgentDefinition } from './definition'
 import { homeAgents } from './runs/home'

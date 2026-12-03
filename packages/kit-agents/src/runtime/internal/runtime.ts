@@ -27,28 +27,24 @@
  * and is never retried.
  */
 
-import type { AgentSteeringNote } from '@rocketflare/kit-contracts/ai/interrupts'
-import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/kit-contracts/ai/interrupts'
-import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { type AgentRunStatus, isRunActive } from '@rocketflare/kit-contracts/registry/agents'
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
-import { and, asc, eq } from 'drizzle-orm'
-import { asAppDatabase } from '@rocketflare/kit-core/db/client'
-import { agentRunEvents } from '../../schema'
-import type { AgentsDatabase } from '../../internal/database'
-import { tenants } from '@rocketflare/kit-core/schema'
-import { asAppConfig } from '@rocketflare/kit-core/config/registry'
-import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
-import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
-import type { Platform, RealtimeHub } from '@rocketflare/kit-core/platform/types'
-import { ATTR, rootAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
-import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
-import { rootSpanIdForRun, traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
-import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
+import {
+  AiError,
+  AiNotConfiguredError,
+  describeAiError,
+  redactSecrets,
+} from '@rocketflare/kit-ai/models/internal/errors'
+import {
+  DECISIONS_FALLBACK_PROMPT_KEY,
+  resolveChat,
+  resolveDecisions,
+} from '@rocketflare/kit-ai/models/internal/resolve'
+import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import {
+  type RegistryPromptKey,
+  resolvePrompt,
+} from '@rocketflare/kit-ai/prompts/internal/registry'
 import {
   InterruptDeclinedError,
   InterruptRequested,
@@ -57,34 +53,51 @@ import {
   ToolLoopExhaustedError,
   ToolLoopNotAdmittedError,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { AiError, AiNotConfiguredError, describeAiError, redactSecrets } from '@rocketflare/kit-ai/models/internal/errors'
-import { DECISIONS_FALLBACK_PROMPT_KEY, resolveChat, resolveDecisions } from '@rocketflare/kit-ai/models/internal/resolve'
-import { toolsFor } from '@rocketflare/kit-ai/knowledge/tools'
 import { ToolEgressUnansweredError } from '@rocketflare/kit-ai/tool-loop/internal/egress-required'
-import { AgentAutonomyExceededError, AgentTrifectaError } from '@rocketflare/kit-ai/tool-loop/internal/governance'
-import { requesterUrlsForRun } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
-import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
-import type { ChatClient } from '@rocketflare/kit-ai/models/types'
-import { chainRunBudget, resolveBudgetChain } from '../../budgets/budgets'
-import { isUnitOff, unitsOff } from '@rocketflare/kit-core/org/internal/domain-switch'
-import { platformActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
-import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import { type RegistryPromptKey, resolvePrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
-import { nudge, type Realtime, realtimeEvent } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { toAgentArtifact, upsertArtifact } from '../../runs/artifacts'
-import { auditedTools, type ToolAuditDeps } from '../../governance/audit'
-import { tenantAutonomyFor } from '../../governance/autonomy-limits'
-import { AgentBudgetExceededError, budgetFor, createRunMeter, meterChatClient } from '../../budgets/meter'
-import { abortableChatClient, watchCancel } from '../cancel'
 import {
-  ChildRunFailedError,
-  ChildRunPending,
-  cancelChildren,
-  createSpawn,
-  wakeParent,
-} from '../children'
+  AgentAutonomyExceededError,
+  AgentTrifectaError,
+} from '@rocketflare/kit-ai/tool-loop/internal/governance'
+import { requesterUrlsForRun } from '@rocketflare/kit-ai/tool-loop/internal/requester-urls'
+import type { AgentSteeringNote } from '@rocketflare/kit-contracts/ai/interrupts'
+import { rejectionFor, steeringNoteDataSchema } from '@rocketflare/kit-contracts/ai/interrupts'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { type AgentRunStatus, isRunActive } from '@rocketflare/kit-contracts/registry/agents'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
+import { asAppConfig } from '@rocketflare/kit-core/config/registry'
+import { asAppDatabase } from '@rocketflare/kit-core/db/client'
+import { classifyInfrastructureError } from '@rocketflare/kit-core/http/errors'
+import { platformActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
+import { ATTR, rootAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
+import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
+import {
+  rootSpanIdForRun,
+  traceIdForRun,
+} from '@rocketflare/kit-core/observability/internal/trace-ids'
+import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { isUnitOff, unitsOff } from '@rocketflare/kit-core/org/internal/domain-switch'
+import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
+import type { Platform, RealtimeHub } from '@rocketflare/kit-core/platform/types'
+import {
+  nudge,
+  type Realtime,
+  realtimeEvent,
+} from '@rocketflare/kit-core/realtime/internal/realtime'
+import { tenants } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, asc, eq } from 'drizzle-orm'
+import { chainRunBudget, resolveBudgetChain } from '../../budgets/budgets'
+import {
+  AgentBudgetExceededError,
+  budgetFor,
+  createRunMeter,
+  meterChatClient,
+} from '../../budgets/meter'
 import type { AgentsConfig } from '../../config'
-import { createDecide } from './decisions'
 import type {
   AgentContext,
   AgentDirectory,
@@ -92,13 +105,13 @@ import type {
   AgentRunEnv,
   AnyAgentDefinition,
 } from '../../definition'
-import { withFanout } from '../fanout'
+import { auditedTools, type ToolAuditDeps } from '../../governance/audit'
+import { tenantAutonomyFor } from '../../governance/autonomy-limits'
+import { runLoopAdmission } from '../../governance/loop-admission'
+import type { AgentsDatabase } from '../../internal/database'
 import { askTiming, notifyApprovers } from '../../interrupts/hitl'
 import { approvalsForRun, expireInterrupts, requestInterrupt } from '../../interrupts/interrupts'
-import { attemptKeys, EffectKeyConflictError, effectKey } from '../keys'
-import { runLoopAdmission } from '../../governance/loop-admission'
-import { loopEventSink, recordingChatClient } from '../recording'
-import { runActor } from '../../runs/run-actor'
+import { toAgentArtifact, upsertArtifact } from '../../runs/artifacts'
 import {
   AgentCancelledError,
   type AgentRunParams,
@@ -118,9 +131,23 @@ import {
   runOnce,
   saveCheckpoint,
 } from '../../runs/internal/runs'
+import { runActor } from '../../runs/run-actor'
 import { nudgeSubject, subjectOf } from '../../runs/subject'
+import { agentRunEvents } from '../../schema'
+import { abortableChatClient, watchCancel } from '../cancel'
+import {
+  ChildRunFailedError,
+  ChildRunPending,
+  cancelChildren,
+  createSpawn,
+  wakeParent,
+} from '../children'
+import { withFanout } from '../fanout'
+import { attemptKeys, EffectKeyConflictError, effectKey } from '../keys'
+import { loopEventSink, recordingChatClient } from '../recording'
 import { createTurnJournal } from '../turns'
 import { checkRunVersion } from '../versions'
+import { createDecide } from './decisions'
 
 /** `step.do('execute', { retries: { limit } })` — the runtime counts attempts against the same number. */
 export const EXECUTE_RETRIES = 2

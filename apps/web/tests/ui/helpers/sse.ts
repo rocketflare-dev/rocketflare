@@ -4,7 +4,11 @@
  * `ReadableStream`, optionally split at arbitrary byte offsets to exercise reassembly.
  */
 
-import { AguiEventType, KIT_CUSTOM_EVENTS, type KitAguiEvent } from '@rocketflare/kit-contracts/ai/agui'
+import {
+  AguiEventType,
+  KIT_CUSTOM_EVENTS,
+  type KitAguiEvent,
+} from '@rocketflare/kit-contracts/ai/agui'
 import { documentCardsFromToolResult } from '@rocketflare/kit-contracts/ai/embeddings'
 import { entityCardsFromToolResult } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 

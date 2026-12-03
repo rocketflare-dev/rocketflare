@@ -14,9 +14,9 @@
  */
 
 import type { McpScope } from '@rocketflare/kit-contracts/mcp'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
 import { index, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { mcpGrants } from './mcp'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
 
 export const oauthClients = pgTable('oauth_clients', {
   /** The metadata document's URL — what the client sends as `client_id`. */

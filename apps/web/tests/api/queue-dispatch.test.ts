@@ -5,12 +5,16 @@
  * Cloudflare batch becomes on the way in: each message's ack, retry (with the consumer's backoff)
  * and attempts reach the platform's message unchanged, and a poison message is acked, never retried.
  */
-import { describe, expect, it, vi } from 'vitest'
+
 import { backoffSeconds } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
-import { kit } from '@/kit'
 import { jobBatchOf, queueHandler } from '@rocketflare/kit-platform-cloudflare/queue'
-import { createExecutionContext, createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createExecutionContext,
+  createTestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it, vi } from 'vitest'
+import { kit } from '@/kit'
 
 const TENANT = '11111111-1111-4111-8111-111111111111'
 

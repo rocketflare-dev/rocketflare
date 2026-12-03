@@ -32,26 +32,27 @@
 
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
-import { and, asc, eq, isNull, sql } from 'drizzle-orm'
-import { chunks, documents } from '../../../schema'
-import type { AiKnowledgeDatabase } from '../../internal/database'
-import type { AiSpendDatabase } from '../../../spend/internal/database'
-import type { HostSlice } from '@rocketflare/kit-core/platform/host'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { activeSpan, traceEmbed, traceStep } from '@rocketflare/kit-core/observability/internal/context'
+import { stripControlChars } from '@rocketflare/kit-core/db/internal/text'
+import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
+import {
+  enqueueJob,
+  enqueueJobs,
+  type ValidatedJobs,
+} from '@rocketflare/kit-core/jobs/internal/producer'
+import {
+  activeSpan,
+  traceEmbed,
+  traceStep,
+} from '@rocketflare/kit-core/observability/internal/context'
 import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { stripControlChars } from '@rocketflare/kit-core/db/internal/text'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
-import { enqueueJob, enqueueJobs, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
-import { resolvePrompt } from '../../../prompts/internal/registry'
-import { SITUATING_CONTEXT_MAX_CHARS, storedEmbeddingInput } from './chunking'
+import type { HostSlice } from '@rocketflare/kit-core/platform/host'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { and, asc, eq, isNull, sql } from 'drizzle-orm'
 import type { AiConfig } from '../../../config'
-import { visibleDocuments } from '../document-visibility'
 import { AiNotConfiguredError } from '../../../models/internal/errors'
-import { embedInBatches } from '../ingest'
 import {
   type ResolvedChat,
   type ResolvedEmbeddings,
@@ -60,6 +61,9 @@ import {
 } from '../../../models/internal/resolve'
 import { traceChatClient } from '../../../models/internal/tracing'
 import type { ChatClient } from '../../../models/types'
+import { resolvePrompt } from '../../../prompts/internal/registry'
+import { chunks, documents } from '../../../schema'
+import type { AiSpendDatabase } from '../../../spend/internal/database'
 import {
   embedCounted,
   knowledgeExtractionAllowed,
@@ -67,6 +71,10 @@ import {
   recordUsage,
   secondsUntilNextUtcDay,
 } from '../../../spend/usage'
+import type { AiKnowledgeDatabase } from '../../internal/database'
+import { visibleDocuments } from '../document-visibility'
+import { embedInBatches } from '../ingest'
+import { SITUATING_CONTEXT_MAX_CHARS, storedEmbeddingInput } from './chunking'
 
 export const KNOWLEDGE_CONTEXT_FEATURE = 'knowledge-context'
 /** The most document text one call is shown (~12 000 tokens); a longer document is windowed. */

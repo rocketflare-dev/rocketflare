@@ -26,6 +26,13 @@
  * audit row commit in one transaction, and the activity row follows through the caller's `defer`.
  */
 
+import { aiUsage } from '@rocketflare/kit-ai/schema'
+import { BudgetExceededError, microcentsOf } from '@rocketflare/kit-ai/spend/internal/budgets'
+import {
+  chatSpendToday,
+  domainSpendToday,
+  tenantAgentSpendToday,
+} from '@rocketflare/kit-ai/spend/usage'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import type {
   BudgetCaps,
@@ -35,26 +42,23 @@ import type {
   BudgetTarget,
   SetBudgetOverrideRequest,
 } from '@rocketflare/kit-contracts/budgets'
-import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { ACTIVE_RUN_STATUSES, type AgentKey } from '@rocketflare/kit-contracts/registry/agents'
-import { and, count, eq, gte, inArray, or, sql } from 'drizzle-orm'
-import { agentRuns, budgetOverrides } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { aiUsage } from '@rocketflare/kit-ai/schema'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
-import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { ApiError, BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { recordAudit } from '../governance/audit'
-import type { RunBudget } from './meter'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { and, count, eq, gte, inArray, or, sql } from 'drizzle-orm'
 import type { AgentsConfig } from '../config'
 import type { AgentDirectory } from '../definition'
+import { recordAudit } from '../governance/audit'
+import type { AgentsDatabase } from '../internal/database'
+import { agentRuns, budgetOverrides } from '../schema'
 import { agentSpendToday } from './internal/run-spend'
-import { BudgetExceededError, microcentsOf } from '@rocketflare/kit-ai/spend/internal/budgets'
-import { chatSpendToday, domainSpendToday, tenantAgentSpendToday } from '@rocketflare/kit-ai/spend/usage'
+import type { RunBudget } from './meter'
 
 /** One level's caps in the units the checks use. Absent = no cap on that axis. */
 interface LevelCaps {

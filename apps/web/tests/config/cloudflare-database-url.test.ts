@@ -4,9 +4,10 @@
  * `DATABASE_URL` secret; under `neon` the binding is ignored. No database: the URL is resolved,
  * never connected.
  */
-import { describe, expect, it } from 'vitest'
+
 import { resolveDatabaseUrl } from '@rocketflare/kit-core/db/client'
 import { cloudflareDatabaseEnv } from '@rocketflare/kit-platform-cloudflare/database'
+import { describe, expect, it } from 'vitest'
 
 type Case = {
   driver?: string

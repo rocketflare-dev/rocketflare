@@ -5,8 +5,8 @@
  * handle the dispatch opens closes only after every promise the invocation deferred has settled.
  */
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import { trackDeferred } from '@rocketflare/kit-core/platform/internal/deferred'
 import type { EnvHost, Invocation } from '@rocketflare/kit-core/platform/host'
+import { trackDeferred } from '@rocketflare/kit-core/platform/internal/deferred'
 import type { WaitUntil } from '@rocketflare/kit-core/platform/types'
 
 export function invocationOf<E extends RegisteredBindings>(

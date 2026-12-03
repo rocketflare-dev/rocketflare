@@ -6,12 +6,19 @@
  */
 import { Client, StreamableHTTPClientTransport } from '@modelcontextprotocol/client'
 import type { McpScope, UpdateMcpSettingsRequest } from '@rocketflare/kit-contracts/mcp'
-import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
-import { createMcpGrant, issueMcpTokenPair, mcpResourceUrl } from '@rocketflare/kit-mcp/internal/tokens'
-import type { McpGrantRow } from '@rocketflare/kit-mcp/schema'
-import type { McpDatabase } from '@rocketflare/kit-mcp/internal/database'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { McpDatabase } from '@rocketflare/kit-mcp/internal/database'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import {
+  createMcpGrant,
+  issueMcpTokenPair,
+  mcpResourceUrl,
+} from '@rocketflare/kit-mcp/internal/tokens'
+import type { McpGrantRow } from '@rocketflare/kit-mcp/schema'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testHost } from './entry-points'
 import { request } from './request'
 

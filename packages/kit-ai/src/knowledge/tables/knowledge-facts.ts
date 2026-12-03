@@ -25,6 +25,10 @@ import {
   OPEN_REVIEW_FACT_STATES,
   SOURCE_TRUST,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -38,12 +42,8 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 import { chunks } from './chunks'
 import { documents } from './documents'
-import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
 
 const OPEN_STATE_LITERALS = OPEN_REVIEW_FACT_STATES.map(state => `'${state}'`).join(', ')
 

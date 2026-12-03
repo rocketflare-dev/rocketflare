@@ -18,8 +18,8 @@ import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import postgres from 'postgres'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
+import postgres from 'postgres'
 import {
   describeMigrationFailure,
   droppedIndexIssues,

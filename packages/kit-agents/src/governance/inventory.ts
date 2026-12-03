@@ -13,6 +13,17 @@
  * builds it with the no-database stub context the egress check uses.
  */
 
+import type { AgentToolContext, ToolSourceUnit } from '@rocketflare/kit-ai/knowledge/tools'
+import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
+import { TOOL_SURFACES, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { buildUnitTools, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
+import { egressAcceptedReason } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
+import {
+  approvedAlways,
+  assessToolSet,
+  surfaceToolSet,
+} from '@rocketflare/kit-ai/tool-loop/internal/governance'
+import { hasApprovalGate } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
 import type {
   AutonomyLimit,
   InventoryAgent,
@@ -26,19 +37,12 @@ import type {
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { AppAbility } from '@rocketflare/kit-contracts/registry/permissions'
-import type { ConfigLoader } from '@rocketflare/kit-core/platform/host'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { TOOL_SURFACES, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { egressAcceptedReason } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
-import type { AgentToolContext, ToolSourceUnit } from '@rocketflare/kit-ai/knowledge/tools'
-import { buildUnitTools, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
-import { approvedAlways, assessToolSet, surfaceToolSet } from '@rocketflare/kit-ai/tool-loop/internal/governance'
-import { hasApprovalGate } from '@rocketflare/kit-ai/tool-loop/internal/surfaces'
-import { installedToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/tool-units'
-import { listAutonomyLimits } from './autonomy-limits'
+import type { ConfigLoader } from '@rocketflare/kit-core/platform/host'
+import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from '../definition'
+import { listAutonomyLimits } from './autonomy-limits'
 
 /** One tool's facts as the inventory lists them. */
 export function inventoryTool(tool: Tool): InventoryTool {

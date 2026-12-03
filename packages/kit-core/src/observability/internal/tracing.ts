@@ -9,9 +9,9 @@
  */
 import type { CoreConfig } from '../../config'
 import type { Logger } from '../logger'
-import { withActiveSpan } from './context'
 import { createOtlpExporter, type OtlpProtocol } from '../otlp-fetch'
 import { createTracer, type SpanSink } from '../recorder'
+import { withActiveSpan } from './context'
 import { noopTracer, type TraceHandle, type TraceParams, type Tracer } from './tracer'
 
 export type ObservabilityPreset = 'langfuse' | 'phoenix' | 'generic'

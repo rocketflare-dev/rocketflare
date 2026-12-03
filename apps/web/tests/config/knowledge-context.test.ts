@@ -1,11 +1,16 @@
 /** The pure halves of contextual chunk prefixes (#148): the window, the answer cleaner, the embedding input. */
-import { describe, expect, it } from 'vitest'
+
 import {
   embeddingInput,
   SITUATING_CONTEXT_MAX_CHARS,
   storedEmbeddingInput,
 } from '@rocketflare/kit-ai/knowledge/documents/internal/chunking'
-import { CONTEXT_WINDOW_CHARS, cleanContext, contextWindow } from '@rocketflare/kit-ai/knowledge/documents/internal/contextualize'
+import {
+  CONTEXT_WINDOW_CHARS,
+  cleanContext,
+  contextWindow,
+} from '@rocketflare/kit-ai/knowledge/documents/internal/contextualize'
+import { describe, expect, it } from 'vitest'
 
 describe('contextWindow', () => {
   it('is the whole document when it fits', () => {

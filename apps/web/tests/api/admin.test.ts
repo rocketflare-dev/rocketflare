@@ -3,11 +3,12 @@
  * list/detail/suspend; support enter/leave; users; the last global admin guard; block kills sessions.
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { setGlobalAdmin } from '@rocketflare/kit-core/admin/internal/admin'
+import type { Database } from '@rocketflare/kit-core/db/client'
+import { ensureAccessRequest } from '@rocketflare/kit-core/identity/admission'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { setGlobalAdmin } from '@rocketflare/kit-core/admin/internal/admin'
-import { ensureAccessRequest } from '@rocketflare/kit-core/identity/admission'
-import type { Database } from '@rocketflare/kit-core/db/client'
 import {
   activityEvents,
   notifications,
@@ -27,7 +28,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

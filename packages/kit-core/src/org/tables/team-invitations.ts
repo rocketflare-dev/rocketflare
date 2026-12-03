@@ -11,8 +11,8 @@ import { relations, sql } from 'drizzle-orm'
 import { index, pgTable, text, timestamp, uniqueIndex, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef } from '../../db/internal/columns'
 import { tenantIsolation } from '../../db/internal/rls'
-import { tenants } from './tenants'
 import { users } from '../../identity/tables/users'
+import { tenants } from './tenants'
 
 /** A role an invitation may give: the app's assignable roles (`TenantRole`). */
 export type InvitationRole = TenantRole

@@ -15,9 +15,6 @@
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
 
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import {
   type DomainGrantAdminScope,
@@ -28,7 +25,17 @@ import {
   updateDomainSettingsAs,
 } from '@rocketflare/kit-core/org/domain-grant-admin'
 import { listDomainSettings } from '@rocketflare/kit-core/org/internal/domain-settings'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  createTestEnv,
+  stubs,
+  testHub,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 import {
   activityEvents,
   auditEvents,
@@ -37,15 +44,12 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
-import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testPlatform } from '../helpers/platform'
 import { withServerPlugins } from '../helpers/server-plugins'
-import { createTestEnv, stubs, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const A = 'grant-admin-fixture-a'
 const A_SUBJECT = 'GrantAdminFixtureA'

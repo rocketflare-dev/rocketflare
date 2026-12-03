@@ -4,8 +4,8 @@
  * a successful outcome (logged, `delivered: false`, no error) and is acked.
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
-import { sendEmail } from './outbound'
 import type { JobContext } from '../jobs/internal/consumer'
+import { sendEmail } from './outbound'
 
 export async function handleEmailSend(job: JobOf<'email.send'>, ctx: JobContext): Promise<void> {
   const { to, subject, html, text, link, reason, tenantId } = job.payload

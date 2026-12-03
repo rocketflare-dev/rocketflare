@@ -11,8 +11,6 @@
  */
 import { CubeIcon, FunnelIcon } from '@heroicons/react/24/outline'
 import { entityPath, type KnowledgeFacetValue } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { useState } from 'react'
-import { Link, useSearchParams } from 'react-router'
 import {
   EmptyState,
   PaginationControls,
@@ -20,8 +18,10 @@ import {
   SectionPanel,
   SkeletonRows,
 } from '@rocketflare/kit-ui/components/shared'
-import { useKnowledgeEntities } from '@rocketflare/kit-ui/hooks/useKnowledge'
 import { formatDate } from '@rocketflare/kit-ui/display/format'
+import { useKnowledgeEntities } from '@rocketflare/kit-ui/hooks/useKnowledge'
+import { useState } from 'react'
+import { Link, useSearchParams } from 'react-router'
 
 /** The URL params this view owns. */
 export const FACTS_VIEW_PARAMS = ['ftype', 'fsource', 'needs', 'fq', 'fpage'] as const

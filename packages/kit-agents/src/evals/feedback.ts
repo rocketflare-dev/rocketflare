@@ -20,6 +20,8 @@
  * Feedback` (admin-level) for the queue — and derives the rater (`feedbackActorOf`) from the auth
  * context, never from the request.
  */
+
+import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import {
   type CreateFeedbackRequest,
   type Feedback,
@@ -30,20 +32,21 @@ import {
   feedbackSchema,
 } from '@rocketflare/kit-contracts/ai/evals'
 import { paginationMeta } from '@rocketflare/kit-contracts/pagination'
-import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import { type AiFeedbackRow, agentRuns, aiFeedback } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { conversations, messages } from '@rocketflare/kit-ai/schema'
-import { aiSpans } from '@rocketflare/kit-core/schema'
-
-import { ATTR } from '@rocketflare/kit-core/observability/internal/genai-attributes'
-import { rootSpanIdForRun, traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { ATTR } from '@rocketflare/kit-core/observability/internal/genai-attributes'
+import {
+  rootSpanIdForRun,
+  traceIdForRun,
+} from '@rocketflare/kit-core/observability/internal/trace-ids'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { aiSpans } from '@rocketflare/kit-core/schema'
+import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
+import type { AgentsDatabase } from '../internal/database'
 import { adminUnitsOf, isTenantRunAdmin, type RunViewer } from '../runs/visibility'
+import { type AiFeedbackRow, agentRuns, aiFeedback } from '../schema'
 
 interface FeedbackActor {
   tenantId: string

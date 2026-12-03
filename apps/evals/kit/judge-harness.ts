@@ -13,15 +13,16 @@
  * The judge runs in ONE tenant per process, separate from the cases' tenants, so a case's spend
  * never includes the judging of it.
  */
-import { createJudgeHarness, type JsonValue } from 'vitest-evals'
+
+import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
+import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
+import { resolvePrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
+import { agentModels } from '@rocketflare/kit-ai/schema'
+import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
 import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
 import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
 import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
-import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
-import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
-import { resolvePrompt } from '@rocketflare/kit-ai/prompts/internal/registry'
-import { agentModels } from '@rocketflare/kit-ai/schema'
+import { createJudgeHarness, type JsonValue } from 'vitest-evals'
 import { createTestTenant } from '../../web/tests/helpers/auth'
 import { testHost } from '../../web/tests/helpers/entry-points'
 import { testPlatform } from '../../web/tests/helpers/platform'

@@ -15,16 +15,24 @@
  *
  * Fixture plugins, not installed ones: `acme` claims `@acme-sso.test`, `scim` claims nothing.
  */
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it, vi } from 'vitest'
-import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
+
 import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
 import { errorHandler } from '@rocketflare/kit-core/http/middleware/error-handler'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import { createRouter } from '@rocketflare/kit-core/http/router'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
+import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
-import { createRouter } from '@rocketflare/kit-core/http/router'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { type Tenant, tenantUsers, userSessions, users } from '@/db/schema'
 import { identityFor, provisionFor } from '@/plugins/api'
@@ -43,10 +51,11 @@ import { setupTestDatabase } from '../helpers/db'
 import { testDatabaseMiddleware, testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 vi.mock('@/units/sso', async () => {
-  const { evaluateSsoPolicyForAll } = await import('@rocketflare/kit-core/identity/sign-in/sso-policy')
+  const { evaluateSsoPolicyForAll } = await import(
+    '@rocketflare/kit-core/identity/sign-in/sso-policy'
+  )
   const fixtures = [
     {
       shared: { id: 'acme' },

@@ -8,10 +8,10 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import type { ContractUnit } from '@rocketflare/kit-contracts/registry/units'
 import { AGENT_KEYS, agentKeySchema } from '@rocketflare/shared/ai/agents'
 import { FEATURE_FLAGS, FEATURE_KEYS, featureNameSchema } from '@rocketflare/shared/features'
 import { JOB_TYPES, jobEnvelopeSchema, jobInputSchema } from '@rocketflare/shared/jobs'
-import type { ContractUnit } from '@rocketflare/kit-contracts/registry/units'
 import { FEATURES } from '@rocketflare/shared/permissions'
 import { invalidationsFor, REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { CONTRACT_UNITS } from '@rocketflare/shared/units'

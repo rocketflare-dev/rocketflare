@@ -8,11 +8,28 @@
  * `list_documents` is the "what is in here at all" view the other two borrow. `buildAgentTools` is
  * what the runtime puts on `ctx.tools`.
  */
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
-import { EVENT_PREVIEW_CHARS, summariseToolResult } from '@rocketflare/kit-ai/knowledge/tools/internal/event-summary'
+import {
+  EVENT_PREVIEW_CHARS,
+  summariseToolResult,
+} from '@rocketflare/kit-ai/knowledge/tools/internal/event-summary'
+import {
+  PASSAGE_MAX_CHARS,
+  SEARCH_KNOWLEDGE_TOOL,
+  type SearchKnowledgeResult,
+  searchKnowledgeTool,
+} from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+import {
+  createTestEnv,
+  stubs,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { documents } from '@/db/schema'
 import {
   GET_DOCUMENT_DEFAULT_CHARS,
   GET_DOCUMENT_MAX_CHARS,
@@ -25,20 +42,11 @@ import {
   type ListDocumentsResult,
   listDocumentsTool,
 } from '../../../../packages/kit-ai/src/knowledge/tools/list-documents'
-import {
-  PASSAGE_MAX_CHARS,
-  SEARCH_KNOWLEDGE_TOOL,
-  type SearchKnowledgeResult,
-  searchKnowledgeTool,
-} from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
-import { loadConfig } from '@/config'
-import { documents } from '@/db/schema'
 import { createTestTenantWithUser } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { makeAgentToolContext } from '../kit/unit'
-import { createTestEnv, stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

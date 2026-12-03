@@ -9,8 +9,9 @@
  * feature code into the eager bundle. Each section reads its own part of `useHomeSummary()` and
  * renders `null` when its part is `null` (the reader may not see it).
  */
-import { type ComponentType, lazy } from 'react'
+
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
+import { type ComponentType, lazy } from 'react'
 import { HomeActivity } from './home/HomeActivity'
 import { HomeSpend } from './home/HomeSpend'
 import { HomeTeam } from './home/HomeTeam'

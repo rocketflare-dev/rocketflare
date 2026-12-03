@@ -5,12 +5,12 @@
  * organisation's other invitation routes.
  */
 
-import type { KitContractsSlice } from '../registry/contracts'
 import {
   invitationSchema,
   inviteMemberRequestSchemaFor,
   pendingInvitationsResponseSchema,
 } from '../org/tenants'
+import type { KitContractsSlice } from '../registry/contracts'
 import { defineRoute } from './contract'
 
 /** The app's role contracts: what a request may give. */

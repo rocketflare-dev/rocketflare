@@ -18,14 +18,14 @@
  * `dispatchEmail`; the dispatch reads only the neutral `InboundEmail`.
  */
 
+import { platformActingAs } from '../../jobs/internal/job-actor'
+import type { TaskContext } from '../../jobs/internal/scheduled'
+import { loggerFor } from '../../observability/logger'
 import { systemActor } from '../../permissions/internal/system-actor'
 import type { CoreHost, Invocation } from '../../platform/host'
 import type { InboundEmail } from '../../platform/types'
-import { EMAIL_CATCH_ALL, emailLocalPart } from './email-address'
-import type { TaskContext } from '../../jobs/internal/scheduled'
-import { platformActingAs } from '../../jobs/internal/job-actor'
 import { type CoreUnit, KIT_UNIT_IDS } from '../../units/units'
-import { loggerFor } from '../../observability/logger'
+import { EMAIL_CATCH_ALL, emailLocalPart } from './email-address'
 
 export { EMAIL_CATCH_ALL, emailLocalPart, emailSubaddress } from './email-address'
 

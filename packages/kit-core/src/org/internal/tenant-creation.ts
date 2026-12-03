@@ -8,13 +8,23 @@
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
-import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { MembershipRole, MembershipSource } from '@rocketflare/kit-contracts/org/tenants'
 import { slugify } from '@rocketflare/kit-contracts/org/tenants'
+import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { and, asc, eq, like, sql } from 'drizzle-orm'
+import { recordActivityAs } from '../../activity/activity'
+import type { CoreConfig } from '../../config'
+import { randomToken } from '../../crypto/internal/ids'
 import type { KitDatabase } from '../../db/client'
 import { asAppDatabase } from '../../db/client'
+import { prefixPattern } from '../../db/internal/like'
+import { newTenantFeatures } from '../../features/internal/features'
+import { ConflictError, ForbiddenError } from '../../http/errors'
+import { asCount } from '../../http/pagination'
+import type { Logger } from '../../observability/logger'
+import type { Actor } from '../../permissions/internal/actor'
+import type { HostSlice } from '../../platform/host'
 import {
   type Tenant,
   tenantCreationCounters,
@@ -23,17 +33,7 @@ import {
   tenantUsers,
   users,
 } from '../../schema'
-import type { CoreConfig } from '../../config'
-import type { Actor } from '../../permissions/internal/actor'
-import type { HostSlice } from '../../platform/host'
-import { recordActivityAs } from '../../activity/activity'
-import { newTenantFeatures } from '../../features/internal/features'
 import type { CoreUnit } from '../../units/units'
-import { ConflictError, ForbiddenError } from '../../http/errors'
-import { randomToken } from '../../crypto/internal/ids'
-import type { Logger } from '../../observability/logger'
-import { asCount } from '../../http/pagination'
-import { prefixPattern } from '../../db/internal/like'
 
 /** `slugify(name)`, with `-2`, `-3`… appended while the slug is taken. */
 export async function uniqueSlug(db: KitDatabase, base: string, fallback = 'org'): Promise<string> {

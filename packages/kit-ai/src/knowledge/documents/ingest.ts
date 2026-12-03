@@ -39,26 +39,8 @@ import {
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import type { GroupRef, ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
-import {
-  chunks,
-  type DocumentOrigin,
-  type DocumentRow,
-  documentGroups,
-  documents,
-} from '../../schema'
-import type { AiKnowledgeDatabase } from '../internal/database'
-import { files } from '@rocketflare/kit-core/schema'
-import type { HostSlice } from '@rocketflare/kit-core/platform/host'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import { activeSpan, traceEmbed, traceStep } from '@rocketflare/kit-core/observability/internal/context'
-import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
-import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { stripControlChars } from '@rocketflare/kit-core/db/internal/text'
-import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
-import { deleteDocumentsWithFacts } from '../facts/remove'
 import {
   deleteStoredFile,
   recordStoredFile,
@@ -66,6 +48,33 @@ import {
   sanitizeFilename,
   storeUploadedFile,
 } from '@rocketflare/kit-core/files/internal/storage'
+import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import {
+  activeSpan,
+  traceEmbed,
+  traceStep,
+} from '@rocketflare/kit-core/observability/internal/context'
+import type { Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
+import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import type { HostSlice } from '@rocketflare/kit-core/platform/host'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { files } from '@rocketflare/kit-core/schema'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm'
+import type { AiConfig } from '../../config'
+import { normalizeAiError, redactSecrets } from '../../models/internal/errors'
+import { type ResolvedEmbeddings, resolveEmbeddings } from '../../models/internal/resolve'
+import {
+  chunks,
+  type DocumentOrigin,
+  type DocumentRow,
+  documentGroups,
+  documents,
+} from '../../schema'
+import { embedCounted, recordKnowledgeUsage } from '../../spend/usage'
+import { deleteDocumentsWithFacts } from '../facts/remove'
+import type { AiKnowledgeDatabase } from '../internal/database'
+import { ConversionFailedError, canConvert, convertToText, decodeText } from './convert'
 import {
   chunkText,
   embeddingInput,
@@ -73,11 +82,6 @@ import {
   normalizeLineEndings,
   type TextChunk,
 } from './internal/chunking'
-import type { AiConfig } from '../../config'
-import { ConversionFailedError, canConvert, convertToText, decodeText } from './convert'
-import { normalizeAiError, redactSecrets } from '../../models/internal/errors'
-import { type ResolvedEmbeddings, resolveEmbeddings } from '../../models/internal/resolve'
-import { embedCounted, recordKnowledgeUsage } from '../../spend/usage'
 
 /** Documents with more chunks than this are indexed by the `document.index` job. */
 export const INLINE_CHUNK_LIMIT = 50

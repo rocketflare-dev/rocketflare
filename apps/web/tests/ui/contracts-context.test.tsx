@@ -6,14 +6,13 @@
  * refuses them. `ui-contracts.test.tsx` pins the same readers over the app's assembly.
  */
 import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
-import { buildKitContracts, type KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import {
+  buildKitContracts,
+  type KitContractsSlice,
+} from '@rocketflare/kit-contracts/registry/contracts'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import type { RealtimeEventType } from '@rocketflare/kit-contracts/registry/realtime'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
-import { testKitUi } from '@testkit/integration'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { RunsTable } from '@rocketflare/kit-ui/components/agents/RunsTable'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import {
   agentRunQueryOptions,
@@ -22,8 +21,15 @@ import {
   agentsQueryOptions,
   useAgentList,
 } from '@rocketflare/kit-ui/hooks/useAgents'
-import { featureFlagsQueryOptions, useFeatureFlags } from '@rocketflare/kit-ui/hooks/useFeatureFlags'
+import {
+  featureFlagsQueryOptions,
+  useFeatureFlags,
+} from '@rocketflare/kit-ui/hooks/useFeatureFlags'
 import { type UiContracts, useContracts } from '@rocketflare/kit-ui/kit-ui'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { testKitUi } from '@testkit/integration'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
+import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import { websocketClient } from '../../../../packages/kit-ui/src/streams/websocketClient'
 import { useWebSocketStore } from '../../../../packages/kit-ui/src/streams/websocketStore'
 import type { ClosedAgentKey } from '../config/agent-keys'

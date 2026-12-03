@@ -7,14 +7,15 @@
  * the raw key; `read AiConfig` (every member) and `manage AiConfig` (admin+) are asserted there,
  * before the key.
  */
-import { upsertAgentModelRequestSchema } from '@rocketflare/kit-contracts/ai/agent-models'
-import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
+
 import {
   assignAgentModelAs,
   listAgentModelsAs,
   revertAgentModelAs,
 } from '@rocketflare/kit-ai/models/agent-models'
+import { upsertAgentModelRequestSchema } from '@rocketflare/kit-contracts/ai/agent-models'
+import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'

@@ -35,16 +35,26 @@
  * Hyperdrive or Neon is the pool.
  */
 
-import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/kit-contracts/registry/agents'
+import {
+  AGENT_RESUME_EVENT,
+  MAX_INTERRUPT_ROUNDS,
+} from '@rocketflare/kit-contracts/registry/agents'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type { DatabaseHandle, DatabaseSchema, SchemaDatabase } from '@rocketflare/kit-core/db/client'
+import type {
+  DatabaseHandle,
+  DatabaseSchema,
+  SchemaDatabase,
+} from '@rocketflare/kit-core/db/client'
+import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { Duration, Step } from '@rocketflare/kit-core/platform/types'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { AgentsConfig } from '../../config'
 import type { AgentDirectory, AnyAgentDefinition } from '../../definition'
-import { agentDirectoryOf } from '../../unit'
 import { type AgentRunParams, getRun } from '../../runs/internal/runs'
+import { announceRunSettled } from '../../runs/internal/settled'
+import { agentDirectoryOf } from '../../unit'
 import {
   claimStep,
   EXECUTE_RETRIES,
@@ -53,9 +63,6 @@ import {
   finishStep,
   type RunPlatform,
 } from './runtime'
-import { announceRunSettled } from '../../runs/internal/settled'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 
 /**
  * One DB client per step, closed whatever happens (rule: `.claude/rules/kit/cloudflare.md`). `fn` is

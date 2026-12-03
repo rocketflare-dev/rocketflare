@@ -4,10 +4,14 @@
  * whether read off the shared unit list or the kit's type registry. The `expectTypeOf` lines are
  * checked by `pnpm typecheck`.
  */
+
+import type {
+  CORE_PROMPT_REGISTRY,
+  RegistryPromptKey,
+} from '@rocketflare/kit-ai/prompts/internal/registry'
 import type { DeclaredBy } from '@rocketflare/kit-contracts/registry/units'
 import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expectTypeOf, it } from 'vitest'
-import type { CORE_PROMPT_REGISTRY, RegistryPromptKey } from '@rocketflare/kit-ai/prompts/internal/registry'
 
 type Before =
   | keyof typeof CORE_PROMPT_REGISTRY

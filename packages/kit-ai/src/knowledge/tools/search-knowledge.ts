@@ -30,11 +30,11 @@
 import { KNOWLEDGE_TOOLS, SEARCH_MAX_LIMIT } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { FactHitGroup } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { z } from 'zod'
-import { FACTS_NOTE, factsForQuery } from '../facts/lookup'
-import type { Tool } from '../../tool-loop/agent-loop'
 import { AiNotConfiguredError } from '../../models/internal/errors'
-import { searchKnowledgeChunks } from '../internal/retrieval'
+import type { Tool } from '../../tool-loop/agent-loop'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
+import { FACTS_NOTE, factsForQuery } from '../facts/lookup'
+import { searchKnowledgeChunks } from '../internal/retrieval'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 
 export const SEARCH_KNOWLEDGE_TOOL = KNOWLEDGE_TOOLS.search

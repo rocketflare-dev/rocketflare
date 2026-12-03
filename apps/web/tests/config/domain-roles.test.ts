@@ -2,8 +2,9 @@
  * `resolveDomainRoles` — how held domain grants fold into per-unit roles. Grants only raise, only
  * member → admin, and nothing at all without a membership.
  */
-import { describe, expect, it } from 'vitest'
+
 import { resolveDomainRoles, unitRoleOf } from '@rocketflare/kit-core/permissions/internal'
+import { describe, expect, it } from 'vitest'
 
 describe('resolveDomainRoles', () => {
   it('is empty with no grants, so every unit runs on the tenant role', () => {

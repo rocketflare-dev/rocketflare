@@ -4,9 +4,9 @@
  * page, read by the same shared mapper chat uses.
  */
 import { entityPath } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { ToolResultCards } from '@rocketflare/kit-ui/components/agents/timeline/toolResults'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { ToolResultCards } from '@rocketflare/kit-ui/components/agents/timeline/toolResults'
 import { renderWithProviders } from './helpers/renderWithProviders'
 
 const entity = { kind: 'staging', type: 'crm.customer', id: 'e-1', name: 'Harbour View Dental' }

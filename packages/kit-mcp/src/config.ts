@@ -5,8 +5,9 @@
  * The app composes it in its `src/config.ts`. `McpConfig` is this slice's keys and those of the
  * packages below it: what a kit-mcp function reads.
  */
-import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
+
 import type { CoreConfig } from '@rocketflare/kit-core/config'
+import { configSlice, type SliceConfig } from '@rocketflare/kit-core/config/build'
 import { optionalPositiveInt } from '@rocketflare/kit-core/config/internal/vars'
 
 export const mcpConfig = configSlice({

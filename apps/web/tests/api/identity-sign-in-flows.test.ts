@@ -12,13 +12,22 @@
  * - the CLI's loopback-only `redirect_uri`, checked before the session is looked at;
  * - the session cookie's attributes, and select-tenant's membership check.
  */
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { cliLoginStart, confirmCliLogin, validateCliRedirectUri } from '@rocketflare/kit-core/identity/sign-in/cli-login'
-import { type CookieJar, OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { establishSession } from '@rocketflare/kit-core/identity/sign-in/login'
+
+import { assertSameOrigin } from '@rocketflare/kit-core/http/middleware/csrf'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import {
+  type CookieJar,
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
+import { selectSessionTenant } from '@rocketflare/kit-core/identity/sessions/session-actions'
+import {
+  cliLoginStart,
+  confirmCliLogin,
+  validateCliRedirectUri,
+} from '@rocketflare/kit-core/identity/sign-in/cli-login'
 import { safeRedirectPath } from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
-import { issueMagicLinkToken } from '../../../../packages/kit-core/src/identity/sign-in/magic-link'
+import { establishSession } from '@rocketflare/kit-core/identity/sign-in/login'
 import { verifyMagicLinkSignIn } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import {
   decodeOAuthFlow,
@@ -27,17 +36,20 @@ import {
   type OAuthFlowState,
   startOAuthSignIn,
 } from '@rocketflare/kit-core/identity/sign-in/oauth-sign-in'
-import { selectSessionTenant } from '@rocketflare/kit-core/identity/sessions/session-actions'
 import { NOT_REQUIRED } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
-import { assertSameOrigin } from '@rocketflare/kit-core/http/middleware/csrf'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import {
+  createTestEnv,
+  testHub,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
 import { kit } from '@/kit'
+import { issueMagicLinkToken } from '../../../../packages/kit-core/src/identity/sign-in/magic-link'
 import { createTestTenant, createTestUser, uniqueId } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
-import { createTestEnv, testHub } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const logger = createLogger({ level: 'silent' })

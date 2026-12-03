@@ -5,9 +5,9 @@
  * and plugins told apart, an off unit marked, tracing a chip highlighting its flows, selecting it opening its unit.
  */
 import type { DomainUnit } from '@rocketflare/kit-contracts/org/domain-grants'
+import { flowPath, layoutFlows } from '@rocketflare/kit-ui/display/domain-flows'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import { flowPath, layoutFlows } from '@rocketflare/kit-ui/display/domain-flows'
 import { DomainFlows } from '@/ui/pages/settings/DomainFlows'
 
 const unit = (id: string, kind: 'domain' | 'plugin', dependsOn: string[] = []): DomainUnit => ({

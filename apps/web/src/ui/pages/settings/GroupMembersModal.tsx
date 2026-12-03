@@ -12,11 +12,15 @@
 import { MagnifyingGlassIcon, XMarkIcon } from '@heroicons/react/24/outline'
 import type { Group } from '@rocketflare/kit-contracts/org/groups'
 import type { Member } from '@rocketflare/kit-contracts/org/tenants'
-import { useMemo, useState } from 'react'
 import { EmptyState, Modal, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
-import { useAddGroupMembers, useGroup, useRemoveGroupMember } from '@rocketflare/kit-ui/hooks/useGroups'
-import { useMembers } from '@rocketflare/kit-ui/hooks/useMembers'
 import { initials } from '@rocketflare/kit-ui/display/format'
+import {
+  useAddGroupMembers,
+  useGroup,
+  useRemoveGroupMember,
+} from '@rocketflare/kit-ui/hooks/useGroups'
+import { useMembers } from '@rocketflare/kit-ui/hooks/useMembers'
+import { useMemo, useState } from 'react'
 
 /** One page of people is enough to choose from; a big organisation searches rather than scrolls. */
 const PEOPLE_PAGE_SIZE = 100

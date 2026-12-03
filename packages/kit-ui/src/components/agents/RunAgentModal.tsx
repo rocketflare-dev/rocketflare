@@ -10,10 +10,10 @@
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
 import type { AgentInfo, CreateAgentRunResponse } from '@rocketflare/kit-contracts/registry/agents'
 import { type FormEvent, useState } from 'react'
-import { type Issue, issuesFrom } from './issues'
-import { EmptyState, Modal } from '../shared'
 import { isAgentRunsNotConfigured, useCreateAgentRun } from '../../hooks/useAgents'
+import { EmptyState, Modal } from '../shared'
 import type { FormFor } from './forms/registry'
+import { type Issue, issuesFrom } from './issues'
 
 export function RunAgentModal({
   agent,

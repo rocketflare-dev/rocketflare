@@ -9,6 +9,10 @@
  * relations the shell composes.
  */
 
+export * from '@rocketflare/kit-agents/schema'
+export * from '@rocketflare/kit-ai/schema'
+export * from '@rocketflare/kit-core/schema'
+export * from '@rocketflare/kit-mcp/schema'
 /**
  * The app domains' tables (`app-schema.ts`, docs/CONCEPTS.md §20), then the installed plugins'.
  * Position in this file decides nothing: a name exported by two
@@ -19,8 +23,4 @@
  */
 export * from '../../app-schema'
 export * from '../../plugins/schema'
-export * from '@rocketflare/kit-agents/schema'
-export * from '@rocketflare/kit-ai/schema'
-export * from '@rocketflare/kit-core/schema'
-export * from '@rocketflare/kit-mcp/schema'
 export * from './relations'

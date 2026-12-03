@@ -38,10 +38,14 @@
  * own table expresses the FK fully; only the `many()` back-reference is unavailable.
  */
 
-export { RESOURCE_VISIBILITY_VALUES, tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
 export { activityEvents } from '@rocketflare/kit-core/activity/internal/tables/activity-events'
-export { groupMembers, groups, groupTypes } from '@rocketflare/kit-core/org/internal/tables/groups'
+export {
+  RESOURCE_VISIBILITY_VALUES,
+  tenantRef,
+  timestamps,
+} from '@rocketflare/kit-core/db/internal/columns'
 export { membershipIsolation, tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+export { users } from '@rocketflare/kit-core/identity/tables/users'
+export { groupMembers, groups, groupTypes } from '@rocketflare/kit-core/org/internal/tables/groups'
 export { tenantUsers } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 export { tenants } from '@rocketflare/kit-core/org/tables/tenants'
-export { users } from '@rocketflare/kit-core/identity/tables/users'

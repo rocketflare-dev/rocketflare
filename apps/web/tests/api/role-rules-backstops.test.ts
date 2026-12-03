@@ -14,16 +14,18 @@
  * One test per case. `checkMatrix` already refuses a matrix that takes the governance cells from
  * the owner (`tests/config/role-matrix.test.ts`); these are the ones a matrix cannot express.
  */
-import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
-import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
-import { teamInvitations } from '@/db/schema'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
-import { kit } from '@/kit'
 import { kitRoles, withCells } from '@rocketflare/kit-core/permissions/internal'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { teamInvitations } from '@/db/schema'
+import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenant,
@@ -33,7 +35,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

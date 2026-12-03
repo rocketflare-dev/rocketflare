@@ -14,11 +14,11 @@
  */
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
-import { eq } from 'drizzle-orm'
-import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { Database, KitDatabase } from '@rocketflare/kit-core/db/client'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { tenants } from '@rocketflare/kit-core/schema'
 import type { PluginSeedContext } from '@rocketflare/kit-sdk/plugin-types'
+import { eq } from 'drizzle-orm'
 
 export interface SeedFeatureRequest {
   key: string

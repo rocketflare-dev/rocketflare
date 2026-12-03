@@ -9,6 +9,7 @@
  * their own agent; `lastRun` is top-level only, since the page links straight to it.
  */
 
+import { aiUsage } from '@rocketflare/kit-ai/schema'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import {
   ACTIVE_RUN_STATUSES,
@@ -17,12 +18,11 @@ import {
   type AgentStatsResponse,
 } from '@rocketflare/kit-contracts/registry/agents'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
-import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
-import { agentRuns } from '../schema'
-import type { AgentsDatabase } from '../internal/database'
-import { aiUsage } from '@rocketflare/kit-ai/schema'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
+import type { AgentsDatabase } from '../internal/database'
+import { agentRuns } from '../schema'
 import { type RunCaller, visibleRunsSql } from './visibility'
 
 export async function agentStats(

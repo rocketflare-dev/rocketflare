@@ -16,30 +16,40 @@
  */
 
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { JobEnvelope, JobEnvelopeSchema, JobOf, JobType } from '@rocketflare/kit-contracts/registry/jobs'
+import type {
+  JobEnvelope,
+  JobEnvelopeSchema,
+  JobOf,
+  JobType,
+} from '@rocketflare/kit-contracts/registry/jobs'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { eq } from 'drizzle-orm'
-import type { DatabaseHandle } from '../../db/client'
-import { tenants } from '../../org/tables/tenants'
-import { users } from '../../identity/tables/users'
+import { writeActivity } from '../../activity/internal/activity-writer'
 import type { AppConfig } from '../../config/registry'
-import { type Actor, type ActorVia, actorColumns, actorUserId } from '../../permissions/internal/actor'
-import { systemActor } from '../../permissions/internal/system-actor'
-import type { JobBatch, JobMessage, Platform } from '../../platform/types'
+import type { DatabaseHandle } from '../../db/client'
+import { users } from '../../identity/tables/users'
 import { databaseSpanStore } from '../../observability/internal/span-store'
 import type { Tracer } from '../../observability/internal/tracer'
 import { tracerFor } from '../../observability/internal/tracing'
-import { writeActivity } from '../../activity/internal/activity-writer'
+import type { Logger } from '../../observability/logger'
 import { isUnitOff } from '../../org/internal/domain-switch'
+import { tenants } from '../../org/tables/tenants'
+import {
+  type Actor,
+  type ActorVia,
+  actorColumns,
+  actorUserId,
+} from '../../permissions/internal/actor'
+import { currentEnqueuer } from '../../permissions/internal/member-ability'
+import { systemActor } from '../../permissions/internal/system-actor'
+import type { JobBatch, JobMessage, Platform } from '../../platform/types'
+import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId, type UnitJobHandler } from '../../units/units'
 import {
   LOST_ACCESS_POLICY,
   type LostAccessPolicy,
   platformActingAs,
   UNGATED_JOB_TYPES,
 } from './job-actor'
-import { currentEnqueuer } from '../../permissions/internal/member-ability'
-import { type CoreUnit, KIT_UNIT_IDS, ownerUnitId, type UnitJobHandler } from '../../units/units'
-import type { Logger } from '../../observability/logger'
 
 /** What every handler receives: the bindings, validated config, a job-scoped logger and a DB. */
 export interface JobContext {

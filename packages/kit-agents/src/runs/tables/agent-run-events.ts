@@ -7,6 +7,9 @@
  * so a re-driven step can never duplicate a position.
  */
 import type { AgentRunEventType } from '@rocketflare/kit-contracts/registry/agents'
+import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations } from 'drizzle-orm'
 import {
   index,
@@ -18,10 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { tenantRef } from '@rocketflare/kit-core/db/internal/columns'
 import { agentRuns } from './agent-runs'
-import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 
 export const agentRunEvents = pgTable(
   'agent_run_events',

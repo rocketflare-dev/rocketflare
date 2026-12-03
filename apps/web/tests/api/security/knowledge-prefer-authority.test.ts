@@ -7,10 +7,14 @@
  */
 
 import { factReviewResponseSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { knowledgeFacts } from '@/db/schema'
 import {
   createTestSession,
@@ -22,7 +26,6 @@ import {
 import { setupTestDatabase } from '../../helpers/db'
 import { linkConflict, seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
 import { json, request } from '../../helpers/request'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

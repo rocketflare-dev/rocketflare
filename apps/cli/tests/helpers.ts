@@ -2,14 +2,14 @@
 import { mkdtemp, rm } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { contracts as appContracts } from '@rocketflare/shared/contracts'
-import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { FetchLike } from '../../../packages/kit-cli/src/api'
 import type { CliNames } from '@rocketflare/kit-cli/cli-names'
 import { type ConfigStore, createConfigStore } from '@rocketflare/kit-cli/config'
 import type { CommandContext } from '@rocketflare/kit-cli/context'
 import { createMemoryLogger } from '@rocketflare/kit-cli/logger'
 import { createMemoryOutput } from '@rocketflare/kit-cli/output'
+import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { contracts as appContracts } from '@rocketflare/shared/contracts'
+import type { FetchLike } from '../../../packages/kit-cli/src/api'
 
 /** The names the CLI runs under, as its entry (`cli.ts`) passes them. */
 export const TEST_NAMES: CliNames = {

@@ -3,11 +3,12 @@
  * Citations are filtered server-side against what the tools returned, so a title here is a document
  * the run really read — the link opens the viewer, not a search narrowed to it.
  */
-import { type ResearchTopicOutput, researchTopicOutputSchema } from '@rocketflare/shared/ai/agents'
+
 import type { AgentArtifact } from '@rocketflare/kit-contracts/ai/artifacts'
 import { Markdown } from '@rocketflare/kit-ui/components/chat/Markdown'
 import { Provenance } from '@rocketflare/kit-ui/components/shared'
 import { useCitationSources } from '@rocketflare/kit-ui/hooks/useCitationSources'
+import { type ResearchTopicOutput, researchTopicOutputSchema } from '@rocketflare/shared/ai/agents'
 import type { AgentOutput, AgentOutputProps } from './types'
 
 function ResearchTopicOutputView({ output }: AgentOutputProps<ResearchTopicOutput>) {

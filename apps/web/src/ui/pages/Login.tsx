@@ -34,26 +34,29 @@
  */
 
 import { EnvelopeIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import {
   magicLinkRequestSchema,
   type OAuthProviderName,
   type PluginLoginMethod,
 } from '@rocketflare/kit-contracts/identity/auth'
-import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { useState } from 'react'
-import { Navigate, useSearchParams } from 'react-router'
 import { AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
-import { PROVIDER_ICONS, providerLabel } from '@rocketflare/kit-ui/components/identity/ProviderIcons'
-import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
+import { devAccountLabel } from '@rocketflare/kit-ui/components/identity/dev-account-label'
+import { isDevAccount } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import { MagicLinkSentCard } from '@rocketflare/kit-ui/components/identity/MagicLinkSentCard'
+import {
+  PROVIDER_ICONS,
+  providerLabel,
+} from '@rocketflare/kit-ui/components/identity/ProviderIcons'
 import { FieldError, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIndicator'
 import { useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
 import { useAuthMethods } from '@rocketflare/kit-ui/hooks/useAuthMethods'
 import { useSignIn } from '@rocketflare/kit-ui/hooks/useSignIn'
-import { devAccountLabel } from '@rocketflare/kit-ui/components/identity/dev-account-label'
-import { isDevAccount } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import { useKitUi } from '@rocketflare/kit-ui/kit-ui'
 import { hardNavigate, safeReturnUrl } from '@rocketflare/kit-ui/navigation/navigation'
+import { useState } from 'react'
+import { Navigate, useSearchParams } from 'react-router'
 
 /** Friendly copy per `?error=` code the auth routes redirect with. */
 export const LOGIN_ERROR_COPY: Record<string, string> = {

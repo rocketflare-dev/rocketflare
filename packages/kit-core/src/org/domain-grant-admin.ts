@@ -23,15 +23,16 @@ import type {
   UpdateDomainSettingsRequest,
 } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import { asAppDatabase, type Database, type KitDatabase } from '../db/client'
-import type { Actor } from '../permissions/internal/actor'
-import type { Platform } from '../platform/types'
-import type { AuthContext } from '../http/types'
-import type { CoreUnit } from '../units/units'
-import { assertCan } from '../permissions/internal/assert-can'
-import type { Logger } from '../observability/logger'
-import type { Defer } from '../http/route-helpers'
 import { recordActivityAs } from '../activity/activity'
+import { asAppDatabase, type Database, type KitDatabase } from '../db/client'
+import type { Defer } from '../http/route-helpers'
+import type { AuthContext } from '../http/types'
+import type { Logger } from '../observability/logger'
+import type { Actor } from '../permissions/internal/actor'
+import { assertCan } from '../permissions/internal/assert-can'
+import type { Platform } from '../platform/types'
+import { nudge, nudgeUsers, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import type { CoreUnit } from '../units/units'
 import {
   assertGrantableUnit,
   grantableUnits,
@@ -46,7 +47,6 @@ import {
   unitSettingsView,
 } from './internal/domain-settings'
 import { membersOfGroups } from './internal/groups'
-import { nudge, nudgeUsers, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
 
 /** One governance row in the audit record, written inside the change's own transaction. */
 export interface GovernanceAuditEvent {

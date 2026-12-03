@@ -10,8 +10,9 @@
  * list widened for iteration — an EMPTY tuple indexes to `never`, and `never.id` is a type error,
  * so every consumer that only wants to loop reads the widened one.
  */
-import { exampleFeatureShared } from './example-feature/index'
+
 import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
+import { exampleFeatureShared } from './example-feature/index'
 
 export const SHARED_PLUGINS = [exampleFeatureShared] as const satisfies readonly SharedPlugin[]
 

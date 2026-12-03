@@ -11,9 +11,10 @@
  * UNALIASED inner `documents`, which shadows any outer one, because `visibleDocuments` renders
  * `"documents".…` and must bind to the inner row (`src/api/services/CLAUDE.md`, Visibility).
  */
+
+import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { type SQL, sql } from 'drizzle-orm'
 import { documents, knowledgeEntities, knowledgeFacts } from '../../schema'
-import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { visibleDocuments } from '../documents/document-visibility'
 import { restoredStateSql } from './remove'
 import { ACCEPT_CONFIDENCE } from './state'

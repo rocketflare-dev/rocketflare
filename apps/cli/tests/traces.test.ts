@@ -1,8 +1,9 @@
 /** `traces list|show`: table vs `--json`, the span tree with tool I/O, 403 → exit 3. */
-import { traceDetailSchema } from '@rocketflare/kit-contracts/ai/internal/traces'
-import { afterEach, describe, expect, it } from 'vitest'
+
 import { formatDuration, runTracesList, runTracesShow } from '@rocketflare/kit-cli/commands/traces'
 import { EXIT_FORBIDDEN, exitCodeFor } from '@rocketflare/kit-cli/errors'
+import { traceDetailSchema } from '@rocketflare/kit-contracts/ai/internal/traces'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   captureError,
   jsonResponse,

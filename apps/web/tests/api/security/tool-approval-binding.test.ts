@@ -2,17 +2,22 @@
  * An approval authorises the call the approver was shown: that tool, with those arguments, once.
  * A second call in the turn that shares the approved id does not run on it.
  */
+
+import { runOnce } from '@rocketflare/kit-agents/runs/internal/runs'
+import {
+  InterruptRequested,
+  runToolLoop,
+  type Tool,
+} from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { agentRuns } from '@/db/schema'
 import {
   approvalsForRun,
   listInterrupts,
   requestInterrupt,
   resolveInterrupt,
 } from '../../../../../packages/kit-agents/src/interrupts/interrupts'
-import { runOnce } from '@rocketflare/kit-agents/runs/internal/runs'
-import { InterruptRequested, runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { agentRuns } from '@/db/schema'
 import { ADMIT_ALL, FakeChatClient } from '../../helpers/ai'
 import { createTestTenantWithUser } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'

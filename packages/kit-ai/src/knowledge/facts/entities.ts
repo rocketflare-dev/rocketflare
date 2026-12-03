@@ -25,12 +25,18 @@
  *
  * Every query names `scope.tenantId`, so a mention can only ever resolve inside its own tenant.
  */
-import type { EntityKind, PossibleMatchCandidate } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
+import type {
+  EntityKind,
+  PossibleMatchCandidate,
+} from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
+import {
+  type AccessScope,
+  fullAccessScope,
+} from '@rocketflare/kit-core/permissions/internal/access'
+import { and, eq, inArray, isNull, sql } from 'drizzle-orm'
 import { knowledgeEntities } from '../../schema'
 import type { AiKnowledgeDatabase } from '../internal/database'
-import { type AccessScope, fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import { entityVisibleSql } from './facts-sql'
 import { mentionFinderFor, resolverFor } from './resolve'
 import type { EntityTypeRegistration } from './types'

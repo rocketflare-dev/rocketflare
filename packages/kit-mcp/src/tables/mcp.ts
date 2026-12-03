@@ -20,6 +20,10 @@ import type {
   McpExposure,
   McpScope,
 } from '@rocketflare/kit-contracts/mcp'
+import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations } from 'drizzle-orm'
 import {
   bigint,
@@ -31,10 +35,6 @@ import {
   timestamp,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
-import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
 
 export const mcpSettings = pgTable(
   'mcp_settings',

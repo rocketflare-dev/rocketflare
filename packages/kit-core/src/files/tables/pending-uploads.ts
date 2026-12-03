@@ -14,8 +14,8 @@
 import { index, integer, jsonb, pgTable, text, timestamp, uuid } from 'drizzle-orm/pg-core'
 import { tenantRef } from '../../db/internal/columns'
 import { tenantIsolation } from '../../db/internal/rls'
-import { tenants } from '../../org/tables/tenants'
 import { users } from '../../identity/tables/users'
+import { tenants } from '../../org/tables/tenants'
 
 export const pendingUploads = pgTable(
   'pending_uploads',

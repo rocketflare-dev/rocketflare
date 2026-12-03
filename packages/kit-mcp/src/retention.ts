@@ -8,17 +8,12 @@
  * can no longer be exchanged. A cached client metadata document goes once it has not been fetched
  * for `CLIENT_CACHE_DAYS` and no grant or pending request names its client.
  */
-import { and, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm'
+
 import { affected } from '@rocketflare/kit-core/db/client'
-import {
-  mcpGrants,
-  mcpTokens,
-  mcpToolCalls,
-  oauthClients,
-  oauthRequests,
-} from './schema'
-import type { McpDatabase } from './internal/database'
+import { and, isNotNull, isNull, lt, notExists, sql } from 'drizzle-orm'
 import { MCP_REFRESH_RETRY_GRACE_MS, pruneOAuthRequests } from './authorization'
+import type { McpDatabase } from './internal/database'
+import { mcpGrants, mcpTokens, mcpToolCalls, oauthClients, oauthRequests } from './schema'
 
 /**
  * How long a consent's grant may wait for its code to be redeemed before the sweep takes it — far

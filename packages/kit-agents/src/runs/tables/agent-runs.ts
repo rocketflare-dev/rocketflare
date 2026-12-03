@@ -16,6 +16,10 @@
 import type { RowVisibility } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { AgentKey, AgentRunStatus } from '@rocketflare/kit-contracts/registry/agents'
 import { ACTIVE_RUN_STATUSES } from '@rocketflare/kit-contracts/registry/agents'
+import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
+import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
+import { users } from '@rocketflare/kit-core/identity/tables/users'
+import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
 import { relations, sql } from 'drizzle-orm'
 import {
   type AnyPgColumn,
@@ -29,10 +33,6 @@ import {
   uniqueIndex,
   uuid,
 } from 'drizzle-orm/pg-core'
-import { tenantRef, timestamps } from '@rocketflare/kit-core/db/internal/columns'
-import { tenantIsolation } from '@rocketflare/kit-core/db/internal/rls'
-import { tenants } from '@rocketflare/kit-core/org/tables/tenants'
-import { users } from '@rocketflare/kit-core/identity/tables/users'
 
 /** Mirrors `agentRunStatusSchema` in `@rocketflare/shared/ai/agents`; text so a new state is no migration. */
 export const AGENT_RUN_STATUS_VALUES = [

@@ -16,14 +16,8 @@
  * which agents the kit ships.
  */
 
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
-import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { answerInterrupt, listInterruptInbox } from '@rocketflare/kit-agents/interrupts/asks'
-import { requestInterrupt, validateAnswer } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { tenantInventory } from '@rocketflare/kit-agents/governance/inventory'
+import { answerInterrupt, listInterruptInbox } from '@rocketflare/kit-agents/interrupts/asks'
 import {
   agentsOpenTo,
   assertMayStart,
@@ -45,17 +39,26 @@ import {
 } from '@rocketflare/kit-agents/runs/run-reads'
 import { resolveStreamCursor } from '@rocketflare/kit-agents/runs/run-stream'
 import { agentStats } from '@rocketflare/kit-agents/runs/stats'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { agentRuns } from '@/db/schema'
+import { kit } from '@/kit'
+import {
+  requestInterrupt,
+  validateAnswer,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   type AgentDirectory,
   approversFor,
   canAnswerRun,
   canSeeRun,
 } from '../../../../packages/kit-agents/src/runs/visibility'
-import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { agentRuns } from '@/db/schema'
-import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
-import { kit } from '@/kit'
-import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'

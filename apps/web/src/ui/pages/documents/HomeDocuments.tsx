@@ -7,13 +7,17 @@
 import { ArrowUpTrayIcon } from '@heroicons/react/24/outline'
 import { DOCUMENT_UPLOAD_ACCEPT, documentPath } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { HomeDocument } from '@rocketflare/kit-contracts/home'
-import { type DragEvent, useId, useRef, useState } from 'react'
-import { Link } from 'react-router'
-import { FieldError, SectionPanel, SectionPanelSkeleton } from '@rocketflare/kit-ui/components/shared'
+import {
+  FieldError,
+  SectionPanel,
+  SectionPanelSkeleton,
+} from '@rocketflare/kit-ui/components/shared'
+import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
 import { useUploadDocument, validateDocumentUpload } from '@rocketflare/kit-ui/hooks/useDocuments'
 import { useHomeSummary, useRefreshHome } from '@rocketflare/kit-ui/hooks/useHome'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
-import { timeAgoShort } from '@rocketflare/kit-ui/display/format'
+import { type DragEvent, useId, useRef, useState } from 'react'
+import { Link } from 'react-router'
 
 const count = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`
 

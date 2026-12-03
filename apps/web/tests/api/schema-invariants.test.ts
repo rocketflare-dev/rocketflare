@@ -4,9 +4,9 @@
  * prevent). Catalog-driven so a hand-edited migration cannot drift from the schema silently.
  */
 
+import { rows as resultRows } from '@rocketflare/kit-core/db/client'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { rows as resultRows } from '@rocketflare/kit-core/db/client'
 import { setupTestDatabase } from '../helpers/db'
 
 const db = setupTestDatabase()

@@ -4,13 +4,17 @@
  * empty state rather than a crash: a bookmark outlives an agent.
  */
 import { CpuChipIcon, PlayIcon } from '@heroicons/react/24/outline'
-import { useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
-import { formatAvgDuration, formatTokens, formatUsd } from '@rocketflare/kit-ui/components/agents/agentMetrics'
+import {
+  formatAvgDuration,
+  formatTokens,
+  formatUsd,
+} from '@rocketflare/kit-ui/components/agents/agentMetrics'
 import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
 import { RunsTable } from '@rocketflare/kit-ui/components/agents/RunsTable'
 import { EmptyState, PageHeader, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
 import { useAgentList, useAgentStats } from '@rocketflare/kit-ui/hooks/useAgents'
+import { useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 import { AgentBadges, STATS_DAYS } from './AgentsPage'
 import { formFor } from './forms'
 

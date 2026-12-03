@@ -15,6 +15,9 @@
  * change is in the audit record (`autonomy.changed`), written in the change's own transaction by
  * {@link setAutonomyLimitAs} / {@link removeAutonomyLimitAs}, which assert `manage Group` first.
  */
+
+import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
+import { autonomyLimits } from '@rocketflare/kit-ai/schema'
 import {
   type AutonomyLimit,
   type AutonomyLimitScope,
@@ -22,20 +25,18 @@ import {
   lowerAutonomy,
   type MaxAutonomy,
 } from '@rocketflare/kit-contracts/ai/governance'
-import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import { and, eq, or } from 'drizzle-orm'
-import type { AgentsDatabase } from '../internal/database'
-import { autonomyLimits } from '@rocketflare/kit-ai/schema'
-import type { AiInferenceDatabase } from '@rocketflare/kit-ai/models/internal/database'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
-import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { BadRequestError, NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
-import { recordAudit } from './audit'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { and, eq, or } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
+import type { AgentsDatabase } from '../internal/database'
+import { recordAudit } from './audit'
 
 function toLimit(row: typeof autonomyLimits.$inferSelect): AutonomyLimit {
   return { scope: row.scope, key: row.key, maxAutonomy: row.maxAutonomy, updatedAt: row.updatedAt }

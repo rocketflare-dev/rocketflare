@@ -33,8 +33,8 @@
  */
 
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { DatabaseHandle } from '@rocketflare/kit-core/db/client'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
+import type { DatabaseHandle } from '@rocketflare/kit-core/db/client'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { Duration, Step, StepOptions } from '@rocketflare/kit-core/platform/types'
 import { type StepRealtime, stepRealtime } from './realtime-step'

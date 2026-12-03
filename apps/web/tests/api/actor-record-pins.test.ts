@@ -11,9 +11,13 @@
  */
 
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
+import { createInvitation } from '@rocketflare/kit-core/org/invitations'
+import {
+  createTestEnv,
+  type TestEnv,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
-import { createInvitation } from '@rocketflare/kit-core/org/invitations'
 import { loadConfig } from '@/config'
 import { activityEvents, auditEvents, documents, teamInvitations } from '@/db/schema'
 import {
@@ -29,7 +33,6 @@ import { setupTestDatabase } from '../helpers/db'
 import { RecordingJobsQueue } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { directUpload } from '../helpers/uploads'
-import { createTestEnv, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

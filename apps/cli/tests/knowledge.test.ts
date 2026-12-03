@@ -5,11 +5,16 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
-import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
-import { afterEach, describe, expect, it } from 'vitest'
-import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from '@rocketflare/kit-cli/commands/docs'
+import {
+  runDocsIngest,
+  runDocsList,
+  runDocsRetry,
+  runDocsSearch,
+} from '@rocketflare/kit-cli/commands/docs'
 import { runFactsReview, runFactsSettle } from '@rocketflare/kit-cli/commands/facts'
 import { EXIT_ERROR, EXIT_FORBIDDEN, exitCodeFor } from '@rocketflare/kit-cli/errors'
+import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
+import { afterEach, describe, expect, it } from 'vitest'
 import {
   captureError,
   jsonResponse,

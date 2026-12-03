@@ -9,7 +9,7 @@
  * fused order, and on a timeout, an error or no reranker returns the list UNCHANGED with the reason;
  * Workers AI's logits are sigmoided onto [0, 1] and a vendor's probabilities are kept as they are.
  */
-import { describe, expect, it } from 'vitest'
+
 import {
   applyRerank,
   createRerankClient,
@@ -23,6 +23,7 @@ import {
   rerankFnOf,
   toUnitScores,
 } from '@rocketflare/kit-ai/models/internal/rerank'
+import { describe, expect, it } from 'vitest'
 
 const COHERE = 'https://api.cohere.com/v2'
 const VOYAGE = 'https://api.voyageai.com/v1'

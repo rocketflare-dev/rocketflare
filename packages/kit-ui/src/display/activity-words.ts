@@ -5,7 +5,11 @@
  * from its type. Pure, so the wording is tested without rendering anything.
  */
 import type { ActivityEvent } from '@rocketflare/kit-contracts/activity'
-import { BUILT_IN_ROLE_CONTRACTS, type RoleContracts, roleIn } from '@rocketflare/kit-contracts/registry/roles'
+import {
+  BUILT_IN_ROLE_CONTRACTS,
+  type RoleContracts,
+  roleIn,
+} from '@rocketflare/kit-contracts/registry/roles'
 
 /** A role in the event's metadata, as a lower-case word; null when it carries none. */
 type RoleWord = (value: unknown) => string | null

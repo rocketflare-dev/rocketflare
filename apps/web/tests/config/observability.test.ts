@@ -5,18 +5,21 @@
  * the tool); a run's trace and root ids are derived from the run id; capture-off strips content
  * before any sink sees it; the protobuf encoding decodes back to the same span.
  */
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
+
+import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
+import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
 import {
   GENAI_SEMCONV_SCHEMA_URL,
   kindAttributes,
   spanNameFor,
 } from '@rocketflare/kit-core/observability/internal/genai-attributes'
-import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '../../../../packages/kit-core/src/observability/otlp-fetch'
-import { encodeOtlpProtobuf } from '../../../../packages/kit-core/src/observability/otlp-protobuf'
-import { createTracer, type RecordedSpan } from '../../../../packages/kit-core/src/observability/recorder'
-import { isSpanId, isTraceId, rootSpanIdForRun, traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
+import {
+  isSpanId,
+  isTraceId,
+  rootSpanIdForRun,
+  traceIdForRun,
+} from '@rocketflare/kit-core/observability/internal/trace-ids'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import {
   exporterSettings,
@@ -24,12 +27,22 @@ import {
   tracerFor,
   withAgentTrace,
 } from '@rocketflare/kit-core/observability/internal/tracing'
-import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
-import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { loadConfig } from '@/config'
+import {
+  SCOPE_NAME,
+  toOtlpRequest,
+  tracesUrl,
+} from '../../../../packages/kit-core/src/observability/otlp-fetch'
+import { encodeOtlpProtobuf } from '../../../../packages/kit-core/src/observability/otlp-protobuf'
+import {
+  createTracer,
+  type RecordedSpan,
+} from '../../../../packages/kit-core/src/observability/recorder'
 import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 function recordingFetch(status = 200) {
   const posts: { url: string; headers: Headers; body: unknown }[] = []

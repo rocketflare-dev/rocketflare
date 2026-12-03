@@ -13,10 +13,10 @@
 import { createTenantRequestSchema } from '@rocketflare/kit-contracts/org/tenants'
 import { hostOf } from '@rocketflare/kit-core/http/middleware/host'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { createTenantAs, listMyTenants } from '@rocketflare/kit-core/org/tenant-admin'
 import { withAccountAuth, withAuth } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
+import { createTenantAs, listMyTenants } from '@rocketflare/kit-core/org/tenant-admin'
 
 export const tenantsRouter = createRouter()
 

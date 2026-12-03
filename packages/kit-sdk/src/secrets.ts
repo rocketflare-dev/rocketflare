@@ -15,9 +15,12 @@
  * fallback, deliberately.
  */
 
-import { decrypt, encrypt } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
-import { ServiceUnavailableError } from '@rocketflare/kit-core/http/errors'
 import type { CoreConfig } from '@rocketflare/kit-core/config'
+import { ServiceUnavailableError } from '@rocketflare/kit-core/http/errors'
+import {
+  decrypt,
+  encrypt,
+} from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
 
 /** What sealing and signing read: the one key, so any config that carries it will do. */
 type SecretsConfig = Pick<CoreConfig, 'OAUTH_ENCRYPTION_KEY'>

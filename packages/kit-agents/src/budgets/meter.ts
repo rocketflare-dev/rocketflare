@@ -23,18 +23,28 @@
  * is refused outright while a cost cap applies: its calls would add nothing to the sum the cap reads.
  */
 
+import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import {
+  BudgetExceededError,
+  microcentsOf,
+  moneyOf,
+  spendCapMessage,
+} from '@rocketflare/kit-ai/spend/internal/budgets'
+import type { AiSpendDatabase } from '@rocketflare/kit-ai/spend/internal/database'
+import {
+  domainSpendToday,
+  type RunSpend,
+  recordUsage,
+  tenantAgentSpendToday,
+} from '@rocketflare/kit-ai/spend/usage'
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
 import { MICROCENTS_PER_USD, priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { AgentBudget } from '@rocketflare/kit-contracts/registry/agents'
-import type { AgentsDatabase } from '../internal/database'
-import type { AiSpendDatabase } from '@rocketflare/kit-ai/spend/internal/database'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { BudgetExceededError, microcentsOf, moneyOf, spendCapMessage } from '@rocketflare/kit-ai/spend/internal/budgets'
-import type { ChatClient } from '@rocketflare/kit-ai/models/types'
-import { domainSpendToday, type RunSpend, recordUsage, tenantAgentSpendToday } from '@rocketflare/kit-ai/spend/usage'
 import type { AgentsConfig } from '../config'
+import type { AgentsDatabase } from '../internal/database'
 import { agentSpendToday, runTreeSpend } from './internal/run-spend'
 
 /** A daily cap above the run: which agent or domain it belongs to, and the cap. */

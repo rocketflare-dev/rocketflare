@@ -3,11 +3,16 @@
  * provider; the callback validates state, exchanges the code (stubbed token endpoint), fetches the
  * profile (stubbed fetch), links/creates the user under sign-up gating and sets the session cookie.
  */
+
+import { decrypt } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
+import {
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '@rocketflare/kit-core/identity/sessions/cookies'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eq } from 'drizzle-orm'
 import { generateKeyPair, type JWTPayload, SignJWT } from 'jose'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { decrypt } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
 import { oauthProviders, users } from '@/db/schema'
 import {
   createTestTenantWithUser,
@@ -17,7 +22,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

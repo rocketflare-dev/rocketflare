@@ -11,29 +11,34 @@
  * a rewritten `routes/members.ts` cannot drop the check.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import type { Member, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
+import type { PaginationQuery } from '@rocketflare/kit-contracts/pagination'
 import { and, asc, eq, inArray, sql } from 'drizzle-orm'
+import { recordActivityAs } from '../activity/activity'
 import type { KitDatabase } from '../db/client'
-import { tenantUserSettings } from './tables/tenant-user-settings'
-import { tenantUsers } from './internal/tables/tenant-users'
+import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
+import { isOwnerLevel, rolesOf } from '../http/middleware/internal/permissions'
+import { asCount, pageWindow } from '../http/pagination'
+import type { AuthContext } from '../http/types'
 import { userSessions } from '../identity/tables/user-sessions'
 import { users } from '../identity/tables/users'
 import type { Actor } from '../permissions/internal/actor'
-import { roleProperties } from '../permissions/roles'
-import { rosterFieldsOf } from '../permissions/internal/subjects'
-import { isOwnerLevel, rolesOf } from '../http/middleware/internal/permissions'
-import type { AuthContext } from '../http/types'
-import type { CoreUnit } from '../units/units'
 import { assertCan, requireUuid } from '../permissions/internal/assert-can'
-import { ConflictError, ForbiddenError, NotFoundError } from '../http/errors'
-import { assertMayOwnAnother } from './internal/tenant-creation'
-import { asCount, pageWindow } from '../http/pagination'
-import { recordActivityAs } from '../activity/activity'
-import { groupsForMembers } from './internal/groups'
-import { revokeInvitationsIssuedBy, rolesNotIssuableBy } from './invitations'
-import { closeUserSockets, nudge, type Realtime, realtimeEvent } from '../realtime/internal/realtime'
+import { rosterFieldsOf } from '../permissions/internal/subjects'
+import { roleProperties } from '../permissions/roles'
+import {
+  closeUserSockets,
+  nudge,
+  type Realtime,
+  realtimeEvent,
+} from '../realtime/internal/realtime'
 import { runMembershipEndedHooks } from '../units/unit-hooks'
+import type { CoreUnit } from '../units/units'
+import { groupsForMembers } from './internal/groups'
+import { tenantUsers } from './internal/tables/tenant-users'
+import { assertMayOwnAnother } from './internal/tenant-creation'
+import { revokeInvitationsIssuedBy, rolesNotIssuableBy } from './invitations'
+import { tenantUserSettings } from './tables/tenant-user-settings'
 
 /** Who reads the member list, in which tenant. `tenantId` is the auth context's, never the request's. */
 export interface MemberListScope {

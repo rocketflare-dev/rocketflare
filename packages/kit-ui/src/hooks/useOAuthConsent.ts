@@ -11,8 +11,8 @@ import {
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useState } from 'react'
 import { api } from '../api/api-client'
-import { hardNavigate } from '../navigation/navigation'
 import { queryKeys } from '../api/query-keys'
+import { hardNavigate } from '../navigation/navigation'
 
 export function useConsentDetails(requestId: string, enabled: boolean) {
   return useQuery({

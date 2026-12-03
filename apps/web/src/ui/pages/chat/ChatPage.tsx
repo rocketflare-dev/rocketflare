@@ -21,12 +21,16 @@ import type { KitNoticeCode } from '@rocketflare/kit-contracts/ai/agui'
 import type { Conversation } from '@rocketflare/kit-contracts/ai/chat'
 import { documentCardsFromToolCalls } from '@rocketflare/kit-contracts/ai/embeddings'
 import { entityCardsFromToolCalls } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
-import { Link, useNavigate, useParams } from 'react-router'
 import { ChatBubble } from '@rocketflare/kit-ui/components/chat/ChatBubble'
 import { ChatStatsPanel } from '@rocketflare/kit-ui/components/chat/ChatStatsPanel'
 import { FeedbackThumbs } from '@rocketflare/kit-ui/components/chat/FeedbackThumbs'
-import { ConfirmModal, EmptyState, PaginationControls, SkeletonRows } from '@rocketflare/kit-ui/components/shared'
+import {
+  ConfirmModal,
+  EmptyState,
+  PaginationControls,
+  SkeletonRows,
+} from '@rocketflare/kit-ui/components/shared'
+import { timeAgo } from '@rocketflare/kit-ui/display/format'
 import { useChatReadiness } from '@rocketflare/kit-ui/hooks/useAiConfig'
 import {
   useConversation,
@@ -39,9 +43,10 @@ import { useMyFeedback } from '@rocketflare/kit-ui/hooks/useFeedback'
 import { useHandOverMessage } from '@rocketflare/kit-ui/hooks/useHandOver'
 import { useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import { usePermissions } from '@rocketflare/kit-ui/hooks/usePermissions'
-import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'
 import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
-import { timeAgo } from '@rocketflare/kit-ui/display/format'
+import { isAiNotConfigured } from '@rocketflare/kit-ui/streams/aguiStream'
+import { type FormEvent, type KeyboardEvent, useEffect, useRef, useState } from 'react'
+import { Link, useNavigate, useParams } from 'react-router'
 
 /** Whether the inspector was left open. Remembered, because it is a working posture, not a task. */
 const STATS_PREFERENCE_KEY = 'chat:stats'

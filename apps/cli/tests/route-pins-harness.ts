@@ -4,9 +4,10 @@
  * request and what each answer ends in (exit code, message, code, hint). Shared by the kit's pins
  * (`route-pins.test.ts`) and the example commands' (`route-pins-examples.test.ts`).
  */
+
+import type { CommandContext } from '@rocketflare/kit-cli/context'
 import { expect, it } from 'vitest'
 import type { FetchLike } from '../../../packages/kit-cli/src/api'
-import type { CommandContext } from '@rocketflare/kit-cli/context'
 import { captureError, jsonResponse, TEST_KEY, tempStore, testContext } from './helpers'
 
 /** One wire request, as the server sees it: method, path with its query, JSON body. */

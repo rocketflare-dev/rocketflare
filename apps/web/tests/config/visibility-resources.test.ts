@@ -3,14 +3,15 @@
  * resource is found only on a list that carries the unit, in unit order — never from a registry
  * read at import. The kit's documents are kit-ai's unit's, so kit-core alone knows none.
  */
-import { describe, expect, it } from 'vitest'
+
+import { kitAiUnit } from '@rocketflare/kit-ai/unit'
 import {
   type VisibilityResource,
   type VisibilityUnit,
   visibilityResourceFor,
   visibilityResources,
 } from '@rocketflare/kit-core/permissions/internal/access'
-import { kitAiUnit } from '@rocketflare/kit-ai/unit'
+import { describe, expect, it } from 'vitest'
 
 const resource = (key: string) =>
   ({ key, noun: key, usageKey: key }) as unknown as VisibilityResource

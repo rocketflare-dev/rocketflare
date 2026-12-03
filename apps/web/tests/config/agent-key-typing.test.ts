@@ -4,11 +4,12 @@
  * compile and fail only at run time. Only an app that declares no agent at all types it as
  * `string` (there is nothing to narrow to; the runtime refuses every key). The `expectTypeOf` lines are checked by `pnpm typecheck`.
  */
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
+
+import { type AgentDirectory, isInstalledAgent } from '@rocketflare/kit-agents/definition'
 import type { AgentKeyFrom } from '@rocketflare/kit-contracts/registry/agents'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expectTypeOf, it } from 'vitest'
-import { type AgentDirectory, isInstalledAgent } from '@rocketflare/kit-agents/definition'
 import type { StartAgentRunInput } from '@/plugins/api'
 import type { ClosedAgentKey, DeclaresAgents } from './agent-keys'
 

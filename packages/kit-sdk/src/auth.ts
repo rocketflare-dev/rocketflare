@@ -15,8 +15,8 @@
  *    saying yes while the array said no — is a real incident, recorded in `docs/CONCEPTS.md` §15.
  */
 
-import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+import type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 import { requireFeature } from '@rocketflare/kit-core/http/middleware/feature'
 import {
   isAdminLevel,
@@ -26,8 +26,8 @@ import {
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import type { User } from '@rocketflare/kit-core/schema'
 
-export type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 export type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
+export type { Actions, Subjects } from '@rocketflare/kit-contracts/registry/permissions'
 /**
  * The kill switch on a function a unit publishes to OTHER units. `definePublic(MY_ID, fn)` wraps
  * every function a domain's `public.ts` exports (the boundary check fails one that is not), and

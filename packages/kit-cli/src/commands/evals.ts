@@ -20,8 +20,8 @@ import { exportEvalCaseRoute } from '@rocketflare/kit-contracts/routes/evals'
 import { CliApiError } from '../api'
 import { type CommandContext, requireClient } from '../context'
 import { CliError } from '../errors'
-import { callRoute } from '../routes'
 import { neutralise } from '../output'
+import { callRoute } from '../routes'
 
 const DATASETS_DIR = path.join('apps', 'evals', 'datasets')
 const DATASET_NAME_RE = /^[a-z0-9][a-z0-9._-]*$/

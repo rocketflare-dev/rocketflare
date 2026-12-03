@@ -18,6 +18,8 @@
  *   parallel); keeps the items at or above `threshold`.
  * - `pick` — one `choice` over the items plus `none`; the item, or null.
  */
+
+import type { ResolvedDecisions } from '@rocketflare/kit-ai/models/internal/resolve'
 import {
   type AgentRunDecision,
   type DecisionAnswer,
@@ -28,17 +30,16 @@ import {
   decisionAnswerLabel,
   decisionRequestSchema,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
-import { and, asc, eq } from 'drizzle-orm'
-import { type AgentRunDecisionRow, agentRunDecisions } from '../../schema'
-import type { AgentsDatabase } from '../../internal/database'
-import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
-import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
-import { decisionAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { stableStringify } from '@rocketflare/kit-core/crypto/internal/stable-stringify'
-import type { ResolvedDecisions } from '@rocketflare/kit-ai/models/internal/resolve'
-import { recordDecision } from '../../governance/audit'
+import { traceStep } from '@rocketflare/kit-core/observability/internal/context'
+import { decisionAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
+import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { and, asc, eq } from 'drizzle-orm'
 import type { RunMeter } from '../../budgets/meter'
+import { recordDecision } from '../../governance/audit'
+import type { AgentsDatabase } from '../../internal/database'
+import { type AgentRunDecisionRow, agentRunDecisions } from '../../schema'
 
 /** Most items one `sift` asks about — TypeSafe's per-request question budget, with headroom. */
 export const SIFT_MAX_ITEMS = 100

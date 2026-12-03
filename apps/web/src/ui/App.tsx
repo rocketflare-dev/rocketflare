@@ -15,10 +15,15 @@
  * so a link never points at a page its reader cannot open. Unit routes and header items come
  * from the assembly's units, each already gated by its domain.
  */
-import { QueryClientProvider } from '@tanstack/react-query'
-import { lazy, Suspense } from 'react'
-import { BrowserRouter, matchRoutes, Navigate, Route, Routes, useLocation } from 'react-router'
+
 import type { PluginRouteTier } from '@rocketflare/kit-sdk/plugin-types'
+import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
+import { ProtectedRoute } from '@rocketflare/kit-ui/components/guards/ProtectedRoute'
+import { RequireGuard } from '@rocketflare/kit-ui/components/guards/RequireGuard'
+import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
+import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
+import { PluginHeaderSlot } from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
+import { ToastContainer } from '@rocketflare/kit-ui/components/shared'
 import { BrandFavicon } from '@rocketflare/kit-ui/components/shell/BrandFavicon'
 import { ConnectionBanner } from '@rocketflare/kit-ui/components/shell/ConnectionBanner'
 import { ErrorBoundary } from '@rocketflare/kit-ui/components/shell/ErrorBoundary'
@@ -27,18 +32,12 @@ import { LoadingIndicator } from '@rocketflare/kit-ui/components/shell/LoadingIn
 import { NotificationsBell } from '@rocketflare/kit-ui/components/shell/NotificationsBell'
 import { OrgSwitcher } from '@rocketflare/kit-ui/components/shell/OrgSwitcher'
 import { PendingInvitationsBanner } from '@rocketflare/kit-ui/components/shell/PendingInvitationsBanner'
-import { PluginHeaderSlot } from '@rocketflare/kit-ui/components/plugins/PluginHeaderSlot'
-import { ProtectedRoute } from '@rocketflare/kit-ui/components/guards/ProtectedRoute'
-import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
-import { RequireGuard } from '@rocketflare/kit-ui/components/guards/RequireGuard'
-import { RoleBadge } from '@rocketflare/kit-ui/components/permissions/RoleBadge'
 import ScrollToTop from '@rocketflare/kit-ui/components/shell/ScrollToTop'
-import { ToastContainer } from '@rocketflare/kit-ui/components/shared'
 import { UserMenu } from '@rocketflare/kit-ui/components/shell/UserMenu'
 import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import { WebSocketStatus } from '@rocketflare/kit-ui/components/shell/WebSocketStatus'
 import { AuthProvider, useAuth } from '@rocketflare/kit-ui/hooks/useAuth'
-import { kitUi } from '@/ui/kit'
+import { KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
 import { KNOWLEDGE_FACTS_GUARD } from '@rocketflare/kit-ui/navigation/feature-guards'
 import {
   ACTIVITY_GUARD,
@@ -48,9 +47,11 @@ import {
   KNOWLEDGE_GUARD,
   SETTINGS_GUARD,
 } from '@rocketflare/kit-ui/navigation/kit-nav'
-import { KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
 import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
-import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
+import { QueryClientProvider } from '@tanstack/react-query'
+import { lazy, Suspense } from 'react'
+import { BrowserRouter, matchRoutes, Navigate, Route, Routes, useLocation } from 'react-router'
+import { kitUi } from '@/ui/kit'
 import Home from '@/ui/pages/Home'
 import Login from '@/ui/pages/Login'
 import NotFound from '@/ui/pages/NotFound'

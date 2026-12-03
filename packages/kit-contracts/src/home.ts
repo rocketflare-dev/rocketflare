@@ -10,8 +10,8 @@
  */
 import { z } from 'zod'
 import { activityEventSchema } from './activity'
-import { heldRoleSchema } from './registry/roles'
 import type { TenantRole } from './org/tenants'
+import { heldRoleSchema } from './registry/roles'
 
 /** The window the runs chart covers, in UTC days, today included. */
 export const HOME_RUN_DAYS = 14

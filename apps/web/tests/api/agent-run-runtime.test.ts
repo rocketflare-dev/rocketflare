@@ -16,15 +16,8 @@
  * The single-call example agent's own behaviour is `agent-run-workflow.test.ts`, which an app may
  * delete with the example; nothing here depends on it.
  */
-import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
-import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import { rootSpanIdForRun, traceIdForRun } from '@rocketflare/kit-core/observability/internal/trace-ids'
+
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
-import { listInterrupts, resolveInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import {
   enqueueRun,
   getRun,
@@ -33,25 +26,21 @@ import {
   resumeRun,
   runOnce,
 } from '@rocketflare/kit-agents/runs/internal/runs'
+import { withStepDatabase } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
 import { finishStep } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { callStructuredTool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient, ChatParams } from '@rocketflare/kit-ai/models/types'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
-import { withStepDatabase } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
-import { loadConfig } from '@/config'
+import { callStructuredTool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import * as dbClient from '@rocketflare/kit-core/db/client'
-import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
-import { kit } from '@/kit'
+import {
+  rootSpanIdForRun,
+  traceIdForRun,
+} from '@rocketflare/kit-core/observability/internal/trace-ids'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
-import { FakeChatClient, type FakeScript } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
+import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import {
   createExecutionContext,
   createTestEnv,
@@ -59,7 +48,28 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createFakeWorkflowStep, type FakeWorkflowStepOptions } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import {
+  createFakeWorkflowStep,
+  type FakeWorkflowStepOptions,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { AGENT_RESUME_EVENT, MAX_INTERRUPT_ROUNDS } from '@rocketflare/shared/ai/agents'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
+import { kit } from '@/kit'
+import {
+  listInterrupts,
+  resolveInterrupt,
+} from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { FakeChatClient, type FakeScript } from '../helpers/ai'
+import { createTestTenantWithUser } from '../helpers/auth'
+import { setupTestDatabase } from '../helpers/db'
+import { testHost } from '../helpers/entry-points'
+import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { testPlatform } from '../helpers/platform'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

@@ -15,18 +15,24 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import ts from 'typescript6'
-import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { AgentRunParams } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentRunDeps } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
+import { EMPTY_PLATFORM, type RunEngine } from '@rocketflare/kit-core/platform/types'
+import type { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
+import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import ts from 'typescript6'
+import { describe, expect, expectTypeOf, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import { cloudflareRuns, cloudflareVersionId } from '../../../../packages/kit-platform-cloudflare/src/runs'
-import { EMPTY_PLATFORM, type RunEngine } from '@rocketflare/kit-core/platform/types'
+import {
+  cloudflareRuns,
+  cloudflareVersionId,
+} from '../../../../packages/kit-platform-cloudflare/src/runs'
 import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import type { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
 
 describe('Cloudflare: the platform builder, runs and versionId', () => {
   it('yields runs from the Workflow binding, and runs is the binding itself', async () => {

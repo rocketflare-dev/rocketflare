@@ -18,6 +18,19 @@
  * (403), the document visibility a fact inherits (hidden = 404, never 403), the activity rows and
  * the `entity.changed { entity: 'knowledge' }` nudges are the service's.
  */
+
+import {
+  documentFactsAs,
+  entityCardAs,
+  keepEntitySeparateAs,
+  listKnowledgeEntitiesAs,
+  listReviewItemsAs,
+  mentionedFactsAs,
+  mergeEntityAs,
+  promoteCandidatesAs,
+  promoteEntityAs,
+  reviewFactAs,
+} from '@rocketflare/kit-ai/knowledge/facts/facts-admin'
 import {
   entityCardParamSchema,
   factReviewRequestSchema,
@@ -31,18 +44,6 @@ import {
   promoteEntityRequestSchema,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { unitsOf } from '@rocketflare/kit-core/http/middleware/units'
-import {
-  documentFactsAs,
-  entityCardAs,
-  keepEntitySeparateAs,
-  listKnowledgeEntitiesAs,
-  listReviewItemsAs,
-  mentionedFactsAs,
-  mergeEntityAs,
-  promoteCandidatesAs,
-  promoteEntityAs,
-  reviewFactAs,
-} from '@rocketflare/kit-ai/knowledge/facts/facts-admin'
 import { paginated } from '@rocketflare/kit-core/http/pagination'
 import { withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'

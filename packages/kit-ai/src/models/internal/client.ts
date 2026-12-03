@@ -36,7 +36,6 @@ import {
 } from '@rocketflare/kit-contracts/ai/internal/models'
 import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { cachedSystem, withRollingCacheBreakpoints } from '../../tool-loop/agent-loop'
-import { AiError, normalizeAiError } from './errors'
 import { DEFAULT_BASE_URLS, WORKERS_AI_TOOL_CHOICE_MODELS } from '../providers'
 import type {
   ChatClient,
@@ -51,6 +50,7 @@ import type {
   StopReason,
 } from '../types'
 import { textOf } from '../types'
+import { AiError, normalizeAiError } from './errors'
 
 export type FetchLike = typeof fetch
 

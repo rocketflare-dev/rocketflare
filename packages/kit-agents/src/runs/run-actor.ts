@@ -5,10 +5,10 @@
  * a run is its unit's work, standing in for whoever asked for it.
  */
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
-import type { AgentRunRow } from '../schema'
 import type { Actor, PersonActor } from '@rocketflare/kit-core/permissions/internal/actor'
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import type { AgentRunRow } from '../schema'
 
 /**
  * Who a run acts as. Its requester, while they still hold access (`runRequester`, read at every

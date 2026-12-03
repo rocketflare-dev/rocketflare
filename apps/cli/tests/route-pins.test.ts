@@ -9,8 +9,6 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { FetchLike } from '../../../packages/kit-cli/src/api'
 import {
   runAgentRunsList,
   runAgentsInspect,
@@ -19,16 +17,27 @@ import {
   runAgentsRun,
 } from '@rocketflare/kit-cli/commands/agents'
 import { runAuditExport, runAuditList } from '@rocketflare/kit-cli/commands/agents-audit'
-import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from '@rocketflare/kit-cli/commands/docs'
+import {
+  runDocsIngest,
+  runDocsList,
+  runDocsRetry,
+  runDocsSearch,
+} from '@rocketflare/kit-cli/commands/docs'
 import { runEvalsPromote } from '@rocketflare/kit-cli/commands/evals'
 import { runFactsReview, runFactsSettle } from '@rocketflare/kit-cli/commands/facts'
 import { runFeaturesList } from '@rocketflare/kit-cli/commands/features'
 import { runFeedbackList } from '@rocketflare/kit-cli/commands/feedback'
-import { runGroupGrants, runGroupMembers, runGroupsList } from '@rocketflare/kit-cli/commands/groups'
+import {
+  runGroupGrants,
+  runGroupMembers,
+  runGroupsList,
+} from '@rocketflare/kit-cli/commands/groups'
 import { runStatus } from '@rocketflare/kit-cli/commands/status'
 import { runTracesList, runTracesShow } from '@rocketflare/kit-cli/commands/traces'
 import { runWhoami } from '@rocketflare/kit-cli/commands/whoami'
 import type { CommandContext } from '@rocketflare/kit-cli/context'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { FetchLike } from '../../../packages/kit-cli/src/api'
 import { captureError, jsonResponse } from './helpers'
 import { type Case, contextFor, pinCases } from './route-pins-harness'
 

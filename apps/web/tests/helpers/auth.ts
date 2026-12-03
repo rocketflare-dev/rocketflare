@@ -6,10 +6,10 @@
  */
 
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
-import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { apiKeyPrefix, generateApiKey, hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
   apiKeys,
   type NewApiKey,

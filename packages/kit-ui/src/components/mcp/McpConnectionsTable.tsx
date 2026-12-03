@@ -7,8 +7,8 @@
  */
 import type { McpConnection } from '@rocketflare/kit-contracts/oauth'
 import { useState } from 'react'
-import { ConfirmModal } from '../shared'
 import { formatDate, timeAgo } from '../../display/format'
+import { ConfirmModal } from '../shared'
 
 function clientLabel(c: McpConnection): string {
   return c.client.name ?? c.client.verifiedHost

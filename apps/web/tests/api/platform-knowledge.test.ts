@@ -15,31 +15,35 @@
  * - Every tenant document view (list, read, the `/search` route, `list_documents`, `get_document`)
  *   never shows a platform document; `search_knowledge` shows it only with `platformSources`.
  */
-import { and, eq, isNull, sql } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
 import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
-import { getDocumentTool } from '../../../../packages/kit-ai/src/knowledge/tools/get-document'
-import { listDocumentsTool } from '../../../../packages/kit-ai/src/knowledge/tools/list-documents'
 import { searchKnowledgeTool } from '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
-import { loadConfig } from '@/config'
 import { affected, rows } from '@rocketflare/kit-core/db/client'
-import { chunks, documents } from '@/db/schema'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq, isNull, sql } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { chunks, documents } from '@/db/schema'
 import {
   ingestPlatformDocument,
   PlatformEmbeddingsError,
   prunePlatformDocuments,
   searchKnowledge,
 } from '@/plugins/api'
+import { getDocumentTool } from '../../../../packages/kit-ai/src/knowledge/tools/get-document'
+import { listDocumentsTool } from '../../../../packages/kit-ai/src/knowledge/tools/list-documents'
 import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
 import { testPlatform } from '../helpers/platform'
 import { json, request } from '../helpers/request'
 import { makeCronCtx, makeEmailCtx, makeJobCtx, makeRequestCtx } from '../kit/unit'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 

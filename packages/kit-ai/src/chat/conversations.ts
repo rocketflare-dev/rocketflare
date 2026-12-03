@@ -24,28 +24,23 @@ import type {
   Message,
 } from '@rocketflare/kit-contracts/ai/chat'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
-import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
-import {
-  type ConversationRow,
-  conversations,
-  type MessageRow,
-  messages,
-} from '../schema'
-import type { AiDatabase } from '../internal/database'
-import type { Platform } from '@rocketflare/kit-core/platform/types'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { ConflictError, NotFoundError } from '@rocketflare/kit-core/http/errors'
-import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { enqueueJob, type ValidatedJobs } from '@rocketflare/kit-core/jobs/internal/producer'
+import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
+import type { Platform } from '@rocketflare/kit-core/platform/types'
+import { and, asc, count, desc, eq, sql } from 'drizzle-orm'
+import type { AiConfig } from '../config'
+import type { AiDatabase } from '../internal/database'
+import { resolveChat } from '../models/internal/resolve'
+import { type ConversationRow, conversations, type MessageRow, messages } from '../schema'
+import type { AgentToolContext } from '../tool-loop/internal/context'
 import { pendingCompaction, selectHistoryWindow } from './chat-history'
 import { buildConversationStats } from './chat-stats'
-import type { AiConfig } from '../config'
-import { resolveChat } from '../models/internal/resolve'
-import type { AgentToolContext } from '../tool-loop/internal/context'
 
 /** Whose conversations, in which tenant. `tenantId` is the auth context's, never the request's. */
 interface ConversationScope {

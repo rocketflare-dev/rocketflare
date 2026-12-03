@@ -5,20 +5,26 @@
  * is wrapped to count any use of the handle: that is what proves a cache hit costs no database work.
  */
 
+import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
+import type { PublicSiteUnit } from '@rocketflare/kit-core/http/middleware/internal/public-types'
+import { publicSitesMiddleware } from '@rocketflare/kit-core/http/middleware/public-sites'
+import {
+  requestIdMiddleware,
+  requestLogger,
+} from '@rocketflare/kit-core/http/middleware/request-logger'
+import { publicSiteCsp } from '@rocketflare/kit-core/http/middleware/security-headers'
+import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { AnyServerPlugin, PublicSitesDeclaration } from '@rocketflare/kit-sdk/plugin-types'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { configMiddleware } from '@rocketflare/kit-core/http/middleware/config'
-import { publicSitesMiddleware } from '@rocketflare/kit-core/http/middleware/public-sites'
-import type { PublicSiteUnit } from '@rocketflare/kit-core/http/middleware/internal/public-types'
-import { requestIdMiddleware, requestLogger } from '@rocketflare/kit-core/http/middleware/request-logger'
-import { publicSiteCsp } from '@rocketflare/kit-core/http/middleware/security-headers'
-import { bumpPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
-import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { loadConfig } from '@/config'
-import type { AnyServerPlugin, PublicSitesDeclaration } from '@rocketflare/kit-sdk/plugin-types'
+import { bumpPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
 import { testPlatform } from '../helpers/platform'
 import { request } from '../helpers/request'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,

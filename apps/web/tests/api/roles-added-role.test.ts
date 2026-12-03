@@ -9,24 +9,16 @@
  * Indifferent to what else is installed: each assertion names the fixture's role and the kit's
  * three, never a count of units, prompts or permissions.
  */
+
+import { requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
+import { cancelRunAs } from '@rocketflare/kit-agents/runs/run-actions'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { createApp } from '@/api/index'
-import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
-import { cancelRunAs } from '@rocketflare/kit-agents/runs/run-actions'
-import { requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
-import { runAudience } from '../../../../packages/kit-agents/src/runs/subject'
-import { readIdpClaims, reconcileIdpClaims } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
-import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
-import { memberAbility, runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
-import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRuns, tenantUsers } from '@/db/schema'
-import { kit } from '@/kit'
 import { coreConfig } from '@rocketflare/kit-core/config'
+import {
+  readIdpClaims,
+  reconcileIdpClaims,
+} from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
 import {
   actorRef,
   buildAbility,
@@ -39,7 +31,26 @@ import {
   withAppRoles,
   withCells,
 } from '@rocketflare/kit-core/permissions/internal'
+import {
+  memberAbility,
+  runRequester,
+} from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { instanceOf } from '@rocketflare/kit-core/permissions/internal/subjects'
+import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { createApp } from '@/api/index'
+import { loadConfig } from '@/config'
+import { activityEvents, agentRuns, tenantUsers } from '@/db/schema'
+import { kit } from '@/kit'
+import { runAudience } from '../../../../packages/kit-agents/src/runs/subject'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -52,7 +63,6 @@ import {
 } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { json, request } from '../helpers/request'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

@@ -4,14 +4,14 @@
  * (the person's pending invitations, inviting one address) are `routes/pending-invitations`.
  */
 import { sessionResponseSchema } from '../identity/auth'
-import type { KitContractsSlice } from '../registry/contracts'
-import { paginatedResponse, paginationQuerySchema } from '../pagination'
 import {
   bulkInviteRequestSchemaFor,
   bulkInviteResponseSchema,
   invitationDetailsSchema,
   invitationSchema,
 } from '../org/tenants'
+import { paginatedResponse, paginationQuerySchema } from '../pagination'
+import type { KitContractsSlice } from '../registry/contracts'
 import { defineRoute } from './contract'
 
 /** The app's role contracts: what a request may give. */

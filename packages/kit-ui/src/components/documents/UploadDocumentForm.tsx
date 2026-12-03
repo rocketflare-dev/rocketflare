@@ -5,11 +5,11 @@ import {
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import type { ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
 import { type FormEvent, useRef, useState } from 'react'
-import { AccessPicker, FieldError, fieldErrorFor } from '../shared'
-import { showToast } from '../shared/Toast'
 import { useAuth } from '../../hooks/useAuth'
 import { useUploadDocument, validateDocumentUpload } from '../../hooks/useDocuments'
 import { useShareableGroups } from '../../hooks/useShareableGroups'
+import { AccessPicker, FieldError, fieldErrorFor } from '../shared'
+import { showToast } from '../shared/Toast'
 
 type Issue = { path: PropertyKey[]; message: string }
 

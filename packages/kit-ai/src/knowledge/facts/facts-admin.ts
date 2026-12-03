@@ -30,16 +30,16 @@ import type {
   PromoteCandidatesResponse,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
-import type { AiKnowledgeDatabase } from '../internal/database'
+import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { hasFeature } from '@rocketflare/kit-core/features/internal/resolve'
-import type { AuthContext } from '@rocketflare/kit-core/http/types'
-import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
+import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access'
-import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
+import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
+import type { AiKnowledgeDatabase } from '../internal/database'
 import {
   getEntityCard,
   listKnowledgeEntities,
@@ -47,8 +47,8 @@ import {
   type ReviewReader,
   readDocumentFacts,
 } from './facts-read'
-import { factsForQuery } from './lookup'
 import type { EntityTypeUnit } from './internal/registry'
+import { factsForQuery } from './lookup'
 import {
   keepEntitySeparate,
   mergeEntity,

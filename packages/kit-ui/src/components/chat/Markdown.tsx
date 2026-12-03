@@ -22,8 +22,8 @@ import { isValidElement, memo } from 'react'
 import ReactMarkdown, { type Components } from 'react-markdown'
 import { Link } from 'react-router'
 import remarkGfm from 'remark-gfm'
-import { MarkdownImageLink, ProvenanceLink } from '../shared'
 import { useDocumentCard } from '../../hooks/useDocuments'
+import { MarkdownImageLink, ProvenanceLink } from '../shared'
 
 /** `/documents/<uuid>` with an optional query — the shape `documentPath()` writes. */
 const DOCUMENT_HREF =

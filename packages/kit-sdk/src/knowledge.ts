@@ -33,9 +33,6 @@
  * into an app that has no way to show what it ingests.
  */
 
-import { resolveDocumentUploadType, SEARCH_MAX_LIMIT } from '@rocketflare/kit-contracts/ai/embeddings'
-import type { ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
-import { and, eq, inArray } from 'drizzle-orm'
 import {
   ConversionNotConfiguredError,
   deleteExternalDocument,
@@ -49,9 +46,19 @@ import {
   PlatformEmbeddingsError,
   prunePlatformText,
 } from '@rocketflare/kit-ai/knowledge/documents/internal/platform-documents'
-import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
-import { ApiError, BadRequestError, ServiceUnavailableError } from '@rocketflare/kit-core/http/errors'
+import {
+  resolveDocumentUploadType,
+  SEARCH_MAX_LIMIT,
+} from '@rocketflare/kit-contracts/ai/embeddings'
+import type { ResourceVisibility } from '@rocketflare/kit-contracts/org/groups'
+import {
+  ApiError,
+  BadRequestError,
+  ServiceUnavailableError,
+} from '@rocketflare/kit-core/http/errors'
 import { groups } from '@rocketflare/kit-core/org/internal/tables/groups'
+import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { and, eq, inArray } from 'drizzle-orm'
 import type { AccessScope } from './access'
 import type { CronCtx, JobCtx } from './jobs'
 import type { PluginContext, PluginPlatform, PluginUnits } from './types'

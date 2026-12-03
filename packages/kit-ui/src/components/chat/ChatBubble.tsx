@@ -10,9 +10,9 @@ import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard as DocumentCardData } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ChatEntityCard } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { memo, type ReactNode } from 'react'
+import type { ToolStep } from '../../hooks/useChat'
 import { EntityFactsCard } from '../knowledge/EntityFactsCard'
 import { Provenance, sourceFromCard } from '../shared'
-import type { ToolStep } from '../../hooks/useChat'
 import { Markdown } from './Markdown'
 
 export interface ChatBubbleProps {

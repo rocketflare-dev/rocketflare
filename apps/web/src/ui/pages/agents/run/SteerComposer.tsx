@@ -8,8 +8,8 @@
  */
 import { PaperAirplaneIcon } from '@heroicons/react/24/outline'
 import { STEERING_MAX_CHARS } from '@rocketflare/kit-contracts/ai/interrupts'
-import { type FormEvent, useState } from 'react'
 import { useSendSteering } from '@rocketflare/kit-ui/hooks/useAgents'
+import { type FormEvent, useState } from 'react'
 
 export function SteerComposer({ runId }: { runId: string }) {
   const send = useSendSteering(runId)

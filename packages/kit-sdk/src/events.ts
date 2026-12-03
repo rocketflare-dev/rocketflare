@@ -15,7 +15,12 @@
 import { recordActivity, recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { notify, notifyMany } from '@rocketflare/kit-core/notifications/notifications'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { nudge, nudgeUser, nudgeUsers, realtimeEvent } from '@rocketflare/kit-core/realtime/internal/realtime'
+import {
+  nudge,
+  nudgeUser,
+  nudgeUsers,
+  realtimeEvent,
+} from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { PluginBindings } from './types'
 
 export type { ActivityInput } from '@rocketflare/kit-core/activity/activity'

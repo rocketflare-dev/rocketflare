@@ -10,24 +10,25 @@
  * - the tenant is the auth context's: an override set in A is neither listed nor removable in B;
  * - a change and its audit row commit together; the activity row goes through the caller's `defer`.
  */
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
+
 import {
   budgetOverviewAs,
   removeBudgetOverrideAs,
   setBudgetOverrideAs,
 } from '@rocketflare/kit-agents/budgets/budgets'
-import { loadConfig } from '@/config'
 import type { Database } from '@rocketflare/kit-core/db/client'
-import { activityEvents, auditEvents, budgetOverrides } from '@/db/schema'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
-import { kit } from '@/kit'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { activityEvents, auditEvents, budgetOverrides } from '@/db/schema'
+import { kit } from '@/kit'
 import { stubAgentDirectory } from '../helpers/agent-directory'
 import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
 import { setupTestDatabase } from '../helpers/db'
 import { testHost } from '../helpers/entry-points'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

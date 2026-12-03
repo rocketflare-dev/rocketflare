@@ -5,13 +5,17 @@
  * binding fake's delivery — and the in-memory recorder the test kit hands tests
  * (`RecordingJobsQueue`). Another runtime runs the same suite with its own implementation.
  */
-import { describeJobs, type JobsImplementation } from '@testkit/conformance/platform/jobs'
-import { loadConfig } from '@/config'
+
+import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import { jobBatchOf } from '@rocketflare/kit-platform-cloudflare/queue'
-import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
+import {
+  createTestEnv,
+  stubs,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { describeJobs, type JobsImplementation } from '@testkit/conformance/platform/jobs'
+import { loadConfig } from '@/config'
 import { RecordingJobsQueue } from '../helpers/platform'
-import { createTestEnv, stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 
 const cloudflare: JobsImplementation = {
   name: 'Cloudflare Queues',
