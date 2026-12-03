@@ -1991,6 +1991,33 @@ shown, file by file, before the move (S2) runs.
 - **The bundle trade is accepted:** start-up shrinks, Home's view grows past its ceiling, and the
   ceiling is raised to the measured value with the reason. Both ceilings are re-set before 1.0.
 - **Branch:** Phase B is `kit/1.0-phase-b`, a draft pull request stacked on `kit/1.0-phase-a`.
+- **Built on 2026-12-03, on `kit/1.0-phase-b` (draft pull request #323):** the five preparations
+  for the move. Each has an "As built" entry at the end of the Phase B1 design.
+  - The two escapes are cut, kit-ui reads no Vite types (the app passes `dev` to the provider), and
+    kit-contracts' type tests move with it.
+  - `SPLIT` is empty and no surface names a sealed file (51 entries re-pointed). The example
+    prompts live with their agents.
+  - The map knows a moved package: the folder is the claim, stubs are recognised, and a moved
+    package's `exports` is a generated copy of the map's entry lists.
+  - Guards find kit files through `scripts/lib/kit-files.mjs`, keyed `<package>/<subpath>`.
+  - The exact layout is data (`scripts/codemod/layout.mjs`, 702 files) with a generated tree,
+    `docs/plans/hybrid-kit-1-0-phase-b1-tree.md`. **It waits for the owner's sign-off.** After it:
+    S0h (re-key the ledgers), then S2 (the move).
+- **Found by the preparations, to do:**
+  - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
+    `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
+    `scripts/lib/ledger-hash.mjs` that carries no extension.
+  - Removing chat or knowledge leaves their jobs and the `documents` upload target, because kit:ai
+    is one unit. Proposed to the owner: split it, as its own slice after the move.
+  - The kit tests that pin the default nav and Home fail in a copy that removed a feature; settle
+    where they live with the test move (B2).
+  - `agent-run-settled`'s depth-limit test drives nine runs in a row (1.8 s alone): seed the chain
+    near the limit.
+  - For `/rf-replant`: the list at the end of the S0b/S0c "As built" entry (old anchors, kit files
+    a 0.52 copy deleted that return sealed, prompts to move to `AGENT_PROMPTS`).
+- **0.52.3 is released** (2026-12-03): the replant refusal and the update-check change, backported
+  from this branch. `main` is merged into `kit/1.0-phase-a` and on into this branch.
+
 
 ### Open
 
