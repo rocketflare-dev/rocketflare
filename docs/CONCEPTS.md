@@ -2175,6 +2175,13 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
 
 ## 13. Upgrading a copy
 
+**Kit 1.0.0 is not reached by upgrading.** An app on 0.x replants onto it: a fresh tree of
+that release, with the app's own code carried over. `REPLANT_RELEASE`
+(`scripts/lib/upgrade-lib.mjs`) names the release and `REPLANT_GUIDE` names where the replant is
+described. `kit:upgrade` refuses to carry a copy below 1.0.0 to it or past it, `--force` included,
+and with no `--to` aims such a copy at the newest 0.x release. The SessionStart update check
+offers a 0.x copy only the newest 0.x release and names 1.0 as a replant, never as an upgrade.
+
 **A renamed copy with deleted examples still absorbs later kit releases (D27).**
 
 - **`.rocketflare.json`**: kit `{id, repo, version, commit}`, the app's names (`app === null` means
@@ -2246,7 +2253,8 @@ cycle). Detail: `packages/shared/CLAUDE.md`.
   mechanical step in `kit:upgrade` — a manual decision `decision:<id>` or a codemod
   `codemod:<id>`, registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`) — and the fragment
   names it in `app_steps: [...]` beside `breaking: true`. `pnpm kit:release` refuses a release
-  with a breaking part that names none, or names one `kit:upgrade` does not have.
+  with a breaking part that names none, or names one `kit:upgrade` does not have — except the
+  replant release (1.0.0, above), which no copy ports.
 - **Roll-ups**: a copy jumping a series reads one document, `docs/upgrades/rollups/<a>-<b>.md`,
   which orders that series' notes (breaking steps, decisions, what waits for configuration) and
   points into them; linked from `CHANGELOG.md` and `docs/upgrades/README.md`. Prose only, read by

@@ -40,7 +40,8 @@ manual: false
 | `touches_surfaces` | surface ids from `.rocketflare.json`. Files under an absent surface are dropped |
 | `requires_surfaces` | gates the WHOLE note: absent locally, the release does not apply to this app |
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
-| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one |
+| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one — except in the replant release |
+| `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `scripts/lib/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it; the release is exempt from the `app_steps` rule, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
 
 Any list may be written inline (`areas: [api, ui]`) or as a block sequence, one `  - item` per
 line. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
@@ -75,7 +76,7 @@ is still accepted and folded in too, but a new change writes a fragment.
 A fragment is a note cut down to one change (`unreleased/README.md` has an example):
 
 - **Frontmatter**: only `breaking`, `migrations`, `areas`, `touches_surfaces`, `requires_surfaces`,
-  `manual` and `app_steps`, with the same rules as a note's. No `version`, `previous` or `date`: the release
+  `manual`, `app_steps` and `replant`, with the same rules as a note's. No `version`, `previous` or `date`: the release
   fills them. Optionally `order: first` (or `last`, or an integer, lower first) to put its steps
   ahead of every other part. A step every copy must take before anything else is `order: first`.
 - **Body**: the same four headings in the same order, and nothing else. Steps in "How to apply" and
@@ -90,7 +91,8 @@ How the release folds them (`mergeNotes` in `scripts/release.mjs`):
   no `order` (the legacy `unreleased.md` ahead of fragments), then `order: last`; fragments of the
   same rank by filename.
 - **Frontmatter**: `breaking` and `manual` are true if any part's is; the lists (and `app_steps`)
-  are unioned and de-duplicated.
+  are unioned and de-duplicated. `replant: true` when any part says it (1.0.0 only), and then
+  "What changed" opens with the replant notice, above every summary.
 - **What changed**: every part's summary sentence becomes paragraph 1, then every part's bullets.
   With several parts that paragraph is several sentences, and `kit:release` says so: tighten it in
   the note and in `CHANGELOG.md` before committing the release.

@@ -128,6 +128,17 @@ describe('latestVersion', () => {
     ).toBe('0.10.0')
     expect(latestVersion(['aaa\trefs/tags/nightly'])).toBeNull()
   })
+
+  it('with before, picks the newest below it', () => {
+    const lines = [
+      'a\trefs/tags/0.52.2',
+      'b\trefs/tags/1.0.0',
+      'c\trefs/tags/0.52.3',
+      'd\trefs/tags/1.1.0',
+    ]
+    expect(latestVersion(lines)).toBe('1.1.0')
+    expect(latestVersion(lines, { before: '1.0.0' })).toBe('0.52.3')
+  })
 })
 
 describe('rawFileUrl', () => {
@@ -202,5 +213,35 @@ describe('updateMessage', () => {
     expect(below).toContain('pnpm kit:upgrade --to 0.44.1 --apply')
     const past = updateMessage({ current: '0.44.1', latest: '0.51.0', summaries: [] }) ?? ''
     expect(past).not.toContain('0.44.1 FIRST')
+  })
+
+  it('never offers the replant release to a copy below it: it offers the newest it can port', () => {
+    const summaries = [{ version: '0.52.3', summary: 'what 0.52.3 did' }]
+    const message =
+      updateMessage({ current: '0.52.2', latest: '1.1.0', latestBefore: '0.52.3', summaries }) ?? ''
+    expect(message).toContain('update available: 0.52.3 (this app is on 0.52.2)')
+    expect(message).toContain('- 0.52.3: what 0.52.3 did')
+    expect(message).toContain('1.1.0 is out, and it is NOT an upgrade for this app')
+    expect(message).toContain('replants onto it')
+    expect(message).toContain('/rf-replant')
+    expect(message).toContain('Do not suggest `/rf-upgrade` for 1.1.0')
+    expect(message).not.toContain('update available: 1.1.0')
+
+    const nothingOlder =
+      updateMessage({
+        current: '0.52.3',
+        latest: '1.0.0',
+        latestBefore: '0.52.3',
+        summaries: [],
+      }) ?? ''
+    expect(nothingOlder).not.toContain('update available')
+    expect(nothingOlder).toContain('1.0.0 is out, and it is NOT an upgrade')
+    expect(nothingOlder).toContain('ONCE')
+  })
+
+  it('within the new line, an update is an update', () => {
+    const message = updateMessage({ current: '1.0.0', latest: '1.1.0', summaries: [] }) ?? ''
+    expect(message).toContain('update available: 1.1.0 (this app is on 1.0.0)')
+    expect(message).not.toContain('replant')
   })
 })

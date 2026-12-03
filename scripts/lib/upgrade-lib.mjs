@@ -152,6 +152,98 @@ export function stopBefore(from, to, stops = upgradeStops()) {
   return null
 }
 
+// ---------------------------------------------------------------- the replant release
+
+/**
+ * The release a copy does not port: it REPLANTS onto it instead (a fresh tree of that release in
+ * the same repository, the app's own code, migrations and settings carried over). Recorded in two
+ * places that are held together: here, for the tools that know only version numbers (the
+ * upgrader, before it reads anything; the SessionStart update check, which reads only tags), and
+ * as `replant: true` in that release's porting note, written by `pnpm kit:release` from a fragment
+ * that carries it. The note's field is what exempts that release, and only it, from the app-step
+ * rule ({@link breakingWithoutAppStep}): a copy never ports its notes, so there is no app to give
+ * a step to. `release.mjs` refuses the field on any other version, and `noteProblems` on any
+ * other note.
+ */
+export const REPLANT_RELEASE = '1.0.0'
+
+/**
+ * Where a copy learns how to replant — THE one place to update when the replant skill ships
+ * (today `/rf-replant` is only the plan's name for it). Every refusal, the update check and the
+ * notice that opens the replant release's note read it.
+ */
+export const REPLANT_GUIDE =
+  '`/rf-replant` (not shipped yet; until it is, read §18 "Replant: how an existing copy crosses" ' +
+  "in the kit's docs/plans/hybrid-kit-1-0.md)"
+
+/** The line a copy below the replant release is on: `0.x` for `1.0.0`. */
+export function preReplantLine() {
+  return `${Number(REPLANT_RELEASE.split('.')[0]) - 1}.x`
+}
+
+/**
+ * Is `from → to` a crossing of the replant release — from below it to it or past it? Either side
+ * not a plain `X.Y.Z` is no crossing: the caller resolves a branch or a commit to its version.
+ */
+export function crossesReplant(from, to) {
+  const plain = v => typeof v === 'string' && /^\d+\.\d+\.\d+$/.test(v)
+  if (!plain(from) || !plain(to)) return false
+  return compareVersions(from, REPLANT_RELEASE) < 0 && compareVersions(to, REPLANT_RELEASE) >= 0
+}
+
+/** The newest `X.Y.Z` in `tags` below the replant release — where a pre-replant copy's fixes are. */
+export function newestBeforeReplant(tags) {
+  let best = null
+  for (const t of tags ?? []) {
+    if (!/^\d+\.\d+\.\d+$/.test(t) || compareVersions(t, REPLANT_RELEASE) >= 0) continue
+    if (best === null || compareVersions(t, best) > 0) best = t
+  }
+  return best
+}
+
+/** Does this porting note (or fragment) say `replant: true`? */
+export function isReplantNote(text) {
+  return parseNote(text ?? '')?.data?.replant === true
+}
+
+/**
+ * The paragraph that opens the replant release's note, in plain words. It is also that release's
+ * CHANGELOG entry (the release lifts the first paragraph), which is the one line an older copy's
+ * update check shows about it.
+ */
+export function replantNotice(version = REPLANT_RELEASE) {
+  const line = preReplantLine()
+  return (
+    `**An app on kit ${line} does not port ${version}: it replants.** ` +
+    `\`pnpm kit:upgrade\` refuses to cross to ${version}, and these notes are not steps for it: ` +
+    `the app moves onto a fresh ${version} tree in its own repository, carrying its own code, ` +
+    `migrations and settings over, guided by ${REPLANT_GUIDE}. Until it replants it stays on the ` +
+    `${line} line and takes its fixes as before (\`pnpm kit:upgrade --to <the newest ${line} ` +
+    'release>`).'
+  )
+}
+
+/**
+ * What the upgrader says when asked to cross the replant release, as lines: why, what to do
+ * instead, and the newest release this copy CAN port (`newestOld`, when newer than `from`).
+ */
+export function replantRefusal({ from, to, newestOld = null }) {
+  const line = preReplantLine()
+  const lines = [
+    `error: ${to} is reached by replanting, not by \`kit:upgrade\`. This copy is on ${from}, and no`,
+    `kit release from ${REPLANT_RELEASE} on is ported into a ${line} copy.`,
+    '',
+    `Replant: ${REPLANT_GUIDE}.`,
+  ]
+  if (newestOld && compareVersions(newestOld, from) > 0) {
+    lines.push(
+      '',
+      `The ${line} line's fixes meanwhile: \`pnpm kit:upgrade --to ${newestOld} --apply\`.`
+    )
+  }
+  return lines
+}
+
 /** Top-level `.rocketflare.json` keys a stamp adds when a copy has never had them. */
 export const MANIFEST_DEFAULT_KEYS = Object.freeze(['$guard', 'guard', '$localEdits', 'localEdits'])
 
@@ -902,6 +994,16 @@ export function noteProblems(
       }
     }
   }
+  // Optional, and the replant release's alone: a fragment may carry it (the release folds it in),
+  // a released note only when it is that release's.
+  if ('replant' in data) {
+    if (data.replant !== true) problems.push(say('replant must be true, or left out'))
+    else if (version !== null && data.version !== REPLANT_RELEASE) {
+      problems.push(
+        say(`replant: true is ${REPLANT_RELEASE}'s alone (REPLANT_RELEASE), not ${data.version}'s`)
+      )
+    }
+  }
   for (const m of data.migrations ?? []) {
     if (/\.sql$|^\d{4}_/.test(m)) {
       problems.push(
@@ -966,6 +1068,10 @@ export function appStepsOf(notes) {
  * release (`{ name, text }` — a fragment, or the legacy `unreleased.md`) that says
  * `breaking: true`, a sentence when it names no `app_steps`, or names one that is not in
  * {@link APP_STEPS}. Empty means the release may be cut.
+ *
+ * The one exemption is the replant release ({@link REPLANT_RELEASE}): `scripts/release.mjs` skips
+ * this check when a part says `replant: true` and the version is that release, because no copy
+ * ports it. Every release after it is held to the rule again.
  */
 export function breakingWithoutAppStep(parts) {
   const out = []
@@ -1009,6 +1115,7 @@ export const FRAGMENT_NAME_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*\.md$/
 export const FRAGMENT_KEYS = Object.freeze([
   'breaking',
   'app_steps',
+  'replant',
   'migrations',
   'areas',
   'touches_surfaces',
