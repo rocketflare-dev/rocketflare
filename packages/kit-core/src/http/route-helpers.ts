@@ -112,9 +112,6 @@ export function withAuthAndDb(c: AppContext): RouteContext {
   return { ...ctx, tenantId: ctx.tenantId }
 }
 
-/** Routes that only make sense multi-tenant answer 404 `tenancy_mode_single` in `single`. */
-export { requireMultiTenant } from '../org/tenancy'
-
 /**
  * A `:id`-style param that must be a UUID; anything else is a 404 (never a DB error). A service
  * that asserts its own ability takes the RAW param and calls `requireUuid` after that check, so a

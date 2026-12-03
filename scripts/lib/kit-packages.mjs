@@ -1077,6 +1077,8 @@ const CORE_ENTRIES = Object.freeze([
   'org/members',
   'identity/profile',
   'org/tenant-admin',
+  // The tenancy mode as a check a service or a route makes (`requireMultiTenant`): its one home.
+  'org/tenancy',
   // Services, what people see: activity, notifications, Home and the event registry.
   'activity/activity',
   'events/registry',

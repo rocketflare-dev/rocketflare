@@ -12,7 +12,7 @@ import {
   resolveCookieAuthAllowingSuspended,
 } from '@rocketflare/kit-core/http/middleware/auth'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
-import { makeDefer, requireMultiTenant } from '@rocketflare/kit-core/http/route-helpers'
+import { makeDefer } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
@@ -23,6 +23,7 @@ import {
   selectSessionTenant,
   signOut,
 } from '@rocketflare/kit-core/identity/sessions/session-actions'
+import { requireMultiTenant } from '@rocketflare/kit-core/org/tenancy'
 import { serverUnits } from '../../../units/server'
 
 export const sessionRouter = createRouter()

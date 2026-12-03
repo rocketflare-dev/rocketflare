@@ -99,7 +99,7 @@ This package's public modules, by folder:
   `oauth-providers`; `identity/sessions/`: `cookies`, `session-actions`; `identity/sign-in/`:
   `cli-login`, `dev-login`, `login`, `magic-link-sign-in`, `oauth-sign-in`, `sso-policy`
 - `org/`: `domain-grant-admin`, `group-admin`, `invitation-admin`, `invitations`, `members`,
-  `tenant-admin`, `tables/tenants`
+  `tenancy` (`requireMultiTenant`), `tenant-admin`, `tables/tenants`
 - `permissions/`: `roles`, `roles-table`, `unit-grants`
 
 ## How it works

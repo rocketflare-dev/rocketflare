@@ -114,6 +114,7 @@
     "./org/invitations": "./src/org/invitations.ts",
     "./org/members": "./src/org/members.ts",
     "./org/tables/tenants": "./src/org/tables/tenants.ts",
+    "./org/tenancy": "./src/org/tenancy.ts",
     "./org/tenant-admin": "./src/org/tenant-admin.ts",
     "./permissions/internal": "./src/permissions/internal/index.ts",
     "./permissions/internal/abilities": "./src/permissions/internal/abilities.ts",

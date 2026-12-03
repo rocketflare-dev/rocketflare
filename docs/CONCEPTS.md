@@ -417,7 +417,7 @@ suites on vitest 4, §9 — never part of the gate).
   `withAccountAuth` (`assertAccountSession`, 403 `insufficient_scope`). **`packages/kit-core/src/admin/admin-console.ts`
   asserts the global-admin flag in every entry point** (`assertGlobalAdmin`, the middleware's
   403), so an app that remounts the admin router without `globalAdminMiddleware` exposes nothing;
-  it also owns `requireMultiTenant` (now `utils/core/tenancy.ts`), the feature-key registry
+  it also owns `requireMultiTenant` (`@rocketflare/kit-core/org/tenancy`), the feature-key registry
   check, the self-block refusal, the single-mode rollout refusal and the `features.changed`
   nudges. Pinned without HTTP by `tests/api/org-admin-rules.test.ts` and
   `admin-console-rules.test.ts`.
