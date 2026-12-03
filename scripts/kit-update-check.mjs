@@ -11,6 +11,9 @@
  * offline laptop pays the 4-second timeout at most once an hour rather than on every session. The
  * one-line summaries come from the kit's `CHANGELOG.md` at the new tag (GitHub remotes only).
  *
+ * A copy below the replant release (`REPLANT_RELEASE`) is never offered it: it hears of the newest
+ * release it can port, and that the replant release is reached by replanting, not `/rf-upgrade`.
+ *
  * Output is the hook's JSON `additionalContext`: Claude reads it and mentions the update once.
  * Every failure — offline, a slow remote, a malformed manifest — is SILENCE and exit 0: this must
  * never block or slow a session. The decisions are in `lib/update-check-lib.mjs`, unit-tested.
@@ -29,6 +32,7 @@ import {
   skipReason,
   updateMessage,
 } from './lib/update-check-lib.mjs'
+import { crossesReplant, REPLANT_RELEASE } from './lib/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const CACHE_FILE = path.join(REPO_ROOT, '.claude', 'kit-update-check.json')
@@ -50,12 +54,17 @@ const readStdin = () => {
   }
 }
 
-async function newestRelease(repo) {
+/** The newest release, and the newest below the replant release (what a copy below it can port). */
+async function newestReleases(repo) {
   const { stdout } = await promisify(execFile)('git', ['ls-remote', '--tags', '--refs', repo], {
     timeout: NETWORK_TIMEOUT_MS,
     env: { ...process.env, GIT_TERMINAL_PROMPT: '0' },
   })
-  return latestVersion(stdout.split('\n'))
+  const lines = stdout.split('\n')
+  return {
+    latest: latestVersion(lines),
+    latestBefore: latestVersion(lines, { before: REPLANT_RELEASE }),
+  }
 }
 
 async function summariesFor(repo, current, latest) {
@@ -83,19 +92,28 @@ async function main() {
   const now = Date.now()
   let answer = freshCache(readJson(CACHE_FILE), { repo, current, now })
   if (!answer) {
-    const latest = await newestRelease(repo).catch(() => undefined)
-    const summaries = latest ? await summariesFor(repo, current, latest) : []
+    const found = await newestReleases(repo).catch(() => undefined)
+    // Past the replant release, a copy below it is offered the newest release it can port, so
+    // the summaries are that release's.
+    const offered =
+      found && crossesReplant(current, found.latest) ? found.latestBefore : found?.latest
+    const summaries = offered ? await summariesFor(repo, current, offered) : []
     answer =
-      latest === undefined
+      found === undefined
         ? { repo, current, checkedAt: now, latest: null, summaries: [], failed: true }
-        : { repo, current, checkedAt: now, latest, summaries }
+        : { repo, current, checkedAt: now, ...found, summaries }
     try {
       mkdirSync(path.dirname(CACHE_FILE), { recursive: true })
       writeFileSync(CACHE_FILE, `${JSON.stringify(answer, null, 2)}\n`)
     } catch {}
   }
 
-  const message = updateMessage({ current, latest: answer.latest, summaries: answer.summaries })
+  const message = updateMessage({
+    current,
+    latest: answer.latest,
+    latestBefore: answer.latestBefore ?? null,
+    summaries: answer.summaries,
+  })
   if (!message) return
   process.stdout.write(
     JSON.stringify({

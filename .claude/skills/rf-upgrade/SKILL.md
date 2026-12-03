@@ -63,6 +63,12 @@ domain in live code as well as docs — `PLUGIN_CATALOGUE_URL` in `scripts/lib/p
 the usual one — and put them back (`rocketflare.dev/...`); the next hop repairs any you miss. A
 current upgrader refuses a jump across the stop with `error: a copy on X goes to 0.44.1 first`.
 
+**A copy on 0.x never upgrades to 1.0.0 or later: it replants** (`/rf-replant`; until that skill
+ships, §18 "Replant: how an existing copy crosses" of the kit's `docs/plans/hybrid-kit-1-0.md`).
+`kit:upgrade` refuses the crossing (`error: X is reached by replanting`), `--force` included,
+and with no `--to` it plans the newest 0.x release instead. Do not try to port 1.0 note by note;
+take the 0.x fixes, and tell the person a replant is a separate piece of work they start.
+
 ## 2. Plan
 
 ```

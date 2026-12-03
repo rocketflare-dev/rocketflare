@@ -40,7 +40,8 @@ manual: false
 | `touches_surfaces` | surface ids from `.rocketflare.json`. Files under an absent surface are dropped |
 | `requires_surfaces` | gates the WHOLE note: absent locally, the release does not apply to this app |
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
-| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one |
+| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one — except in the replant release |
+| `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `scripts/lib/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it; the release is exempt from the `app_steps` rule, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
 
 | `exports` | optional: the kit's public exports the release changed, one map per row — `row` (`<package>/<subpath>#<name>`), `change` (`added`, `compatible`, `breaking`, `removed`, `deprecated`), and `member` / `use` where they apply (a deprecated member; the replacement). Absent on every note before the first release that ships the ledger. The same rows are a table at the end of "What changed" |
 
@@ -78,7 +79,7 @@ is still accepted and folded in too, but a new change writes a fragment.
 A fragment is a note cut down to one change (`unreleased/README.md` has an example):
 
 - **Frontmatter**: only `breaking`, `migrations`, `areas`, `touches_surfaces`, `requires_surfaces`,
-  `manual`, `app_steps` and `exports`, with the same rules as a note's. A fragment's `exports`
+  `manual`, `app_steps`, `replant` and `exports`, with the same rules as a note's. A fragment's `exports`
   names each public export the change altered on purpose, with `change` one of `compatible`,
   `breaking` or `removed` (`unreleased/README.md` has the rule CI holds them to). No `version`, `previous` or `date`: the release
   fills them. Optionally `order: first` (or `last`, or an integer, lower first) to put its steps
@@ -95,7 +96,8 @@ How the release folds them (`mergeNotes` in `scripts/release.mjs`):
   no `order` (the legacy `unreleased.md` ahead of fragments), then `order: last`; fragments of the
   same rank by filename.
 - **Frontmatter**: `breaking` and `manual` are true if any part's is; the lists (and `app_steps`)
-  are unioned and de-duplicated.
+  are unioned and de-duplicated. `replant: true` when any part says it (1.0.0 only), and then
+  "What changed" opens with the replant notice, above every summary.
 - **What changed**: every part's summary sentence becomes paragraph 1, then every part's bullets.
   With several parts that paragraph is several sentences, and `kit:release` says so: tighten it in
   the note and in `CHANGELOG.md` before committing the release.

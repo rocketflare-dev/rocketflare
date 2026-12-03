@@ -23,7 +23,9 @@ import {
   isFragmentPath,
   noteProblems,
   parseNote,
+  REPLANT_RELEASE,
   recordsPortingNote,
+  replantNotice,
 } from '../../../../scripts/lib/upgrade-lib.mjs'
 import { listItems, mergeNotes } from '../../../../scripts/release.mjs'
 import { listFragments, unreleasedVerdict } from '../../../../scripts/release-check.mjs'
@@ -167,6 +169,28 @@ describe('app-side steps', () => {
     const bad = fragment({ front: `breaking: true\n${base}\napp_steps: [decision:nope]` })
     expect(fragmentProblems(bad, { file: 'docs/upgrades/unreleased/x.md' }).join()).toMatch(
       /app_steps names 'decision:nope'/
+    )
+  })
+
+  it('a fragment may say replant: true and nothing else; a released note only as the replant release', () => {
+    const file = 'docs/upgrades/unreleased/x.md'
+    expect(
+      fragmentProblems(fragment({ front: `breaking: true\n${base}\nreplant: true` }), { file })
+    ).toEqual([])
+    expect(
+      fragmentProblems(fragment({ front: `breaking: false\n${base}\nreplant: false` }), {
+        file,
+      }).join()
+    ).toMatch(/replant must be true, or left out/)
+    const released = (version: string) =>
+      fragment({
+        front: `version: ${version}\nprevious: 0.9.0\ndate: 2026-12-03\nbreaking: true\n${base}\nreplant: true`,
+      })
+    expect(
+      noteProblems(released(REPLANT_RELEASE), { file: 'n', version: REPLANT_RELEASE })
+    ).toEqual([])
+    expect(noteProblems(released('1.1.0'), { file: 'n', version: '1.1.0' }).join()).toMatch(
+      /replant: true is 1\.0\.0's alone/
     )
   })
 
@@ -572,6 +596,51 @@ describe('scripts/release.mjs, end to end', () => {
     const r = release(dir)
     expect(r.status).toBe(1)
     expect(r.stderr).toMatch(/unreleased\.md: breaking: true but names no app_steps/)
+  })
+
+  // The replant release: copies replant onto it and never port it, so it alone is exempt.
+  const REPLANT = fragment({
+    front:
+      'order: first\nbreaking: false\nmigrations: []\nareas: [docs]\ntouches_surfaces: []\nrequires_surfaces: []\nmanual: false\nreplant: true',
+    changed: 'The replant release.',
+    apply: '- Nothing for a copy on the new line.',
+    verify: '- `pnpm gate` passes.',
+  })
+  const releaseAt = (dir: string, version: string) =>
+    node('release.mjs', [version, '--date', '2026-12-03', '--repo-root', dir], dir)
+
+  it('cuts the replant release with breaking parts that name no step, and says why at its top', () => {
+    const dir = kit({ fragments: { 'contract.md': BREAKING(null), 'replant.md': REPLANT } })
+    const r = releaseAt(dir, REPLANT_RELEASE)
+    expect(r.status, r.stderr).toBe(0)
+    expect(r.stdout).toMatch(/is the replant release/)
+    const note = readFileSync(path.join(dir, `docs/upgrades/${REPLANT_RELEASE}.md`), 'utf8')
+    expect(parseNote(note)?.data).toMatchObject({ breaking: true, replant: true })
+    expect(note).toContain(`## What changed\n\n${replantNotice(REPLANT_RELEASE)}\n\nThe replant`)
+    expect(note).toContain('/rf-replant')
+    // Its CHANGELOG entry, the one line an older copy's update check shows of it, is the notice.
+    expect(readFileSync(path.join(dir, 'CHANGELOG.md'), 'utf8')).toContain(
+      `## ${REPLANT_RELEASE} — 2026-12-03\n\n**An app on kit 0.x does not port ${REPLANT_RELEASE}: it replants.**`
+    )
+    const gate = node('release-check.mjs', ['--tag', REPLANT_RELEASE, '--repo-root', dir], dir)
+    expect(gate.status, gate.stderr).toBe(0)
+
+    // The release after it is held to the rule again.
+    put(dir, 'docs/upgrades/unreleased/later.md', BREAKING(null))
+    const later = releaseAt(dir, '1.1.0')
+    expect(later.status).toBe(1)
+    expect(later.stderr).toMatch(/unreleased\/later\.md: breaking: true but names no app_steps/)
+  })
+
+  it('refuses replant: true on any other release, and in the legacy file', () => {
+    const other = releaseAt(kit({ fragments: { 'replant.md': REPLANT } }), '0.2.0')
+    expect(other.status).toBe(1)
+    expect(other.stderr).toMatch(/says replant: true, and the replant release is 1\.0\.0/)
+
+    const legacy = kit({ legacy: LEGACY.replace('manual: false', 'manual: false\nreplant: true') })
+    const r = releaseAt(legacy, REPLANT_RELEASE)
+    expect(r.status).toBe(1)
+    expect(r.stderr).toMatch(/say it in a fragment/)
   })
 
   it('the tag gate refuses a fragment left behind', () => {

@@ -2745,6 +2745,20 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   app's one journal; a kit release adds SQL supplements for what `db:generate` cannot write.
   Existing copies stay on a pre-1.0 maintenance line (security and serious fixes) and cross to
   1.0 by a **replant** (re-created on 1.0, their own code carried over), not by `kit:upgrade`.
+- **1.0.0 is exempt from upgrading** (decided 2026-12-03). `REPLANT_RELEASE`
+  (`scripts/lib/upgrade-lib.mjs`) names it, and its porting note says `replant: true`, written by
+  the release from a fragment carrying it, with a notice at its top that an app on 0.x
+  replants rather than ports it (`replantNotice`; the one place naming the replant guide is
+  `REPLANT_GUIDE`, still the plan's name `/rf-replant`). That release alone is exempt from the
+  app-step rule below; the field is refused on any other version. `kit:upgrade` refuses to carry
+  a copy below it across it, `--force` included, and with no `--to` aims such a copy at the newest
+  0.x release; within 1.x it upgrades as before. A 0.52.x copy's own upgrader knows none of this,
+  but it hands every run to the target release's `scripts/upgrade.mjs` (from 0.44.0 on), which
+  refuses — so 1.x must keep that script at that path, naming `UPGRADE_ROOT_ENV` and importing
+  only `scripts/lib/` (`tests/kit-only/upgrade-replant.test.ts` pins it). The SessionStart update
+  check in such a copy still announces 1.0.0, with its CHANGELOG line, which is the replant
+  notice; from 1.0 on the check offers a 0.x copy only the newest 0.x release and names 1.0 as a
+  replant. The 0.52 maintenance line is cut from tag 0.52.2 just before 1.0 reaches `main`.
 - **For a plugin.** A plugin is a unit with two parts: a sealed **engine**
   (`packages/plugin-<id>`: tables, services, tools, jobs, hooks, components) and a **scaffold**
   (its routes, pages, nav and tests, copied into `apps/web/src/<id>/` and the app's from then on).
@@ -2874,7 +2888,8 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   mechanical step in `kit:upgrade` — a manual decision `decision:<id>` or a codemod
   `codemod:<id>`, registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`) — and the fragment
   names it in `app_steps: [...]` beside `breaking: true`. `pnpm kit:release` refuses a release
-  with a breaking part that names none, or names one `kit:upgrade` does not have.
+  with a breaking part that names none, or names one `kit:upgrade` does not have — except the
+  replant release (1.0.0, above), which no copy ports.
 - **Roll-ups**: a copy jumping a series reads one document, `docs/upgrades/rollups/<a>-<b>.md`,
   which orders that series' notes (breaking steps, decisions, what waits for configuration) and
   points into them; linked from `CHANGELOG.md` and `docs/upgrades/README.md`. Prose only, read by

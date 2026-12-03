@@ -15,6 +15,8 @@ export interface UpdateCache {
   current: string
   checkedAt: number
   latest: string | null
+  /** The newest release below the replant release (absent in a cache written before it). */
+  latestBefore?: string | null
   summaries: ReleaseSummary[]
   /** The remote could not be reached; retried after `FAILURE_TTL_MS`, not the full day. */
   failed?: boolean
@@ -34,11 +36,12 @@ export function freshCache(
   cache: UpdateCache | null,
   opts: { repo: string; current: string; now: number }
 ): UpdateCache | null
-export function latestVersion(lines: string[]): string | null
+export function latestVersion(lines: string[], opts?: { before?: string | null }): string | null
 export function rawFileUrl(repo: string, ref: string, file: string): string | null
 export function changelogSummaries(text: string, from: string, to: string): ReleaseSummary[]
 export function updateMessage(input: {
   current: string
   latest: string | null
+  latestBefore?: string | null
   summaries: ReleaseSummary[]
 }): string | null

@@ -375,7 +375,12 @@ describe('kit:upgrade keeps every release path inside the repository', () => {
     ])
     const host = makeHost(name, manifest => {
       manifest.app = { slug: 'acme', display: 'Acme', domain: 'acme.example' }
-      manifest.kit = { ...(manifest.kit as object), repo: url, commit: commits['1.0.0'] }
+      manifest.kit = {
+        ...(manifest.kit as object),
+        repo: url,
+        version: '1.0.0',
+        commit: commits['1.0.0'],
+      }
     })
     return host
   }

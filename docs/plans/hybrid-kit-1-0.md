@@ -1133,7 +1133,9 @@ Workflow slot for domains (see #306).
 
 ### Replant: how an existing copy crosses
 
-There is no in-place upgrader for the hop to 1.0.
+There is no in-place upgrader for the hop to 1.0. `kit:upgrade` refuses it (§22, "1.0.0 is exempt
+from upgrading"), and the refusal and the 1.0.0 note point here through `REPLANT_GUIDE` until
+`/rf-replant` ships.
 
 1. In the same repository, on a new branch, a fresh 1.0 tree replaces the old one. History, CI and
    deploy setup stay.
@@ -1933,6 +1935,32 @@ Also left:
   built on them, and removing them fails `plugin check` for an app still on sites 0.13.1.
 - **Known, not fixed:** `plugin upgrade --to <branch>` records the old `source.version` (tags are
   right); the plugin tooling's message "is not in this kit's surface" still uses the old word.
+- **1.0.0 is exempt from upgrading** (owner: "we do not want anyone to upgrade"). A 0.5x app does
+  not reach 1.0 by `kit:upgrade` porting notes; it replants (§18). Built:
+  - `REPLANT_RELEASE = '1.0.0'` (`scripts/lib/upgrade-lib.mjs`) and a fragment field
+    `replant: true` (`docs/upgrades/unreleased/release-1-0-replant.md` carries it). `kit:release`
+    exempts that release alone from the `app_steps` rule (the 17 breaking notes without steps
+    stop blocking it), refuses the field on any other version, and opens the note with
+    `replantNotice`, which is also its CHANGELOG line. Every release after 1.0.0 is held to the
+    rule again.
+  - `kit:upgrade` refuses a crossing from 0.x to 1.x (`--force` included; a branch target is
+    judged by its manifest's version) and names the newest 0.x tag; with no `--to`, a 0.x copy is
+    aimed at the newest 0.x release. Within 1.x nothing changes.
+  - The update check offers a 0.x copy the newest 0.x release and names 1.0 as a replant.
+  - **One place to update when the skill ships:** `REPLANT_GUIDE` (`scripts/lib/upgrade-lib.mjs`)
+    names `/rf-replant` and, until it exists, §18 of this plan.
+  - A released 0.52.x copy is stopped without a patch: its upgrader hands every run to the
+    target's `scripts/upgrade.mjs` (from 0.44.0 on), which is this one. **Phase B must keep
+    `scripts/upgrade.mjs` at that path, naming `UPGRADE_ROOT_ENV` and importing only
+    `scripts/lib/`** (a stub that refuses will do), or a 0.52 upgrader plans the 1.0 jump itself;
+    `tests/kit-only/upgrade-replant.test.ts` pins it. Its SessionStart check still announces
+    1.0.0 and suggests `/rf-upgrade`, with the replant notice as the 1.0.0 line, and never
+    announces a later 0.52.x: the optional 0.52.3 patch below fixes both.
+  - **The 0.52 maintenance branch is cut from tag 0.52.2** just before this branch merges into
+    `main`; 0.52.x fixes are tagged from it.
+  - Optional 0.52.3 (not built): backport the update-check change and the default-target cap.
+    Without it a 0.52.2 copy's plain `pnpm kit:upgrade` stops at the refusal, which names the
+    `--to` to use.
 
 ### Open
 
