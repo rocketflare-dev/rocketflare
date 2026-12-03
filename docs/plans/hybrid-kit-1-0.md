@@ -2023,6 +2023,16 @@ shown, file by file, before the move (S2) runs.
   tree, on a renamed copy and on a renamed copy with every example removed. Not verified: a
   published plugin installed on the moved tree (CI's plugin job is the first). Next: S3 (a README
   and `CLAUDE.md` per package, guidance and docs paths), S4 (guards that still name files).
+- **Guards after the move are merged (2026-12-03, `kit/b1-guards2`).** Every guard's scanned
+  files were measured before and after the move. Six had gone vacuous and are fixed, each proved
+  by a planted violation: `actor-constructions` (read no package), the thin-page api and query
+  rules, six platform guards (missed the platform package by name). Never enforced before, now
+  tests: `process.env` and Node-only APIs in source (`node-apis.test.ts`; the build never caught
+  it), kit-contracts' strict dependency list, which packages carry class names, and each
+  package's manifest against its imports. Floors on the non-negotiable scans. For B2: 234
+  relative imports into private kit modules from 154 test files. Open: `gate --changed` misses 7
+  of 73 repository-reading tests (the full gate runs them); secrets, routes-enqueue and the
+  network guard have no path-scoped guard.
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
