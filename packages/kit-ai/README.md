@@ -30,7 +30,7 @@ order, and never the app.
 
 | Folder | What lives there |
 |---|---|
-| (root) | the standard files: the base unit, config, schema, relations, the database view. `chat/` and `knowledge/` hold their own unit, schema slice and relation parts; the base's slice and parts are in `models/` |
+| (root) | the standard files: unit, config, schema, relations, the database view |
 | `internal/` | the package's database view (`internal/database.ts`), which every context's own view builds up to |
 | `spend/` | the usage ledger, the budget engine, the token estimate (context: spend) |
 | `models/` | which model a tenant gets: providers, resolution, the client adapters and what wraps a call; chat, embedding and rerank models (context: inference) |
@@ -44,7 +44,8 @@ order, and never the app.
 | `chat/` | chat: the turn, history, compaction, stats, conversations, the AG-UI transport and endpoint (context: conversation) |
 
 Inside a folder, `internal/` holds its kit-internal modules and `tables/` its tables, one file per
-table.
+table. `chat/` and `knowledge/` also hold their unit's `unit.ts`, `schema.ts` and `relations.ts`,
+and `models/` the base unit's `schema.ts` and `relations.ts` ("Three units" below).
 
 ## Public, kit-internal and private
 

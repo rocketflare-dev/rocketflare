@@ -1836,4 +1836,4 @@ section, and for knowledge the CLI registrations), applied by `pnpm examples rem
 learns to remove an optional feature that has a recipe when it is named (never with `--all`). Two
 small additions to the edit kinds make that possible without line-matching: `entries` keys an
 array element that is a member expression (`KIT_NAV.chat`), a tuple (`['/api/chat', …]`) or an
-object with an `id`; and a `jsx` edit removes `<Route path="…">` elements.
+object with an `id`; and a `jsx` edit removes `<Route path="…">` elements (built as `routes`).
