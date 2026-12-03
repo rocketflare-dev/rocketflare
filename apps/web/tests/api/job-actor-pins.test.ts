@@ -258,7 +258,11 @@ describe('cron ticks run every task as they always did', () => {
   for (const cron of ['0 4 * * *', '16 * * * *']) {
     it(`${cron}: every kit task reports ok`, async () => {
       const ctx = createExecutionContext()
-      const reports = await runCron(cron, createTestEnv(), ctx)
+      // The kit units' tasks: an installed plugin's task on the same expression is its own to test.
+      const tasks = kit.units
+        .filter(unit => unit.kind === 'kit')
+        .flatMap(unit => (unit.scheduledTasks?.[cron] ?? []).map(task => task.name))
+      const reports = await runCron(cron, createTestEnv(), ctx, { tasks })
       await waitOnExecutionContext(ctx)
       expect(reports.length).toBeGreaterThan(0)
       expect(reports.filter(r => r.status !== 'ok').map(r => r.task)).toEqual([])

@@ -291,7 +291,9 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   (one trace per run, `execute#0` under the derived root) and `chat-tools.test.ts` (chat → tool →
   retrieval → embeddings, `messages.trace_id`). `JobContext.tracer` is OPTIONAL, so a hand-built job
   context needs none
-- Cron: `runCron('0 4 * * *', env, ctx)` (`@testkit/integration`; `dispatchScheduled` there is its deprecated alias), assert each task's report; unknown cron → `[]`.
+- Cron: `runCron(cron, env, ctx, { unit, tenants })` (`@testkit/integration`; `dispatchScheduled` is its deprecated alias), assert each task's report; unknown cron → `[]`.
+  Scope it: unscoped, a tick runs every unit's tasks for all ~1,000 suite tenants. `unit`/`tasks`
+  pick tasks (throw if unregistered), `tenants` sees the rest as off, `registry` is a test's table.
   A PLUGIN's cron task is tested the same way and the test belongs to the plugin (the analytics
   plugin's `scheduled-facts.test.ts` asserts `SCHEDULED_TASKS` registers `analytics.refreshFactTables`
   under `'15 * * * *'`, then dispatches it and reads the fact rows) — which is the one thing that

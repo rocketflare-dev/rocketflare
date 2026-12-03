@@ -442,7 +442,9 @@ describe('the producer stamps', () => {
     const seen: unknown[] = []
     const ctx = createExecutionContext()
     await runCron('9 9 * * *', createTestEnv(), ctx, {
-      '9 9 * * *': [{ name: 'loose', allTenants: true, run: async c => void seen.push(c.actor) }],
+      registry: {
+        '9 9 * * *': [{ name: 'loose', allTenants: true, run: async c => void seen.push(c.actor) }],
+      },
     })
     await waitOnExecutionContext(ctx)
     expect(seen).toEqual([{ kind: 'system', unit: KIT_UNIT_IDS.core }])

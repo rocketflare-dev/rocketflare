@@ -427,6 +427,11 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   second organisation that can neither list, read nor delete the first's rows. The host cannot write
   it; `plugin check` only proves it exists. Every tenant table calls `tenantIsolation()`. A plugin
   with its own query surface (the analytics plugin's cubes) owns the test that proves it scopes.
+- **A cron test fires its tick scoped to the plugin**: `runCron(cron, env, ctx, { unit: '<id>',
+  tenants: [tenant.id] })` from `@testkit/integration` dispatches the expression the manifest
+  declares through the host's real dispatcher, runs only this plugin's tasks, and only for the
+  organisations named. Unscoped, a tick runs every installed unit's tasks for every organisation
+  in the shared test database — seconds, for work the test never asserts.
 - Analytics plugin conventions (dashboards, cubes, fact tables), once installed:
   `analytics/CLAUDE.md` and the ones beneath it.
 
