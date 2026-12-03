@@ -252,8 +252,9 @@ Generated files are refused: run the command named. UI work passes `pnpm design:
   `apps/web/wrangler{,.staging}.toml`; account-scoped names differ (parity test)
 - **Secrets** never in a toml, git or a response (`hasCredential`); `.dev.vars` comments hold no other
   credentials; the CLI never prints a full key; `gitleaks` in CI
-- **No `process.env` / Node-only APIs in `apps/web/src/` or the server packages** (`pg`, `ws`,
-  `node:fs`…); `build:api` catches it
+- **No `process.env` / Node-only APIs in `apps/web/src/` or the server packages `packages/kit-*`**
+  (`pg`, `ws`, `node:fs`…); `apps/web/tests/config/node-apis.test.ts` holds it (a type check cannot:
+  pino's and undici's types pull in `@types/node`)
 - **Release = root version**: git tag == root `package.json` `version` (ships web + cli)
 - **Docs in sync**: a behaviour change updates the docs that describe it in the same PR — in the kit
   CONCEPTS / SETUP / DEPLOY / `KIT.md` / rules, in an app its own (`docs/app/`, its `CLAUDE.md`

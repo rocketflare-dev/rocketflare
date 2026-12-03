@@ -274,7 +274,7 @@ export const GUARD_RULES = [
   {
     id: 'queue-dispatch',
     tier: 'steer',
-    paths: ['apps/web/src/platform/cloudflare/queue.ts'],
+    paths: ['packages/kit-platform-cloudflare/src/queue.ts'],
     why: 'The queue entry: routes a batch to the jobs consumer, whose retries, acknowledgement and dispatch serve every job type.',
     instead:
       'A job: `SharedPlugin.jobs` + `ServerPlugin.jobHandlers`, a domain has the same slots. There is no seam for changing dispatch itself.',
