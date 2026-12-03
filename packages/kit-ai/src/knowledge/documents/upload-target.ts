@@ -45,7 +45,7 @@ interface DocumentUploadState extends Record<string, unknown> {
   groupIds: string[]
 }
 
-/** The `documents` target, carried on kit-ai's unit (`kit-unit.ts`). */
+/** The `documents` target, carried on kit-ai's knowledge unit (`../unit.ts`). */
 export const documentsUploadTarget: UploadTarget = {
   id: 'documents',
   binding: FILES_BINDING,

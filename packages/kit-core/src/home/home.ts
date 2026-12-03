@@ -6,9 +6,9 @@
  * configured daily budget.
  *
  * The chat, agents, knowledge and spend parts are the kit packages' own, carried on their units as
- * `homeSections` (`services/ai/home-sections.ts`, `services/agents/kit-unit.ts`) and read from the
- * unit list the route hands in; a part no unit answers is `null`. Team and activity are kit-core's,
- * below.
+ * `homeSections` (kit-ai's chat, knowledge and base units, kit-agents' unit) and read from the
+ * unit list the route hands in; a part no unit answers is `null`, as chat's and knowledge's are in
+ * an app that leaves those units out. Team and activity are kit-core's, below.
  */
 import type { HomeSummary, HomeTeam } from '@rocketflare/kit-contracts/home'
 import type { MembershipRole, TenantRole } from '@rocketflare/kit-contracts/org/tenants'
