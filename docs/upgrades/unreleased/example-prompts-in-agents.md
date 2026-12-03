@@ -17,6 +17,7 @@ The example agents' prompts move out of the kit's prompt registry into each agen
 - `services/prompts.ts`: `CORE_PROMPT_REGISTRY` holds the kit's own seven prompts; `summarize-text`, `research-topic` and `triage-research` are gone from it.
 - `services/agents/examples/<key>.ts` exports its prompt (`summarizeTextPrompt`, …), with the same key and text; `registry.ts` lists them in `AGENT_PROMPTS`.
 - `createKitAgentsUnit(agents, prompts = {})` takes the app's agent prompts, and `src/kit.ts` passes `AGENT_PROMPTS`.
+- The registry lists the three after the kit's seven (Settings → Prompts shows them in that order), still before every plugin's and domain's.
 - `exampleAgentsUnit` (`packages/shared/src/ai/example-agents.ts`) declares `promptKeys`, so `RegistryPromptKey` still names the three.
 
 ## How to apply
