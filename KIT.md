@@ -33,7 +33,9 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > `example-hr` / `example-sales` are the examples (fresh copies only).
 > **Copies of the kit upgrade.** `.rocketflare.json` records the kit version, the app's names and the
 > manifest of replaceable surfaces; `/rf-upgrade` ports later releases into a copy and never
-> recreates a surface whose anchor file is gone. **In the kit repository only** (`.rocketflare.json`
+> recreates a surface whose anchor file is gone. **Except 1.0.0:** a copy on 0.x never ports it —
+> `kit:upgrade` refuses the crossing and offers the newest 0.x release; it replants instead
+> (`/rf-replant`, `docs/CONCEPTS.md` §13). **In the kit repository only** (`.rocketflare.json`
 > `app` is null): a behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`,
 > in the same commit — `kit.yml` fails without one — and `pnpm kit:release <version>` cuts the release. **In an
 > app** neither exists (the rename removes them): never write a kit porting note; release by bumping
