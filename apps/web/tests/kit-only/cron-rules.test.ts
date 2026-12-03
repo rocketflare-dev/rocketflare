@@ -16,10 +16,15 @@ import {
   subHourlyCronProblem,
 } from '../../../../scripts/lib/plugin-lib.mjs'
 import { parseToml } from '../../../../scripts/lib/toml-lite.mjs'
+import { withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const TOMLS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
-const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
+// A toml as the kit ships it: the crons a plugin installed on top (kit.yml's CI plugins) added are left out.
+const read = (rel: string) => {
+  const text = readFileSync(path.join(REPO_ROOT, rel), 'utf8')
+  return TOMLS.includes(rel) ? withoutAddedCrons(text) : text
+}
 const tomlCrons = (rel: string) =>
   (parseToml(read(rel)) as { triggers?: { crons?: string[] } }).triggers?.crons ?? []
 
