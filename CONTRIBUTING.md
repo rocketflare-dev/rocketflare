@@ -177,6 +177,13 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    It folds every fragment in `docs/upgrades/unreleased/` and any entries in `unreleased.md` into
    the one note, then deletes the fragments. When it says the summary paragraph has several
    sentences, tighten it in the note and in `CHANGELOG.md` before you commit.
+   It refuses a `breaking: true` fragment that names no `app_steps`, except in **1.0.0, the replant
+   release**: no 0.x copy ports it (each replants), so a fragment saying `replant: true` exempts
+   that release alone, and the note opens with the notice that says so, which is also its
+   `CHANGELOG.md` line and so the one line an old copy's update check shows. `replant: true` on any
+   other version is refused, and every release after 1.0.0 is held to the rule again. When the
+   replant skill ships, update `REPLANT_GUIDE` (`scripts/lib/upgrade-lib.mjs`), the one place
+   that points at it.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
    <step>, <run>`. A warning, never a block: decide whether to fix the plugin or the kit first.

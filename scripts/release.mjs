@@ -43,6 +43,11 @@
  * 0 = do not wait) and prints `✔` or `⚠ <plugin> fails on main: <step>, <run>` per plugin. It
  * warns and never blocks; without `gh` (or with `--no-matrix`) it says it did not check.
  *
+ * In the KIT it refuses a `breaking: true` part that names no `app_steps` — except in the REPLANT
+ * release (`REPLANT_RELEASE`, `scripts/lib/upgrade-lib.mjs`): a fragment saying `replant: true`
+ * marks it, the note gains `replant: true` and opens with the notice that a copy below it replants
+ * rather than ports, and the field is refused on any other version.
+ *
  * In the KIT it also WARNS, never fails, when the changes since the previous tag touch the paths
  * a security audit should see first (`AUDIT_CADENCE_GLOBS`, `docs/SECURITY-AUDIT.md` "Cadence").
  *
@@ -64,11 +69,15 @@ import {
   fragmentRank,
   fragmentsDir,
   isKitManifest,
+  isReplantNote,
   matchesAny,
   NOTE_HEADINGS,
   noteLengthWarning,
   parseNote,
   prependChangelogSection,
+  preReplantLine,
+  REPLANT_RELEASE,
+  replantNotice,
   sectionOf,
   VERSION_RE,
 } from './lib/upgrade-lib.mjs'
@@ -583,7 +592,8 @@ const union = lists => [...new Set(lists.flat().filter(v => typeof v === 'string
  *
  * FRONTMATTER: `breaking` and `manual` are true if any part's is; the four lists are unioned in
  * that order and de-duplicated, and so is `app_steps` (written only when a part names one);
- * `version`, `previous` and `date` are the release's.
+ * `replant: true` when any part says it, and then "What changed" opens with `replantNotice`, above
+ * every summary; `version`, `previous` and `date` are the release's.
  *
  * BODY: "What changed" opens with every part's summary sentence in one paragraph (the CHANGELOG
  * line, so tighten it by hand when it runs long), then every part's bullets. "How to apply" and
@@ -637,6 +647,8 @@ export function mergeNotes(parts, { version, previous, date }) {
   if (gate) checks.push({ first: '`pnpm gate` passes.', rest: [] })
 
   const data = parsed.map(p => p.data)
+  // The replant release: its note opens with what a copy below it does instead of porting it.
+  const replant = data.some(d => d.replant === true)
   const list = key => union(data.map(d => (Array.isArray(d[key]) ? d[key] : [])))
   return [
     '---',
@@ -651,11 +663,14 @@ export function mergeNotes(parts, { version, previous, date }) {
     `manual: ${data.some(d => d.manual === true)}`,
     // Only when a part names one, so a release without any reads byte for byte as before.
     ...(list('app_steps').length > 0 ? [`app_steps: ${inlineList(list('app_steps'))}`] : []),
+    ...(replant ? ['replant: true'] : []),
     '---',
     '',
     '## What changed',
     '',
-    [summaries.join('\n'), changes.join('\n')].filter(Boolean).join('\n\n'),
+    [replant ? replantNotice(version) : '', summaries.join('\n'), changes.join('\n')]
+      .filter(Boolean)
+      .join('\n\n'),
     '',
     '## How to apply',
     '',
@@ -873,10 +888,39 @@ function main(argv) {
       return 1
     }
     const legacyHasEntries = unreleased !== null && !/_Nothing yet\./.test(unreleased)
+    // The replant release (`REPLANT_RELEASE`): a copy below it does not port it, it replants, so
+    // it is exempt from the app-step rule below. Recorded by a fragment's `replant: true`, and
+    // accepted only on that version, only in the kit, and only from a fragment (the fold writes the
+    // notice that opens the note; the legacy file is released byte for byte).
+    const replantParts = [
+      ...(legacyHasEntries ? [{ name: unreleasedPath, text: unreleased }] : []),
+      ...fragments.map(f => ({ name: f.file, text: f.text })),
+    ].filter(p => isReplantNote(p.text))
+    const replant = replantParts.length > 0
+    if (replant) {
+      const why =
+        target.kind !== 'kit'
+          ? "replanting is the kit's: a plugin release is never one"
+          : version !== REPLANT_RELEASE
+            ? `the replant release is ${REPLANT_RELEASE} (REPLANT_RELEASE in scripts/lib/upgrade-lib.mjs), not ${version}`
+            : replantParts.some(p => p.name === unreleasedPath)
+              ? `say it in a fragment, not ${unreleasedPath}`
+              : null
+      if (why) {
+        warn(
+          `error: ${version} cannot be released — ${replantParts.map(p => p.name).join(', ')} says replant: true, and ${why}.`
+        )
+        return 1
+      }
+      out(
+        `note: ${version} is the replant release — a ${preReplantLine()} copy replants onto it and never ports`,
+        '  its notes, so its breaking changes need no app_steps. Every release after it does again.'
+      )
+    }
     // Policy: a breaking change reaches app code only with a step the app can run — a
     // `kit:upgrade` manual decision or codemod, named in the part's `app_steps`. Kit only: a
     // plugin's notes are ported by `plugin upgrade`, which has no app-side steps.
-    if (target.kind === 'kit') {
+    if (target.kind === 'kit' && !replant) {
       const unstepped = breakingWithoutAppStep([
         ...(legacyHasEntries ? [{ name: unreleasedPath, text: unreleased }] : []),
         ...fragments.map(f => ({ name: f.file, text: f.text })),

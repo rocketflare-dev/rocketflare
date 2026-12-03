@@ -41,6 +41,11 @@
  * are shared, so the kit CAN move ground under a plugin — and a target kit version that leaves an
  * installed plugin's `minKit` floor, which is exit 6.
  *
+ * It never crosses the REPLANT release (`REPLANT_RELEASE`, 1.0.0): a copy below it replants onto
+ * it instead, so a jump across it is refused (no `--force`), and with no `--to` such a copy's
+ * target is the newest release below it. An older copy's own upgrader cannot say this, but it
+ * hands the run to this script, the target release's, which does (`handOver`).
+ *
  * Exit 0 ok · 1 error · 2 usage · 3 kit unreachable with no cached mirror · 4 applied with
  * rejects (work remains, not a failure) · 5 `.rocketflare.json` missing · 6 an installed plugin
  * does not support the target kit version (`--force` to proceed). Zero dependencies, Node ≥ 24.
@@ -96,6 +101,7 @@ import {
   classifyPath,
   compareVersions,
   countLines,
+  crossesReplant,
   dropAppliedRemovals,
   keepOwnLookTokens,
   kitOnlyGlobs,
@@ -109,9 +115,13 @@ import {
   matchingRelease,
   missingAppLists,
   NOTES_SUBDIR,
+  newestBeforeReplant,
   notePath,
   noteReportLines,
   parseNote,
+  preReplantLine,
+  REPLANT_GUIDE,
+  replantRefusal,
   splitDiff,
   stopBefore,
   stripIndexLines,
@@ -552,7 +562,18 @@ function main(argv) {
     )
     return 1
   }
-  const to = args.to ?? kit.latestTag()
+  // A copy below the replant release is never AIMED at it: with no `--to`, its target is the
+  // newest release it can port, and the replant release is named instead of planned.
+  const newest = kit.latestTag()
+  const pinned = /^\d+\.\d+\.\d+$/.test(from) ? from : manifest.kit.version
+  const capped =
+    !args.to && crossesReplant(pinned, newest) ? newestBeforeReplant(kit.releaseTags()) : null
+  if (capped) {
+    out(
+      `  target      ${capped}, the newest ${preReplantLine()} release — ${newest} is reached by replanting, not by this (${REPLANT_GUIDE})`
+    )
+  }
+  const to = args.to ?? capped ?? newest
   if (!to || !kit.resolves(to)) {
     warn(
       `error: cannot resolve the target ref${to ? ` '${to}'` : ' (no release tags in the mirror)'}`
@@ -560,7 +581,7 @@ function main(argv) {
     return 1
   }
   const toVersion = /^\d+\.\d+\.\d+$/.test(to) ? to : null
-  const fromVersion = /^\d+\.\d+\.\d+$/.test(from) ? from : manifest.kit.version
+  const fromVersion = pinned
 
   if (kit.commitOf(from) === kit.commitOf(to)) {
     out('', `Already on ${to} — nothing to do.`)
@@ -575,6 +596,23 @@ function main(argv) {
       `warning: '${to}' is an ancestor of '${from}' — this diff runs BACKWARDS, so kit additions`,
       'read as deletions. Pass --to <later ref> unless you meant to go back.'
     )
+  }
+
+  // The replant release (`REPLANT_RELEASE`) is never ported: a copy below it replants onto it.
+  // Refused here, before the stops and the hand-over, and with no `--force`: there is no plan to
+  // force. A copy whose own (older) upgrader cannot say this still reaches it, because that
+  // upgrader hands the run to the TARGET release's script (`handOver`) — this one. A target that
+  // is a branch or a commit is judged by the kit version its manifest records.
+  const targetVersion = toVersion ?? manifestVersionAt(kit, to)
+  if (crossesReplant(fromVersion, targetVersion)) {
+    warn(
+      ...replantRefusal({
+        from: fromVersion,
+        to: targetVersion === to ? to : `${to} (${targetVersion})`,
+        newestOld: newestBeforeReplant(kit.releaseTags()),
+      })
+    )
+    return 1
   }
 
   // A release a copy must stop at on the way (`upgradeStops`): crossing it in one jump is planned
@@ -1241,6 +1279,18 @@ function main(argv) {
  * with the same arguments plus `--to`, `--no-fetch`. Returns its exit code, or null to carry on
  * here.
  */
+/** The `kit.version` the manifest at `ref` records, or null when it has none or cannot be read. */
+function manifestVersionAt(kit, ref) {
+  const shown = kit.tryShow(ref, MANIFEST)
+  if (!shown.ok) return null
+  try {
+    const version = JSON.parse(shown.out)?.kit?.version
+    return /^\d+\.\d+\.\d+$/.test(version ?? '') ? version : null
+  } catch {
+    return null
+  }
+}
+
 function handOver(kit, to, names, argv) {
   const local = readFileSync(path.join(HERE, 'upgrade.mjs'), 'utf8')
   const shown = kit.tryShow(to, UPGRADER_FILES.script)

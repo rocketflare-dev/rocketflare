@@ -237,6 +237,8 @@ export interface NoteFrontmatter {
   manual: boolean
   /** The `kit:upgrade` steps a breaking change ships for app code: `decision:<id>`, `codemod:<id>`. */
   app_steps?: string[]
+  /** The replant release's note alone: copies replant onto it, never port it. */
+  replant?: true
 }
 export interface ParsedNote {
   data: Record<string, unknown> & Partial<NoteFrontmatter>
@@ -441,6 +443,26 @@ export function stopBefore(
   to: string | null | undefined,
   stops?: readonly UpgradeStop[]
 ): UpgradeStop | null
+/** The release a copy replants onto rather than ports; its note says `replant: true`. */
+export const REPLANT_RELEASE: string
+/** Where a copy learns how to replant: the one place to update when the replant skill ships. */
+export const REPLANT_GUIDE: string
+/** The line a copy below the replant release is on (`0.x`). */
+export function preReplantLine(): string
+/** Is `from → to` a crossing of the replant release? Non-`X.Y.Z` sides never are. */
+export function crossesReplant(from: string | null | undefined, to: string | null | undefined): boolean
+/** The newest `X.Y.Z` in `tags` below the replant release, or null. */
+export function newestBeforeReplant(tags: readonly string[] | null | undefined): string | null
+/** Does this note or fragment say `replant: true`? */
+export function isReplantNote(text: string | null | undefined): boolean
+/** The plain-words paragraph that opens the replant release's note. */
+export function replantNotice(version?: string): string
+/** The upgrader's refusal to cross the replant release, as lines. */
+export function replantRefusal(args: {
+  from: string
+  to: string
+  newestOld?: string | null
+}): string[]
 export const MANIFEST_DEFAULT_KEYS: readonly string[]
 export function manifestDefaults(
   local: Record<string, unknown> | null | undefined,

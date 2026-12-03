@@ -5,7 +5,14 @@
  * No I/O here — the script owns git, the network, the cache file and stdout — so every decision is
  * a unit test (`apps/web/tests/kit-only/update-check-lib.test.ts`).
  */
-import { compareVersions, stopBefore, VERSION_RE } from './upgrade-lib.mjs'
+import {
+  compareVersions,
+  crossesReplant,
+  preReplantLine,
+  REPLANT_GUIDE,
+  stopBefore,
+  VERSION_RE,
+} from './upgrade-lib.mjs'
 
 /** How long a cached "newest release" answer is trusted: one network call a day, at most. */
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000
@@ -56,8 +63,11 @@ export function freshCache(cache, { repo, current, now }) {
   return cache
 }
 
-/** The newest `X.Y.Z` among `git ls-remote --tags --refs` lines (or bare tag names). */
-export function latestVersion(lines) {
+/**
+ * The newest `X.Y.Z` among `git ls-remote --tags --refs` lines (or bare tag names); with `before`,
+ * the newest below that version (a pre-replant copy's newest release it can port).
+ */
+export function latestVersion(lines, { before = null } = {}) {
   let best = null
   for (const line of lines) {
     const tag =
@@ -67,6 +77,7 @@ export function latestVersion(lines) {
         .pop()
         ?.replace(/^refs\/tags\//, '') ?? ''
     if (!VERSION_RE.test(tag)) continue
+    if (before && compareVersions(tag, before) >= 0) continue
     if (best === null || compareVersions(tag, best) > 0) best = tag
   }
   return best
@@ -107,9 +118,35 @@ export function changelogSummaries(text, from, to) {
 /**
  * What Claude is handed as `additionalContext`, or null when the copy is current. Written as an
  * instruction because it is one: say it once, briefly, and do nothing about it unless asked.
+ *
+ * When `latest` is past the replant release and this copy is below it (`crossesReplant`), the
+ * update offered is `latestBefore` — the newest release the copy can port, with `summaries` for it
+ * — and the replant release is named apart, as something the copy replants onto and never ports.
  */
-export function updateMessage({ current, latest, summaries }) {
+export function updateMessage({ current, latest, latestBefore = null, summaries }) {
   if (!latest || compareVersions(latest, current) <= 0) return null
+  if (crossesReplant(current, latest)) {
+    const lines =
+      latestBefore && compareVersions(latestBefore, current) > 0
+        ? updateLines({ current, latest: latestBefore, summaries })
+        : []
+    lines.push(
+      `Rocketflare kit ${latest} is out, and it is NOT an upgrade for this app: an app on ${preReplantLine()} does not port it (\`pnpm kit:upgrade\` refuses to cross to it); it replants onto it, guided by ${REPLANT_GUIDE}. Do not suggest \`/rf-upgrade\` for ${latest}.`,
+      lines.length > 0
+        ? 'Tell the user this ONCE, in one or two sentences, at the start of your first reply — then carry on with what they asked. Suggest `/rf-upgrade` for the update above (it plans before it changes anything). Do not start an upgrade or a replant unless they ask. To silence this check: ROCKETFLARE_UPDATE_CHECK=0.'
+        : 'Mention this ONCE, in one sentence, at the start of your first reply — then carry on with what they asked. Do not start a replant unless they ask. To silence this check: ROCKETFLARE_UPDATE_CHECK=0.'
+    )
+    return lines.join('\n')
+  }
+  const lines = updateLines({ current, latest, summaries })
+  lines.push(
+    'Tell the user this ONCE, in one or two sentences, at the start of your first reply — then carry on with what they asked. Suggest `/rf-upgrade` to see what applies to this app (it plans before it changes anything). Do not start an upgrade unless they ask. To silence this check: ROCKETFLARE_UPDATE_CHECK=0.'
+  )
+  return lines.join('\n')
+}
+
+/** The update itself: the release, its summaries, and any stop on the way. */
+function updateLines({ current, latest, summaries }) {
   const listed = summaries.slice(0, MAX_LISTED)
   const lines = [
     `Rocketflare kit update available: ${latest} (this app is on ${current}).`,
@@ -125,8 +162,5 @@ export function updateMessage({ current, latest, summaries }) {
       `This app is below ${stop.below}: it upgrades to ${stop.at} FIRST (\`pnpm kit:upgrade --to ${stop.at} --apply\`, then commit), and only then to ${latest} — ${stop.why}. Say so when you mention the update.`
     )
   }
-  lines.push(
-    'Tell the user this ONCE, in one or two sentences, at the start of your first reply — then carry on with what they asked. Suggest `/rf-upgrade` to see what applies to this app (it plans before it changes anything). Do not start an upgrade unless they ask. To silence this check: ROCKETFLARE_UPDATE_CHECK=0.'
-  )
-  return lines.join('\n')
+  return lines
 }
