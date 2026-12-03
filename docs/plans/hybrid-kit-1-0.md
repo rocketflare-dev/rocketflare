@@ -2061,6 +2061,13 @@ shown, file by file, before the move (S2) runs.
   only what exists, held by a test; three guides split under their caps. `BudgetExceededError`
   stays in kit-ai `spend/`. Phase 2 (after the unit split): the file service to kit-core
   `files/`, `autonomy_limits` to kit-agents, kit-ai's comments.
+- **Structure fixes, phase 2, merged:** the file service is kit-core's (`files/files`); a unit's
+  upload target may carry an `owner` (who may read a file of that scope, why a delete is
+  refused), which is how the `documents` rules reach it without kit-core naming knowledge. A
+  file whose scope no installed unit claims reads as 404 and deletes by the ordinary rules.
+  `autonomy_limits` stays in kit-ai: the tool loop reads it. One `hasFeature(auth, …)`. Every
+  kit package's comments are held to zero stale paths and decision numbers. A module that
+  changes package is listed in `LAYOUT[id].crossed`.
 - **kit-ai is three units, merged (`kit/b1-ai-split`):** `kit:ai` (base), `kit:chat`,
   `kit:knowledge`, each one line in `apps/web/src/kit.ts`. `pnpm examples remove feature-chat` or
   `feature-knowledge` removes the whole feature; a full app generates no migration and loses no
