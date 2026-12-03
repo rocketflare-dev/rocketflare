@@ -1317,7 +1317,8 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   membership apart ("· 1 support visitor", `team.support`), because People lists it. One request, `GET /api/home/summary` (`@rocketflare/shared/home`),
   feeds every section; each renders nothing when its part is `null`. On the server, core answers
   Team and Activity; chat, agents, knowledge and AI spend are each a unit's `homeSections` part
-  (spend: the kit AI unit's, `packages/kit-ai/src/spend/home-spend.ts`), so `packages/kit-core/src/home/home.ts` reads no feature's
+  (chat: `kit:chat`'s; knowledge: `kit:knowledge`'s; spend: the base AI unit's,
+  `packages/kit-ai/src/spend/home-spend.ts`), so `packages/kit-core/src/home/home.ts` reads no feature's
   tables. A plugin does not edit the
   registry: it contributes `UiPlugin.homeCards`. The hand-rolled SVG primitives the sections use
   are in `components/shared/`: `RunsChart` (bars over days, stacked by status), `TrendLine` (only
@@ -1439,6 +1440,26 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
 `packages/kit-platform-cloudflare/src/agent-run.ts`. Contracts: `packages/shared/src/ai/*`. Rules: `.claude/rules/kit/api.md`
 § AI services.
 
+- **Three units, chat and knowledge removable**: kit-ai registers as `kit:ai` (the base: models,
+  prompts, spend, autonomy limits, the spend part of Home), `kit:chat` (`conversations`,
+  `messages`, the `chat.compact` job, the chat Home part and prompts) and `kit:knowledge` (the six
+  knowledge tables, the `document.*` and `knowledge.extract` jobs, the `documents` upload target and
+  visibility resource, the knowledge Home part, tools and prompts, the re-embed after an embeddings
+  change through the `onEmbeddingsModelChanged` unit hook), each a line in `apps/web/src/kit.ts`
+  with its own schema slice and relation parts. Both depend on `kit:ai`; nothing depends on them.
+  `pnpm examples remove feature-chat|feature-knowledge` removes one whole (the unit line, the
+  schema line, mounts, pages, nav, Home, the `docs`/`facts` CLI commands), and the migration it
+  names drops only its tables; the examples that ingest or search (`example-hr`, `example-sales`,
+  the research and triage agents) go with knowledge. Without `kit:knowledge`, chat, agents and MCP
+  are offered no knowledge tool and the plugin API's knowledge writes answer 503
+  `knowledge_not_installed`; without `kit:chat`, feedback, eval export and traces answer a message
+  id with a 404. A queued job whose unit is gone is acknowledged without running. The app types
+  its database against every kit-ai table (`env.ts`) and hands openers `registeredSchema`, so the
+  kit compiles whichever units are listed. **Known gaps:** the closed contract sets stay whole
+  (the job types, the `Conversation`/`Document` subjects, the `knowledge-facts`/`knowledge-context`
+  flags, the `documents` upload target id); `files` rows of scope `documents` outlive their table;
+  the `--demo` seed still writes conversations and documents; `kit-agents` is not removable
+  (`docs/plans/hybrid-kit-1-0-phase-b1.md` lists what it would leave).
 - **One resolver (D17)**: `resolveChat` / `resolveEmbeddings` are the only readers of `ai_configs`
   / `agent_models` and the only place credentials are decrypted. Chat order: per-agent assignment →
   tenant default → platform `ANTHROPIC_API_KEY` → **Workers AI `glm-4.7-flash` via `[ai]`** → 503
@@ -4191,8 +4212,8 @@ CLI's entry, `apps/cli/src/cli.ts`), the UI its assembly (`ui/kit.ts` hands `con
 the units and the contracts takes them as ONE `host` (`HostSlice<K>`, `packages/kit-core/src/platform/host.ts`: the
 units and the contract parts it names, never anything per invocation), so the two cannot come
 from different compositions: a route passes `hostOf(c)` (`packages/kit-core/src/http/middleware/host.ts`), and every
-context that carries both (`kit`, a job's or a plugin's `ctx`) is one as it stands. The server list holds the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:agents`,
-`kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
+context that carries both (`kit`, a job's or a plugin's `ctx`) is one as it stands. The server list holds the kit's own units first (`kind: 'kit'` — `kit:core`, `kit:ai`, `kit:chat`,
+`kit:knowledge`, `kit:agents`, `kit:mcp`, each carrying its package's job handlers, cron tasks, Home parts and upload targets,
 `packages/kit-core/src/units/units.ts`), then the plugins and domains, so a unit's tasks on a cron the kit runs are
 appended after the kit's. Every other reader takes the list as a required argument — a route
 passes `unitsOf(c)`, a job, cron or email handler `ctx.units`, an agent run the list its

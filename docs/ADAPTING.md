@@ -143,6 +143,30 @@ Two surfaces the command never removes, and says so: `demo-seed` (the `--demo` w
 `apps/web/scripts/lib/seed.ts` is the kit's; the removed examples take their demo data with them)
 and `threat-model` (rewrite `docs/THREAT-MODEL.md` for your app: `/rf-security` reads it).
 
+**Removing chat or the knowledge base.** They are capabilities, not demo content, so `--all` never
+touches them; name them. Each is kit-ai's unit plus the app's scaffold for it
+(`packages/kit-ai/README.md`, "Three units"):
+
+```bash
+pnpm examples remove feature-chat --apply                 # the chat unit, /api/chat + /api/agui, the chat page, nav, Home
+pnpm db:generate --name remove-feature-chat               # → DROP TABLE conversations, messages
+pnpm examples remove feature-knowledge example-agent-research-topic example-agent-triage-research \
+  example-hr example-sales --apply                        # the knowledge unit, its routes, pages, nav, Home, `docs`/`facts`
+pnpm db:generate --name remove-feature-knowledge          # → DROP TABLE chunks, documents and the four knowledge_*/document_groups tables
+pnpm db:migrate && pnpm gate
+```
+
+Knowledge goes with everything that searches or ingests into it: the research and triage agents
+and the example domains (`example-hr` ingests its policies; `example-sales` needs `example-hr`), and
+the refusal names them if you forget one. Chat without knowledge still answers, with no knowledge
+tools; agents and MCP lose those tools too. The plan prints the `[vars]` nothing reads any more
+(`CHAT_*`, `KNOWLEDGE_TENANT_DAILY_COST_USD`, `RERANK_*`) for you to drop from both tomls. What
+stays: the kit packages themselves, the job types and permission subjects in the kit's contracts
+(no handler runs them), the `knowledge-facts` / `knowledge-context` flags in Settings → Features,
+and the `--demo` seed's conversations and documents (seed without `--demo` in such an app). A
+plugin that ingests declares `requires.surfaces: ["feature-knowledge"]`, so it will not install
+into an app without the knowledge base.
+
 What stays by hand:
 
 - Rows a removed example agent left in `agent_runs` / `agent_run_events` / `prompt_overrides` /
