@@ -117,6 +117,25 @@ export function gatedDecision(input: {
 }): { gated: boolean; reason: string }
 
 /**
+ * What the ledger's gate answers, as far as this command reads it. The gate is the kit
+ * repository's own library (`scripts/lib/ledger-diff.mjs`), loaded by its path when the tree has
+ * it, so its types are not imported: a copy has neither.
+ */
+export interface LedgerGateResult {
+  status: 'no-ledger' | 'no-baseline' | 'checked'
+  problems: string[]
+  notes: string[]
+  diff: { changes: readonly unknown[] } | null
+}
+
+/** The ledger's gate, as this command calls it. */
+export type LedgerGate = (options: {
+  root: string
+  ref: string | null
+  nextVersion?: string | null
+}) => Promise<LedgerGateResult>
+
+/**
  * The export rule for a pull request (kit repository, a tree with `docs/ledger`): pushes each
  * violation onto `problems`; null when the tree has no ledger or no ledger lib.
  */
@@ -126,7 +145,7 @@ export function checkUnreleasedExports(
   options?: {
     ledgerRef?: string | null
     next?: string | null
-    gate?: typeof import('./lib/ledger-diff.mjs').ledgerGate
+    gate?: LedgerGate
     print?: (line: string) => void
   }
-): Promise<import('./lib/ledger-diff.mjs').LedgerGateResult | null>
+): Promise<LedgerGateResult | null>
