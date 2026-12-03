@@ -57,8 +57,11 @@ export const RUN_SERIES: readonly ChartSeries[] = [
   { key: 'failed', label: 'failed', color: '--color-error' },
 ]
 
-/** The agent an empty workspace is offered first. */
-export const STARTER_AGENT = 'research-topic'
+/**
+ * The agent an empty workspace is offered first, or the first one listed when the app has no such
+ * agent: a `string`, so removing the research example leaves this compiling.
+ */
+export const STARTER_AGENT: string = 'research-topic'
 
 export default function HomeRuns() {
   const { data, isLoading } = useHomeSummary()

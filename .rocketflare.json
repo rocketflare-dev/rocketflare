@@ -453,6 +453,9 @@
         "apps/web/src/app-schema.ts",
         "packages/shared/src/app.ts"
       ],
+      "requires": {
+        "surfaces": ["feature-knowledge"]
+      },
       "remove": {
         "edits": [
           {
@@ -569,7 +572,8 @@
         "apps/web/tests/api/chat.test.ts",
         "apps/web/tests/api/chat-tools.test.ts",
         "apps/web/tests/ui/chat-page.test.tsx",
-        "apps/web/tests/api/schema-relations-chat.test.ts"
+        "apps/web/tests/api/schema-relations-chat.test.ts",
+        "apps/web/tests/api/chat-without-knowledge.test.ts"
       ],
       "registries": [
         "apps/web/src/kit.ts#kitUnits",

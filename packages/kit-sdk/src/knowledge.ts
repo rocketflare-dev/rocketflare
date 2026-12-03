@@ -28,9 +28,11 @@
  * or `ServerPlugin.knowledgeSources` for the kit's `search_knowledge` tool) and never appear in a
  * tenant's document list, viewer or `get_document`.
  *
- * The knowledge base itself is the kit's; the `feature-knowledge` surface is its pages and routes.
- * A plugin that ingests declares `requires.surfaces: ["feature-knowledge"]`, so it is not installed
- * into an app that has no way to show what it ingests.
+ * The knowledge base itself is the kit's (its `kit:knowledge` unit); the `feature-knowledge`
+ * surface is its pages and routes. A plugin that ingests declares
+ * `requires.surfaces: ["feature-knowledge"]`, so it is not installed into an app that has no way to
+ * show what it ingests. In an app that removed the feature anyway, every write here answers 503
+ * `knowledge_not_installed` before touching a table that is not there.
  */
 
 import {
@@ -57,7 +59,7 @@ import {
   ServiceUnavailableError,
 } from '@rocketflare/kit-core/http/errors'
 import { groups } from '@rocketflare/kit-core/org/internal/tables/groups'
-import { isGovernedUnit } from '@rocketflare/kit-core/units/units'
+import { isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { AccessScope } from './access'
 import type { CronCtx, JobCtx } from './jobs'
@@ -123,6 +125,16 @@ function toResult({ document, mode, deduplicated }: IngestResult): PluginIngestR
   return { documentId: document.id, mode, status: document.status, deduplicated }
 }
 
+/** The knowledge unit is in the app's list, or the write is refused: its tables are not there. */
+function requireKnowledge(units: PluginUnits): void {
+  if (!units.some(unit => unit.id === KIT_UNIT_IDS.knowledge)) {
+    throw new ServiceUnavailableError(
+      'This app has no knowledge base (the kit:knowledge unit is not registered)',
+      'knowledge_not_installed'
+    )
+  }
+}
+
 /**
  * A unit collection is the unit's own: the source's namespace, and a governed unit of the
  * context's list (a plugin or an app domain — never the kit's own).
@@ -165,6 +177,7 @@ export async function ingestDocument(
   ctx: PluginContext,
   input: PluginIngestTextInput
 ): Promise<PluginIngestResult> {
+  requireKnowledge(ctx.units)
   checkDomain(ctx.units, input)
   await checkGroups(ctx, input)
   const result = await ingestText(
@@ -204,6 +217,7 @@ export async function ingestDocumentFile(
   ctx: PluginContext,
   input: PluginIngestFileInput
 ): Promise<PluginIngestResult> {
+  requireKnowledge(ctx.units)
   const type = resolveDocumentUploadType(input.filename, input.file.type)
   if (!type) {
     throw new ApiError(
@@ -258,6 +272,7 @@ export async function deleteIngestedDocument(
   ctx: PluginContext,
   input: { tenantId: string; source: string; externalId: string }
 ): Promise<boolean> {
+  requireKnowledge(ctx.units)
   return deleteExternalDocument(ctx.db, input, { storage: ctx.platform.storage })
 }
 
@@ -332,6 +347,7 @@ export async function ingestPlatformDocument(
   input: PlatformDocumentInput
 ): Promise<PlatformDocumentResult> {
   requireBackground(ctx, 'ingestPlatformDocument')
+  requireKnowledge(ctx.units)
   requireInstalledNamespace(ctx.units, input.source)
   return ingestPlatformText(ctx.db, ctx.config, ctx.platform, input)
 }
@@ -346,6 +362,7 @@ export async function prunePlatformDocuments(
   input: { source: string; keepExternalIds: readonly string[] }
 ): Promise<number> {
   requireBackground(ctx, 'prunePlatformDocuments')
+  requireKnowledge(ctx.units)
   requireInstalledNamespace(ctx.units, input.source)
   return prunePlatformText(ctx.db, input)
 }

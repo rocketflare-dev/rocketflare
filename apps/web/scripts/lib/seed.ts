@@ -1771,7 +1771,10 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       .values({
         id: run.id,
         tenantId,
-        agentKey: run.agentKey,
+        // A run is built only for an example agent the app still has (`exampleAgents` above), so
+        // its key is one of the app's; the literal is wider than an app's registry that dropped
+        // the research agent (`pnpm examples remove example-agent-research-topic`).
+        agentKey: run.agentKey as typeof agentRuns.$inferInsert.agentKey,
         status: run.status,
         input: run.input,
         output: run.output,
