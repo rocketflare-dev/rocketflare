@@ -6,7 +6,7 @@ What each role in an organisation may do is **app data**: the role matrix, which
 or a kit test.
 
 This guide is the one path through it. How the matrix is enforced is in `docs/CONCEPTS.md` §1
-("Roles") and `apps/web/src/permissions/CLAUDE.md`; what your matrix says today is
+("Roles") and `packages/kit-core/src/permissions/README.md`; what your matrix says today is
 `docs/roles-table.md`.
 
 ## The words

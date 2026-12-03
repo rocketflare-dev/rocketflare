@@ -8,7 +8,7 @@ name: CI
 # `pnpm test` (the gate's `test` step) starts the test Postgres and the Neon proxy from
 # `apps/web/docker-compose.test.yml` itself, runs the suite under `postgres`, then the `driver`
 # project under `neon` — the conformance pass that proves the driver seam this app deploys on
-# (apps/web/src/db/CLAUDE.md). No `services:` block, no restart hack: the compose file is the one
+# (packages/kit-core/src/db/README.md). No `services:` block, no restart hack: the compose file is the one
 # definition of the test database.
 #
 # deploy.yml calls this same file (`workflow_call`) before deploying a tag whose commit has no

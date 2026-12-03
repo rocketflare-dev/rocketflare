@@ -18,7 +18,7 @@
  * app's whole schema, exactly as before. Package code that wants only the tables its package can
  * see types against `KitDatabase<S>`, and the app's `Database` is assignable to it with no cast.
  *
- * **This file is the driver seam** (src/db/CLAUDE.md, "The driver seam"): the ONLY place the two
+ * **This file is the driver seam** (`db/README.md`, "The driver seam"): the ONLY place the two
  * drivers differ. Every divergence is either normalised here — a raw result's shape (`rows()`,
  * `affected()`), a raw array's value (`ARRAY_PARSERS`), a driver error's code (`pgErrorCode()`) —
  * or banned outside it by `tests/config/driver-results.test.ts`, and `tests/driver/` proves the

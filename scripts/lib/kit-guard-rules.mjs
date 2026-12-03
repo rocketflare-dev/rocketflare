@@ -122,7 +122,7 @@ export const GUARD_RULES = [
     id: 'app-guidance',
     tier: 'open',
     // `guidance.app` in `.rocketflare.json`: the app's half of every guidance pair. A per-directory
-    // `CLAUDE.md` sits inside steered directories (`permissions/`, `api/middleware/`), and is the
+    // `CLAUDE.md` sits inside steered directories (`api/routes/`), and is the
     // app's all the same.
     paths: ['CLAUDE.md', '**/CLAUDE.md', '.claude/rules/app/**', 'docs/app/**'],
     why: "The app's own guidance: every `CLAUDE.md` below its `@KIT.md` line, its rules and its documents. `kit:upgrade` never changes them.",

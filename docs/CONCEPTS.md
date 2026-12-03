@@ -770,7 +770,7 @@ path); no per-PR previews.
   Why two: Hyperdrive caps an account at 25 configs (a fleet of apps cannot each have one) and
   sandboxes have no TCP out, but Hyperdrive is also how a copy reaches a Postgres that is not Neon.
   Detail and the switch: `docs/DEPLOY.md` § Database driver, `docs/NEON-DRIVER.md`.
-- **The driver seam: code never sees the driver** (`src/db/CLAUDE.md`). `packages/kit-core/src/db/client.ts` is the only
+- **The driver seam: code never sees the driver** (`packages/kit-core/src/db/README.md`). `packages/kit-core/src/db/client.ts` is the only
   place the two differ, and every divergence is either normalised there or banned everywhere else.
   Normalised: a raw `db.execute()` is `unknown` (`Database` is drizzle's `PgDatabase` base) and is
   read with `rows()` / `affected()`, because postgres.js returns an array with `.count` and Neon
@@ -1458,7 +1458,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   There is no Vercel AI SDK and no Bedrock (a SigV4 adapter behind `ChatClient` is the extension).
   Workers AI quirks — two response shapes, per-model `tool_choice`/streaming lists, fragmentary tool
   calls, GLM's own `<tool_call>…<arg_key>` markup passed through unparsed, schema-flattening retry —
-  are in `services/ai/CLAUDE.md`. The floor model was chosen
+  are in `packages/kit-ai/src/models/README.md`. The floor model was chosen
   because it can run the *agents*. Defaults: `claude-haiku-5-5`, `gpt-6-luna`.
 - **The request body is per MODEL, not per provider** (`shared/src/ai/models.ts`). Claude 4.5 and
   earlier take a thinking budget. 4.6+ take `adaptive`. "Off" is `disabled`, Sonnet 5.5's
@@ -2109,7 +2109,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   (`reviewer_user_id`, `visibility` `tenant|groups`, `private` reserved and never written). A fact
   has no grants of its own: it is read through its document's (`document_id` →
   `visibleDocuments`). Deleting the last fact about a staging entity leaves the entity.
-  **Registry** (`api/services/knowledge/`): an `EntityTypeRegistration` (`types.ts`) is the
+  **Registry** (kit-ai's `knowledge/facts/`): an `EntityTypeRegistration` (`types.ts`) is the
   declaration plus an optional `table` (none = the type lives only as staging entities),
   `idColumn` (default `id`), `labelColumn`, `aliasColumns` (`text` or `text[]`) — drizzle column
   OBJECTS of that table, never strings — and an optional `resolve(name, { db, access, limit })`
@@ -3380,7 +3380,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **The shape before the split** (`scripts/lib/plugin-shape.mjs`): `plugin check` also WARNS,
   under `<id>:shape:<rule>:<file>`, about what a plugin must change before plugins become sealed
   packages with a copied scaffold. The rules are:
-  - `fat-route`: the thin-route rule of `.claude/rules/api.md` as code (`routeReasons` in
+  - `fat-route`: the thin-route rule of `.claude/rules/kit/api.md` as code (`routeReasons` in
     `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
     helpers, or runs long. A handler is found whatever its path is written as (a string, a
     template literal, a constant, `on(method, path, …)`), and the warning counts the fat handlers
@@ -4034,7 +4034,7 @@ person's permissions and nothing more.** Clients are those that identify themsel
 Client ID Metadata Document — Claude (claude.ai, Desktop, Code) and ChatGPT. Plan and decisions:
 `docs/plans/mcp-server.md` (kit repository). The `rf-mcp` skill drives turning it on, adding a
 tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for a safe tool, and
-`apps/web/src/api/services/mcp/CLAUDE.md` maps the code and its invariants.
+`packages/kit-mcp/README.md` maps the code and its invariants.
 
 - **Deployment gate**: the environment-gated `mcp` flag (§15). Without `mcp` in `FEATURES_ENABLED`,
   `/mcp`, `/oauth/*`, the OAuth `.well-known` documents, `/api/mcp/*` and `/api/mcp-connections`

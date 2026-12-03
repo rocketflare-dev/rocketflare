@@ -12,7 +12,7 @@ name: Kit
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
 #               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
 #               driver seam is proven as in every gate: the `driver` conformance pass under both
-#               drivers (apps/web/src/db/CLAUDE.md).
+#               drivers (packages/kit-core/src/db/README.md).
 #
 # A required pull-request check through branch protection, never a deploy precondition: the kit
 # does not deploy (deploy.yml's guard says so and skips), and a deploy of a copy must not wait on a

@@ -180,7 +180,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   enforcing tenant scoping in the cube layer.
 - **The gate** — `pnpm gate` (lint, typecheck, test, build) — passes before every commit, and a
   behaviour change updates `docs/CONCEPTS.md` in the same PR. Raw SQL goes through the driver
-  seam (`apps/web/src/db/CLAUDE.md`): `rows()`, `isUniqueViolation()`, session state only inside a
+  seam (`packages/kit-core/src/db/README.md`): `rows()`, `isUniqueViolation()`, session state only inside a
   transaction.
 - **An agent that classifies, routes, screens or picks uses `ctx.decide`, not a prompt** (D37).
   When their feature has a step like "is this relevant?", "which team?", "how severe?", "which of

@@ -1,6 +1,6 @@
 # The driver conformance suite
 
-This directory proves the driver seam (`src/db/CLAUDE.md`): app code behaves the same under
+This directory proves the driver seam (`packages/kit-core/src/db/README.md`): app code behaves the same under
 `postgres` and `neon`. `pnpm test` runs it twice on a local target (postgres, then neon through the
 local proxy) and once under neon on a remote Neon gate branch. It ships to every copy.
 

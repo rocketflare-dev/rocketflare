@@ -679,7 +679,7 @@ of the same change) and release it. `pnpm plugin check` names the symbols, becau
 the set difference between what a plugin `uses` and the kit's `docs/plugin-surface.json` (D31, §16).
 
 **The driver seam** is how a fresh copy's DEPLOYED path (`neon`) is tested while local
-development and the gate's suite run `postgres` (D35, `apps/web/src/db/CLAUDE.md`). App code is
+development and the gate's suite run `postgres` (D35, `packages/kit-core/src/db/README.md`). App code is
 driver-agnostic by construction: `packages/kit-core/src/db/client.ts` normalises what differs (result shapes, raw
 arrays, error codes), `tests/config/driver-results.test.ts` bans what cannot be normalised (session
 state outside a transaction, `LISTEN`, a SQLSTATE read by hand), and the `driver` conformance

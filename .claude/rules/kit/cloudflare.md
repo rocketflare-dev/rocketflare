@@ -214,7 +214,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   `setInterval`. Publish via RPC — `broadcast(event)`, `broadcastToUser(userId, event)`,
   `broadcastToUsers(userIds, event)` → `{ delivered }`, `connectionCount()` → `{ count }` — never
   `fetch` dispatch; `fetch()` accepts ONLY the upgrade `accept(request, member)` forwards
-  (`packages/kit-platform-cloudflare/src/realtime.ts`, called by `routes/ws.ts`): a fresh request with the folder-private
+  (`packages/kit-platform-cloudflare/src/realtime.ts`, called by kit-core's `realtime/ws-router.ts`): a fresh request with the folder-private
   `HUB_HEADERS` identity, safe because the object is reachable solely via the binding. Kit code
   reaches it only as `platform.realtime` (`RealtimeHub`: sends, `closeSockets`, `accept`), which
   `cloudflarePlatform` builds per invocation. The class is exported from `src/worker.ts`, never
