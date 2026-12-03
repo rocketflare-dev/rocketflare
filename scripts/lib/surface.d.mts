@@ -26,6 +26,7 @@ export function isDeclaredEntry(normalised: string): boolean
 export const DECLARED_ENTRIES: readonly string[]
 export const RESERVED_PLUGIN_IDS: ReadonlySet<string>
 export const SUGGESTED_ENTRY: ReadonlyArray<readonly [string, string]>
+export const FORMER_SUGGESTED_ENTRY: ReadonlyArray<readonly [string, string]>
 
 export function normaliseModulePath(p: string): string
 export function pluginIdOfPath(repoPath: string): string | null

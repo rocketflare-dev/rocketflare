@@ -407,10 +407,110 @@ export const SUGGESTED_ENTRY = [
   ['packages/kit-cli/src/output', "import { renderTable, formatPagination } from '../api'"],
 ]
 
+/**
+ * The same advice under the paths those modules had before they moved into packages. A plugin
+ * written against an earlier kit climbs to these ('../../../../db/schema/rls'), and that plugin is
+ * exactly the one that needs the specific edit, so the old spellings keep answering.
+ */
+export const FORMER_SUGGESTED_ENTRY = [
+  ['apps/web/src/db/schema/rls', "import { tenantIsolation } from '@/db/schema/kit'"],
+  ['apps/web/src/db/schema/_helpers', "import { tenantRef, timestamps } from '@/db/schema/kit'"],
+  ['apps/web/src/db/schema/tenants', "import { tenants } from '@/db/schema/kit'"],
+  ['apps/web/src/db/schema/users', "import { users } from '@/db/schema/kit'"],
+  ['apps/web/src/db/schema/groups', "import { groups } from '@/db/schema/kit'"],
+  [
+    'apps/web/src/db/client',
+    "the handle is ctx.db; for a signature, import type { Database } from '@/plugins/api'",
+  ],
+  [
+    'apps/web/src/api/utils/core/logger',
+    "the value is ctx.logger; for a signature, import type { Logger } from '@/plugins/api'",
+  ],
+  [
+    'apps/web/src/api/utils/core/errors',
+    'throw through the context: ctx.notFound(…), ctx.forbidden(…), ctx.conflict(…)',
+  ],
+  [
+    'apps/web/src/api/utils/routes/route-helpers',
+    "const ctx = requestCtx(c) — import { requestCtx } from '@/plugins/api'",
+  ],
+  ['apps/web/src/api/utils/routes/router', "import { createRouter } from '@/plugins/api'"],
+  ['apps/web/src/api/utils/routes/validate', "import { validate } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/utils/routes/pagination',
+    "ctx.page(items, total, query) — or import { pageWindow } from '@/plugins/api'",
+  ],
+  [
+    'apps/web/src/api/middleware/permissions',
+    'ctx.guard(action, subject) / ctx.can(action, subject)',
+  ],
+  ['apps/web/src/api/middleware/feature', "import { requireFeature } from '@/plugins/api'"],
+  ['apps/web/src/api/services/jobs', 'ctx.enqueue(input) — the binding is already bound'],
+  [
+    'apps/web/src/api/services/realtime',
+    "ctx.nudge(entity, id) — or import { realtimeEvent, nudge } from '@/plugins/api'",
+  ],
+  ['apps/web/src/api/services/notifications', "import { notify, notifyMany } from '@/plugins/api'"],
+  ['apps/web/src/api/services/activity', "import { recordActivity } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/services/storage',
+    'ctx.storage() — 503 storage_not_configured without the binding',
+  ],
+  [
+    'apps/web/src/api/services/access',
+    "import { sharedWithMyGroups } from '@/plugins/api'; the scope is ctx.scope",
+  ],
+  [
+    'apps/web/src/api/services/ai/agent-loop',
+    "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
+  ],
+  [
+    'apps/web/src/api/services/ai/kit',
+    "import { defineTool } from '@/plugins/api'; the loop is ctx.toolLoop(…)",
+  ],
+  ['apps/web/src/api/services/ai/tools', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/services/ai/tracing',
+    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
+  ],
+  [
+    'apps/web/src/api/services/ai',
+    "import { recordUsage, AiNotConfiguredError } from '@/plugins/api'",
+  ],
+  ['apps/web/src/api/services/agents', "import { toolCtx, agentCtx } from '@/plugins/api'"],
+  [
+    'apps/web/src/api/observability',
+    "import { withAgentTrace, traceChatClient } from '@/plugins/api'; the tracer is on the context",
+  ],
+  [
+    'apps/web/src/api/queues/jobs',
+    "const ctx = jobCtx(raw) — import { jobCtx } from '@/plugins/api'",
+  ],
+  [
+    'apps/web/src/api/scheduled',
+    "const ctx = cronCtx(raw) — import { cronCtx } from '@/plugins/api'",
+  ],
+  ['apps/web/src/api/workflows', "import { workflowCtx } from '@/plugins/api'"],
+  ['apps/web/src/api/types', "import type { PluginBindings } from '@/plugins/api'"],
+  ['apps/web/src/ui/components/SideNav', "import type { NavItem } from '@/plugins/api/ui-wiring'"],
+  ['apps/web/src/ui/hooks/useNavGuard', "import { useNavGuard } from '@/plugins/api/ui-wiring'"],
+  ['apps/web/src/ui/lib/feature-guards', "import { featureGuard } from '@/plugins/api/ui-wiring'"],
+  ['apps/web/src/ui/components/shared', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
+  ['apps/web/src/ui/components', "import { … } from '@/plugins/api/ui' (a lazy page only)"],
+  ['apps/web/src/ui/lib/api-client', "import { api } from '@/plugins/api/ui'"],
+  ['apps/web/src/ui/lib/format', "import { formatDate } from '@/plugins/api/ui'"],
+  ['apps/web/src/ui/hooks', "import { useAuth, usePermissions } from '@/plugins/api/ui'"],
+  ['apps/web/tests/mocks/bindings', "import { createTestEnv, stubs } from '@testkit/integration'"],
+  ['apps/cli/src/context', "import { requireClient } from '../api'"],
+  ['apps/cli/src/api', "import { CliApiError } from '../api'"],
+  ['apps/cli/src/errors', "import { CliError } from '../api'"],
+  ['apps/cli/src/utils/output', "import { renderTable, formatPagination } from '../api'"],
+]
+
 /** The replacement import for a resolved kit module, longest prefix first, else the catch-all. */
 export function suggestionFor(target) {
   let best
-  for (const entry of SUGGESTED_ENTRY) {
+  for (const entry of [...SUGGESTED_ENTRY, ...FORMER_SUGGESTED_ENTRY]) {
     if (target === entry[0] || target.startsWith(`${entry[0]}/`)) {
       if (!best || entry[0].length > best[0].length) best = entry
     }
