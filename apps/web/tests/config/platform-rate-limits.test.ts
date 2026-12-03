@@ -395,7 +395,7 @@ describe('the neutral side names no KV', () => {
     expect(text).not.toMatch(/\bKVNamespace\b/)
     expect(text).not.toMatch(/\bRateLimitKv\b/)
     expect(text).not.toMatch(/\.RATE_LIMIT_KV\b/)
-    expect(text).not.toMatch(/from '[^']*platform\/cloudflare\//)
+    expect(text).not.toMatch(/from '[^']*(platform\/cloudflare|kit-platform-cloudflare)(\/|')/)
   })
 
   it('the KV implementation loads outside the Workers runtime', () => {

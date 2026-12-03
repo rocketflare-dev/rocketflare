@@ -252,7 +252,10 @@ describe('the jobs consumer and producers are platform-neutral', () => {
     file => {
       const { modules, types } = referencesOf(file)
       expect(modules.filter(m => m.startsWith('cloudflare:'))).toEqual([])
-      expect(modules.filter(m => m.includes('platform/cloudflare'))).toEqual([])
+      // The Cloudflare implementation in place or as its package, by name or by a relative path.
+      expect(
+        modules.filter(m => /(^|\/)(platform\/cloudflare|kit-platform-cloudflare)(\/|$)/.test(m))
+      ).toEqual([])
       expect(types.filter(t => CLOUDFLARE_TYPES.has(t))).toEqual([])
     }
   )
