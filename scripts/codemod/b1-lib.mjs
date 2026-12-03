@@ -182,10 +182,15 @@ export function rewriteImport({ importer, target, specifier, tierOf, subpathOf }
     const spec = relativeSpecifier(importer.dest, target.dest, specifier)
     return { specifier: spec, kind: spec === specifier ? 'unchanged' : 'relative' }
   }
+  // A file with no subpath (a command beside `src/`, run by its path) has no name to import.
+  const named = (pkg, file) => {
+    const sub = subpathOf(pkg, file)
+    return sub === null ? null : packageSpecifier(pkg, sub)
+  }
   if (target.pkg && target.dest !== target.file) {
     const tier = tierOf(target.pkg, target.file)
-    const spec = packageSpecifier(target.pkg, subpathOf(target.pkg, target.file))
-    if (!tier) return { specifier: spec, kind: 'private' }
+    const spec = named(target.pkg, target.file)
+    if (!tier || spec === null) return { specifier: spec, kind: 'private' }
     return { specifier: spec, kind: spec === specifier ? 'unchanged' : 'package' }
   }
   if (importer.pkg && importer.dest !== importer.file) {
@@ -193,8 +198,8 @@ export function rewriteImport({ importer, target, specifier, tierOf, subpathOf }
     // this run (by name), or the shell (an escape the move cannot express).
     if (target.pkg) {
       const tier = tierOf(target.pkg, target.file)
-      const spec = packageSpecifier(target.pkg, subpathOf(target.pkg, target.file))
-      return { specifier: spec, kind: tier ? 'package' : 'private' }
+      const spec = named(target.pkg, target.file)
+      return { specifier: spec, kind: tier && spec !== null ? 'package' : 'private' }
     }
     return { specifier, kind: 'escape' }
   }

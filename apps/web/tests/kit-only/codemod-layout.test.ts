@@ -1,7 +1,8 @@
 /**
- * The exact folder layout of the nine Phase B1 packages (`scripts/codemod/layout.mjs`,
- * docs/plans/hybrid-kit-1-0-phase-b1.md §1.4), held to its rules over this checkout: every file the
- * planner assigns to the nine is placed exactly once and no two share a destination; the tier
+ * The exact folder layout of the twelve kit packages (`scripts/codemod/layout.mjs`,
+ * docs/plans/hybrid-kit-1-0-phase-b1.md §1.4, and phase-b2.md §1.2–1.4 for kit-tools, kit-testkit
+ * and kit-evals), held to its rules over this checkout: every file the
+ * planner assigns to the twelve is placed exactly once and no two share a destination; the tier
  * decides `internal/`; the standard root files carry their names; no folder is outside the size
  * limits without a listed reason; and the reviewed tree (docs/plans/hybrid-kit-1-0-phase-b1-tree.md)
  * is the generator's output. Since the move the files are the packages' folders (`movedFiles`),
@@ -54,8 +55,8 @@ beforeAll(async () => {
   ;({ placed, problems } = placeAll(files))
 })
 
-describe('the B1 layout over this checkout', () => {
-  it('places every file the planner assigns to the nine packages exactly once, each rule placing some', () => {
+describe('the layout over this checkout', () => {
+  it('places every file the planner assigns to the twelve packages exactly once, each rule placing some', () => {
     expect(problems).toEqual([])
     expect(new Set(files.map(f => f.pkg))).toEqual(new Set(LAYOUT_PACKAGES))
     expect(placed.map(p => p.file).sort()).toEqual(files.map(f => f.file).sort())
@@ -64,7 +65,10 @@ describe('the B1 layout over this checkout', () => {
   it('lands no two files on one destination, and no two modules on one subpath', () => {
     const dests = placed.map(p => `${p.pkg}/${p.dest}`)
     expect(dests.length - new Set(dests).size).toBe(0)
-    const subs = placed.filter(p => p.tier !== 'private').map(p => `${p.pkg}${p.subpath}`)
+    // A module's hand-written types (`x.d.mts` beside `x.mjs`) share its subpath by design.
+    const subs = placed
+      .filter(p => p.tier !== 'private' && !p.dest.endsWith('.d.mts'))
+      .map(p => `${p.pkg}${p.subpath}`)
     expect(subs.length - new Set(subs).size).toBe(0)
   })
 
@@ -91,12 +95,14 @@ describe('the B1 layout over this checkout', () => {
     const impostors = atRoot.filter(
       p => standard.has(path.posix.basename(p.dest)) && !source.test(p.file ?? '')
     )
-    // Two packages hold no slice and use the word for their own thing: kit-cli's `config.ts` is
-    // the CLI's stored config (`~/.rocketflare/config.json`), and each kit-platform-cloudflare
-    // module is named for the Platform capability it implements (`database`, `storage`, `queue`).
+    // Three packages hold no slice and use the word for their own thing: kit-cli's `config.ts` is
+    // the CLI's stored config (`~/.rocketflare/config.json`), each kit-platform-cloudflare
+    // module is named for the Platform capability it implements (`database`, `storage`, `queue`),
+    // and kit-testkit's `unit.ts` is `@testkit/unit`, the entry a plugin's tests import by name.
     expect(impostors.map(p => `${p.pkg}:${p.dest}`).sort()).toEqual([
       'kit-cli:config.ts',
       'kit-platform-cloudflare:database.ts',
+      'kit-testkit:unit.ts',
     ])
     // A database view below the root is one of kit-ai's contexts' (spend, models, knowledge).
     const views = placed
@@ -171,12 +177,11 @@ describe('the B1 layout over this checkout', () => {
           subpathOf(p.pkg, p.file) !== p.subpath)
     )
     expect(wrong.map(p => `${p.file} → ${p.dest}`)).toEqual([])
-    // Only the three packages that move later keep folder roots; the nine have none.
-    expect(Object.keys(PACKAGE_ROOTS).sort()).toEqual(['kit-evals', 'kit-testkit', 'kit-tools'])
-    for (const id of LAYOUT_PACKAGES) expect(PACKAGE_ROOTS, id).not.toHaveProperty(id)
+    // Every package is placed by the layout: no package keeps folder roots.
+    expect(PACKAGE_ROOTS).toEqual({})
   })
 
-  it('lists every public and kit-internal module of the nine by its layout subpath', () => {
+  it('lists every public and kit-internal module of the twelve by its layout subpath', () => {
     const listed = (list: Readonly<Record<string, readonly string[]>>, p: PlacedFile) =>
       (list[p.pkg] ?? []).includes(p.subpath === '.' ? '.' : p.subpath.slice(2))
     for (const p of placed) {

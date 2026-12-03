@@ -38,7 +38,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { globToRegExp } from './gate-changed.mjs'
-import { LAYOUT, layoutDestination, layoutSubpath } from './kit-layout.mjs'
+import { besideDestination, LAYOUT, layoutDestination, layoutSubpath } from './kit-layout.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 
@@ -63,13 +63,31 @@ export const SCOPE = Object.freeze([
   'apps/web/scripts/',
 ])
 
-/** Never classified: guidance travels separately (plan §13), and build output is not source. */
+/**
+ * The kit repository's own tooling under `scripts/`, which no package holds: every `kitOnly`
+ * file there (the release, the codemod, the ledger, the boundary lint, the nudges…; the rename
+ * deletes them), and `scripts/upgrade.mjs`, the 0.x upgrader, whose path an older copy's upgrader
+ * runs (`tests/kit-only/upgrade-replant.test.ts`). Once kit-tools has moved, `scripts/` holds only
+ * these (and the upgrader's libraries beside it), and the scope drops the folder.
+ */
+export const MAINTAINER = Object.freeze([
+  ...JSON.parse(fs.readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8')).kitOnly.filter(
+    g => g.startsWith('scripts/')
+  ),
+  'scripts/upgrade.mjs',
+])
+
+/**
+ * Never classified: guidance travels separately (plan §13), build output is not source, and the
+ * kit repository's maintainer tooling is in no package (`MAINTAINER`).
+ */
 export const IGNORED = Object.freeze([
   '**/*.md',
   '**/node_modules/**',
   '**/dist/**',
   '**/.wrangler/**',
   '**/.DS_Store',
+  ...MAINTAINER,
 ])
 
 const W = 'apps/web/src'
@@ -461,6 +479,7 @@ export const KIT_PACKAGES = Object.freeze([
   {
     id: 'kit-tools',
     files: [
+      // Every shipped file under `scripts/` (the maintainer's are ignored, `MAINTAINER`).
       'scripts/**',
       'apps/web/scripts/**',
       // The app's entries to three of its tools: each wires the app in and calls the library half
@@ -605,16 +624,15 @@ export const SPLIT = Object.freeze([])
 /**
  * Where each package's files go when it moves, and so each file's SUBPATH: its name inside the
  * package (`./org/members`, `.` for the root module), the key of the package's `exports`, of the
- * entry lists below and of the ledger's rows. Two tables, one per package, never both:
+ * entry lists below and of the ledger's rows.
  *
- * - **`LAYOUT`** (`./kit-layout.mjs`) places the nine packages that move first file by file: an
- *   old path (a file, or a folder ending in `/`) → a path under `packages/<id>/src/`, with
- *   `internal/` inserted by tier (rule 3 of the layout: a kit-internal module sits in its area's
- *   `internal/`).
- * - **`PACKAGE_ROOTS`** places the three that move later (kit-tools, kit-testkit, kit-evals) by
- *   folder: `[from, to]` pairs, a folder of today's checkout and the folder under the package's
- *   `src/` it becomes (`''` is `src/` itself); the longest matching `from` wins. A fixture's
- *   package is placed by its roots too.
+ * - **`LAYOUT`** (`./kit-layout.mjs`) places every package file by file: an old path (a file, or
+ *   a folder ending in `/`) → a path under `packages/<id>/src/`, with `internal/` inserted by tier
+ *   (rule 3 of the layout: a kit-internal module sits in its area's `internal/`); kit-tools'
+ *   commands go beside `src/`, in `bin/` (`LAYOUT[id].beside`), and have no subpath.
+ * - **`PACKAGE_ROOTS`** is for fixtures: a fixture's package is placed by folder roots, `[from,
+ *   to]` pairs (a folder and the folder under the package's `src/` it becomes, `''` for `src/`
+ *   itself; the longest matching `from` wins). No real package uses it since all twelve moved.
  *
  * A subpath is the path under `src/` without the extension and without a trailing `/index`; a
  * module at the package root (`index.ts` under `''`) is `.`. The Phase B codemod moves each file
@@ -627,21 +645,9 @@ export const SPLIT = Object.freeze([])
  * `@rocketflare/shared/…`), and the map, the ledger and `../lib/kit-files.mjs` name a module by
  * the subpath it will have.
  */
-export const PACKAGE_ROOTS = Object.freeze({
-  // The web app's scripts keep a folder of their own (`./web/lib/seed`, `./web/migrate`).
-  'kit-tools': [
-    ['scripts/', ''],
-    ['apps/web/scripts/', 'web/'],
-  ],
-  // `@testkit/x` is `./x`; the helpers, mocks and setup files keep their folders.
-  'kit-testkit': [
-    ['apps/web/tests/kit/', ''],
-    ['apps/web/tests/', ''],
-  ],
-  'kit-evals': [['apps/evals/kit/', '']],
-})
+export const PACKAGE_ROOTS = Object.freeze({})
 
-const MODULE_EXTENSION = /\.(?:d\.ts|tsx?|mts|cts|mjs|cjs|jsx?)$/
+const MODULE_EXTENSION = /\.(?:d\.[cm]?ts|tsx?|mts|cts|mjs|cjs|jsx?)$/
 
 /** A path under a package's `src/` as a subpath: no extension, no trailing `/index`; `.` is the root. */
 function moduleSubpath(rel) {
@@ -675,6 +681,8 @@ function layoutPlace(id, oldPath, lists) {
  * above), so a moved and an unmoved file are judged by the same claim.
  */
 export function movedPathOf(id, oldPath, roots = PACKAGE_ROOTS) {
+  const beside = besideDestination(id, oldPath)
+  if (beside !== null) return `${packageFolder(id)}${beside}`
   if (roots[id]) {
     const sorted = [...roots[id]].sort((a, b) => b[0].length - a[0].length)
     const root = sorted.find(([from]) => oldPath.startsWith(from))
@@ -696,7 +704,7 @@ export function subpathOf(id, file, roots = PACKAGE_ROOTS) {
   const src = packageSrc(id)
   if (file.startsWith(src)) return moduleSubpath(file.slice(src.length))
   const moved = movedPathOf(id, file, roots)
-  return moved === null ? null : moduleSubpath(moved.slice(src.length))
+  return moved?.startsWith(src) ? moduleSubpath(moved.slice(src.length)) : null
 }
 
 /**
@@ -707,7 +715,7 @@ export function placeInPackage(id, file, roots = PACKAGE_ROOTS) {
   const src = packageSrc(id)
   if (file.startsWith(src)) return file.slice(src.length)
   const moved = movedPathOf(id, file, roots)
-  return moved === null ? null : moved.slice(src.length)
+  return moved?.startsWith(src) ? moved.slice(src.length) : null
 }
 
 /** Where kit-ui's files sit today; an entry below is a module path under it, without extension. */
@@ -1268,13 +1276,32 @@ const CLI_ENTRIES = Object.freeze([
 ])
 
 /**
- * kit-tools' public modules: the libraries behind the app's three script entries. Its bins
- * (`scripts/*.mjs`, run by path from `package.json`) are not imported, so they are on no list;
- * Phase B names them in `bin`.
+ * kit-tools' public modules: the libraries the app's own files import by name. The app's three
+ * script entries call the seed, the agent replay and the tool egress report; the app's configs
+ * (`vite.config.ts`, `vitest.config.ts`, the eval configs) read the ports, the page identity, the
+ * plugins' dev wiring, the UI build report, the source roots, kit files and this checkout's test
+ * database; the eval kit's global setup migrates. Its commands (`bin/`, run by path from
+ * `package.json`) are not imported, so they are on no list.
  */
-const TOOLS_ENTRIES = Object.freeze(['web/lib/agent-replay', 'web/lib/seed', 'web/lib/tool-egress'])
+const TOOLS_ENTRIES = Object.freeze([
+  'database/db-roles',
+  'database/migrate',
+  'design/page-identity',
+  'design/ui-build-report',
+  'dev/agent-replay',
+  'dev/tool-egress',
+  'gate/test-db',
+  'plugins/plugin-dev',
+  'repository/kit-files',
+  'repository/source-roots',
+  'seed/seed',
+  'setup/dev-ports',
+])
 
-/** kit-testkit's public modules. */
+/**
+ * kit-testkit's public modules: the two declared entries, the conformance suites, the fixtures
+ * the app's own tests build on, and the setup files the app's vitest config runs.
+ */
 const TESTKIT_ENTRIES = Object.freeze([
   // The declared entries (`@testkit/integration`, `@testkit/unit`): what a plugin's tests import.
   'integration',
@@ -1325,9 +1352,31 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/roles',
   // The units' hooks suite, which the app's hooks conformance test runs over its own units.
   'conformance/units-hooks',
-  // What the app's test setup files hand the app to, and the fixture agents they install.
-  'helpers/test-app',
-  'helpers/fixture-agents',
+  // What the app's own tests build on (docs/plans/hybrid-kit-1-0-phase-b2.md, Q15): the app
+  // under test as the setup files hand it in, the harness and every fixture they import.
+  'fixtures/ai',
+  'fixtures/auth',
+  'fixtures/db',
+  'fixtures/entry-points',
+  'fixtures/fixture-agents',
+  'fixtures/fixture-events',
+  'fixtures/kit-name',
+  'fixtures/knowledge-facts',
+  'fixtures/mcp',
+  'fixtures/platform',
+  'fixtures/plugins',
+  'fixtures/request',
+  'fixtures/roles',
+  'fixtures/server-plugins',
+  'fixtures/source-files',
+  'fixtures/test-app',
+  'fixtures/ui',
+  // What the app's vitest config runs around the tests, and reads to split its projects.
+  'setup/api-setup',
+  'setup/isolation',
+  'setup/latency',
+  'setup/network-guard',
+  'setup/setup',
 ])
 
 /** kit-evals' public modules: what the app's eval suites import. */
@@ -1515,24 +1564,25 @@ export const INTERNAL_ENTRIES = Object.freeze({
   'kit-sdk': Object.freeze([]),
   'kit-cli': Object.freeze([]),
   'kit-tools': Object.freeze([
-    // The database and source helpers the test kit runs; the plugin import rule its plugin test
-    // applies (one definition with `pnpm plugin check`).
-    'lib/plugin-lib',
-    'lib/source-roots',
-    'lib/surface',
-    'lib/test-db',
-    'web/db-roles',
-    'web/lib/sql',
-    'web/migrate',
+    // The SQL helpers and the plugin rules the test kit runs (one definition with
+    // `pnpm plugin check`).
+    'database/internal/sql',
+    'plugins/internal/plugin-lib',
+    'plugins/internal/surface',
   ]),
   'kit-testkit': Object.freeze([
-    // The harness the eval kit runs its targets on.
-    'helpers/ai',
-    'helpers/auth',
-    'helpers/db',
-    'helpers/entry-points',
-    'helpers/platform',
-    'helpers/request',
+    // The helpers the kit's own tests use and an app's do not (docs/plans/hybrid-kit-1-0-phase-b2.md,
+    // Q15): kit-internal, so a package's tests may import them and an app's may not.
+    'internal/agent-directory',
+    'internal/agent-runs',
+    'internal/db-safety',
+    'internal/events',
+    'internal/oauth',
+    'internal/pins',
+    'internal/startup-error',
+    'internal/sweeps',
+    'internal/uploads',
+    'internal/ws-pg-relay',
   ]),
   'kit-evals': Object.freeze([]),
 })
@@ -1674,6 +1724,9 @@ export function packageEntries(
           bases = probes.map(probe => `${base}${probe}`)
         }
         for (const f of bases) {
+          // A module's hand-written types (`x.d.mts` beside `x.mjs`) share its subpath; the
+          // module is the entry, and TypeScript finds the types beside it.
+          if (/\.d\.mts$/.test(f)) continue
           if (!claims(f) || !fs.existsSync(path.join(repoRoot, f))) continue
           if (subpathOf(id, f, roots) === entrySubpath(entry)) found.add(f)
         }

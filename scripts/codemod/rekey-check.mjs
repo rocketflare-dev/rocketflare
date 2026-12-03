@@ -6,7 +6,7 @@
  * (kind, tier, hash, refs, deprecation), no row may be added, dropped or merged, and the plugin
  * entries' ledger (keyed by what a plugin writes, not by subpath) must be identical.
  *
- *   node scripts/codemod/rekey-check.mjs [--ref <git ref>] [--json]
+ *   node scripts/codemod/rekey-check.mjs [--ref <git ref>] [--packages a,b] [--json]
  *
  * The key map comes from the map itself: for every entry of the nine packages the layout places,
  * its file's subpath before the layout (`subpathBeforeLayout`, the folder-prefix roots) → its
@@ -21,18 +21,29 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { LAYOUT_PACKAGES } from '../lib/kit-layout.mjs'
 import { KIT_PACKAGES, packageEntries } from '../lib/kit-packages.mjs'
-import { subpathBeforeLayout } from './layout.mjs'
+import { movedFiles, subpathBeforeLayout } from './layout.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 const LEDGER_DIR = 'docs/ledger'
 
-/** `old key → new key` per package (`<pkg>/<subpath>`), and the problems building it. */
-export function keyMap(repoRoot = REPO_ROOT) {
+/**
+ * `old key → new key` per package (`<pkg>/<subpath>`), and the problems building it. Only
+ * `packages` are re-keyed (default: every package the layout places); the rest keep their keys.
+ * A file of a moved package is traced to its 0.x path first (`movedFiles`).
+ */
+export function keyMap(repoRoot = REPO_ROOT, packages = LAYOUT_PACKAGES) {
   const map = new Map()
   const problems = []
+  const origins = new Map(
+    movedFiles(repoRoot)
+      .filter(f => f.file !== null && f.dest !== undefined)
+      .map(f => [`packages/${f.pkg}/src/${f.dest}`, f.file])
+  )
   for (const { id } of KIT_PACKAGES) {
     for (const e of packageEntries(id, { repoRoot })) {
-      const before = LAYOUT_PACKAGES.includes(id) ? subpathBeforeLayout(id, e.file) : e.subpath
+      const before = packages.includes(id)
+        ? subpathBeforeLayout(id, origins.get(e.file) ?? e.file)
+        : e.subpath
       if (before === null) {
         problems.push(`${id}: ${e.file} had no subpath before the layout`)
         continue
@@ -111,7 +122,7 @@ export function compareLedgers(oldRows, newRows, map) {
 function main(argv) {
   const val = f => (argv.includes(f) ? argv[argv.indexOf(f) + 1] : null)
   const ref = val('--ref') ?? 'kit/1.0-phase-b'
-  const { map, problems } = keyMap()
+  const { map, problems } = keyMap(REPO_ROOT, val('--packages')?.split(',') ?? LAYOUT_PACKAGES)
   const names = fs.readdirSync(path.join(REPO_ROOT, LEDGER_DIR)).filter(f => f.endsWith('.json'))
   const report = []
   let ok = problems.length === 0

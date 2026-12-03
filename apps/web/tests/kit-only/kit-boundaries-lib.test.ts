@@ -1282,7 +1282,7 @@ describe('internal imports: public, kit-internal and private modules of a server
 })
 
 describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
-  it('places the nine by the layout, internal/ by tier, the rest by folder; no extension or index', () => {
+  it('places every package by the layout, internal/ by tier, commands beside src/; no extension or index', () => {
     const cases: [string, string, string | null][] = [
       // The layout: an area per capability, a kit-internal module in its area's internal/.
       ['kit-core', `${SRC}/api/services/jobs.ts`, './jobs/internal/producer'],
@@ -1312,11 +1312,16 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
         './testing/internal/bindings',
       ],
       ['kit-cli', 'apps/cli/src/commands/agents.ts', './commands/agents'],
-      // The folder roots of the three that move later.
-      ['kit-tools', 'scripts/lib/surface.mjs', './lib/surface'],
-      ['kit-tools', 'apps/web/scripts/migrate.ts', './web/migrate'],
+      // kit-tools, kit-testkit and kit-evals: the layout too; a module's types share its subpath.
+      ['kit-tools', 'scripts/lib/surface.mjs', './plugins/internal/surface'],
+      ['kit-tools', 'scripts/lib/surface.d.mts', './plugins/internal/surface'],
+      ['kit-tools', 'apps/web/scripts/migrate.ts', './database/migrate'],
       ['kit-testkit', 'apps/web/tests/kit/unit.ts', './unit'],
-      ['kit-testkit', 'apps/web/tests/helpers/db.ts', './helpers/db'],
+      ['kit-testkit', 'apps/web/tests/helpers/db.ts', './fixtures/db'],
+      ['kit-testkit', 'apps/web/tests/helpers/oauth.ts', './internal/oauth'],
+      // A command sits beside `src/` (`bin/`): run by path, it has no subpath.
+      ['kit-tools', 'scripts/kit-guard.mjs', null],
+      ['kit-tools', 'apps/web/scripts/dev-db.mjs', null],
       // The package root.
       ['kit-evals', 'apps/evals/kit/index.ts', '.'],
       // A file already moved is at its subpath in its package folder.

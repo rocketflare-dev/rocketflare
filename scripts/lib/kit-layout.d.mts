@@ -18,6 +18,8 @@ export interface PackageLayout {
   added?: Readonly<Record<string, string>>
   /** Modules moved in from another package after the move: their path under `src/` → that package. */
   crossed?: Readonly<Record<string, string>>
+  /** Files placed beside `src/` (kit-tools' commands): a repo path → a path under the package. */
+  beside?: Readonly<Record<string, string>>
 }
 
 export const LAYOUT_PACKAGES: readonly string[]
@@ -37,6 +39,11 @@ export function layoutDestination(
   layout?: Readonly<Record<string, PackageLayout>>
 ): string | null
 export function layoutSubpath(dest: string): string
+export function besideDestination(
+  id: string,
+  file: string,
+  layout?: Readonly<Record<string, PackageLayout>>
+): string | null
 export function layoutOrigin(
   id: string,
   dest: string,
