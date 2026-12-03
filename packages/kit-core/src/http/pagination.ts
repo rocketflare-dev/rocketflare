@@ -1,6 +1,7 @@
 /**
  * Page-based pagination glue: `paginationQuerySchema` → `{ limit, offset }`, and
- * `paginated(items, total, query)` → `{ items, pagination }` per `src/shared/pagination.ts`.
+ * `paginated(items, total, query)` → `{ items, pagination }` per
+ * `@rocketflare/kit-contracts/pagination`.
  */
 import { type PaginationQuery, paginationMeta } from '@rocketflare/kit-contracts/pagination'
 

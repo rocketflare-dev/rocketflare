@@ -1,5 +1,5 @@
 /**
- * A staging entity that might be a row we already know (D43): its candidates, each with Merge
+ * A staging entity that might be a row we already know: its candidates, each with Merge
  * ("these are the same" — a domain candidate makes it a promote), and one Keep separate ("not the
  * same"). Shown on the entity page and in the review list. Same rules as `FactDoubt`: only the
  * item's reviewer or a manager acts; no success toast; a 409 is `alert-info`.

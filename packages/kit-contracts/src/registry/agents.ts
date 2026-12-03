@@ -6,15 +6,16 @@
  * WebSocket carries an `entity.changed { entity: 'agent-run', id }` nudge.
  *
  * The kit owns NO agent key: the agents it ships are examples an app keeps, changes or deletes, so
- * their keys are the app's and arrive like any unit's (`../ai/example-agents.ts`). The closed set
- * may therefore be EMPTY — compiled alone it is `never` — and `agentKeySchema` is a refined string
- * rather than a `z.enum`, which needs a non-empty tuple.
+ * their keys are the app's and arrive like any unit's (`packages/shared/src/ai/example-agents.ts`).
+ * The closed set may therefore be EMPTY — compiled alone it is `never` — and `agentKeySchema` is a
+ * refined string rather than a `z.enum`, which needs a non-empty tuple.
  *
  * Two kinds of export. Everything that does not mention an agent key is a plain module export
  * below. Everything that EMBEDS the closed key set — the roster, the run row and every schema
  * built on it, the requests that name an agent, the stats, the run timeline — is built by
- * `buildAgentContracts(units)`, which an app calls with its unit tuple (`../ai/agents.ts` is that
- * call). `agentKeyBaseSchema` carries a key without checking it (a row, a log line).
+ * `buildAgentContracts(units)`, which an app calls with its unit tuple
+ * (`packages/shared/src/ai/agents.ts` is that call). `agentKeyBaseSchema` carries a key without
+ * checking it (a row, a log line).
  *
  * Nothing derives JSON Schema from `agentKeySchema` (a tool's input schema never embeds it, and
  * `agentInfoSchema.inputJsonSchema` is the AGENT's input), so the enum's `enum: […]` listing was
@@ -171,7 +172,7 @@ export interface AgentHitl {
  * An agent's caps. `maxTokens` / `maxCostUsd` are PER RUN — either may be absent and the
  * deployment's default applies. `dailyCostUsd` / `maxActiveRuns` are per tenant across all of this
  * agent's runs (unset = no agent-level cap); a tenant admin may lower them, never raise them
- * (`@rocketflare/shared/budgets`).
+ * (`@rocketflare/kit-contracts/budgets`).
  */
 export interface AgentBudget {
   maxTokens?: number
@@ -342,7 +343,7 @@ export type RunSettledPayload = z.infer<typeof runSettledPayloadSchema>
 /** Every event the kit emits, name → payload schema: the `kit.` namespace's whole content. */
 export const KIT_EVENTS = { [KIT_RUN_SETTLED_EVENT]: runSettledPayloadSchema } as const
 
-// ---- Bindable agents (D42) -------------------------------------------------------------------
+// ---- Bindable agents -------------------------------------------------------------------------
 
 /**
  * `GET /api/agents/bindable?event=` — the agents that opt in (`bindable`) to being started by one
@@ -407,9 +408,9 @@ export const agentToolStartEventDataSchema = z
      */
     toolCallId: z.string().optional(),
     /**
-     * `'model'`: a MODEL call the runtime recorded (`services/agents/recording.ts`) — `name` is
-     * the model, `input` counts what was sent. Not a tool the model called: the AG-UI projection
-     * and the evals export skip it. Absent: a tool call.
+     * `'model'`: a MODEL call the runtime recorded (`packages/kit-agents/src/runtime/recording.ts`)
+     * — `name` is the model, `input` counts what was sent. Not a tool the model called: the AG-UI
+     * projection and the evals export skip it. Absent: a tool call.
      */
     kind: z.literal('model').optional(),
   })
@@ -610,10 +611,11 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     maxAutonomy: maxAutonomySchema.optional(),
     /**
      * The agent's `inputSchema` as JSON Schema, produced server-side by `toolInputSchema()`
-     * (`services/ai/agent-loop.ts`). Three reasons it is this and not zod: the conversion already exists;
-     * it keeps zod off the client, which is what holds the zod-3/zod-4 boundary; and it is the SAME
-     * shape `Interrupt.responseSchema` carries, so ONE renderer serves both the run form and the
-     * `form` interrupt kind — which is why that kind costs almost nothing.
+     * (`@rocketflare/kit-ai/tool-loop/agent-loop`). Three reasons it is this and not zod: the
+     * conversion already exists; it keeps zod off the client, which is what holds the zod-3/zod-4
+     * boundary; and it is the SAME shape `Interrupt.responseSchema` carries, so ONE renderer serves
+     * both the run form and the `form` interrupt kind — which is why that kind costs almost
+     * nothing.
      */
     inputJsonSchema: jsonSchemaSchema.nullable().optional(),
   })
@@ -646,7 +648,7 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     /** The `POST /runs/batch` call that created this run; null for a single enqueue. */
     batchId: z.string().uuid().nullable().default(null),
     /**
-     * The plugin event that started this run (D42) — an agent `trigger` or a `bindable` start — e.g.
+     * The plugin event that started this run — an agent `trigger` or a `bindable` start — e.g.
      * `sites.form.submitted`; null for a run a person or a job started. Defaulted for an older server.
      */
     triggerEvent: z.string().nullable().default(null),
@@ -666,7 +668,8 @@ export function buildAgentContracts<const U extends readonly ContractUnit[]>(uni
     domain: z.string().optional(),
     /**
      * Who may see the run beyond the usual rule, stored at creation from its unit's access mode
-     * (`@rocketflare/shared/domain-grants`). Optional like `domain`: absent means `tenant`.
+     * (`@rocketflare/kit-contracts/org/domain-grants`). Optional like `domain`: absent means
+     * `tenant`.
      */
     visibility: rowVisibilitySchema.optional(),
     /**

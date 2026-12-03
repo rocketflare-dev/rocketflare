@@ -1,9 +1,10 @@
 /**
  * kit-core's relation parts: the `many()` (and `one()`) fields kit-core puts on `users` and
  * `tenants`, spread by the shell's one `relations()` call per table (`db/schema/relations.ts`).
- * `./ai-relations.ts` says why a part and not a second `relations()` call. kit-core owns `users` and
- * `tenants` themselves, but their `relations()` calls are still the shell's: an app adds its own
- * fields there, and drizzle allows one call per table. Not re-exported by `./core.ts`.
+ * `@rocketflare/kit-ai/relations` says why a part and not a second `relations()` call. kit-core
+ * owns `users` and `tenants` themselves, but their `relations()` calls are still the shell's: an
+ * app adds its own fields there, and drizzle allows one call per table. Not re-exported by
+ * `./schema.ts`.
  */
 import type { TableRelationsHelpers } from 'drizzle-orm'
 import { activityEvents } from './activity/internal/tables/activity-events'

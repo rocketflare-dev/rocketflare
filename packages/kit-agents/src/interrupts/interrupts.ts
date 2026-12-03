@@ -394,10 +394,10 @@ const JSON_TYPE_OF = (value: unknown): string => {
  *
  * *A client that can edit tool arguments is a client that can call anything*, so an edit is never
  * taken on trust — but this is **defence in depth, not a JSON Schema implementation**: the real
- * gate is `runHandler` (`services/ai/agent-loop.ts`), which re-parses the input with the tool's own zod
- * schema immediately before the handler runs, on both the fresh and the resumed path. What this
- * catches is the class of edit worth a 400 rather than a wasted model turn — a wrong shape, a
- * missing required argument, an unexpected key, a value outside an enum.
+ * gate is `runHandler` (`@rocketflare/kit-ai/tool-loop/agent-loop`), which re-parses the input with
+ * the tool's own zod schema immediately before the handler runs, on both the fresh and the resumed
+ * path. What this catches is the class of edit worth a 400 rather than a wasted model turn — a
+ * wrong shape, a missing required argument, an unexpected key, a value outside an enum.
  *
  * An ask with no stored schema returns no issues: there is nothing to check against, and the zod
  * pass still stands between the edit and the tool.

@@ -1,5 +1,5 @@
 /**
- * `emitEvent` — the one implementation behind every context's `ctx.emit` (D42).
+ * `emitEvent` — the one implementation behind every context's `ctx.emit`.
  *
  * The order is the contract: **validate → record → queue one delivery per subscriber → mark
  * dispatched.** The emitter never runs a handler (routes enqueue, never run), and the payload never

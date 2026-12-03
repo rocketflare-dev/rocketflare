@@ -1,8 +1,8 @@
 /**
- * kit-core as a unit of the app's `kit.units` (`api/units.ts`): the tenant role matrix the app
+ * kit-core as a unit of the app's `kit.units` (`units/units.ts`): the tenant role matrix the app
  * chose (`kit.roles`), the core job handlers, the nightly core retention and the `avatars` and
  * `uploads` upload targets. The other kit packages carry theirs in their own units
- * (`services/ai/kit-unit.ts`, `services/agents/kit-unit.ts`, `services/mcp/kit-unit.ts`), so
+ * (`@rocketflare/kit-ai/unit`, `@rocketflare/kit-agents/unit`, `@rocketflare/kit-mcp/unit`), so
  * kit-core's dispatch names none of them.
  *
  * Adding a core job type: a variant in `CORE_JOB_VARIANTS` (`packages/shared/src/jobs.ts`), a

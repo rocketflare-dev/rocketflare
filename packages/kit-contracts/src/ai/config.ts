@@ -2,8 +2,8 @@
  * Tenant AI configuration contracts: the provider enum, the sanitised `ai_configs` row the
  * API returns (`hasCredential`, never the key), the write-only upsert body, the connection test
  * and the readiness summary the Home checklist / settings page render. `PROVIDER_PRESETS` and
- * `DEFAULT_MODELS` are data both the settings form and `services/ai/providers.ts` read, so the
- * form cannot offer a base URL or default model the server does not know.
+ * `DEFAULT_MODELS` are data both the settings form and `packages/kit-ai/src/models/providers.ts`
+ * read, so the form cannot offer a base URL or default model the server does not know.
  */
 import { z } from 'zod'
 
@@ -52,9 +52,10 @@ export const ADAPTIVE_THINKING_MIN_MAX_TOKENS = 4096
  * Thinking, per chat config. OFF by default and sent explicitly where the model takes it — a
  * reasoning model left to its own devices bills for thinking the chat surface then discards.
  * Turning it on is an operator's deliberate cost decision. What "off" and "on" become on the wire
- * is per MODEL (`./models.ts`): a budget for Claude 4.5 and earlier, adaptive thinking for 4.6+,
- * the lowest `reasoning.effort` for an OpenAI reasoning model — and some models (Opus 5.5, Fable)
- * cannot be told not to think at all. `budgetTokens` is read only where the model takes a budget.
+ * is per MODEL (`./internal/models.ts`): a budget for Claude 4.5 and earlier, adaptive thinking for
+ * 4.6+, the lowest `reasoning.effort` for an OpenAI reasoning model — and some models (Opus 5.5,
+ * Fable) cannot be told not to think at all. `budgetTokens` is read only where the model takes a
+ * budget.
  */
 const thinkingSchema = z.object({
   enabled: z.boolean(),
@@ -255,7 +256,8 @@ const DEFAULT_CHAT_MODELS: Partial<Record<AiProvider, string>> = {
 
 /**
  * The zero-key reranker: Workers AI's BGE cross-encoder. Its raw scores are logits, mapped to
- * [0, 1] by a sigmoid (`services/ai/rerank.ts`) so every reranker's score reads on one scale.
+ * [0, 1] by a sigmoid (`@rocketflare/kit-ai/models/internal/rerank`) so every reranker's score
+ * reads on one scale.
  */
 export const WORKERS_AI_RERANK_MODEL = '@cf/baai/bge-reranker-base'
 

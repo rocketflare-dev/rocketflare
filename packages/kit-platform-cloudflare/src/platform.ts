@@ -1,7 +1,8 @@
 /**
  * The Cloudflare `Platform`: the app's Worker bindings mapped to kit-core's neutral interface
- * (`../types.ts`). Called by the app's `src/kit.ts` once per invocation — cheap closures, no I/O,
- * never cached. Every member is built here; each answers `null` without its binding.
+ * (`@rocketflare/kit-core/platform/types`). Called by the app's `src/kit.ts` once per invocation —
+ * cheap closures, no I/O, never cached. Every member is built here; each answers `null` without its
+ * binding.
  */
 import type { CoreConfig } from '@rocketflare/kit-core/config'
 import type { JobsQueue, Platform } from '@rocketflare/kit-core/platform/types'

@@ -224,7 +224,7 @@ export async function updateGroup(
 // ---- Deleting, and what it costs --------------------------------------------------------------
 
 // `countGroupGrants` — what a group still grants, and the 409 the delete route quotes — lives in
-// `services/access.ts`, beside the visibility registry that answers it. Importing it
+// `permissions/internal/access.ts`, beside the visibility registry that answers it. Importing it
 // here instead would close a module cycle: access.ts already imports this file.
 
 export async function groupIdsOfType(

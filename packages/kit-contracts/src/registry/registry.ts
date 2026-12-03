@@ -8,9 +8,9 @@
  *
  * The app fills two keys, each where every program that needs it already looks:
  *
- * - `units`, in the module every composer imports (`../units.ts`):
+ * - `units`, in the module every composer imports (`packages/shared/src/units.ts`):
  *
- *       declare module './kit/registry' {
+ *       declare module '@rocketflare/kit-contracts/registry/registry' {
  *         interface KitRegistry { units: typeof CONTRACT_UNITS }
  *       }
  *
@@ -18,7 +18,7 @@
  *   and `objectBucket`, its raw object-store bucket — all from the web app's own `src/env.ts`
  *   (this package never names a platform type, so the app's side supplies them):
  *
- *       declare module '@rocketflare/shared/kit/registry' {
+ *       declare module '@rocketflare/kit-contracts/registry/registry' {
  *         interface KitRegistry {
  *           bindings: AppBindings
  *           emailMessage: ForwardableEmailMessage
@@ -54,9 +54,10 @@ export type RegisteredUnits = KitRegistry extends { units: infer U extends reado
 
 /**
  * The app's tenant roles: the kit's four (`owner`, `admin`, `member`, `support`) and the ones it
- * adds. The app registers the union its role declaration gives, beside `units` (`../units.ts`):
+ * adds. The app registers the union its role declaration gives, beside `units`
+ * (`packages/shared/src/units.ts`):
  *
- *     declare module './kit/registry' {
+ *     declare module '@rocketflare/kit-contracts/registry/registry' {
  *       interface KitRegistry { roles: RoleKeyFrom<typeof APP_ROLES> }
  *     }
  *

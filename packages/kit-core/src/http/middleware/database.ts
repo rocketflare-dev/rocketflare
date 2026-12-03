@@ -7,15 +7,15 @@
  *
  * Everything a request defers goes through `deferOrAwait` (route `defer`, the auth middleware's
  * session touch, the tracer's flush, the public-site cache), which records it on the request's
- * tracker (`platform/deferred.ts`); the close waits for all of it, so deferred work never queries a
- * closed handle and never reopens one (postgres.js 3.x reconnects on a query after `end()` and the
- * new connection is never ended).
+ * tracker (`platform/internal/deferred.ts`); the close waits for all of it, so deferred work never
+ * queries a closed handle and never reopens one (postgres.js 3.x reconnects on a query after
+ * `end()` and the new connection is never ended).
  *
  * Test mechanism (no hooks in src/): tests call `app.request(path, init, env, ctx)` with a real
- * `ExecutionContext` mock (tests/mocks/bindings.ts) whose `waitUntil` collects promises, and
- * `tests/helpers/request.ts` awaits them — the production close path runs verbatim. If no
- * ExecutionContext is available (Hono's `executionCtx` getter throws) the close is awaited inline,
- * still after the deferred work.
+ * `ExecutionContext` mock (@rocketflare/kit-platform-cloudflare/testing/internal/bindings) whose
+ * `waitUntil` collects promises, and `tests/helpers/request.ts` awaits them — the production close
+ * path runs verbatim. If no ExecutionContext is available (Hono's `executionCtx` getter throws) the
+ * close is awaited inline, still after the deferred work.
  *
  * Runs on ASSETS paths too, deliberately unconditional: neither driver connects until the first
  * query, so a request that never queries costs nothing and `close()` is a no-op.

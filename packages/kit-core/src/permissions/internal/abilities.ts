@@ -1,6 +1,6 @@
 /**
  * One person's ability, as CASL rules: the global admin's `manage all`, or the role matrix's cells
- * for their tenant role (`./roles.ts`, the app's `kit.roles`, carried by kit-core's unit), then
+ * for their tenant role (`../roles.ts`, the app's `kit.roles`, carried by kit-core's unit), then
  * each unit's `grants`, then the feature `access` rules. Pure: no logger, no DB, no Hono. The
  * server builds it (the auth middleware, an API key, an MCP token, an agent run's requester, a
  * plugin's `memberCan`); the UI's `AbilityProvider` only unpacks the rules it is sent
@@ -37,7 +37,7 @@ export interface AbilityContext {
    */
   domainRoles?: DomainRoles
   /**
-   * Who is asking (`./conditions.ts`): what a cell's condition names ("the runs THEY requested").
+   * Who is asking (`../conditions.ts`): what a cell's condition names ("the runs THEY requested").
    * Absent or null: every conditional rule matches nothing — a caller that did not say who is
    * asking holds only the unconditional rules.
    */
@@ -195,9 +195,9 @@ export function roleMatrixIfAny(
 /**
  * The role matrix `ability` was compiled from — the app's `kit.roles`, as kit-core's unit carried
  * it to `buildAbility`. What the role PROPERTIES of a request are read from
- * (`api/middleware/permissions.ts`), so they can never come from another matrix than its rules.
- * Undefined for an ability `buildAbility` did not make (the empty ability, rules unpacked in the
- * browser).
+ * (`http/middleware/internal/permissions.ts`), so they can never come from another matrix than its
+ * rules. Undefined for an ability `buildAbility` did not make (the empty ability, rules unpacked in
+ * the browser).
  */
 export function abilityRoles(ability: object | null | undefined): RoleMatrix<string> | undefined {
   return ability ? COMPILED_FROM.get(ability) : undefined

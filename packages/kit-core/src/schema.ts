@@ -7,7 +7,7 @@
  * the barrel composes them. A relation part (a `many()` field on a table another package owns) is
  * not a schema member and lives beside the entry (`pkg/<package>-relations.ts`); the shell's
  * `relations.ts` spreads the parts into its one `relations()` call per table; kit-core's own fields
- * on `users` and `tenants` are `./core-relations.ts`. A package's database type (`KitDatabase` over
+ * on `users` and `tenants` are `./relations.ts`. A package's database type (`KitDatabase` over
  * its tables and the lower packages': `CoreSchema` in `db/client.ts`, `pkg/<package>-database.ts`
  * above it) is not a schema member either.
  */

@@ -2,7 +2,7 @@
  * `ModelRuntime` and `DocumentConverter` over the Workers AI binding (`AI`, the toml's `[ai]`).
  * The only file that reads `AI` for the kit; kit code holds `platform.ai` / `platform.converter`
  * and never sees the binding. The adapters that shape a model's inputs and answers (chat,
- * embeddings, rerank) stay in `api/services/ai/`, written against `ModelRuntime`.
+ * embeddings, rerank) stay in kit-ai's `models/`, written against `ModelRuntime`.
  *
  * Both answer `null` without the binding: a copy that removed `[ai]` from both tomls (the
  * zero-spend switch), a local run under `DEV_WORKERS_AI=off` (`scripts/lib/dev-ai.mjs`), a test env

@@ -8,7 +8,7 @@
  * `AuthProvider` also owns the global 401 handler: a stale session drops the cache and sends
  * the reader to `/login?returnUrl=`. Provider order: QueryClientProvider → AuthProvider →
  * AbilityProvider → BrowserRouter, so this file never calls `useNavigate`; it goes through
- * `lib/navigation.ts`.
+ * `navigation/navigation.ts`.
  */
 import type {
   LogoutResponse,

@@ -1,5 +1,5 @@
 /**
- * Human-in-the-loop timing and routing (D44 phase 3), around the interrupt machinery in
+ * Human-in-the-loop timing and routing, around the interrupt machinery in
  * `interrupts.ts`:
  *
  * - **Timing** (`askTiming`): an ask's deadline is the agent's `meta.hitl.timeout`, capped at

@@ -8,8 +8,8 @@
  * child's included, which is what the budget meters).
  *
  * The timeline itself (`agentRunTimelineSchema`) embeds the run and its children's agent keys, so
- * it is built by `buildAgentContracts` (`./agents.ts`) from these parts; `../ai/agent-timeline.ts`
- * re-exports the app's.
+ * it is built by `buildAgentContracts` (`./agents.ts`) from these parts;
+ * `packages/shared/src/ai/agent-timeline.ts` re-exports the app's.
  */
 import { z } from 'zod'
 
@@ -38,7 +38,7 @@ export type AgentTimelineEntry = z.infer<typeof agentTimelineEntrySchema>
 
 /**
  * What a run (or a run and every run it spawned) spent — a part of the timeline for its builder,
- * not a contract of its own (`../ai/agent-timeline.ts` does not re-export it).
+ * not a contract of its own (`packages/shared/src/ai/agent-timeline.ts` does not re-export it).
  */
 export const agentTimelineSpendSchema = z.object({
   calls: z.number().int().nonnegative(),

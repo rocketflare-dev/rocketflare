@@ -3,10 +3,10 @@
  * the app's units open, each built by its generic builder (`./jobs.ts`, `./agents.ts`,
  * `./features.ts`, `./realtime.ts`) from the same unit tuple, with the tuple itself beside them.
  *
- * The app builds it once (`../contracts.ts`) and hands it to the kit: a request carries it
- * (`contractsOf(c)`), a job, cron, email or Workflow step its context, the jobs capability its job
- * schemas, a tool script its shell entry's argument. Kit code never imports the app's object; it
- * takes the slice it needs as a parameter, typed {@link KitContractsSlice}.
+ * The app builds it once (`packages/shared/src/contracts.ts`) and hands it to the kit: a request
+ * carries it (`contractsOf(c)`), a job, cron, email or Workflow step its context, the jobs
+ * capability its job schemas, a tool script its shell entry's argument. Kit code never imports the
+ * app's object; it takes the slice it needs as a parameter, typed {@link KitContractsSlice}.
  *
  * Generic like the rest of `src/kit/`: it imports zod-built siblings only, never the app's unit
  * lists, so a package compiled alone sees the kit's own members (`RegisteredUnits` is empty).

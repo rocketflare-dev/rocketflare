@@ -1,12 +1,12 @@
 /**
  * The Worker's `email` entry: `emailHandler(host)` runs kit-core's `dispatchEmail` over an
- * invocation built from the app's host (`./invocation.ts`).
+ * invocation built from the app's host (`./internal/invocation.ts`).
  *
  * The message is passed as it arrives, not copied field by field into an `InboundEmail` as the
  * queue entry copies its batch: Cloudflare's `ForwardableEmailMessage` already IS an
  * `InboundEmail`, and a plugin's handler is typed against the runtime's message
- * (`EmailHandler` in `plugins/api/email.ts`) and may use a member the neutral type does not name
- * (`reply`). The dispatch itself reads only the neutral members.
+ * (`EmailHandler` in `@rocketflare/kit-sdk/email`) and may use a member the neutral type does not
+ * name (`reply`). The dispatch itself reads only the neutral members.
  *
  * Local testing against `wrangler dev`:
  *   curl -X POST 'http://localhost:3001/cdn-cgi/handler/email?from=me@example.com&to=receipts@example.com' \

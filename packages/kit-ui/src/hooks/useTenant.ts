@@ -3,8 +3,8 @@
  * only) and delete (owner, slug confirmation). Every mutation that changes what `/auth/session`
  * reports (name, slug, membership) also refreshes the session.
  *
- * Each request is its route's contract (`@rocketflare/shared/routes/tenant`): create answers the
- * new organisation, which the caller then selects; delete answers nothing, so the session is
+ * Each request is its route's contract (`@rocketflare/kit-contracts/routes/tenant`): create answers
+ * the new organisation, which the caller then selects; delete answers nothing, so the session is
  * refreshed and `ProtectedRoute` routes.
  */
 

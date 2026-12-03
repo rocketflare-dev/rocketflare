@@ -1,6 +1,6 @@
 /**
  * The OAuth 2.1 authorization server behind `/mcp`: authorization requests, consent, the
- * authorization code, and the token endpoint's two grants. The routes (`routes/oauth.ts`) are thin;
+ * authorization code, and the token endpoint's two grants. The routes (`oauth-router.ts`) are thin;
  * every rule is here.
  *
  * The flow, and what each step holds to:

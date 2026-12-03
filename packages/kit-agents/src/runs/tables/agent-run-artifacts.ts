@@ -12,10 +12,10 @@
  * `kind` is a real column as well as `data`'s discriminant so `(tenant_id, kind)` can index it;
  * `agentArtifactSchema`'s refinement is what stops the two drifting.
  *
- * Size caps live in the contract (`@rocketflare/shared/ai/artifacts`), not here: an artifact bigger
- * than they allow belongs in R2 as a `file` artifact, and `document` / `file` kinds carry **ids,
- * never content**, because those bytes already sit behind routes that enforce tenancy and, for a
- * document, group visibility.
+ * Size caps live in the contract (`@rocketflare/kit-contracts/ai/artifacts`), not here: an artifact
+ * bigger than they allow belongs in R2 as a `file` artifact, and `document` / `file` kinds carry
+ * **ids, never content**, because those bytes already sit behind routes that enforce tenancy and,
+ * for a document, group visibility.
  */
 import type { AgentArtifactData } from '@rocketflare/kit-contracts/ai/artifacts'
 import { AGENT_ARTIFACT_KINDS } from '@rocketflare/kit-contracts/ai/artifacts'
@@ -37,9 +37,9 @@ export const agentRunArtifacts = pgTable(
     /** The agent's own name for this artifact: the UPSERT key, so a redraft replaces itself. */
     key: text('key').notNull(),
     /**
-     * The closed set from `@rocketflare/shared/ai/artifacts`, used DIRECTLY rather than mirrored
-     * into a local `*_VALUES` const so the column and the contract cannot drift. Text, so a sixth
-     * kind is a contract change and not a migration.
+     * The closed set from `@rocketflare/kit-contracts/ai/artifacts`, used DIRECTLY rather than
+     * mirrored into a local `*_VALUES` const so the column and the contract cannot drift. Text, so
+     * a sixth kind is a contract change and not a migration.
      */
     kind: text('kind', { enum: AGENT_ARTIFACT_KINDS }).notNull(),
     title: text('title').notNull(),

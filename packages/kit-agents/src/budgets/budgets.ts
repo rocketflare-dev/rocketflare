@@ -1,8 +1,9 @@
 /**
- * Budgets above the run: per agent, per domain, per tenant, and chat (`@rocketflare/shared/budgets`).
+ * Budgets above the run: per agent, per domain, per tenant, and chat
+ * (`@rocketflare/kit-contracts/budgets`).
  *
  * **The chain, tightest first: run → agent → domain → tenant.** The run's own caps live in the
- * meter (`agents/budget.ts`). Above it, each level has a CEILING from code or config —
+ * meter (`budgets/meter.ts`). Above it, each level has a CEILING from code or config —
  * `meta.budget.dailyCostUsd` / `maxActiveRuns`, `defineDomain({ budget })`, and
  * `AGENT_TENANT_DAILY_COST_USD` / `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` — and a tenant admin may lower
  * an agent's or a domain's with one `budget_overrides` row. The cap that applies is the lower of

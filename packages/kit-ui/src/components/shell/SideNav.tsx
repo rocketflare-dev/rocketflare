@@ -1,7 +1,8 @@
 /**
  * The side nav: renders the app's nav (`useKitUi().nav`, the app's `ui/nav.ts` with every unit's
  * groups spliced in) filtered by `useNavGuard`, one item active at a time. The nav's shapes and
- * pure functions are `lib/nav-config.ts`; the shapes are re-exported here, where an app names them.
+ * pure functions are `navigation/nav-config.ts`; the shapes are re-exported here, where an app
+ * names them.
  */
 import { ChevronLeftIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import { type ReactNode, useSyncExternalStore } from 'react'

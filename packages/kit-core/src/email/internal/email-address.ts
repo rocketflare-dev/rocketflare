@@ -1,7 +1,8 @@
 /**
- * Recipient-address helpers for the inbound email seam (`api/email.ts`), in a LEAF module with no
- * imports so `@/plugins/api` can re-export them without reading the plugin barrel — `api/email.ts`
- * reads it at module scope, and a plugin importing that module back would close a cycle.
+ * Recipient-address helpers for the inbound email seam (`email/internal/inbound.ts`), in a LEAF
+ * module with no imports so `@/plugins/api` can re-export them without reading the plugin barrel —
+ * `email/internal/inbound.ts` reads it at module scope, and a plugin importing that module back
+ * would close a cycle.
  */
 
 /** The catch-all local part. */

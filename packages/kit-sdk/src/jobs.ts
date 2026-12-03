@@ -86,7 +86,7 @@ export interface BackgroundMethods {
    */
   startAgentRun(input: StartAgentRunInput): Promise<StartedAgentRun>
   /**
-   * Emit a declared plugin event (D42) for one organisation: validated against the declaration
+   * Emit a declared plugin event for one organisation: validated against the declaration
    * (400), recorded in `plugin_events`, one delivery queued per subscriber; never runs a handler.
    * Pass an `idempotencyKey` naming the thing (`submission:<id>`) so a redelivered job emits once.
    */

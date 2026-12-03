@@ -1,7 +1,7 @@
 /**
  * A neutral `PublicSiteSwitches` (`src/platform/types.ts`) held in memory: the fake for a test of
  * platform-neutral code that reads or bumps a unit's kill-switch value
- * (`services/public-site-switch.ts`) without a KV namespace. `writes` records every write in order.
+ * (`org/public-site-switch.ts`) without a KV namespace. `writes` records every write in order.
  * Values never expire, as the interface promises.
  */
 import type { PublicSiteSwitches } from '../platform/types'

@@ -1,10 +1,12 @@
 /**
- * `domain_grants` — "group X holds role R in unit D" (`@rocketflare/shared/domain-grants`).
+ * `domain_grants` — "group X holds role R in unit D"
+ * (`@rocketflare/kit-contracts/org/domain-grants`).
  *
  * A grant raises a person's role inside one unit (an app domain or a plugin) to the best role any
  * of their groups holds there; it never lowers one and never reaches core subjects. With no rows,
- * every request resolves exactly as before. Read in the session query (`auth/sessions.ts`) and by
- * `services/domain-grants.ts` for every other credential.
+ * every request resolves exactly as before. Read in the session query
+ * (`identity/sessions/internal/sessions.ts`) and by `org/internal/domain-grants.ts` for every other
+ * credential.
  *
  * `domain` is a unit id with no foreign key: units are code, not rows. A grant naming a unit that
  * is no longer installed is inert, and comes back into force if the unit does. `role` is plain text

@@ -62,8 +62,9 @@ import type { AgentToolContext } from './ai'
 import type { EmailHandler } from './email'
 import type { PluginUploadTarget } from './uploads'
 
-// The public-surface slot types are kit-core's (`api/middleware/public-types.ts`), so the
-// middleware that serves them names no plugin type; a plugin imports them from here, as ever.
+// The public-surface slot types are kit-core's
+// (`@rocketflare/kit-core/http/middleware/internal/public-types`), so the middleware that serves
+// them names no plugin type; a plugin imports them from here, as ever.
 export type {
   PluginPublicMount,
   PluginPublicMountOptions,
@@ -130,7 +131,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * Whole websites on hostnames of their own: on a claimed host this router answers every path and
    * core is unreachable. Host claims are checked by `tests/config/plugins.test.ts`
    * (`publicSiteIssues`); at runtime a bad claim is ignored and logged. The host caches, throttles
-   * and sets the public CSP (`api/middleware/public-sites.ts`).
+   * and sets the public CSP (`@rocketflare/kit-core/http/middleware/public-sites`).
    */
   publicSites?: PublicSitesDeclaration
   /**
@@ -145,8 +146,9 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * "SSO required" for the emails one of this plugin's connections claims (a DNS-verified domain):
    * answer `{ required: true, methodId }` — `methodId` one of THIS plugin's `loginMethods(cfg)` ids,
    * where the login page sends the person — or `null` for an address it does not claim. Asked once
-   * per sign-in attempt (`api/auth/sso-policy.ts`), never per request, with every installed
-   * plugin's policy in parallel: keep it to one indexed lookup on the email's domain.
+   * per sign-in attempt (`@rocketflare/kit-core/identity/sign-in/sso-policy`), never per request,
+   * with every installed plugin's policy in parallel: keep it to one indexed lookup on the email's
+   * domain.
    *
    * The HOST enforces it on every kit method — the magic-link request (a token-free "use single
    * sign-on" email instead of a link, still 202) and verify, the Google / Microsoft / OIDC callback,
@@ -199,7 +201,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   knowledgeSources?: (scope: AccessScope) => readonly string[] | Promise<readonly string[]>
   /**
-   * Knowledge entity types (D43) whose rows extraction may attach facts to — composed with every
+   * Knowledge entity types whose rows extraction may attach facts to — composed with every
    * other unit's by `knowledgeEntityTypes()`. Each `type` is `<unit id>.<name>` (a bare name is
    * refused); fact keys are snake_case and every value schema renders as JSON
    * schema; `table` (optional — without one the type lives only as staging entities) is one of
@@ -219,16 +221,17 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   scheduledTasks?: Readonly<Record<string, ScheduledTask[]>>
   /**
    * Inbound email (Cloudflare Email Routing → the Worker's `email` handler), read from
-   * `kit.units` by `emailHandlersOf` in `api/email.ts` and matched on the recipient's local part (`receipts` takes
-   * `receipts@…` and `receipts+tag@…`; `*` is the catch-all). The host opens the DB client, rejects
-   * a message nobody claims and turns a throw into a temporary failure the sender retries; it does
-   * NOT parse MIME, resolve a tenant, store the message or check who sent it — all of that is the
-   * handler's, which should stay short and enqueue the real work. Routing an address to the Worker
-   * is a Cloudflare dashboard (or API) step per zone; nothing here or in a toml declares it.
+   * `kit.units` by `emailHandlersOf` in `@rocketflare/kit-core/email/internal/inbound` and matched
+   * on the recipient's local part (`receipts` takes `receipts@…` and `receipts+tag@…`; `*` is the
+   * catch-all). The host opens the DB client, rejects a message nobody claims and turns a throw
+   * into a temporary failure the sender retries; it does NOT parse MIME, resolve a tenant, store
+   * the message or check who sent it — all of that is the handler's, which should stay short and
+   * enqueue the real work. Routing an address to the Worker is a Cloudflare dashboard (or API) step
+   * per zone; nothing here or in a toml declares it.
    */
   emailHandlers?: readonly EmailHandler[]
   /**
-   * Subscriptions to plugin events (D42) — this plugin's own or any other installed plugin's,
+   * Subscriptions to plugin events — this plugin's own or any other installed plugin's,
    * named by `event` and declared in some `SharedPlugin.events`. Each entry gets its OWN queued
    * `event.deliver` job per event (`handler:<id>:<name>`), so one failing handler retries alone.
    * The handler receives the event, re-read from `plugin_events` and re-validated, and the job's
@@ -281,7 +284,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * a path relative to `apps/web/` (`src/plugins/<id>/…`) mapped to the REASON it is correct.
    */
   unscopedAllowlist?: Readonly<Record<string, string>>
-  /** Rows of this plugin that a group may restrict. Read by `services/access.ts`. */
+  /** Rows of this plugin that a group may restrict. Read by `@rocketflare/kit-core/permissions/internal/access`. */
   visibilityResources?: readonly VisibilityResource[]
   hooks?: {
     /**
@@ -346,7 +349,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * For a unit that serves the organisation's content where the doors do not look — its own
      * edge or KV copy of a page, a CDN, a search index another service reads — and must drop it
      * (or warm it again). The kit's own public-site cache needs nothing here: the switch is part
-     * of its key (`api/services/public-site-switch.ts`).
+     * of its key (`packages/kit-core/src/org/public-site-switch.ts`).
      */
     onUnitToggled?: (
       db: Database,

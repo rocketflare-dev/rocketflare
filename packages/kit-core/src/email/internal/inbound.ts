@@ -14,8 +14,8 @@
  * the ordinary CPU limit, and a message the handler throws on is retried by the sending server
  * (a temporary failure), never silently dropped.
  *
- * The Worker's `email` entry (`platform/cloudflare/email.ts`) builds the invocation and calls
- * `dispatchEmail`; the dispatch reads only the neutral `InboundEmail`.
+ * The Worker's `email` entry (`@rocketflare/kit-platform-cloudflare/email`) builds the invocation
+ * and calls `dispatchEmail`; the dispatch reads only the neutral `InboundEmail`.
  */
 
 import { platformActingAs } from '../../jobs/internal/job-actor'
@@ -34,7 +34,7 @@ export type EmailContext = TaskContext
 
 /**
  * One handler, generic over the message type it is written against: kit-core dispatches the
- * neutral `InboundEmail`; a plugin's handler (`plugins/api/email.ts`) is typed against the
+ * neutral `InboundEmail`; a plugin's handler (`@rocketflare/kit-sdk/email`) is typed against the
  * runtime's message, which is one. `handle` is a METHOD so such a handler still fits here.
  */
 export interface EmailHandler<M extends InboundEmail = InboundEmail> {

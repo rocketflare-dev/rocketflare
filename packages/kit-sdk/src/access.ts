@@ -17,12 +17,13 @@
  * - **A row the reader may not see answers the SAME 404 as one that does not exist**, or the API
  *   is an existence oracle.
  *
- * `sharedWithMyGroups` comes from `services/access-sql.ts`, the LEAF half of the access module,
- * and not from `services/access.ts`, which composes the registry by reading the plugin barrel. That
- * split exists for this import: a plugin's visibility resource needs the SQL at module scope, and
- * taking it from the composing module resolves the cycle with `serverUnits` still `undefined` —
- * `undefined.flatMap` at IMPORT time, which takes the Worker down rather than failing one request
- * (measured; `docs/CONCEPTS.md` §16).
+ * `sharedWithMyGroups` comes from `@rocketflare/kit-core/permissions/internal/access-sql`, the LEAF
+ * half of the access module, and not from `@rocketflare/kit-core/permissions/internal/access`,
+ * which composes the registry by reading the plugin barrel. That split exists for this import: a
+ * plugin's visibility resource needs the SQL at module scope, and taking it from the composing
+ * module resolves the cycle with `serverUnits` still `undefined` — `undefined.flatMap` at IMPORT
+ * time, which takes the Worker down rather than failing one request (measured; `docs/CONCEPTS.md`
+ * §16).
  */
 
 import { sharedWithMyGroups } from '@rocketflare/kit-core/permissions/internal/access-sql'

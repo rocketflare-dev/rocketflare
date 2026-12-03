@@ -1,7 +1,7 @@
 /**
- * kit-mcp as a unit of the app's `kit.units` (`api/units.ts`): the MCP server's nightly retention,
- * and the rule that a person's AI-client connections end with their membership (or everywhere,
- * with a block), in the transaction that ended it.
+ * kit-mcp as a unit of the app's `kit.units` (`@rocketflare/kit-core/units/units`): the MCP
+ * server's nightly retention, and the rule that a person's AI-client connections end with their
+ * membership (or everywhere, with a block), in the transaction that ended it.
  */
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'

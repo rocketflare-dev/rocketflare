@@ -2,10 +2,10 @@
  * WHO a piece of work acts for: one type, three kinds.
  *
  * - **person**: somebody signed in, by the credential `via` names. Built only where an ability is
- *   built (the cookie session and `tenantAuthContext` in `api/middleware/auth.ts`; a run's
+ *   built (the cookie session and `tenantAuthContext` in `http/middleware/auth.ts`; a run's
  *   requester, a plugin callback and a queued job's re-derived enqueuer in
- *   `api/services/member-ability.ts`). It is what the role matrix's conditions name ("the runs THEY
- *   requested"): `ACTOR_FIELDS` reads it.
+ *   `permissions/internal/member-ability.ts`). It is what the role matrix's conditions name ("the
+ *   runs THEY requested"): `ACTOR_FIELDS` reads it.
  * - **system**: work with no person behind it, done by a unit — a queued job, a cron task, an event
  *   delivery, an inbound email, an agent run nobody requested. Built ONLY by the kit's dispatchers,
  *   through `systemActor(unit)` (`./system-actor.ts`, an internal entry neither an app's shell nor

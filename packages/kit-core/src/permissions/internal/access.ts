@@ -5,9 +5,9 @@
  * and "is this particular row yours" is always a predicate in the query. Groups follow that rule
  * exactly — each restrictable resource's predicate returns a `SQL` fragment that is **ANDed with
  * the tenant predicate and never replaces it**. Every resource is a unit's `visibilityResources`
- * entry: kit-ai's documents (`ai/document-visibility.ts`, `visibleDocuments(scope)`) and an
- * installed plugin's (the analytics plugin's dashboards are one). kit-core knows none of their
- * tables.
+ * entry: kit-ai's documents (`packages/kit-ai/src/knowledge/documents/document-visibility.ts`,
+ * `visibleDocuments(scope)`) and an installed plugin's (the analytics plugin's dashboards are one).
+ * kit-core knows none of their tables.
  *
  * The predicate reads: the resource is tenant-wide, OR the reader owns it, OR the reader is in one
  * of the groups it was shared with. `bypass` (admin, owner, support, global admin) drops the
@@ -105,9 +105,10 @@ export type VisibilityUnit = Pick<CoreUnit, 'visibilityResources'>
 /**
  * Every unit's restrictable resources, in unit order, from the list the caller holds
  * (`unitsOf(c)`, a job's or a context's `units`). The kit's documents are kit-ai's, carried on its
- * unit (`ai/document-visibility.ts`), and the kit's units come first, so they lead. Read per call,
- * never at import: a plugin's resource sits in a module that imports this one, so a list composed
- * at module scope would read the plugin barrel while it is still evaluating.
+ * unit (`packages/kit-ai/src/knowledge/documents/document-visibility.ts`), and the kit's units come
+ * first, so they lead. Read per call, never at import: a plugin's resource sits in a module that
+ * imports this one, so a list composed at module scope would read the plugin barrel while it is
+ * still evaluating.
  */
 export function visibilityResources(
   units: readonly VisibilityUnit[]
@@ -254,8 +255,8 @@ export async function grantsOn(
 }
 
 /**
- * Re-exported so every existing importer of `services/access` is unchanged. The definitions now
- * live in the LEAF `./access-sql`, because this module reads the plugin barrel: anything an
- * installed plugin needs at module scope has to come from a file that does not.
+ * Re-exported so every existing importer of `permissions/internal/access` is unchanged. The
+ * definitions now live in the LEAF `./access-sql`, because this module reads the plugin barrel:
+ * anything an installed plugin needs at module scope has to come from a file that does not.
  */
 export { type AccessScope, sharedWithMyGroups } from './access-sql'

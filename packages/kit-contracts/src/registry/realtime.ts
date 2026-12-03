@@ -3,10 +3,12 @@
  * changed (its `type`, optionally an `entity.changed` payload `{ entity, id }`) and the client
  * re-queries — it never treats a payload as state. `REALTIME_INVALIDATIONS` maps each event type
  * to the TanStack query-key ROOTS the UI invalidates (the `queryKeys.<family>.all` prefixes in
- * `apps/web/src/ui/lib/query-keys.ts`); the server emits, the UI reacts, both through this file.
+ * `packages/kit-ui/src/api/query-keys.ts`); the server emits, the UI reacts, both through this
+ * file.
  *
  * The generic half: the event types are the kit's own closed set, and `buildRealtime(units)`
- * composes the invalidation map (`../realtime.ts` calls it with the app's unit tuple).
+ * composes the invalidation map (`packages/shared/src/realtime.ts` calls it with the app's unit
+ * tuple).
  */
 import { z } from 'zod'
 import type { ContractUnit } from './units'

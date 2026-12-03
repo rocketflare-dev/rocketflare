@@ -1,7 +1,7 @@
 /**
  * The jobs producer: `enqueueJob(platform.jobs, input)` stamps the envelope (`id`, `enqueuedAt`)
  * and sends it through the platform's producer, which validates it against the app's composed
- * envelope schema before anything reaches the queue (`ValidatedJobs`, `platform/validated-jobs.ts`)
+ * envelope schema before anything reaches the queue (`ValidatedJobs`, `jobs/validated-jobs.ts`)
  * and answers the envelope as parsed. Routes and services call this instead of doing the work
  * inline — "a route never runs long work; it enqueues".
  *

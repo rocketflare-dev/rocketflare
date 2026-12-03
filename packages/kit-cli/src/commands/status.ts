@@ -6,7 +6,7 @@ import { type CommandContext, publicClient } from '../context'
 import { neutralise } from '../output'
 import { callRoute } from '../routes'
 
-/** The answer `status` parses: the health contract's (`@rocketflare/shared/routes/health`). */
+/** The answer `status` parses: the health contract's (`@rocketflare/kit-contracts/routes/health`). */
 export const healthSchema = healthResponseSchema
 
 export async function runStatus(ctx: CommandContext): Promise<void> {

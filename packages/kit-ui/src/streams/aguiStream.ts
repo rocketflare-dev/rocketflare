@@ -6,10 +6,11 @@
  * Everything that can fail before the stream opens comes back as the shared JSON envelope: a
  * tenant with no chat provider is a 503 `ai_not_configured`, surfaced here as
  * `AiNotConfiguredError` so the page can render a "configure AI" call to action instead of a
- * generic toast. Same cookie + `X-Requested-With` discipline as `lib/api-client.ts`.
+ * generic toast. Same cookie + `X-Requested-With` discipline as `api/api-client.ts`.
  *
  * `@ag-ui/core` reaches the browser only through this module's import of
- * `@rocketflare/shared/ai/agui` — it must stay out of the eager shell (`.claude/rules/kit/ui.md`).
+ * `@rocketflare/kit-contracts/ai/agui` — it must stay out of the eager shell
+ * (`.claude/rules/kit/ui.md`).
  */
 import {
   AguiEventType,

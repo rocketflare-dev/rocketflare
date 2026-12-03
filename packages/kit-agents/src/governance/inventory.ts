@@ -3,7 +3,8 @@
  * contributes (with `egress`, `readsContent`, approval and surfaces), its agents (with the tier of
  * the tools they are offered and any `maxAutonomy`), its crons, the events it emits and handles,
  * its `dependsOn` data flows and where it is reached from outside the app shell — and every set
- * judged by the autonomy tier and the trifecta (`tools/governance.ts`).
+ * judged by the autonomy tier and the trifecta
+ * (`@rocketflare/kit-ai/tool-loop/internal/governance`).
  *
  * Nothing is declared for it: it is read off the same evaluated unit list every registry reads
  * (`units/server.ts`) and the tools each builder RETURNS. Two readers, one builder:
@@ -204,7 +205,8 @@ export async function buildInventory(options: InventoryOptions): Promise<UnitInv
       chat: assessToolSet(surfaceToolSet(all, 'chat')),
       agents: assessToolSet(offered),
     },
-    // Refused at run time since kit 0.51 (`tools/governance.ts`); there is no warn-only mode.
+    // Refused at run time since kit 0.51 (`@rocketflare/kit-ai/tool-loop/internal/governance`);
+    // there is no warn-only mode.
     trifectaEnforcement: 'refuse',
   }
 }

@@ -14,9 +14,9 @@
  *
  * A RUNTIME import is the only kind that can do that, so a whole-declaration `import type` is
  * fine. `FeatureDefinition`, `JobVariant` and `DeclaredBy` come from the kit's generic contracts
- * (`../kit/`), which import nothing app-owned: one definition of each, and no copy to drift. `import { type X }
- * from` is NOT fine: eliding every specifier leaves an empty import clause, and whether that
- * survives as a bare side-effect import is the bundler's decision rather than ours.
+ * (`../registry/`), which import nothing app-owned: one definition of each, and no copy to drift.
+ * `import { type X } from` is NOT fine: eliding every specifier leaves an empty import clause, and
+ * whether that survives as a bare side-effect import is the bundler's decision rather than ours.
  * `apps/web/tests/config/shared-imports.test.ts` checks all three spellings.
  *
  * Everything a plugin keys is namespaced with its `id` (tables `<id>_*`, job types `<id>.x`,
@@ -107,7 +107,7 @@ export interface SharedPlugin {
    */
   readonly realtimeRoots?: readonly string[]
   /**
-   * Events this plugin EMITS (D42), name → payload schema. Every name is `<id>.<name>` — this
+   * Events this plugin EMITS, name → payload schema. Every name is `<id>.<name>` — this
    * plugin's id, a dot, then lower-case segments (`sites.form.submitted`) — and never `kit.`.
    * `ctx.emit(name, …)` validates the payload against the schema and records the event;
    * `ServerPlugin.eventHandlers`, a domain's `eventHandlers` and an agent's `triggers` /
@@ -119,7 +119,7 @@ export interface SharedPlugin {
   readonly events?: Readonly<Record<string, ZodTypeAny>>
 }
 
-// ---- Event names (D42) -------------------------------------------------------------------------
+// ---- Event names -------------------------------------------------------------------------------
 
 /** One segment after the plugin id: lower-case, digits, `-` and `_`, dot-separated. */
 export const EVENT_NAME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+$/
@@ -140,8 +140,8 @@ export function eventNameProblem(pluginId: string, name: string): string | null 
 
 // ---- Derivations the host's closed sets read ------------------------------------------------
 
-// `DeclaredBy<P, K>` (`../kit/units.ts`, re-exported above) narrows a union of unit literals to the
-// ones that DECLARE an optional field; every derivation below starts from it.
+// `DeclaredBy<P, K>` (`../registry/units.ts`, re-exported above) narrows a union of unit literals
+// to the ones that DECLARE an optional field; every derivation below starts from it.
 
 /** The agent keys one plugin declares — what its `ServerPlugin.agents` must cover, exhaustively. */
 export type AgentKeyOf<S extends SharedPlugin> = NonNullable<DeclaredBy<S, 'agentKeys'>>[number]

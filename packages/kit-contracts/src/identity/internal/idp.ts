@@ -10,8 +10,9 @@
  *   `POST /api/identity/events`: a person suspended, a membership removed or changed, the app's
  *   grant revoked, an org renamed or suspended. Applied idempotently and in any order.
  *
- * The server trusts claims only from an id_token it verified itself (`auth/providers/oidc.ts`) and
- * events only with a valid signature (`services/identity-events.ts`).
+ * The server trusts claims only from an id_token it verified itself
+ * (`packages/kit-core/src/identity/providers/oidc.ts`) and events only with a valid signature
+ * (`packages/kit-core/src/identity/idp/standard-webhooks.ts`).
  */
 import { z } from 'zod'
 import type { RegisteredRole } from '../../registry/registry'

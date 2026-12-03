@@ -1,6 +1,6 @@
 /**
  * Verifying a Standard Webhooks request (https://www.standardwebhooks.com/), the signing scheme the
- * OIDC issuer's identity events use (`routes/identity-events.ts`):
+ * OIDC issuer's identity events use (`identity/idp/identity-events-router.ts`):
  *
  *   webhook-id:        the event id, the same on every retry
  *   webhook-timestamp: Unix seconds when this attempt was signed

@@ -1,5 +1,5 @@
 /**
- * The declared plugin events (D42): every installed plugin's `SharedPlugin.events`, merged into one
+ * The declared plugin events: every installed plugin's `SharedPlugin.events`, merged into one
  * name → definition table, and the types a caller names an event and its payload with.
  *
  * It lives server-side rather than as a sixth shared composer because nothing outside the Worker

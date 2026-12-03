@@ -1,12 +1,12 @@
 /**
  * The rate-limit and operation-lock POLICY, over the platform's `rateLimiter` and `locks`
  * (`src/platform/types.ts`; on Cloudflare a KV sliding window and KV lock keys,
- * `src/platform/cloudflare/rate-limits.ts` — approximate: not atomic, eventually consistent, right
- * for login throttling, not for billing). Which key, which limit, the 429 and its `Retry-After`,
- * the 409 for a held lock: here. Keyed by client IP (`cf-connecting-ip`, falling back to
- * `x-forwarded-for`) and route name; a no-op when the platform has no limiter (no `RATE_LIMIT_KV`
- * bound: local dev). Applied PER MOUNT in `index.ts` / `routes/auth/index.ts`, never inside a
- * handler.
+ * `packages/kit-platform-cloudflare/src/rate-limits.ts` — approximate: not atomic, eventually
+ * consistent, right for login throttling, not for billing). Which key, which limit, the 429 and its
+ * `Retry-After`, the 409 for a held lock: here. Keyed by client IP (`cf-connecting-ip`, falling
+ * back to `x-forwarded-for`) and route name; a no-op when the platform has no limiter (no
+ * `RATE_LIMIT_KV` bound: local dev). Applied PER MOUNT in `index.ts` / `routes/auth/index.ts`,
+ * never inside a handler.
  */
 import { createMiddleware } from 'hono/factory'
 import type { Locks, RateLimiter } from '../../platform/types'

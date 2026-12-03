@@ -20,18 +20,19 @@
  * confines that dependency to `ai/agui.ts`, which is where `toAguiInterrupt` lives. The row
  * shape is zod-native here; the AG-UI `Interrupt` is a projection of it.
  *
- * It must also not import `./agents`, even though an inbox row would read better with
- * `agentKeySchema` on it: `ai/agents.ts` imports THIS file, and a cycle between two modules whose
- * schemas are built at module scope is a top-level TDZ crash at runtime, not a type error.
+ * It must also not import the app's agent contracts (`packages/shared/src/ai/agents.ts`), even
+ * though an inbox row would read better with `agentKeySchema` on it: that module imports THIS file,
+ * and a cycle between two modules whose schemas are built at module scope is a top-level TDZ crash
+ * at runtime, not a type error.
  */
 import { z } from 'zod'
 import { paginationQuerySchema } from '../pagination'
 
 /**
  * A JSON Schema object as it travels on the wire. Loose on purpose: it is produced server-side by
- * `toolInputSchema()` (`services/ai/agent-loop.ts`) and consumed by a renderer that falls back to a JSON
- * textarea for anything it does not understand, so validating its internals here would buy nothing
- * and would pin the app to one JSON Schema draft.
+ * `toolInputSchema()` (`@rocketflare/kit-ai/tool-loop/agent-loop`) and consumed by a renderer that
+ * falls back to a JSON textarea for anything it does not understand, so validating its internals
+ * here would buy nothing and would pin the app to one JSON Schema draft.
  *
  * It is also what keeps zod off the client: the zod schema stays on the server, the DERIVED JSON
  * Schema is the contract — which is what holds the zod-3/zod-4 boundary.

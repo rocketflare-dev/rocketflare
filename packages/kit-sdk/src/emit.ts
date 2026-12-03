@@ -1,5 +1,5 @@
 /**
- * Plugin events (D42): `ctx.emit` on every context, and `EventCtx` for a
+ * Plugin events: `ctx.emit` on every context, and `EventCtx` for a
  * `ServerPlugin.eventHandlers` entry — "something happened in a plugin" as a durable, declared,
  * tenant-scoped fact that other plugins, the app and agents can subscribe to, the way an inbound
  * email is something that happened outside.

@@ -79,7 +79,7 @@ export const agentRuns = pgTable(
      * billed so far (`ToolLoopCheckpoint`). Scratch space, not a record — every terminal settle
      * clears it, and a row that fails to parse on read starts the run fresh rather than failing it.
      * Untyped on purpose: it is internal runtime state with no `@rocketflare/shared` contract, and
-     * `db/schema` must not import from `api/services`. Validated in `services/agents/runs.ts`.
+     * `db/schema` must not import from `api/services`. Validated in `runs/internal/runs.ts`.
      */
     checkpoint: jsonb('checkpoint'),
     /**
@@ -96,7 +96,7 @@ export const agentRuns = pgTable(
     /** The `POST /runs/batch` call that created the row — `GET /runs?batchId=`. */
     batchId: uuid('batch_id'),
     /**
-     * The plugin event that started the run (D42), by name and `plugin_events` id — NULL for a run
+     * The plugin event that started the run, by name and `plugin_events` id — NULL for a run
      * a person or a job started. A plain uuid with NO foreign key: the event row is pruned after
      * `EVENTS_RETENTION_DAYS`, and the run's record of what started it must outlive it.
      */
@@ -136,9 +136,10 @@ export const agentRuns = pgTable(
     domain: text('domain').notNull().default('core'),
     /**
      * `tenant` | `groups` — stamped at creation from the unit's access mode in this organisation
-     * (`services/domain-settings.ts`), never re-derived, so restricting or opening a unit later
-     * never changes who sees an old run. `groups`: the requester sees it only while they hold a
-     * grant in `domain` (admins as before). Defaulted so a fixture that inserts one needs nothing.
+     * (`@rocketflare/kit-core/org/internal/domain-settings`), never re-derived, so restricting or
+     * opening a unit later never changes who sees an old run. `groups`: the requester sees it only
+     * while they hold a grant in `domain` (admins as before). Defaulted so a fixture that inserts
+     * one needs nothing.
      */
     visibility: text('visibility').$type<RowVisibility>().notNull().default('tenant'),
     /**

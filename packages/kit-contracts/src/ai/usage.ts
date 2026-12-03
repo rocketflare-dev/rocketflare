@@ -1,9 +1,9 @@
 /**
  * AI usage contracts: one `ai_usage` row per generation, written from the provider's usage
- * tap (`services/ai/usage.ts`), and the per-model summary `GET /api/ai/usage/summary` returns.
- * `costMicrocents` is nullable — the app records tokens and prices them from
- * `@rocketflare/shared/ai/pricing`, which an app corrects; a model the table does not know stays
- * null and is counted in `unpricedCalls`, so a partial total says so instead of pretending.
+ * tap (`@rocketflare/kit-ai/spend/usage`), and the per-model summary `GET /api/ai/usage/summary`
+ * returns. `costMicrocents` is nullable — the app records tokens and prices them from
+ * `@rocketflare/kit-contracts/ai/pricing`, which an app corrects; a model the table does not know
+ * stays null and is counted in `unpricedCalls`, so a partial total says so instead of pretending.
  */
 import { z } from 'zod'
 import { aiProviderSchema } from './config'

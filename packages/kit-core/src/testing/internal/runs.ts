@@ -49,8 +49,9 @@ export interface RecordedWorkflowEvent {
  * a second `create` with the same id throws like the platform; `get()` throws `instance.not_found`
  * for an id never created unless a status was pre-seeded for it. Unless the engine was `serve`d a
  * body, nothing runs — tests drive the run body (or the Workflow class) directly with a fake step.
- * It is also the `AGENT_RUN_WORKFLOW` binding fake (`RecordingWorkflow` in `./bindings`): the
- * binding has the `RunEngine` shape, so the platform's `runs` over a test env IS this object.
+ * It is also the `AGENT_RUN_WORKFLOW` binding fake (`RecordingWorkflow` in
+ * `@rocketflare/kit-platform-cloudflare/testing/internal/bindings`): the binding has the
+ * `RunEngine` shape, so the platform's `runs` over a test env IS this object.
  *
  * `sendEvent` RECORDS rather than no-ops, because the resume path is a behaviour worth asserting
  * ("the parked instance was woken, with this interrupt id"), and `notFoundOnSendEvent` makes it

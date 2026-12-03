@@ -1,7 +1,7 @@
 /**
  * A read-only record whose entries are read from `build` on every access, never at import: the
  * shape a registry derived from the unit list takes while it is still a module-level export, so a
- * module that exports one can be imported before the unit list is ready (`api/units.ts`). Every
+ * module that exports one can be imported before the unit list is ready (`units/units.ts`). Every
  * read — a key, `in`, `Object.keys`, a spread — forwards to the record `build` returns; nothing may
  * write to it.
  */

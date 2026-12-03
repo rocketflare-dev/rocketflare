@@ -42,7 +42,7 @@ export const EXAMPLE_PING_JOB = 'example-feature.ping'
 export const EXAMPLE_NOTE_SUBJECT = 'ExampleNote'
 
 /**
- * The event a new note emits (D42). `<id>.<name>`, declared below in `events` and listed in
+ * The event a new note emits. `<id>.<name>`, declared below in `events` and listed in
  * `plugin.json` `"events"`; the route emits it once per note (`idempotencyKey: note:<id>`), the
  * plugin's own handler records it in the audit log, and `EXAMPLE_NOTE_STATS_AGENT` is triggered by
  * it.

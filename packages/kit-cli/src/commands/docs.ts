@@ -1,6 +1,6 @@
 /**
  * The CLI's `docs list|search|ingest|retry` — the knowledge base from a terminal, through
- * the route contracts of `@rocketflare/shared/routes/documents`.
+ * the route contracts of `@rocketflare/kit-contracts/routes/documents`.
  *
  * - `list [--status]` — `GET /` (paginated, newest first; only what the key's user may see).
  * - `search <query> [--limit] [--document]` — `POST /search`: the same hybrid search chat uses.

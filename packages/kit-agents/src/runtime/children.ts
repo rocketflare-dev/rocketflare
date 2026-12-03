@@ -1,5 +1,5 @@
 /**
- * Child runs (D44 phase 3): `ctx.spawn(key, agentKey, input)` starts ANOTHER agent as a run of its
+ * Child runs: `ctx.spawn(key, agentKey, input)` starts ANOTHER agent as a run of its
  * own — its own Workflow instance, its own 10-minute attempts, its own record — with
  * `parent_run_id` pointing back. Inline composition (calling the other agent's body, or a
  * `ctx.map`) stays the default for short sub-tasks; a child is for one that would not fit in the

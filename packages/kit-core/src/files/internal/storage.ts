@@ -1,12 +1,12 @@
 /**
  * What the kit does with its file store: keys, the tenant purge, the `files` row beside each
  * object. The store itself is the platform's `StorageService` (`platform.storage`, `FILES` on
- * Cloudflare — `platform/cloudflare/storage.ts`); routes take it from `platformOf(c)` and hand it
- * in, so nothing here names a bucket. Keys are tenant-prefixed
+ * Cloudflare — `@rocketflare/kit-platform-cloudflare/storage`); routes take it from `platformOf(c)`
+ * and hand it in, so nothing here names a bucket. Keys are tenant-prefixed
  * (`tenants/<tenantId>/<scope>/<uuid>-<name>`) so one prefix scopes a whole tenant for listing
  * or bulk deletion; the UUID makes every key unique regardless of the client's filename.
  *
- * Uploads go straight to storage (`services/uploads`: the store's `presignPut`, or the Worker's
+ * Uploads go straight to storage (`../uploads.ts`: the store's `presignPut`, or the Worker's
  * own upload URL when it cannot sign); downloads stream THROUGH the Worker.
  */
 import {
@@ -129,7 +129,7 @@ export interface StoreUploadInput {
  * Put the bytes under a tenant-scoped key, then insert the `files` row that is the ONLY thing the
  * browser can name. No orphaned objects: if the row cannot be written the object is deleted again.
  * Used by a plugin's `ingestDocument` with bytes it already holds; a person's upload goes straight
- * to storage instead (`services/uploads`) and is recorded with `recordStoredFile`.
+ * to storage instead (`../uploads.ts`) and is recorded with `recordStoredFile`.
  */
 export async function storeUploadedFile(
   db: KitDatabase,

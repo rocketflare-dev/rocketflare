@@ -2,7 +2,7 @@
  * The one zustand store: websocket connection state and the last event seen. TanStack Query
  * owns server state — this store never holds rows. `WebSocketStatus` and `ConnectionBanner` read
  * `status`/`disconnectedAt`; feature hooks may watch `lastEvent` for a specific `type`. Written only
- * by `lib/websocketClient.ts`.
+ * by `streams/websocketClient.ts`.
  */
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
 import { create } from 'zustand'

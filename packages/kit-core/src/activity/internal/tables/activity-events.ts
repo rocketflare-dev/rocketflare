@@ -28,9 +28,9 @@ export const activityEvents = pgTable(
     metadata: jsonb('metadata').$type<ActivityMetadata>().notNull().default({}),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     /**
-     * Who it acted as (`permissions/actor.ts`): `person`, `system` or `public`; with the unit of a
-     * system actor and the credential of a person. NULL for a row written before the columns
-     * existed, or by a writer handed no actor.
+     * Who it acted as (`permissions/internal/actor.ts`): `person`, `system` or `public`; with the
+     * unit of a system actor and the credential of a person. NULL for a row written before the
+     * columns existed, or by a writer handed no actor.
      */
     actorKind: text('actor_kind').$type<ActorKind>(),
     actorUnit: text('actor_unit'),

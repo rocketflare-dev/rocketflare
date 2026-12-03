@@ -1,5 +1,5 @@
 /**
- * The authorization server's HTTP surface — thin; every rule is in `services/mcp/authorization.ts`.
+ * The authorization server's HTTP surface — thin; every rule is in `authorization.ts`.
  *
  * `/oauth` (all behind the deployment gate: 404 unless the deployment ships `mcp`):
  * - `GET /authorize` — validate the client and the request; no session → the app's `/login` with a

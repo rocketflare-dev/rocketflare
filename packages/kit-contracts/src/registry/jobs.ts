@@ -1,11 +1,12 @@
 /**
  * Background job contracts, the generic half: every kit job's payload schema, the kit's own
  * variants (`CORE_JOB_VARIANTS`), and `buildJobSchemas(units)`, which an app calls with its unit
- * tuple to get the CLOSED `jobInputSchema` / `jobEnvelopeSchema` (`../jobs.ts` is that call).
+ * tuple to get the CLOSED `jobInputSchema` / `jobEnvelopeSchema` (`packages/shared/src/jobs.ts` is
+ * that call).
  *
  * `JobSchemasFrom<U>` is the builder's return type, and every closed type below — the app's
- * through `../jobs.ts`, generic code's through the registry — is read off it, so a type and the
- * schema built for the same units are one computation.
+ * through `packages/shared/src/jobs.ts`, generic code's through the registry — is read off it, so a
+ * type and the schema built for the same units are one computation.
  *
  * Versioning: the `type` string IS the version seam. A breaking payload change ships as a new type
  * (`email.send.v2`) with its own handler while the old one keeps draining in-flight messages; the
@@ -49,7 +50,8 @@ export const documentIndexPayloadSchema = z.object({
   /**
    * The text did not change (an upsert re-indexed only because its chunks were embedded by another
    * model), so knowledge-fact extraction must not run again afterwards. Optional so a message
-   * enqueued before the field existed reads as absent — extract, the old behaviour plus D43.
+   * enqueued before the field existed reads as absent — extract, the old behaviour plus fact
+   * extraction.
    */
   skipExtraction: z.boolean().optional(),
 })
@@ -89,7 +91,7 @@ export const documentReembedPayloadSchema = z.object({
 export type DocumentReembedPayload = z.infer<typeof documentReembedPayloadSchema>
 
 /**
- * Extract knowledge facts (D43) from one indexed document. Enqueued after an index whose text
+ * Extract knowledge facts from one indexed document. Enqueued after an index whose text
  * changed, when the tenant has the `knowledge-facts` flag and an entity type is registered; the
  * handler checks both again. `contentHash` is the text the enqueue saw: a document edited again
  * since then is skipped — the newer index enqueues its own extraction.
@@ -134,7 +136,7 @@ export const tenantPurgePayloadSchema = z.object({
 export type TenantPurgePayload = z.infer<typeof tenantPurgePayloadSchema>
 
 /**
- * Deliver one recorded plugin event (D42) to ONE subscriber — a plugin's `eventHandlers` entry, the
+ * Deliver one recorded plugin event to ONE subscriber — a plugin's `eventHandlers` entry, the
  * app's own, or an agent trigger. One message per subscriber, so a failing one retries alone.
  * Ids only: the payload may hold personal data, so it stays in `plugin_events` and the handler
  * reads it from there under the tenant predicate. `subscriber` is the registry's id for it

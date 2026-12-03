@@ -5,8 +5,8 @@
  *
  * TYPES only where units are concerned: on the wire a packed rule is loose strings
  * (`packedRulesSchema`), so no runtime schema is composed from the units and there is no builder
- * to call. `../permissions.ts` reads `SubjectsFrom<typeof CONTRACT_UNITS>`; generic code reads
- * `Subjects`, the same function over the registry.
+ * to call. `packages/shared/src/permissions.ts` reads `SubjectsFrom<typeof CONTRACT_UNITS>`;
+ * generic code reads `Subjects`, the same function over the registry.
  */
 import type { ForcedSubject, MongoAbility, RawRuleOf } from '@casl/ability'
 import type { PackRule } from '@casl/ability/extra'
@@ -58,7 +58,7 @@ export const CORE_SUBJECTS = [
    */
   'Feedback',
   /**
-   * Knowledge facts and staging entities (D43). Every member may `read` and `update` — review is
+   * Knowledge facts and staging entities. Every member may `read` and `update` — review is
    * "own" by the ROUTE's predicate (the item's `reviewerUserId` is you), as AgentRun is; admin+
    * `manage` settles anyone's. Which facts you may see at all is the source document's visibility,
    * a SQL predicate — never this.
@@ -119,7 +119,7 @@ export type EffectiveRole = Role | 'globalAdmin'
 /**
  * One rule as `packRules` emits it: `[actions, subjects, conditions?, inverted?, fields?, reason?]`
  * with actions/subjects comma-joined. Validated loosely on the wire (the tail varies by rule);
- * `unpackRules` in `apps/web/src/permissions` narrows it back to `PackedRule`.
+ * `unpackRules` in `@rocketflare/kit-core/permissions/internal` narrows it back to `PackedRule`.
  */
 export const packedRuleSchema = z.tuple([z.string(), z.string()]).rest(z.unknown())
 export const packedRulesSchema = z.array(packedRuleSchema)

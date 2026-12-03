@@ -1,8 +1,8 @@
 /**
  * Typed error tree. Every `ApiError` serialises to the shared envelope
- * `{ error, statusCode, code?, details? }` from `src/shared/errors.ts`; `middleware/error-handler.ts`
- * is the only place that turns errors into responses. `code` is a first-class field, never an
- * ad-hoc `context.code`.
+ * `{ error, statusCode, code?, details? }` from `@rocketflare/kit-contracts/errors`;
+ * `middleware/error-handler.ts` is the only place that turns errors into responses. `code` is a
+ * first-class field, never an ad-hoc `context.code`.
  */
 import { type ApiErrorBody, ERROR_CODES, type ErrorCode } from '@rocketflare/kit-contracts/errors'
 import { TenantScopeConflictError } from '../db/internal/tenant-scope'

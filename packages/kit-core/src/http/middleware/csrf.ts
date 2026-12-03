@@ -34,7 +34,7 @@ export function isAllowedOrigin(value: string, allowed: Set<string>): boolean {
 /**
  * The Origin (else Referer) and Sec-Fetch-Site check over a request's URL and headers; throws 403
  * `csrf_failed` when it fails. What the middleware runs, and what a sign-in flow that must run it
- * without a session cookie (`api/auth/magic-link-sign-in.ts`) calls itself.
+ * without a session cookie (`identity/sign-in/magic-link-sign-in.ts`) calls itself.
  */
 export function assertSameOrigin(cfg: CoreConfig, requestUrl: string, headers: Headers): void {
   const secFetchSite = headers.get('Sec-Fetch-Site')?.toLowerCase()
@@ -61,8 +61,9 @@ function assertSameOriginRequest(c: AppContext): void {
 export const csrfProtection = createMiddleware<AppEnv>(async (c, next) => {
   if (SAFE_METHODS.has(c.req.method.toUpperCase())) return next()
   if (c.req.header('Authorization')?.startsWith('Bearer ')) return next()
-  // The session cookie (`__Host-session`, auth/cookies.ts), read through the same jar as the auth
-  // middleware, so it is seen under the name a local http app writes it (`dev-session-<port>`) too.
+  // The session cookie (`__Host-session`, identity/sessions/cookies.ts), read through the same jar
+  // as the auth middleware, so it is seen under the name a local http app writes it
+  // (`dev-session-<port>`) too.
   if (!readSessionToken(cookieJar(c))) return next()
   assertSameOriginRequest(c)
   await next()

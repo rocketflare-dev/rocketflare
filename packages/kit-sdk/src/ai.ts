@@ -16,9 +16,10 @@
  * - **A dead end is still information.** A tool that answers only "nothing found" makes a model
  *   invent. Answer with an `error`/`hint` it can act on, and where it helps, what DOES exist.
  *
- * This module names `services/agents/**` and `services/ai/agent-loop`, the agent runtime — the same
- * dependency `plugins/types.ts` already carries and for the same reason: the real types are what make a registration an exhaustiveness check rather than a
- * shape a plugin can get subtly wrong.
+ * This module names `services/agents/**` and `@rocketflare/kit-ai/tool-loop/agent-loop`, the agent
+ * runtime — the same dependency `plugins/types.ts` already carries and for the same reason: the
+ * real types are what make a registration an exhaustiveness check rather than a shape a plugin can
+ * get subtly wrong.
  */
 
 import {
@@ -344,7 +345,7 @@ export interface AgentCtx<Input = unknown> {
    */
   storage(): StorageService
   /**
-   * Emit a declared plugin event (D42) in the run's organisation. A side effect: wrap it in
+   * Emit a declared plugin event in the run's organisation. A side effect: wrap it in
    * `once`, and derive its `idempotencyKey` from `runId`, so a retried step emits once.
    */
   emit: TenantEmit
@@ -408,7 +409,7 @@ export interface AgentCtx<Input = unknown> {
    *
    * A declined `approval` throws (the run is cancelled); a declined `choice` / `input` / `form` comes
    * back as `status: 'cancelled'` for the agent to handle. Parse `payload` with
-   * `interruptPayloadSchema(spec)` from `@rocketflare/shared/ai/interrupts`.
+   * `interruptPayloadSchema(spec)` from `@rocketflare/kit-contracts/ai/interrupts`.
    */
   interrupt(ask: AgentInterruptAsk): Promise<AgentInterruptAnswer>
   /**
@@ -517,7 +518,8 @@ export function agentCtx<Input>(
  * Would a chat model resolve for this prompt key and tenant? Answers the same question
  * `resolveChat` will, without building a client, so a plugin's route or UI can say "no model" up
  * front instead of failing inside a run. A function-scope import, for the barrel cycle `./agent-runs`
- * explains: `services/ai/resolve` reads the prompt registry, which reads the plugin barrel.
+ * explains: `@rocketflare/kit-ai/models/internal/resolve` reads the prompt registry, which reads
+ * the plugin barrel.
  */
 export async function chatModelAvailableWith(
   ctx: Pick<PluginContext, 'db' | 'config'> & { platform: Pick<PluginPlatform, 'ai'> },
@@ -549,8 +551,8 @@ export interface AgentSummary {
 /**
  * Every agent of a directory — the kit's and every installed plugin's — as `{ key, title,
  * description }`, the same catalogue `GET /api/agents` serves. Published as `listAgents()` by the
- * shell barrel (`./index.ts`), which hands it the app's directory; the caller decides who may see
- * it (`read AgentRun` is the kit's guard).
+ * shell barrel (`apps/web/src/plugins/api/index.ts`), which hands it the app's directory; the
+ * caller decides who may see it (`read AgentRun` is the kit's guard).
  */
 export function listAgentsIn(agents: AgentDirectory): readonly AgentSummary[] {
   return agentDefinitions(agents).map(({ meta }) => ({

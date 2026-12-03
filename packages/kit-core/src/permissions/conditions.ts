@@ -8,8 +8,9 @@
  * `$eq`, `$ne`, `$in`, `$nin` — so every condition the matrix check accepts is one the interpreter
  * can translate. Anything else is refused at startup (`checkMatrix`), never at query time.
  *
- * Pure: no logger, no database, no drizzle. The SQL half (`api/services/rules-sql.ts`) hands
- * {@link conditionToQuery} an emitter; the matrix check hands it one that only proves translation.
+ * Pure: no logger, no database, no drizzle. The SQL half (`permissions/internal/rules-sql.ts`)
+ * hands {@link conditionToQuery} an emitter; the matrix check hands it one that only proves
+ * translation.
  */
 import { rulesToAST } from '@casl/ability/extra'
 import type { Actions, AppAbility } from '@rocketflare/kit-contracts/registry/permissions'
@@ -22,8 +23,8 @@ import type { Actor, PersonActor } from './internal/actor'
 
 // ---- The actor -----------------------------------------------------------------------------------
 
-// WHO IS ASKING is `Actor` (`./actor.ts`): a person, a system unit or the public. Only a PERSON
-// has facts a condition may name; a system or public actor resolves every actor reference to
+// WHO IS ASKING is `Actor` (`./internal/actor.ts`): a person, a system unit or the public. Only a
+// PERSON has facts a condition may name; a system or public actor resolves every actor reference to
 // "nobody", so a conditional rule matches nothing for it (fail closed, as with no actor).
 export type { Actor, ActorKind, ActorVia, PersonActor } from './internal/actor'
 

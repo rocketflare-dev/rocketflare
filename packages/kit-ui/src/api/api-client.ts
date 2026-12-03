@@ -3,9 +3,10 @@
  *
  * - `credentials: 'include'` (cookie session) + JSON content-type
  * - `X-Requested-With: fetch` marks browser-initiated calls. The server's CSRF middleware
- *   decides on `Origin` / `Sec-Fetch-Site` (see src/api/middleware/csrf.ts); the header is
- *   defence in depth and lets a server-side rule single out the SPA if it ever needs to.
- * - Non-2xx → `ApiError`, parsed from the shared error envelope (`@rocketflare/shared/errors`)
+ *   decides on `Origin` / `Sec-Fetch-Site` (see @rocketflare/kit-core/http/middleware/csrf); the
+ *   header is defence in depth and lets a server-side rule single out the SPA if it ever needs to.
+ * - Non-2xx → `ApiError`, parsed from the shared error envelope
+ *   (`@rocketflare/kit-contracts/errors`)
  * - Optional zod `schema` validates the response body
  * - `api.upload(target, file)` is the direct upload: presign, `PUT` straight to storage, confirm
  * - `api.postForm(url, formData)` (deprecated) posts multipart to a plugin's own `uploadPaths` route
@@ -73,7 +74,7 @@ export function setUnauthorizedHandler(handler: UnauthorizedHandler | null): voi
 /**
  * Invoke the 401 handler. A stale session makes every in-flight query fail at once, so calls
  * within the same tick are coalesced into ONE handler invocation. Called by `request()` and
- * by `QueryCache.onError` (lib/queryClient.ts) — both routes are covered, neither double-fires.
+ * by `QueryCache.onError` (api/queryClient.ts) — both routes are covered, neither double-fires.
  */
 export function notifyUnauthorized(error: ApiError): void {
   if (!unauthorizedHandler || unauthorizedPending) return
@@ -110,7 +111,7 @@ export interface ApiRequestOptions<T = unknown> extends Omit<RequestInit, 'body'
  * Turn any non-2xx response into an `ApiErrorBody`. Envelope-shaped bodies pass through
  * verbatim; anything else (HTML from a proxy, empty body) is normalised so callers can always
  * rely on `status` + `error`. Exported for the one fetch that bypasses `request()`: the chat
- * SSE stream (`lib/aguiStream.ts`), whose pre-stream failures use the same envelope.
+ * SSE stream (`streams/aguiStream.ts`), whose pre-stream failures use the same envelope.
  */
 export async function parseErrorBody(response: Response): Promise<ApiErrorBody> {
   const fallback: ApiErrorBody = {
@@ -287,9 +288,9 @@ async function directUpload<T>(
 ): Promise<T> {
   const { fields, ...rest } = options
   const toastOnError = rest.showErrorToast ?? true
-  // The two calls are their routes' contracts (`@rocketflare/shared/routes/uploads`), built here
-  // rather than through `callRoute`, which is built on this client; loaded on the first upload, so
-  // the app's first page carries neither.
+  // The two calls are their routes' contracts (`@rocketflare/kit-contracts/routes/uploads`), built
+  // here rather than through `callRoute`, which is built on this client; loaded on the first
+  // upload, so the app's first page carries neither.
   const { confirmUploadRoute, createUploadRoute } = await import('./upload-routes')
   const ticket = await request(pathOf(createUploadRoute), {
     method: createUploadRoute.method,

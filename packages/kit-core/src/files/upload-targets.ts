@@ -2,10 +2,10 @@
  * Upload targets: what each kind of upload checks before a byte is stored (`prepare`) and what it
  * writes once the bytes have arrived (`confirm`). The kit's three are carried on its units —
  * `avatars` and `uploads` on kit-core's (here), `documents` on kit-ai's
- * (`services/ai/upload-target.ts`) — and every installed plugin's or domain's `uploadTargets` is
- * adapted to the same shape before it reaches the list (`adaptPluginUploadTarget`, the plugin SDK's
- * `plugins/api/upload-targets.ts`, applied where the app builds its units): this file sees only
- * `UploadTarget`s.
+ * (`packages/kit-ai/src/knowledge/documents/upload-target.ts`) — and every installed plugin's or
+ * domain's `uploadTargets` is adapted to the same shape before it reaches the list
+ * (`adaptPluginUploadTarget`, the plugin SDK's `@rocketflare/kit-sdk/upload-targets`, applied where
+ * the app builds its units): this file sees only `UploadTarget`s.
  *
  * `uploadTargets(units)` is a FUNCTION over the unit list it is handed, read per call: nothing
  * here reads a unit list at import.
@@ -86,7 +86,7 @@ export const orOctetStream = (type: string) => type || 'application/octet-stream
 
 // ---- avatars, uploads: a `files` row -----------------------------------------------------------
 
-/** kit-core's targets, carried on its unit (`api/kit-unit.ts`). */
+/** kit-core's targets, carried on its unit (`unit.ts`). */
 export function fileTarget(scope: Extract<FileScope, 'avatars' | 'uploads'>): UploadTarget {
   return {
     id: scope,

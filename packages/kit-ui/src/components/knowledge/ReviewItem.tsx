@@ -1,5 +1,5 @@
 /**
- * One open review item (D43) as the review list renders it: a FACT (with every visible other side
+ * One open review item as the review list renders it: a FACT (with every visible other side
  * of its conflict, each with its own source and "Use this one", so a disagreement is settled
  * where both sides can be read) or a POSSIBLE MATCH. Each links to its entity's page.
  */

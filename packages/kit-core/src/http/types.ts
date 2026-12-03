@@ -2,7 +2,7 @@
  * Hono typing: bindings are `RegisteredBindings` from the kit's type registry — the app's own
  * binding type, registered by `src/env.ts` (on Cloudflare, `Cloudflare.Env` from `wrangler types`)
  * — so this file names no platform type. Variables are declared once here, and every `Hono`
- * instance is `Hono<AppEnv>` via `utils/routes/router.ts`. No `declare module 'hono'` augmentation.
+ * instance is `Hono<AppEnv>` via `http/router.ts`. No `declare module 'hono'` augmentation.
  */
 
 import type { GroupRef } from '@rocketflare/kit-contracts/org/groups'
@@ -24,8 +24,9 @@ import type { CoreUnit } from '../units/units'
 
 /**
  * What `authMiddleware` sets. Read ONLY through `withAuthAndDb` in routes and the
- * helpers in `middleware/permissions.ts`. `tenantId`/`tenantUser` are null for a user with no
- * membership (pending approval) — routes that need a tenant get 403 `no_tenant` before they run.
+ * helpers in `http/middleware/internal/permissions.ts`. `tenantId`/`tenantUser` are null for a user
+ * with no membership (pending approval) — routes that need a tenant get 403 `no_tenant` before they
+ * run.
  */
 export interface AuthContext {
   user: User
@@ -55,8 +56,8 @@ export interface AuthContext {
   features: string[]
   /**
    * The groups this person belongs to IN THE ACTIVE TENANT — empty without a membership.
-   * Read it through `accessScopeOf(auth)` (`services/access.ts`) rather than directly: visibility
-   * is a SQL predicate, never a CASL condition.
+   * Read it through `accessScopeOf(auth)` (`permissions/internal/access.ts`) rather than directly:
+   * visibility is a SQL predicate, never a CASL condition.
    */
   groups: GroupRef[]
   /**
@@ -94,8 +95,8 @@ export interface AppVariables {
    */
   openDatabase?: () => DatabaseHandle
   /**
-   * The work this request deferred (`platform/deferred.ts`): `deferOrAwait` records every promise
-   * here, and the database middleware closes `db` only once all of them have settled.
+   * The work this request deferred (`platform/internal/deferred.ts`): `deferOrAwait` records every
+   * promise here, and the database middleware closes `db` only once all of them have settled.
    */
   deferred?: DeferredWork
   logger: PinoLogger
@@ -129,7 +130,8 @@ export interface AppVariables {
    * Opt-in from ONE route: this response may be framed by a same-origin page
    * (`middleware/security-headers.ts` then relaxes `X-Frame-Options`/`frame-ancestors` for it
    * alone). Only a route that has PROVED the content type may set it — `routes/files.ts` sets it
-   * from `openFile` (`services/ai/files.ts`), which checks `isEmbeddableMimeType(row.contentType)` — because framing is the app shell's one clickjacking
+   * from `openFile` (`@rocketflare/kit-ai/knowledge/documents/files`), which checks
+   * `isEmbeddableMimeType(row.contentType)` — because framing is the app shell's one clickjacking
    * defence and a path allowlist would relax it for the `text/html` we deliberately download.
    */
   embeddable?: boolean

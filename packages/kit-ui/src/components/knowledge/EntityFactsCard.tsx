@@ -1,5 +1,5 @@
 /**
- * The compact card a chat answer shows per knowledge-facts entity its tools touched (D43) —
+ * The compact card a chat answer shows per knowledge-facts entity its tools touched —
  * `lookup_facts`, or `search_knowledge`'s facts block: the name and type, the facts the tool
  * returned with their state badges, and a link to the entity page. Built from the turn's
  * `CUSTOM kit.entity` events while streaming, and from the persisted `toolCalls` by the same pure

@@ -94,9 +94,9 @@ export { createRouter, pageWindow, validate }
  * composes the registry, and composing it means reading the plugin barrel.** A plugin importing
  * that module closes the cycle `plugins/api → access → plugins/server → <plugin>/index →
  * plugins/api`, which with a SECOND plugin installed throws `createRouter is not a function` at
- * import (`services/access-sql.ts` carries the measurement). `accessScopeOf` escaped by moving to
- * a leaf; these cannot, because composition is their entire purpose. So they are injected, which
- * is the core rule for exactly this case.
+ * import (`@rocketflare/kit-core/permissions/internal/access-sql` carries the measurement).
+ * `accessScopeOf` escaped by moving to a leaf; these cannot, because composition is their entire
+ * purpose. So they are injected, which is the core rule for exactly this case.
  *
  * Two behaviours they carry that are easy to lose in a reimplementation, and both are security
  * properties rather than conveniences:
@@ -182,8 +182,8 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    * `frame-ancestors 'self'` instead of `DENY` + `'none'`) — the opt-in `/api/files/:id` uses for
    * the document viewer's PDF embed. Pass the content type of the body you are about to return,
    * read from YOUR row, never from the request: only an `EMBEDDABLE_MIME_TYPES` type
-   * (`@rocketflare/shared/files`, `application/pdf`) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster
-   * image (PNG, JPEG, GIF, WebP; never SVG) is let through, and the answer says
+   * (`@rocketflare/kit-contracts/files`, `application/pdf`) or an `EMBEDDABLE_IMAGE_MIME_TYPES`
+   * raster image (PNG, JPEG, GIF, WebP; never SVG) is let through, and the answer says
    * whether it was. Call it before any early return (an `If-None-Match` 304 included), or a
    * revalidation from inside the frame loses the header and the embed goes blank.
    */
@@ -212,7 +212,7 @@ export interface RequestCtx extends PluginContext, PluginAuth {
   /** R2, or a 503 `storage_not_configured` — loud, because a silently absent bucket loses bytes. */
   storage(): StorageService
   /**
-   * Emit a declared plugin event (D42) in THIS organisation: validated (400), recorded, one
+   * Emit a declared plugin event in THIS organisation: validated (400), recorded, one
    * delivery queued per subscriber — awaited, because the row is the durable half and a 400 must
    * reach the caller. The handlers run in jobs, never in the request.
    */
@@ -318,8 +318,9 @@ export function requestCtx(c: AppContext): RequestCtx {
     groups: auth.groups,
 
     /**
-     * Every method here reaches `services/access` through a FUNCTION-SCOPE `await import(...)`, and
-     * that is the whole reason these can be published at all.
+     * Every method here reaches `@rocketflare/kit-core/permissions/internal/access` through a
+     * FUNCTION-SCOPE `await import(...)`, and that is the whole reason these can be published at
+     * all.
      *
      * That module composes `visibilityResources()` by reading the plugin barrel, so naming it in an
      * import statement at the top of this file closes the cycle `plugins/api → http → access →
@@ -330,10 +331,10 @@ export function requestCtx(c: AppContext): RequestCtx {
      * breaks the cycle without changing a core module's shape, and costs nothing: all three are
      * async anyway, and the module is loaded long before any request reaches a route.
      *
-     * The laziness is confined to this adapter deliberately. Making `services/access` read the
-     * barrel lazily would be structurally cleaner and is the fix if this ever recurs — but it
-     * changes a core service for one consumer, and `visibilityResources()` is already a function
-     * for a related reason.
+     * The laziness is confined to this adapter deliberately. Making
+     * `@rocketflare/kit-core/permissions/internal/access` read the barrel lazily would be
+     * structurally cleaner and is the fix if this ever recurs — but it changes a core service for
+     * one consumer, and `visibilityResources()` is already a function for a related reason.
      */
     visibility: {
       resolve: async input => {

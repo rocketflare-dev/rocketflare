@@ -1,7 +1,8 @@
 /**
  * The tool loop's journal over `agent_run_turns` — `ctx.journal`, handed to `runToolLoop` as
- * `journal`. The loop decides WHAT is served and recorded (`services/ai/agent-loop.ts`, "The turn
- * journal"); this file only stores and reads it, one loop at a time:
+ * `journal`. The loop decides WHAT is served and recorded
+ * (`@rocketflare/kit-ai/tool-loop/agent-loop`, "The turn journal"); this file only stores and reads
+ * it, one loop at a time:
  *
  * - `open(key)` claims the loop key for this attempt (a second loop under it throws
  *   `EffectKeyConflictError`) and loads everything recorded under it in ONE query, so serving a

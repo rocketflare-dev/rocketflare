@@ -16,7 +16,8 @@
  * the sake of third-party `EventSource` clients and a stale browser value must never win.
  *
  * `@ag-ui/core` reaches the browser only through this module's import of
- * `@rocketflare/shared/ai/agui` — it must stay out of the eager shell (`.claude/rules/kit/ui.md`).
+ * `@rocketflare/kit-contracts/ai/agui` — it must stay out of the eager shell
+ * (`.claude/rules/kit/ui.md`).
  */
 import { type KitAguiEvent, kitAguiEventSchema } from '@rocketflare/kit-contracts/ai/agui'
 import { agentRunAguiStreamRoute } from '@rocketflare/kit-contracts/routes/agents-stream'

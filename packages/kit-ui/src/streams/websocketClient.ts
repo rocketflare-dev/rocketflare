@@ -6,7 +6,7 @@
  * Worker was redeployed (Durable Objects evict sockets on a new version) and reconnects in 100 ms
  * without counting as a failure. Sends `{"type":"ping"}` every 30 s — the DO answers without waking.
  *
- * State is pushed into `stores/websocketStore.ts`; events go to `onEvent` subscribers
+ * State is pushed into `streams/websocketStore.ts`; events go to `onEvent` subscribers
  * (`WebSocketProvider` turns them into query invalidations). Components never touch this module.
  */
 import {

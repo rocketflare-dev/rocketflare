@@ -2,10 +2,10 @@
  * The tracing seams every AI entry point uses: `withAgentTrace(name, ctx, fn)` brackets one
  * agent run step / chat turn / AI job as a span and makes it ACTIVE (`context.ts`); the model
  * client wrapper that makes every call a `chat <model>` child of it is kit-ai's
- * (`services/ai/tracing.ts`, `traceChatClient`). Tool, retrieval and embeddings spans nest under
- * the active span on their own. `tracerFor(cfg, { store })` is the switch: a recorder with the OTLP exporter when a
- * backend is configured (`exporterSettings`) and the `ai_spans` store when a database is, the
- * no-op when neither.
+ * (`@rocketflare/kit-ai/models/internal/tracing`, `traceChatClient`). Tool, retrieval and
+ * embeddings spans nest under the active span on their own. `tracerFor(cfg, { store })` is the
+ * switch: a recorder with the OTLP exporter when a backend is configured (`exporterSettings`) and
+ * the `ai_spans` store when a database is, the no-op when neither.
  */
 import type { CoreConfig } from '../../config'
 import type { Logger } from '../logger'

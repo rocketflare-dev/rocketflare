@@ -1,7 +1,7 @@
 /**
  * Request body caps. Cloudflare already caps bodies at 100–500 MB; 1 MB of JSON is plenty for
  * every route and protects the DB/LLM paths. **No core route takes a file**: uploads go through
- * `/api/uploads` (`services/uploads`), straight to storage when the R2 key pair is set. Without it,
+ * `/api/uploads` (`files/uploads.ts`), straight to storage when the R2 key pair is set. Without it,
  * the file comes to the Worker's own `PUT /api/upload-content/:id`, whose cap is picked per request:
  * the largest target's `maxBytes` in `development`, `MAX_WORKER_UPLOAD_BYTES` (10 MB) deployed —
  * the route then holds the body to the exact declared length.
