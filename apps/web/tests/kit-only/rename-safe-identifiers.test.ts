@@ -30,6 +30,12 @@ const files = execFileSync('git', ['ls-files', '--cached', '--others', '--exclud
   .filter(f => CODE.test(f))
 
 describe('the kit name is never an identifier in code (a hyphenated slug would not parse)', () => {
+  it('reads the app and every kit package', () => {
+    // A floor: a listing that lost the packages would pass with their code unread.
+    expect(files.filter(f => f.startsWith('apps/web/src/')).length).toBeGreaterThan(100)
+    expect(files.filter(f => /^packages\/kit-[a-z-]+\/src\//.test(f)).length).toBeGreaterThan(600)
+  })
+
   it('no `x.<kit>` member access and no `const <kit>`-style declaration', () => {
     const kit = KIT.slug
     // A dot right after an identifier character, `)` or `]` (a member access — not `'.kit'` or

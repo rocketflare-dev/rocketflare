@@ -137,6 +137,9 @@ describe('the schema barrel across its split into package slices', () => {
         expect('group' in owner ? owner.group : owner, file).toBe(`kit-${slice}`)
       }
     }
+    // A floor: 50 files (48 table files and the two helpers) when it was set. A folder that
+    // stopped matching would leave both sides empty and equal.
+    expect(tableFiles().length).toBeGreaterThan(40)
     expect([...sliceOf.keys()].sort()).toEqual(tableFiles())
   })
 
