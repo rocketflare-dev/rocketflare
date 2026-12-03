@@ -160,19 +160,20 @@ async function exportLines(h: Record<string, string>, query = '') {
 }
 
 describe('the agent governance routes', () => {
-  it('answer each role as they always have', async () => {
-    const seen: string[] = []
-    const want: string[] = []
-    for (const [probe, expected] of MATRIX) {
+  // One test per row, run in file order (the DELETE of `domain/core` follows the PUT that set it):
+  // the whole matrix is 90 requests, too many for one test's time limit on a loaded machine.
+  for (const [n, [probe, expected]] of MATRIX.entries()) {
+    it(`answer each role as they always have, row ${n + 1}: ${probe.method} ${probe.path.slice(0, 60)}`, async () => {
+      const seen: string[] = []
+      const want: string[] = []
       for (const [i, role] of ROLES.entries()) {
         const exp = typeof expected === 'string' ? expected : expected[i]
-        const label = `${probe.method} ${probe.path.slice(0, 80)} [${role}]`
-        seen.push(`${label} ${await answer(probe, headers[role])}`)
-        want.push(`${label} ${exp}`)
+        seen.push(`${role} ${await answer(probe, headers[role])}`)
+        want.push(`${role} ${exp}`)
       }
-    }
-    expect(seen).toEqual(want)
-  })
+      expect(seen).toEqual(want)
+    })
+  }
 
   it('answer an API key by its role', async () => {
     expect(await answer(get(EXPORT), adminKey)).toBe('200')
