@@ -15,14 +15,10 @@ import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/schedule
 import { roleMatrixOf } from '@rocketflare/kit-core/permissions/internal'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import type { AgentDirectory, AnyAgentDefinition } from './definition'
+import { runPruneAuditEvents } from './governance/audit-retention'
 import { homeAgents } from './runs/home'
 import { cancelIdleRuns } from './runs/internal/runs'
-import {
-  runPruneAgentTurns,
-  runPruneAuditEvents,
-  runSendReminders,
-  runSweepLostRuns,
-} from './runs/sweeps'
+import { runPruneAgentTurns, runSendReminders, runSweepLostRuns } from './runs/sweeps'
 import { agentTriggerSubscribers } from './runs/triggers'
 
 /** Nightly retention for the tool-loop journal. */

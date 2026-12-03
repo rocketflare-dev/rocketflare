@@ -1,6 +1,6 @@
 /**
  * The agent audit record (`audit_events`): the writers and the export reader. The prune is
- * `runPruneAuditEvents` in `api/scheduled.ts`, beside the other retention jobs.
+ * `runPruneAuditEvents` in `./audit-retention.ts`, run nightly by the package's unit.
  *
  * **When a write may be lost, and when it may not.** Nothing here goes through `waitUntil`:
  *

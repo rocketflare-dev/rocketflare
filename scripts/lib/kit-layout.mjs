@@ -648,6 +648,10 @@ export const LAYOUT = Object.freeze({
     ],
     large: {},
     single: {},
+    added: {
+      'governance/audit-retention.ts':
+        "split from runs/sweeps.ts: the audit record's retention is governance's, not the runs'",
+    },
   },
 
   'kit-mcp': {

@@ -57,8 +57,10 @@ const CORE_UNSCOPED_ALLOWLIST: Record<string, string> = {
     "pruneInvitations is the nightly cron: expired invitations are deleted across every tenant, which is the job; revokeEveryInvitationIssuedBy ends a blocked person's pending invitations in every tenant, because a block withdraws their authority everywhere",
   'kit-core/jobs/internal/scheduled':
     'runPruneAiSpans is the nightly trace-store retention: spans past the cutoff are deleted across every tenant in ONE statement, which Postgres answers from the (tenant_id, started_at) index — one DELETE per tenant cost a round trip each under neon; runPruneEvents is the same for plugin_events past EVENTS_RETENTION_DAYS (D42), from its (tenant_id, created_at) index',
+  'kit-agents/governance/audit-retention':
+    'the kit:agents nightly audit retention, like the span prune: runPruneAuditEvents deletes audit_events past AGENT_AUDIT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, at) index',
   'kit-agents/runs/sweeps':
-    'the kit:agents nightly retention, like the span prune: runPruneAgentTurns deletes the agent_run_turns journal of runs settled past AGENT_TRANSCRIPT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, updated_at) index; runPruneAuditEvents the same for audit_events past AGENT_AUDIT_RETENTION_DAYS, from its (tenant_id, at) index; the hourly sweeps pick due runs and asks across every tenant and then act on each row under its own tenantId',
+    'the kit:agents nightly retention, like the span prune: runPruneAgentTurns deletes the agent_run_turns journal of runs settled past AGENT_TRANSCRIPT_RETENTION_DAYS across every tenant in one statement, from its (tenant_id, updated_at) index; the hourly sweeps pick due runs and asks across every tenant and then act on each row under its own tenantId',
   'kit-core/org/internal/tenant-creation':
     'assertMayOwnAnother counts the organisations ONE person owns across every tenant — that is the MAX_OWNED_TENANTS_PER_USER ceiling, read under a lock on the user row',
   'kit-mcp/retention':
