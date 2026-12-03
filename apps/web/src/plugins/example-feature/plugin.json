@@ -343,6 +343,7 @@
     "@rocketflare/shared/features#FeatureEvaluationContext": "b0fa158e07e7",
     "@rocketflare/shared/features#featureFlagStateSchema": "2c4fb74ab12b",
     "@rocketflare/shared/features#featureRolloutUnitSchema": "bede5787d738",
+    "@rocketflare/shared/files#FILE_SCOPES": "83555b802999",
     "@rocketflare/shared/files#FileScope": "600c9ffe3745",
     "@rocketflare/shared/groups#groupRefSchema": "5a181521ae29",
     "@rocketflare/shared/groups#resourceVisibilitySchema": "07f72847957a",
