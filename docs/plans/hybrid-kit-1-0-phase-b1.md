@@ -1757,8 +1757,11 @@ tree is generated from the packages' folders, so it is never edited by hand.
 
 1. `git mv` the file to its new place in the package (or to another package).
 2. In `scripts/lib/kit-layout.mjs`, edit the rule that places it: change its `to`, or move the
-   rule to the other package's `rules`. A module with no 0.x path (split out of another, or new)
-   instead gets a line in that package's `added`: `'<path under src/>': '<why it exists>'`.
+   rule to the other package's `rules`. A rule moved to another package also gets a line in the
+   new package's `crossed` (`'<path under src/>': '<the package it was in>'`), so the reviewed
+   tree names its old public subpath under the package that had it. A module with no 0.x path
+   (split out of another, or new) instead gets a line in that package's `added`:
+   `'<path under src/>': '<why it exists>'`.
 3. Public or kit-internal: add or rename its subpath in `PACKAGE_ENTRIES` / `INTERNAL_ENTRIES`
    (`scripts/lib/kit-packages.mjs`). A path with `/internal/` is kit-internal; one with neither is
    private.
@@ -1769,7 +1772,8 @@ tree is generated from the packages' folders, so it is never edited by hand.
    a member never vanishes.
 6. A public name that changes keeps working: leave a stub at the old subpath
    (`export * from '<new>'`) or re-export the member from its old module, and say which in the
-   porting note.
+   porting note. Where the move also changes the signature, a stub keeps nothing working. Leave
+   none, and say so in the porting note.
 7. Update the package README: the folder's line (its words are the layout's `folders` words,
    which `package-readmes.test.ts` compares), any row naming the module, and the area guide.
 8. Run `pnpm kit:ledger --check`, `pnpm kit:boundaries`, `node scripts/plugin-api-doc.mjs --check`,
@@ -1865,6 +1869,56 @@ Commits: `04e5ac4a` (layout tooling), `c3d0a2d9` (a), `3bd6cc51` (b), `4474aa27`
 (d), `95d44490` (e), `8eaa0f84` (h), `bef14a0b` (g, comments), `a9c04727` (g, test), `22865af4`,
 `5f2989af` and `94d65825` (i), `0e17f98f` (porting note), `91518e3e` (example-feature manifest),
 and this entry.
+
+### Phase 2: kit-ai's share
+
+- **The file service moved to kit-core `files/`, with the dependency inverted.** `openFile` and
+  `deleteFile` are now `@rocketflare/kit-core/files/files`. The only thing the service needed from
+  knowledge was one rule: a `documents`-scope file inherits its document's visibility and cannot
+  be deleted on its own. That rule now goes through the seam the knowledge unit already
+  registers.
+  - An `UploadTarget` may carry an `owner` (`FileOwner`: `canRead`, `deleteRefusal`), and the
+    `documents` target does.
+  - The service takes the caller's `units` (`unitsOf(c)`) and asks the target named by the row's
+    scope.
+  - Answers are unchanged with knowledge installed.
+  - Without knowledge, a leftover original is unclaimed. It is a 404 when read, and its uploader
+    or an admin may delete it. This is a new test in `file-access-rules.test.ts`.
+  - `ai-units-removal.test.ts` passes unchanged. The `.rocketflare.json` surfaces named neither
+    path.
+  - There is no stub at `@rocketflare/kit-ai/knowledge/documents/files`, because the signature
+    gained `units`.
+  - **The recipe needed one fix.** `layout.mjs` computed a crossed module's old subpath under its
+    new package (`@rocketflare/kit-core/services/ai/files`, a name that never existed). It now
+    reads `LAYOUT[id].crossed`, and recipe step 2 says so.
+- **`autonomy_limits` is not moved, because the tool loop reads it directly.** kit-ai's
+  `tool-loop/surface-limits.ts` (`unitAutonomyLimits`) selects the unit limits that the chat and
+  MCP tool builders apply at call time (`knowledge/tools/index.ts`). kit-agents sits above
+  kit-ai, so a table in kit-agents would be out of the loop's reach. The table stays in kit-ai's
+  base schema slice. kit-agents' governance writes it and reads it through
+  `@rocketflare/kit-ai/schema`.
+- **`hasFeature`:** kit-ai's three calls (two in `documents.ts`, one in `facts-admin.ts`) now use
+  `hasFeature(auth, …)` from `features/flags`. The kit-internal array form is removed (one ledger
+  row). Two kit-contracts comments that showed the array form were updated.
+- **`BudgetExceededError`** stays in kit-ai `spend/internal/budgets.ts`. Its comment now says who
+  throws it, what extends it, and why kit-ai is its home.
+- **kit-ai comment sweep:** 94 findings → 0.
+  - The findings were stale 0.x paths, `@rocketflare/shared` stub names, a module that no longer
+    exists (`@rocketflare/shared/ai/models`, now `@rocketflare/kit-contracts/ai/internal/models`),
+    24 decision numbers and two references to a numbered decision list.
+  - Comments only.
+  - `source-comment-paths.test.ts` no longer has a ceiling: every kit package is held to zero.
+- **Checks:** `pnpm db:generate` printed "No schema changes". The ledger has 5,085 rows, and
+  `--registries` gives the same under two registries. Plugin surface: 885 members.
+  `kit:boundaries`, `kit:thin-pages` and `plugin check example-feature` are clean.
+  `release-check --unreleased --base kit/1.0-phase-b` passes with the Phase 2 fragment
+  (`file-service-in-core.md`). Full `pnpm gate` passed (api 2,227, other web projects 6,720, driver under neon 20, cli 283, evals 50; start-up 189.2 kB and Home 25.8 kB unchanged; upload 5,627.56 KiB, gzip 1,102.36, measured on the merged base with the AI split).
+- **Not verified:** a copy with knowledge removed was exercised only through the unit-list test
+  and `ai-units-removal.test.ts`. `pnpm examples remove feature-knowledge` was not run end to end
+  on a scratch copy.
+
+Commits: `daf2c1a9` (file service), `e8fbab4c` (`hasFeature`), `11040683` (budget error comment),
+`9bee8999` (kit-ai comments, test without a ceiling), the porting note, and this entry.
 
 ---
 
