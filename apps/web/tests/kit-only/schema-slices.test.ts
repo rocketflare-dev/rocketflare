@@ -112,7 +112,7 @@ describe('the schema barrel across its split into package slices', () => {
   })
 
   it('puts every kit table file in exactly one slice, the one its package owns', () => {
-    const map = compileMap()
+    const map = compileMap({ repoRoot: REPO_ROOT })
     const sliceOf = new Map<string, string>()
     for (const [slice, sliceFile] of Object.entries(SLICES)) {
       const source = readFileSync(path.join(REPO_ROOT, sliceFile), 'utf8')

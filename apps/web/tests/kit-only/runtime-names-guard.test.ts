@@ -186,10 +186,12 @@ function offenders(files: readonly { file: string; text: string }[], allow: Allo
 
 /** The files of the kit packages, as the map classifies this checkout. */
 function kitPackageFiles(): { file: string; text: string }[] {
-  const map = compileMap()
+  // This checkout's map: a moved package's old paths hold stubs, which are the shell's.
+  const map = compileMap({ repoRoot: REPO_ROOT })
+  const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
   return scopeFiles(REPO_ROOT, checkoutScope(REPO_ROOT))
     .filter((file: string) => {
-      const placed = classifyFile(file, { map, domains: [] })
+      const placed = classifyFile(file, { map, domains: [], read })
       return 'kind' in placed && placed.kind === 'package'
     })
     .flatMap((file: string) => {

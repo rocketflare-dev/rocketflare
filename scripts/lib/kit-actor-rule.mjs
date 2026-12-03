@@ -576,6 +576,8 @@ export function actorLineKey(line) {
   const at = line.lastIndexOf('#')
   if (at === -1) return line
   const file = line.slice(0, at)
+  // The map by path alone (no tree): an old path and a moved path both place the file, so a
+  // line written before the move keys the same as one written after.
   classifier ??= compileMap()
   const placed = classifyFile(file, { map: classifier, domains: [] })
   const sub = placed.kind === 'package' ? subpathOf(placed.group, file) : null
