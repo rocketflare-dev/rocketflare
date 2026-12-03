@@ -19,6 +19,7 @@ import { execFileSync } from 'node:child_process'
 import { lstatSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { ADDED_PLUGINS } from './added-plugins'
 import {
   kitOnlyGlobs,
   matchesAny,
@@ -83,6 +84,12 @@ function kitOnlyScripts(): string[] {
   return [...names]
 }
 
+/** A file under an installed plugin's directory (`…/plugins/<id>/…`), in any of its trees. */
+function ofAddedPlugin(rel: string): boolean {
+  const parts = rel.split('/')
+  return parts.some((p, i) => p === 'plugins' && ADDED_PLUGINS.has(parts[i + 1] ?? ''))
+}
+
 /** What each received markdown file names, `file → name → lines`. */
 function mentions(): Record<string, Record<string, number>> {
   const scripts = kitOnlyScripts()
@@ -96,6 +103,9 @@ function mentions(): Record<string, Record<string, number>> {
   for (const rel of tracked) {
     if (!rel.endsWith('.md') || RELEASED_NOTE.test(rel)) continue
     if (matchesAny(rel, globs) || matchesAny(rel, manifest.neverPort ?? [])) continue
+    // An installed plugin's docs are the plugin's, written in its own repository about its own
+    // release tooling: not text the kit sends a copy.
+    if (ofAddedPlugin(rel)) continue
     // AGENTS.md is a symlink to CLAUDE.md: one file, counted once.
     if (lstatSync(path.join(REPO, rel)).isSymbolicLink()) continue
     for (const line of readFileSync(path.join(REPO, rel), 'utf8').split('\n')) {
