@@ -24,8 +24,11 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const FILE = `${PAGES_ROOT}X.tsx`
 /** The app alias as a fixture path; a kit package by the boundary check's own resolver. */
 const realResolve = createResolver(REPO_ROOT)
-const resolve = (from: string, spec: string) =>
-  spec.startsWith('@/') ? { file: `apps/web/src/${spec.slice(2)}.ts` } : realResolve(from, spec)
+const resolve = (from: string, spec: string) => {
+  if (spec.startsWith('@/')) return { file: `apps/web/src/${spec.slice(2)}.ts` }
+  const target = realResolve(from, spec)
+  return 'file' in target ? { file: target.file } : null
+}
 const reasonsOf = (text: string, importers: Importer[] = []) =>
   pageReasons({ file: FILE, text, resolve, importers }).map(r => r.reason)
 
