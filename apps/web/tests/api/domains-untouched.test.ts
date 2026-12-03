@@ -262,7 +262,7 @@ describe('with every domain table empty', () => {
     eachRan.length = 0
     spanSkipped.length = 0
     const exec = createExecutionContext()
-    const reports = await runCron('* * * * *', env, exec, { '* * * * *': [EACH, SPAN] })
+    const reports = await runCron('* * * * *', env, exec, { unit: U, tenants: [tenantId] })
     await waitOnExecutionContext(exec)
     expect(reports.map(r => r.status)).toEqual(['ok', 'ok'])
     expect(eachRan).toContain(tenantId)

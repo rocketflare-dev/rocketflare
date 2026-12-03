@@ -1468,6 +1468,7 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
   }
   const skill = (host: string) =>
     readFileSync(path.join(host, '.claude/skills/orders/SKILL.md'), 'utf8')
+  const head = (repo: string) => git(repo, ['rev-parse', 'HEAD']).trim()
   const recorded = (host: string) =>
     JSON.parse(readFileSync(path.join(host, '.rocketflare.json'), 'utf8')).surfaces.find(
       (s: { id: string }) => s.id === 'orders'
@@ -1480,6 +1481,9 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
     const first = run(host, ['upgrade', 'orders', '--to', 'next', '--apply'])
     expect(first.status, first.out).toBe(0)
     expect(skill(host)).toContain('v1.1.0')
+    // A branch names no version: the one recorded is the target manifest's, beside its commit.
+    expect(recorded(host).source).toMatchObject({ version: '1.1.0', commit: head(plugin) })
+    expect(first.out).toContain(`stamped at 1.1.0, ${head(plugin).slice(0, 12)}`)
     git(host, ['add', '-A'])
     git(host, ['commit', '-qm', 'next, once'])
 
@@ -1490,6 +1494,7 @@ describe('pnpm plugin upgrade, which commit a ref names', () => {
     expect(second.status, second.out).toBe(0)
     expect(second.out).not.toContain('nothing to do')
     expect(skill(host)).toContain('v1.2.0')
+    expect(recorded(host).source).toMatchObject({ version: '1.2.0', commit: head(plugin) })
   })
 
   it('refuses a ref that names a tag and a branch at different commits', () => {

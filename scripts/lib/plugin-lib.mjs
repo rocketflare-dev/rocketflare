@@ -1661,7 +1661,7 @@ export function checkRequirements({
   // itself and carries the replacement import when the symbol has merely moved entry.
   for (const m of missingFrom(uses, ledger)) {
     problems.push(
-      `${m.entry} :: ${m.symbol} is not in this kit's surface — ` +
+      `${m.entry} :: ${m.symbol} is not in this kit's public API — ` +
         (m.suggestion ?? 'no replacement: it is gone (see docs/plugin-api.md)')
     )
   }

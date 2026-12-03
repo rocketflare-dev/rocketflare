@@ -4,10 +4,12 @@
  * the app's own `kit` (its config, platform, database, units and contracts), so the dispatch, its
  * database handle and the close-after-deferred rule run exactly as deployed.
  *
- * `runCron(cron, env, ctx)` is the signature `@testkit/integration` has always published under
- * `dispatchScheduled` (still exported there, deprecated): a plugin's test passes the expression its
- * manifest declares and reads the report. Named apart from the kit's own `dispatchScheduled(host,
- * inv, cron)` in `@/api/scheduled`, which takes a host and an invocation rather than a test env.
+ * `runCron(cron, env, ctx, scope?)` is the signature `@testkit/integration` has always published
+ * under `dispatchScheduled` (still exported there, deprecated): a plugin's test passes the
+ * expression its manifest declares and reads the report, and `scope` narrows the tick to its own
+ * unit's tasks and its own organisations (`CronScope`). Named apart from the kit's own
+ * `dispatchScheduled(host, inv, cron)` in `@/api/scheduled`, which takes a host and an invocation
+ * rather than a test env.
  * The units are the app's own (`kit.units`), read when the test dispatches, so a fixture spliced
  * in with `withServerPlugins` is dispatched — and governed by its kill switch — as a real one is.
  *
@@ -28,6 +30,7 @@ import {
 } from '@/api/scheduled'
 import type { AppEnv } from '@/api/types'
 import { liveList, liveRecord } from '@/api/utils/core/live-record'
+import { tenants as tenantsTable } from '@/db/schema/tenants'
 import { invocationOf } from '@/platform/cloudflare/invocation'
 import type { CoreHost, EnvHost } from '@/platform/host'
 import type { InboundEmail, WaitUntil } from '@/platform/types'
@@ -59,15 +62,149 @@ export const SCHEDULED_TASKS: Readonly<Record<string, readonly ScheduledTask[]>>
   scheduledTasksOf(testHost.units)
 )
 
-/** One cron tick through the real dispatcher; a report per task registered for `cron`. */
+/** A cron table: expression → tasks, as `scheduledTasksOf` derives it from the units. */
+type CronTable = Readonly<Record<string, readonly ScheduledTask[]>>
+
+/**
+ * What one `runCron` tick runs. Every field is optional and they combine; without any, the tick is
+ * exactly a deployed one — every task every unit registers under the expression, for every
+ * organisation in the database. In the shared test database that is every tenant the suite has
+ * made (about a thousand by the end of a run), and every installed unit's tasks, so a test that
+ * only means its own work narrows the tick: `{ unit: 'my-plugin', tenants: [tenant.id] }`.
+ */
+export interface CronScope {
+  /**
+   * Only the tasks this unit (a plugin's or domain's id, or a kit unit's) registers under the
+   * expression. Throws when it registers none there: the expression and the registration did not
+   * meet, which is the failure a cron test exists to catch.
+   */
+  unit?: string
+  /** Only the tasks with these names; each must be registered under the expression, or it throws. */
+  tasks?: readonly string[]
+  /**
+   * Only these organisations: every other one is seen as OFF by the tick's tasks — a
+   * per-organisation task (`perTenantTask`) is never called for it, an all-organisations task
+   * finds it in `ctx.tenantsOff`. Organisations where the unit really is off stay off. A task that
+   * ignores `tenantsOff` (a kit retention prune) still spans every organisation.
+   */
+  tenants?: readonly string[]
+  /**
+   * A table to dispatch instead of the one derived from the units: a test's own fixture tasks.
+   * Ownership (and so the kill switch and the actor) is still read from the units.
+   */
+  registry?: CronTable
+}
+
+const SCOPE_KEYS = new Set(['unit', 'tasks', 'tenants', 'registry'])
+
+/** The scope form, or the older fourth argument: a bare cron table. */
+function scopeOf(arg: CronScope | CronTable | undefined): CronScope {
+  if (!arg) return {}
+  return Object.keys(arg).every(key => SCOPE_KEYS.has(key))
+    ? (arg as CronScope)
+    : { registry: arg as CronTable }
+}
+
+/**
+ * The organisations a scoped tick's task sees as off: the unit's real ones and every organisation
+ * outside `keep`. Membership is answered from `keep`, not from the list read at the start, so an
+ * organisation another test file creates while the task runs is off too; iterating it gives that
+ * list (with the real ones), for an all-organisations task that walks its `tenantsOff`.
+ */
+class OffOutside extends Set<string> {
+  constructor(
+    listed: Iterable<string>,
+    private readonly keep: ReadonlySet<string>
+  ) {
+    super(listed)
+  }
+  override has(id: string): boolean {
+    return super.has(id) || !this.keep.has(id)
+  }
+}
+
+/** `task`, seeing every organisation outside `keep` as off. Same name and the same choice. */
+function scopedToTenants(task: ScheduledTask, keep: ReadonlySet<string>): ScheduledTask {
+  return {
+    ...task,
+    async run(ctx) {
+      const all = await ctx.db.select({ id: tenantsTable.id }).from(tenantsTable)
+      const listed = [
+        ...(ctx.tenantsOff ?? []),
+        ...all.map(row => row.id).filter(id => !keep.has(id)),
+      ]
+      return task.run({ ...ctx, tenantsOff: new OffOutside(listed, keep) })
+    },
+  } as ScheduledTask
+}
+
+/** `unit` with each of its tasks in `swap` replaced, so the dispatcher finds the copy's owner. */
+function withSwappedTasks<U extends CoreHost['units'][number]>(
+  unit: U,
+  swap: ReadonlyMap<ScheduledTask, ScheduledTask>
+): U {
+  if (!unit.scheduledTasks) return unit
+  const scheduledTasks = Object.fromEntries(
+    Object.entries(unit.scheduledTasks).map(([cron, tasks]) => [
+      cron,
+      tasks.map(task => swap.get(task) ?? task),
+    ])
+  )
+  return { ...unit, scheduledTasks }
+}
+
+/**
+ * One cron tick through the real dispatcher; a report per task it ran. `scope` narrows it to a
+ * unit's tasks, named tasks and given organisations (`CronScope`) — still dispatched by the
+ * expression, so the cron and the registration are proven. A fourth argument that is a bare cron
+ * table (`{ '0 4 * * *': [task] }`) is the older form of `{ registry }`, and still works.
+ */
 export async function runCron(
   cron: string,
   env: TestEnv,
   ctx: WaitUntil,
-  registry?: Readonly<Record<string, readonly ScheduledTask[]>>
+  scope?: CronScope | CronTable
 ): Promise<TaskReport[]> {
   await loadTestApp()
-  return dispatchScheduledFor(testHost, invocationOf(testHost, env, ctx), cron, registry)
+  const { unit, tasks: names, tenants, registry } = scopeOf(scope)
+  if (unit === undefined && names === undefined && tenants === undefined) {
+    return dispatchScheduledFor(testHost, invocationOf(testHost, env, ctx), cron, registry)
+  }
+  const units = testHost.units
+  let selected = (registry ?? scheduledTasksOf(units))[cron] ?? []
+  if (unit !== undefined) {
+    const own = new Set(units.find(u => u.id === unit)?.scheduledTasks?.[cron] ?? [])
+    selected = selected.filter(task => own.has(task))
+    if (selected.length === 0) {
+      throw new Error(`runCron: unit '${unit}' registers no task under '${cron}'`)
+    }
+  }
+  if (names !== undefined) {
+    const missing = names.filter(name => !selected.some(task => task.name === name))
+    if (missing.length > 0) {
+      throw new Error(
+        `runCron: no task named ${missing.map(n => `'${n}'`).join(', ')} is registered under ` +
+          `'${cron}'${unit === undefined ? '' : ` by '${unit}'`} ` +
+          `(it has: ${selected.map(t => t.name).join(', ') || 'none'})`
+      )
+    }
+    selected = selected.filter(task => names.includes(task.name))
+  }
+  if (tenants === undefined) {
+    return dispatchScheduledFor(testHost, invocationOf(testHost, env, ctx), cron, {
+      [cron]: selected,
+    })
+  }
+  const keep = new Set(tenants)
+  const swap = new Map(selected.map(task => [task, scopedToTenants(task, keep)]))
+  const host: CoreHost & EnvHost<TestEnv> = {
+    ...testHost,
+    units: units.map(u => withSwappedTasks(u, swap)),
+    contracts: testHost.contracts,
+  }
+  return dispatchScheduledFor(host, invocationOf(host, env, ctx), cron, {
+    [cron]: selected.map(task => swap.get(task) ?? task),
+  })
 }
 
 /** One inbound message through the real dispatcher (the kit's is `dispatchEmail`, `@/api/email`). */

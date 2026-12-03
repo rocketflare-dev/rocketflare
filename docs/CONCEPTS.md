@@ -3141,7 +3141,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   created by `setupTestDatabase`. The test kit imports nothing of the app's: the app's
   `tests/test-app.ts`, first in every test project's setup, hands it its units, schema, Hono app
   and barrels (`provideTestApp`), so a plugin's tests drive whatever app installed it.
-  `runCron` (formerly `dispatchScheduled`, still exported as a deprecated alias) runs a cron tick;
+  `runCron` (formerly `dispatchScheduled`, still exported as a deprecated alias) runs a cron tick
+  through the real dispatcher, narrowed by a scope (`{ unit, tasks, tenants }`) to one unit's tasks
+  and the test's own organisations (every other organisation is treated as off);
   `makeAgentToolContext` builds what `tools(ctx)` is handed, with fakes and `overrides`.
   `tests/helpers/plugins.ts` enforces all of this, and every
   diagnostic names the replacement import.

@@ -86,9 +86,17 @@ export {
  * runs, and nothing anywhere says so.
  *
  * `SCHEDULED_TASKS` is the merged registry — the kit's tasks plus every installed plugin's — and
- * `dispatchScheduled(cron, env, ctx)` runs the ones registered for that expression and returns a
- * report per task. So the assertion a plugin wants is one line: dispatch the expression the
- * manifest declares, and find your task's name in the report with `status: 'ok'`.
+ * `runCron(cron, env, ctx)` runs the ones registered for that expression and returns a report per
+ * task. So the assertion a plugin wants is one line: dispatch the expression the manifest
+ * declares, and find your task's name in the report with `status: 'ok'`.
+ *
+ * **Scope the tick to your own work.** Unscoped, it runs every installed unit's tasks for every
+ * organisation in the database — in the shared test database, every tenant the suite has made, which
+ * costs seconds. `runCron(cron, env, ctx, { unit: 'my-plugin', tenants: [tenant.id] })` runs only
+ * your unit's tasks under that expression, and only for that organisation (every other one is seen
+ * as off); it still goes through the dispatcher, and throws when your unit registers nothing under
+ * the expression. `tasks: ['my-plugin.sync']` picks tasks by name; `registry` dispatches a table of
+ * a test's own (`CronScope`).
  *
  * Note what the report gives you that a direct call does not: a task that THREW is `'failed'`
  * rather than a rejected promise, because the dispatcher try/catches each task individually so one
@@ -101,7 +109,7 @@ export type { ScheduledTask, TaskReport } from '@/api/scheduled'
  * outcome and the settled row: a real run, its tools built from every unit for the requester.
  */
 export { type RunAgentOptions, runAgent } from '../helpers/agent-runs'
-export { runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
+export { type CronScope, runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
 /**
  * D42: run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.

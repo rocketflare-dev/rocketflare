@@ -416,7 +416,9 @@ describe('the kill switch', () => {
     perTenantRan.length = 0
     const ctx = createExecutionContext()
     const reports = await runCron('* * * * *', env, ctx, {
-      '* * * * *': [A_TASK, A_PER_TENANT],
+      unit: A,
+      tasks: [A_TASK.name, A_PER_TENANT.name],
+      tenants: [on.tenantId, off.tenantId],
     })
     await waitOnExecutionContext(ctx)
     expect(reports.map(r => r.status)).toEqual(['ok', 'ok'])
@@ -431,7 +433,8 @@ describe('the kill switch', () => {
 
   it('skips the unit’s per-tenant task only for the organisation that turned it off', async () => {
     // No registry handed in: the tick derives its table from `kit.units`, which sees this file's
-    // fixture units exactly as it sees an installed plugin.
+    // fixture units exactly as it sees an installed plugin. Not narrowed to organisations: the
+    // all-organisations task is asserted to be told exactly the one where A is off.
     await db.delete(domainSettings).where(eq(domainSettings.domain, A))
     const on = await org()
     const off = await org()
@@ -439,7 +442,7 @@ describe('the kill switch', () => {
     cronRan.length = 0
     perTenantRan.length = 0
     const ctx = createExecutionContext()
-    const reports = await runCron('* * * * *', env, ctx)
+    const reports = await runCron('* * * * *', env, ctx, { unit: A })
     await waitOnExecutionContext(ctx)
     const status = Object.fromEntries(reports.map(r => [r.task, r.status]))
     // The per-tenant task and the all-tenants one both run: one organisation's switch refuses
@@ -455,9 +458,7 @@ describe('the kill switch', () => {
     const run = async () => {
       plainRan.length = 0
       const ctx = createExecutionContext()
-      const reports = await runCron('* * * * *', env, ctx, {
-        '* * * * *': [A_PLAIN],
-      })
+      const reports = await runCron('* * * * *', env, ctx, { unit: A, tasks: [A_PLAIN.name] })
       await waitOnExecutionContext(ctx)
       return reports
     }

@@ -125,7 +125,7 @@ behaviour rather than the attack.
   `isEphemeralTestRun(process.env)` and a stated reason (`db-roles.test.ts`)
 - **Time limits scale with the target, never per test.** `vitest.config.ts` multiplies the test,
   hook and teardown limits by one latency factor (`tests/helpers/latency.ts`): 1 locally under
-  `postgres` (base limits: 20 s a test, 30 s a hook, 60 s for the process-driving `config`/`kit-only` projects — wide enough that machine load never trips one; a genuinely slow test shows in the reporter's timings), 4 under `neon` through
+  `postgres` (vitest's 5 s stays the tripwire for a genuinely slow test; the process-driving `config`/`kit-only` projects get 20 s, hooks too), 4 under `neon` through
   the proxy, 12 on a real Neon branch. `TEST_LATENCY_FACTOR` raises it (never lowers it) on a slow
   machine — a coding sandbox running a test by hand; anything but a positive number throws. No test carries a numeric budget of its own: a test that is slow only on a slow link is
   walking to a limit query by query, so it LOWERS that limit — `runStreamBody`'s injectable
@@ -291,7 +291,9 @@ would otherwise enter the plugin import cycle from the plugin's side and leave a
   (one trace per run, `execute#0` under the derived root) and `chat-tools.test.ts` (chat → tool →
   retrieval → embeddings, `messages.trace_id`). `JobContext.tracer` is OPTIONAL, so a hand-built job
   context needs none
-- Cron: `runCron('0 4 * * *', env, ctx)` (`@testkit/integration`; `dispatchScheduled` there is its deprecated alias), assert each task's report; unknown cron → `[]`.
+- Cron: `runCron(cron, env, ctx, { unit, tenants })` (`@testkit/integration`; `dispatchScheduled` is its deprecated alias), assert each task's report; unknown cron → `[]`.
+  Scope it: unscoped, a tick runs every unit's tasks for all ~1,000 suite tenants. `unit`/`tasks`
+  pick tasks (throw if unregistered), `tenants` sees the rest as off, `registry` is a test's table.
   A PLUGIN's cron task is tested the same way and the test belongs to the plugin (the analytics
   plugin's `scheduled-facts.test.ts` asserts `SCHEDULED_TASKS` registers `analytics.refreshFactTables`
   under `'15 * * * *'`, then dispatches it and reads the fact rows) — which is the one thing that
