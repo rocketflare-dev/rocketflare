@@ -21,7 +21,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { importTarget, kitDir, kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { importTarget, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
 
 /** Repo-relative throughout; kit-sdk's files by package and subpath, wherever kit-sdk is. */
 const REPO = path.resolve(__dirname, '../../../..')
@@ -71,8 +71,9 @@ function chainToBarrel(start: string): string[] | null {
 }
 
 /** The plugin API's modules: kit-sdk's, and the app's own beside the index. */
-const API_DIRS = [`${kitDir('kit-sdk')}/`, `${path.posix.dirname(API_INDEX)}/`]
-const apiModules = runtimeDeps(API_INDEX).filter(f => API_DIRS.some(d => f.startsWith(d)))
+const SDK_FILES = new Set(kitFiles('kit-sdk'))
+const API_DIR = `${path.posix.dirname(API_INDEX)}/`
+const apiModules = runtimeDeps(API_INDEX).filter(f => SDK_FILES.has(f) || f.startsWith(API_DIR))
 
 describe('@/plugins/api load order', () => {
   it('reaches the server barrel only through the allowed modules', () => {

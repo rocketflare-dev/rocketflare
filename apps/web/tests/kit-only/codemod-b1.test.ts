@@ -123,6 +123,11 @@ describe('companions: files outside the map that move with a package', () => {
 describe('relativeSpecifier', () => {
   it('writes the path the way the original was written', () => {
     expect(relativeSpecifier('p/src/a/b.ts', 'p/src/c/d.ts', '../c/d')).toBe('../c/d')
+    // A module beside a folder of its own name, from inside the folder: never the folder itself.
+    expect(relativeSpecifier('p/src/config/registry.ts', 'p/src/config.ts', './core')).toBe(
+      '../config'
+    )
+    expect(relativeSpecifier('p/src/a/b/c.ts', 'p/src/a.ts', './x')).toBe('../../a')
     expect(relativeSpecifier('p/src/a/b.ts', 'p/src/a/d.ts', './old/d')).toBe('./d')
     expect(relativeSpecifier('s/x.mjs', 's/lib/y.mjs', './lib/y.mjs')).toBe('./lib/y.mjs')
     expect(relativeSpecifier('p/a.ts', 'p/lib/index.ts', './lib')).toBe('./lib')

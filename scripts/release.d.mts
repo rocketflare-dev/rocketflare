@@ -59,10 +59,10 @@ export function resolveDefaultPlugin(
 ): ResolvedDefaultPlugin
 
 /** The paths where a change deserves a security audit before a kit release. */
-/** The cadence list: kit keys (`kit-core/auth/**`) and app paths. */
+/** The cadence list: kit keys (`kit-core/identity/**`) and app paths. */
 export const AUDIT_CADENCE_GLOBS: readonly string[]
-/** One cadence entry as a repo-path glob over the checkout at `repoRoot`. */
-export function cadenceGlob(entry: string, options?: { repoRoot?: string }): string
+/** One cadence entry as repo-path globs (or files) over the checkout at `repoRoot`. */
+export function cadenceGlobs(entry: string, options?: { repoRoot?: string }): string[]
 /** `AUDIT_CADENCE_GLOBS` as repo-path globs over the checkout at `repoRoot`. */
 export function auditCadenceGlobs(options?: { repoRoot?: string }): string[]
 /** The changed paths `auditCadenceGlobs()` (or `globs`) match, in input order. */

@@ -988,7 +988,7 @@ describe('installed plugins', () => {
   })
 
   it('keeps the feature resolver off the barrel, which reads plugins before createRouter exists', () => {
-    const file = kitFile('kit-core/permissions/features')
+    const file = kitFile('kit-core/features/internal/resolve')
     const targets = staticImports(readFileSync(path.join(REPO_ROOT, file), 'utf8')).map(i =>
       importTarget(file, i.specifier)
     )

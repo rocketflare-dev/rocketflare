@@ -39,7 +39,7 @@ import {
   SEND_BATCH_LIMIT,
 } from '@/platform/validated-jobs'
 import { jobCtx } from '@/plugins/api/jobs'
-import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
 import { createTestEnv, stubs } from '../mocks/bindings'
 
@@ -181,10 +181,22 @@ const REPO = path.resolve(__dirname, '../../../..')
 const NEUTRAL_FILES = [
   kitFile('kit-core/platform/types'),
   kitFile('kit-core/platform/host'),
-  kitFile('kit-core/queues/jobs'),
-  ...kitFiles(['kit-core/queues/handlers', 'kit-ai/queues/handlers'], { match: /\.ts$/ }),
-  kitFile('kit-core/services/jobs'),
-  kitFile('kit-core/services/events/emit'),
+  kitFile('kit-core/jobs/internal/consumer'),
+  // The job handlers, each in the area that owns its job.
+  ...[
+    'kit-core/activity/activity-record',
+    'kit-core/email/email-send',
+    'kit-core/events/event-deliver',
+    'kit-core/org/tenant-purge',
+    'kit-ai/chat/chat-compact',
+    'kit-ai/knowledge/documents/document-contextualize',
+    'kit-ai/knowledge/documents/document-convert',
+    'kit-ai/knowledge/documents/document-index',
+    'kit-ai/knowledge/documents/document-reembed',
+    'kit-ai/knowledge/facts/knowledge-extract',
+  ].map(key => kitFile(key)),
+  kitFile('kit-core/jobs/internal/producer'),
+  kitFile('kit-core/events/internal/emit'),
 ]
 
 /** The Workers runtime's queue and invocation globals (`worker-configuration.d.ts`). */

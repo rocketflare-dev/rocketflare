@@ -59,8 +59,9 @@ const MANIFEST = (id: string, exports: Record<string, string>) =>
 
 /**
  * Two kit packages and a shell, as in the real map: `kit-low` today under `src/low/`, `kit-ai`
- * under `src/ai/` with two contexts written as today's paths. `kit-high` claims a folder of
- * `kit-low`'s package by glob, which the folder claim must overrule. A plugin sits on top.
+ * under `src/ai/` with two contexts claiming folders of its tree after the move. `kit-high` claims
+ * a folder of `kit-low`'s package by glob, which the folder claim must overrule. A plugin sits on
+ * top.
  */
 const PACKAGES = [
   { id: 'kit-low', files: [`${SRC}/low/**`] },
@@ -68,8 +69,8 @@ const PACKAGES = [
     id: 'kit-ai',
     files: [`${SRC}/ai/**`],
     contexts: [
-      { id: 'spend', files: [`${SRC}/ai/spend/**`] },
-      { id: 'chat', files: [`${SRC}/ai/chat/**`] },
+      { id: 'spend', folders: ['spend/'] },
+      { id: 'chat', folders: ['chat/'] },
     ],
   },
   { id: 'kit-high', files: [`${SRC}/high/**`, 'packages/kit-low/src/shared/**'] },

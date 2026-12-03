@@ -7,7 +7,7 @@ export const MODULE_EXT: RegExp
 export function destinationOf(
   id: string,
   file: string,
-  roots: Record<string, readonly (readonly [string, string])[]>
+  roots?: Record<string, readonly (readonly [string, string])[]>
 ): string | null
 export const COMPANIONS: readonly (readonly [string, string, string])[]
 export function companionOf(

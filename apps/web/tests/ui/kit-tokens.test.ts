@@ -38,9 +38,7 @@ function fallbackBlock(css: string): string {
 
 /** The kit's UI source: the folders the kit's stylesheet scans (`kit-ui`), every .ts/.tsx. */
 function kitUiSources(): string[] {
-  return kitFiles(['kit-ui/components', 'kit-ui/hooks', 'kit-ui/lib', 'kit-ui/stores'], {
-    match: /\.tsx?$/,
-  })
+  return kitFiles('kit-ui', { match: /\.tsx?$/ })
 }
 
 /** Every custom property `text` reads: `var(--x)`, Tailwind's `(--x)`, and a quoted `'--x'`. */

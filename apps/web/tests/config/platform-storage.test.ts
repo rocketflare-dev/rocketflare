@@ -165,14 +165,14 @@ describe('the neutral side names no R2', () => {
   // R2. The upload service's nightly prune reaches its buckets through the cron's platform too.
   const NEUTRAL = [
     'kit-core/platform/types',
-    'kit-core/services/storage',
-    'kit-core/services/uploads/service',
-    'kit-core/services/uploads/targets',
+    'kit-core/files/internal/storage',
+    'kit-core/files/uploads',
+    'kit-core/files/upload-targets',
     'apps/web/src/api/routes/files.ts',
     'apps/web/src/api/routes/ai-documents.ts',
     'apps/web/src/api/routes/uploads.ts',
-    'kit-core/queues/handlers/tenant-purge',
-    'kit-ai/queues/handlers/document-convert',
+    'kit-core/org/tenant-purge',
+    'kit-ai/knowledge/documents/document-convert',
   ]
   /** A kit key's or an app path's text (`scripts/lib/kit-files.mjs`), wherever the file is. */
   const source = (file: string) =>

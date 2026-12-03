@@ -62,7 +62,7 @@ const BARE_LITERAL_ALLOWED: Record<string, string> = {
   'apps/cli/src/cli.ts': 'the CLI’s command name (`NAMES.bin`) — a bin may be `my-app`',
   'apps/evals/scripts/eval.mjs': 'a bracket-access report key (`report[HEADER_KEY]`)',
   'apps/web/src/brand.ts': 'the app’s slug (`BRAND.slug`, `APP_SLUG`) — `my-app` by design',
-  [kitFile('kit-contracts/kit/name')]:
+  [kitFile('kit-contracts/registry/internal/name')]:
     'the kit’s own name, fixed in every app (`KIT.fixed`): never renamed',
   'scripts/plugin.mjs': "the diff translator's fallback names, passed to deriveNames(slug)",
 }

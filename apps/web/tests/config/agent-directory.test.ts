@@ -175,23 +175,24 @@ function importsRegistry(file: string): boolean {
 }
 
 describe('the agent registry stays the app’s', () => {
-  // kit-agents' agent services and Workflow body, the Workflow class, kit-sdk (the plugin API
-  // modules), and the shell's own plugin API files beside the barrel: in place, the folders the
-  // registry's examples share; moved, each package's folder.
+  // All of kit-agents (its agent services and the Workflow body among them), the Workflow class,
+  // kit-sdk (the plugin API modules), and the shell's own plugin API files beside the barrel.
   const examples = path.join(SRC, 'api/services/agents/examples') + path.sep
   const scanned = [
     ...new Set([
-      ...kitTree('kit-agents/services/agents'),
-      ...kitTree(['kit-agents/workflows', 'kit-platform-cloudflare/workflows']),
+      ...kitTree('kit-agents'),
+      path.join(REPO, kitFile('kit-platform-cloudflare/agent-run')),
       ...kitTree('kit-sdk'),
       ...filesUnder(path.dirname(BARREL)),
     ]),
   ].filter(f => f !== REGISTRY && !f.startsWith(examples))
 
   it('scans the files it means to', () => {
-    expect(scanned).toContain(path.join(REPO, kitFile('kit-agents/services/agents/runs')))
+    expect(scanned).toContain(path.join(REPO, kitFile('kit-agents/runs/internal/runs')))
     expect(scanned).toContain(path.join(REPO, kitFile('kit-sdk/agent-runs')))
-    expect(scanned).toContain(path.join(REPO, kitFile('kit-agents/workflows/agent-run-body')))
+    expect(scanned).toContain(
+      path.join(REPO, kitFile('kit-agents/runtime/internal/agent-run-body'))
+    )
     expect(scanned).toContain(BARREL)
     expect(importsRegistry(BARREL)).toBe(true)
   })

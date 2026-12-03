@@ -20,7 +20,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { importTarget, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
+import { importTarget, kitFile, kitFiles, kitKeyOf } from '../../../../scripts/lib/kit-files.mjs'
 import { createExportReader } from '../../../../scripts/lib/module-exports.mjs'
 import { resolveSpecifier } from '../../../../scripts/lib/surface.mjs'
 import { addedPluginSchemaFiles } from './added-plugins'
@@ -30,21 +30,25 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const SCHEMA_DIR = 'apps/web/src/db/schema'
 const BARREL = `${SCHEMA_DIR}/index.ts`
 const RELATIONS = `${SCHEMA_DIR}/relations.ts`
-const KIT_FACADE = kitFile('kit-sdk/db/schema/kit')
+const KIT_FACADE = kitFile('kit-sdk/schema-symbols')
 const SLICES = {
-  core: kitFile('kit-core/db/schema/pkg/core'),
-  ai: kitFile('kit-ai/db/schema/pkg/ai'),
-  agents: kitFile('kit-agents/db/schema/pkg/agents'),
-  mcp: kitFile('kit-mcp/db/schema/pkg/mcp'),
+  core: kitFile('kit-core/schema'),
+  ai: kitFile('kit-ai/schema'),
+  agents: kitFile('kit-agents/schema'),
+  mcp: kitFile('kit-mcp/schema'),
 } as const
-/** Every package's schema folder: one folder in place, one per package once they move. */
-const SCHEMA_FOLDERS = [
-  'kit-core/db/schema',
-  'kit-ai/db/schema',
-  'kit-agents/db/schema',
-  'kit-mcp/db/schema',
-  'kit-sdk/db/schema',
-]
+/**
+ * Every kit table file: each package's `tables/` folders (an area's, and its `internal/`'s), and
+ * kit-core's column helpers and row-level security builder, which its slice re-exports.
+ */
+const tableFiles = () =>
+  [
+    ...kitFiles(['kit-core', 'kit-ai', 'kit-agents', 'kit-mcp'], { match: /\.ts$/ }).filter(f =>
+      /(^|\/)tables\//.test(kitKeyOf(f) ?? '')
+    ),
+    kitFile('kit-core/db/internal/columns'),
+    kitFile('kit-core/db/internal/rls'),
+  ].sort()
 
 interface Before {
   barrel: string[]
@@ -133,12 +137,7 @@ describe('the schema barrel across its split into package slices', () => {
         expect('group' in owner ? owner.group : owner, file).toBe(`kit-${slice}`)
       }
     }
-    // The barrel, the shell's relations and the plugin facade are not tables of any package; the
-    // slices and their parts sit in `pkg/`.
-    const tableFiles = kitFiles(SCHEMA_FOLDERS, { match: /\.ts$/ }).filter(
-      f => !f.includes('/pkg/') && ![BARREL, RELATIONS, KIT_FACADE].includes(f)
-    )
-    expect([...sliceOf.keys()].sort()).toEqual(tableFiles.sort())
+    expect([...sliceOf.keys()].sort()).toEqual(tableFiles())
   })
 
   it('composes the kit relation parts in `relations.ts`, writing no kit field inline', () => {

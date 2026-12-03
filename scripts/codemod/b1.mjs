@@ -10,11 +10,13 @@
  *   node scripts/codemod/b1.mjs --imports            + every rewrite the full move makes, by kind
  *   node scripts/codemod/b1.mjs --strings            + text that names a moved file by path
  *   node scripts/codemod/b1.mjs --json               the whole plan as JSON
- *   node scripts/codemod/b1.mjs --layout [--graph…]  the same, placing the nine B1 packages by
- *                                                    `./layout.mjs` (the reviewed tree) instead of
- *                                                    `PACKAGE_ROOTS`
  *   node scripts/codemod/b1.mjs --apply --root <dir> --packages kit-contracts,kit-cli
  *     [--private-relative]   a test importing a module its package does not export: by relative path
+ *
+ * Each file goes where the map's one seam, `movedPathOf`, puts it: the nine packages that move
+ * first by the layout (`../lib/kit-layout.mjs`: new folders, `internal/` by tier, renames), the
+ * rest by their folder roots. So the subpath a moved module is named by is the one the entry lists
+ * and the ledger already use.
  *
  * `--apply` refuses this script's own checkout: it runs on a scratch clone of the base branch,
  * is deterministic, and is re-run from a clean clone rather than resumed. Moving a subset is
@@ -34,13 +36,7 @@ import {
   createResolver,
   scopeFiles,
 } from '../lib/kit-boundaries.mjs'
-import {
-  EXTRA_EXPORTS,
-  entryTier,
-  KIT_PACKAGES,
-  PACKAGE_ROOTS,
-  subpathOf,
-} from '../lib/kit-packages.mjs'
+import { EXTRA_EXPORTS, entryTier, KIT_PACKAGES, subpathOf } from '../lib/kit-packages.mjs'
 import { UI_SHARED_LIBRARIES } from '../lib/source-roots.mjs'
 import { appDomainIds } from '../lib/units.mjs'
 import {
@@ -62,7 +58,6 @@ import {
   tsconfigFor,
   withoutPrograms,
 } from './b1-lib.mjs'
-import { layoutRoots } from './layout.mjs'
 
 const SELF_ROOT = path.resolve(import.meta.dirname, '../..')
 const CODE = /\.(?:tsx?|mts|cts|mjs|cjs|jsx?)$/
@@ -177,19 +172,17 @@ export function specifierLiterals(file, text) {
 }
 
 /**
- * The whole plan over one checkout. `only` limits the move to those packages. `layout` places the
- * nine B1 packages by `./layout.mjs` (new folders, `internal/` by tier, renames) rather than by
- * `PACKAGE_ROOTS`, through the map's one seam (`movedPathOf`), so each moved module is also named
- * by its new subpath. `placementOnly` stops after placing the files (no specifier is parsed).
+ * The whole plan over one checkout. `only` limits the move to those packages. Each file is placed
+ * through the map's one seam (`movedPathOf`), so each moved module is named by its subpath.
+ * `placementOnly` stops after placing the files (no specifier is parsed).
  */
 export function planMove(
   root,
-  { only = ORDER, privateRelative = false, layout = false, placementOnly = false } = {}
+  { only = ORDER, privateRelative = false, placementOnly = false } = {}
 ) {
   // The checkout's own state: a package already moved there is its folder, and its old paths
   // hold only stubs (shell), so a re-run over a partly moved tree moves nothing twice.
   const map = compileMap({ repoRoot: root })
-  const roots = layout ? layoutRoots() : PACKAGE_ROOTS
   const domains = appDomainIds(root)
   const scope = scopeFiles(root, checkoutScope(root))
   const where = new Map()
@@ -215,9 +208,8 @@ export function planMove(
   for (const file of scope) {
     const pkg = pkgOf(file)
     if (!pkg || file.startsWith('packages/kit-')) continue
-    const dest = destinationOf(pkg, file, roots)
-    if (!dest)
-      problems.push({ file, error: `no ${layout ? 'layout rule' : 'root'} of ${pkg} places it` })
+    const dest = destinationOf(pkg, file)
+    if (!dest) problems.push({ file, error: `no rule of ${pkg} places it` })
     else moves.push({ file, dest, pkg, lines: lineCount(read(file)) })
   }
   // Files outside the scope that move with a package, beside its `src/` (`COMPANIONS`).
@@ -234,7 +226,7 @@ export function planMove(
     problems.push({ file: list.join(', '), error: `both move to ${dest}` })
   }
   const moving = new Map(moves.filter(m => only.includes(m.pkg)).map(m => [m.file, m]))
-  const sub = (pkg, file) => subpathOf(pkg, file, roots)
+  const sub = (pkg, file) => subpathOf(pkg, file)
   if (placementOnly) return { moves, moving, problems, subpath: sub }
 
   // Every importer: the map's scope plus the tests, configs and type tests around it.
@@ -610,7 +602,6 @@ function main(argv) {
   const plan = planMove(root, {
     only,
     privateRelative: has('--private-relative'),
-    layout: has('--layout'),
   })
   if (has('--json')) {
     console.log(

@@ -35,43 +35,43 @@ interface Allowed {
  * named by package and subpath (`scripts/lib/kit-files.mjs`), so an entry holds wherever it is.
  */
 const ALLOWED: Record<string, Allowed> = {
-  'kit-core/middleware/permissions: owner': {
+  'kit-core/http/middleware/internal/permissions: owner': {
     count: 1,
     fate: 'c',
     reason: '`isOwnerLevel` itself: owner-only is code (delete, slug, assign owner)',
   },
-  'kit-core/services/members: owner': {
+  'kit-core/org/members: owner': {
     count: 7,
     fate: 'c',
     reason: 'only an owner makes, unmakes or removes an owner; the last owner stays (countOwners)',
   },
-  'kit-core/services/invitations: owner': {
+  'kit-core/org/invitations: owner': {
     count: 5,
     fate: 'c',
     reason:
       'only an owner invites an owner (issue and accept re-check); the owned-tenants ceiling counts owners',
   },
-  'kit-core/utils/db/tenant-helpers: owner': {
+  'kit-core/org/internal/tenant-creation: owner': {
     count: 1,
     fate: 'c',
     reason: '`MAX_OWNED_TENANTS_PER_USER` counts the organisations a person owns',
   },
-  'kit-core/services/idp-tenancy: owner': {
+  'kit-core/identity/idp/internal/idp-tenancy: owner': {
     count: 2,
     fate: 'c',
     reason: 'the IdP never demotes or removes an owner (upsert, deprovision)',
   },
-  'kit-core/services/idp-tenancy: support': {
+  'kit-core/identity/idp/internal/idp-tenancy: support': {
     count: 2,
     fate: 'p',
     reason: 'the IdP never touches the platform’s support row; support is fixed by checkMatrix',
   },
-  'kit-core/services/admin: support': {
+  'kit-core/admin/internal/admin: support': {
     count: 2,
     fate: 'p',
     reason: 'the admin console mints and lists the support role by name: it is the platform’s',
   },
-  'kit-core/services/members: support': {
+  'kit-core/org/members: support': {
     count: 1,
     fate: 'p',
     reason: 'endSupportMemberships deletes exactly the support rows the console minted',
@@ -81,39 +81,39 @@ const ALLOWED: Record<string, Allowed> = {
     fate: 'p',
     reason: 'checkMatrix: only support may hold a platform subject (its `access all`)',
   },
-  'kit-core/services/home: owner': {
+  'kit-core/home/home: owner': {
     count: 1,
     fate: 'd',
     reason: 'Home’s team card: a count per role (who is counted is `countsAsMember`)',
   },
-  'kit-core/services/home: admin': { count: 1, fate: 'd', reason: 'the team card, as above' },
-  'kit-core/services/home: member': { count: 1, fate: 'd', reason: 'the team card, as above' },
-  'kit-ui/lib/activity-words: member': {
+  'kit-core/home/home: admin': { count: 1, fate: 'd', reason: 'the team card, as above' },
+  'kit-core/home/home: member': { count: 1, fate: 'd', reason: 'the team card, as above' },
+  'kit-ui/display/activity-words: member': {
     count: 1,
     fate: 'd',
     reason: 'the activity sentence: "invited x" without "as member"',
   },
-  'kit-ui/lib/activity-words: admin': {
+  'kit-ui/display/activity-words: admin': {
     count: 1,
     fate: 'v',
     reason: 'the activity sentence: a group "admin" of a domain (a grant’s role)',
   },
-  'kit-ui/lib/member-access: owner': {
+  'kit-ui/components/permissions/member-access: owner': {
     count: 5,
     fate: 'c',
     reason: 'the roster mirrors the owner backstops (the server decides; this only hides)',
   },
-  'kit-agents/services/agents/hitl: admin': {
+  'kit-agents/interrupts/hitl: admin': {
     count: 2,
     fate: 'v',
     reason: 'a domain grant’s role (`member` | `admin`), and whether `admin` administers runs',
   },
-  'kit-agents/services/agents/visibility: admin': {
+  'kit-agents/runs/visibility: admin': {
     count: 1,
     fate: 'v',
     reason: 'the agent’s `approvers` policy',
   },
-  'kit-agents/services/agents/asks: admin': {
+  'kit-agents/interrupts/asks: admin': {
     count: 1,
     fate: 'v',
     reason: 'the agent’s `approvers` policy',

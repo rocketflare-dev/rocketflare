@@ -28,10 +28,10 @@ const WIDE = new Set(['Database', 'AppConfig'])
  * the assertion inside each is the only one allowed.
  */
 const CLIENT = kitFile('kit-core/db/client')
-const EGRESS = kitFile('kit-ai/services/ai/tools/egress')
+const EGRESS = kitFile('kit-ai/tool-loop/internal/egress')
 const ALLOWED = new Map([
   [CLIENT, 'asAppDatabase'],
-  [kitFile('kit-core/kit-config/registry'), 'asAppConfig'],
+  [kitFile('kit-core/config/registry'), 'asAppConfig'],
   [EGRESS, 'noDatabase'],
 ])
 /** Every kit package: each takes its own views. */

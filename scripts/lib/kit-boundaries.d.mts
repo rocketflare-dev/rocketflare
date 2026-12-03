@@ -197,7 +197,7 @@ export interface AnalyseOptions {
   entries?: EntryLists
   /** Each package's kit-internal modules (default `INTERNAL_ENTRIES`). */
   internal?: EntryLists
-  /** Where each package's files go (default `PACKAGE_ROOTS`). */
+  /** Folder roots for packages `LAYOUT` does not place (default `PACKAGE_ROOTS`). */
   roots?: PackageRoots
   /** Whether a plugin may import a public module (default `isDeclaredForPlugins`). */
   pluginMayImport?: (file: string) => boolean

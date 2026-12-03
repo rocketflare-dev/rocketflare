@@ -402,17 +402,17 @@ describe('the security audit cadence warning', () => {
   it('picks out auth, tenancy, the identity and plugin seams and AI tool binding', () => {
     // Kit files by package and subpath: the list follows the packages when they move.
     const sensitive = [
-      kitFile('kit-core/auth/sessions'),
-      kitFile('kit-core/auth/providers/oidc'),
+      kitFile('kit-core/identity/sessions/internal/sessions'),
+      kitFile('kit-core/identity/providers/oidc'),
       'apps/web/src/api/routes/auth/magic-link.ts',
-      kitFile('kit-core/middleware/auth'),
-      kitFile('kit-core/permissions/abilities'),
-      kitFile('kit-core/db/tenant-scope'),
-      kitFile('kit-core/db/schema/rls'),
+      kitFile('kit-core/http/middleware/auth'),
+      kitFile('kit-core/permissions/internal/abilities'),
+      kitFile('kit-core/db/internal/tenant-scope'),
+      kitFile('kit-core/db/internal/rls'),
       kitFile('kit-sdk/identity'),
-      kitFile('kit-sdk/plugins/types'),
-      kitFile('kit-ai/services/ai/tools/search-knowledge'),
-      kitFile('kit-ai/services/ai/agent-loop'),
+      kitFile('kit-sdk/plugin-types'),
+      kitFile('kit-ai/knowledge/tools/search-knowledge'),
+      kitFile('kit-ai/tool-loop/agent-loop'),
     ]
     const ordinary = [
       'apps/web/src/ui/pages/chat/ChatPage.tsx',

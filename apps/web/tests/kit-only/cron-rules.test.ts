@@ -36,11 +36,7 @@ describe("the kit's own crons", () => {
   })
 
   it('are each dispatched by a kit unit', () => {
-    const units = [
-      'kit-core/kit-unit',
-      'kit-agents/services/agents/kit-unit',
-      'kit-mcp/services/mcp/kit-unit',
-    ]
+    const units = ['kit-core/unit', 'kit-agents/unit', 'kit-mcp/unit']
       .map(key => read(kitFile(key)))
       .join('\n')
     for (const c of KIT_CRONS) expect(units, c).toContain(`'${c}'`)

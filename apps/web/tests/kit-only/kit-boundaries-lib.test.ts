@@ -691,20 +691,19 @@ describe('contexts inside a package', () => {
     {
       id: 'ai',
       files: [`${SRC}/ai/**`],
+      // Claims on the package's tree after the move: `${SRC}/ai/` becomes its `src/`.
       contexts: [
-        { id: 'spend', files: [`${SRC}/ai/spend/**`, `${SRC}/ai/schema/usage.ts`] },
-        { id: 'inference', files: [`${SRC}/ai/inference/**`] },
-        {
-          id: 'chat',
-          files: [`${SRC}/ai/chat/**`, `${SRC}/ai/schema/messages.ts`, `${SRC}/ai/schema/index.ts`],
-        },
+        { id: 'spend', folders: ['spend/', 'schema/usage.ts'] },
+        { id: 'inference', folders: ['inference/'] },
+        { id: 'chat', folders: ['chat/', 'schema/messages.ts', 'schema/index.ts'] },
       ],
     },
     { id: 'top', files: [`${SRC}/top/**`] },
   ]
+  const CTX_ROOTS = { ai: [[`${SRC}/ai/`, '']] as [string, string][] }
   const FLAT = CTX_PACKAGES.map(({ id, files }) => ({ id, files }))
   const NO_SHELL = { id: 'shell', files: [] }
-  const ctxMap = compileMap({ packages: CTX_PACKAGES, shell: NO_SHELL })
+  const ctxMap = compileMap({ packages: CTX_PACKAGES, shell: NO_SHELL, roots: CTX_ROOTS })
   const tree: Record<string, string> = {
     [`${SRC}/ai/schema/usage.ts`]: 'export const usage = 1',
     [`${SRC}/ai/schema/messages.ts`]: 'export const messages = 2\nexport type Message = {}',
@@ -782,12 +781,13 @@ describe('contexts inside a package', () => {
           id: 'ai',
           files: [`${SRC}/ai/**`],
           contexts: [
-            { id: 'a', files: [`${SRC}/ai/**`] },
-            { id: 'b', files: [`${SRC}/ai/x.ts`] },
+            { id: 'a', folders: [''] },
+            { id: 'b', folders: ['x.ts'] },
           ],
         },
       ],
       shell: NO_SHELL,
+      roots: CTX_ROOTS,
     })
     expect(classifyFile(`${SRC}/ai/x.ts`, { map: twice, domains: [] })).toMatchObject({
       error: 'in two ai contexts',
@@ -844,8 +844,8 @@ describe('a file that lives in packages/kit-* or packages/plugin-*', () => {
       id: 'kit-ai',
       files: [`${SRC}/ai/**`],
       contexts: [
-        { id: 'spend', files: ['packages/kit-ai/src/spend/**'] },
-        { id: 'chat', files: ['packages/kit-ai/src/chat/**'] },
+        { id: 'spend', folders: ['spend/'] },
+        { id: 'chat', folders: ['chat/'] },
       ],
     },
     { id: 'kit-platform-cloudflare', files: [`${SRC}/platform/**`] },
@@ -1278,26 +1278,38 @@ describe('internal imports: public, kit-internal and private modules of a server
   })
 })
 
-describe('the future subpath of a file (`PACKAGE_ROOTS`)', () => {
-  it('takes the package folder off, the extension and a trailing index', () => {
+describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
+  it('places the nine by the layout, internal/ by tier, the rest by folder; no extension or index', () => {
     const cases: [string, string, string | null][] = [
-      ['kit-core', `${SRC}/api/services/jobs.ts`, './services/jobs'],
-      ['kit-core', `${SRC}/api/middleware/auth.ts`, './middleware/auth'],
+      // The layout: an area per capability, a kit-internal module in its area's internal/.
+      ['kit-core', `${SRC}/api/services/jobs.ts`, './jobs/internal/producer'],
+      ['kit-core', `${SRC}/api/services/members.ts`, './org/members'],
+      ['kit-core', `${SRC}/api/middleware/auth.ts`, './http/middleware/auth'],
       ['kit-core', `${SRC}/db/client.ts`, './db/client'],
-      ['kit-core', `${SRC}/permissions/index.ts`, './permissions'],
-      ['kit-core', 'apps/web/tests/mocks/storage.ts', './testing/storage'],
+      ['kit-core', `${SRC}/db/schema/groups.ts`, './org/internal/tables/groups'],
+      ['kit-core', `${SRC}/api/kit-unit.ts`, './unit'],
+      ['kit-core', `${SRC}/permissions/index.ts`, './permissions/internal'],
+      ['kit-core', 'apps/web/tests/mocks/storage.ts', './testing/internal/storage'],
+      ['kit-ai', `${SRC}/db/schema/pkg/ai-database.ts`, './internal/database'],
       ['kit-contracts', 'packages/shared/src/ai/chat.ts', './ai/chat'],
+      ['kit-contracts', 'packages/shared/src/kit/jobs.ts', './registry/jobs'],
+      ['kit-contracts', 'packages/shared/src/tenants.ts', './org/tenants'],
       ['kit-ui', `${SRC}/ui/components/shared/index.ts`, './components/shared'],
       ['kit-ui', `${SRC}/ui/hooks/useAuth.tsx`, './hooks/useAuth'],
-      // The longest root wins: the SDK's own folder, then `plugins/`, then the rest of `src/`.
+      ['kit-ui', `${SRC}/ui/lib/kit-ui.tsx`, './kit-ui'],
       ['kit-sdk', `${SRC}/plugins/api/ai.ts`, './ai'],
       ['kit-sdk', `${SRC}/plugins/api/types.ts`, './types'],
-      ['kit-sdk', `${SRC}/plugins/types.ts`, './plugins/types'],
-      ['kit-sdk', `${SRC}/db/schema/kit.ts`, './db/schema/kit'],
+      ['kit-sdk', `${SRC}/plugins/types.ts`, './plugin-types'],
+      ['kit-sdk', `${SRC}/db/schema/kit.ts`, './schema-symbols'],
       ['kit-platform-cloudflare', `${SRC}/platform/cloudflare/platform.ts`, './platform'],
-      ['kit-platform-cloudflare', `${SRC}/api/workflows/agent-run.ts`, './workflows/agent-run'],
-      ['kit-platform-cloudflare', 'apps/web/tests/mocks/bindings.ts', './testing/bindings'],
+      ['kit-platform-cloudflare', `${SRC}/api/workflows/agent-run.ts`, './agent-run'],
+      [
+        'kit-platform-cloudflare',
+        'apps/web/tests/mocks/bindings.ts',
+        './testing/internal/bindings',
+      ],
       ['kit-cli', 'apps/cli/src/commands/agents.ts', './commands/agents'],
+      // The folder roots of the three that move later.
       ['kit-tools', 'scripts/lib/surface.mjs', './lib/surface'],
       ['kit-tools', 'apps/web/scripts/migrate.ts', './web/migrate'],
       ['kit-testkit', 'apps/web/tests/kit/unit.ts', './unit'],
@@ -1305,9 +1317,9 @@ describe('the future subpath of a file (`PACKAGE_ROOTS`)', () => {
       // The package root.
       ['kit-evals', 'apps/evals/kit/index.ts', '.'],
       // A file already moved is at its subpath in its package folder.
-      ['kit-core', 'packages/kit-core/src/services/jobs.ts', './services/jobs'],
+      ['kit-core', 'packages/kit-core/src/org/members.ts', './org/members'],
       ['kit-core', 'packages/kit-core/src/index.ts', '.'],
-      // No root of the package holds it.
+      // No rule or root of the package holds it.
       ['kit-cli', `${SRC}/api/services/jobs.ts`, null],
       ['kit-nope', `${SRC}/api/services/jobs.ts`, null],
     ]
@@ -1326,8 +1338,8 @@ describe('the future subpath of a file (`PACKAGE_ROOTS`)', () => {
       ['./conflict-chat', 'public', 'apps/evals/kit/conflict-chat.ts'],
       ['./facts', 'public', 'apps/evals/kit/facts.ts'],
     ])
-    expect(packageEntries('kit-mcp').find(r => r.subpath === './services/mcp/tokens')).toEqual({
-      subpath: './services/mcp/tokens',
+    expect(packageEntries('kit-mcp').find(r => r.subpath === './internal/tokens')).toEqual({
+      subpath: './internal/tokens',
       tier: 'kit-internal',
       file: `${SRC}/api/services/mcp/tokens.ts`,
     })

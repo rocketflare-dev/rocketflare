@@ -1,13 +1,15 @@
 /**
  * `scripts/lib/kit-files.mjs` finds a kit package's file by package and subpath, in place or moved.
- * It ships to copies, which have no package map, so it carries the in-place roots itself. This
- * test holds it to the map: the roots place every package file where the map does, and every key
- * a test or script names (`'kit-core/db/client'`) resolves to a file of that package, so the key
- * still resolves when the package moves. A folder key must hold its package's files only, or be
- * listed beside the keys of every other package with files in it.
+ * It ships to copies, which have no package map, so it carries where the files sit today itself:
+ * a generated table for the packages the layout places, folder roots for the rest. This test
+ * holds both to the map: they place every package file where the map does, and every key a test
+ * or script names (`'kit-core/db/client'`) resolves to a file of that package, so the key still
+ * resolves when the package moves. A folder key must hold all of its package's files under it,
+ * and, for a package placed by folder roots, be listed beside the keys of every other package
+ * with files in the same folder.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -18,14 +20,22 @@ import {
   scopeFiles,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
+  IN_PLACE_FILES,
   IN_PLACE_ROOTS,
   importTarget,
+  KIT_PACKAGE_IDS,
   kitDir,
   kitFile,
   kitFiles,
+  kitKeyOf,
   parseKitKey,
 } from '../../../../scripts/lib/kit-files.mjs'
-import { KIT_PACKAGES, PACKAGE_ROOTS, subpathOf } from '../../../../scripts/lib/kit-packages.mjs'
+import {
+  KIT_PACKAGES,
+  PACKAGE_ROOTS,
+  placeInPackage,
+  subpathOf,
+} from '../../../../scripts/lib/kit-packages.mjs'
 import { appDomainIds } from '../../../../scripts/lib/units.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
@@ -51,12 +61,15 @@ const keyOf = (id: string, file: string) => {
   return sub === '.' ? id : `${id}/${sub.slice(2)}`
 }
 
-describe('the in-place roots', () => {
-  it('name the same packages as the map', () => {
-    expect(Object.keys(IN_PLACE_ROOTS).sort()).toEqual(KIT_PACKAGES.map(p => p.id).sort())
+describe('the in-place table and roots', () => {
+  it('name the same packages as the map, each in one of them', () => {
+    expect([...KIT_PACKAGE_IDS]).toEqual(KIT_PACKAGES.map(p => p.id))
+    const inTable = Object.keys(IN_PLACE_FILES)
+    const inRoots = Object.keys(IN_PLACE_ROOTS)
+    expect([...inTable, ...inRoots].sort()).toEqual(KIT_PACKAGES.map(p => p.id).sort())
   })
 
-  it('place every package file at the subpath the map gives it', () => {
+  it('place every package file at the subpath the map gives it, and give it back its key', () => {
     const wrong: string[] = []
     let checked = 0
     for (const [file, id] of owner) {
@@ -70,15 +83,28 @@ describe('the in-place roots', () => {
       } catch (e) {
         wrong.push(`${file}: ${(e as Error).message}`)
       }
+      const back = kitKeyOf(file)
+      if (back !== `${id}/${placeInPackage(id, file)}`) wrong.push(`${file}: kitKeyOf ${back}`)
     }
     expect(checked).toBeGreaterThan(900)
     expect(wrong).toEqual([])
   })
 
-  it('are the map’s roots while it still places files by folder', () => {
-    // When the map stops being a folder table (each file listed with its new subpath), the
-    // roots above are what a copy still needs until the packages move: the test before this one
-    // is then the whole check, and this one goes.
+  it('are the map’s own placements: the table row for row, the roots as the map’s', () => {
+    // The table holds exactly the files the map gives the packages it places by layout, at the
+    // place `movedPathOf` gives them; the roots are the map's folder roots.
+    const want: Record<string, Record<string, string>> = {}
+    for (const [file, id] of owner) {
+      if (!id || !(id in IN_PLACE_FILES)) continue
+      const place = placeInPackage(id, file)
+      if (place !== null) want[id] = { ...want[id], [place]: file }
+    }
+    for (const id of Object.keys(IN_PLACE_FILES)) {
+      expect(
+        { ...IN_PLACE_FILES[id] },
+        `${id}: run node scripts/codemod/layout.mjs --in-place`
+      ).toEqual(want[id] ?? {})
+    }
     expect(Object.fromEntries(Object.entries(IN_PLACE_ROOTS).map(([k, v]) => [k, [...v]]))).toEqual(
       Object.fromEntries(Object.entries(PACKAGE_ROOTS).map(([k, v]) => [k, [...v]]))
     )
@@ -90,6 +116,8 @@ describe('the in-place roots', () => {
 const PACKAGE_IDS = KIT_PACKAGES.map(p => p.id).join('|')
 /** A quoted `<package>/<subpath>` literal: a key, wherever it is written (a call, a list, a record). */
 const KEY = new RegExp(`(['"\`])((?:${PACKAGE_IDS})/[^'"\`\\s$]+)\\1`, 'g')
+/** A key that labels a record entry (`'kit-core/org/members: owner'`), read by `fileOf`. */
+const LABELLED_KEY = new RegExp(`(['"])((?:${PACKAGE_IDS})/[^'"\\s$:#]+): [^'"]+\\1`, 'g')
 /** A call naming its key by a template: allowed only over a folder the call lists itself. */
 const TEMPLATE_KEY = new RegExp(`\`(?:${PACKAGE_IDS})/[^\`]*\\$\\{`, 'g')
 
@@ -106,40 +134,44 @@ const callerFiles = () =>
     )
     .filter(f => /kit-files/.test(readFileSync(path.join(REPO, f), 'utf8')))
 
-const isDir = (rel: string) =>
-  statSync(path.join(REPO, rel), { throwIfNoEntry: false })?.isDirectory()
-
 /** What is wrong with `key` as written in `file`, or null. */
 function keyProblem(written: string, file: string, keysInFile: ReadonlySet<string>): string | null {
-  // A glob over a key (`kit-core/auth/**`): the part before the first wild segment is a folder.
+  // A glob over a key (`kit-core/identity/**`): the part before the first wild segment is a folder.
   const wild = written.split('/').findIndex(s => s.includes('*'))
   const key = wild === -1 ? written : written.split('/').slice(0, wild).join('/')
   const { id, subpath } = parseKitKey(key)
-  let dir: string | null = null
-  try {
-    dir = kitDir(key)
-  } catch (e) {
-    if (wild !== -1) return (e as Error).message
-  }
-  if (!dir) {
-    let found: string
+  // A module first, as `kitFile` reads it (`kit-core/config` is a file beside a folder).
+  if (wild === -1) {
+    let found: string | null = null
     try {
       found = kitFile(key)
-    } catch (e) {
-      return (e as Error).message
+    } catch {}
+    if (found !== null) {
+      const by = owner.get(found)
+      return by === id
+        ? null
+        : `${key} resolves to ${found}, which is ${by ?? 'not a package file'}`
     }
-    const by = owner.get(found)
-    return by === id ? null : `${key} resolves to ${found}, which is ${by ?? 'not a package file'}`
   }
-  // Every file of the package under this subpath is in the folder: none sits under another root.
+  let listed: string[]
+  try {
+    listed = kitFiles(key)
+  } catch (e) {
+    return wild === -1 ? `kit-files: ${key} names no file` : (e as Error).message
+  }
+  // Every file of the package under this subpath is listed: none sits anywhere else.
+  const have = new Set(listed)
   const outside = [...owner]
-    .filter(([f, by]) => by === id && !f.startsWith(`${dir}/`))
+    .filter(([f, by]) => by === id && !have.has(f))
     .filter(([f]) => `${(subpathOf(id, f) ?? './').slice(2)}/`.startsWith(`${subpath}/`))
     .map(([f]) => f)
   if (outside.length > 0) {
-    return `${key} is the folder ${dir}, but ${id} has files under ${subpath} elsewhere: ${outside.slice(0, 3).join(', ')}`
+    return `${key} lists ${listed.length} files, but ${id} has files under ${subpath} elsewhere: ${outside.slice(0, 3).join(', ')}`
   }
-  // Every other package with files in it is listed beside it; the shell's files may sit there.
+  // A package placed by folder roots walks a folder: every other package with files in it is
+  // listed beside it; the shell's files may sit there. The table lists a package's own files only.
+  if (id in IN_PLACE_FILES) return null
+  const dir = kitDir(key)
   const owners = new Set(
     [...owner].filter(([f, by]) => by && by !== id && f.startsWith(`${dir}/`)).map(([, by]) => by)
   )
@@ -167,7 +199,9 @@ describe('every key a test or script names', () => {
     let keys = 0
     for (const file of files) {
       const text = readFileSync(path.join(REPO, file), 'utf8')
-      const inFile = new Set([...text.matchAll(KEY)].map(m => m[2] as string))
+      const inFile = new Set(
+        [...text.matchAll(KEY), ...text.matchAll(LABELLED_KEY)].map(m => m[2] as string)
+      )
       for (const key of inFile) {
         keys++
         const problem = keyProblem(key, file, inFile)
@@ -178,17 +212,14 @@ describe('every key a test or script names', () => {
     expect(problems).toEqual([])
   })
 
-  it('names a template key only under a folder of that package', () => {
-    // `kitFiles(\`kit-ui/${dir}\`)` over the folders the test lists from `kitDir('kit-ui')`: the
-    // folder names come from the tree, so the key cannot be checked here; keep them rare.
+  it('names no key by a template', () => {
+    // A key built from the tree (`kitFiles(\`kit-ui/${dir}\`)`) cannot be checked here.
     const templates = files.flatMap(file =>
       [...readFileSync(path.join(REPO, file), 'utf8').matchAll(TEMPLATE_KEY)].map(
         m => `${file}: ${m[0]}`
       )
     )
-    expect(templates.map(t => t.replace(/: .*/, '')).sort()).toEqual([
-      'apps/web/tests/config/ui-sources.test.ts',
-    ])
+    expect(templates).toEqual([])
   })
 })
 
@@ -208,7 +239,7 @@ describe('kit-files on a fixture', () => {
     }
   }
 
-  it('finds a file in place, by its longest root first', () => {
+  it('finds a file in place through the table, or by its longest root first', () => {
     withTree(
       {
         'apps/web/src/ui/styles/kit.css': '',
@@ -218,23 +249,40 @@ describe('kit-files on a fixture', () => {
         'apps/web/src/platform/cloudflare/email.ts': '',
         'apps/web/src/api/email.ts': '',
         'packages/shared/src/kit/jobs.ts': '',
-        'packages/shared/src/ai/index.ts': '',
+        'packages/shared/src/routes/agents.ts': '',
+        'apps/web/tests/kit/helpers/a.ts': '',
+        'apps/web/tests/helpers/db.ts': '',
       },
       repoRoot => {
         expect(kitFile('kit-ui/styles/kit.css', { repoRoot })).toBe(
           'apps/web/src/ui/styles/kit.css'
         )
         expect(kitFile('kit-core/db/client', { repoRoot })).toBe('apps/web/src/db/client.ts')
-        expect(kitFile('kit-core/services/jobs', { repoRoot })).toBe(
+        expect(kitFile('kit-core/jobs/internal/producer', { repoRoot })).toBe(
           'apps/web/src/api/services/jobs.ts'
+        )
+        expect(kitFile('kit-ai/chat/agui-router', { repoRoot })).toBe(
+          'apps/web/src/api/routes/agui.ts'
         )
         expect(kitFile('kit-platform-cloudflare/email', { repoRoot })).toBe(
           'apps/web/src/platform/cloudflare/email.ts'
         )
-        expect(kitFile('kit-contracts/ai', { repoRoot })).toBe('packages/shared/src/ai/index.ts')
-        expect(kitDir('kit-contracts/kit', { repoRoot })).toBe('packages/shared/src/kit')
+        expect(kitFile('kit-contracts/registry/jobs', { repoRoot })).toBe(
+          'packages/shared/src/kit/jobs.ts'
+        )
+        expect(kitDir('kit-contracts/routes', { repoRoot })).toBe('packages/shared/src/routes')
+        // Not one folder today: `kit/name.ts` lands in `registry/internal/` (its tier).
+        expect(() => kitDir('kit-contracts/registry', { repoRoot })).toThrow(/is not one folder/)
+        expect(kitKeyOf('apps/web/src/api/services/jobs.ts', { repoRoot })).toBe(
+          'kit-core/jobs/internal/producer.ts'
+        )
+        // A key by its old subpath names nothing: the table knows only the new one.
+        expect(() => kitFile('kit-core/services/jobs', { repoRoot })).toThrow(/names no file/)
         expect(() => kitFile('kit-core/db/nothing', { repoRoot })).toThrow(/names no file/)
         expect(() => kitFile('kit-nothing/x', { repoRoot })).toThrow(/names no kit package/)
+        // Folder roots: the longest that holds the folder wins.
+        expect(kitDir('kit-testkit/helpers', { repoRoot })).toBe('apps/web/tests/kit/helpers')
+        expect(kitFile('kit-testkit/helpers/db', { repoRoot })).toBe('apps/web/tests/helpers/db.ts')
       }
     )
   })
@@ -266,49 +314,42 @@ describe('kit-files on a fixture', () => {
     )
   })
 
-  it('lists a folder two packages share once, in place or moved', () => {
-    const inPlace = {
-      'apps/web/src/api/queues/handlers/email-send.ts': '',
-      'apps/web/src/api/queues/handlers/document-index.ts': '',
-    }
-    const keys = ['kit-core/queues/handlers', 'kit-ai/queues/handlers']
-    withTree(inPlace, repoRoot => {
-      expect(kitFiles(keys, { repoRoot }).map(f => path.basename(f))).toEqual([
-        'document-index.ts',
-        'email-send.ts',
-      ])
-    })
+  it('lists a folder the layout gathers: the package’s own files in place, its folder moved', () => {
+    withTree(
+      {
+        'apps/web/src/api/queues/handlers/email-send.ts': '',
+        'apps/web/src/api/services/email.ts': '',
+        // Another package's file in a folder kit-core shares today: never listed under kit-core.
+        'apps/web/src/api/queues/handlers/document-index.ts': '',
+      },
+      repoRoot => {
+        expect(kitFiles('kit-core/email', { repoRoot })).toEqual([
+          'apps/web/src/api/queues/handlers/email-send.ts',
+          'apps/web/src/api/services/email.ts',
+        ])
+        expect(() => kitDir('kit-core/email', { repoRoot })).toThrow(/is not one folder/)
+      }
+    )
     withTree(
       {
         'packages/kit-core/package.json': '{}',
-        'packages/kit-core/src/queues/handlers/email-send.ts': '',
-        'packages/kit-ai/package.json': '{}',
-        'packages/kit-ai/src/queues/handlers/document-index.ts': '',
+        'packages/kit-core/src/email/email-send.ts': '',
+        'packages/kit-core/src/email/outbound.ts': '',
       },
       repoRoot => {
-        expect(kitFiles(keys, { repoRoot }).map(f => path.basename(f))).toEqual([
-          'document-index.ts',
+        expect(kitFiles('kit-core/email', { repoRoot }).map(f => path.basename(f))).toEqual([
           'email-send.ts',
+          'outbound.ts',
         ])
+        expect(kitDir('kit-core/email', { repoRoot })).toBe('packages/kit-core/src/email')
       }
     )
   })
 
-  it('takes a folder from the longest root that holds it, as a file', () => {
-    withTree(
-      { 'apps/web/src/api/services/a.ts': '', 'apps/web/src/services/b.ts': '' },
-      repoRoot => {
-        expect(kitDir('kit-core/services', { repoRoot })).toBe('apps/web/src/api/services')
-      }
-    )
-  })
-
-  it('checks a key against the map: the wrong package is named as such', () => {
-    const inFile = new Set(['kit-ai/scheduled'])
-    expect(keyProblem('kit-ai/scheduled', 'x.ts', inFile)).toMatch(/which is kit-core/)
-    expect(isDir('apps/web/src/api/queues/handlers')).toBe(true)
-    expect(
-      keyProblem('kit-core/queues/handlers', 'x.ts', new Set(['kit-core/queues/handlers']))
-    ).toMatch(/also holds files of kit-ai/)
+  it('checks a key against the map: an old or wrong key names nothing, a folder its files', () => {
+    expect(keyProblem('kit-ai/jobs/internal/scheduled', 'x.ts', new Set())).toMatch(/names no file/)
+    expect(keyProblem('kit-core/services/jobs', 'x.ts', new Set())).toMatch(/names no file/)
+    expect(keyProblem('kit-core/org', 'x.ts', new Set(['kit-core/org']))).toBeNull()
+    expect(keyProblem('kit-core/identity/**', 'x.ts', new Set())).toBeNull()
   })
 })

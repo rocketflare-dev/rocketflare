@@ -4106,7 +4106,7 @@ export function egressProblems(report, declarations = [], builders = []) {
   const fileOf = (unit, tool, kind) =>
     declarations.find(d => d.pluginId === unit && d.tools.some(t => t.name === tool))?.file ??
     (unit === 'core'
-      ? kitFile('kit-ai/services/ai/tools')
+      ? kitFile('kit-ai/knowledge/tools')
       : kind === 'domain'
         ? `apps/web/src/${unit}/`
         : `apps/web/src/plugins/${unit}/`)
@@ -4210,7 +4210,7 @@ export function governanceProblems(report, declarations = []) {
   const out = []
   const fileOf = f =>
     f.unitKind === 'core'
-      ? kitFile('kit-ai/services/ai/tools')
+      ? kitFile('kit-ai/knowledge/tools')
       : f.unitKind === 'domain'
         ? `apps/web/src/${f.unit}/`
         : `apps/web/src/plugins/${f.unit}/`

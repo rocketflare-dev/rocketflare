@@ -241,22 +241,27 @@ binding, with its own section in `--report`. A binding is a non-string member of
 or a `.env` member, never `process.env` (the rule's misses are listed in
 `scripts/lib/kit-boundaries.mjs`). The shell and `kit-platform-cloudflare` may read bindings, and
 a plugin may read the ones its own `plugin.json` declares. **Contexts inside a package** are a
-third kind, `context`: a package may list `contexts`, ordered sub-groups by path, and a file
+third kind, `context`: a package may list `contexts`, ordered sub-groups that each claim folders
+(or single files) of the package's own tree after the move (`folders`, paths under its `src/`;
+a file in place is matched at the place the layout gives it), and a file
 importing a later context of its own package is a crossing, ratcheted in
 `scripts/kit-boundaries-contexts-baseline.txt` (every file of the package must fall in exactly
 one context, like a file in one package). Only `kit-ai` has them (plan §17, decision 24):
 `spend` (the budget engine and the usage ledger), `inference` (models, providers, the tool loop
-and its governance, AG-UI, tracing, prompts), `knowledge` (documents, files, ingest, retrieval,
-facts, the knowledge tools) and `conversation` (chat, and the files that assemble the whole
+and its governance, tracing, prompts, decisions), `knowledge` (documents, files, ingest, retrieval,
+facts, the knowledge tools) and `conversation` (chat and AG-UI, and the files that assemble the whole
 package: its unit, its Home sections, its schema slice). An import of a pure `export *` barrel
 (the schema slice) is followed to the file declaring each name and recorded as
 `<barrel>#<name>`, because the barrel re-exports every context. Context crossings are kept apart
 from the package-level counts, which do not change when a package gains contexts; `--report`
 and `--matrix` add a matrix between the contexts, and `--json` lists them as `contextLines`.
 **Entries.** Every package lists what it offers outside itself, in the map, as **future
-subpaths** (`PACKAGE_ROOTS`: a file's path in place maps to `packages/<id>/src/<subpath>`, so
-kit-core's `api/services/jobs.ts` is `./services/jobs`, kit-ui's `ui/hooks/useAuth.ts` is
-`./hooks/useAuth`, `@testkit/unit` is `./unit`; `subpathOf`). Two lists, grouped by what each
+subpaths**: where the signed-off layout (`LAYOUT`, `scripts/lib/kit-layout.mjs`) puts the file in
+`packages/<id>/src/`, a kit-internal module in its folder's `internal/`, so kit-core's
+`api/services/members.ts` is `./org/members`, its `api/services/jobs.ts` (kit-internal)
+`./jobs/internal/producer`, kit-ui's `ui/hooks/useAuth.ts` is `./hooks/useAuth`; the three
+packages the layout does not place yet keep folder roots (`PACKAGE_ROOTS`: `@testkit/unit` is
+`./unit`). `movedPathOf` is the one lookup, and `subpathOf` reads it. Two lists, grouped by what each
 module is for: `PACKAGE_ENTRIES`, the **public** modules an app's shell, its domains and its
 plugins may import (kit-ui's is `KIT_UI_ENTRIES`), and `INTERNAL_ENTRIES`, the **kit-internal**
 ones only another kit package may import. A module on neither is **private**. The lists were
@@ -451,8 +456,9 @@ what `pnpm kit:ledger --diff` prints (`<package>/<subpath>#<name>`, with the `./
 ships a ledger, `release-check` says there is no baseline and enforces nothing: 0.52.0 shipped
 none, so 1.0.0 is the first baseline.
 
-**Adding a module.** A file under a package's roots belongs to that package by its path
-(`PACKAGE_ROOTS`). If anything outside the package will import it, add it to the package's block
+**Adding a module.** A file belongs to a package by its path (`KIT_PACKAGES`), and takes the
+place the package's `LAYOUT` rules give it (a new folder needs a rule there, or `movedPathOf`
+places it nowhere and `pnpm kit:boundaries` says so). If anything outside the package will import it, add it to the package's block
 of `PACKAGE_ENTRIES` (callers in the app, its domains or its plugins) or `INTERNAL_ENTRIES` (other
 kit packages only), in its group, in the same commit as that first importer. What fails otherwise:
 

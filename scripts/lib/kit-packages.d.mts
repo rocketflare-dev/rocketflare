@@ -3,12 +3,18 @@
  * the exports there; `apps/web/tests/kit-only/kit-boundaries*.test.ts` typecheck against this.
  */
 
+/** A context inside a package: folders (ending in `/`) and files of its tree under `src/`. */
+export interface MapContext {
+  id: string
+  folders: readonly string[]
+}
+
 /** A group of the map: `files` are anchored globs, a `!glob` removes what the group matched. */
 export interface MapGroup {
   id: string
   files: readonly string[]
   /** Ordered sub-groups inside a package, lowest first; each package file falls in exactly one. */
-  contexts?: readonly MapGroup[]
+  contexts?: readonly MapContext[]
 }
 
 export interface SplitEntry {
@@ -34,15 +40,13 @@ export const KIT_UI_ENTRIES: readonly string[]
 export const KIT_UI_STYLESHEET: string
 /** Per package: `[from, to]` pairs, a folder today and the folder under its future `src/`. */
 export type PackageRoots = Readonly<Record<string, readonly (readonly [string, string])[]>>
-/** An explicit old → new table as a function (the codemod's layout): a path, or null. */
-export type MovedPath = (id: string, oldPath: string) => string | null
-/** Per package: modules as future subpaths without `./` (`services/jobs`; `.` is the root). */
+/** Per package: modules as subpaths without `./` (`org/members`; `.` is the root). */
 export type EntryLists = Readonly<Record<string, readonly string[]>>
 /** A listed module's tier: `public` (the app, its domains, its plugins) or `kit-internal`. */
 export type EntryTier = 'public' | 'kit-internal'
 /** One listed module of a package, as the ledger and the Phase B codemod read it. */
 export interface PackageEntry {
-  /** The future subpath: `./services/jobs`, `.`; the key of `exports` and of the ledger's rows. */
+  /** The subpath: `./org/members`, `.`; the key of `exports` and of the ledger's rows. */
   subpath: string
   tier: EntryTier
   /** The module's file today, repo-relative. */
@@ -58,26 +62,20 @@ export interface PluginCrossingRecord {
   reason: string
 }
 
-/** Where each package's files go in Phase B: the one subpath mapping. */
+/** The folder roots of the packages not placed by `LAYOUT` (kit-tools, kit-testkit, kit-evals). */
 export const PACKAGE_ROOTS: PackageRoots
 /**
- * Where a file (or a glob) at an old path of package `id` goes when the package moves
- * (`packages/<id>/src/…`), or null if no root holds it. The one seam the layout plugs into.
+ * Where a file at an old path of package `id` goes when the package moves (`packages/<id>/src/…`),
+ * or null: by `roots[id]` when the package has roots, else by `LAYOUT`. The one seam.
  */
-export function movedPathOf(
-  id: string,
-  oldPath: string,
-  roots?: PackageRoots | MovedPath
-): string | null
+export function movedPathOf(id: string, oldPath: string, roots?: PackageRoots): string | null
 /**
- * A file's subpath in package `id` (`./services/jobs`, `.`), or null if the package cannot hold
+ * A file's subpath in package `id` (`./org/members`, `.`), or null if the package cannot hold
  * it: read under `packages/<id>/src/` for a moved file, through `movedPathOf` for one not moved.
  */
-export function subpathOf(
-  id: string,
-  file: string,
-  roots?: PackageRoots | MovedPath
-): string | null
+export function subpathOf(id: string, file: string, roots?: PackageRoots): string | null
+/** A file's path under its package's `src/` (`org/members.ts`), moved or not, or null. */
+export function placeInPackage(id: string, file: string, roots?: PackageRoots): string | null
 /** Each package's public modules: the shell, its domains and its plugins may import these. */
 export const PACKAGE_ENTRIES: EntryLists
 /** Each package's kit-internal modules: only another kit package may import these. */

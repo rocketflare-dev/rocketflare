@@ -78,7 +78,7 @@ describe('dev-accounts.ts in the main bundle', () => {
   // The assembly builds the list at start, so this module is in the main bundle: a value import
   // (the role labels' contracts) would pull its module into the main bundle too.
   it('imports types only', () => {
-    const source = readKitFile('kit-ui/lib/dev-accounts')
+    const source = readKitFile('kit-ui/components/identity/dev-accounts')
     const imports = source.match(/^import .*$/gm) ?? []
     expect(imports.filter(line => !line.startsWith('import type '))).toEqual([])
   })
