@@ -852,7 +852,7 @@ export function createResolver(repoRoot) {
     if (specifier.startsWith('cloudflare:')) return { platform: specifier }
     let base = null
     if (specifier === '@testkit' || specifier.startsWith('@testkit/')) {
-      base = `apps/web/tests/kit${specifier.slice('@testkit'.length)}`
+      base = `packages/kit-testkit/src${specifier.slice('@testkit'.length)}`
     } else if (specifier.startsWith('@/')) {
       base = `apps/web/src/${specifier.slice(2)}`
     } else if (

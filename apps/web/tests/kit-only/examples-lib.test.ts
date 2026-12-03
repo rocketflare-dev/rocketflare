@@ -481,7 +481,7 @@ describe('recipe problems', () => {
     ])
     expect(recipeProblems({ id: 's', remove: { run: ['rm -rf /'], extra: 1 } })).toEqual([
       's: remove.extra is not a key',
-      "s: remove.run: 'rm -rf /' is not `node scripts/<file>.mjs [args]`",
+      "s: remove.run: 'rm -rf /' is not `node packages/kit-tools/bin/<command>.mjs [args]`",
     ])
     expect(editProblems({ file: '../a.ts', lines: ['x'], specifiers: ['y'] })).toEqual([
       "edit.file has a '..' path segment",

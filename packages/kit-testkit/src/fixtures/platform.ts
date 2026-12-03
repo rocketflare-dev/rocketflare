@@ -12,7 +12,6 @@
 
 import type { JobContracts, Platform, StorageService } from '@rocketflare/kit-core/platform/types'
 import { RecordingJobsQueue as NeutralRecordingJobsQueue } from '@rocketflare/kit-core/testing/internal/jobs-queue'
-import { cloudflareStorage } from '@rocketflare/kit-platform-cloudflare/storage'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { needTestApp, testApp } from './test-app'
 
@@ -30,7 +29,7 @@ export function testPlatform(env: TestEnv): Platform {
  * back from `stubs(env).files`. Call it in a hook or a test, once the app has loaded.
  */
 export function testStorage(env: TestEnv): StorageService | null {
-  return cloudflareStorage(env, testApp().kit.config(env))
+  return testPlatform(env).storage
 }
 
 /**

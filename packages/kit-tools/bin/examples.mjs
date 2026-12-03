@@ -73,7 +73,7 @@ function parseArgs(argv) {
   return args
 }
 
-/** `node scripts/x.mjs args`, from the root, inheriting the terminal. */
+/** `node packages/kit-tools/bin/x.mjs args`, from the root, inheriting the terminal. */
 function runNode(command) {
   const [bin, ...args] = command.split(' ')
   const r = spawnSync(bin === 'node' ? process.execPath : bin, args, {

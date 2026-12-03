@@ -146,9 +146,11 @@ export function recipeProblems(surface) {
   for (const command of remove.run ?? []) {
     if (
       typeof command === 'string' &&
-      !/^node scripts\/[\w./-]+\.mjs(?: [\w=./-]+)*$/.test(command)
+      !/^node packages\/kit-tools\/bin\/[\w.-]+\.mjs(?: [\w=./-]+)*$/.test(command)
     )
-      problems.push(`${at}.run: '${command}' is not \`node scripts/<file>.mjs [args]\``)
+      problems.push(
+        `${at}.run: '${command}' is not \`node packages/kit-tools/bin/<command>.mjs [args]\``
+      )
   }
   if ('edits' in remove) {
     if (!Array.isArray(remove.edits)) problems.push(`${at}.edits must be a list`)

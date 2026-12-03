@@ -30,8 +30,14 @@ const unique = (xs: Iterable<string>) => [...new Set(xs)].sort()
 const all = (text: string, re: RegExp) => unique([...text.matchAll(re)].map(m => m[1] as string))
 
 /**
+ * The kit packages that ship no UI and only read or rename theme files: the tooling (the rename's
+ * fixed names, the brand and contrast tools parse `[data-theme]` blocks), the test and eval kits.
+ */
+const NOT_SHIPPED = new Set(['kit-tools', 'kit-testkit', 'kit-evals'])
+
+/**
  * `src/` minus installed plugins (whose own files are theirs to keep in step), and the source of
- * every kit package that has its own folder: absolute paths.
+ * every kit package that has its own folder, the tooling ones aside (`NOT_SHIPPED`): absolute paths.
  */
 function sourceFiles(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
@@ -42,9 +48,9 @@ function sourceFiles(dir: string): string[] {
 }
 const allSources = () => [
   ...sourceFiles(SRC),
-  ...listPackages(REPO, { kinds: ['kit'] }).flatMap(p =>
-    sourceFiles(path.join(REPO, p.dir, 'src'))
-  ),
+  ...listPackages(REPO, { kinds: ['kit'] })
+    .filter(p => !NOT_SHIPPED.has(p.name))
+    .flatMap(p => sourceFiles(path.join(REPO, p.dir, 'src'))),
 ]
 
 describe('theme names', () => {

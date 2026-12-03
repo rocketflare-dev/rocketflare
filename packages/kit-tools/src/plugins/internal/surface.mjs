@@ -118,6 +118,9 @@ export const PLUGIN_ROOTS = [
   `${PACKAGES_DIR}/plugin-`,
 ]
 
+/** Where `@testkit/*` resolves: the test kit package's source. */
+const TESTKIT_SRC = `${PACKAGES_DIR}/kit-testkit/src`
+
 /** The plugin roots that are workspace packages: their entries sit under `src/`. */
 const PACKAGE_PLUGIN_ROOTS = new Set([`${PACKAGES_DIR}/plugin-`])
 
@@ -147,8 +150,9 @@ export const DECLARED_ENTRIES = [
   'apps/cli/src/plugins/types',
   // The TEST kit: `@testkit/integration` is the harness (a real database, the real app, the real
   // provider tree), `@testkit/unit` the context builders. A plugin's tests were out of scope for
-  // this rule only because there was nowhere to point them; there is now.
-  'apps/web/tests/kit',
+  // this rule only because there was nowhere to point them; there is now. The alias names the
+  // test kit's package source (no stub at its old folder, `apps/web/tests/kit`).
+  `${PACKAGES_DIR}/kit-testkit/src`,
   // Every shared contract module — the package is the contract, and a plugin's own schemas are
   // built out of it.
   'packages/shared/src',
@@ -218,7 +222,7 @@ export function pluginIdOfPath(repoPath) {
 
 /**
  * `@/x` → `apps/web/src/x`; `@rocketflare/shared/x` → `packages/shared/src/x`;
- * `@testkit/x` → `apps/web/tests/kit/x`; else relative. A bare third-party specifier is null.
+ * `@testkit/x` → `packages/kit-testkit/src/x`; else relative. A bare third-party specifier is null.
  *
  * `@testkit` is resolved rather than left as an unknown bare specifier, which would be allowed by
  * accident. Mapping it makes it a DECLARED entry like the others. An alias (`@rf/x`) is applied
@@ -226,9 +230,9 @@ export function pluginIdOfPath(repoPath) {
  */
 export function resolveSpecifier(importer, rawSpecifier) {
   const specifier = unalias(rawSpecifier)
-  if (specifier === '@testkit') return 'apps/web/tests/kit'
+  if (specifier === '@testkit') return TESTKIT_SRC
   if (specifier.startsWith('@testkit/'))
-    return `apps/web/tests/kit/${specifier.slice('@testkit/'.length)}`
+    return `${TESTKIT_SRC}/${specifier.slice('@testkit/'.length)}`
   if (specifier.startsWith('@/')) return `apps/web/src/${specifier.slice(2)}`
   if (specifier.startsWith('@rocketflare/shared/'))
     return `packages/shared/src/${specifier.slice('@rocketflare/shared/'.length)}`
@@ -732,9 +736,8 @@ export function canonicalSpecifier(modulePath) {
   const ledgered = ledgerEntryOfModule(modulePath)
   if (ledgered) return ledgered
   const p = normaliseModulePath(modulePath ?? '')
-  if (p === 'apps/web/tests/kit') return '@testkit'
-  if (p.startsWith('apps/web/tests/kit/'))
-    return `@testkit/${p.slice('apps/web/tests/kit/'.length)}`
+  if (p === TESTKIT_SRC) return '@testkit'
+  if (p.startsWith(`${TESTKIT_SRC}/`)) return `@testkit/${p.slice(TESTKIT_SRC.length + 1)}`
   if (p.startsWith('apps/web/src/')) return `@/${p.slice('apps/web/src/'.length)}`
   if (p.startsWith('packages/shared/src/'))
     return `@rocketflare/shared/${p.slice('packages/shared/src/'.length)}`
