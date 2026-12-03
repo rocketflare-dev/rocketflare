@@ -225,6 +225,7 @@
     "kit-tools/./lib/source-roots#sourceRoots": { "kind": "function", "tier": "kit-internal", "hash": "0bb131c5fbf6", "refs": [] },
     "kit-tools/./lib/surface#DECLARED_ENTRIES": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./lib/surface#DECLARED_PACKAGE_ENTRIES": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
+    "kit-tools/./lib/surface#FORMER_SUGGESTED_ENTRY": { "kind": "const", "tier": "kit-internal", "hash": "fc0d6786402d", "refs": [] },
     "kit-tools/./lib/surface#HashDrift": { "kind": "interface", "tier": "kit-internal", "hash": "a2d8c340a405", "refs": ["UsesSymbol"] },
     "kit-tools/./lib/surface#LEDGER_ENTRIES": { "kind": "const", "tier": "kit-internal", "hash": "a4a5c830b643", "refs": ["LedgerEntry"] },
     "kit-tools/./lib/surface#Ledger": { "kind": "interface", "tier": "kit-internal", "hash": "efcb4f0d3881", "refs": ["LedgerMember"] },
