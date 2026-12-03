@@ -428,7 +428,7 @@ importers:
         version: 0.10.3(hono@4.13.16)(pino@10.4.0)
       jose:
         specifier: ^6.2.14
-        version: 6.2.16
+        version: 6.2.14
       openid-client:
         specifier: 6.8.9
         version: 6.8.9
