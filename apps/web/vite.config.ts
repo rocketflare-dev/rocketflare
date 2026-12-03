@@ -99,7 +99,11 @@ export default defineConfig({
       webDir: import.meta.dirname,
       // Raised from 196 000 (seven plugins measured 196 825): the ceiling is to be revisited before 1.0.
       startUp: { files: 5, jsGzipBytes: 197_500 },
-      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 24_000 } },
+      // Raised from 24 000 to the measured 25 774: kit-ui is a package declaring `sideEffects`, so
+      // the bundler moves the parts of its shared barrel only lazy pages use out of the start-up
+      // set (189.2 kB, from 195.8) and into the views that use them, Home's among them. Both
+      // ceilings are to be re-set before 1.0.
+      views: { home: { modules: ['src/ui/pages/home-sections.ts'], jsGzipBytes: 25_800 } },
     }),
   ],
   root: 'src/ui',
