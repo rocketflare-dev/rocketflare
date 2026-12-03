@@ -1,0 +1,804 @@
+# Rocketflare 1.0, Phase B2: tools, tests, ownership and the upgrader
+
+The design for B2 of `hybrid-kit-1-0.md` (§18 "Phase B"). It covers the three packages B1 left in
+place (kit-tools, kit-testkit, kit-evals), where every test lives afterwards, the ownership
+commands, the guard's sealed tier, the upgrader after 1.0, and the 82 deprecated stubs. Written
+2026-12-03 from `kit/1.0-phase-b` at `0748a4ed`. Nothing here has moved a file on the branch. The
+prototypes ran on a scratch clone under `/private/tmp`, which was then deleted, together with its
+test database (`rocketflare_test_d31403cf`, dropped by name).
+
+**Words.**
+- *Sealed package*: a `packages/kit-*` package, vendored as source and byte-identical in every app.
+- *Scaffold*: copied code the app owns (routes, pages, assembly files, the app's tests).
+- *Owned piece*: a sealed package, or one file of one, that the app has taken some ownership of.
+- The three ways to own a piece (§9 of the plan):
+  - *Copy-out*: one file copied into the app's tree and imported from there.
+  - *Patch*: a recorded diff over a sealed package, with a reason.
+  - *Eject*: a package unsealed in place, so it is the app's from then on.
+- *Host test*: a test that runs a whole app (the database, `@/` shell imports).
+- *Unit test*: a test that runs package code alone.
+- *Conformance test*: a test over the app as composed, which every copy runs.
+- *Summed file time*: the sum of vitest's per-file durations. Files run in parallel, so this is
+  not wall time.
+
+Every count names its command. The throwaway scripts behind them (`/tmp/b2-scratch/*.mjs`) were
+deleted after the counts were taken. Their rules are given in full where a count depends on them.
+
+---
+
+## Part 0. Decisions for the owner
+
+Each decision can be answered in one line. All are measured or prototyped unless marked *judged*.
+
+| # | Decision | Options | What was measured | Recommendation |
+|---|---|---|---|---|
+| **Q1** | How many ownership commands? | (a) the plan's four: `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; (b) two: `kit:verify` and `kit:own <piece> copy-out\|patch\|eject\|release` | All three ways write the same record (a piece, a mode, a reason, a version), so the upgrader reads one key either way. | **(b) two commands.** One verb to learn, one record, one undo (`release`). The names are fixed in 1.0.0 (Part 6). |
+| **Q2** | How finely can an app eject? | (a) a whole package only; (b) any folder or file (the plan's "partial eject at any layer") | 785 package files in 9 packages (`git ls-files 'packages/kit-*'`). A patch already covers "change a few files of a package". | **(a) whole package in 1.0.** For a few files, use a patch, or copy one file out. Partial eject can be added in 1.1 as a new mode without breaking the record. |
+| **Q3** | What does `kit:verify` check against offline? | (a) a release manifest shipped inside kit-tools; (b) the kit's git tag (needs the network) | Hashing every package file: 785 files, 5.42 MB, **57 ms** (sha256, after 17 ms of `git ls-files`); 46 ms walking the folders without git. The manifest is 52 KB with 16 hex digits per file (`verify-proto.mjs`). | **(a) the manifest, `packages/kit-tools/release.json`**, swapped whole on every upgrade. `kit:verify --online` can also compare with the tag; that is a 1.1 nicety. |
+| **Q4** | Where do an app's own hashes live (its scaffold files as born, its packages' digests)? | (a) `.rocketflare.json`; (b) a generated `.rocketflare.lock.json` beside it | 362 tracked files outside packages, docs, tests, migrations and the examples (`git ls-files` with excludes), plus 125 app-resident test files: about 33 KB of hashes. | **(b) the lock file**, written only by `rename`, `kit:own` and `kit:upgrade`, and refused to agent edits by the guard's generated tier. `.rocketflare.json` keeps only what a person writes or reads: versions, ownership with reasons, overrides. |
+| **Q5** | Where do package tests run? | (a) they join the app's existing vitest projects through `testDirs`; (b) one vitest project per package | Prototyped (a). Two kit-mcp tests were moved into `packages/kit-mcp/tests/{api,config}`, and `testDirs` was extended by 8 lines. Both pass under `--project api --project config` against the scratch checkout's own test database: **2 files, 18 tests, 4.6 s**. The web typecheck exits 0 with `../../packages/kit-*/tests/**/*` in its include. | **(a)**. The isolation markers, the database per checkout, the Workers aliases and the latency factor keep working unchanged, because they are project settings. (b) would copy those settings nine times. |
+| **Q6** | Package tests in a copy: run when? Over what? | (a) shipped in the package, run only when that package is patched or ejected, over the copy's own app; (b) never run in a copy | 218 of the 339 package test files are host tests. They import the shell: 172 imports of `@/db/schema`, 121 of `@/config`, 73 of `@/kit` across `tests/api` (`classify.mjs`). | **(a), and accept that a patched package's host tests can fail where the copy removed a unit it tests.** A `requires: ['kit:knowledge']` skip comes in 1.1. *Judged*: an app that patched kit-ai and removed knowledge is rare in 1.0. |
+| **Q7** | The guard already has a tier called `sealed`, for generated files. | (a) rename it `generated` and add a new `sealed` tier for packages; (b) keep `sealed` and call the package tier something else | `TIER_ORDER = ['sealed', 'open', 'steer']`. 6 rules carry `tier: 'sealed'`: worker types, plugin-api doc, unit doors, migration journal, lockfile, barrels (`kit-guard-rules.mjs`). | **(a)**. "Sealed" is the plan's word for packages everywhere else. |
+| **Q8** | The exit test (§19: "a fully ejected scratch app passes the gate **with kit tooling removed**") | (a) keep it as written; (b) every package ejected, kit-tools included, with the guard's core half and the update check off | Prototyped removing `scripts/` and `apps/web/scripts/`. App files outside `tests/kit-only` then give **161 type errors in 56 files**: 26 importing `kit-files`, 11 `source-roots`, 6 `plugin-lib`, and `db-roles`, `migrate`, `seed`, `sql`, `test-db`… Migrate, database roles, seed and the test database are things an app needs at runtime, not upgrade machinery. | **(b)**. An ejected kit-tools is the app's own tooling. Removing it is not an exit; it breaks the app. |
+| **Q9** | Provisioning (`apps/web/scripts/provision*`, 13 files): sealed in kit-tools, or scaffold? | (a) sealed; (b) scaffold | In the private copies' histories, own commits touch kit provision files (`provision.ts`, `provision/{resend,neon,config,tokens,patch-toml}.ts`), `seed.ts` and `lib/sql.ts`. Most of their script commits add the copy's own new scripts in `apps/web/scripts/` (read-only `git log` over copies A–I; edits not counted per copy). | **(a) sealed.** The edits read as fixes, which belong upstream or in a patch. `apps/web/scripts/` becomes the app's own folder, which is how copies already use it. |
+| **Q10** | An upgrade finds a patch that no longer applies. | (a) abort the whole upgrade before writing anything; (b) upgrade the package and leave it unpatched with a warning | — (*judged*) | **(a)**. Every patch is applied to the target in the mirror (`.upgrade/<version>/`) first. If any patch fails, nothing is written, and the report names the patch and its failing hunks. |
+| **Q11** | The 0.x upgrader's fixture suite | (a) delete it when `scripts/upgrade.mjs` becomes the refuser; (b) keep it | 11 kit-only files (`upgrade-{apply,continue,domains,egress-decision,field-report,guidance,lib,merge,note-paths,notes,repairs}`): **349 tests, 121 s summed file time** (`rest.json`). | **(a)**. `upgrade-replant.test.ts` stays and pins the handover. What carries over is in §5.6. |
+| **Q12** | The brief says "`launch.kit.json` must keep working". | — | `launch.kit.json` and `scripts/kit-check.mjs` do not exist. Phase A step 10 removed them (commit `9575cd9c`, "Remove the Launch kit contract"). | **Nothing to keep working.** The pnpm script names are the contract (Part 6). |
+| **Q13** | Where do the default nav and Home pins go? | (a) kit-only: "the kit ships these entries"; the renderers' tests go to kit-ui with a fixture nav; (b) app scaffold | `assembly-nav`, `assembly-units`, `navigation-entries`, `home`: **4 files, 84 tests**. These fail in every copy that removes a feature (B1 removal table). | **(a)**. A copy's nav is the copy's; the kit pins its own default. |
+| **Q14** | kit-tools entry points | (a) one bin per command at a fixed path, `packages/kit-tools/bin/<name>.mjs`; (b) one dispatcher, `rocketflare-kit <command>` | The paths are named by `.claude/settings.json` (4 hooks), `deploy.yml` (3), root `package.json` (14 of 47 scripts), `apps/web/package.json` (27 of 44), `apps/evals/package.json` (3 of 5). | **(a)**. Each command stays a plain `node <file>`. The pnpm script names stay as they are, so people and agents notice no change. |
+| **Q15** | The test kit's public API | (a) public = what the app's own tests import; internal = what the kit's packages' tests import (`internal/`); (b) all public | Of the 125 app-resident test files, 33 import 15 distinct helpers by relative path: entry-points 11, db 8, fixture-agents 7, auth 6, roles 5, platform 5, source-files 4, request 4, ai 4, plugins 3, and one each for server-plugins, mcp, knowledge-facts, kit-name, isolation. 31 use `@testkit/*`. | **(a)**. These 15 helpers become public entries. Plugins already rely on `@testkit/*` (B1 §3.3: 89 and 23 imports). The alias name stays and points into the package. |
+
+---
+
+## Part 1. The three packages
+
+### 1.1 What they hold (measured)
+
+`node scripts/codemod/b1.mjs` plans the three with the folder roots in `scripts/lib/kit-packages.mjs`
+(`PACKAGE_ROOTS`). The split between shipped and kit-only uses the `kitOnly` globs of `.rocketflare.json`
+(`matchesAny`, the upgrader's own matcher).
+
+| Package | Files | Lines | Made of |
+|---|---|---|---|
+| kit-tools | 203 | 65,954 | `scripts/` and `apps/web/scripts/`, minus the 4 app entries (`seed.ts`, `agent-replay.ts`, `tool-egress.ts`, `roles-table.ts`) |
+| kit-testkit | 76 | 12,713 | `apps/web/tests/kit/` (44 files, 9,128 lines), `tests/helpers/` (30 files, 3,558 lines), `setup.ts`, `api-setup.ts` |
+| kit-evals | 18 | 3,276 | `apps/evals/kit/` |
+
+kit-tools splits as follows:
+
+| | Files | Lines |
+|---|---|---|
+| kit-only `scripts/*` | 21 | 3,960 |
+| kit-only `scripts/codemod/` | 7 | 2,372 |
+| kit-only `scripts/lib/` | 28 | 10,480 |
+| **shipped** `scripts/*` | 21 | 11,573 |
+| **shipped** `scripts/lib/` | 89 | 27,154 |
+| **shipped** `apps/web/scripts/*` | 26 | 7,121 |
+| **shipped** `apps/web/scripts/lib/` | 11 | 3,497 |
+
+So **147 shipped files (49,345 lines) go into kit-tools**, and **56 kit-only files (16,812 lines)
+stay in `scripts/`**. Both counts include `.d.mts` types, baselines and shell files.
+
+Import closures of the main bins (`b2-closure.mjs`, following relative imports):
+
+| Bin | Files | Lines |
+|---|---|---|
+| upgrade | 21 | 17,209 |
+| plugin | 20 | 19,280 |
+| kit-guard | 11 | 5,789 |
+| bootstrap | 9 | 5,613 |
+| kit-update-check | 7 | 4,069 |
+| rename | 6 | 4,341 |
+| test | 6 | 1,249 |
+| gate | 4 | 492 |
+
+kit-tools needs these third-party packages as its own dependencies:
+
+| Package | Used by |
+|---|---|
+| `oxc-parser` (loaded lazily) | `examples-lib`, `kit-with`, `module-exports`, `surface` |
+| `typescript6` (loaded lazily) | `plugin-lib` |
+| `zod` | `examples-lib` |
+| `postgres` | `db-generate`, `sql`, `migrate` |
+| `drizzle-orm` | `seed`, `seed-features`, `migrate`, `agent-replay` |
+| `wrangler` | `agent-replay` |
+
+Outside `scripts/`, 175 files import `scripts/lib`: 104 kit-only tests, 41 config tests, 6 api,
+3 ui, 3 helpers, and the configs. The most imported libraries are `kit-files` (59),
+`plugin-lib` (36), `upgrade-lib` (33), `rename-lib` (23), `source-roots` (21), `manifest` (18),
+`kit-packages` (16) and `test-db` (14).
+
+### 1.2 kit-tools: layout
+
+The B1 §1.4 shape, plus `bin/`: a tools package's public face is its commands, not its modules.
+
+```
+packages/kit-tools/
+  package.json  tsconfig.json  README.md  CLAUDE.md (@README.md)  release.json (written by kit:release)
+  bin/          one thin file per command; FIXED PATHS (Part 6)
+                bootstrap gate test plugin rename guard update-check upgrade verify own
+                design-lint design-docs examples release-check deployer bundle unit-doors
+                plugin-api-doc security-sandbox detach.sh
+                dev-server wrangler-dev dev-db migrate db-generate db-roles provision cf-provision
+                cfld tunnel-dev test-db-connection test-db-prune check-ui-bundle plugin-builds
+  src/
+    manifest/   manifest kit-files surface source-roots repo-paths module-exports git-lib
+                json-format toml-lite yaml-lite markdown-lite
+    plugins/    plugin-lib plugin-shape plugin-sort plugin-surface plugin-dev units examples-lib
+    gate/       gate-lib gate-changed gate-changed-git test-plan biome-run test-db
+    guard/      kit-guard-lib kit-guard-rules thin-rules guidance-split
+    upgrade/    the new upgrader, update-check-lib, egress-decision, ownership, release manifest
+    setup/      bootstrap-lib prereqs rename-lib dev-ports dev-ai brand
+    design/     ui-lint contrast design-docs-lib page-identity svg-sanitize ui-build-report binding-reads
+    deploy/     bundle-lib kit-with
+    database/   migrate db-roles sql migration-check db-generate
+    provision/  the 11 provision modules + config
+    seed/       seed seed-features seed-run-events   (the library; the app's entry stays in apps/web/scripts)
+    dev/        tunnel cloudflared wrangler-dev agent-replay tool-egress (libraries)
+  tests/        kit-tools' own tests (§2.2)
+```
+
+Twelve folders, each under 20 modules, all named with nouns. This replaces the flat `scripts/lib`
+of 113 files. The 4 app entries (`seed.ts`, `agent-replay.ts`, `tool-egress.ts`, `roles-table.ts`)
+stay in `apps/web/scripts/`, which becomes the app's own folder. They import
+`@rocketflare/kit-tools/{seed,agent-replay,tool-egress}` (the three `TOOLS_ENTRIES` B1 declared).
+
+**What stays in `scripts/`** (kit repository only, all `kitOnly`, deleted by `rename`):
+- the 56 maintainer files: release, codemod, ledger, boundaries, nudges, matrix, baselines;
+- `scripts/upgrade.mjs`, cut down to the permanent 0.x refuser (§5.7);
+- `scripts/lib/replant.mjs`, self-contained.
+
+**How a copy invokes the tools afterwards.** Every pnpm script keeps its name. Only its target
+changes: `"gate": "node packages/kit-tools/bin/gate.mjs"`. The same goes for the other
+app-owned files that name a path:
+- `.claude/settings.json` hooks;
+- `deploy.yml`;
+- `apps/web/package.json`;
+- `apps/evals/package.json`;
+- the configs: `vitest.config.ts`, `vite.config.ts`, `apps/evals/vitest*.config.ts`,
+  `tests/setup.ts`.
+
+These configs import the package by name (`@rocketflare/kit-tools/manifest`, `…/gate`,
+`…/design`), never by relative path.
+
+### 1.3 kit-testkit: layout
+
+```
+packages/kit-testkit/src/
+  integration.ts  unit.ts            the two front doors (today @testkit/integration|unit)
+  conformance/                       database, 10 platform suites, 27 route suites (incl. host, roles, units-hooks)
+  fixtures/                          PUBLIC (Q15): test-app entry-points db auth roles platform request
+                                     source-files ai plugins server-plugins mcp knowledge-facts kit-name
+                                     isolation fixture-agents fixture-events
+  internal/                          the rest of tests/helpers: agent-runs sweeps uploads ws-pg-relay
+                                     latency network-guard db-safety startup-error oauth pins events …
+  setup/                             setup.ts, api-setup.ts (vitest setupFiles, imported by path from the app config)
+tests/                               its own 10 test files (§2.2)
+```
+
+Two fixes ride along:
+- **The one boundary escape.** `tests/kit/integration.ts` imports the app's
+  `tests/ui/helpers/renderWithProviders.tsx` (B1 §1.2). The provider wrapper is passed in
+  through the existing hand-in, `provideTestApp`, as `kitUi` already is.
+- **`@testkit/unit` and the platform.** It builds its platform with `cloudflarePlatform` at six
+  sites. Instead it takes the platform from the same hand-in, so the test kit no longer imports
+  kit-platform-cloudflare's internals.
+
+The test kit imports kit-tools in 8 places (B1 §1.6: `test-db`, `kit-files`). It does so by
+package name.
+
+### 1.4 kit-evals: layout
+
+The 18 files of `apps/evals/kit/` become `packages/kit-evals/src/`:
+- targets: `agent-target`, `chat-target`, `skill-target`;
+- `judges`, `judge-harness`, `scoring`, `dataset`, `corpus`, `retrieval`, `facts`,
+  `conflict-chat`, `providers`, `spend`, `transcript`, `fixtures`, `env`, `describe`;
+- `index`, the front door.
+
+The `EVALS_ENTRIES` are `.`, `conflict-chat` and `facts`. `apps/evals` keeps:
+- its suites, datasets and baselines (app content);
+- vitest 4. The evals config is untouched apart from the `kit-files` import.
+
+kit-evals' 8 unit-test files (45 tests) go to `packages/kit-evals/tests/`. They run under the evals
+vitest, through the same `testDirs` idea applied to `apps/evals`.
+
+### 1.5 Package manifests
+
+- Each package that moves tests in (§2.1) gains `devDependencies` on `@rocketflare/kit-testkit`,
+  `vitest`, and kit-platform-cloudflare when it uses the test bindings. **This was found by the
+  prototype:** `packages/kit-mcp/tests/api/mcp-settings.test.ts` failed with
+  `Cannot find package '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'` until
+  kit-mcp declared it. Node resolves from the test file's own package.
+- kit-tools declares the third-party dependencies of §1.1, through the pnpm `catalog:`.
+
+---
+
+## Part 2. Where tests live
+
+### 2.1 The rules, and the counts per destination
+
+There are 655 test files and **9,051 tests**. The counts come from the vitest JSON reporter
+(`api.json`, `rest.json`) for apps/web, and from the static `it(` count for cli (126) and
+evals (45). Each file gets one destination by these rules, in order (`classify2.mjs`):
+
+1. A file named in an example surface's `paths` goes with the example (app content, deleted with it).
+2. The cli suite goes to kit-cli, except `example-commands` (example). The evals tests go to kit-evals.
+3. `driver/*` is conformance.
+4. In `api/`, these are conformance:
+   - `route-conformance`, `roles-conformance(-matrices)`, `units-hooks-conformance`;
+   - `rls-coverage`, `schema-invariants`.
+
+   These are scaffold: `health` and `spa-catch-all` (they test the app's assembly). These are
+   tooling: `testkit` and `test-database` go to kit-testkit; `db-roles(-concurrency)` and
+   `seed-features` go to kit-tools. Every other api file is a host test of the highest kit
+   package it imports (ignoring kit-platform-cloudflare's test bindings, which nearly every file
+   imports). Where it imports none, it goes by its name.
+5. In `config/`:
+   - 42 guards over the composed app are conformance: `driver-results`, `unscoped-allowlist`,
+     `shared-imports`, `node-apis`, `wrangler-parity`, `units`, `ui-sources`, the
+     `platform-*-conformance` runners, and others.
+   - 8 testkit self-tests go to kit-testkit.
+   - 10 tool tests go to kit-tools.
+   - 4 read the app's own files and are scaffold: `agent-directory`, `plugin-list-agents`,
+     `run-timeline`, `units-import-order`.
+   - The rest are unit tests of the highest package they import.
+6. In `ui/`:
+   - a file in a surface's `paths` is scaffold;
+   - the four default nav/Home pins are kit-only (Q13);
+   - a file that imports `@/ui/pages`, `@/ui/App`, the brand or `app-ui`, and every
+     `route-pins-*`, is scaffold;
+   - the rest are kit-ui unit tests.
+7. `kit-only/`:
+   - the 11 0.x upgrader files are deleted (Q11);
+   - 47 tests of shipped tools go to kit-tools;
+   - the other 81 stay kit-only.
+
+| Destination | Files | Tests | Summed file time |
+|---|---|---|---|
+| kit-core | 63 host + 19 unit | 875 + 149 | 42 s |
+| kit-ai | 61 + 21 | 655 + 291 | 53 s |
+| kit-agents | 55 + 6 | 842 + 94 | 67 s |
+| kit-mcp | 15 + 2 | 277 + 23 | 41 s |
+| kit-sdk | 18 + 9 | 188 + 105 | 7 s |
+| kit-platform-cloudflare | 5 + 9 | 20 + 277 | 6 s |
+| kit-ui | 1 + 49 | 14 + 456 | 6 s |
+| kit-contracts | 6 unit | 73 | 0 s |
+| kit-cli | 16 | 126 | (1.5 s wall today) |
+| **9 code packages, total** | **339 + 16 cli** | **4,339 + 126** | |
+| kit-tools | 60 | 991 | 110 s |
+| kit-testkit | 10 | 54 | 0 s |
+| kit-evals | 8 | 45 | (1.0 s wall today) |
+| **App: conformance** | **51** | **1,264** | 26 s |
+| **App: scaffold** | **58** | **657** | 14 s |
+| **App: examples** | **17** | **69** | 10 s |
+| kit-only (stays) | 81 + 4 nav/Home pins | 1,073 + 84 | 244 s |
+| deleted with the 0.x upgrader | 11 | 349 | 121 s |
+| **Total** | **655** | **9,051** | |
+
+Read by origin, the files move like this:
+
+| Origin | Package host | Package unit / own | App | Kit-only | Deleted |
+|---|---|---|---|---|---|
+| `api` (236) | 218 | 5 (tools 3, testkit 2) | 13 | — | — |
+| `config` (138) | — | 92 (74 + tools 10 + testkit 8) | 46 | — | — |
+| `ui` (106) | — | 47 | 55 | 4 | — |
+| `kit-only` (139) | — | 47 tools | — | 81 | 11 |
+| `driver`, `example-*`, cli, evals (36) | — | 24 | 12 | — | — |
+
+The rules are written so the move slice can turn them into data (`scripts/lib/test-homes.mjs`,
+kit-only). The slice reviews the ~20 files that sit on a rule's edge, such as `kit-units-governance`
+(kit-core host) and `actor-record-pins` (kit-core host). The per-package split of those few may
+shift; the app's share does not.
+
+### 2.2 How package tests run
+
+- **Location:** `packages/<pkg>/tests/{api,ui,config}/`, with the same three kinds the app uses.
+  This path is fixed in 1.0.0 (Part 6).
+- **Projects:** `testDirs` (`apps/web/tests/helpers/isolation.ts`) lists the package folders after
+  the app's and the plugins'. Package tests therefore join the existing projects: `api`,
+  `api-isolated`, `api-fixtures`, `ui`, `ui-isolated`, `config`, `config-isolated`. They are
+  split by the same `// @vitest-isolate` and fixture-agents markers, and they get the same
+  database per checkout, Workers aliases (`cloudflare:workers`), network guard and latency
+  factor. The 8-line change was prototyped (Q5).
+- **Which packages are listed:**
+  - in the kit repository, every package;
+  - in a copy, only the packages that `.rocketflare.json` `ownership` names as patched or ejected
+    (the §12 tiers);
+  - a sealed, verified package's tests are never collected.
+
+  The test runner (`bin/test.mjs`) runs `kit:verify` first, which takes about 0.1 s.
+- **Both drivers:** unchanged. The suite runs under `postgres`, then the `driver` project under
+  `neon` through the proxy. Package tests are in the `postgres` run only; the driver conformance
+  suite stays app conformance.
+- **Imports:**
+  - a package's tests reach their own package by relative path (its private modules included,
+    since they are inside the package);
+  - they reach other packages by name, public or `internal/` (the B1 rule for kit packages);
+  - they reach the test kit by `@rocketflare/kit-testkit/...`;
+  - host tests also reach the app shell through `@/`, so they run over whichever app collects
+    them (Q6).
+
+  Measured import tiers in the moved files (`private.mjs`):
+
+  | Kind of import | Imports | Files |
+  |---|---|---|
+  | own package, public | 462 | 228 |
+  | own package, internal | 257 | 151 |
+  | own package, private (becomes relative, allowed) | 143 | 95 |
+  | other package, public | 457 | 209 |
+  | other package, internal | 441 | 217 |
+  | **other package, private** | **45** | **33** |
+
+  The last row is the work list. Each of those imports gets an `internal/` entry in its target
+  package, or the test moves to that package.
+- **Typecheck:** the web `tsconfig.json` include gains `../../packages/kit-*/tests/**/*`. The
+  prototype exits 0. In a copy, a sealed package's tests are typechecked by the kit release, not
+  by the copy: the copy's include lists only owned packages, through the same glob written per
+  package by `kit:own`.
+
+### 2.3 A copy's gate, today and after (measured)
+
+All runs were in this worktree with the test database up and a load average of about 4–6.
+`api.json` and `rest.json` are the per-file reports from the full gate run.
+
+| Step | Today (the copy runs everything except kit-only) | After B2 (only the app-resident files) |
+|---|---|---|
+| lint · typecheck · build | 1 + 9 + 5 s | same (package typecheck: 0.4–0.9 s each when owned) |
+| api project | 21.5 s (190 files) | **5 s** (12 files, 167 tests) |
+| the other web projects, kit-only excluded | **25 s** (312 files, 4,410 tests, measured) | **12 s** (109 files, 1,794 tests) |
+| driver under neon | 3.8 s | 3.8 s |
+| cli · evals | 1.5 + 1.0 s | ~0.5 s (example-commands) + 0 |
+| `kit:verify` | — | 0.06 s |
+| **Test step** | **≈ 53 s** | **≈ 21 s** |
+| **Gate** | **≈ 68 s** | **≈ 36 s** |
+
+The kit repository's own gate today is **153 s** (lint 1, typecheck 9, test 138, build 5;
+`pnpm gate`, `/tmp/b2-gate.log`). After B2 it runs the same tests minus the 349 deleted ones,
+which is about 121 s of summed file time spread across the workers.
+
+A copy's own tests come on top of the "after" column. The private copies' histories show own
+commits touching tests, per copy: 92, 4, 297, 157, 0, 1, 0, 31 and 30. The "today" column
+was measured in the kit repository, which has more examples than a copy, so a real copy's saving
+is somewhat smaller.
+
+### 2.4 The removal tests: acceptance
+
+B1's removal proofs (renamed scratch copies, B1 "The removal, proved on renamed copies") failed
+these numbers of api files: **24 for chat, 64 for knowledge, 76 for both**. There were also
+config, ui and driver failures. Every failing file was a kit test of the removed feature. After
+B2, all but these leave a copy's gate:
+
+| Failing file today | B2 destination | What B2 does |
+|---|---|---|
+| `api/route-conformance` | app conformance | Runs `describe<Area>Routes` only for the areas whose unit the app composes (each route suite names its unit) |
+| `api/rls-coverage` | app conformance | The pin "platform-read tables are exactly `chunks` and `documents`" becomes "exactly the tables the composed units declare platform-read" |
+| `driver/driver.test.ts` | app conformance | The hybrid-retrieval case runs only when `kit:knowledge` is composed |
+| `example-sales/api/prompt-visibility` | example | Uses a prompt of its own instead of the `chat` prompt, so removing chat leaves it green |
+| `ui/{assembly-nav,assembly-units,navigation-entries,home}` | kit-only (Q13) | Not in a copy |
+| everything else in the B1 lists | a package's tests | Not collected in a copy |
+
+**Acceptance:**
+- `pnpm examples remove feature-chat`, then `feature-knowledge`, then both, each on a renamed
+  scratch copy;
+- in each, the copy's gate passes with **0 failures**;
+- the same removal with kit-ai patched (so its tests run) fails only in kit-ai's own host
+  tests of the removed unit. That is the accepted 1.0 limit (Q6).
+
+### 2.5 Default nav and Home pins
+
+- The renderers (`SideNav`, the Home section host) keep their tests in kit-ui, over a fixture nav
+  and fixture Home sections. Those are in the 49 kit-ui unit files.
+- "The kit ships these nav entries and Home parts" is a property of the kit's own app. Its four
+  files (84 tests) are kit-only.
+- A copy that wants to pin its own nav writes its own scaffold test. `rf-how-do-i` says so.
+
+---
+
+## Part 3. Ownership commands
+
+### 3.1 The record
+
+`.rocketflare.json` gains one key, `ownership`. It replaces `localEdits`, which `kit:own`
+converts on the first run.
+
+```jsonc
+"ownership": {
+  "kit-ai":                     { "mode": "patch", "kind": "fix", "reason": "…", "since": "1.0.0" },
+  "kit-ui":                     { "mode": "eject", "reason": "…", "since": "1.0.0" },
+  "kit-ui/src/components/Card.tsx": { "mode": "copy-out", "to": "apps/web/src/ui/components/Card.tsx", "since": "1.0.0" }
+}
+```
+
+- `kind` keeps the `localEdits` shape: `fix` is a kit bug worth reporting, `change` is the app's choice.
+- A patch lives in `patches/<package>.patch`: a unified diff from the shipped package, written by
+  `kit:own <pkg> patch --save`. pnpm's own `patches/` files are named `<name>@<version>.patch`,
+  so the two never collide. pnpm's patching cannot be used here because it applies only to
+  installed dependencies, not workspace packages.
+- `.rocketflare.lock.json` (Q4) holds every package's digest as shipped and as patched, and the
+  hash of every scaffold file as born. It is written by `rename`, `kit:own` and `kit:upgrade`.
+
+### 3.2 `kit:verify`
+
+- **Inputs:** `packages/kit-tools/release.json` (the per-file hashes the release shipped), the
+  lock file, `ownership` and `patches/`.
+- **Checks:**
+  1. Every file of every sealed package hashes as shipped.
+  2. A patched package hashes as shipped plus its patch. The patch is applied in memory to the
+     shipped bytes, and the result must equal the tree.
+  3. An ejected package is skipped.
+  4. Resolved dependency versions (`pnpm-lock.yaml`) match the release's catalog, except
+     `overrides`.
+- **Writes:** nothing, unless run as `--save` by `kit:own` and the upgrader.
+- **Output, an agent-readable report:** each differing file, its package, and the three ways
+  out (copy-out, patch, eject) with the exact command.
+- **Exit codes:** 0 clean, 1 differences, 2 cannot read the manifest.
+- **Cost:** 57 ms for the 785 files (Q3).
+- **Failure modes:**
+  - the manifest is missing (kit-tools was ejected and edited): exit 2, saying so;
+  - CRLF checkouts: hash the bytes as git stores them (`git ls-files --eol`), and refuse with
+    advice when `core.autocrlf` rewrites them;
+  - an untracked extra file in a package: reported as a difference.
+- **The first `kit:verify`:** `rename` must skip packages (B1 Part 6), so a renamed copy's package
+  digests equal the kit's. The rename slice adds a test for this.
+
+### 3.3 `kit:own <piece> copy-out|patch|eject|release`
+
+| Mode | Input | What it writes | What the upgrader then does |
+|---|---|---|---|
+| `copy-out` | a package file (a public module, or a kit-ui component) and an optional `--to` | Copies the file to the app's tree, with its relative imports turned into package names. Rewrites the app's imports of that module to the copy. Records it. | Swaps the package as usual. Reports when the original changed between the two releases, with the diff (§21 Q6: **report only**, never a silent refresh). |
+| `patch` | a package and `--reason`; then the edits | Unlocks the package for edits: the guard allows edits to it while `ownership` holds the record. `--save` writes `patches/<pkg>.patch` and the lock digest. | Applies the patch to the target in the mirror. If it fails, nothing is written (Q10). Re-saves the patch with the new context lines. Runs the package's tests in the gate. |
+| `eject` | a package (`--all` for every one) and `--reason` | Records `{mode: eject, since}`. The package leaves `release.json` checks and Biome's skip list; its tests join the app's gate. | Never touches it. Reports the kit's diff for that package between the two releases (`.upgrade/<version>/diffs/<pkg>.diff`). |
+| `release` | an owned piece | Copy-out: no change to files, the record goes. Patch: reverts to shipped and deletes the patch. Eject: re-seals when the tree equals what shipped, otherwise refuses and shows the diff. | — |
+
+- Copy-out of server exports (§21 Q3): allowed for any public module, because the copy is just
+  an app module importing package names. A module whose identity matters (a class used in
+  `instanceof`, a registry) is refused, and the refusal names patch instead. The list is the
+  existing class-identity list (`HttpError`, the registries).
+- Eject is per package in 1.0 (Q2).
+
+### 3.4 Proofs
+
+1. **Tamper:**
+   - a hand edit to a sealed file fails `kit:verify` and names the file and the three ways out;
+   - an agent's edit is refused by the guard (Part 4).
+2. **Patch round trip:** patch kit-mcp; the gate runs kit-mcp's tests; upgrade across a release
+   that touches another line of the same file; the patch re-applies; `kit:verify` is green.
+3. **Exit (Q8, b):**
+   - a renamed scratch copy runs `kit:own --all eject`, with the guard's core half off and the
+     update check off;
+   - `pnpm gate` passes, running every package's tests over the copy's app;
+   - **acceptance:** green, and its time is reported.
+4. **Ejected package still typechecks:** checked as part of proof 3. The ejected packages' tests
+   join the copy's typecheck include. Prototyped for one package (§2.2), not for all.
+
+---
+
+## Part 4. The guard's sealed tier
+
+- **Tiers:** `generated`, `sealed`, `open`, `steer`, checked in that order. `generated` is
+  today's `sealed`, renamed (Q7).
+- **`sealed` covers** `packages/kit-*/**` and `packages/plugin-*/**` (B3), including the
+  packages' `CLAUDE.md`. That closes the B1 gap where `app-guidance` let a package's `CLAUDE.md`
+  through. The tier refuses always. Unlike steer, a second attempt does not pass.
+- **Refusal text:**
+
+  > `packages/kit-ai/src/chat/…` is part of the sealed kit-ai package: every app has the same
+  > bytes, and an upgrade replaces it whole. To change it, choose one: copy the module into your
+  > app (`pnpm kit:own kit-ai/src/chat/… copy-out`), record a patch with a reason
+  > (`pnpm kit:own kit-ai patch --reason "…"`, then edit, then `--save`), or take the whole
+  > package as yours (`pnpm kit:own kit-ai eject --reason "…"`). First check whether a seam fits:
+  > `docs/CONCEPTS.md` §13.
+
+- **Silent cases:**
+  - the package is ejected;
+  - it is open for a patch (an `ownership` record with `mode: patch`);
+  - the path is a copied-out file's app copy, which is in the app's tree anyway.
+- **Not by agent edits:** the upgrader and `kit:own` write packages through node, not through
+  the agent's Edit tool. The guard hooks agent tools only, so they need no exemption.
+- **The six steer rules** naming moved paths (middleware, auth, tenancy-seam, permissions,
+  observability, ui-primitives) are replaced by `sealed`. Their seam advice moves into the
+  refusal through the existing advice lookup.
+- **`Stop` check:** asks for `ownership` records with reasons, instead of `localEdits`.
+- **In the kit repository:** the core half is off (`app == null`), as today. Maintainers edit
+  packages freely. `ROCKETFLARE_GUARD=1` turns it on for testing, as today.
+- **Hooks:** `.claude/settings.json` calls `node packages/kit-tools/bin/guard.mjs` and
+  `…/update-check.mjs`. That file is `manual` today: the replant (B4) writes the new paths once.
+
+---
+
+## Part 5. The upgrader after 1.0 (§16)
+
+### 5.1 Steps
+
+1. **Preconditions:** a clean tree, and `kit:verify` exits 0 or 1. Differences are fine where
+   they are owned; an unowned difference stops the upgrade with the three ways out.
+2. **Fetch** the target release into `.upgrade/<version>/`, the mirror kept from 0.x.
+3. **Swap kit-tools first**, then re-run from the target's `packages/kit-tools/bin/upgrade.mjs`.
+   The handover passes `KIT_UPGRADE_ROOT`, the variable kept from 0.x. If kit-tools is patched,
+   its patch is applied to the target first; if it is ejected, the upgrade refuses, since the
+   app owns its own upgrader.
+4. **Sealed packages:**
+   - unowned ones are replaced whole;
+   - patched ones are replaced, then patched (all patches checked in the mirror first, Q10);
+   - ejected ones are left alone, with their diff reported;
+   - copied-out files are reported when their original changed.
+5. **Scaffold files:** each is compared with the lock (its hash as born or last upgraded):
+   - **untouched**: replaced with the target's file, translated into the app's names with
+     `rename-lib`, the 0.x translator;
+   - **changed by the app**: left alone; the kit's diff is written and reported;
+   - **deleted by the app**: skipped and listed (`retiredSurfaces` as today);
+   - **new in the target**: added, unless its surface is retired.
+
+   No three-way merge in 1.0.
+6. **Generated files:** regenerated (plugin-api doc, unit doors, worker types, barrels).
+7. **Dependencies:** the target's `catalog:`, the app's `overrides` re-applied, then `pnpm install`.
+8. **Database:**
+   - `pnpm db:generate` writes the migration for table changes;
+   - SQL supplements are code inside the packages (§5.2), so they arrive with the swap;
+   - if a supplement belongs to a patched package, or touches its tables, the report warns.
+9. **Check:** `kit:verify --save` (lock rewritten), then the gate.
+10. **Report** (§5.4).
+
+### 5.2 SQL supplements and migrations (§11)
+
+- A unit declares `sqlSupplements`. Today's shape is `{name, sql}` and every statement is
+  idempotent (`packages/kit-agents/src/supplements.ts`, one statement).
+- `migrate` runs the composed units' supplements after the drizzle migrations on every run,
+  in unit order. The existing `schema-supplements.test.ts` becomes the kit-core host test that
+  checks each one exists.
+- The supplements run under the fixed role `rocketflare_app` (the role rename itself is B4's).
+- Migrations stay the app's (`apps/web/migrations/`, carried by the replant). A package never
+  ships a migration.
+
+### 5.3 Patched, copied-out, ejected: summary
+
+| Piece | Swapped | The app's change | In the gate |
+|---|---|---|---|
+| sealed | yes | — | `kit:verify` only |
+| patched | yes | re-applied (fail → abort) | its package's tests |
+| ejected | no | kept | its package's tests |
+| copied-out file | the package yes, the app's copy no | kept | the app's own tests |
+
+### 5.4 The report
+
+The report is `.upgrade/<version>/report.md`, plus a JSON twin for agents. One section per class:
+- swapped packages;
+- patches re-applied, with any context drift;
+- ejected packages, with their diff paths;
+- copied-out files whose originals changed;
+- scaffold files replaced, changed by the app (reported, with the diff), skipped and added;
+- regenerated files;
+- dependency changes;
+- the migration written, and supplements;
+- export changes per package, from the ledger (B1's `kit:ledger` data);
+- the release's porting-note steps that need a person.
+
+"Registry keys added or removed" (§16's #290 table) is 1.1: the ledger does not record registry
+keys yet (B1 Part 5.2).
+
+### 5.5 Porting notes
+
+They stay. The kit repository keeps `docs/upgrades/unreleased/<slug>.md` fragments, and the
+report embeds the manual steps of every note between the two versions. Their meaning narrows:
+they describe what a person must do, never what to merge.
+
+### 5.6 Testing the new upgrader
+
+What carries over from the 0.x fixture suite:
+- the git fixture builders (a kit at two tags, a renamed copy);
+- the note parser;
+- the guidance-split tests (they move with `guidance-split-lib` to kit-tools);
+- the report-shape style.
+
+The merge, continue, repairs and egress-decision cases go: there is nothing to merge.
+
+The new suite is kit-tools' own `tests/config/upgrade-*.test.ts`. Its central fixture is §19's
+acceptance: a renamed scratch app with
+- one touched and one untouched scaffold file;
+- one patch;
+- one copy-out;
+- one eject;
+
+which takes a release with **no merge**, and whose report lists exactly the touched items. Each
+failure mode gets a case:
+- a patch that no longer applies (nothing written);
+- an ejected kit-tools (refused);
+- an unowned difference (refused);
+- a deleted scaffold file (skipped).
+
+### 5.7 `scripts/upgrade.mjs`: the permanent 0.x refuser
+
+A 0.52.x copy's upgrader hands every run to the target's `scripts/upgrade.mjs`. That file must
+name `KIT_UPGRADE_ROOT` and import only `scripts/lib/` (pinned by
+`tests/kit-only/upgrade-replant.test.ts`). B2 cuts it to:
+- a refuser that prints the replant guide (`REPLANT_RELEASE`, `REPLANT_GUIDE`);
+- `scripts/lib/replant.mjs`, self-contained.
+
+`upgrade-lib.mjs` (1,878 lines) and the 2,286-line upgrader leave the shipped tree. `scripts/` is
+kitOnly, so a copy born from 1.0 never has either.
+
+---
+
+## Part 6. Fixed in 1.0.0 (cannot be added later)
+
+These are named by app-owned files, by older releases' upgraders, or by a person's habits.
+Changing any of them later breaks every copy that came before.
+
+1. **Bin paths:** `packages/kit-tools/bin/<name>.mjs` for the names in §1.2. The swap-first step
+   runs the *target's* `bin/upgrade.mjs` from an older release's code, so `upgrade`, `verify`
+   and `own` can never move.
+2. **pnpm script names:**
+   - today's names: `gate`, `test`, `bootstrap`, `preflight`, `plugin`, `design:lint`,
+     `design:docs`, `examples`, `kit:upgrade`, `dev*`, `db:*`, `seed`, `security:sandbox`;
+   - new: `kit:verify` and `kit:own`.
+3. **`.rocketflare.json` keys:**
+   - kept: `kit {name, repo, version, commit}`, `app`, `defaultPlugins`, `retiredSurfaces`,
+     `guidance`, `history`;
+   - new: `ownership`, `overrides`, `format: 1`;
+   - left with the 0.x upgrader: `localEdits` (converted), `neverPort`, `manual`, `core`, and
+     `kitOnly` in a copy. A copy's file drops these; the kit repository keeps `kitOnly` for
+     `rename`.
+4. **Files:**
+   - `.rocketflare.lock.json` (with a `format` field);
+   - `packages/kit-tools/release.json`;
+   - `patches/<package>.patch`;
+   - `.upgrade/<version>/`.
+5. **Test locations:** `packages/<pkg>/tests/{api,ui,config}`. The `@testkit/*` alias name (B1
+   §3.3: plugins import it 112 times).
+6. **The handover:** `KIT_UPGRADE_ROOT`, and `scripts/upgrade.mjs` as the refuser.
+
+---
+
+## Part 7. The 82 deprecated stubs
+
+The stubs are:
+- 77 in `packages/shared/src/`, each `export * from '@rocketflare/kit-contracts/<module>'`;
+- `apps/web/src/plugins/api/ui-wiring.ts` and `plugins/types.ts`;
+- `apps/web/src/db/schema/kit.ts`;
+- `apps/cli/src/plugins/{api,types}.ts`.
+
+They exist for published plugins built against 0.52.
+
+**B2 must:**
+- keep every stub byte-identical;
+- treat them as scaffold. They sit in app-owned trees, and `packages/shared` also holds app
+  files (`app.ts`, `contracts.ts`, the example contracts), so `packages/shared` is not a sealed
+  package. Their hashes go into the lock like any scaffold file, so a later release that removes
+  them deletes them where untouched and reports them where edited.
+- re-point `@testkit/*` at `packages/kit-testkit/src/`. There is no stub, and `example-feature`'s
+  tests use the alias. The B1 plan run reported 13 problems for exactly these imports.
+
+**B2 must not:**
+- remove a stub;
+- add a new one: the test kit's move is covered by the alias.
+
+**What removes them:** a `removed` row in `plugin-entries.json` in the first minor after the last
+published plugin's 1.0 major (B1 §3.3; B3 schedules it, ≥ 1.1). The sites plugin's `vi.mock`
+crossing (`@/db/client`) is B3's.
+
+---
+
+## Part 8. Slices
+
+| # | Slice | Size | Risk | Depends on | Runs beside | Proved by |
+|---|---|---|---|---|---|---|
+| S1 | **Move** kit-tools, kit-testkit, kit-evals: the codemod with folder roots, then the layouts of §1.2–1.4; scripts, hooks, workflows and configs re-pointed (§1.2); `scripts/` keeps the kit-only files | L | medium | — | — | Full gate green, same 9,051 tests; every pnpm script `--help`s; `bootstrap --check` on a renamed scratch copy; `upgrade-replant.test.ts` green |
+| S2 | **0.x upgrader cut** to the refuser over `replant.mjs`; delete the 11 test files | S | low | S1 | S3, S4 | `upgrade-replant.test.ts`; a 0.52.3 scratch copy's `kit:upgrade --to 1.0.0` is refused with the guide |
+| S3 | **Tests into packages** by §2.1's rules: `test-homes.mjs` data, `testDirs` and tsconfig, devDependencies, 45 private cross-package imports resolved, `@testkit` re-pointed | L | medium | S1 | S2, S4 | Kit gate: same per-file test counts before and after (the JSON reports diffed) |
+| S4 | **Release manifest and lock, `kit:verify`**; `rename` skips packages and writes the lock | M | low | S1 | S2, S3 | Tamper case; renamed copy's first `kit:verify` green; 785-file timing in the test |
+| S5 | **Copy's gate tiers** and composition-aware conformance (§2.4) | M | medium | S3, S4 | S6 | The removal acceptance on three renamed copies, 0 failures; the copy's gate time measured against §2.3 |
+| S6 | **`kit:own` and the guard's sealed tier** (Parts 3, 4), `localEdits` conversion | M | medium | S4 | S5 | Guard tests (refusal text, silent cases, kit repo off); patch round trip without an upgrade |
+| S7 | **SQL supplements in migrate** | S | low | S1 | S3–S6 | `schema-supplements` host test; migrate twice is a no-op |
+| S8 | **The new upgrader** (Part 5) | L | high | S4, S6, S7 | — | The §19 acceptance fixture and the four failure cases (§5.6) |
+| S9 | **Exit proof** (Q8 b) | S | medium | S5, S6 | S8 | A renamed scratch copy, all packages ejected, gate green |
+| S10 | **Docs:** CONCEPTS §13 (ownership, tiers, the new upgrader), the package READMEs' "Testing it", SETUP, `rf-how-do-i`, `rf-upgrade` (its 1.x half), rules | M | low | S5, S6, S8 | — | `rf-agent-docs` check; doc tests green |
+
+**Critical path:** S1 → S3 → S5, and S1 → S4 → S6 → S8. With two agents, about five steps long.
+
+**1.0 needs:** S1–S8 and S10. S9 is the exit proof the plan requires (§19), so 1.0 too.
+
+**1.1 can take:**
+- partial eject (Q2);
+- the `requires` skip for package tests (Q6);
+- `kit:verify --online`;
+- registry-key diffs in the report;
+- three-way help for changed scaffold files;
+- the demotion signal (§21 Q8);
+- kit-agents removal (B1);
+- the 33 actor-baseline functions (they shrink when touched).
+
+---
+
+## Part 9. Every "for B2" item, with a disposition
+
+| Item (source) | Disposition |
+|---|---|
+| kit-tools, kit-testkit, kit-evals move together (B1 §1.6) | S1 |
+| `scripts/lib` is 113 files flat (B1 §1.1) | S1, §1.2's twelve folders |
+| kit-testkit's public API is wrong: 87 app API test files import private helpers (B1 §1.1) | S3. Most of those files become package tests; the 15 helpers the app-resident tests use become public (Q15) |
+| `tests/kit/integration.ts` → app `renderWithProviders` escape (B1 §1.2) | S1, through the hand-in (§1.3) |
+| `@testkit/unit` builds its platform with `cloudflarePlatform` at six sites (B1 5.2) | S1, through the hand-in |
+| Tests import the test kit by name (B1 5.2) | S3 |
+| Package database tests stay in the app's `api` projects; "B2 decides" (B1 5.2) | Decided: they live in packages and join the existing projects (Q5) |
+| kit-ui's own tests move with the package (B1 5.2) | S3: 49 kit-ui unit files |
+| 234 relative imports from 154 test files (B1 guards entry) | S3. They become relative-within-package (allowed) or package names; 45 imports in 33 files need an `internal/` entry or a different home |
+| README "Testing it" says tests live in apps (B1 docs entry) | S10 |
+| `.claude/settings.json` hooks become kit-tools bins (B1 5.2, plan §13) | S1 (kit), B4 (copies: the file is `manual`) |
+| Registry keys not in the ledger; the upgrader's export scan (B1 5.2) | Export scan: S8 report. Registry keys: 1.1 |
+| The 1.0.0 handover (B1 5.2, §1.6, O7) | S2 |
+| `rename.mjs` must skip packages; the first `kit:verify` (B1 Part 6) | S4 |
+| `packages/kit-*/**` is steer, not sealed; package `CLAUDE.md` passes as app guidance (B1 docs entry) | S6 (Part 4) |
+| `kit-guard-rules.mjs`' 78 path advices re-keyed; sealed tier is B2 (B1 Part 6) | S6 |
+| Biome lints the packages (B1 2.1; plan §16: sealed packages leave lint) | S5: a copy's `biome.json` ignores sealed packages. Owned packages and the kit repository lint them |
+| Surfaces' six entries left in kit-tools and kit-evals: agent replay, evals tree, demo seed (B1 surfaces entry) | S1. The entries point at the app files that stay (`apps/web/scripts/{seed,agent-replay}.ts`, `apps/evals/suites`). `surfaces-off-packages.test.ts` drops to 0 |
+| The removal failure lists (B1 AI split) | S5 acceptance (§2.4) |
+| kit-agents removal not built (B1 AI split) | 1.1 |
+| The `example-recipes` / `examples-removed` CI job | S5. Its expected failures fall to 0 |
+| 33 actor-baseline functions (B1 5.2) | Not B2; they shrink when touched |
+| The 82 stubs (B1 §3.3) | Part 7; removal in B3 / ≥ 1.1 |
+| Sites `vi.mock` of `@/db/client` (B1 §3.3) | B3 |
+| Plugin packages are surfaces (B1 5.2) | B3 |
+| §21 Q3, copy-out of server exports | Allowed, except identity-bearing modules (§3.3) |
+| §21 Q4, the composition smoke | It is the conformance set (51 files, 1,264 tests, 26 s summed); no new smoke |
+| §21 Q6, refresh an untouched copied-out file | Report only (§3.3) |
+| §21 Q8, demotion signal | 1.1 |
+| §12 `tests/config` splits three ways | §2.1: 46 app, 92 package/tooling, 0 kit-only (the kit-only share comes from `kit-only/`) |
+| §11 SQL supplements; warn when a supplement touches a patched package | S7, S8 |
+| §16 dependency `catalog:` and recorded overrides | S8 (`overrides` key fixed in 1.0.0) |
+| §18 replant items (role rename, entity-type supplement, theme and brand names, runtime names, guidance split, migrations carried, agent-key check, older-release normaliser, subscriber ids) | B4. The pieces B2 hands over are in Part 10 |
+| Brief: "`launch.kit.json` must keep working" | Removed in Phase A (Q12) |
+
+---
+
+## Part 10. What `/rf-replant` (B4) needs from B2
+
+1. **The 1.0 records:**
+   - the `.rocketflare.json` 1.0 format (Part 6);
+   - a library call that writes it, and the lock, from a replanted tree.
+2. **`localEdits` → `ownership` conversion.** Measured over copies A–I (all at kit 0.51.4):
+   12 local edits.
+   - 9 of them are the same `fix` of `tests/config/ui-sources.test.ts`. That file is app
+     conformance in 1.0, so these simply stay app files: no patch needed.
+   - The other 3 are `change`s to the kit uploads service and targets, which become kit-core
+     patches.
+3. **The test classifier as data** (`test-homes.mjs`), so the replant can sort a copy's test
+   files:
+   - kit tests the copy did not change: deleted, since they now live in the package;
+   - kit tests the copy changed: kept as the app's own, with a note;
+   - the copy's own tests: kept, imports rewritten by the B1 codemod.
+4. **`kit:verify` green** on the result: the replant's last step.
+5. **`rename-lib` exported from kit-tools**, for translating scaffold files into the copy's names.
+6. **The refuser and `replant.mjs`** (S2): the entry a 0.52 copy reaches.
+7. **The guard:** the replant writes through node, so the sealed tier does not get in its way.
+   The new hook paths go into `.claude/settings.json` once.
+8. **The migrate supplement runner** (S7): the replanted copy's first `db:migrate` applies them.
+
+---
+
+## Part 11. What was not verified
+
+- **The whole test move.** Only 2 files (kit-mcp: one host test, one unit test) were moved and run
+  from a package. The other 405 follow the same rules. The 45 private cross-package imports were
+  counted, not resolved.
+- **The classifier's edges.** About 20 files near a rule's boundary were not read one by one. The
+  app-resident set (125 web files plus 1 cli file) was run: **121 files, 1,961 tests, all
+  green**. Four files of the list matched no project in the way the two runs were split, so
+  they were not run.
+- **The "after" gate.** These were vitest runs over the app-resident files in the kit
+  repository, not a renamed copy with packages sealed. Lint, typecheck and build were assumed
+  unchanged. No copy's gate was measured: their own tests were not run (read-only).
+- **`kit:own`, the sealed tier, the new upgrader and the release manifest** were not built.
+  Only the hashing was timed, by a throwaway script, not by a `kit:verify` implementation.
+  Line-ending and symlink cases are reasoned, not tested.
+- **An ejected package typechecking.** Shown only through the package-tests include (§2.2, exit
+  0). Ejecting all nine and running the gate is S9.
+- **Removal acceptance after B2** (§2.4). Derived from B1's measured failure lists and this
+  doc's destinations; not re-run.
+- **Provisioning edits in the copies** (Q9). Seen in `git log` file lists, not read or counted
+  per copy.
+- **Scratch-proof caveat.** A checkout under `/tmp` on macOS typechecked with
+  `SystemActor` reported as two different types: once as `/tmp/…` and once as
+  `/private/tmp/…`, because the symlinked path gives two module identities. The same tree under
+  its real path typechecks clean. Scratch proofs must run from a real path.
+- **kit-evals tests running under the evals vitest from the package.** Not prototyped. The evals
+  config has no `testDirs`, so S1 adds one.
