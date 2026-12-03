@@ -418,6 +418,17 @@ export function planMove(
         out.specifier = relativeSpecifier(importer.dest, target.dest, l.value)
         out.kind = 'private-relative'
       }
+      // The kit repository's maintainer tooling sits in no workspace package, so no package name
+      // resolves from it: it reaches a moved module by a relative path, public ones included.
+      if (
+        out.kind === 'package' &&
+        !importer.pkg &&
+        target.dest !== target.file &&
+        MAINTAINER_RE.some(re => re.test(file))
+      ) {
+        out.specifier = relativeSpecifier(importer.dest, target.dest, l.value)
+        out.kind = 'relative'
+      }
       rewrites.push({ file, ...l, to: out.specifier, kind: out.kind, target: r.file, toPkg })
     }
   }
