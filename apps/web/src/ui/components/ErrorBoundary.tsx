@@ -1,5 +1,6 @@
 import { ArrowPathIcon, ExclamationTriangleIcon } from '@heroicons/react/24/outline'
 import { Component, type ErrorInfo, type ReactNode } from 'react'
+import { useDevBuild } from '@/ui/lib/kit-ui'
 
 interface ErrorBoundaryProps {
   children: ReactNode
@@ -63,6 +64,7 @@ function ErrorFallback({
   onReset: () => void
   fullPage?: boolean
 }) {
+  const dev = useDevBuild()
   return (
     <div
       role="alert"
@@ -72,7 +74,7 @@ function ErrorFallback({
         <ExclamationTriangleIcon className="w-10 h-10 mx-auto mb-3 text-warning" />
         <h2 className="text-lg font-semibold mb-1">Something went wrong</h2>
         <p className="text-sm text-secondary mb-4">
-          {import.meta.env.DEV ? error.message : 'An unexpected error occurred.'}
+          {dev ? error.message : 'An unexpected error occurred.'}
         </p>
         <div className="flex justify-center gap-2">
           <button type="button" className="btn btn-sm btn-ghost" onClick={onReset}>

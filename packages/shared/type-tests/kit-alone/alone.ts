@@ -1,7 +1,7 @@
 /**
  * What the kit's generic contracts (`src/kit/`) degrade to with NOTHING registered — the state a
- * sealed package is typechecked in alone (`tsconfig.kit.json`, part of
- * `pnpm --filter @rocketflare/shared typecheck`).
+ * sealed package is typechecked in alone (`tsconfig.kit.json`, a program this package's
+ * `typecheck` script runs).
  *
  * Every closed union is the kit's own members only: core job types, core feature names, core
  * subjects. Agent keys are `never`, because every agent the kit ships is an example the app owns.

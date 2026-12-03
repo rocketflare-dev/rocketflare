@@ -18,6 +18,7 @@ import { Hono } from 'hono'
 import { PinoLogger } from 'hono-pino'
 import { afterAll, expect, it } from 'vitest'
 import { resolveSession } from '@/api/auth/sessions'
+import { evaluateSsoPolicyForAll } from '@/api/auth/sso-policy'
 import { fullAccessScope } from '@/api/services/access'
 import { createAgentDirectory } from '@/api/services/agents/definition'
 import { agentSpendToday } from '@/api/services/agents/run-spend'
@@ -504,7 +505,14 @@ export const describeIdentitySeam = conformance(
         c.set('logger', new PinoLogger(logger))
         c.set('units', testHost.units)
         c.set('contracts', testHost.contracts)
-        return identityFor(c, PLUGIN).signIn(input)
+        // The SSO check over the host's plugins and domains, as the app's barrel binds it from
+        // `units/sso`: the policy runs against this driver too.
+        const sources = testHost.units.filter(
+          (u): u is typeof u & { shared: { id: string } } => 'shared' in u
+        )
+        const sso = (emails: readonly (string | null | undefined)[]) =>
+          evaluateSsoPolicyForAll(sources, db, config, emails, logger)
+        return identityFor(c, PLUGIN, sso).signIn(input)
       })
       return app.request('/sign-in', {}, workerEnv)
     }

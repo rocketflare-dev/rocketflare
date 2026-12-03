@@ -32,9 +32,9 @@ import {
   scopeFiles,
 } from '../lib/kit-boundaries.mjs'
 import {
+  EXTRA_EXPORTS,
   entryTier,
   KIT_PACKAGES,
-  KIT_UI_STYLESHEET,
   PACKAGE_ROOTS,
   subpathOf,
 } from '../lib/kit-packages.mjs'
@@ -42,6 +42,8 @@ import { UI_SHARED_LIBRARIES } from '../lib/source-roots.mjs'
 import { appDomainIds } from '../lib/units.mjs'
 import {
   applyReplacements,
+  COMPANIONS,
+  companionOf,
   destinationClashes,
   destinationOf,
   exportsMap,
@@ -49,11 +51,13 @@ import {
   findCycles,
   packageGraph,
   packageJson,
+  programName,
   relativeSpecifier,
   requote,
   rewriteImport,
   stubSource,
   tsconfigFor,
+  withoutPrograms,
 } from './b1-lib.mjs'
 
 const SELF_ROOT = path.resolve(import.meta.dirname, '../..')
@@ -65,7 +69,6 @@ const EXTRA_ROOTS = [
   'apps/web/tests/',
   'apps/cli/tests/',
   'apps/evals/',
-  'packages/shared/type-tests/',
   'apps/web/vite.config.ts',
   'apps/web/vitest.config.ts',
   'apps/web/drizzle.config.ts',
@@ -171,13 +174,16 @@ export function specifierLiterals(file, text) {
 
 /** The whole plan over one checkout. `only` limits the move to those packages. */
 export function planMove(root, { only = ORDER, privateRelative = false } = {}) {
-  const map = compileMap()
+  // The checkout's own state: a package already moved there is its folder, and its old paths
+  // hold only stubs (shell), so a re-run over a partly moved tree moves nothing twice.
+  const map = compileMap({ repoRoot: root })
   const domains = appDomainIds(root)
   const scope = scopeFiles(root, checkoutScope(root))
   const where = new Map()
   const problems = []
+  const readFile = f => fs.readFileSync(path.join(root, f), 'utf8')
   for (const file of scope) {
-    const w = classifyFile(file, { map, domains })
+    const w = classifyFile(file, { map, domains, read: readFile })
     if (w.error) problems.push({ file, error: w.error })
     where.set(file, w)
   }
@@ -200,13 +206,23 @@ export function planMove(root, { only = ORDER, privateRelative = false } = {}) {
     if (!dest) problems.push({ file, error: `no root of ${pkg} places it` })
     else moves.push({ file, dest, pkg, lines: lineCount(read(file)) })
   }
+  // Files outside the scope that move with a package, beside its `src/` (`COMPANIONS`).
+  const companions = []
+  for (const [, from] of COMPANIONS) {
+    for (const file of walkFiles(root, from)) {
+      const c = companionOf(file)
+      where.set(file, { kind: 'package', group: c.pkg })
+      moves.push({ file, dest: c.dest, pkg: c.pkg, lines: lineCount(read(file)) })
+      companions.push(file)
+    }
+  }
   for (const [dest, list] of destinationClashes(moves)) {
     problems.push({ file: list.join(', '), error: `both move to ${dest}` })
   }
   const moving = new Map(moves.filter(m => only.includes(m.pkg)).map(m => [m.file, m]))
 
   // Every importer: the map's scope plus the tests, configs and type tests around it.
-  const importers = new Set(scope.filter(f => CODE.test(f)))
+  const importers = new Set([...scope, ...companions].filter(f => CODE.test(f)))
   for (const r of EXTRA_ROOTS)
     for (const f of walkFiles(root, r)) if (CODE.test(f)) importers.add(f)
   const resolve = createResolver(root)
@@ -462,7 +478,22 @@ function apply(root, plan, only) {
   for (const id of only) {
     const dir = `packages/${id}`
     const entries = packageEntriesAfter(root, id, plan)
-    const extra = id === 'kit-ui' ? { './styles.css': `./src/${KIT_UI_STYLESHEET}` } : {}
+    // The programs that moved in with the package (`COMPANIONS`): its typecheck runs them, and
+    // the package they left stops running them.
+    const programs = []
+    for (const m of plan.moving.values()) {
+      const name = m.pkg === id ? programName(m.dest, dir) : null
+      if (!name) continue
+      programs.push(name)
+      const owner = path.join(root, path.dirname(m.file), 'package.json')
+      if (!fs.existsSync(owner)) continue
+      const left = JSON.parse(fs.readFileSync(owner, 'utf8'))
+      if (left.scripts?.typecheck) {
+        left.scripts.typecheck = withoutPrograms(left.scripts.typecheck, [path.basename(m.file)])
+        fs.writeFileSync(owner, json(left))
+      }
+    }
+    const extra = EXTRA_EXPORTS[id] ?? {}
     const ext = Object.fromEntries(
       [...(plan.external.get(id) ?? new Map()).keys()]
         .filter(n => !n.startsWith('@rocketflare/'))
@@ -478,6 +509,7 @@ function apply(root, plan, only) {
       peers: PEERS,
       sideEffects: id === 'kit-ui' ? ['**/*.css'] : false,
       node: NODE_TYPED.has(id),
+      programs,
     })
     fs.writeFileSync(path.join(root, dir, 'package.json'), json(pj))
     const types =

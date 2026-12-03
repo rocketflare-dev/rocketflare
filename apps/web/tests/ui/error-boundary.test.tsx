@@ -1,6 +1,8 @@
 import { render, screen } from '@testing-library/react'
+import { testKitUi } from '@testkit/integration'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from '@/ui/components/ErrorBoundary'
+import { KitUiProvider } from '@/ui/lib/kit-ui'
 
 function Bomb({ explode }: { explode: boolean }) {
   if (explode) throw new Error('kaboom')
@@ -36,6 +38,30 @@ describe('ErrorBoundary', () => {
     expect(screen.getByRole('button', { name: /Reload/ })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument()
     expect(onError).toHaveBeenCalledWith(expect.any(Error), expect.anything())
+  })
+
+  it('shows the error’s message only in a development build (`<KitUiProvider dev>`)', () => {
+    const { unmount } = render(
+      <ErrorBoundary>
+        <Bomb explode />
+      </ErrorBoundary>
+    )
+    expect(screen.getByRole('alert')).toHaveTextContent('An unexpected error occurred.')
+    expect(screen.getByRole('alert')).not.toHaveTextContent('kaboom')
+    unmount()
+    for (const dev of [false, true]) {
+      const { unmount } = render(
+        <KitUiProvider value={testKitUi()} dev={dev}>
+          <ErrorBoundary>
+            <Bomb explode />
+          </ErrorBoundary>
+        </KitUiProvider>
+      )
+      expect(screen.getByRole('alert')).toHaveTextContent(
+        dev ? 'kaboom' : 'An unexpected error occurred.'
+      )
+      unmount()
+    }
   })
 
   it('resets when resetKeys change', () => {

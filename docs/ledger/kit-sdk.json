@@ -187,7 +187,7 @@
     "kit-sdk/./identity#PluginProvision": { "kind": "interface", "tier": "public", "hash": "0eae0c5eb0c9", "refs": ["IdpAppRole","MembershipRole","MembershipSource","PluginDeprovisionResult","PluginIdentityUser","PluginMember"] },
     "kit-sdk/./identity#PluginSignInInput": { "kind": "interface", "tier": "public", "hash": "55d2049e3613", "refs": ["IdpAppRole"] },
     "kit-sdk/./identity#SsoRequirement": { "kind": "interface", "tier": "public", "hash": "bd0a8c2008f6", "refs": [] },
-    "kit-sdk/./identity#identityFor": { "kind": "function", "tier": "public", "hash": "69ca447758bb", "refs": ["AppContext","PluginIdentity"] },
+    "kit-sdk/./identity#identityFor": { "kind": "function", "tier": "public", "hash": "21bccda24f8e", "refs": ["AppContext","PluginIdentity","SsoCheck"] },
     "kit-sdk/./identity#provisionFor": { "kind": "function", "tier": "public", "hash": "40dee50a88ae", "refs": ["PluginContext","PluginProvision"] },
     "kit-sdk/./identity#resolveOwnerTenant": { "kind": "function", "tier": "public", "hash": "f96efbf85805", "refs": ["CoreConfig","KitDatabase","Tenant"] },
     "kit-sdk/./jobs#BackgroundMethods": { "kind": "interface", "tier": "public", "hash": "68e65112c0dc", "refs": ["DurableObjectNamespaceLike","Emit","JobEnvelope","JobInput","StartAgentRunInput","StartedAgentRun","StorageService"] },

@@ -79,6 +79,7 @@ export async function loginFlow(options: LoginOptions): Promise<LoginResult> {
     const data = await callback.result
     const client = createApiClient({
       bin: store.names.bin,
+      version: store.names.version,
       urlEnv: envNames(store.names).url,
       serverUrl,
       apiKey: data.key,

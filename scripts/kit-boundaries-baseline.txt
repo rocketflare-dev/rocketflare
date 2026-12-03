@@ -4,4 +4,3 @@
 # Map: scripts/lib/kit-packages.mjs. Rules: scripts/lib/kit-boundaries.mjs.
 apps/web/src/api/services/mcp/authorization.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]
 apps/web/src/api/services/mcp/tools.ts -> global Cloudflare [cloudflare, type-only: kit-mcp]
-apps/web/src/plugins/api/identity.ts -> apps/web/src/units/sso.ts [shell: kit-sdk -> shell]

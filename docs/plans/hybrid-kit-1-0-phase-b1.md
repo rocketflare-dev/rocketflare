@@ -714,3 +714,101 @@ Node 26, the shared test Postgres on :5433 (a database per checkout). Deleted af
 | Cannot resolve by name | 589 (581 from tests; 3 escapes) | 236 test imports of private modules (made relative); 2 escapes (S0a) |
 | Text naming a moved file by path | 4,070 mentions | 1,534: code 254 in 94 files; guidance 140 in 34; manifests 171 in 4; other 44; history 825 and plans 100, never rewritten |
 | Cycles | none | none |
+
+---
+
+### As built: S0a, S0e and S0f (`kit/b1-cuts`, 2026-12-03)
+
+**S0a, the two escapes.** `CliNames` gained a required `version`; `cli.ts` imports its own
+`package.json` and passes `version: pkg.version`, and `api.ts` sends `<bin>-cli/<version>` (a
+context built by hand without names sends `<bin>-cli`). `package-info.ts` is deleted, with its
+entry in `CLI_ENTRIES` and `KIT_ROOT_NAMES` and its two ledger rows. In the plugin SDK,
+`identityFor(c, pluginId, sso)` takes the `SsoCheck` as a required value; the shell barrel
+`plugins/api/index.ts` binds it from `units/sso` through a function-scope import, so a plugin's
+`identityFor(c, id)` and `plugin-entries.json` are unchanged (the sso plugin at `sso-v0.12.0` calls
+only that two-argument form). The test kit's identity conformance suite passes a check over the
+host's units. Measured: the built CLI's `--version`, `-V`, `--help` and the User-Agent of `status`
+and `whoami` are byte-identical before and after (`0.1.0`, `rocketflare-cli/0.1.0`). The boundary
+baseline lost its shell line; the codemod's `escape` count went 3 → 1, the one left being
+`tests/kit/integration.ts` → `tests/ui/helpers/renderWithProviders.tsx` (B2). Passing a check
+that always allows made three SSO identity tests fail, so the binding is exercised.
+
+**S0e, kit-ui without Vite's types.** `<KitUiProvider dev>` (default false), read by
+`useDevBuild()` (false with no provider); `ErrorBoundary` and `ProtectedRoute` use it, and the
+app's `App.tsx`, which already reads `import.meta.env` for the query devtools, passes
+`dev={import.meta.env.DEV}`. No `import.meta` is left in kit-ui's files. A flag through
+`createKitUi({ dev })` was tried first and dropped: `ui/kit.ts` is compiled by programs with no
+Vite types (`apps/evals` reaches it through `@/plugins/api/ui`), so it cannot read
+`import.meta.env`. Measured with `pnpm web build:ui`: same 92 assets, start-up 195.8 kB gzip and
+Home 23.6 kB both unchanged at the checker's precision; only `index.js` changed size, +171 B raw
+and +50 B gzip (the second context and the ternary). The app's flag folds to `dev:!1`, so
+production shows the same text, but the fallback now holds a runtime `r?e.message:` ternary where
+the build used to leave only the literal: the "dev branch" is a property read, with no string of
+its own to grep. The TanStack devtools branch in `App.tsx` is still eliminated (no devtools chunk
+or string before or after). Not verified: the dev server by hand (ports 3000/3001 are off limits
+here); under the vitest transform, a dev-mode one, `import.meta.env.DEV` is true.
+
+**S0f, kit-contracts' type tests.** Their paths were already relative to the package
+(`../../src/kit/*`, `src/kit/**/*`, `../../tsconfig.base.json` at the same depth); only two
+comments named `@rocketflare/shared`. The planner now has `COMPANIONS` (b1-lib, tested):
+`packages/shared/type-tests/` and `tsconfig.kit{,-fixture}.json` move beside kit-contracts'
+`src/`, count as its own files (so their imports stay relative: 0 rewrites, where the plan had 32
+by-name rewrites before), and `--apply` adds the moved programs to kit-contracts' `typecheck` and
+removes them from shared's. Proved on a scratch clone with `--apply --packages kit-contracts`: 95
+files moved (85 + 10), kit-contracts' typecheck runs all three programs and passes, `pnpm -r
+typecheck` runs them, and breaking one `Assert` in `kit-alone/alone.ts` fails it (TS2344); the same
+break in today's tree fails `@rocketflare/shared`'s typecheck. Left for S2 and S0h:
+`scripts/lib/ledger-hash.mjs` names `packages/shared/type-tests/kit-fixture/units` by repo path
+without an extension, which the string rewrite (needles carry `.ts`) will miss, and
+`ledger-hash.test.ts` pins it; the tsconfigs' `src/kit/**/*` globs are JSON the codemod does not
+rewrite, so S0h's `kit/` → `registry/` must change them; `--apply` leaves the emptied
+`packages/shared/type-tests/` folders on disk (untracked, harmless).
+
+---
+
+## As built: S0g, the map knows a moved package
+
+Built on `kit/b1-map` (2026-12-03), in `scripts/lib/kit-packages.mjs`, the classifier in
+`scripts/lib/kit-boundaries.mjs`, and two lines of the codemod. Fixtures in
+`apps/web/tests/kit-only/kit-packages-moved.test.ts` (15 tests; every rule below was mutated
+and a test failed each time).
+
+- **Moved** means `packages/<id>/package.json` exists in the checkout handed in (`isMoved`,
+  `movedPackages`). `compileMap({ repoRoot })` (or `{ moved }`) empties a moved package's globs
+  and keeps them as `old`; without a root nothing has moved, so the map never reads a tree it was
+  not given. `analyse` and `planMove` pass theirs.
+- **The folder is the only claim** for a file under `packages/kit-<x>/`, whatever another glob
+  says. Contexts divide `src/` only; a moved kit-ai's context globs are relocated with it.
+- **One seam for the layout:** `movedPathOf(id, oldPath, roots)` (old path or glob → path in
+  the package). `subpathOf` reads a moved file under `src/` and an unmoved one through it; the
+  codemod's `destinationOf` is it. S0h replaces its body with the `LAYOUT` lookup; contexts then
+  need folder claims, since a table has no row for a glob.
+- **Entries:** `packageEntries` reads a moved package from its folder under the same subpaths.
+  The lists stay in the map (they carry the tier; `exports` cannot), and `exports` is a generated
+  copy held to them: `expectedExports`/`exportsDrift`, reported by `kit:boundaries` as a problem
+  of `packages/<id>/package.json`. `EXTRA_EXPORTS` holds kit-ui's `./styles.css`; the codemod
+  reads it.
+- **Stubs:** a file whose statements are only re-exports of one `@rocketflare/kit-<x>[/<sub>]`
+  specifier, at least one `export *` (`stubTarget`), at an old path of a moved package, is shell
+  with `stub` set. It must name a public module, and the one that moved from that path; else, and
+  for any other file at an old path, a problem (never baselined). A plugin's import of a stub at a
+  declared entry is declared. Reports count an import of a stub as one of its module.
+- **Unmoved tree:** the boundaries output, baselines, ledgers, `docs/plugin-api.md` and
+  thin-pages regenerate byte-identical; every file's classification, every violation list and
+  every package's entries are identical. The only differences are kit-tools' own line counts and
+  one edge (`b1-lib` → `kit-packages`), from editing those files.
+- **Scratch proof** (kit-contracts, kit-cli, kit-ui moved by `b1.mjs --apply`, map unpatched):
+  `kit:boundaries` ok with every baseline unchanged, its entries table identical; the twelve
+  package ledgers byte-identical; `plugin-entries.json` loses 55 rows (47 of the five kit-internal
+  contracts modules, 8 of the three private ones: no stub for either); `kit:thin-pages` and
+  `plugin-api-doc --check` ok; entries' subpaths and tiers identical for all twelve packages.
+  Hand edits, none in the map: kit-ui's `@types/react`/`@types/react-dom` (the ledger's type
+  walk needs them, §3.2), and restoring `example-feature`'s imports (S0d), after which
+  `pnpm plugin check example-feature` passed. Seen there: `package-info.ts` now resolves to
+  kit-cli's own `package.json` (S0a's escape).
+- **Not verified:** a move of the six server packages on a real tree (the all-nine fixture
+  checks every real file's package, context and subpath, and every entry, by path); the gate on
+  a moved tree.
+- **Left for S0h / S2:** S0h, `movedPathOf`'s body and contexts as folders. S2 writes `exports`
+  from `packageEntries` (`expectedExports`), keeps `EXTRA_EXPORTS`, and passes `repoRoot` from
+  the guards that still call `compileMap()` bare (`runtime-names-guard`, `schema-slices`: S0i's).
