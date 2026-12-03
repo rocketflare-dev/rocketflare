@@ -22,7 +22,7 @@ const REPO = path.resolve(__dirname, '../../../..')
 const PACKAGES = readdirSync(path.join(REPO, 'packages')).filter(p => p.startsWith('kit-'))
 
 /** Findings allowed per package, a ceiling that only shrinks. */
-const CEILING: Record<string, number> = { 'kit-ai': 100 }
+const CEILING: Record<string, number> = { 'kit-ai': 94 }
 
 const SKIP_DIRS = new Set(['node_modules', '.git', 'dist', '.wrangler', 'coverage'])
 function walk(abs: string): string[] {

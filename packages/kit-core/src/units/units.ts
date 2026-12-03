@@ -117,7 +117,7 @@ export interface CoreUnit {
   onJobDropped?(db: Database, job: JobEnvelope): Promise<void>
   /** Cron expression → tasks, run after the tasks of the units before this one. */
   readonly scheduledTasks?: Readonly<Record<string, readonly ScheduledTask[]>>
-  /** Inbound email handlers, matched on the recipient's local part (`api/email.ts`). */
+  /** Inbound email handlers, matched on the recipient's local part (`email/internal/inbound.ts`). */
   readonly emailHandlers?: readonly EmailHandler[]
   /**
    * Per-role CASL rules over the unit's own subjects, run by `buildAbility` after the core matrix
@@ -137,13 +137,14 @@ export interface CoreUnit {
   readonly dependsOn?: readonly string[]
   /**
    * Feature keys the unit's own config switches on for the deployment, unioned with
-   * `FEATURES_ENABLED` (`permissions/features.ts`). Pure: it runs on every request's auth path.
+   * `FEATURES_ENABLED` (`features/internal/resolve.ts`). Pure: it runs on every request's auth
+   * path.
    */
   readonly deploymentFeatures?: (config: AppConfig) => readonly string[]
-  /** The parts of the signed-in Home this unit answers (`services/home.ts`). */
+  /** The parts of the signed-in Home this unit answers (`home/home.ts`). */
   readonly homeSections?: HomeSections
   /**
-   * Upload targets in the kit's own shape (`services/uploads/targets.ts`): the kit's units'
+   * Upload targets in the kit's own shape (`files/upload-targets.ts`): the kit's units'
    * targets. A plugin's or domain's `uploadTargets` declaration is adapted to the same shape where
    * the targets are listed.
    */
@@ -152,7 +153,7 @@ export interface CoreUnit {
   readonly hooks?: UnitHooks
   /**
    * Subscriptions to declared events, one queued delivery each (`handler:<unit id>:<name>`,
-   * `services/events/subscribers.ts`).
+   * `events/internal/subscribers.ts`).
    */
   readonly eventHandlers?: readonly EventHandler[]
   /**
@@ -162,11 +163,11 @@ export interface CoreUnit {
   eventSubscribers?(): readonly EventSubscriber[]
   /**
    * Resources the unit lets an organisation restrict to groups, beside the kit's documents
-   * (`services/access.ts`, `visibilityResources(units)`).
+   * (`permissions/internal/access.ts`, `visibilityResources(units)`).
    */
   readonly visibilityResources?: readonly VisibilityResource[]
   /**
-   * Path prefixes outside the app's own the unit owns (`utils/routes/api-prefixes.ts`): an unmatched
+   * Path prefixes outside the app's own the unit owns (`http/api-prefixes.ts`): an unmatched
    * path under one is a JSON 404, never the app shell.
    */
   readonly apiPrefixes?: readonly string[]
