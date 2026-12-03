@@ -72,7 +72,7 @@ export const REGISTRY_INTERFACES = Object.freeze([
 ])
 
 const FIXTURE_KEYS = Object.freeze({
-  units: "typeof import('{abs}/packages/shared/type-tests/kit-fixture/units').FIXTURE_UNITS",
+  units: "typeof import('{abs}/packages/kit-contracts/type-tests/kit-fixture/units').FIXTURE_UNITS",
   bindings: '{ readonly LEDGER_FIXTURE_BINDING: string }',
   emailMessage: '{ readonly ledgerFixtureMessage: true }',
   objectBucket: '{ readonly ledgerFixtureBucket: true }',

@@ -517,7 +517,7 @@ describe('kit types that depend on the app’s registry', () => {
       '/repo'
     )
     expect(swapped).toContain(
-      "units: typeof import('/repo/packages/shared/type-tests/kit-fixture/units').FIXTURE_UNITS"
+      "units: typeof import('/repo/packages/kit-contracts/type-tests/kit-fixture/units').FIXTURE_UNITS"
     )
     expect(swapped).toContain('bindings: { readonly LEDGER_FIXTURE_BINDING: string }')
     expect(swapped).toContain("roles: 'owner' | 'admin' | 'member' | 'support' | 'ledger-auditor'")
