@@ -20,6 +20,7 @@
     "bootstrap": "node scripts/bootstrap.mjs",
     "design:docs": "node scripts/design-docs.mjs",
     "design:lint": "node scripts/design-lint.mjs",
+    "examples": "node scripts/examples.mjs",
     "kit:upgrade": "node scripts/upgrade.mjs",
     "kit:release": "node scripts/release.mjs",
     "kit:boundaries": "node scripts/kit-boundaries.mjs",

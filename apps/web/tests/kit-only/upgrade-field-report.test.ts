@@ -32,6 +32,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { formatText } from '../../../../scripts/lib/biome-run.mjs'
 import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
 import {
+  exampleRecipes,
   keepOwnLookTokens,
   lookOf,
   manifestDefaults,
@@ -373,6 +374,32 @@ describe('stopBefore', () => {
     expect(stopBefore('0.36.1', '0.40.0')).toBeNull()
     expect(stopBefore('0.44.0', '0.51.0')).toBeNull()
     expect(stopBefore(null, '0.51.0')).toBeNull()
+  })
+})
+
+describe('exampleRecipes', () => {
+  const recipe = (file: string) => ({ edits: [{ file, lines: ['x'] }] })
+  it('takes the target’s removal recipe for each example surface both carry, when it differs', () => {
+    const local = {
+      surfaces: [
+        { id: 'a', kind: 'example' },
+        { id: 'b', kind: 'example', remove: recipe('b.ts') },
+        { id: 'c', kind: 'example', remove: recipe('old.ts') },
+        { id: 'p', kind: 'plugin' },
+        { id: 'gone-upstream', kind: 'example' },
+      ],
+    }
+    const target = {
+      surfaces: [
+        { id: 'a', kind: 'example', remove: recipe('a.ts') },
+        { id: 'b', kind: 'example', remove: recipe('b.ts') },
+        { id: 'c', kind: 'example', remove: recipe('new.ts') },
+        { id: 'p', kind: 'plugin', remove: recipe('p.ts') },
+        { id: 'new-upstream', kind: 'example', remove: recipe('n.ts') },
+      ],
+    }
+    expect(exampleRecipes(local, target)).toEqual({ a: recipe('a.ts'), c: recipe('new.ts') })
+    expect(exampleRecipes(local, { surfaces: [] })).toEqual({})
   })
 })
 

@@ -14,7 +14,8 @@ order:
 1. detach the clone from the kit's history (§1)
 2. prerequisites and setup, one problem at a time (§2)
 3. the design conversation, `/rf-design` (§3)
-4. the rename, `/rf-adapt`, which applies the brand and the licence from the design (§4)
+4. the rename, `/rf-adapt`, which applies the brand and the licence from the design, then the
+   examples out if they want them gone (§4)
 5. hand over: restart Claude inside the folder, then build Stage 1 (§5)
 
 Don't settle anything about the app's design before §3: no tenancy, no names and no features. If
@@ -101,6 +102,20 @@ Run `/rf-adapt` with the slug, display name and domain from `docs/design/design.
 
 If the dev stack from §2 is running, stop it first (`pnpm dev:stop`), and take the database down
 as `rf-adapt` §1 says. The rename changes the container's name.
+
+Then the examples: the agents, the two example domains, the reference plugin and the example CLI
+commands the kit ships to be read. Run `pnpm examples` and show its table, then ask with
+`AskUserQuestion`: **remove all of them now** (the usual choice once a design exists), **remove
+some** (name which, from the table), or **keep them to read while building Stage 1**. To remove:
+
+1. `pnpm examples remove --all` (or the ids): show the plan. Nothing is written yet.
+2. `pnpm examples remove --all --apply`: it needs the clean tree the rename's commit left.
+3. Run each step it prints under "Then, by hand": `pnpm db:generate --name remove-examples` (show
+   the DROP TABLE lines), `pnpm db:migrate`, `pnpm gate`.
+4. Commit: "Remove the kit's examples".
+
+If they keep them, say that `pnpm examples remove --all` takes them out later in one go
+(`docs/ADAPTING.md` §2).
 
 ## 5. Hand over
 

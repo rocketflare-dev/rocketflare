@@ -2679,7 +2679,9 @@ web app (`apps/web/src/env.ts`, its `AppBindings`), so `RegisteredBindings` is t
 type there and a record of unknowns in the package alone: kit code types `env` with it without the
 shared package naming a platform type. Compiled alone (`tsconfig.kit.json`, part of the
 package's `typecheck`) the unions are the kit's members only and agent keys are `never`, because
-every agent the kit ships is an example the app owns; `tsconfig.kit-fixture.json` compiles the same
+every agent the kit ships is an example the app owns; an app whose units declare no agent at all
+(every example removed) gets `string` instead, so its code compiles, and `agentKeySchema` still
+refuses every key; `tsconfig.kit-fixture.json` compiles the same
 files against a one-unit fixture registry. `agentKeySchema` is therefore a refined `z.string()`,
 not a `z.enum`: nothing derives JSON Schema from it. A contract that EMBEDS a composed schema is a
 builder output too: `buildAgentContracts` returns the run row, the roster, the run requests, the
@@ -2788,7 +2790,12 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   "this is the kit", asked only through `readManifest()`), `history[]`, `retiredSurfaces`
   (never deleted), and the **surface manifest**. Surfaces are `example`, `optional-feature` and
   `plugin`, each with an anchor file whose existence is its presence (delete the anchor to opt
-  out). Every other path is `neverPort`, `kitOnly`, `manual` or `core`; the kit's own
+  out). An `example` surface also carries its `remove` recipe — the lines it owns in files it does
+  not (`edits`), the commands run after (`run`), the steps left to a person (`steps`), or `keep`
+  with the reason it is never removed — which `pnpm examples remove <id…>|--all [--apply]`
+  (`scripts/lib/examples-lib.mjs`) carries out after printing the plan, refusing an example a
+  remaining one `requires`; `kit:upgrade` writes the target's recipes into a copy's manifest at
+  the stamp, since the manifest is never ported. Every other path is `neverPort`, `kitOnly`, `manual` or `core`; the kit's own
   `tests/kit-only/kit-manifest.test.ts` requires 100% coverage — an app's new paths never appear in
   a kit diff, so a copy owes the manifest nothing for them.
 - **Kit-only files** (`kitOnly`): what is true of the kit repository and of nothing made from it.

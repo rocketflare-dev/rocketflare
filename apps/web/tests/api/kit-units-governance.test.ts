@@ -1,8 +1,11 @@
+// @vitest-fixture-agents
 /**
  * The kit's own units sit in the app's unit list (`kit.units`, the kit's first), and none of
  * them is ever the app's to govern: not grantable, not restricted, not turned off, never in a list
  * an admin sees, never among the units a person may open. Each assertion runs through the real
- * app, whose request carries the whole list, kit units included.
+ * app, whose request carries the whole list, kit units included. In the `api-fixtures` project, so
+ * the fixture unit (`tests/helpers/fixture-agents.ts`) is a governed unit beside them even in an
+ * app that has removed every example.
  */
 import { contracts } from '@rocketflare/shared/contracts'
 import { domainGrantListResponseSchema } from '@rocketflare/shared/domain-grants'

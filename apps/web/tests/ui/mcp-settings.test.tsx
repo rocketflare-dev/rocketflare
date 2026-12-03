@@ -58,13 +58,19 @@ const tool = (over: Record<string, unknown>) => ({
   ...over,
 })
 
+/**
+ * A provider no installed unit is: its section is titled with the id itself, so the test holds in
+ * an app that removed every plugin and domain the kit ships.
+ */
+const OTHER_PROVIDER = 'another-provider'
+
 const tools = {
   tools: [
-    tool({ name: 'example_tool', provider: 'example-feature', calls30d: 1 }),
+    tool({ name: 'example_tool', provider: OTHER_PROVIDER, calls30d: 1 }),
     tool({ name: 'search_knowledge', title: 'Search knowledge', calls30d: 12 }),
     tool({
       name: 'archive_note',
-      provider: 'example-feature',
+      provider: OTHER_PROVIDER,
       scope: 'mcp:write',
       readOnly: false,
       annotations: annotations(false),
@@ -165,11 +171,11 @@ describe('Settings → MCP', () => {
     renderWithProviders(<McpSettingsPage />, { session: makeSession() })
     await screen.findByText('Search knowledge')
     const sections = screen.getAllByRole('region').map(s => s.getAttribute('aria-label'))
-    expect(sections.indexOf('Knowledge')).toBeLessThan(sections.indexOf('Example feature'))
+    expect(sections.indexOf('Knowledge')).toBeLessThan(sections.indexOf(OTHER_PROVIDER))
     const knowledge = screen.getByRole('region', { name: 'Knowledge' })
     expect(within(knowledge).getByText('12 calls')).toBeInTheDocument()
     expect(within(knowledge).getByText(/needs an approval/i)).toBeInTheDocument()
-    const plugin = screen.getByRole('region', { name: 'Example feature' })
+    const plugin = screen.getByRole('region', { name: OTHER_PROVIDER })
     expect(within(plugin).getByText('writes')).toBeInTheDocument()
     // A titled tool shows its name beside the title; an untitled one shows its name once.
     expect(within(knowledge).getByText('search_knowledge')).toBeInTheDocument()

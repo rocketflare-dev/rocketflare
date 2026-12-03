@@ -1,6 +1,6 @@
 /** The CLI's `activity list [--page] [--page-size] [--type]` — `listActivityRoute` (admin+). */
 // EXAMPLE (surface `example-cli-commands` in .rocketflare.json): one of the three read-list
-// commands that document the pattern. Delete the ones you do not want — `docs/ADAPTING.md` §2.
+// commands that document the pattern. `pnpm examples remove example-cli-commands` deletes all three.
 import { listActivityRoute } from '@rocketflare/shared/routes/activity'
 import { type CommandContext, requireClient } from '../context'
 import { callRoute } from '../routes'

@@ -24,10 +24,13 @@ type InstalledUiUnit<P> = P extends unknown
         : { readonly queryKeys?: undefined })
   : never
 
-/** Any one of this app's units, as installed. */
-export type AppUiUnit = InstalledUiUnit<
-  (typeof UI_PLUGINS)[number] | (typeof APP_DOMAIN_UIS)[number]
->
+type InstalledUi = (typeof UI_PLUGINS)[number] | (typeof APP_DOMAIN_UIS)[number]
+
+/**
+ * Any one of this app's units, as installed. With no plugin and no domain installed the union is
+ * `never`, and a list of `never` has no `routes` to read: the plain `UiUnit` stands in for it.
+ */
+export type AppUiUnit = [InstalledUi] extends [never] ? UiUnit : InstalledUiUnit<InstalledUi>
 
 const wrapped = new WeakMap<AnyUiPlugin, UiUnit>()
 

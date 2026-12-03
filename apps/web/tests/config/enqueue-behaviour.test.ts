@@ -5,10 +5,14 @@
  * enqueue has no idempotency of its own. Written before the validation moved into the jobs
  * capability, so the move changes none of it.
  */
+import { buildJobSchemas } from '@rocketflare/shared/kit/jobs'
+import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
-import { ZodError } from 'zod'
+import { ZodError, z } from 'zod'
 import { enqueueJob, enqueueJobs, JobsQueueNotConfiguredError } from '@/api/services/jobs'
+import type { JobContracts } from '@/platform/types'
 import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
+import { testApp } from '../helpers/test-app'
 import { createTestEnv, stubs } from '../mocks/bindings'
 
 const TENANT = '7d8f8a1e-4a8b-4c7e-9d3f-0a1b2c3d4e5f'
@@ -59,15 +63,6 @@ describe.each(Object.entries(queues))('enqueueJob through %s', (_name, make) => 
     expect(job.id).not.toBe(input.id)
     expect(job.enqueuedAt).not.toBe(input.enqueuedAt)
     expect(job.payload).toEqual(email().payload)
-    expect(sent()).toEqual([job])
-  })
-
-  it('accepts a unit’s own variant', async () => {
-    const { jobs, sent } = make()
-    const job = await enqueueJob(jobs, {
-      type: 'example-feature.ping',
-      payload: { tenantId: TENANT },
-    })
     expect(sent()).toEqual([job])
   })
 
@@ -161,5 +156,39 @@ describe('without a queue', () => {
     await expect(enqueueJobs(jobs, [{ type: 'nope' }] as never)).rejects.toBeInstanceOf(
       JobsQueueNotConfiguredError
     )
+  })
+})
+
+/**
+ * A unit's own job variant, without naming any particular unit: an app may have removed every
+ * plugin and domain the kit ships. One fixture unit proves a variant it declares is accepted, and
+ * the contracts the app builds carry every installed unit's types.
+ */
+describe('a unit’s own job variant', () => {
+  const fixtureUnit = {
+    id: 'fixture',
+    jobs: [
+      z.object({
+        type: z.literal('fixture.ping'),
+        payload: z.object({ tenantId: z.string().uuid() }),
+      }),
+    ],
+  } as const
+
+  it('is accepted by a queue over contracts that carry the unit', async () => {
+    const jobs = new RecordingJobsQueue(buildJobSchemas([fixtureUnit]) as unknown as JobContracts)
+    const job = await enqueueJob(jobs, {
+      type: 'fixture.ping',
+      payload: { tenantId: TENANT },
+    } as never)
+    expect(job.type).toBe('fixture.ping')
+    expect(jobs.jobs).toEqual([job])
+  })
+
+  it('is in the contracts the app builds, for every installed unit', () => {
+    const declared = sharedUnits.flatMap(unit =>
+      (unit.jobs ?? []).map(j => String((j.shape.type as unknown as { value: unknown }).value))
+    )
+    expect(testApp().kit.contracts.jobs.JOB_TYPES).toEqual(expect.arrayContaining(declared))
   })
 })

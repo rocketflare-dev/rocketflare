@@ -482,3 +482,4 @@ export function manifestDefaults(
   local: Record<string, unknown> | null | undefined,
   target: Record<string, unknown> | null | undefined
 ): Record<string, unknown>
+export function exampleRecipes(local: unknown, target: unknown): Record<string, unknown>

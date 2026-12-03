@@ -12,8 +12,9 @@ type Before = keyof typeof CORE_PROMPT_REGISTRY | PromptKeyOf<(typeof SHARED_UNI
 
 describe('RegistryPromptKey', () => {
   it('is the kit’s keys plus every installed unit’s declared keys', () => {
+    // Equal, not merely wider: a degraded registry holding only the kit's keys fails it whenever
+    // an installed unit declares one (no particular plugin is named, so an app without the
+    // reference plugin runs it too).
     expectTypeOf<RegistryPromptKey>().toEqualTypeOf<Before>()
-    // A plugin's declared key is in it (a degraded registry would leave only the kit's).
-    expectTypeOf<'example-feature-note-stats'>().toExtend<RegistryPromptKey>()
   })
 })

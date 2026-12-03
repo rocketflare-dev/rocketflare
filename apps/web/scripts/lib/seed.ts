@@ -164,12 +164,14 @@ interface Parses<Output> {
  * in by the entry so this library names no app contract.
  */
 interface SeedExampleAgents {
-  summarizeText: {
+  /** Absent once the app removed that example agent: the demo then records no run of it. */
+  summarizeText?: {
     maxChars: number
     input: Parses<unknown>
     output: Parses<{ summary: string; keyPoints: string[] }>
   }
-  researchTopic: {
+  /** Absent once the app removed that example agent. */
+  researchTopic?: {
     input: Parses<unknown>
     output: Parses<unknown>
   }
@@ -1452,12 +1454,6 @@ async function seedDemo(
   const customsHitOffset = customs.text.indexOf(customsHit.text)
   if (customsHitOffset < 0)
     throw new Error('seed: customs passage is not locatable in its document')
-  if (audit.text.length > exampleAgents.summarizeText.maxChars) {
-    throw new Error(
-      `seed: the audit document (${audit.text.length} chars) exceeds SUMMARIZE_TEXT_MAX_CHARS — it is the summarize-text run's input`
-    )
-  }
-
   type RunEvent = { type: string; data: unknown; offsetSeconds: number }
   const event = (type: string, data: unknown, offsetSeconds: number): RunEvent => ({
     type,
@@ -1465,79 +1461,89 @@ async function seedDemo(
     offsetSeconds,
   })
 
-  const summaryInput = exampleAgents.summarizeText.input.parse({
-    text: audit.text,
-    style: 'bullets',
-    index: false,
-  })
-  const summaryOutput = exampleAgents.summarizeText.output.parse({
-    summary:
-      'The Q3 audit of the Leeds distribution centre rated the site amber: two major findings (racking damage in aisles 7–11 and an unprotected pedestrian crossing at the loading doors) and five minor ones, with no immediate-danger findings. Both major actions have owners and dates, and the regional lead will re-audit them within 30 days of closure.',
-    keyPoints: [
-      'Racking: 14 upright protectors missing and 3 uprights dented beyond the SEMA amber threshold; bays tagged out, weekly inspections to be reinstated by 15 August.',
-      'Pedestrian segregation: the canteen walkway crosses the forklift route without a barrier; two near-misses in June; gated crossing due 30 September.',
-      'Minor findings: forklift pre-use checks at 71%, two expired extinguishers, an empty eyewash station, three untrained starters and an incomplete spill kit.',
-      'Ventilation, fire alarm testing and high-visibility compliance were all satisfactory.',
-    ],
-  })
-  const summaryRun = {
-    id: demoId('run:summarize-text'),
-    agentKey: 'summarize-text' as const,
-    input: summaryInput,
-    output: summaryOutput,
-    startedAt: ago(4, 3, 12),
-    durationSeconds: 14,
-    events: [
-      event('status', { status: 'running', attempt: 1 }, 0),
-      event('step', { key: 'precheck', label: 'Checking the input', status: 'running' }, 0.2),
-      event(
-        'step',
-        {
-          key: 'precheck',
-          label: 'Checking the input',
-          status: 'done',
-          detail: `${audit.text.trim().length} characters`,
-        },
-        0.3
-      ),
-      event('step', { key: 'summarize', label: 'Summarising', status: 'running' }, 0.4),
-      // The one forced call, as the runtime records it around `ctx.chat.client`.
-      ...modelCall({
-        model: CLAUDE_MODEL,
-        n: 1,
-        from: 0.5,
-        to: 12.8,
-        messages: 1,
-        tools: 1,
-        forced: 'submit_summary',
-        maxTokens: 4096,
-        usage: { inputTokens: 1745, outputTokens: 342 },
-        toolCalls: ['submit_summary'],
-        answer: {
-          summary: `${summaryOutput.summary.length} chars`,
-          keyPoints: `${summaryOutput.keyPoints.length} items`,
-        },
-      }),
-      event('text', { text: summaryOutput.summary }, 12.9),
-      event(
-        'step',
-        {
-          key: 'summarize',
-          label: 'Summarising',
-          status: 'done',
-          detail: `${summaryOutput.keyPoints.length} key points`,
-        },
-        13
-      ),
-      event('status', { status: 'succeeded' }, 13.5),
-    ],
+  /** The recorded `summarize-text` run. */
+  const summaryRunOf = (agent: NonNullable<SeedExampleAgents['summarizeText']>) => {
+    if (audit.text.length > agent.maxChars) {
+      throw new Error(
+        `seed: the audit document (${audit.text.length} chars) exceeds SUMMARIZE_TEXT_MAX_CHARS — it is the summarize-text run's input`
+      )
+    }
+    const summaryInput = agent.input.parse({
+      text: audit.text,
+      style: 'bullets',
+      index: false,
+    })
+    const summaryOutput = agent.output.parse({
+      summary:
+        'The Q3 audit of the Leeds distribution centre rated the site amber: two major findings (racking damage in aisles 7–11 and an unprotected pedestrian crossing at the loading doors) and five minor ones, with no immediate-danger findings. Both major actions have owners and dates, and the regional lead will re-audit them within 30 days of closure.',
+      keyPoints: [
+        'Racking: 14 upright protectors missing and 3 uprights dented beyond the SEMA amber threshold; bays tagged out, weekly inspections to be reinstated by 15 August.',
+        'Pedestrian segregation: the canteen walkway crosses the forklift route without a barrier; two near-misses in June; gated crossing due 30 September.',
+        'Minor findings: forklift pre-use checks at 71%, two expired extinguishers, an empty eyewash station, three untrained starters and an incomplete spill kit.',
+        'Ventilation, fire alarm testing and high-visibility compliance were all satisfactory.',
+      ],
+    })
+    return {
+      id: demoId('run:summarize-text'),
+      agentKey: 'summarize-text' as const,
+      input: summaryInput,
+      output: summaryOutput,
+      startedAt: ago(4, 3, 12),
+      durationSeconds: 14,
+      events: [
+        event('status', { status: 'running', attempt: 1 }, 0),
+        event('step', { key: 'precheck', label: 'Checking the input', status: 'running' }, 0.2),
+        event(
+          'step',
+          {
+            key: 'precheck',
+            label: 'Checking the input',
+            status: 'done',
+            detail: `${audit.text.trim().length} characters`,
+          },
+          0.3
+        ),
+        event('step', { key: 'summarize', label: 'Summarising', status: 'running' }, 0.4),
+        // The one forced call, as the runtime records it around `ctx.chat.client`.
+        ...modelCall({
+          model: CLAUDE_MODEL,
+          n: 1,
+          from: 0.5,
+          to: 12.8,
+          messages: 1,
+          tools: 1,
+          forced: 'submit_summary',
+          maxTokens: 4096,
+          usage: { inputTokens: 1745, outputTokens: 342 },
+          toolCalls: ['submit_summary'],
+          answer: {
+            summary: `${summaryOutput.summary.length} chars`,
+            keyPoints: `${summaryOutput.keyPoints.length} items`,
+          },
+        }),
+        event('text', { text: summaryOutput.summary }, 12.9),
+        event(
+          'step',
+          {
+            key: 'summarize',
+            label: 'Summarising',
+            status: 'done',
+            detail: `${summaryOutput.keyPoints.length} key points`,
+          },
+          13
+        ),
+        event('status', { status: 'succeeded' }, 13.5),
+      ],
+    }
   }
 
-  const researchInput = exampleAgents.researchTopic.input.parse({
-    topic: 'What documents do we need for an EU shipment from the UK, and who signs each one?',
-  })
-  const researchOutput = exampleAgents.researchTopic.output.parse({
-    answer: `Every EU shipment from a UK site needs five documents, and two more depending on the goods (*Customs paperwork: EU shipments*):
+  /** The recorded `research-topic` run. */
+  const researchRunOf = (agent: NonNullable<SeedExampleAgents['researchTopic']>) => {
+    const researchInput = agent.input.parse({
+      topic: 'What documents do we need for an EU shipment from the UK, and who signs each one?',
+    })
+    const researchOutput = agent.output.parse({
+      answer: `Every EU shipment from a UK site needs five documents, and two more depending on the goods (*Customs paperwork: EU shipments*):
 
 1. **Commercial invoice** — prepared by the customer service desk from the sales order, with both parties’ EORI numbers, the Incoterm, commodity codes and origin per line; signed by the **customer service lead**.
 2. **Packing list** — prepared by the warehouse at picking, totals matching the invoice exactly; signed by the **warehouse shift supervisor**.
@@ -1548,164 +1554,172 @@ async function seedDemo(
 Where goods qualify for preferential duty, the invoice carries the **statement on origin**; the product compliance analyst approves the qualifying SKU list and customer service applies it. Food and animal-origin products additionally need an **export health certificate**, and dangerous goods a **dangerous goods note** signed only by the trained DG signatory.
 
 Before release, the export coordinator runs the pre-departure checklist — a vehicle failing any check is held rather than released.`,
-    citations: [{ documentId: customsId, title: customs.title }],
-    turns: 3,
-  })
-  const searchQuery = 'EU shipment documents who signs'
-  const searchResult = {
-    query: searchQuery,
-    documents: [
-      {
-        documentId: customsId,
-        title: customs.title,
-        totalPassages: customsChunks.length,
-        matchingPassages: 1,
-        passages: [
+      citations: [{ documentId: customsId, title: customs.title }],
+      turns: 3,
+    })
+    const searchQuery = 'EU shipment documents who signs'
+    const searchResult = {
+      query: searchQuery,
+      documents: [
+        {
+          documentId: customsId,
+          title: customs.title,
+          totalPassages: customsChunks.length,
+          matchingPassages: 1,
+          passages: [
+            {
+              rank: 1,
+              passage: customsHit.seq + 1,
+              charOffset: customsHitOffset,
+              score: 0.0328,
+              ...preview(customsHit.text),
+            },
+          ],
+        },
+      ],
+      passagesReturned: 1,
+      note: 'These are the closest passages to the query, not a relevance filter — read them and ignore any that do not answer the question. If none do, search again with different wording before concluding the knowledge base does not cover it.',
+    }
+    const documentResult = {
+      documentId: customsId,
+      title: customs.title,
+      contentType: 'text/plain',
+      totalChars: customs.text.length,
+      offset: 0,
+      returnedChars: customs.text.length,
+      hasMore: false,
+      nextOffset: null,
+      ...preview(customs.text),
+    }
+    return {
+      id: demoId('run:research-topic'),
+      agentKey: 'research-topic' as const,
+      input: researchInput,
+      output: researchOutput,
+      startedAt: ago(2, 6, 41),
+      durationSeconds: 58,
+      events: [
+        event('status', { status: 'running', attempt: 1 }, 0),
+        event(
+          'step',
+          { key: 'research', label: 'Searching the knowledge base', status: 'running' },
+          0.3
+        ),
+        // Three model turns, each recorded by the runtime, and the two tool calls they asked for
+        // under the model's own call ids — what the loop's `onEvent` writes.
+        ...modelCall({
+          model: CLAUDE_MODEL,
+          n: 1,
+          from: 0.6,
+          to: 9,
+          messages: 1,
+          tools: 6,
+          maxTokens: 4096,
+          usage: { inputTokens: 1820, outputTokens: 96 },
+          toolCalls: ['search_knowledge'],
+        }),
+        event(
+          'tool.start',
+          { name: 'search_knowledge', input: { query: searchQuery }, toolCallId: 'toolu_seed_1' },
+          9.1
+        ),
+        event(
+          'tool.end',
           {
-            rank: 1,
-            passage: customsHit.seq + 1,
-            charOffset: customsHitOffset,
-            score: 0.0328,
-            ...preview(customsHit.text),
+            name: 'search_knowledge',
+            toolCallId: 'toolu_seed_1',
+            isError: false,
+            result: searchResult,
           },
-        ],
-      },
-    ],
-    passagesReturned: 1,
-    note: 'These are the closest passages to the query, not a relevance filter — read them and ignore any that do not answer the question. If none do, search again with different wording before concluding the knowledge base does not cover it.',
+          10.4
+        ),
+        event(
+          'step',
+          {
+            key: 'research',
+            label: 'Searching the knowledge base',
+            status: 'running',
+            detail: 'turn 1: search_knowledge',
+          },
+          10.5
+        ),
+        ...modelCall({
+          model: CLAUDE_MODEL,
+          n: 2,
+          from: 10.6,
+          to: 18.6,
+          messages: 3,
+          tools: 6,
+          maxTokens: 4096,
+          usage: { inputTokens: 2610, outputTokens: 74 },
+          toolCalls: ['get_document'],
+        }),
+        event(
+          'tool.start',
+          {
+            name: 'get_document',
+            input: { documentId: customsId, offset: 0 },
+            toolCallId: 'toolu_seed_2',
+          },
+          18.7
+        ),
+        event(
+          'tool.end',
+          {
+            name: 'get_document',
+            toolCallId: 'toolu_seed_2',
+            isError: false,
+            result: documentResult,
+          },
+          18.9
+        ),
+        event(
+          'step',
+          {
+            key: 'research',
+            label: 'Searching the knowledge base',
+            status: 'running',
+            detail: 'turn 2: get_document',
+          },
+          19
+        ),
+        ...modelCall({
+          model: CLAUDE_MODEL,
+          n: 3,
+          from: 19.1,
+          to: 55.1,
+          messages: 5,
+          tools: 6,
+          maxTokens: 4096,
+          usage: { inputTokens: 3520, outputTokens: 1010 },
+          toolCalls: ['submit_answer'],
+        }),
+        event(
+          'step',
+          {
+            key: 'research',
+            label: 'Searching the knowledge base',
+            status: 'done',
+            detail: '3 turns, 1 document consulted',
+          },
+          55.2
+        ),
+        event(
+          'step',
+          { key: 'answer', label: 'Writing the answer', status: 'done', detail: '1 citation' },
+          55.3
+        ),
+        event('status', { status: 'succeeded' }, 57.4),
+      ],
+    }
   }
-  const documentResult = {
-    documentId: customsId,
-    title: customs.title,
-    contentType: 'text/plain',
-    totalChars: customs.text.length,
-    offset: 0,
-    returnedChars: customs.text.length,
-    hasMore: false,
-    nextOffset: null,
-    ...preview(customs.text),
-  }
-  const researchRun = {
-    id: demoId('run:research-topic'),
-    agentKey: 'research-topic' as const,
-    input: researchInput,
-    output: researchOutput,
-    startedAt: ago(2, 6, 41),
-    durationSeconds: 58,
-    events: [
-      event('status', { status: 'running', attempt: 1 }, 0),
-      event(
-        'step',
-        { key: 'research', label: 'Searching the knowledge base', status: 'running' },
-        0.3
-      ),
-      // Three model turns, each recorded by the runtime, and the two tool calls they asked for
-      // under the model's own call ids — what the loop's `onEvent` writes.
-      ...modelCall({
-        model: CLAUDE_MODEL,
-        n: 1,
-        from: 0.6,
-        to: 9,
-        messages: 1,
-        tools: 6,
-        maxTokens: 4096,
-        usage: { inputTokens: 1820, outputTokens: 96 },
-        toolCalls: ['search_knowledge'],
-      }),
-      event(
-        'tool.start',
-        { name: 'search_knowledge', input: { query: searchQuery }, toolCallId: 'toolu_seed_1' },
-        9.1
-      ),
-      event(
-        'tool.end',
-        {
-          name: 'search_knowledge',
-          toolCallId: 'toolu_seed_1',
-          isError: false,
-          result: searchResult,
-        },
-        10.4
-      ),
-      event(
-        'step',
-        {
-          key: 'research',
-          label: 'Searching the knowledge base',
-          status: 'running',
-          detail: 'turn 1: search_knowledge',
-        },
-        10.5
-      ),
-      ...modelCall({
-        model: CLAUDE_MODEL,
-        n: 2,
-        from: 10.6,
-        to: 18.6,
-        messages: 3,
-        tools: 6,
-        maxTokens: 4096,
-        usage: { inputTokens: 2610, outputTokens: 74 },
-        toolCalls: ['get_document'],
-      }),
-      event(
-        'tool.start',
-        {
-          name: 'get_document',
-          input: { documentId: customsId, offset: 0 },
-          toolCallId: 'toolu_seed_2',
-        },
-        18.7
-      ),
-      event(
-        'tool.end',
-        {
-          name: 'get_document',
-          toolCallId: 'toolu_seed_2',
-          isError: false,
-          result: documentResult,
-        },
-        18.9
-      ),
-      event(
-        'step',
-        {
-          key: 'research',
-          label: 'Searching the knowledge base',
-          status: 'running',
-          detail: 'turn 2: get_document',
-        },
-        19
-      ),
-      ...modelCall({
-        model: CLAUDE_MODEL,
-        n: 3,
-        from: 19.1,
-        to: 55.1,
-        messages: 5,
-        tools: 6,
-        maxTokens: 4096,
-        usage: { inputTokens: 3520, outputTokens: 1010 },
-        toolCalls: ['submit_answer'],
-      }),
-      event(
-        'step',
-        {
-          key: 'research',
-          label: 'Searching the knowledge base',
-          status: 'done',
-          detail: '3 turns, 1 document consulted',
-        },
-        55.2
-      ),
-      event(
-        'step',
-        { key: 'answer', label: 'Writing the answer', status: 'done', detail: '1 citation' },
-        55.3
-      ),
-      event('status', { status: 'succeeded' }, 57.4),
-    ],
-  }
+
+  // Each example agent the app still has gets its recorded run; a removed one gets none.
+  const summaryRun = exampleAgents.summarizeText ? summaryRunOf(exampleAgents.summarizeText) : null
+  const researchRun = exampleAgents.researchTopic
+    ? researchRunOf(exampleAgents.researchTopic)
+    : null
+  const recordedRuns = [summaryRun, researchRun].filter(run => run !== null)
 
   // A fortnight of further runs around the two above, so the agents chart on Home has a shape:
   // most succeed, a few fail with the error a person would see, one was cancelled. They reuse
@@ -1714,10 +1728,11 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
   // what it got through before it stopped — never a bare Started → Finished under an output that
   // claims three model turns.
   const runners = [owner, admin, member]
-  const historyRuns = DEMO_RUN_HISTORY.map((h, i) => {
+  const historyRuns = DEMO_RUN_HISTORY.flatMap((h, i) => {
     const base = h.agentKey === 'summarize-text' ? summaryRun : researchRun
+    if (!base) return []
     const startedAt = ago(h.daysAgo, h.hour, (i * 7) % 50)
-    return {
+    const run = {
       id: demoId(`run:history:${i + 1}`),
       agentKey: h.agentKey,
       status: h.status,
@@ -1729,12 +1744,17 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       durationSeconds: h.durationSeconds,
       events: pastRunEvents(base.events, h),
     }
+    return [run]
   })
 
   let eventRows = 0
   for (const run of [
-    { ...summaryRun, status: 'succeeded' as const, error: null, requestedByUserId: owner.id },
-    { ...researchRun, status: 'succeeded' as const, error: null, requestedByUserId: owner.id },
+    ...recordedRuns.map(r => ({
+      ...r,
+      status: 'succeeded' as const,
+      error: null,
+      requestedByUserId: owner.id,
+    })),
     ...historyRuns,
   ]) {
     const finishedAt = new Date(run.startedAt.getTime() + run.durationSeconds * 1000)
@@ -1770,7 +1790,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
           updatedAt: finishedAt,
         },
       })
-    const eventKey = run.id === summaryRun.id || run.id === researchRun.id ? run.agentKey : run.id
+    const eventKey = recordedRuns.some(r => r.id === run.id) ? run.agentKey : run.id
     for (const [i, e] of run.events.entries()) {
       const at = new Date(run.startedAt.getTime() + e.offsetSeconds * 1000)
       await db
@@ -1806,7 +1826,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       )
     eventRows += run.events.length
   }
-  log(`  runs    ${2 + historyRuns.length} agent runs (${eventRows} events)`)
+  log(`  runs    ${recordedRuns.length + historyRuns.length} agent runs (${eventRows} events)`)
 
   // -- Activity: two weeks of it, by the people above ---------------------------------------------
   const seedKey = await db.query.apiKeys.findFirst({
@@ -1920,7 +1940,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       at: ago(conv.startedDaysAgo, 5),
     })
   }
-  for (const run of [summaryRun, researchRun]) {
+  for (const run of recordedRuns) {
     activity.push({
       key: `run:${run.agentKey}`,
       userId: owner.id,

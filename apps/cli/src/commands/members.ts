@@ -1,6 +1,6 @@
 /** The CLI's `members list [--page] [--page-size]` — `listMembersRoute` (`@rocketflare/shared/routes/members`). */
 // EXAMPLE (surface `example-cli-commands` in .rocketflare.json): one of the three read-list
-// commands that document the pattern. Delete the ones you do not want — `docs/ADAPTING.md` §2.
+// commands that document the pattern. `pnpm examples remove example-cli-commands` deletes all three.
 import { listMembersRoute } from '@rocketflare/shared/routes/members'
 import { type CommandContext, requireClient } from '../context'
 import { callRoute } from '../routes'
