@@ -42,7 +42,7 @@ and the route helpers read what it set), so it is divided into folders, not into
 | `db/` | the database client, tenant scoping, row-level security, the column helpers every table uses |
 | `email/` | outbound transactional email, the inbound email dispatcher, recipient addresses |
 | `events/` | plugin events: the registry, emit, subscribers and delivery |
-| `features/` | feature flags: where a flag comes from and the stored half |
+| `features/` | feature flags: the one check a gate makes, where a flag comes from, the stored half |
 | `files/` | stored files and uploads: the files index, upload targets, the storage service |
 | `home/` | the signed-in Home: the summary that gathers each unit’s sections |
 | `http/` | the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types |
@@ -89,7 +89,7 @@ This package's public modules, by folder:
 
 - root: `unit`, `config`, `schema`, `relations`
 - `activity/`: `activity` · `admin/`: `admin-console` · `config/`: `build`, `registry` · `db/`:
-  `client` · `events/`: `registry` · `files/`: `upload-targets`, `uploads` · `home/`: `home` ·
+  `client` · `events/`: `registry` · `features/`: `flags` · `files/`: `upload-targets`, `uploads` · `home/`: `home` ·
   `jobs/`: `validated-jobs` · `notifications/`: `notifications` · `observability/`: `logger` ·
   `realtime/`: `ws-router` · `units/`: `live-record`, `units` · `platform/`: `host`, `types`
 - `http/`: `api-prefixes`, `errors`, `pagination`, `route-helpers`, `router`, `types`, `validate`;
@@ -237,6 +237,9 @@ Emit after the transaction commits (`acceptInvitation` defers its two nudges pas
 
 **Feature flags** (`features/`).
 
+- **One check**: `hasFeature(auth, name)` (`features/flags.ts`, public) reads the request's
+  resolved `features`, never the CASL ability. `@rocketflare/kit-sdk/auth` and the plugin API
+  re-export this same function.
 - **One seam**: `resolveFeatures(cfg, host, flagRows, { tenantId, userId })`
   (`features/internal/resolve.ts`) is the only place the two layers combine:
   `deploymentFeatures(cfg, units)` (`FEATURES_ENABLED` plus each unit's own

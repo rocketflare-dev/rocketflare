@@ -261,7 +261,7 @@
     "@/plugins/api#eventCtx": { "kind": "function", "hash": "e3418171c461", "refs": ["EventContext","EventCtx"] },
     "@/plugins/api#eventTrigger": { "kind": "function", "hash": "107efd1e52a1", "refs": ["AgentEventTrigger","EventName"] },
     "@/plugins/api#fuseByRank": { "kind": "function", "hash": "aaec61c18b76", "refs": ["FusedItem"] },
-    "@/plugins/api#hasFeature": { "kind": "function", "hash": "5bb5976526e9", "refs": ["PluginAuth"] },
+    "@/plugins/api#hasFeature": { "kind": "function", "hash": "57f5604269ca", "refs": [] },
     "@/plugins/api#identityFor": { "kind": "function", "hash": "69ca447758bb", "refs": ["AppContext","PluginIdentity"] },
     "@/plugins/api#ingestDocument": { "kind": "function", "hash": "d62523ded657", "refs": ["PluginContext","PluginIngestResult","PluginIngestTextInput"] },
     "@/plugins/api#ingestDocumentFile": { "kind": "function", "hash": "c4106c8efe00", "refs": ["PluginContext","PluginIngestFileInput","PluginIngestResult"] },

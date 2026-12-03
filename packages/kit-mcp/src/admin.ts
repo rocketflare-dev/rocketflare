@@ -33,7 +33,8 @@ import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts
 import { recordActivityAs } from '@rocketflare/kit-core/activity/activity'
 import { asAppConfig } from '@rocketflare/kit-core/config/registry'
 import { asAppDatabase } from '@rocketflare/kit-core/db/client'
-import { deploymentFeatures, hasFeature } from '@rocketflare/kit-core/features/internal/resolve'
+import { hasFeature } from '@rocketflare/kit-core/features/flags'
+import { deploymentFeatures } from '@rocketflare/kit-core/features/internal/resolve'
 import { NotFoundError } from '@rocketflare/kit-core/http/errors'
 import type { Defer } from '@rocketflare/kit-core/http/route-helpers'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
@@ -86,7 +87,7 @@ function dark(): never {
 
 /** The tenant's flag first, then `manage McpSettings`: a dark surface is a 404 for every role. */
 function admitAdmin(auth: AuthContext): void {
-  if (!hasFeature(auth.features, MCP_FEATURE)) dark()
+  if (!hasFeature(auth, MCP_FEATURE)) dark()
   assertCan(auth.ability, 'manage', 'McpSettings')
 }
 

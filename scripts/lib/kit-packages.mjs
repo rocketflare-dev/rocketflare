@@ -1047,6 +1047,8 @@ const CORE_ENTRIES = Object.freeze([
   'http/validate',
   'identity/idp/identity-events-router',
   'realtime/ws-router',
+  // Feature flags: the one check every gate makes (kit-sdk/auth re-exports it).
+  'features/flags',
   // Errors and logging: the typed errors a route throws, the logger, a record's live updates.
   'http/errors',
   'units/live-record',

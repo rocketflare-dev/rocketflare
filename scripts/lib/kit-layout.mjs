@@ -146,7 +146,8 @@ export const LAYOUT = Object.freeze({
       db: 'the database client, tenant scoping, row-level security, the column helpers every table uses',
       email: 'outbound transactional email, the inbound email dispatcher, recipient addresses',
       events: 'plugin events: the registry, emit, subscribers and delivery',
-      features: 'feature flags: where a flag comes from and the stored half',
+      features:
+        'feature flags: the one check a gate makes, where a flag comes from, the stored half',
       files: 'stored files and uploads: the files index, upload targets, the storage service',
       home: 'the signed-in Home: the summary that gathers each unit’s sections',
       http: 'the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types',
@@ -392,6 +393,10 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
+    },
+    added: {
+      'features/flags.ts':
+        'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
     },
   },
 

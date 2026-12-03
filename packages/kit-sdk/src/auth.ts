@@ -113,10 +113,8 @@ export interface PluginAuth {
   features: readonly string[]
 }
 
-/** `true` when this deployment ships the surface AND this organisation has it yet. */
-export function hasFeature(auth: Pick<PluginAuth, 'features'>, name: string): boolean {
-  return auth.features.includes(name)
-}
+/** `true` when this deployment ships the surface AND this organisation has it yet: kit-core's one check. */
+export { hasFeature } from '@rocketflare/kit-core/features/flags'
 
 /** The two-argument ability check, as a plugin's own helper takes it. */
 export type AbilityCheck = (action: Actions, subject: Subjects) => boolean

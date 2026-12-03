@@ -77,7 +77,7 @@
     "kit-sdk/./auth#Subjects": { "kind": "type", "tier": "public", "hash": "a76d3667f297", "refs": ["RegisteredUnits","SubjectsFrom"] },
     "kit-sdk/./auth#User": { "kind": "type", "tier": "public", "hash": "c48cbf19e10b", "refs": [] },
     "kit-sdk/./auth#definePublic": { "kind": "function", "tier": "public", "hash": "fb395594727e", "refs": ["PublicCaller"] },
-    "kit-sdk/./auth#hasFeature": { "kind": "function", "tier": "public", "hash": "5bb5976526e9", "refs": ["PluginAuth"] },
+    "kit-sdk/./auth#hasFeature": { "kind": "function", "tier": "public", "hash": "57f5604269ca", "refs": [] },
     "kit-sdk/./auth#isAdminLevel": { "kind": "function", "tier": "public", "hash": "6cc8b019f75b", "refs": ["RoleView"], "deprecated": {"use":"seesAllRows"} },
     "kit-sdk/./auth#isGlobalAdmin": { "kind": "function", "tier": "public", "hash": "abb8caa009d5", "refs": ["RoleView"] },
     "kit-sdk/./auth#isOwnerLevel": { "kind": "function", "tier": "public", "hash": "abb8caa009d5", "refs": ["RoleView"] },

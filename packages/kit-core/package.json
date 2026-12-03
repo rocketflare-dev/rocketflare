@@ -31,6 +31,7 @@
     "./events/internal/tables/plugin-events": "./src/events/internal/tables/plugin-events.ts",
     "./events/internal/types": "./src/events/internal/types.ts",
     "./events/registry": "./src/events/registry.ts",
+    "./features/flags": "./src/features/flags.ts",
     "./features/internal/features": "./src/features/internal/features.ts",
     "./features/internal/resolve": "./src/features/internal/resolve.ts",
     "./files/internal/storage": "./src/files/internal/storage.ts",
