@@ -252,15 +252,15 @@ function contractsTarget(file: string, specifier: string): string | null {
 
 /**
  * A repo path's key in the contracts tree: `packages/shared/src/x.ts` is `src/x.ts`, a contracts
- * package's `packages/kit-contracts/src/x.ts` is `kit-contracts/src/x.ts`.
+ * package's file is keyed by its path under `packages/` (its name, then `src/x.ts`).
  */
 const treeKey = (repoPath: string) =>
   repoPath.startsWith('packages/shared/')
     ? repoPath.slice('packages/shared/'.length)
     : repoPath.slice('packages/'.length)
 
-/** A kit-contracts module's key in the contracts tree, by its kit key (`registry/jobs`). */
-const kitKey = (sub: string) => treeKey(kitFile(`kit-contracts/${sub}`))
+/** A kit module's key in the contracts tree, by its kit key (`kit-contracts/registry/jobs`). */
+const kitKey = (key: string) => treeKey(kitFile(key))
 
 /**
  * The kit's generic registry and builders: `src/kit/` while the contracts sat in
@@ -393,7 +393,7 @@ describe('packages/shared/src/plugins never imports a composer at runtime', () =
     // (kit-contracts' `plugins/types`, in place or moved) are among them.
     const text = readFileSync(path.join(SHARED_ROOT, 'src/plugins/index.ts'), 'utf8')
     expect(relativeImports('src/plugins/index.ts', text).map(i => i.target)).toContain(
-      kitKey('plugins/types').replace(/\.ts$/, '')
+      kitKey('kit-contracts/plugins/types').replace(/\.ts$/, '')
     )
     const barrel = 'packages/shared/src/plugins/index.ts'
     const specifiers = [...text.matchAll(/from '([^']+)'/g)].map(m => m[1] as string)
@@ -683,11 +683,13 @@ describe('src/kit — the generic contracts never reach the app', () => {
   it('finds the kit files and follows their imports', () => {
     const sources = realSources()
     const kit = [...sources.keys()].filter(isKitRegistry)
-    expect(kit).toContain(kitKey('registry/registry'))
-    expect(kit).toContain(kitKey('registry/jobs'))
-    expect(kit).toContain(kitKey('registry/contracts'))
+    expect(kit).toContain(kitKey('kit-contracts/registry/registry'))
+    expect(kit).toContain(kitKey('kit-contracts/registry/jobs'))
+    expect(kit).toContain(kitKey('kit-contracts/registry/contracts'))
     // `jobs.ts` reaches a leaf sibling: the walk really leaves the folder.
-    expect(closureOf(sources, [kitKey('registry/jobs')])).toContain(kitKey('activity'))
+    expect(closureOf(sources, [kitKey('kit-contracts/registry/jobs')])).toContain(
+      kitKey('kit-contracts/activity')
+    )
   })
 
   it('reads a moved module in its package, not the stub left at its old place', () => {
@@ -704,7 +706,7 @@ describe('src/kit — the generic contracts never reach the app', () => {
     )
     // A file of the app's side importing the package by name lands where the module is.
     expect(contractsTarget('src/jobs.ts', '@rocketflare/kit-contracts/registry/jobs')).toBe(
-      'kit-contracts/src/registry/jobs'
+      treeKey('packages/kit-contracts/src/registry/jobs')
     )
   })
 
@@ -823,15 +825,15 @@ describe('a unit’s contract never imports a type derived from the unit list', 
         [...derived.values()].some(names => names.has(name)),
         name
       ).toBe(true)
-    expect(derived.get(kitKey('registry/agents'))).toContain('AgentKey')
-    expect(derived.get(kitKey('registry/jobs'))).toContain('JobType')
-    expect(derived.get(kitKey('registry/features'))).toContain('FeatureName')
-    expect(derived.get(kitKey('registry/permissions'))).toContain('Subjects')
+    expect(derived.get(kitKey('kit-contracts/registry/agents'))).toContain('AgentKey')
+    expect(derived.get(kitKey('kit-contracts/registry/jobs'))).toContain('JobType')
+    expect(derived.get(kitKey('kit-contracts/registry/features'))).toContain('FeatureName')
+    expect(derived.get(kitKey('kit-contracts/registry/permissions'))).toContain('Subjects')
     expect(derived.get('src/jobs.ts')).toContain('JobType')
     expect(derived.get('src/permissions.ts')).toContain('FeatureName')
     expect(derived.get('src/ai/agents.ts')).toContain('agentKeySchema')
     // Re-exported through the plugin API: still the composed union.
-    expect(derived.get(kitKey('plugins/api'))).toContain('JobType')
+    expect(derived.get(kitKey('kit-contracts/plugins/api'))).toContain('JobType')
     for (const name of ['FeatureDefinition', 'JobVariant', 'ContractUnit', 'CORE_JOB_VARIANTS'])
       for (const [file, names] of derived) expect(names.has(name), `${file} ${name}`).toBe(false)
   })

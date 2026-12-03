@@ -191,7 +191,8 @@ describe('the entry lists', () => {
         expect(subpathOf(id, row.file)).toBe(row.subpath)
       }
     }
-    expect(() => kitFile(`kit-ui/${KIT_UI_STYLESHEET}`)).not.toThrow()
+    expect(KIT_UI_STYLESHEET).toBe('styles/kit.css')
+    expect(() => kitFile('kit-ui/styles/kit.css')).not.toThrow()
   })
 
   it('every module imported from outside its package is listed, or recorded in the internal baseline', () => {
