@@ -89,10 +89,13 @@ import { bindingNames, pluginBindings, readBindings, WORKER_TYPES_FILE } from '.
 import { globToRegExp } from './gate-changed.mjs'
 import {
   entryTier,
+  exportsDrift,
   IGNORED,
   INTERNAL_ENTRIES,
   isOwnHostFile,
   KIT_PACKAGES,
+  movedPackages,
+  movedPathOf,
   PACKAGE_ENTRIES,
   PACKAGE_ROOTS,
   PLUGIN_SHELL_ENTRIES,
@@ -100,6 +103,8 @@ import {
   SCOPE,
   SHELL,
   SPLIT,
+  subpathOf,
+  subpathTier,
 } from './kit-packages.mjs'
 import { pluginSurfaces, readManifest } from './manifest.mjs'
 import {
@@ -174,16 +179,46 @@ const PROBES = [
 /**
  * The map compiled for matching: `{ id, kind, rank, include, exclude }` per group. `kind` is
  * `package` or `shell`; `rank` is the package's index in `KIT_PACKAGES` (the shell has none).
+ *
+ * **A moved package** (`packages/<id>/package.json` exists in the checkout at `repoRoot`, or `id`
+ * is in `moved`) is claimed by its folder alone: its globs claim nothing (`include` is empty) and
+ * are kept as `old`, the paths its files left, where only a stub may stand (`classifyFile`). Its
+ * contexts' globs are relocated with the package (`movedPathOf`). Without `repoRoot` or `moved`,
+ * nothing has moved: the map never reads a tree it was not handed.
  */
-export function compileMap({ packages = KIT_PACKAGES, shell = SHELL } = {}) {
-  const compile = (group, kind, rank) => ({
-    id: group.id,
-    kind,
-    rank,
-    include: group.files.filter(g => !g.startsWith('!')).map(globToRegExp),
-    exclude: group.files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1))),
-    ...(group.contexts && { contexts: group.contexts.map((c, i) => compile(c, 'context', i)) }),
+export function compileMap({
+  packages = KIT_PACKAGES,
+  shell = SHELL,
+  repoRoot,
+  moved,
+  roots = PACKAGE_ROOTS,
+} = {}) {
+  const movedIds = moved ?? (repoRoot === undefined ? new Set() : movedPackages(repoRoot, packages))
+  const globs = files => ({
+    include: files.filter(g => !g.startsWith('!')).map(globToRegExp),
+    exclude: files.filter(g => g.startsWith('!')).map(g => globToRegExp(g.slice(1))),
   })
+  // A context glob names today's path; once the package moves, the same glob under its folder.
+  const relocate = (id, glob) => {
+    const neg = glob.startsWith('!') ? '!' : ''
+    const body = glob.slice(neg.length)
+    return `${neg}${movedPathOf(id, body, roots) ?? body}`
+  }
+  const compile = (group, kind, rank) => {
+    const gone = kind === 'package' && movedIds.has(group.id)
+    const contexts = gone
+      ? group.contexts?.map(c => ({ ...c, files: c.files.map(g => relocate(group.id, g)) }))
+      : group.contexts
+    return {
+      id: group.id,
+      kind,
+      rank,
+      ...(gone
+        ? { include: [], exclude: [], moved: true, old: globs(group.files) }
+        : globs(group.files)),
+      ...(contexts && { contexts: contexts.map((c, i) => compile(c, 'context', i)) }),
+    }
+  }
   return [...packages.map((p, i) => compile(p, 'package', i)), compile(shell, 'shell', null)]
 }
 
@@ -204,23 +239,83 @@ const inScope = (file, scope) =>
   scope.some(s => (s.endsWith('/') ? file.startsWith(s) : file === s))
 
 /**
- * Where a file belongs: `{ group, kind, rank, unit? }`, or `{ error, claims }` when no group or
- * more than one claims it. Unit trees are discovered: a plugin's three trees (`plugins/<id>/`)
- * are `plugin:<id>`, and an app domain's trees (`<root><id>/`, ids from `apps/web/src/app.ts`)
- * are shell. A unit tree that a package glob also claims is two claims, like any other.
+ * A stub left at an old path: a file whose whole content re-exports ONE kit package module by
+ * name, `{ specifier, package, subpath }`, or null. The rule: it parses, it holds at least one
+ * statement, every statement is `export * from` (or `export type * from`) or a re-export list
+ * (`export { default } from`), at least one is `export *`, and all name the same specifier,
+ * `@rocketflare/kit-<x>[/<subpath>]`. Comments are free. Anything else (a declaration, an import,
+ * `export * as ns`, a second specifier, a relative path) is not a stub.
  */
-export function classifyFile(file, { map, domains }) {
-  const claims = []
-  for (const g of map) {
-    if (!matches(g, file)) continue
-    claims.push({ group: g.id, kind: g.kind, rank: g.rank, ...(g.contexts && contextOf(g, file)) })
+export function stubTarget(file, text) {
+  if (!CODE_FILE.test(file)) return null
+  const { program, errors } = parseSync(file, text, { sourceType: 'module' })
+  if (errors.length > 0 || program.body.length === 0) return null
+  const sources = new Set()
+  let star = false
+  for (const st of program.body) {
+    if (st.type === 'ExportAllDeclaration' && !st.exported) star = true
+    else if (st.type !== 'ExportNamedDeclaration' || !st.source || st.declaration) return null
+    sources.add(st.source.value)
   }
-  // A file that physically lives in a package is that package's, whatever the globs say: the
-  // folder is the claim (`./source-roots.mjs`). A kit package the map does not list is an error.
+  if (!star || sources.size !== 1) return null
+  const [specifier] = sources
+  // A kit package by name (`./source-roots.mjs`): `packages/kit-<x>/src/<subpath>`.
+  const target = packageSpecifierTarget(specifier)
+  const pkg = target && packageOfPath(target)
+  if (pkg?.kind !== 'kit') return null
+  const rest = specifier.slice(pkg.packageName.length)
+  return { specifier, package: pkg.name, subpath: rest === '' ? '.' : `.${rest}` }
+}
+
+/**
+ * A file no group claims, at an old path of a moved package: a stub (shell, `stub` set) or an
+ * error. Null when no moved package's old globs reach it.
+ */
+function leftBehind(file, map, read) {
+  const owners = map.filter(g => g.moved && matches(g.old, file))
+  if (owners.length === 0) return null
+  const ids = owners.map(g => g.id).join(', ')
+  const stub = read ? stubTarget(file, read(file)) : null
+  if (stub && owners.some(g => g.id === stub.package)) {
+    return { group: 'shell', kind: 'shell', rank: null, stub }
+  }
+  return {
+    error: stub
+      ? `a stub at an old path of ${ids} that names ${stub.specifier}`
+      : `at an old path of ${ids}, which has moved: move it into the package or make it a stub`,
+    claims: owners.map(g => ({ group: g.id })),
+  }
+}
+
+/**
+ * Where a file belongs: `{ group, kind, rank, unit?, stub? }`, or `{ error, claims }` when no
+ * group or more than one claims it. Unit trees are discovered: a plugin's three trees
+ * (`plugins/<id>/`) are `plugin:<id>`, and an app domain's trees (`<root><id>/`, ids from
+ * `apps/web/src/app.ts`) are shell. A unit tree that a package glob also claims is two claims,
+ * like any other.
+ *
+ * A file under `packages/kit-<x>/` is that package's and nobody else's: the folder is the claim
+ * (`./source-roots.mjs`), whatever any glob says. A file left at an old path of a moved package
+ * (`compileMap`) is a stub, classified as shell with `stub` set, or an error; telling them apart
+ * reads the file, through `read` (repo path → text). Without `read`, such a file is an error.
+ */
+export function classifyFile(file, { map, domains, read }) {
   const pkg = packageOfPath(file)
   if (pkg?.kind === 'kit') {
     const g = map.find(m => m.kind === 'package' && m.id === pkg.name)
     if (!g) return { error: `in ${pkg.dir}/, a package the map does not list`, claims: [] }
+    // Contexts divide its source; its manifest, tsconfig and tests sit beside them.
+    const source = file.startsWith(`${pkg.dir}/src/`)
+    return {
+      group: g.id,
+      kind: g.kind,
+      rank: g.rank,
+      ...(g.contexts && source && contextOf(g, file)),
+    }
+  }
+  const claims = []
+  for (const g of map) {
+    if (!matches(g, file)) continue
     claims.push({ group: g.id, kind: g.kind, rank: g.rank, ...(g.contexts && contextOf(g, file)) })
   }
   const pluginId = pkg?.kind === 'plugin' ? pkg.id : pluginIdOfPath(file)
@@ -231,7 +326,35 @@ export function classifyFile(file, { map, domains }) {
     }
   }
   if (claims.length === 1) return claims[0]
+  if (claims.length === 0) {
+    const left = leftBehind(file, map, read)
+    if (left) return left
+  }
   return { error: claims.length === 0 ? 'unclassified' : 'claimed twice', claims }
+}
+
+/**
+ * A stub's own rules, with the lists: it names a public module (a kit-internal or private one was
+ * never an outsider's to import), and the very module that moved from its path. The placement, or
+ * `{ error, claims }`.
+ */
+function checkStub(file, placement, lists) {
+  const { package: id, subpath, specifier } = placement.stub
+  const tier = subpathTier(id, subpath, lists)
+  const own = subpathOf(id, file, lists.roots)
+  if (tier !== 'public') {
+    return {
+      error: `a stub for a ${tier ?? 'private'} module (${specifier}): only a public module keeps a stub`,
+      claims: [{ group: id }],
+    }
+  }
+  if (own !== subpath) {
+    return {
+      error: `a stub naming ${specifier}, but the module that moved from here is ${own ?? 'none'}`,
+      claims: [{ group: id }],
+    }
+  }
+  return placement
 }
 
 // ---------------------------------------------------------------- files
@@ -833,7 +956,7 @@ export function vendoredPlugins(repoRoot) {
  * }}
  */
 export function analyse(repoRoot, options = {}) {
-  const map = options.map ?? compileMap()
+  const map = options.map ?? compileMap({ repoRoot })
   const domains = options.domains ?? appDomainIds(repoRoot)
   const cfNames = options.cfNames ?? cloudflareGlobalNames(repoRoot)
   const scope = options.scope ?? checkoutScope(repoRoot)
@@ -851,10 +974,12 @@ export function analyse(repoRoot, options = {}) {
   const resolve = createResolver(repoRoot)
 
   const classified = new Map()
+  const read = file => fs.readFileSync(path.join(repoRoot, file), 'utf8')
   const where = file => {
     let hit = classified.get(file)
     if (!hit) {
-      hit = inScope(file, scope) ? classifyFile(file, { map, domains }) : { outside: true }
+      hit = inScope(file, scope) ? classifyFile(file, { map, domains, read }) : { outside: true }
+      if (hit.stub) hit = checkStub(file, hit, lists)
       classified.set(file, hit)
     }
     return hit
@@ -903,6 +1028,7 @@ export function analyse(repoRoot, options = {}) {
       lines,
       ...(self.context && { context: self.context }),
       ...(self.unit && { unit: self.unit }),
+      ...(self.stub && { stub: self.stub }),
     })
     if (!CODE_FILE.test(file)) continue
     const deps = readDependencies(file, text, cfNames, bindings)
@@ -912,6 +1038,19 @@ export function analyse(repoRoot, options = {}) {
       if (target.file) resolved.set(imp.specifier, target.file)
     }
     facts.set(file, { self, deps, resolved, types: deps.types })
+  }
+
+  // A moved package's `exports` is written from its lists and must stay equal to them.
+  for (const g of map) {
+    if (!g.moved || !entryLists[g.id]) continue
+    const packages = map.filter(m => m.kind === 'package').map(m => ({ id: m.id, files: [] }))
+    for (const line of exportsDrift(g.id, { repoRoot, packages, ...lists })) {
+      problems.push({
+        file: `packages/${g.id}/package.json`,
+        error: `exports: ${line}`,
+        claims: [],
+      })
+    }
   }
 
   // Pass 2: which exported types carry a Cloudflare type, through any number of aliases.
@@ -952,11 +1091,13 @@ export function analyse(repoRoot, options = {}) {
       const other = where(target.file)
       if (other.outside || other.error) continue
       // A plugin reaches the app through the declared entries; three of them are shell files, and
-      // so is the directory it seeded for itself (`@/host/<id>/…`).
+      // so is the directory it seeded for itself (`@/host/<id>/…`). A stub at a declared entry's
+      // old path is that entry, as before the move.
       const declared =
         self.kind === 'plugin' &&
         (PLUGIN_SHELL_ENTRIES.includes(target.file) ||
-          isOwnHostFile(self.group.slice('plugin:'.length), target.file))
+          isOwnHostFile(self.group.slice('plugin:'.length), target.file) ||
+          (other.stub !== undefined && pluginMayImport(target.file)))
       add(
         file,
         self,

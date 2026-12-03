@@ -44,6 +44,17 @@ export interface CompiledGroup {
   exclude: RegExp[]
   /** A package's contexts, lowest first (`rank` is the index). */
   contexts?: CompiledGroup[]
+  /** The package has moved: its folder is its claim, and `old` holds the globs it left. */
+  moved?: true
+  old?: { include: RegExp[]; exclude: RegExp[] }
+}
+
+/** What a stub at an old path re-exports: one kit package module, by name. */
+export interface StubTarget {
+  specifier: string
+  package: string
+  /** `./x` or `.`. */
+  subpath: string
 }
 
 export interface Placement {
@@ -54,6 +65,8 @@ export interface Placement {
   /** The file's context, when its package has contexts. */
   context?: string
   contextRank?: number
+  /** A stub at an old path of a moved package (shell): the module it re-exports. */
+  stub?: StubTarget
 }
 
 export type Classification =
@@ -139,6 +152,8 @@ export interface Analysis {
     context?: string
     /** An app domain's file (`domain:<id>`), classified as shell. */
     unit?: string
+    /** A stub at an old path of a moved package, classified as shell. */
+    stub?: StubTarget
   }[]
   problems: { file: string; error: string; claims: string[] }[]
   /** Package files naming the app's alias or a path out of their package: never baselined. */
@@ -276,11 +291,23 @@ export interface Matrix {
 export function compileMap(options?: {
   packages?: readonly MapGroup[]
   shell?: MapGroup
+  /** The checkout whose moved packages (`packages/<id>/package.json`) are claimed by folder. */
+  repoRoot?: string
+  /** The moved package ids, instead of reading `repoRoot`. */
+  moved?: ReadonlySet<string>
+  roots?: PackageRoots
 }): CompiledGroup[]
 export function classifyFile(
   file: string,
-  context: { map: CompiledGroup[]; domains: readonly string[] }
+  context: {
+    map: CompiledGroup[]
+    domains: readonly string[]
+    /** Reads a repo path, to tell a stub at a moved package's old path from a stray file. */
+    read?: (file: string) => string
+  }
 ): Classification
+/** What a stub re-exports, or null when the text is not a stub. */
+export function stubTarget(file: string, text: string): StubTarget | null
 export function checkoutScope(repoRoot: string, scope?: readonly string[]): string[]
 export function scopeFiles(
   repoRoot: string,
