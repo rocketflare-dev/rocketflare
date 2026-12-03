@@ -24,18 +24,17 @@ const SRC = path.join(REPO, 'apps/web/src')
  * an app file by its path (`scripts/lib/kit-files.mjs`), so an entry holds wherever the file is.
  */
 const GATES: Record<string, string> = {
-  'kit-agents/services/agents/run-reads: read AgentRun':
+  'kit-agents/runs/run-reads: read AgentRun':
     'requireRun → canSeeRun (instance); listRuns → visibleRunsSql (rulesToSql)',
-  'kit-agents/services/agents/run-stream: read AgentRun': 'the run handed in was loaded by loadRun',
-  'kit-agents/services/agents/asks: update AgentRun': 'answerInterrupt → canSeeRun / canAnswerRun',
-  'kit-agents/services/agents/asks: read AgentRun': 'listInterruptInbox → visibleRunsSql',
-  'kit-agents/services/agents/triggers: create AgentRun':
-    'the instance check beside it (runToStart)',
-  'kit-agents/services/agents/run-actions: read AgentRun': 'agentsOpenTo → create on runToStart',
-  'kit-agents/services/agents/run-actions: create AgentRun': 'startRun/startRunBatch → runToStart',
-  'kit-agents/services/agents/run-actions: update AgentRun': 'cancelRunAs/steerRun → canActOnRun',
-  'kit-agents/services/agents/stats: read AgentRun': 'visibleRunsSql',
-  'kit-agents/services/agents/home: read AgentRun': 'visibleRunsSql',
+  'kit-agents/runs/run-stream: read AgentRun': 'the run handed in was loaded by loadRun',
+  'kit-agents/interrupts/asks: update AgentRun': 'answerInterrupt → canSeeRun / canAnswerRun',
+  'kit-agents/interrupts/asks: read AgentRun': 'listInterruptInbox → visibleRunsSql',
+  'kit-agents/runs/triggers: create AgentRun': 'the instance check beside it (runToStart)',
+  'kit-agents/runs/run-actions: read AgentRun': 'agentsOpenTo → create on runToStart',
+  'kit-agents/runs/run-actions: create AgentRun': 'startRun/startRunBatch → runToStart',
+  'kit-agents/runs/run-actions: update AgentRun': 'cancelRunAs/steerRun → canActOnRun',
+  'kit-agents/runs/stats: read AgentRun': 'visibleRunsSql',
+  'kit-agents/runs/home: read AgentRun': 'visibleRunsSql',
   'apps/web/src/ui/pages/agents/HomeRuns.tsx: create AgentRun':
     'the agent offered comes from GET /api/agents, already narrowed by create on the instance',
 }

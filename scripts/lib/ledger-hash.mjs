@@ -81,6 +81,9 @@ const FIXTURE_KEYS = Object.freeze({
   config: "import('{kit:kit-core/config}').CoreConfig & { readonly LEDGER_FIXTURE: string }",
 })
 
+/** The module that declares the registry interfaces and their aliases (`RegisteredRole`). */
+const REGISTRY_KEY = 'kit-contracts/registry/registry'
+
 /** A fixture key's type text for the repository at `repoRoot`. */
 const fixtureKey = (text, repoRoot) =>
   text
@@ -280,7 +283,7 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
    * (a union under one registry, one literal under another). Two aliases of one type: the first
    * name in sort order. An alias that resolves to `never` (a registry with no agents) cannot be
    * given back: `never` is one type for every alias of it. A registry's own alias (declared in
-   * `kit/registry.ts`, `RegisteredRole`) wins over the rest: with nothing added it is the same
+   * the registry module, `kit-contracts/registry/registry`, `RegisteredRole`) wins over the rest: with nothing added it is the same
    * union as a fixed alias (`BuiltInRole`), under a fixture it is not, and only its name is the
    * same under both.
    */
@@ -296,8 +299,20 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
           .sort((a, b) => a - b)
           .join(',')}`
       : `T:${idOf(t)}`
+  // The registry module wherever its package sits; none without a repository root.
+  let registryFile = null
+  const registryPath = () => {
+    if (registryFile === null) {
+      try {
+        registryFile = root ? path.join(root, kitFile(REGISTRY_KEY, { repoRoot: root })) : ''
+      } catch {
+        registryFile = ''
+      }
+    }
+    return registryFile
+  }
   const fromRegistry = s =>
-    (s.declarations ?? []).some(d => d.getSourceFile().fileName.endsWith('/kit/registry.ts'))
+    (s.declarations ?? []).some(d => path.resolve(d.getSourceFile().fileName) === registryPath())
   const rank = s => (fromRegistry(s) ? 0 : 1)
   function namedTypeOf(type) {
     if (!namedTypes) {

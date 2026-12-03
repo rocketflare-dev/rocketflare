@@ -118,6 +118,15 @@ export function relativeSpecifier(fromFile, toFile, original) {
     target = target.replace(/\.(m?)ts$/, '.$1js')
   }
   let rel = posix.relative(posix.dirname(fromFile), target)
+  // A module beside a folder of its own name (`config.ts` and `config/`), imported from inside
+  // that folder: the path is the folder itself (`''`, `..`), which would name its index. Climb to
+  // the module's own folder and name it.
+  if (rel === '' || /^\.\.(?:\/\.\.)*$/.test(rel)) {
+    rel = posix.join(
+      posix.relative(posix.dirname(fromFile), posix.dirname(target)),
+      posix.basename(target)
+    )
+  }
   if (!rel.startsWith('.')) rel = `./${rel}`
   return `${rel}${query}`
 }

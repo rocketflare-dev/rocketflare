@@ -116,6 +116,8 @@ describe('the in-place table and roots', () => {
 const PACKAGE_IDS = KIT_PACKAGES.map(p => p.id).join('|')
 /** A quoted `<package>/<subpath>` literal: a key, wherever it is written (a call, a list, a record). */
 const KEY = new RegExp(`(['"\`])((?:${PACKAGE_IDS})/[^'"\`\\s$]+)\\1`, 'g')
+/** A key that labels a record entry (`'kit-core/org/members: owner'`), read by `fileOf`. */
+const LABELLED_KEY = new RegExp(`(['"])((?:${PACKAGE_IDS})/[^'"\\s$:#]+): [^'"]+\\1`, 'g')
 /** A call naming its key by a template: allowed only over a folder the call lists itself. */
 const TEMPLATE_KEY = new RegExp(`\`(?:${PACKAGE_IDS})/[^\`]*\\$\\{`, 'g')
 
@@ -138,21 +140,24 @@ function keyProblem(written: string, file: string, keysInFile: ReadonlySet<strin
   const wild = written.split('/').findIndex(s => s.includes('*'))
   const key = wild === -1 ? written : written.split('/').slice(0, wild).join('/')
   const { id, subpath } = parseKitKey(key)
-  let listed: string[] | null = null
+  // A module first, as `kitFile` reads it (`kit-core/config` is a file beside a folder).
+  if (wild === -1) {
+    let found: string | null = null
+    try {
+      found = kitFile(key)
+    } catch {}
+    if (found !== null) {
+      const by = owner.get(found)
+      return by === id
+        ? null
+        : `${key} resolves to ${found}, which is ${by ?? 'not a package file'}`
+    }
+  }
+  let listed: string[]
   try {
     listed = kitFiles(key)
   } catch (e) {
-    if (wild !== -1) return (e as Error).message
-  }
-  if (!listed) {
-    let found: string
-    try {
-      found = kitFile(key)
-    } catch (e) {
-      return (e as Error).message
-    }
-    const by = owner.get(found)
-    return by === id ? null : `${key} resolves to ${found}, which is ${by ?? 'not a package file'}`
+    return wild === -1 ? `kit-files: ${key} names no file` : (e as Error).message
   }
   // Every file of the package under this subpath is listed: none sits anywhere else.
   const have = new Set(listed)
@@ -194,7 +199,9 @@ describe('every key a test or script names', () => {
     let keys = 0
     for (const file of files) {
       const text = readFileSync(path.join(REPO, file), 'utf8')
-      const inFile = new Set([...text.matchAll(KEY)].map(m => m[2] as string))
+      const inFile = new Set(
+        [...text.matchAll(KEY), ...text.matchAll(LABELLED_KEY)].map(m => m[2] as string)
+      )
       for (const key of inFile) {
         keys++
         const problem = keyProblem(key, file, inFile)
