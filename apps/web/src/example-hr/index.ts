@@ -6,12 +6,9 @@
  * `apps/web/src/app.ts` wires it. Its directories: `db/` (its table), `server/` (private),
  * `ui/` (its page), and `public.ts`, the one file another domain may import.
  *
- * Delete it with `example-sales` (which depends on it): the three trees, its tests in
- * `apps/web/tests/example-hr/`, the lines in the five `app*.ts` files and its surface in
- * `.rocketflare.json` (with no domain left, `app-schema.ts` keeps `export {}`, as a fresh copy's
- * does); then `node scripts/unit-doors.mjs` (the unit inventory's public functions,
- * `units/public-functions.json`, still name it until regenerated), `pnpm lint:fix` (an emptied
- * list re-wraps) and `pnpm db:generate`. docs/ADAPTING.md §2 has the steps.
+ * Delete it with `example-sales`, which depends on it: `pnpm examples remove example-sales
+ * example-hr` prints the plan, `--apply` carries it out, then the migration it names
+ * (`docs/ADAPTING.md` §2).
  */
 import {
   EXAMPLE_HR_FLAG,

@@ -1,3 +1,4 @@
+// @vitest-fixture-agents
 /**
  * PLATFORM documents (`documents.tenant_id` NULL — knowledge about the app itself), end to end on
  * real Postgres:
@@ -42,8 +43,11 @@ import { createTestEnv, stubs } from '../mocks/bindings'
 
 const db = setupTestDatabase()
 
-/** A source of the vendored reference plugin, unique per test (platform rows are not per-tenant). */
-const aSource = () => `example-feature:guide-${crypto.randomUUID().slice(0, 8)}`
+/**
+ * A source of the fixture unit (`tests/helpers/fixture-agents.ts`, installed by this file's
+ * `api-fixtures` project), unique per test (platform rows are not per-tenant).
+ */
+const aSource = () => `fixture:guide-${crypto.randomUUID().slice(0, 8)}`
 
 /** A unit vector along axis `i` (1024-dim) — a fake embedding a test controls exactly. */
 function axis(i: number): number[] {

@@ -32,6 +32,7 @@ import * as realtime from '@rocketflare/shared/realtime'
 import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
+import type { ClosedAgentKey } from './agent-keys'
 
 describe('the contracts object, as types', () => {
   it('is the registered app’s contracts, built from the registered tuple', () => {
@@ -57,12 +58,12 @@ describe('the contracts object, as types', () => {
     expectTypeOf<AgentKey>().toEqualTypeOf<AgentKeyFrom<typeof CONTRACT_UNITS>>()
     expectTypeOf<FeatureName>().toEqualTypeOf<FeatureNameFrom<typeof CONTRACT_UNITS>>()
     expectTypeOf<Subjects>().toEqualTypeOf<SubjectsFrom<typeof CONTRACT_UNITS>>()
-    expectTypeOf<string>().not.toExtend<AgentKey>()
+    expectTypeOf<string>().not.toExtend<ClosedAgentKey>()
     expectTypeOf<string>().not.toExtend<JobType>()
     expectTypeOf<string>().not.toExtend<FeatureName>()
     expectTypeOf<string>().not.toExtend<Subjects>()
     expectTypeOf<string>().not.toExtend<RealtimeEventType>()
-    expectTypeOf<'not-a-member'>().not.toExtend<AgentKey | JobType | FeatureName | Subjects>()
+    expectTypeOf<'not-a-member'>().not.toExtend<ClosedAgentKey | JobType | FeatureName | Subjects>()
   })
 })
 

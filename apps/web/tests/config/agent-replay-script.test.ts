@@ -7,6 +7,7 @@
 import { spawnSync } from 'node:child_process'
 import { fileURLToPath } from 'node:url'
 import { describe, expect, it } from 'vitest'
+import { agentDirectory } from '@/api/services/agents/registry'
 
 const WEB = fileURLToPath(new URL('../..', import.meta.url))
 
@@ -33,9 +34,12 @@ describe('agent:replay script', () => {
     const unknown = replay(['no-such-agent'], { DATABASE_URL: '' })
     expect(unknown.stderr).toContain('Unknown agent "no-such-agent"')
     expect(unknown.status).toBe(2)
-    const keys = /^agents: (.+)$/m.exec(unknown.stderr)?.[1]?.split(', ') ?? []
-    expect(keys.length).toBeGreaterThan(0)
-    const noDatabase = replay([keys[0] as string], { DATABASE_URL: '' })
+    const keys = /^agents: (.*)$/m.exec(unknown.stderr)?.[1]?.split(', ').filter(Boolean) ?? []
+    expect([...keys].sort()).toEqual([...agentDirectory.keys()].sort())
+    // An app with no agent at all (every example removed) never gets as far as the database.
+    const [installed] = keys
+    if (installed === undefined) return
+    const noDatabase = replay([installed], { DATABASE_URL: '' })
     expect(noDatabase.stderr).toContain('No DATABASE_URL')
     expect(noDatabase.status).toBe(2)
   })

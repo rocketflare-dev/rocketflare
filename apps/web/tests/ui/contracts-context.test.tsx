@@ -26,6 +26,7 @@ import { featureFlagsQueryOptions, useFeatureFlags } from '@/ui/hooks/useFeature
 import { type UiContracts, useContracts } from '@/ui/lib/kit-ui'
 import { websocketClient } from '@/ui/lib/websocketClient'
 import { useWebSocketStore } from '@/ui/stores/websocketStore'
+import type { ClosedAgentKey } from '../config/agent-keys'
 import {
   IDS,
   makeSession,
@@ -212,7 +213,7 @@ describe('types', () => {
     >['items'][number]['key']
     expectTypeOf<ListedKey>().toEqualTypeOf<AgentKey>()
     expectTypeOf<UiContracts['agents']['AGENT_KEYS'][number]>().toEqualTypeOf<AgentKey>()
-    expectTypeOf<string extends AgentKey ? true : false>().toEqualTypeOf<false>()
+    expectTypeOf<string extends ClosedAgentKey ? true : false>().toEqualTypeOf<false>()
     type FlagKey = Awaited<
       ReturnType<NonNullable<ReturnType<typeof featureFlagsQueryOptions>['queryFn']>>
     >['items'][number]['key']

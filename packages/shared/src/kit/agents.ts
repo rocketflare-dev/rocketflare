@@ -40,10 +40,23 @@ import { UNIT_ENTITY_MAX, UNIT_ENTITY_RE } from './realtime'
 import type { RegisteredUnits } from './registry'
 import type { ContractUnit, DeclaredBy } from './units'
 
-/** The agent keys the given units declare, in unit order. */
-export type AgentKeyFrom<U extends readonly ContractUnit[]> = NonNullable<
+/** The agent keys the given units declare, in unit order; `never` when they declare none. */
+export type DeclaredAgentKeyFrom<U extends readonly ContractUnit[]> = NonNullable<
   DeclaredBy<U[number], 'agentKeys'>
 >[number]
+
+/**
+ * The agent keys the given units declare. With nothing registered (`U` is the empty tuple: a kit
+ * package compiled alone) that is `never`. An app whose units declare no agent at all (every
+ * example agent removed, none of its own yet) gets `string` instead: there is no key to narrow
+ * to, and `never` would leave the app's own agent code (its registry, its test fixtures)
+ * untypeable. Nothing is accepted at runtime either way: `agentKeySchema` refuses every key.
+ */
+export type AgentKeyFrom<U extends readonly ContractUnit[]> = U extends readonly []
+  ? never
+  : [DeclaredAgentKeyFrom<U>] extends [never]
+    ? string
+    : DeclaredAgentKeyFrom<U>
 
 /** An agent key carried without checking it against an app's agents (a row, a log line). */
 export const agentKeyBaseSchema = z.string().min(1)

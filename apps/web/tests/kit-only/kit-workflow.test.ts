@@ -49,6 +49,14 @@ describe('kit.yml', () => {
     expect(renamed).toMatch(/- run: pnpm gate\s*$/)
   })
 
+  it('examples-removed: renames, removes every example with one command, migrates, runs pnpm gate', () => {
+    const removed = job('examples-removed')
+    expect(removed).toContain('node scripts/rename.mjs my-app')
+    expect(removed).toContain('pnpm examples remove --all --apply')
+    expect(removed).toContain('pnpm db:generate --name remove-examples')
+    expect(removed).toMatch(/- run: pnpm gate\s*$/)
+  })
+
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
     const plugins = job('plugins')
     expect(plugins).toContain("needs.kit-checks.outputs.count != '0'")

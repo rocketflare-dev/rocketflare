@@ -21,6 +21,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
+import { recipeProblems } from '../../../../scripts/lib/examples-lib.mjs'
 import { readManifest } from '../../../../scripts/lib/manifest.mjs'
 import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
 import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
@@ -102,6 +103,10 @@ describe('surfaces', () => {
     expect(new Set(ids).size).toBe(ids.length)
     for (const s of manifest.surfaces)
       expect(['example', 'optional-feature', 'plugin']).toContain(s.kind)
+  })
+
+  it('every removal recipe is well formed (`pnpm examples`)', () => {
+    for (const s of manifest.surfaces) expect(recipeProblems(s), s.id).toEqual([])
   })
 
   it('every plugin surface says where it came from', () => {

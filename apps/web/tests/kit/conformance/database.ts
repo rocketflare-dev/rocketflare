@@ -12,7 +12,6 @@
  */
 
 import { MICROCENTS_PER_USD } from '@rocketflare/shared/ai/pricing'
-import type { AgentKey } from '@rocketflare/shared/kit/agents'
 import type { RegisteredBindings } from '@rocketflare/shared/kit/registry'
 import { and, eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -20,7 +19,7 @@ import { PinoLogger } from 'hono-pino'
 import { afterAll, expect, it } from 'vitest'
 import { resolveSession } from '@/api/auth/sessions'
 import { fullAccessScope } from '@/api/services/access'
-import { agentDirectoryOf } from '@/api/services/agents/kit-unit'
+import { createAgentDirectory } from '@/api/services/agents/definition'
 import { agentSpendToday } from '@/api/services/agents/run-spend'
 import { ingestText } from '@/api/services/ai/ingest'
 import { ingestPlatformText, prunePlatformText } from '@/api/services/ai/platform-documents'
@@ -62,6 +61,7 @@ import {
 } from '../../helpers/auth'
 import { setupTestDatabase } from '../../helpers/db'
 import { testHost } from '../../helpers/entry-points'
+import { FIXTURE_AGENT, fixtureServer } from '../../helpers/fixture-agents'
 import { conformance } from './index'
 
 /** What a runtime hands the database suites: its driver, opened its own way. */
@@ -336,8 +336,9 @@ export const describeDatabase = conformance(
       const { db } = open()
       const cfg = database.config(database.env({ AGENT_TENANT_DAILY_COST_USD: '10' }))
       const { user, tenant } = await createTestTenantWithUser(fixtures, 'admin')
-      const agentDirectory = agentDirectoryOf(testHost.units)
-      const agentKey = agentDirectory.keys()[0] as AgentKey
+      // The fixture agents, not the app's: an app may have no agent of its own.
+      const agentDirectory = createAgentDirectory(fixtureServer.agents)
+      const agentKey = FIXTURE_AGENT
       const set = (values: { dailyCostUsd?: number; maxActiveRuns?: number }) =>
         setBudgetOverride(db, cfg, agentDirectory, testHost.units, tenant.id, {
           scope: 'agent',

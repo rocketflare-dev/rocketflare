@@ -1082,7 +1082,7 @@ describe('the closed sets a plugin opens', () => {
     expectTypeOf<JobOf<'chat.compact'>['payload']['conversationId']>().toEqualTypeOf<string>()
     // The installed agent-key union may only be wider than the kit's own (which keys those are
     // is the app's business: each example agent is a removable surface).
-    expectTypeOf<(typeof CORE_AGENT_KEYS)[number]>().toMatchTypeOf<AgentKey>()
+    expectTypeOf<typeof CORE_AGENT_KEYS>().toMatchTypeOf<readonly AgentKey[]>()
     // A plugin's subjects union in beside the kit's; naming one is that plugin's own test.
     expectTypeOf<'Document'>().toMatchTypeOf<Subjects>()
     expectTypeOf(queryKeys.members.all).toEqualTypeOf<readonly ['members']>()

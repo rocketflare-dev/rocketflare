@@ -171,6 +171,24 @@ export function manifestDefaults(local, target) {
 }
 
 /**
+ * The removal recipes (`remove`, read by `pnpm examples`) of this copy's example surfaces, as the
+ * target release writes them: `{ id: remove }` for each `kind: "example"` surface both manifests
+ * carry whose recipe differs. A recipe names lines in the KIT's files, so it is the target's, always
+ * — the copy's files are the target's once the upgrade lands, and the manifest is never ported, so
+ * without this a copy made before a recipe existed (or changed) would remove with a stale one.
+ */
+export function exampleRecipes(local, target) {
+  const out = {}
+  const theirs = new Map((target?.surfaces ?? []).map(s => [s.id, s]))
+  for (const s of local?.surfaces ?? []) {
+    const t = theirs.get(s.id)
+    if (s.kind !== 'example' || t?.kind !== 'example' || t.remove === undefined) continue
+    if (JSON.stringify(s.remove) !== JSON.stringify(t.remove)) out[s.id] = structuredClone(t.remove)
+  }
+  return out
+}
+
+/**
  * Whether to run the target release's upgrader in place of this one: `same` (the bytes match, so
  * nothing to gain), `delegate` (it differs and reads `UPGRADE_ROOT_ENV`), or `too-old` (it
  * differs but predates the hand-over, so it would act on its own directory — run this one, and

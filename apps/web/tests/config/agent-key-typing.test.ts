@@ -1,7 +1,8 @@
 /**
  * `AgentKey` is the closed union of the keys the app's units declare, and the places a caller
  * names an agent are typed by it — never widened to `string`, which would let a misspelt key
- * compile and fail only at run time. The `expectTypeOf` lines are checked by `pnpm typecheck`.
+ * compile and fail only at run time. Only an app that declares no agent at all types it as
+ * `string` (there is nothing to narrow to; the runtime refuses every key). The `expectTypeOf` lines are checked by `pnpm typecheck`.
  */
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { AgentKeyFrom } from '@rocketflare/shared/kit/agents'
@@ -9,6 +10,7 @@ import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expectTypeOf, it } from 'vitest'
 import { type AgentDirectory, isInstalledAgent } from '@/api/services/agents/definition'
 import type { StartAgentRunInput } from '@/plugins/api'
+import type { ClosedAgentKey, DeclaresAgents } from './agent-keys'
 
 /** What `isInstalledAgent(agents, key)` narrows `key` to: checked by the compiler, never called. */
 function narrowed(agents: AgentDirectory, key: string): void {
@@ -18,8 +20,12 @@ function narrowed(agents: AgentDirectory, key: string): void {
 describe('AgentKey', () => {
   it('is the units’ declared keys, not string', () => {
     expectTypeOf<AgentKey>().toEqualTypeOf<AgentKeyFrom<typeof CONTRACT_UNITS>>()
-    expectTypeOf<string>().not.toExtend<AgentKey>()
-    expectTypeOf<'not-an-agent-key'>().not.toExtend<AgentKey>()
+    expectTypeOf<string>().not.toExtend<ClosedAgentKey>()
+    expectTypeOf<'not-an-agent-key'>().not.toExtend<ClosedAgentKey>()
+  })
+
+  it('is string only in an app that declares no agent at all', () => {
+    expectTypeOf<DeclaresAgents extends true ? string : AgentKey>().toEqualTypeOf<string>()
   })
 
   it('types what a plugin starts a run with, and what an installed-agent check narrows to', () => {

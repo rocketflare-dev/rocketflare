@@ -97,46 +97,51 @@ an `@rocketflare/shared` import was missed. Keep `packages/shared` **private** (
 
 ## 2. Delete once you have real ones
 
-Each bullet below is a **surface** in `.rocketflare.json`, with an anchor file. Delete the anchor and
+Each example is a **surface** in `.rocketflare.json`, with an anchor file. Delete the anchor and
 `pnpm kit:upgrade` stops offering you that surface's changes forever — no bookkeeping, nothing to
-tell it. That is what makes deleting safe.
+tell it. That is what makes deleting safe, and one command does the deleting:
 
-- The example agents `apps/web/src/api/services/agents/examples/{summarize-text,research-topic,triage-research}.ts` —
-  `summarize-text` is the one-forced-call shape, `research-topic` the tool-loop-over-the-knowledge-base
-  shape, `triage-research` the decisions shape (D37: `ctx.decide` screens and routes, code decides,
-  `research-topic` is its escalation — so deleting `research-topic` means editing its `escalate`);
-  delete whichever you are not copying (keep
-  `services/agents/{registry,runs,runtime}.ts` and `api/workflows/agent-run.ts` — that is the runtime,
-  not the example). Removing it touches: its key in `CORE_AGENT_KEYS`
-  (`packages/shared/src/ai/example-agents.ts`), `summarizeText*Schema` +
-  `SUMMARIZE_TEXT_MAX_CHARS` in the same file (and their names in the `from '../units'` re-export of
-  `packages/shared/src/ai/agents.ts`), the `summarize-text` entry in
-  `CORE_PROMPT_REGISTRY` (`apps/web/src/api/services/prompts.ts`), the `CORE_AGENTS` entry in
-  `services/agents/registry.ts`, `apps/web/tests/api/{agent-runs,agent-run-workflow,agent-research}.test.ts` (rewrite
-  them around your first agent — the runtime needs at least one), and the agent's TWO UI entries —
-  `apps/web/src/ui/pages/agents/forms/<key>.tsx` and `outputs/<key>.tsx`, with their registry lines
-  (see `apps/web/src/ui/CLAUDE.md`). `RunPage` itself is the runtime's, not the example's. `AGENT_KEYS` may be empty (`agentKeySchema`
-  is a refined string, so with no agent at all it refuses every key). Rows in `agent_runs` / `agent_run_events` / `prompt_overrides` /
-  `agent_models` for the old key are inert data — delete them or leave them
-- The example DOMAINS `example-sales` and `example-hr` (`docs/CONCEPTS.md` §20) — `example-sales`
-  alone, or both (it depends on `example-hr`). Each is three trees (`apps/web/src/<id>/`,
-  `packages/shared/src/<id>/`, and `apps/cli/src/example-sales/`), its tests in
-  `apps/web/tests/<id>/`, one line (import and entry) in each of the five app lists
-  (`apps/web/src/{app,app-ui,app-schema}.ts`, `packages/shared/src/app.ts`, `apps/cli/src/app.ts`)
-  and its surface in `.rocketflare.json`. With both gone, `app-schema.ts` is left with no
-  `export` line: end it with `export {}`, as a fresh copy's is, or it is not a module and
-  `apps/evals` fails to compile. Then:
+```bash
+pnpm examples                          # every example: present, removed or kept, and what needs what
+pnpm examples remove --all             # the plan: files deleted, lines edited, tables dropped — nothing written
+pnpm examples remove --all --apply     # carry it out (a clean git tree, so it is one reviewable diff)
+pnpm db:generate --name remove-examples   # → DROP TABLE the example_* tables; read the SQL first
+pnpm db:migrate && pnpm gate
+```
 
-  ```bash
-  node scripts/unit-doors.mjs                      # units/public-functions.json names them until rewritten
-  pnpm lint:fix                                    # the emptied lists re-wrap
-  pnpm db:generate --name remove-example-domains   # → DROP TABLE the example_* tables
-  pnpm db:migrate && pnpm gate
-  ```
+Name ids instead of `--all` to remove some and keep others — `pnpm examples remove example-sales`,
+or one agent. The examples:
 
-  No kit test names them: the gate is green with both gone
-- **Analytics** — it is an opt-in PLUGIN (D31, `docs/CONCEPTS.md` §8); if this copy added it,
-  removing it is one command rather than a list of files:
+| Id | What it is |
+|---|---|
+| `example-agent-summarize-text` | the one-forced-call agent shape |
+| `example-agent-research-topic` | the tool-loop-over-the-knowledge-base agent shape |
+| `example-agent-triage-research` | the decisions shape: `ctx.decide` screens and routes, code decides; it escalates to `research-topic`, so it needs it |
+| `example-hr`, `example-sales` | the example DOMAINS (`docs/CONCEPTS.md` §20); `example-sales` needs `example-hr` |
+| `example-feature` | the reference PLUGIN: handed to `pnpm plugin remove`, which prints its own plan |
+| `example-cli-commands` | `members list`, `keys list`, `activity list` (keep `login`, `logout`, `whoami`, `status`, `config`) |
+
+A removal is refused whole when it would leave a dependent behind (`example-hr` alone, while
+`example-sales` is present); name both in one call. What removing each one means is its surface's
+`remove` recipe in `.rocketflare.json`: the files it owns (`paths`), the lines in files it does not
+own (the registries — `CORE_AGENT_KEYS`, `CORE_AGENTS`, `CORE_PROMPT_REGISTRY`, the forms and
+outputs lists, the five app lists, the seed), the commands run after (`node scripts/unit-doors.mjs`
+for a domain), and the steps only a person takes, which the plan prints. The agent runtime stays:
+`services/agents/{registry,runs,runtime}.ts`, `api/workflows/agent-run.ts` and `RunPage` are the
+runtime's, not an example's, and an app with no agent at all compiles (`AgentKey` is then `string`,
+and `agentKeySchema` refuses every key). `pnpm kit:upgrade` keeps the recipes current with the
+kit's files; a copy made before they existed is refused with that advice.
+
+Two surfaces the command never removes, and says so: `demo-seed` (the `--demo` workspace of
+`apps/web/scripts/lib/seed.ts` is the kit's; the removed examples take their demo data with them)
+and `threat-model` (rewrite `docs/THREAT-MODEL.md` for your app: `/rf-security` reads it).
+
+What stays by hand:
+
+- Rows a removed example agent left in `agent_runs` / `agent_run_events` / `prompt_overrides` /
+  `agent_models` are inert data — delete them or leave them.
+- **Analytics** — it is an opt-in PLUGIN (D31, `docs/CONCEPTS.md` §8), not an example; if this copy
+  added it, removing it is one command rather than a list of files:
 
   ```bash
   pnpm plugin remove analytics --apply    # three directories, five barrel lines, the surface
@@ -153,30 +158,6 @@ tell it. That is what makes deleting safe.
   `ActivityEvents` / `TenantActivityDaily` cubes, the fact table, the `tenant-overview` template —
   read the plugin's own `CLAUDE.md`; they are its files now, not yours, and `pnpm plugin upgrade`
   will not recreate what you delete
-- The reference PLUGIN `example-feature` (D31) — a feature flag, a `example_notes` table, a CRUD
-  mount at `/api/example-feature`, `example-feature.ping`, an agent tool, two lifecycle hooks, a
-  lazy page with a nav item and two CLI commands, all in three directories. It exists to be read
-  first and deleted second — and deleting it is one command:
-
-  ```bash
-  pnpm plugin remove example-feature            # read the plan: what is deleted, which barrel
-  pnpm plugin remove example-feature --apply    # lines go, which tables db:generate will drop
-  pnpm db:generate --name plugin-example-feature-remove   # → DROP TABLE "example_notes"
-  pnpm db:migrate
-  ```
-
-  It removes the **three directories** (`apps/web/src/plugins/example-feature/`,
-  `packages/shared/src/plugins/example-feature/`, `apps/cli/src/plugins/example-feature/`), the
-  **barrel lines** that name them — five of the six barrels here
-  (`apps/web/src/plugins/{server,ui,schema}.ts`, `packages/shared/src/plugins/index.ts`,
-  `apps/cli/src/plugins/index.ts` — import and list entry both; the sixth,
-  `apps/web/src/plugins/worker-exports.ts`, carries a line only for a plugin that ships a Durable
-  Object or Workflow class, and `example-feature` ships neither) — and its
-  **surface in `.rocketflare.json`**. Nothing else in the kit names it, which is the
-  point of the seam. Add `--archive` to copy `example_notes` into schema `archive` first if you
-  seeded anything into it you want to keep
-- CLI commands you do not want (`apps/cli/src/commands/*` — `members list`, `keys list`,
-  `activity list` are examples of the pattern; keep `login`, `logout`, `whoami`, `status`, `config`)
 - Lines in `README.md` "Features" that describe the kit rather than your app
 
 ## 3. Your first three features — where each goes

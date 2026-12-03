@@ -103,8 +103,11 @@ Tell the user:
 
 - `docs/ADAPTING.md` §1 still describes the rename in the kit's terms — update its status line to
   say the rename is done (date, slug), or delete the table.
-- `docs/ADAPTING.md` §2 (delete the example agents, dashboard, prompts) is for **when they have
-  real ones** — not now.
+- The kit's examples (agents, the two example domains, the reference plugin, three CLI commands)
+  leave with one command once they are not wanted: `pnpm examples` lists them, and `docs/ADAPTING.md`
+  §2 has the rest. Run it yourself only when they ask (or `/rf-start` §4 does): plan first,
+  `pnpm examples remove --all`, show it, then `pnpm examples remove --all --apply`, then the steps
+  it prints (`pnpm db:generate --name remove-examples`, `pnpm db:migrate`, `pnpm gate`) and a commit.
 
 Then **end the turn with `AskUserQuestion`** rather than a paragraph — the same as `/rf-setup` does.
 The choices after a rename are: **run it** (`/rf-setup`, or `SETUP.md` Part 1 by hand), **deploy it**

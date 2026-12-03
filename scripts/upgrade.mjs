@@ -99,6 +99,7 @@ import {
   compareVersions,
   countLines,
   dropAppliedRemovals,
+  exampleRecipes,
   keepOwnLookTokens,
   kitOnlyGlobs,
   kitSiteRepairs,
@@ -265,6 +266,11 @@ function stampUpgrade(manifest, plan, { history = true } = {}) {
   }
   // The guidance lists describe the KIT's files, so they are the target release's, always.
   for (const [k, v] of Object.entries(plan.manifestKit ?? {})) manifest[k] = v
+  // The example surfaces' removal recipes (`pnpm examples`) describe the kit's files at the target.
+  for (const [id, remove] of Object.entries(plan.exampleRecipes ?? {})) {
+    const surface = manifest.surfaces.find(s => s.id === id)
+    if (surface) surface.remove = remove
+  }
   // Examples the release added, recorded so every later upgrade knows them — and, their anchors
   // missing, treats them as absent. Never their files.
   for (const a of plan.surfaces?.available ?? []) {
@@ -1040,6 +1046,7 @@ function main(argv) {
       ...(lookTokens ? { added: lookTokens.added, failing: lookTokens.failing } : {}),
     },
     manifestDefaults: manifestDefaults(manifest, target),
+    exampleRecipes: exampleRecipes(manifest, target),
     manifestKit: targetGuidance
       ? { ...(target.$guidance ? { $guidance: target.$guidance } : {}), guidance: targetGuidance }
       : {},

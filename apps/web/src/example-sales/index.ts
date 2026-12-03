@@ -9,12 +9,9 @@
  * - "after this run, run that one" — `server/lead-follow-up-agent.ts`, a trigger on the kit's
  *   `kit.agent-run.settled`.
  *
- * Delete it on its own (nothing depends on it) or with `example-hr`: the three trees, its tests in
- * `apps/web/tests/example-sales/`, its lines in the `app*.ts` files and its surface in
- * `.rocketflare.json` (with no domain left, `app-schema.ts` keeps `export {}`, as a fresh copy's
- * does); then `node scripts/unit-doors.mjs` (the unit inventory's public functions,
- * `units/public-functions.json`, still name it until regenerated), `pnpm lint:fix` (an emptied
- * list re-wraps) and `pnpm db:generate`. docs/ADAPTING.md §2 has the steps.
+ * Delete it on its own (nothing depends on it) or with `example-hr`: `pnpm examples remove
+ * example-sales` prints the plan, `--apply` carries it out, then the migration it names
+ * (`docs/ADAPTING.md` §2).
  */
 import {
   EXAMPLE_LEAD_FOLLOW_UP_AGENT,
