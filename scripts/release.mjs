@@ -16,8 +16,9 @@
  * Then: commit, `git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z` (docs/DEPLOY.md,
  * "The release dance"); for the kit, also the site's changelog (CONTRIBUTING.md, "Cutting a release").
  *
- * **Two kinds of repository run this** (D31). The kit stamps the root `package.json` and
- * `.rocketflare.json`'s `kit.version`; a PLUGIN repository — a checkout with a
+ * **Two kinds of repository run this** (D31). The kit stamps the root `package.json`,
+ * `.rocketflare.json`'s `kit.version` and every sealed package's `package.json` (and the vendored
+ * example plugin's `plugin.json`); a PLUGIN repository — a checkout with a
  * `rocketflare-plugin.json` and no `.rocketflare.json` — stamps every plugin manifest in it and its
  * `package.json` if it has one. Everything else is identical, because a plugin's releases are read
  * by exactly the same machinery: `previous` chains, the four headings, and `pnpm plugin upgrade`
@@ -108,6 +109,7 @@ import {
   sectionOf,
   VERSION_RE,
 } from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
+import { kitPackageIds } from '../packages/kit-tools/src/upgrade/release-manifest.mjs'
 import { caseOnlyRenames } from '../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
 import { writeReleaseManifest } from './kit-manifest.mjs'
@@ -162,6 +164,25 @@ export function releaseContext(root = SCRIPT_ROOT, { repoRoot = root } = {}) {
           pattern: /("kit":\s*\{[^}]*?"version":\s*)"[^"]+"/,
           label: 'kit.version',
         },
+        // Every package the kit's release manifest lists ships at the kit's version: the kit
+        // packages, and the vendored
+        // example plugin's package, its plugin manifest and its surface's recorded version, since
+        // it upgrades with the kit.
+        ...kitPackageIds(repoRoot).flatMap(id => [
+          { file: `packages/${id}/package.json`, pattern: TOP_LEVEL_VERSION, label: 'version' },
+          ...(id.startsWith('plugin-')
+            ? [{ file: `packages/${id}/plugin.json`, pattern: TOP_LEVEL_VERSION, label: 'version' }]
+            : []),
+        ]),
+        ...kitPackageIds(repoRoot)
+          .filter(id => id.startsWith('plugin-'))
+          .map(id => ({
+            file: MANIFEST_FILE,
+            pattern: new RegExp(
+              `("id":\\s*"${id.slice('plugin-'.length)}",[\\s\\S]*?"source":\\s*\\{[^}]*?"version":\\s*)"[^"]+"`
+            ),
+            label: `surfaces.${id.slice('plugin-'.length)}.source.version`,
+          })),
       ],
     }
   }
@@ -1176,21 +1197,28 @@ async function main(argv) {
   const seen = new Set()
   for (const { ctx: target } of targets) {
     for (const vf of target.versionFiles) {
-      if (seen.has(vf.file)) continue
-      seen.add(vf.file)
+      const key = `${vf.file}\0${vf.label}`
+      if (seen.has(key)) continue
+      seen.add(key)
       versionFiles.push(vf)
     }
   }
+  // One file may carry more than one version (`.rocketflare.json`: the kit's and the vendored
+  // plugin's), so each stamp applies to the text the one before left.
   const stamped = []
   for (const { file, pattern, label } of versionFiles) {
     if (!existsSync(abs(repoRoot, file))) continue
-    const text = read(repoRoot, file)
+    const prior = stamped.find(s => s.file === file)
+    const text = prior ? prior.text : read(repoRoot, file)
     const next = text.replace(pattern, `$1"${version}"`)
     if (next === text) {
       warn(`error: could not find the version to stamp in ${file}`)
       return 1
     }
-    stamped.push({ file, text: next, label })
+    if (prior) {
+      prior.text = next
+      prior.label = `${prior.label}, ${label}`
+    } else stamped.push({ file, text: next, label })
   }
   if (stamped.length === 0) {
     warn(`error: none of ${versionFiles.map(v => v.file).join(', ')} exists`)

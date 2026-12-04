@@ -214,17 +214,35 @@ export function pluginDevProblems(dev) {
 
 /**
  * Every installed plugin's dev wiring: `{ id, dir, apiPrefixes, dev }` per
- * `<webDir>/src/plugins/<id>/plugin.json`, by id. `dir` is relative to `webDir`. A manifest that
+ * `<webDir>/src/plugins/<id>/plugin.json` (a tree plugin) or `packages/plugin-<id>/plugin.json` (a
+ * plugin package), by id. `dir` is relative to `webDir`. A manifest that
  * does not parse is skipped here — `pnpm plugin check` names it — so a broken plugin never stops
  * Vite from starting.
  */
 export function readPluginDevs({ webDir }) {
-  const root = path.join(webDir, PLUGINS_DIR)
-  if (!existsSync(root)) return []
+  // A tree plugin's manifest sits in its web tree; a plugin package's at its package root, two
+  // levels up from `apps/web` (`packages/plugin-<id>/plugin.json`). `dir` is relative to `apps/web`.
+  const places = []
+  const trees = path.join(webDir, PLUGINS_DIR)
+  if (existsSync(trees)) {
+    for (const entry of readdirSync(trees, { withFileTypes: true })) {
+      if (entry.isDirectory())
+        places.push({ name: entry.name, dir: `${PLUGINS_DIR}/${entry.name}` })
+    }
+  }
+  const packages = path.join(webDir, '..', '..', 'packages')
+  if (existsSync(packages)) {
+    for (const entry of readdirSync(packages, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith('plugin-'))
+        places.push({
+          name: entry.name.slice('plugin-'.length),
+          dir: `../../packages/${entry.name}`,
+        })
+    }
+  }
   const out = []
-  for (const entry of readdirSync(root, { withFileTypes: true })) {
-    if (!entry.isDirectory()) continue
-    const file = path.join(root, entry.name, 'plugin.json')
+  for (const { name, dir } of places) {
+    const file = path.join(webDir, dir, 'plugin.json')
     if (!existsSync(file)) continue
     let m
     try {
@@ -233,9 +251,11 @@ export function readPluginDevs({ webDir }) {
       continue
     }
     if (!isObj(m)) continue
+    const id = typeof m.id === 'string' ? m.id : name
+    if (out.some(p => p.id === id)) continue
     out.push({
-      id: typeof m.id === 'string' ? m.id : entry.name,
-      dir: `${PLUGINS_DIR}/${entry.name}`,
+      id,
+      dir,
       apiPrefixes: isStrArray(m.apiPrefixes) ? m.apiPrefixes : [],
       dev: isObj(m.dev) && pluginDevProblems(m.dev).length === 0 ? m.dev : {},
     })

@@ -87,6 +87,13 @@ export const BARRELS = [
  * erased, so they cannot weigh anything — and everything else must be on this list, which is the
  * eager shell plus the lazy loader itself. A page is never on it.
  */
+/**
+ * A plugin package's contracts and the engine's UI half, by package name: what a UI assembly
+ * (`scaffold.assembly.ui`) imports from its own engine. Both ship in the main bundle, so the
+ * engine's `src/ui/index.ts` is held to this same rule as a UI entry of its own.
+ */
+const UI_ENTRY_PACKAGE_ALLOWED = /^@[a-z0-9-]+\/plugin-[a-z0-9]+(?:-[a-z0-9]+)*\/(?:ui|contracts)$/
+
 const UI_ENTRY_ALLOWED = [
   'react',
   '@heroicons/react/24/outline',
@@ -151,6 +158,7 @@ export function uiEntryIssues(file: string, source: string): string[] {
     if (specifier.startsWith('.') && !specifier.includes('/pages/')) continue
     if (UI_ENTRY_ALLOWED.some(a => (a.endsWith('/') ? specifier.startsWith(a) : specifier === a)))
       continue
+    if (UI_ENTRY_PACKAGE_ALLOWED.test(specifier)) continue
     issues.push(`${file} imports ${specifier} at runtime — the UI entry ships in the main bundle`)
   }
   const { total, lazy } = dynamicImportShape(source)
@@ -532,6 +540,15 @@ export const PLUGIN_IMPORT_ENFORCEMENT: 'warn' | 'fail' = 'fail'
  */
 export function installedPlugins(repoRoot: string): PluginResources[] {
   return readPluginResources(repoRoot, installedSurfaces(repoRoot))
+}
+
+/**
+ * Each installed plugin's manifest, by id, as a repo path: the surface's anchor, which is
+ * `apps/web/src/plugins/<id>/plugin.json` for a tree plugin and the `plugin.json` at the package's
+ * root for a plugin package. Ask here rather than spell either path, so a check holds for both shapes.
+ */
+export function installedPluginAnchors(repoRoot: string): Map<string, string> {
+  return new Map(installedSurfaces(repoRoot).map(s => [s.id, s.anchor]))
 }
 
 /** Each installed plugin's release, by id, as the manifest records it (null for a local one). */

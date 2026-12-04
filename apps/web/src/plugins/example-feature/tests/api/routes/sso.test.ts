@@ -12,7 +12,7 @@
 
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { provisionFor } from '@rocketflare/kit-sdk/identity'
-import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
+import { signState } from '@rocketflare/kit-sdk/secrets'
 import {
   createTestEnv,
   createTestSession,
@@ -23,12 +23,12 @@ import {
   request,
   setupTestDatabase,
   uniqueId,
-} from '@testkit/integration'
-import { makeJobCtx } from '@testkit/unit'
+} from '@rocketflare/kit-testkit/integration'
+import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
+import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/plugin-example-feature/contracts'
+import { EXAMPLE_SSO_PURPOSE } from '@rocketflare/plugin-example-feature/public'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { signState } from '@/plugins/api'
-import { EXAMPLE_SSO_PURPOSE } from '../../../public'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

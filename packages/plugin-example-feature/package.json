@@ -1,0 +1,35 @@
+{
+  "name": "@rocketflare/plugin-example-feature",
+  "version": "0.52.3",
+  "private": true,
+  "type": "module",
+  "exports": {
+    "./server": "./src/server.ts",
+    "./public": "./src/public.ts",
+    "./ui": "./src/ui/index.ts",
+    "./ui/public": "./src/ui/public.ts",
+    "./contracts": "./src/contracts/index.ts",
+    "./schema": "./src/schema/index.ts"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rocketflare/kit-contracts": "workspace:*",
+    "@rocketflare/kit-sdk": "workspace:*"
+  },
+  "peerDependencies": {
+    "@tanstack/react-query": "^5.105.1",
+    "drizzle-orm": "^0.45.4",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@tanstack/react-query": "^5.105.1",
+    "drizzle-orm": "^0.45.4",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
+  }
+}

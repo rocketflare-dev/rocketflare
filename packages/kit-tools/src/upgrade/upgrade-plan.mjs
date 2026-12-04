@@ -83,6 +83,7 @@ import {
   isScaffoldPath,
   KIT_MANIFEST,
   KIT_MANIFEST_FORMAT,
+  kitPluginRemoved,
   lockPluginRow,
   PACKAGES_DIR,
   PATCHES_DIR,
@@ -445,7 +446,7 @@ export function planUpgrade(input) {
   })
   if (plan.refusals.length > 0) return finish(plan, 'refused')
   const lockPackages = {}
-  planPackages(plan, { root, base, target, ownership, lockPackages })
+  planPackages(plan, { root, base, target, ownership, lockPackages, kitManifest })
   if (plan.refusals.length > 0) return finish(plan, 'refused')
   // The release manifest itself: what `kit:verify` holds the packages to from now on.
   write(
@@ -747,11 +748,18 @@ function planPlugins(plan, { root, target, pluginIds, lock, ownership, compare }
 
 // ------------------------------------------------------------------ sealed packages
 
-function planPackages(plan, { root, base, target, ownership, lockPackages }) {
+function planPackages(plan, { root, base, target, ownership, lockPackages, kitManifest }) {
   const ids = [
     ...new Set([...Object.keys(base.manifest.packages), ...Object.keys(target.manifest.packages)]),
   ].sort(byteOrder)
   for (const id of ids) {
+    // The kit's own plugin package (the vendored example) goes and stays gone with its plugin.
+    if (
+      kitPluginRemoved(kitManifest, id) &&
+      !existsSync(path.join(root, PACKAGES_DIR, id)) &&
+      !ownership.packages[id]
+    )
+      continue
     const inBase = base.manifest.packages[id]
     const inTarget = target.manifest.packages[id]
     const record = ownership.packages[id]

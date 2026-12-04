@@ -14,3 +14,7 @@ export function pluginSourceDirs(manifest: Manifest): {
   contracts: string
 }
 
+export function packageScaffoldRoots(id: string): string[]
+export const pluginDocsRoot: (id: string) => string
+export function packagePluginRoots(id: string): string[]
+export function packageSurfacePaths(id: string, appPaths: readonly string[]): string[]

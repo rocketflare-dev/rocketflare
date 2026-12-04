@@ -15,7 +15,8 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`), which also merges the query families.
 - **The UI assembly attaches the pages.** The scaffold's `ui.ts` calls `withPages(engineUi, {
   routes, nav, settingsTabs, homeLinks, homeCards, header })` (`@rocketflare/kit-sdk/ui-wiring`) on
-  the engine's UI half (`ui/engine.ts`: query keys, agent forms, extensions, no page); the UI barrel
+  the engine's UI half (a package's `./ui`, a tree plugin's `ui/engine.ts`: query keys, agent forms,
+  extensions, no page); the UI barrel
   imports `ui.ts`. Both ship in the main bundle under the rule below.
 - **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
   (`shell`, `noTenant`, `public`, and `workspace`: inside `Layout`, tenant and `guard` still

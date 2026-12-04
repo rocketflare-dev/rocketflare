@@ -77,6 +77,7 @@
     "@rocketflare/kit-testkit": "workspace:*",
     "@rocketflare/kit-tools": "workspace:*",
     "@rocketflare/kit-ui": "workspace:*",
+    "@rocketflare/plugin-example-feature": "workspace:*",
     "@rocketflare/shared": "workspace:*",
     "@tanstack/react-query": "^5.105.1",
     "date-fns": "^4.4.0",

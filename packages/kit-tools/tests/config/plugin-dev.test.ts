@@ -96,6 +96,29 @@ describe('the dev reader', () => {
     expect(plugins[0]).toMatchObject({ dir: 'src/plugins/analytics', apiPrefixes: ['/cubejs-api'] })
   })
 
+  it('reads a plugin package beside the trees, its dir relative to apps/web', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'rf-plugin-dev-'))
+    sandboxes.push(root)
+    const web = path.join(root, 'apps/web')
+    mkdirSync(path.join(web, 'src/plugins/sites'), { recursive: true })
+    writeFileSync(path.join(web, 'src/plugins/sites/plugin.json'), JSON.stringify(SITES))
+    mkdirSync(path.join(root, 'packages/plugin-analytics'), { recursive: true })
+    writeFileSync(
+      path.join(root, 'packages/plugin-analytics/plugin.json'),
+      JSON.stringify(ANALYTICS)
+    )
+    // A kit package is not a plugin, manifest or not.
+    mkdirSync(path.join(root, 'packages/kit-core'), { recursive: true })
+    const plugins = readPluginDevs({ webDir: web })
+    expect(plugins.map(p => [p.id, p.dir])).toEqual([
+      ['analytics', '../../packages/plugin-analytics'],
+      ['sites', 'src/plugins/sites'],
+    ])
+    expect(devAliases(plugins, { webDir: web })).toEqual({
+      '@nivo/heatmap': path.join(root, 'packages/plugin-analytics/ui/lib/nivo-heatmap.tsx'),
+    })
+  })
+
   it('ignores a dev block that fails validation rather than wiring half of it', () => {
     const dir = webDir({ ...ANALYTICS, dev: { proxy: ['/api/x'], aliases: { x: '../../x' } } })
     expect(readPluginDevs({ webDir: dir })[0]?.dev).toEqual({})

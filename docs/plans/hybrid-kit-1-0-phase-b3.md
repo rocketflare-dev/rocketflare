@@ -1800,3 +1800,89 @@ paths; a database: `db:generate` after a move was not run against one; a plugin 
 through `provision declarations`; `kit:upgrade` with an incompatible plugin package installed
 (P3's tests cover the refusal before any write; not re-run here); `plugin list --available` and
 `export` beyond the refusal paths named above.
+
+---
+
+## As built: P7, the example as a plugin package (`kit/b3-p7`, 2026-12-04)
+
+**What was built.** `example-feature` is `packages/plugin-example-feature/`
+(`@rocketflare/plugin-example-feature`), converted with `pnpm plugin convert example-feature
+--apply` and finished by hand as the model a plugin author copies. Its scaffold stays at its app
+paths (`apps/web/src/plugins/example-feature/`, `apps/cli/src/plugins/example-feature/`), the same
+bytes as the package's `scaffold/`; its skill is installed at `.claude/skills/example-feature/`,
+the same bytes as `skills/example-feature/`. `packages/shared/src/plugins/example-feature/` is gone.
+
+- **Sealed by the kit (P3's decision, kept).** The kit's `release.json` lists the package; it has
+  no `release.json` of its own (`plugin export` writes none for a package the kit's manifest lists)
+  and no lock `plugins` row. In a copy the lock holds it under `packages` and its scaffold under
+  `scaffold`, as born. `kit:verify`, `kit:own plugin-example-feature patch|eject|release`, the test
+  tiers and the guard treat it as a kit package (`classifyPluginFolders` defaults its kit ids to
+  the kit's manifest). `plugin upgrade example-feature` defers to `kit:upgrade`.
+- **Its version is the kit's.** `package.json`, `plugin.json` and the surface's `source.version`
+  are `0.52.3`. `kit:release` now stamps every package the kit's release manifest lists (B2 said it
+  did; it did not), the example's `plugin.json` and its surface version included.
+- **The README** is the plugin README's shape (`README_HEADINGS`, no `TODO(author)`), with the
+  slot map from the old `CLAUDE.md` folded in. `plugin.json` carries `format: 1`.
+- **Layout.** No `LAYOUT` entry: `scripts/lib/kit-layout.mjs` is the kit packages' layering and
+  their 0.x placement history; a plugin package has its own fixed shape (Part 1.1), checked by
+  `packageFindings` (`plugin check`) and, for this one, by `reference-plugin-manifest.test.ts`.
+- **Removable from a copy.** `plugin remove example-feature` (and `pnpm examples remove`) reads the
+  scaffold and skill as born from the lock's kit half and drops its package row and scaffold rows.
+  `kit:verify` does not ask for a kit plugin package whose plugin the app removed, and
+  `kit:upgrade` does not bring it back (`kitPluginRemoved`).
+
+**The eleven tree-only assumptions P5 listed, and two more found here.**
+
+| Where | Widened how |
+|---|---|
+| `pluginRoots` (`plugin-lib.mjs`) | `pluginRootsOf(manifest, id)`: a package surface's roots are `packagePluginRoots` (the package, the three scaffold folders, `docs/plugins/<id>/`) |
+| `plugins.test.ts` events | the plugin's anchor from `installedPluginAnchors` (testkit), either shape |
+| `plugins.test.ts` UI entry | the same, and `@<scope>/plugin-<id>/ui|contracts` allowed in a UI entry |
+| `plugins.test.ts` entries | a package's entries are its `PLUGIN_SUBPATHS` files; new cases for an assembly importing its package and for the registry file |
+| `shared-imports.test.ts` | done by P6 |
+| `test-tiers.test.ts` | counts `kit-*` and `plugin-*` packages |
+| `plugin-lib.test.ts` end to end | a package subject is released by copying it and `plugin export <dir>`, re-badged in its package layout, added with `plugin add <dir>` |
+| `plugin-lib.test.ts` barrel round trip | `packageBarrelKinds`/`packageBarrelView` for a package |
+| `plugin-lib.test.ts` schema module | the barrel view per shape |
+| `verify.test.ts` | nothing to change: the kit's manifest has the row |
+| `kit-boundaries` | a package's `src/registry.test-d.ts` may type-import the registry modules it augments (also in `plugin check`) |
+| found: `readPluginDevs` | reads `packages/plugin-*/plugin.json` beside the trees |
+| found: `pluginBindings` | the same |
+
+**Convert and add record one surface.** `packageSurfacePaths(id, appPaths)` (convert's places)
+is the one rule both call: the package, each scaffold folder that holds a file, the skill
+folders, `docs/plugins/<id>/**` only when it holds files. `uses` has one definition too:
+`usesOfSources(sources, { packages: true })` records every kit package import as written, the
+test kit's included; `plugin export` (`packageUses`) and `plugin convert` both ask it. Held by
+kit-only `plugin-convert.test.ts` (the example, re-badged and exported, planned with
+`plugin add --json`: the same anchor, package, paths and barrels) and by a convert fixture test
+(convert's recorded `uses` equals `packageUses` of the package it writes).
+
+**Numbers.** Gate before (`58c296cb`): web 7037 passed, 5 skipped; driver 2240, 2 skipped; cli
+283; evals 50; packages 20; package tests 12. After (`01ec0c61` plus this entry): web 7050
+passed, 5 skipped; driver 2240, 2 skipped; cli 283; evals 50; packages 20; package tests 13.
+
+**Proof** (a renamed scratch copy cloned from `01ec0c61`, as `kit.yml` makes one, its own test
+database dropped by name):
+
+- as born: the package's bytes and name unchanged, the scaffold kept its package imports,
+  `kit:verify` clean (13 sealed packages), lock with 13 packages and 14 example scaffold rows,
+  gate green (the scaffold tests run, the package's do not);
+- `kit:own plugin-example-feature patch`, an edit, `--save`: verify clean, typecheck and the
+  package's api tests green; `release --discard`: the tree equals the copy as born;
+- `pnpm examples remove --all --apply`, `db:generate` (drops exactly the three example tables):
+  verify clean over 12 packages, `examples remove --all` lists nothing, gate green;
+- `kit:own --all eject --apply` (the example included): verify says the app has left the kit,
+  gate green with every package's tests over the copy.
+
+**Not verified.** `kit:upgrade` of a real copy across a release that changes the example (fixture
+test only); the CI plugins job with this branch; the published and commercial plugins against
+the widened readers. The scratch copy's one test database carried the examples-removed migration
+into the eject run, which failed until it was dropped: the per-checkout database does not follow
+branch switches.
+
+**For the owner.** P1's three deprecated adapters only the example used (`identityFor`,
+`provisionFor`, `listBindableAgents` in `@/plugins/api`) are kept: kit tests drive them and a
+published or private plugin may import them; they go with the other stubs (P13). `plugin check
+<id>` ignores the id and reports every installed plugin; it is not wrong (collisions need them
+all) but the output and exit code could be scoped to the named plugin.

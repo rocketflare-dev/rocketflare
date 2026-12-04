@@ -123,7 +123,7 @@ function sharedSources(root: string = SHARED_ROOT): string[] {
       .split('\n')
       .filter(f => f.endsWith('.ts'))
       // `git ls-files` reads the INDEX, so a file deleted on disk and not yet staged is still listed.
-      // `pnpm plugin remove --apply` deletes three directories and the gate runs BEFORE any `git add`,
+      // `pnpm plugin remove --apply` deletes a plugin's files and the gate runs BEFORE any `git add`,
       // so without this filter the scan dies with ENOENT on a file the tool correctly removed.
       .filter(f => existsSync(path.join(root, f)))
       .sort()

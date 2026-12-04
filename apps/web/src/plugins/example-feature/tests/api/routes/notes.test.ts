@@ -34,11 +34,6 @@
 
 import { allTables } from '@rocketflare/kit-sdk/db'
 import {
-  EXAMPLE_FEATURE_FLAG,
-  EXAMPLE_NOTE_CREATED_EVENT,
-  EXAMPLE_NOTE_STATS_AGENT,
-} from '@rocketflare/shared/plugins/example-feature/index'
-import {
   createTestEnv,
   createTestSession,
   createTestTenant,
@@ -50,10 +45,18 @@ import {
   sessionCookieHeader,
   setupTestDatabase,
   stubs,
-} from '@testkit/integration'
+} from '@rocketflare/kit-testkit/integration'
+import {
+  EXAMPLE_FEATURE_FLAG,
+  EXAMPLE_NOTE_CREATED_EVENT,
+  EXAMPLE_NOTE_STATS_AGENT,
+} from '@rocketflare/plugin-example-feature/contracts'
+import {
+  EXAMPLE_NOTE_CREATED_ACTIVITY,
+  exampleNotes,
+} from '@rocketflare/plugin-example-feature/public'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { EXAMPLE_NOTE_CREATED_ACTIVITY, exampleNotes } from '../../../public'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -316,7 +319,7 @@ describe('the public ping link', () => {
   })
 })
 
-describe('its event (D42)', () => {
+describe('its event', () => {
   const post = (env: ReturnType<typeof createTestEnv>, title: string) =>
     request(`${BASE}/notes`, { method: 'POST', headers: memberCookie }, { env, json: { title } })
 

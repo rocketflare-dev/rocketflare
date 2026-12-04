@@ -329,7 +329,7 @@ edited into. Everything the plugin keys carries its id: tables prefixed from it
 (`example-feature` → `example_*`), job types `<id>.verb`,
 the API prefix `/api/<id>`, query-key roots `<id>:…`, the CLI command `<id>`, AG-UI CUSTOM events
 `<id>.` (**never `kit.`**). Read `apps/web/src/plugins/CLAUDE.md` for the seam and
-`apps/web/src/plugins/example-feature/CLAUDE.md` for the example, and remember the two things a
+`packages/plugin-example-feature/README.md` for the example, and remember the two things a
 plugin never does: **it ships no migration** (the HOST runs `pnpm db:generate --name
 plugin-<id>-<version>` once its schema barrel line is in place) and **it edits no toml** (a binding,
 cron, route prefix or `[vars]` key it declares in `plugin.json` is written into BOTH files by
@@ -472,7 +472,7 @@ kit's own follow the same shape, in the sealed packages: payload schema + ONE va
 `CORE_JOB_VARIANTS` (`packages/kit-contracts/src/registry/jobs.ts`, composed with the units' in
 `packages/shared/src/jobs.ts` — both unions, `JobType` and `JOB_TYPES` are derived from that list)
 → a handler in the package area that owns the job, named after its type
-(`packages/kit-ai/src/knowledge/documents/document-index.ts` for one that re-reads a row by id, or `src/plugins/example-feature/jobs/ping.ts` for the shortest one there is; signature
+(`packages/kit-ai/src/knowledge/documents/document-index.ts` for one that re-reads a row by id, or `packages/plugin-example-feature/src/jobs/ping.ts` for the shortest one there is; signature
 `(job: JobOf<'x'>,
 ctx: { env, config, logger, db, platform })`, throw to retry, return to ack, await everything) → one entry in
 `jobHandlers` of the kit unit in `packages/kit-core/src/unit.ts` (its mapped type is the completeness

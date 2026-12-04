@@ -142,8 +142,10 @@ looks for at the source, and what exit 5 is about. `plugin.json` is the name it 
 at `apps/web/src/plugins/<id>/plugin.json`, and that copy is the surface's **anchor**: presence is
 `existsSync` on it, so deleting the directory IS uninstalling and there is no bookkeeping to drift.
 **Every `pnpm plugin check` finding about a manifest names the in-tree `plugin.json`**, because that
-is the file to edit; `pnpm plugin export` writes the other name back out. The kit's own reference
-plugin is the worked example — `apps/web/src/plugins/example-feature/plugin.json`:
+is the file to edit; `pnpm plugin export` writes the other name back out. A tree plugin's
+manifest, as the kit's reference plugin had it before it became a package (a plugin package's
+`plugin.json` drops `subdir`, `anchor`, `paths`, `registries` and `entries`, and adds `package` and
+`scaffold`: `packages/plugin-example-feature/plugin.json` is the worked example):
 
 ```json
 {
@@ -565,7 +567,7 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   (`packages/kit-core/src/identity/sign-in/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
 
 Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and
-`apps/web/src/plugins/example-feature/services/sso-policy.ts`; that plugin's `apps/web/src/plugins/example-feature/tests/api/identity.test.ts` drives `provisionFor`.
+`packages/plugin-example-feature/src/services/sso-policy.ts`; that plugin's `packages/plugin-example-feature/tests/api/identity.test.ts` drives `provisionFor`.
 
 ## Events and agent triggers — "start an agent when X happens"
 
@@ -586,7 +588,7 @@ calls another plugin, and never starts an agent it does not own by key from a re
   `listBindableAgents(ctx, event)` from `@rocketflare/kit-sdk/ai`); the emitting plugin's own handler reads the STORED choice and calls
   `eventCtx(ctx).startBoundAgent(key)`, which re-checks the opt-in (403 `agent_not_bindable`).
 - **Test** with `deliverEvents(env, db)` from `@testkit/integration` after the emitting request.
-  Worked example: `apps/web/src/plugins/example-feature/events/` and `agents/note-stats.ts`.
+  Worked example: `packages/plugin-example-feature/src/events/` and `src/agents/note-stats.ts`.
 
 ## Two things nothing else will catch
 

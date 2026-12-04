@@ -2500,6 +2500,7 @@
       "eventDeclarationIssues": { "hash": "6f81fae2e0c3", "refs": ["EventDeclarations"] },
       "headerItemIssues": "47ed2bf46273",
       "hostDirIdOf": "b279363ede5d",
+      "installedPluginAnchors": "756c9e005747",
       "installedPluginTomlIssues": "7545efd0a179",
       "installedPluginVersions": "a1171df38d77",
       "installedPlugins": { "hash": "03f90b6515c7", "refs": ["kit-tools/./provision/internal/plugin-resources#PluginResources"] },

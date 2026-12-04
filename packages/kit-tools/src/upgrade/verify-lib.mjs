@@ -47,6 +47,7 @@ import {
   isKitRepository,
   KIT_MANIFEST,
   kitManifestProblem,
+  kitPluginRemoved,
   LOCK_FILE,
   listSealedFiles,
   lockfileEntries,
@@ -338,7 +339,15 @@ export function verifyTree(root, options = {}) {
     }
     packages.push(entry)
   }
-  for (const id of kitIds.sort(byteOrder)) checkPackage(id, manifest.packages[id], { kind: 'kit' })
+  for (const id of kitIds.sort(byteOrder)) {
+    // The kit's own plugin package goes with its plugin: an app that removed the example has
+    // nothing of it to check.
+    if (mode === 'app' && !(id in hashes) && kitPluginRemoved(kitManifest, id)) {
+      base.notes.push(`${id} is not checked: the app removed its plugin, ${pluginIdOf(id)}`)
+      continue
+    }
+    checkPackage(id, manifest.packages[id], { kind: 'kit' })
+  }
   /** A plugin package that cannot be checked file by file: one difference, and its record. */
   const pluginFault = (id, extra, kind, detail, at = `${PACKAGES_DIR}/${id}`) =>
     packages.push({

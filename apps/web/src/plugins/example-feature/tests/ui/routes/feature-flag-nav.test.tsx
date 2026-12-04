@@ -17,15 +17,20 @@
  * (who holds `manage all`). Neither may see a surface whose flag is off.
  */
 
-import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
-import { screen } from '@testing-library/react'
-import { makeSession, makeUser, renderWithProviders, rulesFor } from '@testkit/integration'
-import { describe, expect, it } from 'vitest'
 // The core sidebar and its own guard composer, through the two declared UI entries — the
 // COMPONENTS half for what renders, the WIRING half for the vocabulary. Driving the real ones is
 // the entire value of this file; see the note below on what a re-implementation hid.
-import { SideNav } from '@/plugins/api/ui'
-import { featureGuard } from '@/plugins/api/ui-wiring'
+import { SideNav } from '@rocketflare/kit-sdk/ui-kit'
+import { featureGuard } from '@rocketflare/kit-sdk/ui-wiring'
+import {
+  makeSession,
+  makeUser,
+  renderWithProviders,
+  rulesFor,
+} from '@rocketflare/kit-testkit/integration'
+import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/plugin-example-feature/contracts'
+import { screen } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
 import { EXAMPLE_FEATURE_GUARD } from '../../../ui'
 
 const KEY = EXAMPLE_FEATURE_FLAG

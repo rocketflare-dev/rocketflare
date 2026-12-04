@@ -1,7 +1,9 @@
 /**
- * `example-feature` — the reference plugin's SERVER ASSEMBLY (`plugin.json` `scaffold.assembly.server`).
+ * `example-feature` — the reference plugin's SERVER ASSEMBLY (`plugin.json`
+ * `scaffold.assembly.server`).
  *
- * The one file that imports both halves: the engine's unit (`./index.ts`, which names no route)
+ * The one file that imports both halves: the engine's unit (the package's `./server`, which names
+ * no route)
  * and the scaffold's routers (`./api/`). `withRoutes` attaches the routers to the engine and hands
  * back the same `ServerPlugin` the server barrel has always listed. This file is scaffold: an app
  * may move a prefix, drop a router or gate one differently here, and an upgrade of the engine never
@@ -12,10 +14,10 @@
  */
 import { withRoutes } from '@rocketflare/kit-sdk/assembly'
 import { requireFeature } from '@rocketflare/kit-sdk/auth'
-import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
+import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/plugin-example-feature/contracts'
+import { exampleFeatureEngine } from '@rocketflare/plugin-example-feature/server'
 import { exampleFeaturePublicRouter } from './api/public'
 import { exampleFeatureRouter } from './api/routes'
-import { exampleFeatureEngine } from './index'
 
 export const exampleFeatureServer = withRoutes(exampleFeatureEngine, {
   /**

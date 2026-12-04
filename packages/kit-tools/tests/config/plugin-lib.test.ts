@@ -10,6 +10,7 @@
  */
 import { execFileSync } from 'node:child_process'
 import {
+  cpSync,
   existsSync,
   mkdirSync,
   mkdtempSync,
@@ -30,6 +31,7 @@ import {
   archiveSql,
   BARREL_KINDS,
   BARRELS,
+  type BarrelKind,
   barrelExportName,
   barrelLines,
   barrelTarget,
@@ -95,6 +97,7 @@ import {
   withoutDependencies,
   workerExportNames,
 } from '../../src/plugins/internal/plugin-lib.mjs'
+import { packageBarrelKinds, packageBarrelView } from '../../src/plugins/package/plugin-package.mjs'
 import { SUPPORTED_PLUGIN_BINDING_TYPES as PROVISION_TYPES } from '../../src/provision/internal/plugin-resources'
 import {
   MANIFEST_FILE,
@@ -116,6 +119,20 @@ const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
  */
 const installedHere = pluginSurfaces(readManifest().manifest)
 const subject = installedHere[0]?.id ?? null
+/** True when the installed plugin is a package (`packages/plugin-<id>/`), not three trees. */
+const isPackage = (s: Surface | undefined) =>
+  typeof (s as { package?: unknown })?.package === 'string'
+/**
+ * What the barrel writer reads for an installed plugin: its manifest, and for a package the
+ * `package.json` name and `exports` (`packageBarrelView`), so its lines name the package. The same
+ * view `plugin add|remove|check` build, so these tests hold for either shape.
+ */
+function viewOf(s: Surface) {
+  const anchor =
+    s.anchor && existsSync(path.join(REPO_ROOT, s.anchor)) ? JSON.parse(read(s.anchor)) : null
+  if (!isPackage(s)) return anchor
+  return packageBarrelView(anchor, JSON.parse(read(`packages/plugin-${s.id}/package.json`)))
+}
 const kitRepo = readManifest().manifest?.kit.repo ?? ''
 const vendoredHere = installedHere.find(s => isVendored(s.source, kitRepo))?.id ?? null
 
@@ -275,11 +292,14 @@ describe('the barrel writer', () => {
       // with no CLI command has none in the CLI one. Asserting otherwise tests the fixture, not
       // the writer.
       // The subject's manifest: a plugin put together by a scaffold assembly is wired through it.
-      const anchor = installedHere[0]?.anchor
-      const m = anchor && existsSync(path.join(REPO_ROOT, anchor)) ? JSON.parse(read(anchor)) : null
+      // A package's halves are its assembly files and the subpaths its package.json exports.
+      const m = viewOf(installedHere[0] as Surface)
       const id = subject as string
-      for (const kind of BARREL_KINDS) {
-        if (!existsSync(path.join(REPO_ROOT, barrelTarget(kind, id, m).half))) continue
+      const kinds = isPackage(installedHere[0])
+        ? (packageBarrelKinds(m) as BarrelKind[])
+        : BARREL_KINDS.filter(k => existsSync(path.join(REPO_ROOT, barrelTarget(k, id, m).half)))
+      expect(kinds.length).toBeGreaterThan(0)
+      for (const kind of kinds) {
         const original = read(BARRELS[kind].file)
         expect(hasBarrelLine(original, kind, id, m)).toBe(true)
         const without = removeBarrelLine(original, kind, id, m)
@@ -307,7 +327,10 @@ describe('the barrel writer', () => {
    */
   it('leaves the schema barrel a MODULE when the last plugin goes', () => {
     const real = read(BARRELS.schema.file)
-    const bare = installedHere.reduce((text, s) => removeBarrelLine(text, 'schema', s.id), real)
+    const bare = installedHere.reduce(
+      (text, s) => removeBarrelLine(text, 'schema', s.id, viewOf(s)),
+      real
+    )
     expect(bare).not.toMatch(/^export \* from/m)
     expect(bare).toContain('export {}')
     // …and the marker gives way to the first plugin that arrives, byte for byte.
@@ -317,7 +340,10 @@ describe('the barrel writer', () => {
     // stopped being the same file, and a test that only ever saw one would not have noticed.
     // Only the plugins that HAVE a schema half own a line in this barrel.
     const withSchema = installedHere.filter(s => (s.registries ?? []).includes(BARRELS.schema.file))
-    const rebuilt = withSchema.reduce((text, s) => addBarrelLine(text, 'schema', s.id), bare)
+    const rebuilt = withSchema.reduce(
+      (text, s) => addBarrelLine(text, 'schema', s.id, viewOf(s)),
+      bare
+    )
     if (withSchema.length > 0) expect(rebuilt).toBe(real)
   })
 
@@ -1142,64 +1168,104 @@ const plugin = (args: string[], cwd = REPO_ROOT) => {
   }
 }
 
+/**
+ * The installed subject as a release in `dir`, the way its own shape publishes one: a tree plugin
+ * through `plugin export <id> <dir>` (its three trees and its manifest), a plugin package as its
+ * package folder with the `release.json` `plugin export <dir>` writes.
+ */
+function releaseOfSubject(dir: string) {
+  const s = installedHere[0] as Surface
+  if (!isPackage(s)) return plugin(['export', s.id, dir])
+  cpSync(path.join(REPO_ROOT, `packages/plugin-${s.id}`), dir, {
+    recursive: true,
+    filter: src => path.basename(src) !== 'node_modules',
+  })
+  return plugin(['export', dir])
+}
+
+/**
+ * Re-badge a release in `dir` as a plugin this checkout does not have: a new id in every name and
+ * folder, its own repository (so it is not vendored) and a floor this kit is at or above. Without
+ * that it is simply the installed plugin, and `add` correctly refuses with exit 7.
+ */
+function rebadge(dir: string, to: string) {
+  const s = installedHere[0] as Surface
+  const from = s.id
+  const bases = isPackage(s)
+    ? [
+        'scaffold/apps/web/src/plugins',
+        'scaffold/apps/web/tests/plugins',
+        'scaffold/apps/cli/src/plugins',
+        'skills',
+      ]
+    : ['apps/web/src/plugins', 'packages/shared/src/plugins', 'apps/cli/src/plugins', 'skills']
+  for (const base of bases) {
+    const at = path.join(dir, base, from)
+    if (existsSync(at)) renameSync(at, path.join(dir, base, to))
+  }
+  // A skill's frontmatter names its directory, so a rebadge renames it too.
+  const skillFile = path.join(dir, `skills/${to}/SKILL.md`)
+  if (existsSync(skillFile)) {
+    writeFileSync(skillFile, readFileSync(skillFile, 'utf8').replace(/^name: .*$/m, `name: ${to}`))
+  }
+  const manifestFile = path.join(dir, isPackage(s) ? 'plugin.json' : PLUGIN_MANIFEST_FILE)
+  const rebadged = JSON.parse(
+    readFileSync(manifestFile, 'utf8')
+      .replaceAll(from, to)
+      // Its tables too: `example_` is the kit's examples' namespace, which the example
+      // domains hold, and a plugin from another repository may not define a table in it.
+      .replaceAll('"example_', '"smoke_')
+  )
+  rebadged.repo = 'https://github.com/acme/rocketflare-plugin-smoke.git'
+  rebadged.minKit = '0.1.0'
+  writeFileSync(manifestFile, `${JSON.stringify(rebadged, null, 2)}\n`)
+  if (isPackage(s)) {
+    const pkgFile = path.join(dir, 'package.json')
+    const pkg = JSON.parse(readFileSync(pkgFile, 'utf8'))
+    pkg.name = String(pkg.name).replace(`plugin-${from}`, `plugin-${to}`)
+    writeFileSync(pkgFile, `${JSON.stringify(pkg, null, 2)}\n`)
+    // The release manifest hashes what changed.
+    expect(plugin(['export', dir]).status).toBe(0)
+  }
+}
+
 describe('packages/kit-tools/bin/plugin.mjs, end to end', () => {
   it.skipIf(!subject)(
     'exports a plugin, adds it back under a fresh id, and writes nothing without --apply',
     () => {
       const dir = mkdtempSync(path.join(tmpdir(), 'rf-plugin-'))
       try {
-        expect(plugin(['export', subject as string, dir]).status).toBe(0)
-        expect(existsSync(path.join(dir, PLUGIN_MANIFEST_FILE))).toBe(true)
-        expect(existsSync(path.join(dir, `apps/web/src/plugins/${subject}/plugin.json`))).toBe(true)
-
-        // Re-badge the export as a plugin this checkout does not have: same tree, a new id, its own
-        // repository (so it is not vendored) and a floor this kit is at or above. Without that it
-        // is simply the installed plugin, and `add` correctly refuses with exit 7.
-        for (const base of [
-          'apps/web/src/plugins',
-          'packages/shared/src/plugins',
-          'apps/cli/src/plugins',
-          'skills',
-        ]) {
-          const from = path.join(dir, base, subject as string)
-          if (existsSync(from)) {
-            mkdirSync(path.dirname(path.join(dir, base, 'smoke-plugin')), { recursive: true })
-            renameSync(from, path.join(dir, base, 'smoke-plugin'))
-          }
-        }
-        // A skill's frontmatter names its directory, so a rebadge renames it too.
-        const skillFile = path.join(dir, 'skills/smoke-plugin/SKILL.md')
-        if (existsSync(skillFile)) {
-          writeFileSync(
-            skillFile,
-            readFileSync(skillFile, 'utf8').replace(/^name: .*$/m, 'name: smoke-plugin')
+        const exported = releaseOfSubject(dir)
+        expect(exported.status, exported.out).toBe(0)
+        if (isPackage(installedHere[0])) {
+          expect(existsSync(path.join(dir, 'plugin.json'))).toBe(true)
+          expect(existsSync(path.join(dir, 'release.json'))).toBe(true)
+        } else {
+          expect(existsSync(path.join(dir, PLUGIN_MANIFEST_FILE))).toBe(true)
+          expect(existsSync(path.join(dir, `apps/web/src/plugins/${subject}/plugin.json`))).toBe(
+            true
           )
         }
-        const manifestFile = path.join(dir, PLUGIN_MANIFEST_FILE)
-        const rebadged = JSON.parse(
-          readFileSync(manifestFile, 'utf8')
-            .replaceAll(subject as string, 'smoke-plugin')
-            // Its tables too: `example_` is the kit's examples' namespace, which the example
-            // domains hold, and a plugin from another repository may not define a table in it.
-            .replaceAll('"example_', '"smoke_')
-        )
-        rebadged.repo = 'https://github.com/acme/rocketflare-plugin-smoke.git'
-        rebadged.minKit = '0.1.0'
-        writeFileSync(manifestFile, `${JSON.stringify(rebadged, null, 2)}\n`)
+        rebadge(dir, 'smoke-plugin')
 
         const before = BARREL_KINDS.map(k => read(BARRELS[k].file))
         const sidecarBefore = existsSync(path.join(REPO_ROOT, SIDECAR_FILE))
+        const manifestBefore = read(MANIFEST_FILE)
 
-        const plan = plugin(['add', dir, '--local'])
-        expect(plan.status).toBe(0)
-        expect(plan.out).toContain('Plugin      smoke-plugin@')
+        const plan = isPackage(installedHere[0])
+          ? plugin(['add', dir])
+          : plugin(['add', dir, '--local'])
+        expect(plan.status, plan.out).toBe(0)
+        expect(plan.out).toMatch(/Plugin {6}smoke-plugin@|Add plugin smoke-plugin /)
         expect(plan.out).toContain('Barrel lines')
-        expect(plan.out).toContain('Nothing written.')
+        expect(plan.out).toMatch(/Nothing written\.|nothing written\./)
 
         // Nothing written means nothing written.
         expect(BARREL_KINDS.map(k => read(BARRELS[k].file))).toEqual(before)
+        expect(read(MANIFEST_FILE)).toBe(manifestBefore)
         expect(existsSync(path.join(REPO_ROOT, SIDECAR_FILE))).toBe(sidecarBefore)
         expect(existsSync(path.join(REPO_ROOT, 'apps/web/src/plugins/smoke-plugin'))).toBe(false)
+        expect(existsSync(path.join(REPO_ROOT, 'packages/plugin-smoke-plugin'))).toBe(false)
       } finally {
         rmSync(dir, { recursive: true, force: true })
       }
@@ -1209,8 +1275,10 @@ describe('packages/kit-tools/bin/plugin.mjs, end to end', () => {
   it.skipIf(!subject)('refuses to add a plugin that is already installed, by id', () => {
     const dir = mkdtempSync(path.join(tmpdir(), 'rf-plugin-'))
     try {
-      expect(plugin(['export', subject as string, dir]).status).toBe(0)
-      const again = plugin(['add', dir, '--local'])
+      expect(releaseOfSubject(dir).status).toBe(0)
+      const again = isPackage(installedHere[0])
+        ? plugin(['add', dir])
+        : plugin(['add', dir, '--local'])
       expect(again.status).toBe(7)
       expect(again.out).toMatch(/already installed/)
     } finally {

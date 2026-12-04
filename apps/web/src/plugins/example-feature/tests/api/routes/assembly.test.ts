@@ -4,10 +4,7 @@
  * reads the scaffold: an app that moves or drops a router edits this file with it. That the engine
  * itself imports no route is the boundary check's (`pnpm plugin check`, `units.test.ts`).
  */
-import {
-  EXAMPLE_FEATURE_ID,
-  EXAMPLE_PING_JOB,
-} from '@rocketflare/shared/plugins/example-feature/index'
+import { EXAMPLE_FEATURE_ID, EXAMPLE_PING_JOB } from '@rocketflare/plugin-example-feature/contracts'
 import { describe, expect, it } from 'vitest'
 import { exampleFeatureServer } from '../../../server'
 

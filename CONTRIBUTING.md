@@ -457,8 +457,10 @@ order, before the commit:
 1. `pnpm kit:ledger`, after any change to what a package exports (`pnpm kit:ledger --check` says
    whether one is needed). A layout change comes first: the file in `LAYOUT`
    (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`. The same run
-   writes the API table, `packages/kit-tools/api.json`; when it changed, also run
-   `pnpm plugin export example-feature --in-place`.
+   writes the API table, `packages/kit-tools/api.json`; when it changed, or the example plugin's
+   package changed, also run `pnpm plugin export example-feature --in-place`. The example's
+   scaffold is held twice in the kit, at its app paths and under the package's `scaffold/`, byte
+   for byte (`tests/kit-only/reference-plugin-manifest.test.ts`): edit one, copy it to the other.
 2. `pnpm kit:manifest`, after the ledger and the table (the table is a kit-tools file it hashes). The gate's first step, `pnpm kit:verify`, holds this
    tree to the committed manifest, so a stale one fails the gate and names the files that moved.
 3. The checks: `pnpm gate`, `pnpm kit:ledger --check`, `pnpm kit:ledger --registries`,
@@ -541,7 +543,7 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 | File | Command |
 |---|---|
 | `docs/ledger/<package>.json`, `docs/ledger/plugin-entries.json` | `pnpm kit:ledger` |
-| `apps/web/src/plugins/example-feature/plugin.json` (`uses`, `hashes`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` |
+| `packages/plugin-example-feature/plugin.json` (`uses`, `hashes`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` (then `pnpm kit:manifest`) |
 | `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
 | `scripts/kit-boundaries-baseline.txt`, `-bindings-`, `-contexts-`, `-internal-baseline.txt`, `scripts/kit-conformance-baseline.txt`, `scripts/kit-actor-baseline.txt` | `pnpm kit:boundaries --update` (each only shrinks) |
 | `scripts/kit-thin-pages-baseline.txt` | `pnpm kit:thin-pages --update` |

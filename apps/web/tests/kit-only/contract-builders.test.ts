@@ -41,6 +41,7 @@ import type {
   FeatureSubject,
   Subjects as RegisteredSubjects,
 } from '@rocketflare/kit-contracts/registry/permissions'
+import type { exampleFeatureShared } from '@rocketflare/plugin-example-feature/contracts'
 import {
   type AgentRunTimeline,
   agentRunTimelineSchema,
@@ -80,7 +81,6 @@ import {
   type SubjectOf,
   sharedPlugins,
 } from '@rocketflare/shared/plugins'
-import type { exampleFeatureShared } from '@rocketflare/shared/plugins/example-feature/index'
 import { REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'

@@ -137,9 +137,49 @@ export const TESTKIT_PUBLIC_ENTRIES = [
 /** The plugin roots that are workspace packages: their entries sit under `src/`. */
 const PACKAGE_PLUGIN_ROOTS = new Set([`${PACKAGES_DIR}/plugin-`])
 
-/** The published entries of plugin `id` under one root: its server entry and its UI entry. */
+/**
+ * The public subpaths a plugin package may export, each with the file it names under the package
+ * (the fixed shape every plugin package has: `package.json` `exports` lists the ones present). The
+ * one list: `pnpm plugin convert` writes `exports` from it and the import rules read a package's
+ * entries from it.
+ */
+export const PLUGIN_SUBPATHS = Object.freeze([
+  ['server', 'src/server.ts'],
+  ['public', 'src/public.ts'],
+  ['ui', 'src/ui/index.ts'],
+  ['ui/public', 'src/ui/public.ts'],
+  ['ui/public-light', 'src/ui/public-light.ts'],
+  ['contracts', 'src/contracts/index.ts'],
+  ['schema', 'src/schema/index.ts'],
+  ['cli', 'src/cli/index.ts'],
+  ['worker', 'src/worker.ts'],
+  ['testing', 'src/testing.ts'],
+])
+
+/**
+ * A plugin package's registry file (`src/registry.test-d.ts`): the type registrations its own
+ * typecheck compiles against, in place of an app's `src/env.ts`. It augments the three registry
+ * interfaces, and an augmentation must name the module that declares the interface, so this one
+ * file may name `PLUGIN_REGISTRY_MODULES` (in a `declare module`, type-level only: it never runs
+ * and no entry exports it). Every other plugin file reaches the kit through declared entries.
+ */
+export const PLUGIN_REGISTRY_FILE = 'src/registry.test-d.ts'
+export const PLUGIN_REGISTRY_MODULES = Object.freeze([
+  '@rocketflare/kit-core/db/client',
+  '@rocketflare/kit-core/config/registry',
+  '@rocketflare/kit-contracts/registry/registry',
+])
+
+/**
+ * The published entries of plugin `id` under one root, as normalised module paths: in a tree, its
+ * server entry and its UI entry; in a package, every public subpath (`PLUGIN_SUBPATHS`), since a
+ * package is reached only by its name and its `exports`.
+ */
 export function pluginEntriesUnder(root, id) {
-  const base = PACKAGE_PLUGIN_ROOTS.has(root) ? `${root}${id}/src` : `${root}${id}`
+  if (PACKAGE_PLUGIN_ROOTS.has(root)) {
+    return PLUGIN_SUBPATHS.map(([, file]) => normaliseModulePath(`${root}${id}/${file}`))
+  }
+  const base = `${root}${id}`
   return [base, `${base}/ui`]
 }
 
@@ -803,23 +843,36 @@ export function usesOf(repoRoot, pluginId) {
   return usesOfSources(sources)
 }
 
+/** A kit package subpath as a plugin package imports it (`@rocketflare/kit-sdk/ai`). */
+export const KIT_PACKAGE_SPECIFIER = /^@[^/]+\/kit-[a-z0-9-]+(\/|$)/
+
 /**
- * `usesOf` over sources given as `[repo path, text]` rather than read from the checkout: what
- * `pnpm plugin convert` records for the files it is about to write. The same walk and the same
- * keys.
+ * `usesOf` over sources given as `[repo path, text]` rather than read from the checkout. The one
+ * definition of a plugin's `uses`: a tree plugin's through the host's declared entries, and, with
+ * `packages`, a plugin package's too, where every import of a kit package (its tests' of the test
+ * kit included) is recorded under the specifier as written. `pnpm plugin convert` (the files it
+ * is about to write) and `pnpm plugin export` (a package's files) both ask here, so a converted
+ * plugin and an exported one record the same `uses`.
  */
-export function usesOfSources(sources) {
+export function usesOfSources(sources, { packages = false } = {}) {
   const byEntry = new Map()
+  const add = (entry, names) => {
+    if (!byEntry.has(entry)) byEntry.set(entry, new Set())
+    for (const name of names) byEntry.get(entry).add(name)
+  }
   for (const [file, source] of sources) {
     for (const imported of moduleImports(source, file)) {
+      if (packages && KIT_PACKAGE_SPECIFIER.test(imported.specifier)) {
+        add(imported.specifier, imported.names)
+        continue
+      }
       const target = resolveSpecifier(file, imported.specifier)
       // Inside this plugin, or inside another one: neither is host surface.
       if (!target || pluginIdOfPath(target) !== null) continue
       if (!declaredEntryOf(target)) continue
       const entry = canonicalSpecifier(target)
       if (!entry) continue
-      if (!byEntry.has(entry)) byEntry.set(entry, new Set())
-      for (const name of imported.names) byEntry.get(entry).add(name)
+      add(entry, imported.names)
     }
   }
   // Ledger order first, then everything else alphabetically, so two runs and two readers see the

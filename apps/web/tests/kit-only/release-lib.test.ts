@@ -12,7 +12,7 @@
  * The `config` project: no database.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
@@ -285,6 +285,43 @@ describe('releaseContext across repository shapes', () => {
     expect(ctx.changelog).toBe('CHANGELOG.md')
     expect(ctx.versionFiles?.map(v => v.file)).toEqual(['package.json', MANIFEST_FILE])
     expect(ctx.versionFiles?.map(v => v.label)).toEqual(['version', 'kit.version'])
+  })
+
+  it('the KIT also stamps each package its release manifest lists, and the vendored plugin’s version', () => {
+    const root = repo({
+      'package.json': pkg('0.6.1'),
+      [MANIFEST_FILE]: `{\n  "kit": {\n    "version": "0.6.1"\n  },\n  "app": null,\n  "surfaces": [\n    {\n      "id": "demo",\n      "source": {\n        "repo": "x",\n        "version": "0.6.1"\n      }\n    }\n  ]\n}\n`,
+      'packages/kit-tools/release.json': JSON.stringify({
+        format: 1,
+        hash: 'sha256',
+        packages: {
+          'kit-core': { files: { 'package.json': 'a'.repeat(64) } },
+          'plugin-demo': { files: { 'package.json': 'b'.repeat(64) } },
+        },
+      }),
+      'packages/kit-core/package.json': pkg('0.6.1'),
+      'packages/plugin-demo/package.json': pkg('0.6.1'),
+      'packages/plugin-demo/plugin.json': pluginManifest('demo', '0.6.1'),
+      // Not the kit's: an app's own package is never stamped.
+      'packages/plugin-other/package.json': pkg('3.0.0'),
+    })
+    const ctx = releaseContext(root)
+    expect(ctx.versionFiles?.map(v => `${v.file} ${v.label}`)).toEqual([
+      'package.json version',
+      `${MANIFEST_FILE} kit.version`,
+      'packages/kit-core/package.json version',
+      'packages/plugin-demo/package.json version',
+      'packages/plugin-demo/plugin.json version',
+      `${MANIFEST_FILE} surfaces.demo.source.version`,
+    ])
+    let text = readFileSync(join(root, MANIFEST_FILE), 'utf8')
+    for (const v of ctx.versionFiles ?? []) {
+      if (v.file === MANIFEST_FILE) text = text.replace(v.pattern, '$1"0.7.0"')
+    }
+    expect(JSON.parse(text)).toMatchObject({
+      kit: { version: '0.7.0' },
+      surfaces: [{ id: 'demo', source: { version: '0.7.0' } }],
+    })
   })
 
   it('an APP is refused, whatever else is in it', () => {

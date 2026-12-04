@@ -6,6 +6,7 @@ type Manifest = Record<string, unknown> & { id?: string }
 
 export {
   DEFAULT_SCOPE,
+  pluginDocsRoot,
   pluginPackageDir,
   pluginPackageName,
   pluginSourceDirs,
@@ -136,10 +137,9 @@ export function packageSurface(
   options: {
     id: string
     packageName: string
-    manifest: Manifest
-    scaffoldDirs: readonly string[]
+    appPaths: readonly string[]
     registries: unknown
   }
 ): Record<string, unknown>
-export function scaffoldDirsOf(id: string, scaffoldFiles: readonly string[]): string[]
 export function isDeclaredScaffold(manifest: Manifest, file: string): boolean
+export const PLUGIN_JSON_FORMAT: 1

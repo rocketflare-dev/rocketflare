@@ -319,7 +319,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   type** and the kit's `knowledge.extract` job does the rest: in the domain that owns the thing
   (or a plugin), its `knowledgeEntityTypes` slot, type `<id>.<name>` — a bare name is refused
   (the header of `packages/kit-ai/src/knowledge/facts/types.ts` is the template; a plugin's worked
-  example is `apps/web/src/plugins/example-feature/knowledge/entity-types.ts`). Settle with them:
+  example is `packages/plugin-example-feature/src/knowledge/entity-types.ts`). Settle with them:
   - **The type and its table.** `table` + `labelColumn` (+ `aliasColumns`) when the rows already
     exist, so the default trigram resolver matches a mention to a row; no table when the thing
     lives only in documents (facts sit on staging entities until a person promotes one). A
@@ -338,7 +338,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   - **The test that enforces it.** `packages/kit-ai/tests/config/knowledge-entity-types.test.ts` composes the
     registry and fails a bad type; a type with a table needs the tenant case (the resolver never
     finds another tenant's row —
-    `apps/web/src/plugins/example-feature/tests/api/knowledge-entity-type.test.ts`).
+    `packages/plugin-example-feature/tests/api/knowledge-entity-type.test.ts`).
     For quality, `pnpm eval facts` over a corpus of their own documents with a `facts.jsonl` (hand
     over to `rf-evals`).
 

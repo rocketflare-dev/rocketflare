@@ -243,6 +243,7 @@
     "kit-testkit/./fixtures/plugins#eventDeclarationIssues": { "kind": "function", "tier": "public", "hash": "6f81fae2e0c3", "refs": ["EventDeclarations"] },
     "kit-testkit/./fixtures/plugins#headerItemIssues": { "kind": "function", "tier": "public", "hash": "47ed2bf46273", "refs": [] },
     "kit-testkit/./fixtures/plugins#hostDirIdOf": { "kind": "function", "tier": "public", "hash": "b279363ede5d", "refs": [] },
+    "kit-testkit/./fixtures/plugins#installedPluginAnchors": { "kind": "function", "tier": "public", "hash": "756c9e005747", "refs": [] },
     "kit-testkit/./fixtures/plugins#installedPluginTomlIssues": { "kind": "function", "tier": "public", "hash": "7545efd0a179", "refs": [] },
     "kit-testkit/./fixtures/plugins#installedPluginVersions": { "kind": "function", "tier": "public", "hash": "a1171df38d77", "refs": [] },
     "kit-testkit/./fixtures/plugins#installedPlugins": { "kind": "function", "tier": "public", "hash": "03f90b6515c7", "refs": ["PluginResources"] },

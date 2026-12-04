@@ -51,6 +51,7 @@ import {
   writeFileSync,
 } from 'node:fs'
 import path from 'node:path'
+import { packageScaffoldRoots } from '../plugins/convert/places.mjs'
 import { formatJson } from '../repository/json-format.mjs'
 import { repoPathProblem, writePathProblem } from '../repository/repo-paths.mjs'
 import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
@@ -584,6 +585,25 @@ export function readReleaseManifest(root) {
   return { manifest: read.value, text: read.text }
 }
 
+/** The package ids the kit's manifest at `root` lists, or none when it cannot be read. */
+export function kitPackageIds(root) {
+  const read = readReleaseManifest(root)
+  return 'error' in read ? [] : Object.keys(read.manifest.packages)
+}
+
+/**
+ * Whether `id`, a package the kit's release manifest lists, is a kit plugin package (the vendored
+ * example) whose plugin the app removed: no surface in `.rocketflare.json` names it. Such a package
+ * is not the app's any more, so `kit:verify` does not ask for it and an upgrade does not bring it
+ * back, as with any example the app removed.
+ */
+export function kitPluginRemoved(kitManifest, id) {
+  if (packageKindOf(id) !== 'plugin') return false
+  const pluginId = pluginIdOf(id)
+  const surfaces = Array.isArray(kitManifest?.surfaces) ? kitManifest.surfaces : []
+  return !surfaces.some(s => s?.id === pluginId)
+}
+
 // ------------------------------------------------------------------ a plugin's release manifest
 
 const PLUGIN_MANIFEST_PURPOSE =
@@ -614,11 +634,7 @@ export function scaffoldPathProblem(rel) {
  * hook, a script or a file in another unit's folder, and `plugin remove` never meets a file of its
  * own outside them.
  */
-export const pluginScaffoldRoots = pluginId => [
-  `apps/web/src/plugins/${pluginId}/`,
-  `apps/web/tests/plugins/${pluginId}/`,
-  `apps/cli/src/plugins/${pluginId}/`,
-]
+export const pluginScaffoldRoots = packageScaffoldRoots
 
 /** `scaffoldPathProblem`, and inside one of plugin `pluginId`'s own folders (`pluginScaffoldRoots`). */
 export function pluginScaffoldPathProblem(pluginId, rel) {
@@ -816,19 +832,14 @@ export function readPluginReleaseManifest(root, id) {
  * deleting one alone unseals nothing); `appOwned`, the app's own plugins (neither: never
  * verified, open to edit). A folder `.rocketflare.json` records as a plugin package installed
  * from a release (a surface with `package`, not `appOwned`, its `source.repo` not `.`) is sealed
- * too. `lock` is the parsed lock, read from `root` when not given and needed.
+ * too. `lock` is the parsed lock, read from `root` when not given and needed; `kitIds`, read from
+ * the kit's manifest at `root` when not given (none when it cannot be read), so a caller that asks
+ * without them (the guard, the test tiers) still sees the vendored example as the kit's.
  * @param {string} root
  * @param {{ kitIds?: string[], lock?: object | null }} [options]
  */
 export function classifyPluginFolders(root, options = {}) {
-  // Asked without them (the guard, the test tiers), the kit's ids are its release manifest's: a
-  // plugin folder the kit ships is the kit's in an app too, never the app's own.
-  const kitIds =
-    options.kitIds ??
-    (() => {
-      const read = readReleaseManifest(root)
-      return 'error' in read ? [] : Object.keys(read.manifest.packages)
-    })()
+  const kitIds = options.kitIds ?? kitPackageIds(root)
   const out = { kit: [], sealed: [], appOwned: [] }
   let lock = options.lock
   let installed = null

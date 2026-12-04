@@ -11,7 +11,7 @@ plugin skills slot itself: it lives at `.claude/skills/example-feature/` because
 manifest declares `"skills": ["example-feature"]`, and `pnpm plugin remove example-feature` deletes
 it with the rest of the plugin.
 
-The map of what demonstrates what is `apps/web/src/plugins/example-feature/CLAUDE.md` — read it
+The map of what demonstrates what is `packages/plugin-example-feature/README.md` — read it
 first, and answer "what does X show?" from it rather than from memory.
 
 ## Before anything: the dev server and a session
