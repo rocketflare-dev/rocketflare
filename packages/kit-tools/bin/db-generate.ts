@@ -18,6 +18,7 @@ import { spawnSync } from 'node:child_process'
 import { randomBytes } from 'node:crypto'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import postgres from 'postgres'
 import { runMigrations } from '../src/database/migrate'
@@ -47,6 +48,7 @@ async function scratchCheck(added: string[]): Promise<number> {
   }
   const name = scratchDatabaseName(databaseUrl, randomBytes(4).toString('hex'))
   const admin = postgres(databaseUrl, { max: 1, onnotice: () => {}, connect_timeout: 10 })
+  let createdRole = false
   try {
     try {
       await admin.unsafe(`CREATE DATABASE "${name}"`)
@@ -56,15 +58,21 @@ async function scratchCheck(added: string[]): Promise<number> {
       return 0
     }
     // Policies name the app role; it is cluster-wide, so it exists wherever `db:migrate` ran.
-    // On a fresh cluster, create it the way `db-roles.ts` does (NOLOGIN, nothing granted).
-    await admin.unsafe(
-      `DO $do$ BEGIN
-         IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${APP_ROLE}') THEN
-           CREATE ROLE "${APP_ROLE}" NOLOGIN;
-         END IF;
-       EXCEPTION WHEN duplicate_object THEN NULL;
-       END $do$`
-    )
+    // On a fresh cluster, create it the way `db-roles.ts` does (NOLOGIN, nothing granted), and
+    // drop it again afterwards: the server is left as found. A replanted app's role phase renames
+    // its 0.x role only where `rocketflare_app` does not exist yet, so a role made here first
+    // would stop that rename on the developer's database.
+    const [present] = await admin<{ one: number }[]>`
+      SELECT 1 AS one FROM pg_roles WHERE rolname = ${APP_ROLE}`
+    if (!present) {
+      try {
+        await admin.unsafe(`CREATE ROLE "${APP_ROLE}" NOLOGIN`)
+        createdRole = true
+      } catch (error) {
+        // Another run created it between the check and the CREATE: theirs, so it stays.
+        if (pgErrorCode(error) !== '42710' && pgErrorCode(error) !== '23505') throw error
+      }
+    }
     try {
       await runMigrations(withDatabase(databaseUrl, name), {
         migrationsFolder: MIGRATIONS,
@@ -83,6 +91,9 @@ async function scratchCheck(added: string[]): Promise<number> {
     return 0
   } finally {
     await admin.unsafe(`DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`).catch(() => {})
+    // Only the role this run made, and only while nothing uses it: DROP ROLE refuses a role that
+    // anything in any database depends on, and then it stays.
+    if (createdRole) await admin.unsafe(`DROP ROLE IF EXISTS "${APP_ROLE}"`).catch(() => {})
     await admin.end({ timeout: 5 })
   }
 }
