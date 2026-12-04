@@ -11,6 +11,8 @@
 import { leftover, mergeKeyed, TOML } from './carry-lib.mjs'
 
 export const TOMLS = Object.freeze(['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml'])
+/** The Env type wrangler generates from the toml. */
+export const TYPES = 'apps/web/worker-configuration.d.ts'
 
 /** One toml: `{ text, report, problem? }` (`problem`: the result does not parse). */
 export function carryToml({ base, ours, theirs }) {
@@ -40,6 +42,7 @@ export const seam = {
     const writes = []
     const leftovers = []
     const notes = []
+    let shapeChanged = false
     for (const file of TOMLS) {
       const ours = ctx.old(file)
       const theirs = ctx.now(file)
@@ -70,6 +73,7 @@ export const seam = {
         continue
       }
       if (text !== theirs) writes.push({ path: file, text, format: false })
+      if (report.added.length || report.removed.length) shapeChanged = true
       const said = []
       if (report.added.length) said.push(`added ${report.added.join(', ')}`)
       if (report.changed.length) said.push(`set ${report.changed.join(', ')}`)
@@ -101,6 +105,16 @@ export const seam = {
       v => !varsOf(ctx.pin(TOMLS[0])).includes(v) && !varsOf(ctx.now(TOMLS[0])).includes(v)
     )
     if (added.length) notes.push(`the app's own vars, carried: ${added.join(', ')}`)
+    // The Env type is generated from the toml by wrangler, which a pure seam does not run.
+    if (shapeChanged) {
+      leftovers.push(
+        leftover(
+          'types',
+          [TYPES],
+          `the app's vars and bindings are in the tomls, not yet in ${TYPES}: run \`pnpm web types\` in the worktree and commit it (the gate's typecheck regenerates it too, leaving it changed)`
+        )
+      )
+    }
     return { writes, leftovers, notes, covers: ctx.carryIds('tomls') }
   },
 }

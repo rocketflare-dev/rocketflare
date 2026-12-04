@@ -2,6 +2,7 @@
 import type { Leftover } from './carry-lib.mjs'
 
 export const TOMLS: readonly string[]
+export const TYPES: string
 export function carryToml(texts: { base: string | null; ours: string; theirs: string }): {
   text: string
   report: ReturnType<typeof import('./carry-lib.mjs').mergeKeyed>

@@ -266,6 +266,21 @@ export function renderKeyed(doc) {
 
 const blockValues = b => JSON.stringify(b.entries.map(e => [e.key, e.value]))
 
+/**
+ * The lead of a block the app added, less the kit's comment lines it starts with: the pin's
+ * trailing comment (a table's tail) reads as the lead of a table the app appended after it, and
+ * 1.0 may have dropped or moved it. Blank lines between are kept to one.
+ */
+function ownLead(lead, base) {
+  const kit = new Set(
+    base.blocks.flatMap(b => b.tail).filter(l => l.trim() !== '' && /^\s*#/.test(l))
+  )
+  let i = 0
+  while (i < lead.length && (lead[i].trim() === '' || kit.has(lead[i]))) i++
+  if (i === 0) return lead
+  return ['', ...lead.slice(i)]
+}
+
 function insertAfter(list, item, precedingKeys) {
   for (let i = precedingKeys.length - 1; i >= 0; i--) {
     const at = list.findIndex(x => x.key === precedingKeys[i])
@@ -311,7 +326,9 @@ export function mergeKeyed({ base, ours, theirs }, flavor = 'toml') {
     let bN = find(N, bO.key)
     if (!bP) {
       if (!bN) {
-        insertAfter(N.blocks, structuredClone(bO), oKeys.slice(0, i))
+        const added = structuredClone(bO)
+        if (added.header) added.header.lead = ownLead(added.header.lead, P)
+        insertAfter(N.blocks, added, oKeys.slice(0, i))
         report.added.push(bO.key ? `[${bO.key}]` : '(top)')
         continue
       }

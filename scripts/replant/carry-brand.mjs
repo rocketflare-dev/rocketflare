@@ -53,6 +53,15 @@ export const NEW = Object.freeze({
   themeCss: `${UI}/theme.css`,
 })
 export const PUBLIC = Object.freeze([`${UI}/public/logo.svg`, `${UI}/public/favicon.svg`])
+/** Where the rest of each 0.x brand file's code is in 1.0. */
+const REST = Object.freeze({
+  appInfo: 'in kit-ui (`src/hooks/useAppInfo.ts`)',
+  loginPanel: 'gone (its values are `src/brand.ts` and `ui/brand/index.ts`)',
+  devAccounts: 'in kit-ui (`src/components/identity/dev-accounts.ts`)',
+  logoMark:
+    'in kit-ui (`src/components/shared/LogoMark.tsx`); the drawing is `ui/brand/BrandMark.tsx`',
+  loginArt: 'the scaffold’s `ui/brand/LoginArt.tsx`',
+})
 
 /** The value nodes a 0.x brand file holds: `{ values, nodes }` (nodes: the literals). */
 export function brandValues(kind, file, text) {
@@ -126,7 +135,7 @@ export function carryBrand({ old, pin, now, slug }) {
       leftover(
         `beyond:${kind}`,
         path,
-        `${path}: the app edited it beyond its brand value${nodesOld.length ? ' (the value is carried)' : ''}; 1.0 has this file in kit-ui, so the rest is an item (a seam, a copy-out or a patch)`,
+        `${path}: the app edited it beyond its brand value${nodesOld.length ? ' (the value is carried)' : ''}; in 1.0 the file is ${REST[kind]}, so the rest is an item (a seam, a copy-out or a patch)`,
         unifiedDiff(pin[kind], old[kind], {
           from: `the kit at the pin: ${path}`,
           to: `the app: ${path}`,
@@ -234,6 +243,23 @@ export function carryBrand({ old, pin, now, slug }) {
   return { files, values, leftovers, notes }
 }
 
+/**
+ * The app's name where a 0.x copy also kept it: the config default and the tomls' `APP_NAME`
+ * (`[{ where, name }]`). 1.0 keeps one name, so a disagreement is the owner's.
+ */
+function nameSources(old) {
+  const out = []
+  const config = old('apps/web/src/config.ts')
+  const m = config?.match(/APP_NAME:\s*z\.string\(\)[^\n]*?\.default\((['"])(.*?)\1\)/)
+  if (m) out.push({ where: 'apps/web/src/config.ts', name: m[2] })
+  for (const file of ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']) {
+    const t = old(file)
+    const v = t?.match(/^APP_NAME\s*=\s*"([^"]*)"/m)
+    if (v) out.push({ where: file, name: v[1] })
+  }
+  return out
+}
+
 export const seam = {
   id: 'brand',
   title: 'the brand: src/brand.ts and ui/brand/ from the app’s values',
@@ -259,6 +285,41 @@ export const seam = {
       if (n && Buffer.compare(n, o) === 0) continue
       writes.push({ path: p, bytes: o })
       notes.push(`${p}: the app's own`)
+    }
+    const names = nameSources(ctx.old)
+    if (r.values.name !== undefined) names.unshift({ where: OLD.appInfo, name: r.values.name })
+    if (new Set(names.map(n => n.name)).size > 1) {
+      r.leftovers.push(
+        leftover(
+          'name-sources',
+          names.map(n => n.where),
+          `the app's name differs between its 0.x sources (${names.map(n => `${n.where}: ${JSON.stringify(n.name)}`).join('; ')}); 1.0 has one, \`BRAND.name\` in ${NEW.brand} (set to ${JSON.stringify(r.values.name)}), which the tomls' APP_NAME overrides when deployed: make them one, and update the scaffold tests that pin the name`
+        )
+      )
+    }
+    // 1.0's scaffold tests pin the bundled values the rename wrote; a carried value breaks them.
+    const pinned = {}
+    for (const kind of ['appInfo', 'loginPanel']) {
+      Object.assign(pinned, brandValues(kind, OLD[kind], ctx.pin(OLD[kind])).values)
+    }
+    const moved = ['name', 'tagline'].filter(
+      k => r.values[k] !== undefined && pinned[k] !== undefined && r.values[k] !== pinned[k]
+    )
+    if (moved.length) {
+      const tests = ctx
+        .nowPaths()
+        .filter(p => /(^|\/)tests\/.*\.test\.tsx?$/.test(p) && !/^packages\//.test(p))
+        .filter(p => moved.some(k => ctx.now(p)?.includes(pinned[k])))
+        .sort()
+      if (tests.length) {
+        r.leftovers.push(
+          leftover(
+            'tests',
+            tests,
+            `1.0's scaffold tests pin the bundled ${moved.map(k => `${k} ${JSON.stringify(pinned[k])}`).join(' and ')}, now the app's ${moved.map(k => JSON.stringify(r.values[k])).join(' and ')}: update the pins where they mean the bundled value (${tests.join(', ')})`
+          )
+        )
+      }
     }
     const covers = ctx
       .carryIds('brand')

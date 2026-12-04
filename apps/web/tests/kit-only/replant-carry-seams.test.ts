@@ -47,6 +47,16 @@ describe('tomls', () => {
     expect(r.text).toContain('LOG_LEVEL = "warn"')
   })
 
+  it('leaves behind the pin’s trailing comment that an appended table would otherwise take', () => {
+    const pin = `${base}\n# ---- the kit's later phases\n`
+    const ours = `${pin}\n# The app's exports.\n[[r2_buckets]]\nbinding = "EXPORTS"\n`
+    const r = carryToml({ base: pin, ours, theirs })
+    expect(r.text.endsWith('\n# The app\'s exports.\n[[r2_buckets]]\nbinding = "EXPORTS"\n')).toBe(
+      true
+    )
+    expect(r.text).not.toContain('later phases')
+  })
+
   it('merges a dotenv file the same way', () => {
     const r = mergeKeyed({ base: 'A=1\n', ours: 'A=1\nMINE=2\n', theirs: 'A=1\nNEW=3\n' }, 'dotenv')
     expect(r.text).toBe('A=1\nMINE=2\nNEW=3\n')

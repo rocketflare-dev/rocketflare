@@ -138,8 +138,10 @@ describe.skipIf(!HAS_OLD_RELEASE)('replant carry (needs the 0.51.4 tag in this c
     const todo = s.items.filter((i: any) => i.kind === 'carry-leftover').map((i: any) => i.id)
     expect(todo).toEqual([
       'carry:migrations:generate',
+      'carry:tomls:types',
       'carry:dev-vars:local-dev-vars',
       'carry:brand:beyond:devAccounts',
+      'carry:brand:name-sources',
       'carry:ci:.github/workflows/ci.yml',
       'carry:provenance:patch:apps/web/src/api/utils/core/mailbox.ts',
     ])
