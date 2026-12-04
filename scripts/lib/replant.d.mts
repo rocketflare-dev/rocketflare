@@ -20,6 +20,12 @@ export function preReplantLine(): string
 export function newestBeforeReplant(tags: readonly string[] | null | undefined): string | null
 /** The value of `--to` among the forwarded flags, or null. */
 export function targetOf(argv: readonly string[]): string | null
+/** The names a provenance file may have: `.<name>.json` at a checkout's root. */
+export const PROVENANCE_NAME: RegExp
+/** The provenance file among `candidates`, found by its shape, or null. */
+export function pickProvenance(
+  candidates: readonly { name: string; text: string }[]
+): { name: string; data: any; version: string | null; isKit: boolean } | null
 /** The checkout's provenance file, found by its shape, or null. */
 export function readProvenance(root: string): { version: string | null; isKit: boolean } | null
 /** The release tags of the copy's kit mirror, or []. */
