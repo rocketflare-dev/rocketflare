@@ -16,6 +16,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
 import {
   buildReleaseManifest,
   formatReleaseManifest,
@@ -62,7 +63,7 @@ function main(argv) {
   return 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2))
   } catch (err) {

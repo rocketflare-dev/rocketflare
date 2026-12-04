@@ -35,6 +35,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
 
 export const PLUGINS_REPO = 'https://github.com/rocketflare-dev/rocketflare-plugins.git'
 export const FULL_HOUSE = 'full-house'
@@ -578,4 +579,4 @@ export function main(argv) {
   }
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) process.exitCode = main(process.argv.slice(2))
+if (isEntry(import.meta.url)) process.exitCode = main(process.argv.slice(2))

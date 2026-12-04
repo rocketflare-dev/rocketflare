@@ -23,6 +23,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { activityEvents, files, groupMembers, groups, groupTypes, users } from '@/db/schema'
@@ -33,6 +34,9 @@ import type { AuthContext } from '../../src/http/types'
 import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
 import { KIT_UNIT_IDS } from '../../src/units/units'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()

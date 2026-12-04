@@ -25,6 +25,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
@@ -34,6 +35,9 @@ import { memberCan, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { buildAgentTools } from '../../../src/knowledge/tools'
 import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const FIXTURE_SUBJECT = 'MemberChecksFixtureNote'
 const SUBJECT = FIXTURE_SUBJECT as never

@@ -30,6 +30,7 @@
     "./logger": "./src/logger.ts",
     "./output": "./src/output.ts",
     "./plugins/api": "./src/plugins/api.ts",
+    "./plugins/testing": "./src/plugins/testing.ts",
     "./plugins/types": "./src/plugins/types.ts"
   },
   "scripts": {

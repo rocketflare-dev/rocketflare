@@ -233,6 +233,10 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   (`docs/ROLES.md`). Owner-only actions are an explicit `role === 'owner'` check (`guardOwner`),
   never `manage Tenant`, which support and the global admin hold too. A check about one run,
   document or file passes the record (`tenantInstance`), never only the subject's name.
+- **One domain per feature; shared code has an owner.** Its jobs, events, mounts and query keys
+  start with its id; code two domains share goes in the owning domain's `public.ts` (or a third
+  domain), pure code may sit in `packages/shared/src/` — never an `apps/web/src/` folder of its
+  own, which the boundary check refuses (`docs/CONCEPTS.md` §20, "Code two domains share").
 - **Routes enqueue, never run.** Long work is `JOBS_QUEUE` or a Workflow; side effects go through
   `defer`. A new job type is a variant in `packages/shared/src/jobs.ts` plus a handler — and the
   `type` string is the version seam, so a breaking payload is a new type, never an edited schema.

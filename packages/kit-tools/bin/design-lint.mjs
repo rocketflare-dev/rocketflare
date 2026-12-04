@@ -10,7 +10,7 @@
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath, pathToFileURL } from 'node:url'
+import { fileURLToPath } from 'node:url'
 import {
   formatFinding,
   isUiPath,
@@ -18,6 +18,7 @@ import {
   splitFindings,
   UI_ROOTS,
 } from '../src/design/ui-lint.mjs'
+import { isEntry } from '../src/repository/entry.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -82,6 +83,6 @@ function main(argv) {
 }
 
 // Run as a command; imported (by its test), it only exports.
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+if (isEntry(import.meta.url)) {
   process.exitCode = main(process.argv.slice(2))
 }

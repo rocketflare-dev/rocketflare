@@ -20,6 +20,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { enableMcp, mcpPost, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   authorizePath,
   browserGet,
@@ -36,6 +37,9 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { mcpGrants, users } from '@/db/schema'
 import { kit } from '@/kit'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

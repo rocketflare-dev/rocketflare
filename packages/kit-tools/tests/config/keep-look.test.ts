@@ -9,8 +9,9 @@
  * - A newer kit's script run on a copy: `--root <copy>` works, and run from inside the copy
  *   without it the script refuses instead of quietly working on its own checkout.
  *
- * Kit-only: the fixtures are the kit's own token files, renamed to an `acme` copy and turned to
- * other hues, so a retuned default needs no edit here. No network.
+ * The fixtures are the token files of the checkout it runs in (the kit's, or an app's), renamed to an
+ * `acme` copy and turned to other hues; their hue is read, never assumed, so a retuned default or
+ * an app rebranded by hue needs no edit here. No network.
  */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
@@ -20,6 +21,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   addMissingTokens,
   applyHue,
+  brandHue,
   fontLoading,
   fontsourcePackage,
   hexOf,
@@ -40,6 +42,8 @@ const names = deriveNames('acme', 'Acme')
 const acme = (text: string) => applyReplacements(text, names).text
 /** The kit's look, in the copy's names. */
 const defaults = () => ({ tokensCss: acme(read(TOKENS)), themeCss: acme(read(THEME)) })
+/** The hue the look's token files sit on: the kit's 35, or the hue an app turned them to. */
+const LOOK_HUE = brandHue(`${read(TOKENS)}\n${read(THEME)}`) as number
 
 /** The tokens the 0.45 look introduced, which an older copy's blocks do not have. */
 const NEW_LOOK =
@@ -151,7 +155,7 @@ describe('addMissingTokens', () => {
     // A token the kit holds equal to the primary is the app's primary, verbatim.
     expect(added['light --rail-active']).toBe('#1d4ed8')
     expect(added['theme --radius-control']).toBe(everyToken(current).light['--radius-field'])
-    // The rail and the selection sit on the app's hue (255), not the kit's (35).
+    // The rail and the selection sit on the app's hue (255), not the look's own.
     expect(added['light --rail-surface']).toMatch(/ 255\)$/)
     expect(added['dark --selection-surface']).toMatch(/ 255\)$/)
     // A series off the brand hue keeps its offset from it.
@@ -159,13 +163,13 @@ describe('addMissingTokens', () => {
     const hue = (v: string) => Number(/ ([\d.]+)\)$/.exec(v)?.[1])
     const offset = (h: number) => (((h % 360) + 540) % 360) - 180
     expect(offset(hue(added['light --series-2']) - 255)).toBeCloseTo(
-      offset(hue(kit['--series-2']) - 35),
+      offset(hue(kit['--series-2']) - LOOK_HUE),
       0
     )
     // The flare keeps its own hue; a shadow is turned to the app's hue.
     expect(added['light --flare']).toBe(kit['--flare'])
     expect(added['light --shadow-panel']).toBe(
-      rotateHue(`--shadow-panel: ${kit['--shadow-panel']};`, 255 - 35).css.slice(16, -1)
+      rotateHue(`--shadow-panel: ${kit['--shadow-panel']};`, 255 - LOOK_HUE).css.slice(16, -1)
     )
   })
 

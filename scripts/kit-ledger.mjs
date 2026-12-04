@@ -54,6 +54,7 @@ import {
   PLUGIN_LEDGER_FILE,
   pluginIdOfPath,
 } from '../packages/kit-tools/src/plugins/internal/surface.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
 import { movedFiles } from './codemod/layout.mjs'
 import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
 import {
@@ -554,7 +555,7 @@ function main(argv) {
   return 0
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2))
   } catch (error) {

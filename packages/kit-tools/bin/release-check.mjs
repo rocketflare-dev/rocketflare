@@ -38,6 +38,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PLUGIN_MANIFEST_FILE } from '../src/plugins/internal/plugin-lib.mjs'
+import { isEntry } from '../src/repository/entry.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
 import { aiBindingWarnings } from '../src/setup/bootstrap-lib.mjs'
 import {
@@ -859,7 +860,7 @@ async function main(argv) {
 }
 
 // Guarded so `scripts/release.mjs` can import `releaseNotes` without running the checks.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = await main(process.argv.slice(2))
   } catch (err) {

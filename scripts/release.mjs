@@ -74,6 +74,7 @@ import {
 } from '../packages/kit-tools/bin/release-check.mjs'
 import { globToRegExp } from '../packages/kit-tools/src/gate/gate-changed.mjs'
 import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
 import {
   ensureMirror,
   mirrorDirFor,
@@ -1336,7 +1337,7 @@ async function main(argv) {
   return 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = await main(process.argv.slice(2))
   } catch (err) {

@@ -419,6 +419,7 @@
     "kit-testkit/./internal/oauth#validAuthorize": { "kind": "function", "tier": "kit-internal", "hash": "b19f83442923", "refs": ["AuthorizeParams","TestEnv"] },
     "kit-testkit/./internal/pins#PinFile": { "kind": "interface", "tier": "kit-internal", "hash": "654af60ba03e", "refs": [] },
     "kit-testkit/./internal/pins#pinFile": { "kind": "function", "tier": "kit-internal", "hash": "b5905d233f27", "refs": ["PinFile"] },
+    "kit-testkit/./internal/pins#renderPins": { "kind": "function", "tier": "kit-internal", "hash": "a12ebb465bcf", "refs": [] },
     "kit-testkit/./internal/sweeps#itSweeps": { "kind": "function", "tier": "kit-internal", "hash": "3bf2adec90c8", "refs": ["KitDatabase"] },
     "kit-testkit/./internal/sweeps#withSweepLock": { "kind": "function", "tier": "kit-internal", "hash": "722b1e057a27", "refs": ["KitDatabase"] },
     "kit-testkit/./internal/uploads#TestUploadFile": { "kind": "interface", "tier": "kit-internal", "hash": "f157f54572e5", "refs": [] },

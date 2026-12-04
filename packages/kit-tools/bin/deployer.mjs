@@ -31,8 +31,8 @@
 // Node only, no dependencies: it runs before `pnpm install` would matter and must stay auditable.
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import { isUiAsset, isWorkerModule, payloadDigest } from '../src/deploy/bundle-lib.mjs'
+import { isEntry } from '../src/repository/entry.mjs'
 
 export const PROTOCOL = 1
 
@@ -302,7 +302,7 @@ async function finish() {
 
 const COMMANDS = { start, upload, activate, finish }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+const isMain = isEntry(import.meta.url)
 if (isMain) {
   const name = process.argv[2]
   const command = COMMANDS[name]

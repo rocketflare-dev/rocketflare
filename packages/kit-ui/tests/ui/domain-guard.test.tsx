@@ -5,6 +5,7 @@
  * older server's session without `domains` opens every unit.
  */
 
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   makeSession,
   makeTenant,
@@ -15,6 +16,9 @@ import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { kitUi } from '@/ui/kit'
 import { type NavGuard, useNavGuard } from '../../src/hooks/useNavGuard'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const GUARDS: Record<string, NavGuard> = {
   hr: { domain: 'example-hr' },

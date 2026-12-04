@@ -48,7 +48,9 @@ export const KIT_TOKENS: Readonly<Record<`--${string}`, string>> = Object.freeze
   '--series-3': 'var(--color-info)',
   '--series-4': 'var(--color-success)',
   '--series-5': 'var(--color-warning)',
-  '--flare': 'color-mix(in oklch, var(--color-warning) 50%, var(--color-neutral-content))',
+  // Mixed in sRGB so it keeps the warning colour's own gold at every brand hue: in oklch the mix
+  // took half the brand hue's turn, and at blue brand hues fell below 3:1 on the rail.
+  '--flare': 'color-mix(in srgb, var(--color-warning) 40%, var(--color-neutral-content))',
   '--focus-ring': 'var(--color-primary)',
   '--selection-surface': 'color-mix(in oklch, var(--color-primary) 20%, var(--color-base-100))',
   '--surface-bubble': 'var(--color-base-200)',

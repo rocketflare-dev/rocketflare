@@ -3,7 +3,8 @@
  * is each slice inferred alone and intersected, so no index signature and no widened member; the
  * slices' shapes merge into one schema with the units' after them; every slice's refinement runs, in
  * order, once every key parsed; and two slices declaring one key are refused. Over fixture slices,
- * and over the app's own: `AppConfig` is exactly its slices' intersection.
+ * and over the app's own: `AppConfig` is exactly what the app composes, and holds every package's
+ * slice. It holds in any app: an app's own `appConfig` keys are in the composition too.
  */
 
 import type { AgentsConfig, AgentsSliceConfig } from '@rocketflare/kit-agents/config'
@@ -105,12 +106,15 @@ describe('the app’s composition', () => {
     expect(testHost.config(env)).toBe(loadConfig(env))
   })
 
-  it('registers its type: kit code’s AppConfig is exactly the slices intersected', () => {
+  it('registers its type: kit code’s AppConfig is exactly what the app composes', () => {
     expectTypeOf<RegisteredAppConfig>().toEqualTypeOf<ComposedConfig>()
     expectTypeOf<AppConfig>().toEqualTypeOf<ComposedConfig>()
-    type Intersected = CoreConfig & AiSliceConfig & AgentsSliceConfig & McpSliceConfig
-    expectTypeOf<AppConfig>().toEqualTypeOf<{ [K in keyof Intersected]: Intersected[K] }>()
     expectTypeOf<ReturnType<typeof loadConfig>>().toEqualTypeOf<AppConfig>()
+    // Every package's slice is in it, whatever the app adds of its own (its `appConfig`, a
+    // slice more): which slices the kit itself composes is pinned in tests/kit-only.
+    expectTypeOf<AppConfig>().toExtend<
+      CoreConfig & AiSliceConfig & AgentsSliceConfig & McpSliceConfig
+    >()
   })
 
   it('hands a package function its slice: the whole config fits, a lower one does not', () => {

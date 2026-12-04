@@ -25,6 +25,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
@@ -43,6 +44,9 @@ import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 import { requestSignInEmail as sendSignInEmail } from '../../src/identity/sign-in/magic-link-sign-in'
 import { createLogger } from '../../src/observability/logger'
 import { getSingleTenant } from '../../src/org/internal/tenant-creation'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
