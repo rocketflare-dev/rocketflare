@@ -79,7 +79,8 @@ A pnpm workspace; `CLAUDE.md` is the map and every significant directory has its
 - 📂 `scripts/` — the kit repository's own tooling, all `kitOnly`: the release cutter
   (`release.mjs`), the ledger, the release manifest, the boundary and thin-page checks, the
   codemods, the nudges and `install.sh`; and `upgrade.mjs` over `lib/replant.mjs`, the refuser a
-  0.x copy's `kit:upgrade` reads from the kit's tag. A copy receives none of `scripts/`
+  0.x copy's `kit:upgrade` reads from the kit's tag, and `replant/`, the tooling that carries a 0.x
+  copy across to 1.0 (below). A copy receives none of `scripts/`
 - 📂 `.claude/rules/kit/` — layer conventions, loaded by path when you or a coding agent touch that
   layer; `.claude/rules/kit-maintainer.md` — the maintainer's rules, always loaded here and never
   in a copy; `.claude/skills/` — the `rf-*` skills
@@ -594,6 +595,33 @@ Before the ok line, an installed plugin's imports past the entries are listed an
 are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/internal/tools.ts` naming the global `Cloudflare`
 type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
 is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/documents/reindex.ts` (inference → knowledge).
+
+### <a name="replant-inventory"></a> The replant inventory
+
+A 0.x copy reaches 1.0 by replanting: a fresh 1.0 tree on a new branch of its own repository,
+with the app's own work carried across (`docs/plans/hybrid-kit-1-0-phase-b4.md`). The first step is
+the inventory, run from a kit checkout against the copy's path:
+
+```bash
+node scripts/replant/inventory.mjs <copy> [--json] [--pin <ref>] [--to <ref>] [--out <dir>] [--plugin-source <dir>]
+```
+
+It sorts every tracked file of the copy, and every kit file at its pin that the copy deleted, into
+one class: `identical` (dropped), `own` (carried), `edited` (a kit file the copy changed, with its
+1.0 home: scaffold, a sealed package's module, or gone, and how much the kit itself changed it),
+`test`, `guidance` (split against every kit release up to the pin), `regenerated`, `carry` (taken
+by a mechanical writer: migrations, tomls, provenance, brand, theme, runtime names, hooks),
+`plugin` and `deleted`. Each file has an id from its class and path, the same on every run. A kit
+file is compared with the copy's after the pin's own rename library (read from the kit's git at the
+pin) has put it into the copy's names, and both sides have been through this checkout's Biome, so
+an untouched file compares equal despite the rename.
+
+It is read-only on the copy: it reads through git (`ls-tree`, `cat-file`, `status` without
+optional locks) and checks nothing out. The pin is the copy's provenance file's `kit.commit`, else
+its `kit.version`; 1.0 is `--to`, by default this checkout's HEAD. The report (`inventory.md`,
+`inventory.json`, a `diffs/` folder) goes to `--out`, by default `.upgrade/replant/<slug>/` here,
+which git ignores; a path inside the copy, or a tracked one here, is refused. Its tests build a
+fixture kit and copy in a temporary directory: `apps/web/tests/kit-only/replant-inventory.test.ts`.
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
