@@ -45,9 +45,36 @@ export interface TestHomeRow {
   reason?: string
 }
 export type LayoutHome = (oldPath: string) => string | string[] | null
+/**
+ * The layout's prediction, with a pin path followed through git's renames up to the layout's base
+ * (the commit before the packages appeared) first.
+ */
 export function kitLayoutHome(
-  kitDir?: string
-): Promise<{ layout: LayoutHome; tests: Map<string, TestHomeRow[]> }>
+  kitDir?: string,
+  options?: { pin?: string | null; target?: string }
+): Promise<{ layout: LayoutHome; tests: Map<string, TestHomeRow[]>; base: string | null }>
+/** The parent of the first commit on `target` that adds the sealed packages; null before 1.0. */
+export function layoutBase(kitDir: string, target?: string): string | null
+/** The kit commit a copy at `ref` is pinned to (its provenance file, or `override`). */
+export function pinOfRef(
+  copy: string,
+  kitDir: string,
+  options?: { ref?: string; override?: string }
+): string | null
+export function createHomes(options: {
+  kitDir: string
+  pin: string
+  target: string
+  kitPin: Map<string, unknown>
+  kitTarget: Map<string, unknown>
+  layout?: LayoutHome
+  isKitOnly?: (p: string) => boolean
+  changes?: boolean
+}): {
+  homeOf: (oldPath: string) => FileHome
+  disagreements: ({ path: string } & Disagreement)[]
+  moves: unknown
+}
 
 export interface Comparison {
   identical: boolean

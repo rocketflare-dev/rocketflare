@@ -1284,3 +1284,121 @@ plugin tables beyond the examples, an app in `enforce` end to end, and Hyperdriv
 `migrations/`, and `removeSupersededDrops` plus the `db-check` after `db:generate`. R3 dispatches
 `db-check`, `parity` and `carry-migrations` (`docs/replant/database.md`). R5 owns the `replanted`
 schema; R3/R4 write it in that shape.
+
+---
+
+## As built: R2, the maps and the import rewriter
+
+**What it is.** `node scripts/replant/rewrite.mjs <replant worktree> [--apply] [--json]`
+(`scripts/replant/rewrite.mjs`, with `rewrite-lib.mjs` for the per-file work and `maps.mjs` for the
+maps; `scripts/replant.mjs rewrite …` once R3 dispatches it). It reads the copy's own code at
+`--from` (by default the branch the replant cut from), rewrites its imports for 1.0 and, with
+`--apply`, writes them into the worktree only (every path checked against the worktree's real path;
+the copy's main checkout and the kit checkout are refused). Items go to
+`.upgrade/replant-1.0.0/rewrite.json` in the worktree. Tests:
+`apps/web/tests/kit-only/replant-rewrite.test.ts`, on fixtures shared with R1's test
+(`apps/web/tests/kit-only/fixtures/replant-fixture.ts`).
+
+**The maps** (0.51.4 → this branch, built in about 5 s, cached under `.upgrade/replant/maps/` keyed by
+pin, target and the code's own hash): 1336 paths, 824 modules; per name 5112 entry, 1006 internal,
+1337 private, 318 gone, 2 renamed (`isAdminLevel` → `seesAllRows`, `dispatchScheduled` → `runCron`:
+the only ledger deprecations with an equal hash; the others become `deprecated` items), 8 ambiguous,
+3 external. A trimmed real record of each:
+
+```json
+{ "paths": {
+    "apps/web/src/api/services/jobs.ts": { "homes": ["packages/kit-core/src/jobs/internal/producer.ts"],
+      "kind": "sealed", "source": "layout", "tier": "kit-internal",
+      "spec": "@rocketflare/kit-core/jobs/internal/producer" },
+    "apps/web/src/db/schema/kit.ts": { "kind": "scaffold", "stub": "apps/web/src/db/schema/kit.ts",
+      "spec": "@rocketflare/kit-sdk/schema-symbols", "whole": { "spec": "@rocketflare/kit-sdk/schema-symbols" } },
+    "apps/web/tests/kit/integration.ts": { "homes": ["packages/kit-testkit/src/integration.ts"],
+      "spec": "@testkit/integration" } },
+  "symbols": {
+    "apps/web/src/api/middleware/permissions.ts": { "isAdminLevel": { "to": "renamed",
+      "spec": "@rocketflare/kit-sdk/auth", "name": "seesAllRows", "via": "declaration" } },
+    "apps/cli/src/context.ts": { "CommandContext": { "to": "entry", "spec": "@rocketflare/kit-cli/context",
+      "via": "home", "others": ["@rocketflare/kit-cli/plugins/api"] } },
+    "apps/web/src/api/scheduled.ts": { "runPruneAgentTurns": { "to": "gone", "replacement": null } } } }
+```
+
+**Decisions made here.**
+1. The stale `agents/tools` layout rows were fixed at the source of the comparison, not in the
+   layout: `kitLayoutHome` now follows a pin path through git's renames up to the layout's base
+   (the parent of the first commit adding `packages/kit-core/package.json`) before asking the
+   layout, since the layout was written after Phase A moved `services/agents/tools` to
+   `services/ai/tools`. R1's disagreements fell from 20 to 7; the 7 left are files 1.0 retired
+   (`entity-types`, `app-handlers`, `login-panel`, the CLI's package info, `utils/brand`, two
+   `CLAUDE.md`), which `GONE_MODULES` gives replacements for.
+2. Homes are one function, `createHomes()` in `inventory.mjs`, read by the inventory and the maps.
+3. The 83 deprecated stubs (files of only `export * from …`) are followed to their target; the
+   non-stub scaffold barrels (`@/plugins/api`, `@/plugins/api/ui`, `peers`) are kept as written,
+   which is what the maintainers kept.
+4. Where a name has several entries: its own home, then an entry the app-facing barrels re-export,
+   then the declaring file's entry, then the shortest; the rest are recorded as `others`.
+5. A name 1.0 no longer exports but still declares is `private` (`unexported: true`), not `gone`.
+6. A carried file is always rewritten from the copy's text, so a second run gives the same result
+   and the same item ids; a file that differs on disk was edited since and is reported `edited`,
+   never overwritten.
+7. An own file moves under `apps/web/src/<slug>/` when the nearest folder above it that held kit
+   files at the pin holds none in 1.0 (R10's rule); a path is never rewritten into 1.0's own file
+   (a `collision` item).
+8. Item kinds: `internal`, `private`, `gone`, `app-added-to-kit-module` (with `moveTo`),
+   `ambiguous-split`, `mock-of-sealed` (with the test-kit helper where one exists),
+   `unsafe-rename`, plus `deprecated`, `collision`, `unresolved`, `parse`.
+9. `declarationsBySource` and `namedSpecifierText` moved from convert's `plan.mjs` into
+   `packages/kit-tools/src/repository/specifiers.mjs` (private module) so convert and the rewriter
+   share them.
+
+**Step 6, measured.** example-hr and example-sales with their tests, taken from 0.51.4 in a scratch
+copy renamed to `ivy`, rewritten into a scratch replant worktree of this branch (examples removed),
+compared declaration by declaration with the maintainers' 1.0 files (29 files, 125 import
+declarations, dynamic imports and `vi.mock` included):
+
+| | declarations |
+|---|---|
+| third-party, untouched | 25 |
+| kept as written, as 1.0 has them | 60 |
+| scope given back only (`@ivy/shared/…` → `@rocketflare/shared/…`), as 1.0 has them | 28 |
+| rewritten to another module, exactly as 1.0 has them | 11 |
+| differ from 1.0 | 1 |
+| items | 0 |
+
+The one difference is not a mapping: 1.0's `example-hr/index.ts` no longer imports `toolCtx`
+because 1.0 moved its use into `server/tools.ts`. Every other line-level difference in the files is
+1.0 code the 0.51.4 examples did not have (the `lead-follow-up` agent, more icons, `useSearchParams`,
+new test helpers). The 11 rewrites: `../plugins/api` → `@rocketflare/kit-cli/plugins/api` (2),
+`../../db/schema/kit` → `@rocketflare/kit-sdk/schema-symbols` (2), `@/plugins/api/ui-wiring` →
+`@rocketflare/kit-sdk/ui-wiring` (2), `@ivy/shared/ai/prompts` →
+`@rocketflare/kit-contracts/ai/prompts`, `../pagination` → `@rocketflare/kit-contracts/pagination`
+(2), `../plugins/types` → `@rocketflare/kit-contracts/plugins/types` (2). 29 kit names given back,
+none of the app's. A second run: 29 unchanged, nothing written.
+
+Typecheck of the scratch 1.0 tree with the rewritten examples in place: web 0 errors in the
+example files, 1 elsewhere (`tests/kit-only/contract-builders.test.ts` expects the
+`example-sales.lead-follow-up` agent, which 0.51.4's example-sales has not: a feature, not an
+import); cli 0 errors.
+
+Two side measures. example-feature (27 files) is a package in 1.0, so its files are not where the
+1.0 ones are: 3 declarations exact, 14 differ (1.0 imports its contracts from
+`@rocketflare/plugin-example-feature/contracts` and the kit-sdk entries directly, where the rewrite
+keeps `@/plugins/api`), 95 in files 1.0 no longer has at that path; the rewriter skips installed
+plugins' files in a real run, and R8 owns them. As a stress, the kit's own 315 api/ui/config tests
+at 0.51.4 treated as own code: 1181 specifiers rewritten, 907 items (593 internal, 160 gone, 149
+private, 3 mock-of-sealed, 1 ambiguous-split, 1 deprecated): kit tests reach kit internals, as
+expected, and in a real copy they are not own code.
+
+**For the later slices.**
+- R3 dispatches `rewrite: () => import('./replant/rewrite.mjs').then(m => m.main(rest))` and runs
+  rewrite after plant, with `--from` the branch it cut from (or the state file's `copy.main`).
+- The agent loop works from `rewrite.json`: each item has `id`, `kind`, `file`, `line`,
+  `specifier`, `names`, `detail` and `candidates` (or `moveTo`, `helper`). Ids are stable while
+  the copy's text is; an item fixed by hand leaves its file `edited`, and a rerun does not undo it.
+- `--also <path>` rewrites a worktree file in place (an edited scaffold file R3 or R5 carried).
+- Plugin files and migrations are skipped (`skipped` in the plan): R8 and the migrations step.
+
+**Not verified.** No real copy was rewritten (the rule for this slice). The step-6 copy was renamed
+straight from a tag, so it has none of an upgraded copy's drift. Own code that imports kit
+internals heavily was measured only through the kit's own tests (the stress above). The fixture
+test covers `export *`, dynamic `import()`, `require()` and a namespace over a split module (an
+`ambiguous-split` item, not a rewrite); the measure has none of them.

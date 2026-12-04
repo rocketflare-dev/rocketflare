@@ -17,7 +17,13 @@ import { formatJson } from '../../repository/json-format.mjs'
 import { createExportReader } from '../../repository/module-exports.mjs'
 import { writePathProblem } from '../../repository/repo-paths.mjs'
 import { PACKAGE_SCOPE, packageOfPath } from '../../repository/source-roots.mjs'
-import { applyReplacements, requote, specifierLiterals } from '../../repository/specifiers.mjs'
+import {
+  applyReplacements,
+  declarationsBySource,
+  requote,
+  specifierLiterals,
+  namedSpecifierText as specifierText,
+} from '../../repository/specifiers.mjs'
 import { apiTableHashes, readApiTableState } from '../internal/api-table.mjs'
 import { BARRELS, barrelExportName, barrelTarget, hasBarrelLine } from '../internal/plugin-lib.mjs'
 import {
@@ -307,28 +313,6 @@ function createHostResolver(root) {
 }
 
 // ---------------------------------------------------------------- rewriting one file
-
-/** The import or re-export declaration each static specifier literal belongs to, by its start. */
-function declarationsBySource(file, text) {
-  const { program } = parseSync(file, text, { sourceType: 'module' })
-  const out = new Map()
-  for (const node of program.body) {
-    if (
-      (node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration') &&
-      node.source
-    ) {
-      out.set(node.source.start, node)
-    }
-  }
-  return out
-}
-
-/** `a`, `a as b`, `type a as b`, for one named specifier going to `name` in its new module. */
-function specifierText(s, name, isImport, wholeIsType) {
-  const typeKw = !wholeIsType && (isImport ? s.importKind : s.exportKind) === 'type' ? 'type ' : ''
-  const alias = isImport ? s.local.name : (s.exported.name ?? s.exported.value)
-  return `${typeKw}${name}${alias !== name ? ` as ${alias}` : ''}`
-}
 
 /**
  * Rewrite one file of the plugin at its new place. `ctx` carries the plan's maps. Returns

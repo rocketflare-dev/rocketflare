@@ -197,8 +197,53 @@ export function replantGate(version) {
   return { allowed: true, reason: null }
 }
 
-/** The kit's layout prediction for an old path: kit-packages + test-homes, built lazily. */
-export async function kitLayoutHome(kitDir = KIT_ROOT) {
+/**
+ * The pin's commit for the copy at `ref` (default its HEAD), read as `takeInventory` reads it, or
+ * null when it cannot be read (the inventory then reports why).
+ */
+export function pinOfRef(copy, kitDir, { ref = 'HEAD', override } = {}) {
+  try {
+    const head = commitOf(copy, ref)
+    if (!head) return null
+    const tree = lsTree(copy, head)
+    const prov = findProvenance(tree, oids => readBlobs(copy, oids))
+    if (!prov) return null
+    const pin = resolvePin(kitDir, prov.manifest.kit, override)
+    return pin.error ? null : pin.commit
+  } catch {
+    return null
+  }
+}
+
+/**
+ * The commit the layout was written against: the parent of the first commit on `target`'s history
+ * that made a kit package's manifest (`packages/kit-core/package.json`), or null when there is none
+ * (a kit with no packages yet, or a fixture).
+ */
+export function layoutBase(kitDir, target = 'HEAD') {
+  const r = tryGit(kitDir, [
+    'rev-list',
+    '--reverse',
+    target,
+    '--',
+    'packages/kit-core/package.json',
+  ])
+  const first = r.ok ? r.out.split('\n').find(Boolean) : null
+  if (!first) return null
+  return commitOf(kitDir, `${first}^`)
+}
+
+/**
+ * The kit's layout prediction for an old path: kit-packages + test-homes, built lazily.
+ *
+ * The layout (`scripts/lib/kit-layout.mjs`) and `test-homes.json` name the paths of the tree they
+ * were written against (`layoutBase`), not a pin's. A file that moved between the pin and that tree
+ * (the twelve `services/agents/tools/` files, moved to `services/ai/tools/` before the packages
+ * were cut) would otherwise be placed by whatever folder rule holds its OLD path, and the layout
+ * would disagree with git about a path it was never written for. Given `pin`, a pin path is first
+ * followed through git's renames from the pin to that tree, then placed.
+ */
+export async function kitLayoutHome(kitDir = KIT_ROOT, { pin = null, target = 'HEAD' } = {}) {
   const at = rel => pathToFileURL(path.join(kitDir, rel)).href
   const { KIT_PACKAGES, SHELL, movedPathOf } = await import(at('scripts/lib/kit-packages.mjs'))
   const { compileMap, classifyFile } = await import(at('scripts/lib/kit-boundaries.mjs'))
@@ -207,22 +252,97 @@ export async function kitLayoutHome(kitDir = KIT_ROOT) {
   const tests = new Map()
   for (const h of homes) tests.set(h.from, [...(tests.get(h.from) ?? []), h])
   const map = compileMap({ packages: KIT_PACKAGES, shell: SHELL, moved: new Set() })
+  const base = pin ? layoutBase(kitDir, target) : null
+  const before =
+    base && commitOf(kitDir, pin) !== base ? renameMap(kitDir, pin, base).renamed : null
+  const place = p => {
+    const rows = (tests.get(p) ?? []).filter(t => t.home !== 'kit-only')
+    if (rows.length > 0) return rows.length === 1 ? rows[0].to : rows.map(t => t.to)
+    if (tests.has(p)) return null
+    let c
+    try {
+      c = classifyFile(p, { map, domains: [] })
+    } catch {
+      return null
+    }
+    if (c.kind !== 'package') return null
+    return movedPathOf(c.group, p)
+  }
   return {
     tests,
+    base,
     layout(p) {
-      const rows = (tests.get(p) ?? []).filter(t => t.home !== 'kit-only')
-      if (rows.length > 0) return rows.length === 1 ? rows[0].to : rows.map(t => t.to)
-      if (tests.has(p)) return null
-      let c
-      try {
-        c = classifyFile(p, { map, domains: [] })
-      } catch {
-        return null
-      }
-      if (c.kind !== 'package') return null
-      return movedPathOf(c.group, p)
+      const then = before?.get(p)?.to
+      return place(then ?? p)
     },
   }
+}
+
+/**
+ * Where each kit file at the pin went in 1.0: git's rename map from the pin to the target checked
+ * against the layout's prediction (`resolveHome`), with the home's kind, tier and the kit's own line
+ * change. `{ homeOf(oldPath), disagreements, moves }`; `disagreements` covers every kit file at the
+ * pin, not only the ones a copy edited. The inventory and the replant's path map
+ * (`./maps.mjs`) both read homes through this, so the two never disagree. `changes: false` skips
+ * the kit's line counts (`kitChange` null), which the path map does not need.
+ */
+export function createHomes({
+  kitDir,
+  pin,
+  target,
+  kitPin,
+  kitTarget,
+  layout,
+  isKitOnly,
+  changes = true,
+}) {
+  const moves = renameMap(kitDir, pin, target)
+  const predict = layout ?? (() => null)
+  const kitOnly = isKitOnly ?? (() => false)
+  const exportsOf = packageExports(kitDir, kitTarget)
+  const gitHome = old => {
+    const r = moves.renamed.get(old)
+    return r
+      ? { status: 'renamed', to: r.to, score: r.score }
+      : moves.deleted.has(old)
+        ? { status: 'deleted', to: null, score: null }
+        : { status: moves.changes.has(old) ? 'modified' : 'unchanged', to: old, score: null }
+  }
+  // Every kit file at the pin, not only the edited ones: where git and the layout part.
+  const disagreements = []
+  for (const old of kitPin.keys()) {
+    if (kitOnly(old)) continue
+    const home = resolveHome(gitHome(old), predict(old), p => kitTarget.has(p))
+    if (home.disagreement) disagreements.push({ path: old, ...home.disagreement })
+  }
+  const homeOf = old => {
+    const git = gitHome(old)
+    const home = resolveHome(git, predict(old), p => kitTarget.has(p))
+    const kind = homeKindOf(home.path)
+    const module = kind.kind === 'sealed' ? kind.module : null
+    let change = null
+    if (home.path !== null && changes) {
+      if (home.source === 'git') {
+        change =
+          git.status === 'unchanged'
+            ? { added: 0, removed: 0, binary: false }
+            : moves.changes.get(old)
+      } else {
+        change = blobDiffCounts(kitDir, kitPin.get(old).oid, kitTarget.get(home.path).oid)
+      }
+    }
+    return {
+      path: home.path,
+      ...kind,
+      ...(kind.kind === 'sealed' ? { tier: tierOf(module, exportsOf(kind.package)) } : {}),
+      source: home.source,
+      ...(home.split ? { split: home.split } : {}),
+      status: git.status,
+      score: home.score,
+      kitChange: change ?? null,
+    }
+  }
+  return { homeOf, disagreements, moves }
 }
 
 /** The text of a blob, or null for a binary (by the pin's rule) or a missing one. */
@@ -372,52 +492,16 @@ export async function takeInventory(options) {
     })
 
     // ---- the kit's own move from the pin to 1.0, and the layout's prediction beside it
-    const moves = renameMap(kitDir, pin.commit, target)
-    const layout = options.layout ?? (() => null)
     const testHomes = options.testHomes ?? new Map()
-    const exportsOf = packageExports(kitDir, kitTarget)
-    const gitHome = old => {
-      const r = moves.renamed.get(old)
-      return r
-        ? { status: 'renamed', to: r.to, score: r.score }
-        : moves.deleted.has(old)
-          ? { status: 'deleted', to: null, score: null }
-          : { status: moves.changes.has(old) ? 'modified' : 'unchanged', to: old, score: null }
-    }
-    // Every kit file at the pin, not only the edited ones: where git and the layout part.
-    const disagreements = []
-    for (const old of kitPin.keys()) {
-      if (isKitOnly(old)) continue
-      const home = resolveHome(gitHome(old), layout(old), p => kitTarget.has(p))
-      if (home.disagreement) disagreements.push({ path: old, ...home.disagreement })
-    }
-    const homeOf = old => {
-      const git = gitHome(old)
-      const home = resolveHome(git, layout(old), p => kitTarget.has(p))
-      const kind = homeKindOf(home.path)
-      const module = kind.kind === 'sealed' ? kind.module : null
-      let change = null
-      if (home.path !== null) {
-        if (home.source === 'git') {
-          change =
-            git.status === 'unchanged'
-              ? { added: 0, removed: 0, binary: false }
-              : moves.changes.get(old)
-        } else {
-          change = blobDiffCounts(kitDir, kitPin.get(old).oid, kitTarget.get(home.path).oid)
-        }
-      }
-      return {
-        path: home.path,
-        ...kind,
-        ...(kind.kind === 'sealed' ? { tier: tierOf(module, exportsOf(kind.package)) } : {}),
-        source: home.source,
-        ...(home.split ? { split: home.split } : {}),
-        status: git.status,
-        score: home.score,
-        kitChange: change ?? null,
-      }
-    }
+    const { homeOf, disagreements } = createHomes({
+      kitDir,
+      pin: pin.commit,
+      target,
+      kitPin,
+      kitTarget,
+      layout: options.layout,
+      isKitOnly,
+    })
 
     // ---- the plugins the copy records
     const kitRepo = repoKey(prov.manifest.kit?.repo ?? pinManifest.kit?.repo)
@@ -1172,7 +1256,10 @@ export async function main(argv, { out = console.log, err = console.error } = {}
   }
   const kitDir = path.resolve(args.kit ?? KIT_ROOT)
   try {
-    const { layout, tests } = await kitLayoutHome(KIT_ROOT)
+    const { layout, tests } = await kitLayoutHome(KIT_ROOT, {
+      pin: pinOfRef(path.resolve(args.copy), kitDir, { override: args.pin }),
+      target: args.to ?? 'HEAD',
+    })
     const report = await takeInventory({
       copy: args.copy,
       kitDir,
