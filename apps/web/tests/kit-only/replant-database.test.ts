@@ -38,6 +38,20 @@ import { diffParity } from '../../../../scripts/replant/parity-lib.mjs'
 import { lex, SqlLexError, splitStatements } from '../../../../scripts/replant/sql-lexer.mjs'
 
 const WEB = path.resolve(import.meta.dirname, '../..')
+
+/**
+ * The two suites that run drizzle-kit and a whole crossing compare against the kit's own schema
+ * as 0.51.4 shipped it. A host with other plugins installed (the CI job that adds published
+ * plugins) composes their tables too, so its generated migration and its database hold more:
+ * those suites are about the kit's makeup and are skipped there.
+ */
+const OTHER_PLUGINS = ['.rocketflare.json', '.rocketflare.local.json']
+  .map(f => path.join(WEB, '../..', f))
+  .filter(f => fs.existsSync(f))
+  .flatMap(
+    f => (JSON.parse(fs.readFileSync(f, 'utf8')).surfaces ?? []) as { id: string; kind?: string }[]
+  )
+  .some(surface => surface.kind === 'plugin' && surface.id !== 'example-feature')
 const MIGRATIONS = path.join(WEB, 'migrations')
 const SCHEMA = path.join(WEB, 'src/db/schema/index.ts')
 /** The last migration every 0.51.x copy has; 0.51.0's folder is this one's up to it. */
@@ -387,7 +401,7 @@ function generate(dir: string): string {
   }
 }
 
-describe("drizzle-kit over a replanted app's migrations", () => {
+describe.skipIf(OTHER_PLUGINS)("drizzle-kit over a replanted app's migrations", () => {
   it('without the carry: one ALTER POLICY … TO per policy, never a drop and create', () => {
     const sql = generate(copyFolder('fixture_desk_app'))
     const statements = splitStatements(sql).map(s => s.text)
@@ -470,54 +484,56 @@ async function policyRoles(database: string): Promise<string[]> {
   }
 }
 
-describe.skipIf(EPHEMERAL)(`a 0.51 database replanted and rolled back${SKIPPED}`, () => {
-  beforeAll(async () => {
-    neonRelay = await relay()
-    for (const name of Object.values(databases)) await admin.unsafe(`CREATE DATABASE ${name}`)
-  })
+describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
+  `a 0.51 database replanted and rolled back${SKIPPED}`,
+  () => {
+    beforeAll(async () => {
+      neonRelay = await relay()
+      for (const name of Object.values(databases)) await admin.unsafe(`CREATE DATABASE ${name}`)
+    })
 
-  afterAll(async () => {
-    neonRelay?.close()
-    for (const name of Object.values(databases)) {
-      await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
-    }
-    await admin.unsafe(`DROP ROLE IF EXISTS ${legacy}`)
-    await admin.unsafe(`DROP ROLE IF EXISTS ${role}`)
-    await admin.unsafe(`DROP ROLE IF EXISTS ${freshRole}`)
-    await admin.end({ timeout: 5 })
-  })
+    afterAll(async () => {
+      neonRelay?.close()
+      for (const name of Object.values(databases)) {
+        await admin.unsafe(`DROP DATABASE IF EXISTS ${name} WITH (FORCE)`)
+      }
+      await admin.unsafe(`DROP ROLE IF EXISTS ${legacy}`)
+      await admin.unsafe(`DROP ROLE IF EXISTS ${role}`)
+      await admin.unsafe(`DROP ROLE IF EXISTS ${freshRole}`)
+      await admin.end({ timeout: 5 })
+    })
 
-  let copy = ''
-  let before: Awaited<ReturnType<typeof snapshotDatabase>>
-  beforeAll(async () => {
-    // The 0.51 copy: its role, its migrations, some rows in two tenants.
-    // As the 0.x `db:migrate` does it: role phase, migrations, grants phase.
-    copy = copyFolder(legacy)
-    await applyDbRoles({
-      databaseUrl: urlOf(databases.copy),
-      appDatabaseUrl: '',
-      role: legacy,
-      phase: 'role',
-      quiet: true,
-      env,
-    })
-    await runMigrations(urlOf(databases.copy), {
-      migrationsFolder: copy,
-      quiet: true,
-      env,
-      schema: false,
-    })
-    await applyDbRoles({
-      databaseUrl: urlOf(databases.copy),
-      appDatabaseUrl: '',
-      role: legacy,
-      phase: 'grants',
-      quiet: true,
-      env,
-    })
-    const db = postgres(urlOf(databases.copy), { max: 1, onnotice: () => {} })
-    try {
-      await db.unsafe(`
+    let copy = ''
+    let before: Awaited<ReturnType<typeof snapshotDatabase>>
+    beforeAll(async () => {
+      // The 0.51 copy: its role, its migrations, some rows in two tenants.
+      // As the 0.x `db:migrate` does it: role phase, migrations, grants phase.
+      copy = copyFolder(legacy)
+      await applyDbRoles({
+        databaseUrl: urlOf(databases.copy),
+        appDatabaseUrl: '',
+        role: legacy,
+        phase: 'role',
+        quiet: true,
+        env,
+      })
+      await runMigrations(urlOf(databases.copy), {
+        migrationsFolder: copy,
+        quiet: true,
+        env,
+        schema: false,
+      })
+      await applyDbRoles({
+        databaseUrl: urlOf(databases.copy),
+        appDatabaseUrl: '',
+        role: legacy,
+        phase: 'grants',
+        quiet: true,
+        env,
+      })
+      const db = postgres(urlOf(databases.copy), { max: 1, onnotice: () => {} })
+      try {
+        await db.unsafe(`
         INSERT INTO tenants (id, name, slug) VALUES
           ('00000000-0000-4000-8000-00000000000a', 'A', 'a'), ('00000000-0000-4000-8000-00000000000b', 'B', 'b');
         INSERT INTO tenant_settings (tenant_id) VALUES
@@ -525,124 +541,125 @@ describe.skipIf(EPHEMERAL)(`a 0.51 database replanted and rolled back${SKIPPED}`
         INSERT INTO activity_events (tenant_id, type) VALUES
           ('00000000-0000-4000-8000-00000000000a', 'x'), ('00000000-0000-4000-8000-00000000000a', 'y'),
           ('00000000-0000-4000-8000-00000000000b', 'z');`)
-    } finally {
-      await db.end({ timeout: 5 })
-    }
-    before = await snapshotDatabase(urlOf(databases.copy), env)
-    expect(await policyRoles(databases.copy)).toEqual([legacy])
-  })
-
-  it('renames, migrates, keeps every row and rule, and comes back', async () => {
-    // The replant's db:migrate: role (renames), migrations (carried + 1.0's), supplements, grants.
-    const renamed = await applyDbRoles({
-      databaseUrl: urlOf(databases.copy),
-      appDatabaseUrl: '',
-      role,
-      legacyRole: legacy,
-      phase: 'role',
-      quiet: true,
-      env,
-    })
-    expect(renamed.legacy?.outcome).toBe('renamed')
-    const replanted = replantedFolder()
-    await runMigrations(urlOf(databases.copy), {
-      migrationsFolder: replanted,
-      quiet: true,
-      env,
-      schema: SCHEMA,
-    })
-    await applyDbRoles({
-      databaseUrl: urlOf(databases.copy),
-      appDatabaseUrl: '',
-      role,
-      phase: 'grants',
-      quiet: true,
-      env,
+      } finally {
+        await db.end({ timeout: 5 })
+      }
+      before = await snapshotDatabase(urlOf(databases.copy), env)
+      expect(await policyRoles(databases.copy)).toEqual([legacy])
     })
 
-    // Parity, read under the other driver too: equal once the old role reads as the new one.
-    const after = await snapshotDatabase(urlOf(databases.copy), env)
-    const afterNeon = await snapshotDatabase(urlOf(databases.copy), {
-      DATABASE_DRIVER: 'neon',
-      NEON_LOCAL_PROXY: neonRelay?.url,
-    })
-    expect(afterNeon).toEqual(after)
-    expect(diffParity(before, after, { roleMap: { [legacy]: role } }), 'after').toEqual([])
-    expect(diffParity(before, after).length).toBeGreaterThan(0)
-    expect(before.tenants.activity_events).toEqual({
-      '00000000-0000-4000-8000-00000000000a': 2,
-      '00000000-0000-4000-8000-00000000000b': 1,
-    })
-    expect(await policyRoles(databases.copy)).toEqual([role])
-
-    // Rollback: the reverse rename, and the 0.51 tooling's migrate has nothing to do and works.
-    await admin.unsafe(`ALTER ROLE ${role} RENAME TO ${legacy}`)
-    await runMigrations(urlOf(databases.copy), {
-      migrationsFolder: copy,
-      quiet: true,
-      env,
-      schema: false,
-    })
-    await applyDbRoles({
-      databaseUrl: urlOf(databases.copy),
-      appDatabaseUrl: '',
-      role: legacy,
-      phase: 'all',
-      quiet: true,
-      env,
-    })
-    expect(await policyRoles(databases.copy)).toEqual([legacy])
-    expect(diffParity(before, await snapshotDatabase(urlOf(databases.copy), env))).toEqual([])
-  })
-
-  it('a database made from nothing takes the carried folder; the untouched one cannot', async () => {
-    await admin.unsafe(`CREATE ROLE ${freshRole} NOLOGIN`)
-    const replanted = replantedFolder(freshRole)
-    await runMigrations(urlOf(databases.fresh), {
-      migrationsFolder: replanted,
-      quiet: true,
-      env,
-      schema: SCHEMA,
-    })
-    expect(await policyRoles(databases.fresh)).toEqual([freshRole])
-    const untouched = copyFolder(`rf_rp_${suffix}_gone_app`)
-    const failed = await runMigrations(urlOf(databases.stale), {
-      migrationsFolder: untouched,
-      quiet: true,
-      env,
-      schema: false,
-    }).then(
-      () => null,
-      (error: Error & { cause?: Error }) => `${error.message} ${error.cause?.message ?? ''}`
-    )
-    expect(failed).toMatch(/CREATE POLICY[\s\S]*role "rf_rp_\w+_gone_app" does not exist/)
-  })
-
-  it('the command compares two snapshots and says what differs', async () => {
-    const dir = tempDir()
-    const a = path.join(dir, 'a.json')
-    const b = path.join(dir, 'b.json')
-    const snap = {
-      tables: { t: { rows: 2, rls: true, force: false } },
-      tenants: { t: { x: 2 } },
-      policies: [`t.p PERMISSIVE ALL TO ${legacy} USING (x) WITH CHECK (x)`],
-      grants: [],
-      defaults: [],
-      roles: [legacy],
-    }
-    fs.writeFileSync(a, JSON.stringify(snap))
-    fs.writeFileSync(
-      b,
-      JSON.stringify({
-        ...snap,
-        tenants: { t: { x: 1 } },
-        policies: [snap.policies[0]?.replace(legacy, 'rocketflare_app')],
-        roles: ['rocketflare_app'],
+    it('renames, migrates, keeps every row and rule, and comes back', async () => {
+      // The replant's db:migrate: role (renames), migrations (carried + 1.0's), supplements, grants.
+      const renamed = await applyDbRoles({
+        databaseUrl: urlOf(databases.copy),
+        appDatabaseUrl: '',
+        role,
+        legacyRole: legacy,
+        phase: 'role',
+        quiet: true,
+        env,
       })
-    )
-    expect(
-      (await parity(['compare', a, b, '--role-map', `${legacy}=rocketflare_app`])).lines
-    ).toEqual(['✖ table t, tenant x: 2 rows before, 1 after', '1 difference(s)'])
-    expect((await parity(['compare', a, b, '--role-map', 'x"=y'])).code).toBe(2)
-  })
-})
+      expect(renamed.legacy?.outcome).toBe('renamed')
+      const replanted = replantedFolder()
+      await runMigrations(urlOf(databases.copy), {
+        migrationsFolder: replanted,
+        quiet: true,
+        env,
+        schema: SCHEMA,
+      })
+      await applyDbRoles({
+        databaseUrl: urlOf(databases.copy),
+        appDatabaseUrl: '',
+        role,
+        phase: 'grants',
+        quiet: true,
+        env,
+      })
+
+      // Parity, read under the other driver too: equal once the old role reads as the new one.
+      const after = await snapshotDatabase(urlOf(databases.copy), env)
+      const afterNeon = await snapshotDatabase(urlOf(databases.copy), {
+        DATABASE_DRIVER: 'neon',
+        NEON_LOCAL_PROXY: neonRelay?.url,
+      })
+      expect(afterNeon).toEqual(after)
+      expect(diffParity(before, after, { roleMap: { [legacy]: role } }), 'after').toEqual([])
+      expect(diffParity(before, after).length).toBeGreaterThan(0)
+      expect(before.tenants.activity_events).toEqual({
+        '00000000-0000-4000-8000-00000000000a': 2,
+        '00000000-0000-4000-8000-00000000000b': 1,
+      })
+      expect(await policyRoles(databases.copy)).toEqual([role])
+
+      // Rollback: the reverse rename, and the 0.51 tooling's migrate has nothing to do and works.
+      await admin.unsafe(`ALTER ROLE ${role} RENAME TO ${legacy}`)
+      await runMigrations(urlOf(databases.copy), {
+        migrationsFolder: copy,
+        quiet: true,
+        env,
+        schema: false,
+      })
+      await applyDbRoles({
+        databaseUrl: urlOf(databases.copy),
+        appDatabaseUrl: '',
+        role: legacy,
+        phase: 'all',
+        quiet: true,
+        env,
+      })
+      expect(await policyRoles(databases.copy)).toEqual([legacy])
+      expect(diffParity(before, await snapshotDatabase(urlOf(databases.copy), env))).toEqual([])
+    })
+
+    it('a database made from nothing takes the carried folder; the untouched one cannot', async () => {
+      await admin.unsafe(`CREATE ROLE ${freshRole} NOLOGIN`)
+      const replanted = replantedFolder(freshRole)
+      await runMigrations(urlOf(databases.fresh), {
+        migrationsFolder: replanted,
+        quiet: true,
+        env,
+        schema: SCHEMA,
+      })
+      expect(await policyRoles(databases.fresh)).toEqual([freshRole])
+      const untouched = copyFolder(`rf_rp_${suffix}_gone_app`)
+      const failed = await runMigrations(urlOf(databases.stale), {
+        migrationsFolder: untouched,
+        quiet: true,
+        env,
+        schema: false,
+      }).then(
+        () => null,
+        (error: Error & { cause?: Error }) => `${error.message} ${error.cause?.message ?? ''}`
+      )
+      expect(failed).toMatch(/CREATE POLICY[\s\S]*role "rf_rp_\w+_gone_app" does not exist/)
+    })
+
+    it('the command compares two snapshots and says what differs', async () => {
+      const dir = tempDir()
+      const a = path.join(dir, 'a.json')
+      const b = path.join(dir, 'b.json')
+      const snap = {
+        tables: { t: { rows: 2, rls: true, force: false } },
+        tenants: { t: { x: 2 } },
+        policies: [`t.p PERMISSIVE ALL TO ${legacy} USING (x) WITH CHECK (x)`],
+        grants: [],
+        defaults: [],
+        roles: [legacy],
+      }
+      fs.writeFileSync(a, JSON.stringify(snap))
+      fs.writeFileSync(
+        b,
+        JSON.stringify({
+          ...snap,
+          tenants: { t: { x: 1 } },
+          policies: [snap.policies[0]?.replace(legacy, 'rocketflare_app')],
+          roles: ['rocketflare_app'],
+        })
+      )
+      expect(
+        (await parity(['compare', a, b, '--role-map', `${legacy}=rocketflare_app`])).lines
+      ).toEqual(['✖ table t, tenant x: 2 rows before, 1 after', '1 difference(s)'])
+      expect((await parity(['compare', a, b, '--role-map', 'x"=y'])).code).toBe(2)
+    })
+  }
+)
