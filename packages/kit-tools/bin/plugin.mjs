@@ -198,6 +198,9 @@ import {
   pluginWorkDir,
   readPackageRelease,
   renderPackagePlan,
+  renderTreeToPackage,
+  treeFolders,
+  treeToPackageReport,
   unsupportedManifestProblems,
   writeDiffs,
 } from '../src/plugins/package/plugin-package.mjs'
@@ -1675,7 +1678,7 @@ function cmdUpgrade(args, host) {
     packageAtTarget('package.json') &&
     !packageAtTarget(PLUGIN_MANIFEST_FILE)
   )
-    return refuseTreeToPackage(id, surface, toVersion ?? to)
+    return refuseTreeToPackage(id, surface, toVersion ?? to, { m, from, to, subdir, host })
 
   const notes = notesBetween(m, to, {
     after: source.version ?? null,
@@ -4526,22 +4529,73 @@ function cmdRemovePackage(args, host, surface) {
 }
 
 /**
- * A plugin installed as a copied tree whose next release is a package: not ported in this kit.
- * The steps that are safe by hand, said exactly.
+ * A plugin installed as a copied tree whose next release is a package: not ported in this kit, and
+ * nothing is written. What it means for this app is worked out first, read only: the files of the
+ * tree the app changed since it was installed (compared with that release, each diff written under
+ * `.upgrade/`) with their homes in the package, and whether the package's tables are the tree's.
+ * Then the steps, each one command with its own plan and git's undo.
  */
-function refuseTreeToPackage(id, surface, to) {
+function refuseTreeToPackage(id, surface, to, { m, from, to: toRef, subdir, host }) {
+  const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
+  const outOfRepo = rel => (subdir === '' ? rel : rel.slice(subdir.length + 1))
+  const appFiles = treeFolders(id).flatMap(f => filesUnder(f.slice(0, -1)))
+  const pinnedFiles = treeFolders(id).flatMap(f => m.listFiles(from, inRepo(f)).map(outOfRepo))
+  const targetFiles = m
+    .listFiles(toRef, subdir)
+    .map(outOfRepo)
+    .filter(f => !f.startsWith('docs/upgrades/'))
+  const json = (ref, file) => {
+    const r = m.tryShow(ref, inRepo(file))
+    try {
+      return r.ok ? JSON.parse(r.out) : null
+    } catch {
+      return null
+    }
+  }
+  const readDisk = rel =>
+    lstatSync(abs(rel)).isSymbolicLink()
+      ? Buffer.from(readlinkSync(abs(rel)))
+      : readFileSync(abs(rel))
+  const report = treeToPackageReport({
+    id,
+    appFiles,
+    appBytes: readDisk,
+    pinned: {
+      files: pinnedFiles,
+      bytes: rel => Buffer.from(materialise(m.showRaw(from, inRepo(rel)), host.names, rel)),
+    },
+    same: (rel, disk, was) =>
+      disk.equals(was) || disk.equals(Buffer.from(formattedLikeAdd(rel, was))),
+    targetFiles,
+    tables: {
+      before: json(from, PLUGIN_MANIFEST_FILE)?.schema?.tables ?? [],
+      after: json(toRef, PACKAGE_PLUGIN_MANIFEST)?.schema?.tables ?? [],
+    },
+  })
+  const work = pluginWorkDir(REPO_ROOT, id, 'to-package')
+  rmSync(work, { recursive: true, force: true })
+  for (const f of report.files) {
+    const rel = `${f.path}.diff`
+    if (writePathProblem(work, rel)) continue
+    mkdirSync(path.dirname(path.join(work, rel)), { recursive: true })
+    writeFileSync(path.join(work, rel), f.diff)
+  }
+  const appRoot = surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`
+  const repoArg = `${surface.source?.repo ?? '<repo>'}@${toRef}${subdir ? ` --subdir ${subdir}` : ''}`
   warn(
-    `error: ${id}'s release ${to} is a plugin package (packages/plugin-${id}/), and ${id} is installed here as a copied tree (${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/).`,
-    'An upgrade does not move a plugin from one shape to the other: what the app changed in the tree has no place to go in a sealed package.',
+    `error: ${id}'s release ${to} is a plugin package (packages/plugin-${id}/), and ${id} is installed here as a copied tree (${appRoot}/).`,
+    'An upgrade does not move a plugin from one shape to the other in one step: the tree is removed by its own plan, then the package is added by its own.',
     '',
-    'By hand, in this order (each step is one commit git can undo):',
-    `  1. git diff the tree against its release to keep what you changed: pnpm plugin upgrade ${id} --to <its installed release> shows nothing to do when it is clean`,
-    `  2. pnpm plugin remove ${id} --apply            (removes the tree, barrels and surface; tables stay)`,
-    `  3. pnpm plugin add ${surface.source?.repo ?? '<repo>'}@${to}${surface.source?.subdir ? ` --subdir ${surface.source.subdir}` : ''}   (read the plan), then the same with --apply`,
-    `  4. pnpm db:generate --name plugin-${id}       (expected empty: the tables keep their names; read any SQL before db:migrate)`,
-    '  5. carry your changes into the scaffold files under apps/web/src/plugins/<id>/ (they are yours), or `pnpm kit:own plugin-<id> patch` for the package',
+    ...renderTreeToPackage(report, { id, diffsAt: path.relative(REPO_ROOT, work) }),
     '',
-    'Nothing written.'
+    'By hand, in this order (each step prints its plan first; commit after each, so git can undo it):',
+    `  1. keep what you changed: the diffs above are under ${path.relative(REPO_ROOT, work)}/ (ignored by git), and git keeps the tree after step 2`,
+    `  2. pnpm plugin remove ${id}, read the plan, then the same with --apply (add --force-app-owned if it stops for files you changed in the plugin's app-owned paths). Its tables stay`,
+    `  3. pnpm plugin add ${repoArg}, read the plan, then the same with --apply`,
+    `  4. pnpm db:generate --name plugin-${id}-package   (see "Tables" above; read any SQL before pnpm db:migrate)`,
+    '  5. carry each change listed above to its new home, then pnpm gate',
+    '',
+    'Nothing written in the app.'
   )
   return 1
 }

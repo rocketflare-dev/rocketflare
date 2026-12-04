@@ -15,11 +15,14 @@ import {
   fetchPackageRelease,
   installedPackage,
   packageFindings,
+  packageHomeOf,
   planPackageAdd,
   planPackageRemove,
   planPackageUpgrade,
   readPackageRelease,
   renderPackagePlan,
+  renderTreeToPackage,
+  treeToPackageReport,
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
@@ -633,5 +636,87 @@ describe('formats and the release a patch was made on', () => {
       source: { repo: repo.root, commit: null },
     })
     refused(t, plan, 'is not the one installed here')
+  })
+})
+
+describe('a tree plugin whose next release is a package: the read-only report', () => {
+  const id = 'orders'
+  const target = [
+    'package.json',
+    'plugin.json',
+    'src/server.ts',
+    'src/services/tax.ts',
+    'src/contracts/index.ts',
+    'scaffold/apps/web/src/plugins/orders/ui/pages/list.tsx',
+  ]
+  it('names each file the app changed, added or deleted, with its home in the package', () => {
+    const disk: Record<string, string> = {
+      'apps/web/src/plugins/orders/services/tax.ts': 'export const tax = 0.3\n',
+      'apps/web/src/plugins/orders/ui/pages/list.tsx': 'export const List = 1\n',
+      'apps/web/src/plugins/orders/mine.ts': 'export const mine = 1\n',
+      'packages/shared/src/plugins/orders/index.ts': 'export const shared = 1\n',
+    }
+    const was: Record<string, string> = {
+      'apps/web/src/plugins/orders/services/tax.ts': 'export const tax = 0.2\n',
+      'apps/web/src/plugins/orders/ui/pages/list.tsx': 'export const List = 1\n',
+      'apps/web/src/plugins/orders/gone.ts': 'export const gone = 1\n',
+      'packages/shared/src/plugins/orders/index.ts': 'export const shared = 1\n',
+    }
+    const report = treeToPackageReport({
+      id,
+      appFiles: Object.keys(disk),
+      appBytes: rel => Buffer.from(disk[rel]),
+      pinned: { files: Object.keys(was), bytes: rel => Buffer.from(was[rel]) },
+      same: (_rel, a, b) => a.equals(b),
+      targetFiles: target,
+      tables: { before: ['orders_items'], after: ['orders_items'] },
+    })
+    expect(report.files.map(f => [f.path, f.change, f.home.kind, f.home.path])).toEqual([
+      ['apps/web/src/plugins/orders/gone.ts', 'deleted', 'none', null],
+      ['apps/web/src/plugins/orders/mine.ts', 'added', 'none', null],
+      [
+        'apps/web/src/plugins/orders/services/tax.ts',
+        'changed',
+        'engine',
+        'packages/plugin-orders/src/services/tax.ts',
+      ],
+    ])
+    expect(report.files[2].diff).toContain('+export const tax = 0.3')
+    const text = renderTreeToPackage(report, { id, diffsAt: '.upgrade/x' }).join('\n')
+    expect(text).toContain('kit:own plugin-orders patch')
+    expect(text).toContain('should emit nothing')
+  })
+
+  it('says db:generate will emit SQL when the tables differ', () => {
+    const report = treeToPackageReport({
+      id,
+      appFiles: [],
+      appBytes: () => Buffer.from(''),
+      pinned: { files: [], bytes: () => Buffer.from('') },
+      same: () => true,
+      targetFiles: target,
+      tables: { before: ['orders_items', 'orders_old'], after: ['orders_items', 'orders_new'] },
+    })
+    expect(report.tables).toEqual({
+      same: ['orders_items'],
+      added: ['orders_new'],
+      dropped: ['orders_old'],
+    })
+    const text = renderTreeToPackage(report, { id, diffsAt: '.upgrade/x' }).join('\n')
+    expect(text).toContain('WILL emit SQL')
+    expect(text).toContain('nothing of yours to carry over')
+  })
+
+  it('maps a scaffold page to its scaffold path, by path or by name', () => {
+    expect(packageHomeOf(id, 'apps/web/src/plugins/orders/ui/pages/list.tsx', target)).toEqual({
+      kind: 'scaffold',
+      path: 'apps/web/src/plugins/orders/ui/pages/list.tsx',
+      guessed: false,
+    })
+    expect(packageHomeOf(id, 'packages/shared/src/plugins/orders/index.ts', target)).toEqual({
+      kind: 'engine',
+      path: 'packages/plugin-orders/src/contracts/index.ts',
+      guessed: false,
+    })
   })
 })

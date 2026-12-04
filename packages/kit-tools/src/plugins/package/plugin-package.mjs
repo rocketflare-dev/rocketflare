@@ -816,9 +816,9 @@ export function planPackageAdd(input) {
     return refuse(
       plan,
       'release',
-      `the release of ${id} does not match its own release.json, so nothing in it is used`,
+      `the release of ${id} fails the checks below (its files against its own release.json, and what a plugin release may name), so nothing in it is used`,
       release.problems,
-      ['report it to the plugin: a release must hash as its manifest says. Nothing was written.']
+      ["report it to the plugin's author. Nothing was written."]
     )
   const pluginJson = release.pluginJson
   const packageJson = release.packageJson
@@ -1049,7 +1049,7 @@ export function planPackageUpgrade(input) {
     return refuse(
       plan,
       'release',
-      `release ${plan.to ?? '?'} of ${id} does not match its own release.json, so nothing in it is used`,
+      `release ${plan.to ?? '?'} of ${id} fails the checks below (its files against its own release.json, and what a plugin release may name), so nothing in it is used`,
       target.problems
     )
   const unsupported = unsupportedManifestProblems(
@@ -2077,4 +2077,123 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'pnpm kit:verify names the difference'
     )
   return out
+}
+
+// ------------------------------------------------------------------ a tree plugin's package major
+
+/** The three folders a tree plugin occupies in an app, each ending in `/`. */
+export const treeFolders = id => [
+  `apps/web/src/plugins/${id}/`,
+  `packages/shared/src/plugins/${id}/`,
+  `apps/cli/src/plugins/${id}/`,
+]
+
+/**
+ * Where a file of a tree plugin lives in its package release: `{ kind: 'scaffold' | 'engine' |
+ * 'none', path, guessed }`. The same app path under the package's `scaffold/` is the scaffold (the
+ * app's own after the add); else the tree's folder maps onto the engine's `src/` (the web tree to
+ * `src/`, the shared tree to `src/contracts/`, the CLI tree to `src/cli/`); else a file of the
+ * same name, when only one has it (`guessed`).
+ */
+export function packageHomeOf(id, rel, targetFiles) {
+  const files = new Set(targetFiles)
+  if (files.has(`${PLUGIN_SCAFFOLD_DIR}/${rel}`))
+    return { kind: 'scaffold', path: rel, guessed: false }
+  const [web, shared, cli] = treeFolders(id)
+  const candidates = rel.startsWith(web)
+    ? [`src/${rel.slice(web.length)}`]
+    : rel.startsWith(shared)
+      ? [`src/contracts/${rel.slice(shared.length)}`, `src/${rel.slice(shared.length)}`]
+      : rel.startsWith(cli)
+        ? [`src/cli/${rel.slice(cli.length)}`]
+        : []
+  const hit = candidates.find(c => files.has(c))
+  if (hit) return { kind: 'engine', path: `${packageDirOf(id)}/${hit}`, guessed: false }
+  const name = path.posix.basename(rel)
+  const named = targetFiles.filter(f => path.posix.basename(f) === name)
+  if (named.length === 1) {
+    const f = named[0]
+    return f.startsWith(`${PLUGIN_SCAFFOLD_DIR}/`)
+      ? { kind: 'scaffold', path: f.slice(PLUGIN_SCAFFOLD_DIR.length + 1), guessed: true }
+      : { kind: 'engine', path: `${packageDirOf(id)}/${f}`, guessed: true }
+  }
+  return { kind: 'none', path: null, guessed: false }
+}
+
+/**
+ * What moving an installed tree plugin to its package major means for this app, read only: every
+ * file of its three folders the app changed, added or deleted since the release it was installed
+ * at, each with its diff and its home in the package release, and whether the package's tables
+ * are the tree's (so `pnpm db:generate` after the move should emit nothing for them).
+ *
+ * `appFiles` are the files on disk in the tree's folders; `pinned` the installed release in this
+ * app's names (`files`, app paths; `bytes(rel)`); `same(rel, disk, pinned)` decides an untouched
+ * file (as `add` would have formatted it); `targetFiles` the package release's files
+ * (package-relative); `tables` the old and new `schema.tables`.
+ */
+export function treeToPackageReport({ id, appFiles, appBytes, pinned, same, targetFiles, tables }) {
+  const files = []
+  const inTree = rel => treeFolders(id).some(f => rel.startsWith(f))
+  const pinnedSet = new Set(pinned.files.filter(inTree))
+  for (const rel of [...new Set([...appFiles.filter(inTree), ...pinnedSet])].sort(byteOrder)) {
+    const disk = appFiles.includes(rel) ? appBytes(rel) : null
+    const was = pinnedSet.has(rel) ? pinned.bytes(rel) : null
+    if (disk && was && same(rel, disk, was)) continue
+    const change = !was ? 'added' : !disk ? 'deleted' : 'changed'
+    files.push({
+      path: rel,
+      change,
+      home: packageHomeOf(id, rel, targetFiles),
+      diff: createFilePatch(rel, was ? latin1(was) : null, disk ? latin1(disk) : null),
+    })
+  }
+  const before = new Set(tables.before ?? [])
+  const after = new Set(tables.after ?? [])
+  return {
+    files,
+    tables: {
+      same: [...after].filter(t => before.has(t)).sort(),
+      added: [...after].filter(t => !before.has(t)).sort(),
+      dropped: [...before].filter(t => !after.has(t)).sort(),
+    },
+  }
+}
+
+/** The report as the lines `plugin upgrade` prints before the steps. */
+export function renderTreeToPackage(report, { id, diffsAt }) {
+  const lines = []
+  if (report.files.length === 0)
+    lines.push(
+      `Your ${id} tree is as it was installed: nothing of yours to carry over (compared with its release, file by file).`
+    )
+  else {
+    lines.push(
+      `Files of the ${id} tree you changed, added or deleted since it was installed (${report.files.length}); each diff is in ${diffsAt}/:`
+    )
+    for (const f of report.files) {
+      const home =
+        f.change === 'added' && f.home.kind === 'none'
+          ? `→ yours: after the add, keep it under apps/web/src/plugins/${id}/ (the scaffold's folder) or move it to a domain of your own`
+          : f.change === 'deleted' && f.home.kind === 'none'
+            ? '→ gone from the package release too: nothing to carry'
+            : f.home.kind === 'scaffold'
+              ? `→ ${f.home.path} (scaffold: yours after the add; make the change there)`
+              : f.home.kind === 'engine'
+                ? `→ ${f.home.path} (sealed engine: \`pnpm kit:own ${pluginPackageId(id)} patch\`, or ask the plugin for a seam)`
+                : '→ no file of that name in the package release: read its notes for where it went'
+      lines.push(
+        `  ${f.change.padEnd(8)} ${f.path}  ${home}${f.home.guessed ? ' (matched by name)' : ''}`
+      )
+    }
+  }
+  const t = report.tables
+  if (t.added.length === 0 && t.dropped.length === 0)
+    lines.push(
+      `Tables: the package declares the tree's (${t.same.join(', ') || 'none'}), so \`pnpm db:generate\` after the move should emit nothing for them. Compared by name only: read any SQL it writes before \`pnpm db:migrate\`.`
+    )
+  else
+    lines.push(
+      `Tables: the package ${t.added.length ? `adds ${t.added.join(', ')}` : ''}${t.added.length && t.dropped.length ? ' and ' : ''}${t.dropped.length ? `no longer declares ${t.dropped.join(', ')}` : ''}, so \`pnpm db:generate\` after the move WILL emit SQL${t.dropped.length ? ', a DROP among it: keep the data first (`pnpm plugin remove --archive` copies the tables)' : ''}. Read it before \`pnpm db:migrate\`.`
+    )
+  return lines
 }

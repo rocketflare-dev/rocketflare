@@ -197,3 +197,33 @@ export function packageFindings(
   id: string,
   options?: { appOwned?: boolean }
 ): PackageFinding[]
+
+export function treeFolders(id: string): string[]
+export interface PackageHome {
+  kind: 'scaffold' | 'engine' | 'none'
+  path: string | null
+  guessed: boolean
+}
+export function packageHomeOf(id: string, rel: string, targetFiles: string[]): PackageHome
+export interface TreeToPackageReport {
+  files: {
+    path: string
+    change: 'changed' | 'added' | 'deleted'
+    home: PackageHome
+    diff: string
+  }[]
+  tables: { same: string[]; added: string[]; dropped: string[] }
+}
+export function treeToPackageReport(input: {
+  id: string
+  appFiles: string[]
+  appBytes: (rel: string) => Buffer
+  pinned: { files: string[]; bytes: (rel: string) => Buffer }
+  same: (rel: string, disk: Buffer, pinned: Buffer) => boolean
+  targetFiles: string[]
+  tables: { before?: string[]; after?: string[] }
+}): TreeToPackageReport
+export function renderTreeToPackage(
+  report: TreeToPackageReport,
+  options: { id: string; diffsAt: string }
+): string[]
