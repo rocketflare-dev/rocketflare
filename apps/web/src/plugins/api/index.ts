@@ -400,7 +400,11 @@ import type {
 import { type WorkflowCtx, workflowCtxOn } from '@rocketflare/kit-sdk/workflow'
 import { contracts } from '@rocketflare/shared/contracts'
 import type { AppConfig } from '../../config'
-import { appEnvHost, appUnits } from '../../units/app-units'
+import { appEnvHost, appUnits, readsAssembledApp } from '../../units/app-units'
+
+// The members below read the assembled app when called: a test importing this file has the app
+// assembled before its tests run (`units/app-units.ts`).
+readsAssembledApp()
 
 /**
  * The app's platform over a plugin's bindings, built as the host builds every invocation's

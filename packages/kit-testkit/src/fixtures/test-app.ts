@@ -11,9 +11,11 @@
  * service before the test file's `vi.mock` calls exist, so a mocked barrel would never be read
  * (`packages/kit-testkit/src/setup/api-setup.ts` says the same of the client). So nothing is imported when the loader is
  * registered. A test kit module that reads the app synchronously says so on import
- * ({@link needTestApp}), and each project's setup file runs {@link preloadTestApp} as a
- * `beforeAll`: after the test file's own imports and mocks, before its hooks and tests. A read
- * before that (while the file is being collected) fails naming the fix.
+ * ({@link needTestApp}), and so may the app's own modules that read the assembled app when called
+ * (the `wanted` the app passes with its loader: its plugin API does); each project's setup file
+ * runs {@link preloadTestApp} as a `beforeAll`: after the test file's own imports and mocks,
+ * before its hooks and tests. A read before that (while the file is being collected) fails naming
+ * the fix.
  *
  * Async readers (`request`, `withServerPlugins`, the cron and email dispatchers) await
  * {@link loadTestApp} themselves, so they work wherever the loader was registered.
@@ -84,7 +86,18 @@ interface TestApp {
 
 type TestAppLoader = () => Promise<TestApp>
 
+/** How the app registers its loader ({@link provideTestApp}). */
+export interface TestAppOptions {
+  /**
+   * Whether a module of the app's that reads the assembled app when CALLED has been imported (its
+   * plugin API, which a plugin's own test imports without any test kit module). Asked in the
+   * `beforeAll`, after the file's imports: when true the app is loaded, as for a test kit reader.
+   */
+  readonly wanted?: () => boolean | Promise<boolean>
+}
+
 let loader: TestAppLoader | null = null
+let appWanted: TestAppOptions['wanted'] | null = null
 let loading: Promise<TestApp> | null = null
 let loaded: TestApp | null = null
 let wanted = false
@@ -96,8 +109,10 @@ let loadedUi: UiHarness | null = null
  * Called by the app's `tests/test-app.ts`. Registering imports nothing. A setup file runs again for
  * every file of a shared-registry project; the first registration stands, so the app loads once.
  */
-export function provideTestApp(load: TestAppLoader): void {
-  loader ??= load
+export function provideTestApp(load: TestAppLoader, options: TestAppOptions = {}): void {
+  if (loader) return
+  loader = load
+  appWanted = options.wanted ?? null
 }
 
 const NOT_PROVIDED =
@@ -142,10 +157,12 @@ export function needTestKitUi(): void {
 
 /**
  * For each project's setup file, as a `beforeAll`: load the app when a test kit module the test
- * file imported reads it synchronously, and its UI assembly when one renders through it.
+ * file imported reads it synchronously, or a module of the app's that reads it when called was
+ * imported (the app's `wanted`), and its UI assembly when a test kit module renders through it.
  */
 export async function preloadTestApp(): Promise<void> {
-  if (!wanted || !loader) return
+  if (!loader) return
+  if (!wanted && !(appWanted && (await appWanted()))) return
   const app = await loadTestApp()
   if (wantedKitUi) {
     loadedKitUi ??= await app.kitUi()

@@ -61,9 +61,13 @@ Every module has one of three tiers, and its path shows which:
 
 ## How it works
 
-`apps/web/tests/test-app.ts` calls `provideTestApp({ ... })` once; every fixture that needs the app
-reads it through `testApp()` (`fixtures/test-app.ts`): the kit and its platform, the units, the
-schema, the entry points. The UI harness is handed in the same way and loaded lazily
+`apps/web/tests/test-app.ts` calls `provideTestApp(loader, { wanted })` once; every fixture that
+needs the app reads it through `testApp()` (`fixtures/test-app.ts`): the kit and its platform, the
+units, the schema, the entry points. The setup files load it in a `beforeAll`, after a file's
+imports and `vi.mock` calls, when a test kit module the file imported reads it or the app's
+`wanted` says one of its own modules does (its plugin API, which a plugin's test may import with
+no test kit module at all). The app's shared-registry projects load it before each file instead
+(`apps/web/tests/shared-setup.ts`). The UI harness is handed in the same way and loaded lazily
 (`testAppUi()`), so a test that renders calls `renderWithProviders` in a hook or a test, never at
 module scope.
 

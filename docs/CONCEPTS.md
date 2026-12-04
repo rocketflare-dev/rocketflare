@@ -4690,12 +4690,16 @@ read for shape (a module-state export is caught only in review), and `definePubl
 its call, not by the id it is handed (the config test compares that at runtime); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
-write by hand. Four shell readers still take `serverUnits` from the barrel rather than a list
+write by hand. Three shell readers still take `serverUnits` from the barrel rather than a list
 they are handed: the agent registry (`AGENTS`, read once and memoised — the agent-key enum is
-frozen at import, so a fixture spliced in later is not seen there), the peer extension points'
-deprecated zero-context forms (`plugins/api/peers.ts`; `extensions(ctx, key)` reads `ctx.units`),
-and the plugin-only login methods and SSO policy (`/auth/methods`,
-`units/sso.ts` — slots a kit unit cannot declare).
+frozen at import, so a fixture spliced in later is not seen there), and the plugin-only login
+methods and SSO policy (`/auth/methods`, `units/sso.ts` — slots a kit unit cannot declare). The
+peer extension points' deprecated zero-context forms (`plugins/api/peers.ts`; their forms,
+`extensions(ctx, key)`, read `ctx.units`) read the assembled app (`units/app-units.ts`), as
+`@/plugins/api` does: neither server-side plugin entry loads the barrel, so a plugin's test may
+import the plugin's own entry first. A test has the app loaded for it: before each file's imports
+in the shared-registry projects (`tests/shared-setup.ts`), after them in an isolated project when
+the file imported the plugin API (`tests/test-app.ts`).
 
 ## 21. The kit's API: what is public, who acts, what conformance proves
 

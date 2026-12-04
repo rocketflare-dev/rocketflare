@@ -7,13 +7,14 @@
  * `allTables(ctx.db)` (`@rocketflare/kit-sdk/db`, the schema the handle was opened over). These
  * stay for published plugins built before those forms; the barrel does not re-export them.
  *
- * **Both are FUNCTIONS, and that is not a style choice.** This module reads
- * `apps/web/src/plugins/server.ts`, which imports every installed plugin, which imports this
- * module — a cycle, whichever way round the app is entered. Evaluated at MODULE scope, one side
- * finds `serverUnits` still `undefined`, and the failure is `undefined.flatMap` at IMPORT time:
- * the Worker never starts, and which entry point loses the race depends on nothing a reader can
- * see. Read at CALL time, live bindings make it always defined. `docs/CONCEPTS.md` §16 has the
- * measurement and `services/access.ts` carries the same note.
+ * **They read the assembled app, never the plugin barrel.** Every installed plugin imports this
+ * module. Were it to import the unit list (`units/server.ts`, and through it the plugin barrel), a
+ * module that enters a plugin first (a plugin's own test importing its entry) would load the
+ * barrel while that plugin's entry is still evaluating, and the barrel would hold `undefined` for
+ * it: `UnitListError` at the first read, and under a shared module registry at every later test
+ * file's read too. So they read the units `src/kit.ts` hands in (`units/app-units.ts`), at call
+ * time, as `@/plugins/api` does. The Worker assembles the app before any call; a test's harness
+ * assembles it before the file's tests, because importing this module says it is read.
  */
 
 import {
@@ -21,7 +22,9 @@ import {
   extensions as extensionsIn,
 } from '@rocketflare/kit-sdk/units'
 import * as schema from '../../db/schema'
-import { serverUnits } from '../../units/server'
+import { appUnits, readsAssembledApp } from '../../units/app-units'
+
+readsAssembledApp()
 
 /**
  * Everything every installed plugin contributed under one `extensions` key. The owning plugin
@@ -31,7 +34,7 @@ import { serverUnits } from '../../units/server'
  * from the context's units.
  */
 export function extensions(key: string): readonly unknown[] {
-  return extensionsIn({ units: serverUnits }, key)
+  return extensionsIn({ units: appUnits() }, key)
 }
 
 /**
@@ -41,7 +44,7 @@ export function extensions(key: string): readonly unknown[] {
  * read from the context's units.
  */
 export function extensionSources(key: string): readonly string[] {
-  return extensionSourcesIn({ units: serverUnits }, key)
+  return extensionSourcesIn({ units: appUnits() }, key)
 }
 
 /** The merged drizzle schema: every core table AND every installed plugin's. */

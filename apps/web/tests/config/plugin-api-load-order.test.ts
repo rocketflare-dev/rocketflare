@@ -1,8 +1,17 @@
 /**
- * `@/plugins/api` must finish loading before any plugin module evaluates against it.
+ * `@/plugins/api` must finish loading before any plugin module evaluates against it, and neither
+ * server-side plugin entry may load the server barrel.
  *
- * The plugin API and the server barrel are in a cycle by design: `peers.ts` reads the barrel, and
- * a handful of kit modules read it at module scope. Enter the app through one plugin's module
+ * **No entry reaches the barrel.** Every tree plugin imports `@/plugins/api` and many import
+ * `@/plugins/api/peers`. Were either to reach `plugins/server.ts` at load, a test whose first
+ * import is the plugin's own entry would load the barrel while that entry is still evaluating: the
+ * barrel holds `undefined` for it, `UnitListError` follows at the first read of the unit list, and
+ * under a shared module registry every later test file in the worker fails the same way (the 1.0
+ * test kit loads the app only after a file's imports). Both read the assembled app at call time
+ * instead (`units/app-units.ts`), and the test harness assembles it before such a file's tests.
+ *
+ * **The order of the re-exports.** The plugin API and the server barrel were in a cycle by design,
+ * and a handful of kit modules read it at module scope. Enter the app through one plugin's module
  * (which is what a plugin's own test file does) and the chain is: plugin A → `@/plugins/api` →
  * … → `plugins/server.ts` → plugin B → `@/plugins/api` again, which is still loading. B then
  * evaluates against whatever parts of the API had finished, so a `createRouter()` at its module
@@ -26,6 +35,7 @@ import { describe, expect, it } from 'vitest'
 /** Repo-relative throughout; kit-sdk's files by package and subpath, wherever kit-sdk is. */
 const REPO = path.resolve(__dirname, '../../../..')
 const API_INDEX = 'apps/web/src/plugins/api/index.ts'
+const API_PEERS = 'apps/web/src/plugins/api/peers.ts'
 const BARREL = 'apps/web/src/plugins/server.ts'
 
 /** Plugin API modules allowed to reach the barrel at load, each after the values below. */
@@ -76,6 +86,17 @@ const API_DIR = `${path.posix.dirname(API_INDEX)}/`
 const apiModules = runtimeDeps(API_INDEX).filter(f => SDK_FILES.has(f) || f.startsWith(API_DIR))
 
 describe('@/plugins/api load order', () => {
+  it('loads no server barrel from either server-side plugin entry', () => {
+    const chains = [API_INDEX, API_PEERS]
+      .map(entry => chainToBarrel(entry))
+      .filter((chain): chain is string[] => chain !== null)
+      .map(chain => chain.join(' -> '))
+    expect(
+      chains,
+      'read the assembled app at call time (`units/app-units.ts`), never the unit list or barrel'
+    ).toEqual([])
+  })
+
   it('reaches the server barrel only through the allowed modules', () => {
     const offenders = apiModules
       .filter(f => !MAY_REACH_BARREL.includes(f))
