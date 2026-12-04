@@ -2251,6 +2251,18 @@ shown, file by file, before the move (S2) runs.
   `runsCode` proved on fixtures only; 17 kit-internal imports in 7 app test files; the lock's
   scaffold half and the report shape get a last look by the owner before 1.0.0 freezes them;
   CI reduction after 1.0; `KIT.md` at 289 lines; a stray `apps/web/_introspect.mjs`.
+- **B3 and B4 designed (2026-12-04):** `hybrid-kit-1-0-phase-b3.md` (plugins become sealed
+  packages) and `hybrid-kit-1-0-phase-b4.md` (the replant), each with a decisions table for the
+  owner (Q1–Q18, R1–R15), not yet answered. **The order changes:** B3's kit-side slices P1 to
+  P7 must ship inside kit 1.0.0 (21 plugin-API members are written by the app, and plugin
+  engines import their own routes and pages: neither can hold in a sealed package); the plugin
+  majors follow 1.0.0. The "hash warning" for published plugins does not exist: an app cannot
+  compare hashes until it carries a generated API table. B4's inventory of nine copies
+  (letters only): 47% to 97% of files identical to the kit at the pin; edited sealed code from
+  2 to about 80 files per copy; twelve missing seams listed, for the owner to choose which
+  enter 1.0.0; the replant starts from 0.51.0 or later with no hop to 0.52; the pilot is the
+  lightest copy. Started: B3 P1 (kit-sdk forms of the app-written members), needed under
+  every option.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
