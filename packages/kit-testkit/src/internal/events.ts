@@ -1,5 +1,5 @@
 /**
- * `deliverEvents(env, db)` — run the `event.deliver` jobs an emit queued (D42) through the REAL
+ * `deliverEvents(env, db)` — run the `event.deliver` jobs an emit queued through the REAL
  * jobs consumer, as the platform would, and say what happened to each. Re-exported by
  * `@testkit/integration`, so a plugin's test can prove "emitting X runs my handler / starts that
  * agent" without naming a kit internal.

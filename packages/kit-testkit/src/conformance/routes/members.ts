@@ -1,5 +1,5 @@
 /**
- * The members routes' conformance suite (`route:members`, `@rocketflare/shared/routes/members`).
+ * The members routes' conformance suite (`route:members`, `@rocketflare/kit-contracts/routes/members`).
  *
  * - M1 PROMISED: `listMembersRoute` answers any member a page of the organisation's members, which
  *   parses with the contract.

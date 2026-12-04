@@ -154,7 +154,7 @@ export function corpusWorld(corpus: Corpus, promptKeys: readonly string[]): Prom
           source: doc.source,
           contentType: 'text/markdown',
           // What `@/plugins/api` `ingestDocument` sets for a plugin's sync: the facts read from an
-          // `integration` document carry that (weaker) trust (D43).
+          // `integration` document carry that (weaker) trust.
           origin: doc.origin,
         },
         { jobs: testPlatform(env).jobs, units: testHost.units, contracts: testHost.contracts }

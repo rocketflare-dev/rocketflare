@@ -1,5 +1,5 @@
 /**
- * Pure helpers for `apps/web/.provision.env` — the git-ignored `KEY=VALUE` file that holds the
+ * Pure helpers for the web app's `.provision.env` — the git-ignored `KEY=VALUE` file that holds the
  * provisioning tokens (and, optionally, the Worker secrets `pnpm provision secrets` copies).
  * Same line conventions as `.dev.vars`: `#` comments, blank lines, an optional `export ` prefix,
  * single or double quotes around a value. Nothing here touches the filesystem or `process.env`

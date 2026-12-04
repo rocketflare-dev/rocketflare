@@ -1,5 +1,5 @@
 /**
- * Seeding knowledge facts (D43) straight into the tables, for the review, card and tool tests:
+ * Seeding knowledge facts straight into the tables, for the review, card and tool tests:
  * a document (optionally restricted to groups), a staging entity, a fact on it. No extraction and
  * no model — the state each test needs is written as it is, so the test reads as the situation it
  * covers.

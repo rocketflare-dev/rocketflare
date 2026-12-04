@@ -1,6 +1,6 @@
 /**
  * Per-FILE setup and teardown for the api projects. Setup: the network guard
- * (`helpers/network-guard.ts`). Teardown (`packages/kit-testkit/src/setup/setup.ts` is the per-RUN one): end every
+ * (`./network-guard.ts`). Teardown (`packages/kit-testkit/src/setup/setup.ts` is the per-RUN one): end every
  * pooled script handle so a fork's connection count does not climb file after file
  * (`53300 too many clients` is what that looks like). Handles are rebuilt on demand.
  *

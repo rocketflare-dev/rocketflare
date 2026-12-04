@@ -1,9 +1,9 @@
 /**
  * The tool egress report `pnpm web tool:egress` prints, over the app its entry hands it
  * (`scripts/tool-egress.ts`): each unit's `tools(ctx)` called with the stub context, each tool's
- * `egress` / `readsContent`, every unit that could not be read (`src/api/services/ai/tools/egress.ts`)
+ * `egress` / `readsContent`, every unit that could not be read (`packages/kit-ai/src/tool-loop/internal/egress.ts`)
  * and the governance findings — the trifecta and each agent's `maxAutonomy`
- * (`src/api/services/agents/inventory.ts`). Nothing here imports the app.
+ * (`packages/kit-agents/src/governance/inventory.ts`). Nothing here imports the app.
  */
 
 import type { AgentDirectory } from '@rocketflare/kit-agents/definition'

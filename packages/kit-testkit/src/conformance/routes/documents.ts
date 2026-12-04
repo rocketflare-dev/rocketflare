@@ -1,5 +1,5 @@
 /**
- * The documents routes' conformance suite (`route:documents`, `@rocketflare/shared/routes/documents`).
+ * The documents routes' conformance suite (`route:documents`, `@rocketflare/kit-contracts/routes/documents`).
  *
  * - D1 PROMISED: `listDocumentsRoute` answers a member a page of documents, which parses.
  * - D2 PROMISED: `searchDocumentsRoute` answers hits that parse, and its declared 503 when no

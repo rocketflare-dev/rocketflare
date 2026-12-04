@@ -1,5 +1,5 @@
 /**
- * The AI settings routes' conformance suite (`route:ai`, `@rocketflare/shared/routes/ai`).
+ * The AI settings routes' conformance suite (`route:ai`, `@rocketflare/kit-contracts/routes/ai`).
  *
  * - A1 PROMISED: a member reads the provider rows, the provider catalog, readiness, chat readiness,
  *   the agent models and the prompts, each parsing.

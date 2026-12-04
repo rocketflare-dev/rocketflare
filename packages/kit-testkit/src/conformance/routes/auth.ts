@@ -1,5 +1,5 @@
 /**
- * The sign-in routes' conformance suite (`route:auth`, `@rocketflare/shared/routes/auth`).
+ * The sign-in routes' conformance suite (`route:auth`, `@rocketflare/kit-contracts/routes/auth`).
  *
  * - U1 PROMISED: `cliSignInRoute` answers a signed-out browser with a redirect within the app.
  * - U2 PROMISED: a `redirect_uri` that is not a loopback `/callback` is refused with its declared

@@ -187,7 +187,7 @@ export function generatedColumnOrderIssues(sql: string): GeneratedColumnOrderIss
   return issues
 }
 
-/** The part of a drizzle-kit snapshot (`migrations/meta/NNNN_snapshot.json`) this check reads. */
+/** The part of a drizzle-kit snapshot (`migrations/meta/<NNNN>_snapshot.json`) this check reads. */
 export interface SnapshotIndexes {
   tables?: Record<
     string,

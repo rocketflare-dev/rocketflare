@@ -1,6 +1,6 @@
 /**
  * Create (or reconcile) the non-superuser Postgres role that RLS policies target.
- * Role name from `src/db/schema/rls.ts`, REVOKE list from `RLS_REVOKED_TABLES`. Runs over the
+ * Role name from `packages/kit-core/src/db/internal/rls.ts`, REVOKE list from `RLS_REVOKED_TABLES`. Runs over the
  * driver `DATABASE_DRIVER` selects (`packages/kit-tools/src/database/internal/sql.ts`).
  *
  * The owner (DATABASE_URL's user) owns every table and bypasses RLS — on Neon it is a

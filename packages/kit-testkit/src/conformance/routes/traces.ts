@@ -1,5 +1,5 @@
 /**
- * The traces routes' conformance suite (`route:traces`, `@rocketflare/shared/routes/traces`).
+ * The traces routes' conformance suite (`route:traces`, `@rocketflare/kit-contracts/routes/traces`).
  *
  * - T1 PROMISED: `listTracesRoute` answers an admin a page of traces, which parses; a member gets
  *   its 403.

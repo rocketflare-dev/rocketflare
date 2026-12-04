@@ -330,7 +330,7 @@ export function emailHandlerIssues(
   return issues
 }
 
-/** Everything the event rule reads (D42), gathered from the barrels so the rule stays pure. */
+/** Everything the event rule reads, gathered from the barrels so the rule stays pure. */
 export interface EventDeclarations {
   /** Each plugin's declared names (`SharedPlugin.events` keys). */
   declared: readonly { id: string; events: readonly string[] }[]
@@ -343,7 +343,7 @@ export interface EventDeclarations {
 const HANDLER_NAME_RE = /^[a-z][a-z0-9-]*$/
 
 /**
- * **Declared, namespaced, once; subscribed only to what is declared** (D42). A name outside its
+ * **Declared, namespaced, once; subscribed only to what is declared**. A name outside its
  * plugin's `<id>.` or inside `kit.` is refused, and so is one two plugins declare — the host keeps
  * the first, so the second plugin's emits would validate against the other's schema. A handler, a
  * trigger or a binding naming an event nobody declares never fires: that is the "undeclared" case,

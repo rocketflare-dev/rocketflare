@@ -6,7 +6,7 @@
  *
  * `run(model, inputs)` answers `unknown`, so the interface alone promises nothing a caller can
  * branch on. What callers rely on is that the answer has the shape the kit's Workers AI adapters
- * read (`services/ai/client.ts`: chat and embeddings; `services/ai/rerank.ts`), so the suite reads
+ * read (`packages/kit-ai/src/models/internal/client.ts`: chat and embeddings; `packages/kit-ai/src/models/internal/rerank.ts`), so the suite reads
  * every answer THROUGH those adapters, as chat, agents, ingest and search do. A fake that answers
  * a shape the adapters read differently from the real service is the drift this suite exists to
  * catch.

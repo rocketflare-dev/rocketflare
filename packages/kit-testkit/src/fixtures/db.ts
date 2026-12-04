@@ -40,7 +40,7 @@ export function testDatabaseUrl(): string {
 /**
  * Refuses unless NODE_ENV=test and the database is local Postgres — or, only under
  * `pnpm test` on a gate branch, a throwaway Neon GATE branch the caller names and binds to the URL
- * (`./db-safety.ts` has the rules and why each exists).
+ * (`../internal/db-safety.ts` has the rules and why each exists).
  */
 export function safetyCheck(): void {
   checkTestDatabaseEnv(process.env)
@@ -52,7 +52,7 @@ export function safetyCheck(): void {
  * `rememberRealDatabase` is what makes the `@testkit/unit` builders able to refuse a handle nobody
  * handed out. It is registered HERE rather than in the test kit's own entry so that the
  * blessing follows the HANDLE, whichever import path a test reached this function through — a core
- * test importing `../helpers/db` and a plugin importing `@testkit/integration` get the same object
+ * test importing `@rocketflare/kit-testkit/fixtures/db` and a plugin importing `@testkit/integration` get the same object
  * and the same answer.
  *
  * The handle is opened over the app's schema, which the app hands the test kit when its setup file

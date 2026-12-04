@@ -1,5 +1,5 @@
 /**
- * The organisation routes' conformance suite (`route:tenant`, `@rocketflare/shared/routes/tenant`).
+ * The organisation routes' conformance suite (`route:tenant`, `@rocketflare/kit-contracts/routes/tenant`).
  *
  * - O1 PROMISED: `getTenantRoute` answers any member the organisation, which parses.
  * - O2 PROMISED: `updateTenantRoute` answers the organisation renamed; a member gets its 403.

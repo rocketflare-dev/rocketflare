@@ -1,5 +1,5 @@
 /**
- * The direct upload's conformance suite (`route:uploads`, `@rocketflare/shared/routes/uploads`).
+ * The direct upload's conformance suite (`route:uploads`, `@rocketflare/kit-contracts/routes/uploads`).
  *
  * - L1 PROMISED: `createUploadRoute` answers 201 with a URL to `PUT` the bytes to, which parses; an
  *   unknown target is its declared 400 and a size over the target's limit its declared 413.

@@ -1,5 +1,5 @@
 /**
- * Direct-to-storage uploads (`services/uploads`) need two things from provisioning beyond the
+ * Direct-to-storage uploads (`apps/web/src/api/routes/uploads.ts`) need two things from provisioning beyond the
  * bucket itself:
  *
  * - the `[vars]` the Worker presigns with: `R2_ACCOUNT_ID` (the S3 endpoint is

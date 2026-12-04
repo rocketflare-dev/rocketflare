@@ -1,5 +1,5 @@
 /**
- * The knowledge routes' conformance suite (`route:knowledge`, `@rocketflare/shared/routes/knowledge`).
+ * The knowledge routes' conformance suite (`route:knowledge`, `@rocketflare/kit-contracts/routes/knowledge`).
  *
  * - N1 PROMISED: with knowledge facts off, every route answers the declared 404
  *   `feature_disabled`, which a caller tells apart from an ordinary 404.

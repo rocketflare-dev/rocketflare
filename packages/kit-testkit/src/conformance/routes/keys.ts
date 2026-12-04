@@ -1,5 +1,5 @@
 /**
- * The API keys routes' conformance suite (`route:keys`, `@rocketflare/shared/routes/keys`).
+ * The API keys routes' conformance suite (`route:keys`, `@rocketflare/kit-contracts/routes/keys`).
  *
  * - K1 PROMISED: `listApiKeysRoute` answers the keys, which parse.
  * - K2 PROMISED: `createApiKeyRoute` answers 201 with the plaintext; a member gets its 403.

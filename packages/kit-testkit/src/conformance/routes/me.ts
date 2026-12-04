@@ -1,5 +1,5 @@
 /**
- * The signed-in person's routes' conformance suite (`route:me`, `@rocketflare/shared/routes/me`).
+ * The signed-in person's routes' conformance suite (`route:me`, `@rocketflare/kit-contracts/routes/me`).
  *
  * - Y1 PROMISED: `getMeRoute` answers the person, which parses.
  * - Y2 PROMISED: `updateMeRoute` answers the person renamed.

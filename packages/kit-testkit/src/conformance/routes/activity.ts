@@ -1,5 +1,5 @@
 /**
- * The activity routes' conformance suite (`route:activity`, `@rocketflare/shared/routes/activity`).
+ * The activity routes' conformance suite (`route:activity`, `@rocketflare/kit-contracts/routes/activity`).
  *
  * - A1 PROMISED: `listActivityRoute` answers an admin a page of events, which parses.
  * - A2 PROMISED: a plain member is refused with its declared 403.

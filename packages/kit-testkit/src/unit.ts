@@ -357,7 +357,7 @@ export function makeRequestCtx(options: RequestCtxOptions): FakeRequestCtx {
     groups,
     realtime,
 
-    // Lazily imported for the same reason the real adapter does it: `services/access` composes the
+    // Lazily imported for the same reason the real adapter does it: `@rocketflare/kit-sdk/access` composes the
     // visibility registry by reading the plugin barrel. These are the REAL helpers over the real
     // handle, so a test of a plugin's visibility rules is testing the kit's, not a restatement.
     visibility: {

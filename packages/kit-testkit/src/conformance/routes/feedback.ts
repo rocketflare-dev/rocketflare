@@ -1,5 +1,5 @@
 /**
- * The feedback routes' conformance suite (`route:feedback`, `@rocketflare/shared/routes/feedback`).
+ * The feedback routes' conformance suite (`route:feedback`, `@rocketflare/kit-contracts/routes/feedback`).
  *
  * - B1 PROMISED: `listFeedbackRoute` answers an admin a page of feedback, which parses.
  * - B2 PROMISED: a plain member is refused with its declared 403.

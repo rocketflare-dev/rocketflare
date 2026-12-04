@@ -1,5 +1,5 @@
 /**
- * The access request route's conformance suite (`route:access`, `@rocketflare/shared/routes/access`).
+ * The access request route's conformance suite (`route:access`, `@rocketflare/kit-contracts/routes/access`).
  *
  * - Q1 PROMISED: `createAccessRequestRoute` answers a signed-in person with no organisation 201
  *   with the request, which parses.

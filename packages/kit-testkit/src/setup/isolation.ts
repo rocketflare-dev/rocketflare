@@ -75,7 +75,7 @@ export function apiTestFiles(dir: string): string[] {
 
 /**
  * Where one kind of test lives: the kit's `tests/<kind>`, then every installed plugin's
- * `src/plugins/<id>/tests/<kind>` (D31 — a plugin's tests move with it), then every app domain's
+ * `src/plugins/<id>/tests/<kind>` (a plugin's tests move with it), then every app domain's
  * `tests/<id>/<kind>`. `vitest.config.ts` routes
  * files from these directories and `tests/config/isolation-contract.test.ts` checks the same
  * ones, so a plugin's api test cannot escape the contract. `abs` is absolute, `rel` relative to

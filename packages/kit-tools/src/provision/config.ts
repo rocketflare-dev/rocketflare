@@ -1,7 +1,7 @@
 /**
  * Shared plumbing for `packages/kit-tools/bin/provision.ts`: paths, the git-ignored answer cache
- * (`apps/web/.provision.json` — NON-secret ids and answers only), token discovery
- * (`process.env` first, then the git-ignored `apps/web/.provision.env`), the redacting logger and
+ * (the web app's `.provision.json` — NON-secret ids and answers only), token discovery
+ * (`process.env` first, then the git-ignored `.provision.env` beside it), the redacting logger and
  * a child-process runner whose output is redacted before it is echoed. Nothing here reads
  * `.dev.vars` — that file is loaded into the Worker by `wrangler dev`, so account-level tokens
  * must never live there.
@@ -28,7 +28,7 @@ export const WEB_DIR = path.resolve(
 )
 export const ROOT_DIR = path.resolve(WEB_DIR, '../..')
 export const CACHE_FILE = path.join(WEB_DIR, '.provision.json')
-/** `PROVISION_ENV_FILE` relocates the token file (tests, a one-off run); default apps/web/.provision.env. */
+/** `PROVISION_ENV_FILE` relocates the token file (tests, a one-off run); default the web app's `.provision.env`. */
 export const TOKEN_FILE =
   process.env.PROVISION_ENV_FILE?.trim() || path.join(WEB_DIR, PROVISION_ENV_BASENAME)
 export const TOKEN_FILE_EXAMPLE = path.join(WEB_DIR, `${PROVISION_ENV_BASENAME}.example`)

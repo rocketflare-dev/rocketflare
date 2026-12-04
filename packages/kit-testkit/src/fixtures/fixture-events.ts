@@ -1,5 +1,5 @@
 /**
- * A fixture plugin for the kit's own event-seam tests (D42), installed the way a real one is — by
+ * A fixture plugin for the kit's own event-seam tests, installed the way a real one is — by
  * mocking the two barrels in a `// @vitest-isolate` file:
  *
  *     vi.mock('@rocketflare/shared/plugins', async importOriginal =>

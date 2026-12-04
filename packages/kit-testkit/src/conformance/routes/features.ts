@@ -1,5 +1,5 @@
 /**
- * The features route's conformance suite (`route:features`, `@rocketflare/shared/routes/features`).
+ * The features route's conformance suite (`route:features`, `@rocketflare/kit-contracts/routes/features`).
  * The flags are the app's (`host.contracts`): a flag no unit declares fails the parse.
  *
  * - F1 PROMISED: `listFeaturesRoute` answers any member the flags in effect, which parse.

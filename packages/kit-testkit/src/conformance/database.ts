@@ -483,7 +483,7 @@ export const describeDatabase = conformance(
 )
 
 /**
- * The plugin identity seam's multi-step writes (`plugins/api/identity.ts`). A sign-in is a user, a
+ * The plugin identity seam's multi-step writes (`@rocketflare/kit-sdk/identity`). A sign-in is a user, a
  * provider link, an `idp` membership and a session; a deprovision deletes sessions and then removes
  * the membership inside `db.transaction(…)` (the WebSocket pool under `neon`) — and, in
  * single-tenant mode, blocks the person and ends every session, which `setMembership` lifts again.

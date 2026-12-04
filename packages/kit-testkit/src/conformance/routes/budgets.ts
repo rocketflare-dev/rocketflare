@@ -1,6 +1,6 @@
 /**
  * The budget overrides routes' conformance suite (`route:budgets`,
- * `@rocketflare/shared/routes/budgets`).
+ * `@rocketflare/kit-contracts/routes/budgets`).
  *
  * - G1 PROMISED: `getBudgetOverviewRoute` answers an admin every target, which parses; a member
  *   gets its 403.

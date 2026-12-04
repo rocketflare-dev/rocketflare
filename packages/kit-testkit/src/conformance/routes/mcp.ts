@@ -1,6 +1,6 @@
 /**
  * The MCP settings and connections routes' conformance suite (`route:mcp`,
- * `@rocketflare/shared/routes/mcp`).
+ * `@rocketflare/kit-contracts/routes/mcp`).
  *
  * - C1 PROMISED: `getMcpSettingsRoute`, `updateMcpSettingsRoute` and `listMcpToolsRoute` answer an
  *   admin what parses; a member gets each one's 403; on a deployment that does not ship the server

@@ -1,6 +1,6 @@
 /**
  * Worker secrets through wrangler. `wrangler secret put NAME` reads the value from STDIN when
- * stdin is not a TTY (wrangler source, packages/wrangler/src/secret/index.ts:
+ * stdin is not a TTY (wrangler's source, its `secret` command:
  * `isInteractive ? await prompt(...) : await readFromStdin()`), so a value never appears in an
  * argument list or a shell history. `wrangler secret list` prints JSON by default
  * (`--format json`, verified with `wrangler secret list --help`, wrangler 4.147).

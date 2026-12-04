@@ -21,7 +21,7 @@ import {
 } from '@rocketflare/kit-core/identity/providers/internal/oauth-encryption'
 
 export interface EvalProvider {
-  /** The env var holding its key (`apps/web/.dev.vars` or the environment). */
+  /** The env var holding its key (the web app's `.dev.vars` or the environment). */
   keyEnv: string
   /** Absent → the platform tier (`platformChat`), no `ai_configs` row. */
   config?: { provider: AiProvider; baseUrl: string; defaultModel: string }

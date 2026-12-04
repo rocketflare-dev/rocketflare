@@ -1,5 +1,5 @@
 /**
- * The Home route's conformance suite (`route:home`, `@rocketflare/shared/routes/home`).
+ * The Home route's conformance suite (`route:home`, `@rocketflare/kit-contracts/routes/home`).
  *
  * - E1 PROMISED: `getHomeSummaryRoute` answers the owner and a member a summary that parses.
  * - E2 PROMISED: it refuses a request with no credentials.

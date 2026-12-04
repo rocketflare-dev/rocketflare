@@ -3,7 +3,7 @@
  * rules every one of them applies.
  *
  * A suite holds an app's routes to the contracts its sealed clients call
- * (`@rocketflare/shared/routes/<area>`): it sends each contract's request, built from the contract
+ * (kit-contracts' `routes/<area>`): it sends each contract's request, built from the contract
  * alone, through the app's every middleware, and asserts
  *
  * - the success answer has a status the contract lists and parses with its response schema (each

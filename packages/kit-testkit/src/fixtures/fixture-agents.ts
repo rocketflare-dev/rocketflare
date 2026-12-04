@@ -4,7 +4,7 @@
  * app deletes an example by deleting its surface's `paths` and its registry lines; a core test that
  * named one would go red with it (`tests/kit-only/example-surfaces.test.ts` keeps it that way).
  *
- * The fixtures arrive through the seam a real plugin uses (D31): a `SharedPlugin` declaring two
+ * The fixtures arrive through the seam a real plugin uses: a `SharedPlugin` declaring two
  * agent keys and two prompt keys, and a `ServerPlugin` carrying the definitions and the prompts.
  * An api test does not install them itself: it starts with `// @vitest-fixture-agents` and runs
  * in the `api-fixtures` project, whose setup (`tests/api-fixtures-setup.ts`) pushes

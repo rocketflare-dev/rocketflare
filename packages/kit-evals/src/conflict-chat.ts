@@ -1,5 +1,5 @@
 /**
- * Chat over planted conflicts (D43): one `EvalCase` per conflicted entity and key of a corpus's
+ * Chat over planted conflicts: one `EvalCase` per conflicted entity and key of a corpus's
  * `conflicts.jsonl`, asking the question a person would ask about that key, with a rubric that the
  * answer gives EVERY value the documents state for it, each with its source, and says they
  * disagree (or that one replaced the other) — never one value silently. The decision is

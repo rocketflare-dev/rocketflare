@@ -1,5 +1,5 @@
 /**
- * The groups routes' conformance suite (`route:groups`, `@rocketflare/shared/routes/groups`).
+ * The groups routes' conformance suite (`route:groups`, `@rocketflare/kit-contracts/routes/groups`).
  *
  * - P1 PROMISED: `listGroupsRoute` answers an admin the groups, which parse; a member gets its 403.
  * - P2 PROMISED: `getGroupRoute` answers one group with its people, which parses; an id the

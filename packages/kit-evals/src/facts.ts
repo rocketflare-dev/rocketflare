@@ -1,5 +1,5 @@
 /**
- * The facts target (D43): every document of a corpus with a `facts.jsonl`, extracted IN DATE ORDER
+ * The facts target: every document of a corpus with a `facts.jsonl`, extracted IN DATE ORDER
  * through the app's own job body (`extractDocumentFacts`) in one shared tenant — so each document
  * meets the facts the earlier ones left, the way a tenant's knowledge base grows — then scored
  * against the answer keys with the kit's scorers.

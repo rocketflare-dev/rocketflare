@@ -1,5 +1,5 @@
 /**
- * The health route's conformance suite (`route:health`, `@rocketflare/shared/routes/health`).
+ * The health route's conformance suite (`route:health`, `@rocketflare/kit-contracts/routes/health`).
  *
  * - H1 PROMISED: `getHealthRoute` answers anyone, signed in or not, `status` and what else the
  *   deployment says, which parses with `healthResponseSchema` (the contract's own).

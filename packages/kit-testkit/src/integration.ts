@@ -2,7 +2,7 @@
  * `@testkit/integration` — the host's test harness, as a DECLARED entry.
  *
  * Before this existed, both installed plugins reached the harness through six-level relative climbs
- * (`../../../../../tests/helpers/auth`): five modules and twenty-one symbols, none of them declared,
+ * into the web app's old test helpers: five modules and twenty-one symbols, none of them declared,
  * none of them covered by anybody's semver. That is the same coupling the plugin API removed from a
  * plugin's SOURCE, and it was left out of the rule only because there was nowhere to point it.
  * There is now, so a plugin's tests are in scope for the rule like everything else.
@@ -119,7 +119,7 @@ export { type CronScope, runCron, SCHEDULED_TASKS } from './fixtures/entry-point
  */
 export { type RunAgentOptions, runAgent } from './internal/agent-runs'
 /**
- * D42: run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
+ * Run the `event.deliver` jobs an emit queued through the real consumer — each subscriber's
  * own delivery — and report `{ subscriber, eventId, outcome }` for each. Other jobs stay queued.
  */
 export { deliverEvents, type EventDelivery } from './internal/events'

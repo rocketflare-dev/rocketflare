@@ -1,6 +1,6 @@
 /**
  * The notifications routes' conformance suite (`route:notifications`,
- * `@rocketflare/shared/routes/notifications`).
+ * `@rocketflare/kit-contracts/routes/notifications`).
  *
  * - N1 PROMISED: `listNotificationsRoute` answers a page that parses, unread only when asked.
  * - N2 PROMISED: `unreadCountRoute` answers the count, which parses.

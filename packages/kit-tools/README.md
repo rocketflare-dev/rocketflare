@@ -124,7 +124,7 @@ alone (`src/setup/rename-lib.mjs`, `EXCLUDED_PATHS`).
 - **No working-directory assumptions.** A path is built from the file's own place or the
   repository root, never from `process.cwd()`.
 - **No secret in output.** Provisioning prints through `redact()` (`src/provision/redact.ts`); a
-  token is read from the environment or `.rocketflare/tokens`, never echoed.
+  token is read from the environment or the web app's git-ignored `.provision.env`, never echoed.
 - **One command per script, at a fixed path.** A command is renamed only with its script, and
   `bin/` holds nothing but commands and their types.
 

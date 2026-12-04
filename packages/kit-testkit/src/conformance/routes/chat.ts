@@ -1,5 +1,5 @@
 /**
- * The chat routes' conformance suite (`route:chat`, `@rocketflare/shared/routes/chat`). The turn
+ * The chat routes' conformance suite (`route:chat`, `@rocketflare/kit-contracts/routes/chat`). The turn
  * is answered by the app's own chat model, scripted by the host (`seed.chatReply`), so the stream
  * is the app's real one with no provider behind it.
  *

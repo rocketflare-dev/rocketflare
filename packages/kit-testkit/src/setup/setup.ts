@@ -2,7 +2,7 @@
  * Global test setup — runs once per vitest project before the api suites:
  * this checkout's database (created if new) → roles (phase=role) → migrations → roles
  * (phase=grants) → clean → seed one owner/tenant/API key/session, exposed to tests as
- * `inject('seed')` (`TestSeed` in helpers/auth.ts).
+ * `inject('seed')` (`TestSeed` in `../fixtures/auth.ts`).
  *
  * Three projects (`api`, `api-isolated`, `api-fixtures`) name this file, and vitest runs it ONCE PER
  * PROJECT, re-importing the module, so a module-level flag would not dedupe. The memo hangs

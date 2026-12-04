@@ -171,7 +171,7 @@ export function sseResponse(chunks: string[], init: ResponseInit = {}): Response
 /**
  * `scriptPlatformChat(env, turns)` scripts the PLATFORM chat model (the Workers AI fake), so a
  * request resolves a real chat client through the real seam. It lives with the binding fakes it
- * scripts (`tests/mocks/bindings.ts`); the test kit re-exports it under the same name.
+ * scripts (`packages/kit-platform-cloudflare/src/testing/internal/bindings.ts`); the test kit re-exports it under the same name.
  */
 export {
   type PlatformChatCall,

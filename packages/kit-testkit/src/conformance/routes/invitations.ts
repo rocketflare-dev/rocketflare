@@ -1,6 +1,6 @@
 /**
  * The invitations routes' conformance suite (`route:invitations`,
- * `@rocketflare/shared/routes/invitations`).
+ * `@rocketflare/kit-contracts/routes/invitations`).
  *
  * - I1 PROMISED: `listInvitationsRoute` answers a page that parses.
  * - I2 PROMISED: `inviteMemberRoute` answers 201 with the invitation; a member gets its 403.

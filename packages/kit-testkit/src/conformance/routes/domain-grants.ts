@@ -1,6 +1,6 @@
 /**
  * The domain grants routes' conformance suite (`route:domain-grants`,
- * `@rocketflare/shared/routes/domain-grants`).
+ * `@rocketflare/kit-contracts/routes/domain-grants`).
  *
  * - R1 PROMISED: `listDomainGrantsRoute` answers an admin the units, grants and settings, which
  *   parse; a member gets its 403.

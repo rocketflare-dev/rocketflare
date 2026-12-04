@@ -1,5 +1,5 @@
 /**
- * The admin console's conformance suite (`route:admin`, `@rocketflare/shared/routes/admin`). Every
+ * The admin console's conformance suite (`route:admin`, `@rocketflare/kit-contracts/routes/admin`). Every
  * route takes a global admin's session cookie only.
  *
  * - X1 PROMISED: `listAccessRequestsRoute` parses; `decideAccessRequestRoute` answers the request

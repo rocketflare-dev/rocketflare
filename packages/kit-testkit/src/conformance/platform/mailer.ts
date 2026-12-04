@@ -9,7 +9,7 @@
  * sender `sendEmail` picks, the logged fallback, the subject on one line and the templates are
  * kit-core's (`tests/api/email.test.ts`).
  *
- * The callers: `sendEmail` (`services/email.ts`), handed the mailer by the magic-link request and
+ * The callers: `sendEmail` (`@rocketflare/kit-sdk/email`), handed the mailer by the magic-link request and
  * the `email.send` job handler, which retries the job when the send rejects.
  *
  * The contract, each rule one sentence. PROMISED rules are asserted below (their ids head the

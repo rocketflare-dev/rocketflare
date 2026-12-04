@@ -795,6 +795,7 @@
       "label": "The --demo block of the seed script",
       "anchor": "apps/web/scripts/seed.ts",
       "paths": ["apps/web/scripts/seed.ts"],
+      "registries": [],
       "remove": {
         "keep": "the --demo workspace that apps/web/scripts/seed.ts runs is kit-tools’ (`@rocketflare/kit-tools/seed/seed`) (its embeddings come from the kit’s deterministic embedder, which the test harness uses too); the example agents and domains you remove take their demo data with them"
       }

@@ -1,5 +1,5 @@
 /**
- * The agents routes' conformance suite (`route:agents`, `@rocketflare/shared/routes/agents` and
+ * The agents routes' conformance suite (`route:agents`, `@rocketflare/kit-contracts/routes/agents` and
  * `…/agents-stream`). Every schema embedding an agent key is the app's (`host.contracts`), so an
  * answer naming an agent no unit declares fails here as it would in a client.
  *

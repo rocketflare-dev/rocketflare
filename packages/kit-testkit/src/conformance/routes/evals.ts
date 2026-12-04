@@ -1,5 +1,5 @@
 /**
- * The eval export's conformance suite (`route:evals`, `@rocketflare/shared/routes/evals`).
+ * The eval export's conformance suite (`route:evals`, `@rocketflare/kit-contracts/routes/evals`).
  *
  * - E1 PROMISED: `exportEvalCaseRoute` answers an admin a run as a draft case, which parses.
  * - E2 PROMISED: an id the organisation has no message with, or no run with, is the matching

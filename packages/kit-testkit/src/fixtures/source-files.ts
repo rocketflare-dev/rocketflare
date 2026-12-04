@@ -1,7 +1,7 @@
 /**
  * The `.ts`/`.tsx` sources every source scanner reads, relative to `apps/web`: `src/**`, and the
- * `src/**` of every workspace package the kit and its plugins are built as (`packages/kit-*`,
- * `packages/plugin-*`, listed by `packages/kit-tools/src/repository/source-roots.mjs`), which read as
+ * `src/**` of every workspace package the kit and its plugins are built as (the `kit-` and
+ * `plugin-` folders under `packages/`, listed by `packages/kit-tools/src/repository/source-roots.mjs`), which read as
  * `../../packages/<name>/src/…`. A checkout with no such package scans `src/` alone, as before.
  * Tracked files PLUS untracked ones git does not ignore
  * (`git ls-files --cached --others --exclude-standard`), so the .gitignore semantics are git's and

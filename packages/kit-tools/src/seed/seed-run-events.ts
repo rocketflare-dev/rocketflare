@@ -4,7 +4,7 @@
  * bare Started → Finished.
  *
  * - `modelCall` is the pair `recordingChatClient` writes around every `ctx.chat.client` call
- *   (`src/api/services/agents/recording.ts`): `kind: 'model'`, the model as `name`, a
+ *   (`packages/kit-agents/src/runtime/recording.ts`): `kind: 'model'`, the model as `name`, a
  *   `model:<invocation>:<n>` id on both rows, counts in, `modelCallSummary` out.
  * - `pastRunEvents` derives a further run from a fully recorded one: a success replays it at
  *   the new duration; a failure or cancel keeps what happened before it stopped, closes the call
