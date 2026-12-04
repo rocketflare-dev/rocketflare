@@ -10,7 +10,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import EntityPage, { groupFactsByKey } from '@/ui/pages/knowledge/EntityPage'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import {
   errorResponse,
   IDS,

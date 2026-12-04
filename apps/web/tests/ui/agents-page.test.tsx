@@ -15,7 +15,7 @@ import AgentPage from '@/ui/pages/agents/AgentPage'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import AllRunsPage from '@/ui/pages/agents/AllRunsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import {
   errorResponse,
   IDS,

@@ -18,7 +18,7 @@ import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { formFor } from '@/ui/pages/agents/forms'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import {
   errorResponse,
   IDS,

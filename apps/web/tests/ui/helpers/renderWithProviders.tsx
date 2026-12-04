@@ -34,7 +34,10 @@ import type { ReactElement, ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { kit } from '@/kit'
-import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
+import { kitUi } from '@/ui/kit'
+
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
 
 // The fixtures that need no app are the test kit's; this file re-exports them, so a test imports
 // the whole harness from one place.

@@ -9,7 +9,7 @@ import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import {
   IDS,
   jsonResponse,

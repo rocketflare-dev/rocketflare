@@ -15,7 +15,7 @@ import { testKitUi } from '@testkit/integration'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Login from '@/ui/pages/Login'
-import { LogoMark } from '../../../../packages/kit-ui/src/components/shared/LogoMark'
+import { LogoMark } from '@rocketflare/kit-ui/components/shared'
 import {
   createTestQueryClient,
   makeSession,

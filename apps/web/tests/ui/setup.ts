@@ -26,7 +26,7 @@ afterEach(async () => {
   sessionStorage.clear()
   const [{ queryClient }, { useToastStore }, { useWebSocketStore }] = await Promise.all([
     import('@rocketflare/kit-ui/api/queryClient'),
-    import('../../../../packages/kit-ui/src/components/shared/Toast'),
+    import('@rocketflare/kit-ui/components/shared'),
     import('../../../../packages/kit-ui/src/streams/websocketStore'),
   ])
   queryClient.clear()

@@ -9,12 +9,15 @@ import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { fireEvent, screen } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { kitUi } from '@/ui/kit'
 import AgentPage from '@/ui/pages/agents/AgentPage'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import { formFor } from '@/ui/pages/agents/forms'
 import HomeRuns from '@/ui/pages/agents/HomeRuns'
-import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import { makeSession, paged, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
+
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
   (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
