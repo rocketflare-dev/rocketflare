@@ -6,6 +6,7 @@
  * - A3 PROMISED: it refuses a request with no credentials.
  */
 import { listActivityRoute } from '@rocketflare/kit-contracts/routes/activity'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -35,5 +36,6 @@ export const describeActivityRoutes = conformance(
     })
 
     itRequiresSignIn(host, listActivityRoute)
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

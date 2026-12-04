@@ -1130,7 +1130,7 @@ export const LAYOUT = Object.freeze({
       'conformance/routes':
         'one suite per route contract, run over the app’s routes, and their host',
       fixtures:
-        'what the app’s own tests build on: the app under test, the database, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures',
+        'what the app’s own tests build on: the app under test and the units it composes, the database, the Worker bindings’ fakes, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures',
       setup:
         'what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard',
     },
@@ -1175,9 +1175,15 @@ export const LAYOUT = Object.freeze({
     large: {
       'conformance/routes':
         'one suite per route contract plus their host, each run by the app’s route conformance test; split, they would be grouped by nothing but count',
+      fixtures:
+        'every public fixture an app test imports, one module per concern, each its own `fixtures/<name>` entry: a subfolder would rename public entries an app already imports',
     },
     single: {},
     added: {
+      'fixtures/bindings.ts':
+        'the Worker bindings’ in-memory fakes an app test builds its env from, re-exported from the Cloudflare package’s kit-internal module: the public door an app’s tests use',
+      'fixtures/composition.ts':
+        'the units the app under test composes, read from the list it hands the test kit: what an app test and a conformance suite ask before asserting over a unit',
       'fixtures/sse.ts':
         'the fake event-stream answers the chat tests read, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
       'fixtures/upload-routes.ts':

@@ -150,20 +150,21 @@ touches them; name them. Each is kit-ai's unit plus the app's scaffold for it
 ```bash
 pnpm examples remove feature-chat --apply                 # the chat unit, /api/chat + /api/agui, the chat page, nav, Home
 pnpm db:generate --name remove-feature-chat               # → DROP TABLE conversations, messages
-pnpm examples remove feature-knowledge example-agent-research-topic example-agent-triage-research \
-  example-hr example-sales --apply                        # the knowledge unit, its routes, pages, nav, Home, `docs`/`facts`
+pnpm examples remove feature-knowledge example-agent-summarize-text example-agent-research-topic \
+  example-agent-triage-research example-hr example-sales --apply  # the knowledge unit, its routes, pages, nav, Home, `docs`/`facts`
 pnpm db:generate --name remove-feature-knowledge          # → DROP TABLE chunks, documents and the four knowledge_*/document_groups tables
 pnpm db:migrate && pnpm gate
 ```
 
-Knowledge goes with everything that searches or ingests into it: the research and triage agents
+Knowledge goes with everything that searches or ingests into it: the three example agents
+(`summarize-text` indexes its summary behind an approval, the research and triage agents search)
 and the example domains (`example-hr` ingests its policies; `example-sales` needs `example-hr`), and
 the refusal names them if you forget one. Chat without knowledge still answers, with no knowledge
 tools; agents and MCP lose those tools too. The plan prints the `[vars]` nothing reads any more
 (`CHAT_*`, `KNOWLEDGE_TENANT_DAILY_COST_USD`, `RERANK_*`) for you to drop from both tomls. What
 stays: the kit packages themselves, the job types and permission subjects in the kit's contracts
-(no handler runs them), the `knowledge-facts` / `knowledge-context` flags in Settings → Features,
-and the `--demo` seed's conversations and documents (seed without `--demo` in such an app). A
+(no handler runs them) and the `knowledge-facts` / `knowledge-context` flags in Settings →
+Features; `pnpm seed --demo` skips the conversations and documents of a unit you removed. A
 plugin that ingests declares `requires.surfaces: ["feature-knowledge"]`, so it will not install
 into an app without the knowledge base.
 

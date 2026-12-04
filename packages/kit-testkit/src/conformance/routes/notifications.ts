@@ -12,6 +12,7 @@ import {
   markNotificationsReadRoute,
   unreadCountRoute,
 } from '@rocketflare/kit-contracts/routes/notifications'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'
@@ -44,5 +45,6 @@ export const describeNotificationsRoutes = conformance(
     itRequiresSignIn(host, listNotificationsRoute)
     itRequiresSignIn(host, unreadCountRoute)
     itRequiresSignIn(host, markNotificationsReadRoute, () => ({ body: { all: true } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

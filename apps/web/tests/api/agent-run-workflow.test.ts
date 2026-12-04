@@ -20,17 +20,17 @@ import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/acce
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import {
-  createExecutionContext,
-  createTestEnv,
-  type TestEnv,
-  testRuns,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import {
   createFakeWorkflowStep,
   type FakeWorkflowStepOptions,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import {
+  createExecutionContext,
+  createTestEnv,
+  type TestEnv,
+  testRuns,
+} from '@rocketflare/kit-testkit/fixtures/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'

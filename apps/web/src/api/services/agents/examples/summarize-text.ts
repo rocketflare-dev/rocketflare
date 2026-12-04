@@ -7,7 +7,8 @@
  * polls for cancellation before and after the model call. With `input.index: true` it also stores
  * the summary as a searchable document through `ingestText` — the reason retrieval is never dead
  * code — wrapped in `ctx.once` so a retried attempt replays the recorded document instead
- * of indexing a second copy. Copy this file to start a real agent.
+ * of indexing a second copy. Copy this file to start a real agent. Because it ingests, the example
+ * requires the knowledge base: removing `feature-knowledge` removes it too.
  *
  * It is also the simplest **human-in-the-loop** example, and deliberately uses
  * `ctx.interrupt` rather than a gated tool. This agent has no tool loop — it is one

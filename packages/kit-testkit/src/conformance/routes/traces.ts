@@ -8,6 +8,7 @@
  * - T3 PROMISED: both refuse a request with no credentials.
  */
 import { getTraceRoute, listTracesRoute } from '@rocketflare/kit-contracts/routes/traces'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -60,5 +61,6 @@ export const describeTracesRoutes = conformance(
 
     itRequiresSignIn(host, listTracesRoute)
     itRequiresSignIn(host, getTraceRoute, () => ({ params: { id: NO_SUCH_ID } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.agents }
 )

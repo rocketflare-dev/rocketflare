@@ -10,10 +10,7 @@
  */
 
 import { type DatabaseEnv, databaseDriver, openDatabase } from '@rocketflare/kit-core/db/client'
-import {
-  createTestEnv,
-  type TestEnv,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { runMigrations } from '@rocketflare/kit-tools/database/migrate'

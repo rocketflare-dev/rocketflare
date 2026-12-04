@@ -39,6 +39,7 @@ import {
   updateFeatureFlagRoute,
 } from '@rocketflare/kit-contracts/routes/admin'
 import type { AnyRouteContract } from '@rocketflare/kit-contracts/routes/contract'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -258,5 +259,6 @@ export const describeAdminRoutes = conformance(
       itRequiresSignIn(host, route, call)
       itRefusesApiKeys(host, route, async () => (await org()).owner, call)
     }
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

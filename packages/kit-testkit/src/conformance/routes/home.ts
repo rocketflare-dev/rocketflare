@@ -5,6 +5,7 @@
  * - E2 PROMISED: it refuses a request with no credentials.
  */
 import { getHomeSummaryRoute } from '@rocketflare/kit-contracts/routes/home'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'
@@ -23,5 +24,6 @@ export const describeHomeRoutes = conformance(
     })
 
     itRequiresSignIn(host, getHomeSummaryRoute)
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

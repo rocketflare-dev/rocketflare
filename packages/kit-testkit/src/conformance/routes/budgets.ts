@@ -14,6 +14,7 @@ import {
   removeBudgetOverrideRoute,
   setBudgetOverrideRoute,
 } from '@rocketflare/kit-contracts/routes/budgets'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -85,5 +86,6 @@ export const describeBudgetsRoutes = conformance(
     itRequiresSignIn(host, getBudgetOverviewRoute)
     itRequiresSignIn(host, setBudgetOverrideRoute, () => ({ params: unknown, body }))
     itRequiresSignIn(host, removeBudgetOverrideRoute, () => ({ params: unknown }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.agents }
 )

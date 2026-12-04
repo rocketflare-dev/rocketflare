@@ -516,7 +516,7 @@
     "kit-tools/./repository/source-roots#singleCopyProblems": { "kind": "function", "tier": "public", "hash": "b84bc68cebce", "refs": [] },
     "kit-tools/./repository/source-roots#sourceRoots": { "kind": "function", "tier": "public", "hash": "0bb131c5fbf6", "refs": [] },
     "kit-tools/./seed/seed#SeedAccount": { "kind": "interface", "tier": "public", "hash": "0883f327f440", "refs": ["TenantRole"] },
-    "kit-tools/./seed/seed#runSeed": { "kind": "function", "tier": "public", "hash": "60abae80aad5", "refs": ["CoreUnit","Database","KitContracts","SeedAccount","SeedUnit"] },
+    "kit-tools/./seed/seed#runSeed": { "kind": "function", "tier": "public", "hash": "b2f18002e852", "refs": ["CoreUnit","Database","KitContracts","SeedAccount","SeedUnit"] },
     "kit-tools/./seed/seed#seedAccounts": { "kind": "function", "tier": "public", "hash": "e2b9cfe70ccb", "refs": ["SeedAccount","TenantRole"] },
     "kit-tools/./setup/dev-ports#DEFAULT_API_PORT": { "kind": "const", "tier": "public", "hash": "75f15435ed4c", "refs": [] },
     "kit-tools/./setup/dev-ports#DEFAULT_UI_PORT": { "kind": "const", "tier": "public", "hash": "b84637732160", "refs": [] },

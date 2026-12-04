@@ -24,7 +24,7 @@ import {
 import { isJobsQueue, jobsQueuePrefix } from '@rocketflare/kit-core/jobs/internal/producer'
 import { ATTR, rootAttributes } from '@rocketflare/kit-core/observability/internal/genai-attributes'
 import { SCOPE_NAME } from '@rocketflare/kit-core/observability/internal/otlp-fetch'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { BRAND } from '@/brand'
 import { loadConfig } from '@/config'

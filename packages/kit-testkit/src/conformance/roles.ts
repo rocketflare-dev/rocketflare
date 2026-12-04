@@ -39,7 +39,8 @@
  * - R13 PROMISED: a field rule reads only its fields — a role whose every roster read names fields
  *   reads exactly those, and one with an unlimited read reads every field.
  * - D1 PROMISED (database): for every role, the rules as SQL select exactly the rows the instance
- *   check passes — runs, documents, files; with and without the platform flag.
+ *   check passes — runs, documents, files (each when the app composes the unit whose table it is:
+ *   no documents without `kit:knowledge`); with and without the platform flag.
  * - D2 PROMISED (database, through the app): no role but owner makes, unmakes, removes or invites
  *   an owner, whatever its cells say; and the last owner stays.
  * - D3 PROMISED (database, through the app): every role reads its own organisation's roster and
@@ -93,6 +94,7 @@ import {
 } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { files, tenantUsers } from '@rocketflare/kit-core/schema'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { conformance } from './index'
@@ -459,8 +461,10 @@ export const describeRoles = conformance(
         ShapedSubjectType,
         { id: string; fields: Record<string, string | null> }[]
       > = { AgentRun: [], Document: [], File: [] }
+      /** Each shaped subject's table, and the unit whose table it is: probed when composed. */
       const TABLES = {
         AgentRun: {
+          unit: KIT_UNIT_IDS.agents,
           table: agentRuns,
           columns: {
             agentKey: agentRuns.agentKey,
@@ -468,11 +472,23 @@ export const describeRoles = conformance(
             domain: agentRuns.domain,
           },
         },
-        Document: { table: documents, columns: { ownerUserId: documents.ownerUserId } },
-        File: { table: files, columns: { ownerUserId: files.ownerUserId } },
+        Document: {
+          unit: KIT_UNIT_IDS.knowledge,
+          table: documents,
+          columns: { ownerUserId: documents.ownerUserId },
+        },
+        File: {
+          unit: KIT_UNIT_IDS.core,
+          table: files,
+          columns: { ownerUserId: files.ownerUserId },
+        },
       } as const
+      /** The shaped subjects whose table the app composes (no documents without knowledge). */
+      let probed: ShapedSubjectType[] = []
 
       beforeAll(async () => {
+        const composed = new Set(units.map(u => u.id))
+        probed = SHAPED.filter(subject => composed.has(TABLES[subject].unit))
         tenantId = await database.organisation()
         me = await database.person(tenantId, 'owner')
         const other = await database.person(tenantId, 'owner')
@@ -500,7 +516,7 @@ export const describeRoles = conformance(
             }
           }
         }
-        for (const ownerUserId of people) {
+        for (const ownerUserId of probed.includes('Document') ? people : []) {
           const [doc] = await db
             .insert(documents)
             .values({ tenantId, title: 'd', content: 'x', status: 'indexed', ownerUserId })
@@ -541,7 +557,7 @@ export const describeRoles = conformance(
               { role: role as never, isGlobalAdmin, features: [], actor },
               units
             )
-            for (const subject of SHAPED) {
+            for (const subject of probed) {
               for (const action of CONDITIONAL_ACTIONS[subject] as readonly Actions[]) {
                 const where = rulesToSql(a, action, subject, TABLES[subject].columns as never)
                 const byInstance = rows[subject]

@@ -37,13 +37,15 @@ import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
 import { serverUnits } from '../src/units/server'
 
-// The app's entry: its database over its whole schema (plugins' and domains' tables included) and
-// its installed plugins and domains, whose tenant and seed hooks run, its contracts (the flag
+// The app's entry: its database over its whole schema (plugins' and domains' tables included), its
+// installed plugins and domains, whose tenant and seed hooks run, every unit it composes (whether
+// the demo writes chat and knowledge rows follows them), its contracts (the flag
 // registry `--feature` writes to), its example agents' schemas, and its brand's name and dev
 // accounts (the domain the login page's quick-login buttons use too), handed to the seed library.
 void runSeed({
   openDatabase: url => getScriptDatabase(url, process.env, registeredSchema),
   units: serverUnits,
+  composedUnits: kit.units,
   contracts: kit.contracts,
   exampleAgents: {
     summarizeText: {

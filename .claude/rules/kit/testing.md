@@ -46,7 +46,23 @@ registries, recordings and datasets) and its **examples'** tests (listed in thei
 app's test imports the test kit only through its public entries (`@testkit/integration`,
 `@testkit/unit`, the conformance suites, `fixtures/`), never `internal/`. Every placement and its
 rule is a row of `scripts/lib/test-homes.json` (kit repository only);
-`tests/kit-only/test-imports.test.ts` holds the import rule over every test.
+`tests/kit-only/test-imports.test.ts` holds the import rule over every test, and holds every file
+under `apps/` (source too) to importing no kit-internal module of any package (a shrinking
+baseline, `tests/kit-only/fixtures/app-internal-imports-baseline.json`, lists the rest): an app
+reaches a package through its public entries, the bindings' fakes through
+`@rocketflare/kit-testkit/fixtures/bindings`.
+
+**An app test asserts over what the app composes, never over what the kit ships.** A copy may
+remove chat or knowledge (`pnpm examples remove feature-chat|feature-knowledge`), so an app test
+reads the units from the app: `composedUnits()` / `composes('kit:knowledge')`
+(`@rocketflare/kit-testkit/fixtures/composition`, async, usable while a file is collected), or the
+unit list a suite is handed. A conformance suite that belongs to a unit says so where it is
+defined (`conformance(id, title, body, { unit: KIT_UNIT_IDS.chat })`) and runs only when the unit
+is composed; a case inside a suite that needs one more unit wraps itself in `whenComposed(unit, …)`;
+the app's test file calls every suite and keeps no list. A seed that writes a unit's table checks
+`composes` first (route conformance's `answer` and `restrictTo`). A pin of the kit's own makeup (a
+tool by name, the platform-read tables, a core prompt) is a kit-only test: when you loosen an app
+test, keep the kit's exact default pinned there (`tests/kit-only/app-tests-composition.test.ts`).
 
 **`pnpm test` is the one full test run** (`packages/kit-tools/bin/test.mjs`, the plan in
 `packages/kit-tools/src/gate/internal/test-plan.mjs`, unit-tested in `packages/kit-tools/tests/config/gate.test.ts`), and the `test` step of

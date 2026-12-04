@@ -1265,7 +1265,7 @@
     "kit-core/./units/live-record#liveList": { "kind": "function", "tier": "public", "hash": "934c5d83960b", "refs": [] },
     "kit-core/./units/live-record#liveRecord": { "kind": "function", "tier": "public", "hash": "6b43949f33f6", "refs": [] },
     "kit-core/./units/live-record#onceRecord": { "kind": "function", "tier": "public", "hash": "6b43949f33f6", "refs": [] },
-    "kit-core/./units/units#CoreUnit": { "kind": "interface", "tier": "public", "hash": "eec625f7ace4", "refs": ["AppConfig","CoreUnitKind","Database","DomainAccess","EffectiveRole","EmailHandler","EventHandler","EventSubscriber","HomeSections","JobEnvelope","PublicSitesDeclaration","RoleGrant","RoleMatrix","ScheduledTask","UnitHooks","UnitJobHandler","UploadTarget","VisibilityResource"] },
+    "kit-core/./units/units#CoreUnit": { "kind": "interface", "tier": "public", "hash": "d734bc71ce25", "refs": ["AppConfig","CoreUnitKind","Database","DomainAccess","EffectiveRole","EmailHandler","EventHandler","EventSubscriber","HomeSections","JobEnvelope","PublicSitesDeclaration","RoleGrant","RoleMatrix","ScheduledTask","UnitHooks","UnitJobHandler","UploadTarget","VisibilityResource"] },
     "kit-core/./units/units#CoreUnitKind": { "kind": "type", "tier": "public", "hash": "e0f32756eef2", "refs": [] },
     "kit-core/./units/units#KIT_UNIT_IDS": { "kind": "const", "tier": "public", "hash": "32ff597eb78c", "refs": [] },
     "kit-core/./units/units#MembershipEnded": { "kind": "interface", "tier": "public", "hash": "2bd9fc6251d0", "refs": [] },

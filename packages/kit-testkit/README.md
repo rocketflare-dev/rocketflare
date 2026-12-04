@@ -29,7 +29,7 @@ The test kit runs under vitest in Node. Nothing a Worker or a browser bundle loa
 |---|---|
 | (root) | the two front doors a test imports (`integration`, `unit`), the register of real database handles they hand out, and the UI assembly with no app that `integration` offers |
 | `conformance/` | the suites an app runs over its own composition: the database driver, the role matrix, the units’ hooks |
-| `fixtures/` | what the app’s own tests build on: the app under test, the database, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures |
+| `fixtures/` | what the app’s own tests build on: the app under test and the units it composes, the database, the Worker bindings’ fakes, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures |
 | `internal/` | what the kit's own tests share and an app's do not: agent runs and their directory stub, the database safety rules, events, OAuth, pins, sweeps, uploads, the startup error, the WebSocket relay |
 | `setup/` | what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard |
 
@@ -66,6 +66,23 @@ handle the harness did not give out, so a test that touches data runs on real Po
 A conformance suite is a function of the implementation it proves, wrapped in
 `conformance('<id>', title, body)`; the app runs each over its own composition from its config and
 api tests.
+
+**An app's tests follow the units it composes.** A copy may leave chat or knowledge out, so a test
+the app keeps asserts over what the app composes, never over a list of what the kit ships:
+
+- `fixtures/composition` answers which units the app under test composes, from the unit list it
+  hands in (`composedUnits()`, `composes(unitId)`; both load the app, so they also work while a
+  file is being collected). A misspelt id throws rather than reading as "not composed".
+- A suite that belongs to a unit says so once, where it is defined:
+  `conformance('route:chat', title, body, { unit: KIT_UNIT_IDS.chat })` runs only over an app that
+  composes `kit:chat`. One case that needs a unit the rest of its suite does not wraps itself in
+  `whenComposed(unit, () => { it(…) })` (the database suite's retrieval case). The app calls every
+  suite unconditionally and keeps no list of which to run.
+- A host seed that writes a unit's table asks `composes` first and answers what the suite allows
+  without it (route conformance's `answer` rates an agent run when chat is absent; its
+  `restrictTo` answers `false` when nothing a group controls is composed).
+- A pin of the kit's own makeup (a tool's name, the platform-read tables, a prompt key) belongs in
+  the kit repository's own tests (`apps/web/tests/kit-only/`), never in a test a copy runs.
 
 ## Where a new thing goes
 

@@ -23,13 +23,9 @@ import type {
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
-import {
-  createTestEnv,
-  type TestEnv,
-  testRuns,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'

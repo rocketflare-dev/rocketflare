@@ -15,6 +15,7 @@ import {
   rateAnswerRoute,
   withdrawFeedbackRoute,
 } from '@rocketflare/kit-contracts/routes/feedback'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -96,5 +97,6 @@ export const describeFeedbackRoutes = conformance(
     }))
     itRequiresSignIn(host, rateAnswerRoute, () => ({ body: { ...nothing, rating: 1 } }))
     itRequiresSignIn(host, withdrawFeedbackRoute, () => ({ params: nothing }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.agents }
 )

@@ -71,6 +71,9 @@
         "apps/web/src/ui/pages/agents/outputs/index.ts#AGENT_OUTPUTS",
         "apps/web/scripts/seed.ts#exampleAgents"
       ],
+      "requires": {
+        "surfaces": ["feature-knowledge"]
+      },
       "remove": {
         "edits": [
           {

@@ -5,6 +5,7 @@
  *   deployment says, which parses with `healthResponseSchema` (the contract's own).
  */
 import { getHealthRoute, healthResponseSchema } from '@rocketflare/kit-contracts/routes/health'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, type RouteHost } from './host'
@@ -19,5 +20,6 @@ export const describeHealthRoutes = conformance(
       const res = await callAs(host, getHealthRoute, undefined)
       expect(await expectAnswer(host, getHealthRoute, res)).toMatchObject({ status: 'ok' })
     })
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

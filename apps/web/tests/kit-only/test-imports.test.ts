@@ -8,7 +8,13 @@
  *   package's tests: a module a test elsewhere needs is a kit-internal entry
  *   (`INTERNAL_ENTRIES`), never a public one made for a test;
  * - an app's test reaches the test kit only through its public entries (`@testkit/integration`,
- *   `@testkit/unit`, the conformance suites, `fixtures/`, the setup files), never `internal/`.
+ *   `@testkit/unit`, the conformance suites, `fixtures/`, the setup files), never `internal/`;
+ * - no file under `apps/` (an app's source, scripts and tests, its plugins' included) imports a
+ *   kit-internal module of any package: an upgrade may change those freely. A test that needs one
+ *   uses a public entry, moves to the package it really tests, or gets a public test kit fixture.
+ *   The files that still do are the shrinking baseline
+ *   (`fixtures/app-internal-imports-baseline.json`): it never grows, and an entry no longer needed
+ *   fails until it is removed.
  *
  * Every import is read: static, dynamic and `vi.mock`-style. The kit repository's own white-box
  * tests (`apps/web/tests/kit-only/`) are not held to it: a copy never has them.
@@ -25,22 +31,27 @@ import { describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
-/** A test file, or a helper beside tests: what this rule reads. */
-const IN_SCOPE = [
-  /^packages\/kit-[a-z-]+\/tests\//,
-  /^apps\/(?:web|cli|evals)\/tests\//,
-  /^apps\/web\/src\/plugins\/[^/]+\/tests\//,
-]
+/** A package's test or a helper beside it, and every file of an app: what this rule reads. */
+const IN_SCOPE = [/^packages\/kit-[a-z-]+\/tests\//, /^apps\//]
 const isScanned = (f: string) =>
   IN_SCOPE.some(re => re.test(f)) &&
   !f.startsWith('apps/web/tests/kit-only/') &&
-  /\.(?:ts|tsx|mts)$/.test(f)
+  /\.(?:ts|tsx|mts|mjs)$/.test(f)
 
 /**
  * An import the rule allows by name, with the reason. Shrink this list; never grow it to make a
  * red check green.
  */
 const EXCEPTIONS: Record<string, string> = {}
+
+/**
+ * The app files that still import a kit-internal module, `<file> -> <module>`: the remainder when
+ * the rule was written. It only shrinks (a fixed import is deleted from it, never added).
+ */
+const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/app-internal-imports-baseline.json')
+const BASELINE = new Set<string>(
+  (JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as { imports: string[] }).imports
+)
 
 const MOCKS = /vi\.(?:mock|doMock|unmock|importActual|importMock)\(\s*['"]([^'"]+)['"]/g
 
@@ -72,7 +83,8 @@ function tierOf(repoRoot: string, file: string, cache: Map<string, Record<string
 function testImportProblems(
   repoRoot: string,
   files: readonly string[],
-  exceptions: Record<string, string> = {}
+  exceptions: Record<string, string> = {},
+  baseline: ReadonlySet<string> = new Set()
 ): { problems: Problem[]; checked: number; scanned: number } {
   const problems: Problem[] = []
   const tiers = new Map<string, Record<string, string>>()
@@ -105,6 +117,11 @@ function testImportProblems(
       if (tier === 'private') push(`imports a private module of ${into}`)
       else if (!own && into === 'kit-testkit' && tier !== 'public')
         push('an app test imports a kit-internal test kit module: only its public entries')
+      else if (!own && tier === 'kit-internal' && !baseline.has(`${file} -> ${target}`))
+        push(
+          `an app file imports a kit-internal module of ${into}: use a public entry, move the ` +
+            'test to that package, or add a public test kit fixture'
+        )
     }
   }
   return { problems, checked, scanned: scanned.length }
@@ -120,7 +137,12 @@ const tracked = () =>
 
 describe('what a test may import of the kit packages', () => {
   it('holds every test in this checkout to it, over a floor of files and imports', () => {
-    const { problems, checked, scanned } = testImportProblems(REPO_ROOT, tracked(), EXCEPTIONS)
+    const { problems, checked, scanned } = testImportProblems(
+      REPO_ROOT,
+      tracked(),
+      EXCEPTIONS,
+      BASELINE
+    )
     expect(problems).toEqual([])
     // The floor: the package tests and the app's are all read (when this was written, 588 files
     // and 2,390 imports of another kit package).
@@ -132,6 +154,15 @@ describe('what a test may import of the kit packages', () => {
     const { problems } = testImportProblems(REPO_ROOT, tracked())
     const seen = new Set(problems.map(p => `${p.file} -> ${p.target}`))
     for (const key of Object.keys(EXCEPTIONS)) expect(seen.has(key), key).toBe(true)
+  })
+
+  it('keeps a baseline of app kit-internal imports that only shrinks', () => {
+    const { problems } = testImportProblems(REPO_ROOT, tracked())
+    const seen = new Set(problems.map(p => `${p.file} -> ${p.target}`))
+    const stale = [...BASELINE].filter(key => !seen.has(key))
+    expect(stale, 'fixed: delete these lines from the baseline').toEqual([])
+    // 148 imports in 41 files when it was written; it may only be lower.
+    expect(BASELINE.size).toBeLessThanOrEqual(148)
   })
 
   it('finds each planted violation, and only those', () => {
@@ -177,25 +208,35 @@ describe('what a test may import of the kit packages', () => {
           "vi.mock('../../../kit-core/src/db')",
           "import { x as h } from '../../../kit-core/tests/api/helper'",
         ].join('\n'),
-        // An app test: a kit-internal module of kit-core is allowed, the test kit's is not.
+        // An app test: no kit-internal module, the test kit's or another package's.
         'apps/web/tests/api/app.test.ts': [
           "import { x } from '@rocketflare/kit-core/internal/rules'",
           "import { x as i } from '@rocketflare/kit-testkit/integration'",
           "import { x as p } from '@rocketflare/kit-testkit/internal/pins'",
           "const s = await import('../../../../packages/kit-ai/src/secret')",
         ].join('\n'),
+        // App source is held to it too; a baselined import is let through.
+        'apps/web/src/feature.ts': "import { x } from '@rocketflare/kit-core/internal/rules'",
+        'apps/web/tests/api/baselined.test.ts':
+          "import { x } from '@rocketflare/kit-core/internal/rules'",
         // Never read: the kit repository's own white-box tests.
         'apps/web/tests/kit-only/white-box.test.ts':
           "import { x } from '../../../../packages/kit-ai/src/secret'",
       }
       for (const [f, text] of Object.entries(files)) write(f, `${text}\n`)
-      const { problems, scanned } = testImportProblems(root, [
-        ...Object.keys(files),
-        'packages/kit-core/tests/api/helper.ts',
-      ])
-      expect(scanned).toBe(4)
+      const { problems, scanned } = testImportProblems(
+        root,
+        [...Object.keys(files), 'packages/kit-core/tests/api/helper.ts'],
+        {},
+        new Set(['apps/web/tests/api/baselined.test.ts -> packages/kit-core/src/internal/rules.ts'])
+      )
+      expect(scanned).toBe(6)
+      const internal =
+        'an app file imports a kit-internal module of kit-core: use a public entry, move the test to that package, or add a public test kit fixture'
       expect(problems.map(p => `${p.file} ${p.specifier}: ${p.why}`).sort()).toEqual([
+        `apps/web/src/feature.ts @rocketflare/kit-core/internal/rules: ${internal}`,
         'apps/web/tests/api/app.test.ts ../../../../packages/kit-ai/src/secret: imports a private module of kit-ai',
+        `apps/web/tests/api/app.test.ts @rocketflare/kit-core/internal/rules: ${internal}`,
         'apps/web/tests/api/app.test.ts @rocketflare/kit-testkit/internal/pins: an app test imports a kit-internal test kit module: only its public entries',
         'packages/kit-ai/tests/api/bad.test.ts ../../../kit-core/src/db: leaves its package by a relative path: name the other package',
         'packages/kit-ai/tests/api/bad.test.ts ../../../kit-core/src/hidden: leaves its package by a relative path: name the other package',

@@ -12,8 +12,9 @@
  * - P6 PROMISED: `addGroupMembersRoute` answers the group with its people and
  *   `removeGroupMemberRoute` 204; a member gets each one's 403; an unknown group is each one's 404.
  * - P7 PROMISED: `deleteGroupRoute` and `deleteGroupTypeRoute` refuse while the group still
- *   controls access to something, with the declared 409, and answer 204 with `force`; an unknown id
- *   is each one's 404; a member gets each one's 403.
+ *   controls access to something, with the declared 409, and answer 204 with `force` (or without
+ *   it, in an app whose host has nothing to restrict); an unknown id is each one's 404; a member
+ *   gets each one's 403.
  * - P8 PROMISED: each refuses a request with no credentials.
  */
 import {
@@ -30,6 +31,7 @@ import {
   updateGroupRoute,
   updateGroupTypeRoute,
 } from '@rocketflare/kit-contracts/routes/groups'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -206,9 +208,11 @@ export const describeGroupsRoutes = conformance(
       const o = await org()
       const restrict = required(host.seed.restrictTo, 'seed.restrictTo')
       const { typeId, groupId } = await typeAndGroup()
-      await restrict(o, groupId)
       const second = await typeAndGroup()
-      await restrict(o, second.groupId)
+      // An app with nothing a group controls access to (no visibility resource composed) restricts
+      // nothing: its groups are never in use, and delete answers 204 without `force`.
+      const inUse =
+        (await restrict(o, groupId)) !== false && (await restrict(o, second.groupId)) !== false
 
       for (const [route, id] of [
         [deleteGroupRoute, groupId],
@@ -222,14 +226,19 @@ export const describeGroupsRoutes = conformance(
           await callAs(host, route, o.owner, { params: { id: NO_SUCH_ID } }),
           declared(route, 404)
         )
-        await expectRefusal(
-          await callAs(host, route, o.owner, { params: { id } }),
-          declared(route, 409, 'group_in_use')
-        )
+        if (inUse) {
+          await expectRefusal(
+            await callAs(host, route, o.owner, { params: { id } }),
+            declared(route, 409, 'group_in_use')
+          )
+        }
         await expectAnswer(
           host,
           route,
-          await callAs(host, route, o.owner, { params: { id }, query: { force: '1' } })
+          await callAs(host, route, o.owner, {
+            params: { id },
+            ...(inUse && { query: { force: '1' } }),
+          })
         )
       }
       expect(typeId).not.toBe(second.typeId)
@@ -255,5 +264,6 @@ export const describeGroupsRoutes = conformance(
     itRequiresSignIn(host, removeGroupMemberRoute, () => ({
       params: { id: NO_SUCH_ID, userId: NO_SUCH_ID },
     }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

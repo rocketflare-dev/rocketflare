@@ -25,6 +25,7 @@ import {
   listConversationsRoute,
   sendMessageRoute,
 } from '@rocketflare/kit-contracts/routes/chat'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -159,5 +160,6 @@ export const describeChatRoutes = conformance(
       itRequiresSignIn(host, route, unknown)
     }
     itRequiresSignIn(host, sendMessageRoute, () => ({ ...unknown(), body: { content: 'Hi' } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.chat }
 )

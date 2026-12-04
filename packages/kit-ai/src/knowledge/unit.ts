@@ -75,6 +75,8 @@ export const kitKnowledgeUnit = {
   },
   uploadTargetHandlers: [documentsUploadTarget],
   visibilityResources: [documentVisibility],
+  // Platform documents (a plugin's guide): every organisation reads them and their chunks.
+  platformReadTables: ['documents', 'chunks'],
   // A save that changed the embeddings model re-embeds what the old one embedded.
   async onEmbeddingsModelChanged({ db, cfg, platform, logger, jobs, tenantId, before }) {
     await reembedAfterEmbeddingsChange(db, cfg, platform, logger, jobs, tenantId, before)

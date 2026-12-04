@@ -10,7 +10,7 @@
 import type { Locks, RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { describeLimits, type LimitsImplementation } from '@testkit/conformance/platform/limits'
 import { afterEach, vi } from 'vitest'
 import { loadConfig } from '@/config'

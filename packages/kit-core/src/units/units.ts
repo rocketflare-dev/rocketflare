@@ -167,6 +167,13 @@ export interface CoreUnit {
    */
   readonly visibilityResources?: readonly VisibilityResource[]
   /**
+   * The unit's tables whose platform rows (a null tenant) every organisation may read: each one
+   * carries `platformReadable(table)` beside its tenant isolation. Readable by every tenant is a
+   * design decision, so it is declared here as well as in the schema, and the app's RLS coverage
+   * test holds the live policies to exactly what its composed units declare.
+   */
+  readonly platformReadTables?: readonly string[]
+  /**
    * Path prefixes outside the app's own the unit owns (`http/api-prefixes.ts`): an unmatched
    * path under one is a JSON 404, never the app shell.
    */

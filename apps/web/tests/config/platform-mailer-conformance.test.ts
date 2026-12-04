@@ -9,10 +9,8 @@
 
 import { RecordingMailer } from '@rocketflare/kit-core/testing/internal/email'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import {
-  createTestEnv,
-  RecordingSendEmail,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { RecordingSendEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import {
   describeMailer,
   type MailerImplementation,

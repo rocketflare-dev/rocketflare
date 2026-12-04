@@ -10,11 +10,10 @@ import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
 import { RecordingModelRuntime } from '@rocketflare/kit-core/testing/internal/models'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import {
-  createTestEnv,
   RecordingAi,
   scriptPlatformChat,
-  stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { type AiImplementation, describeAi } from '@testkit/conformance/platform/ai'
 import { loadConfig } from '@/config'
 

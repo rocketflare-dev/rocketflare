@@ -49,6 +49,8 @@
     "./conformance/units-hooks": "./src/conformance/units-hooks.ts",
     "./fixtures/ai": "./src/fixtures/ai.ts",
     "./fixtures/auth": "./src/fixtures/auth.ts",
+    "./fixtures/bindings": "./src/fixtures/bindings.ts",
+    "./fixtures/composition": "./src/fixtures/composition.ts",
     "./fixtures/db": "./src/fixtures/db.ts",
     "./fixtures/entry-points": "./src/fixtures/entry-points.ts",
     "./fixtures/fixture-agents": "./src/fixtures/fixture-agents.ts",

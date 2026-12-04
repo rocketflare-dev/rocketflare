@@ -9,10 +9,7 @@
 import type { StorageService } from '@rocketflare/kit-core/platform/types'
 import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import {
-  createTestEnv,
-  MemoryR2Bucket,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv, MemoryR2Bucket } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { describeStorage, type StorageImplementation } from '@testkit/conformance/platform/storage'
 import { loadConfig } from '@/config'
 

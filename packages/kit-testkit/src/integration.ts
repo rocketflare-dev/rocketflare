@@ -53,7 +53,7 @@ export {
   stubs,
   type TestEnv,
   waitOnExecutionContext,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+} from './fixtures/bindings'
 /**
  * `request(path, init?, options?)` drives the REAL app through every middleware and drains
  * `waitUntil` before returning, so a deferred write has landed by the time an assertion runs.

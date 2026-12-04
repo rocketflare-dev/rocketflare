@@ -16,7 +16,6 @@ import {
 } from '@rocketflare/kit-core/permissions/internal'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenant,
@@ -24,6 +23,7 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'

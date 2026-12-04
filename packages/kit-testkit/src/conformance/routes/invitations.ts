@@ -26,6 +26,7 @@ import {
   inviteMemberRoute,
   listPendingInvitationsRoute,
 } from '@rocketflare/kit-contracts/routes/pending-invitations'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -171,5 +172,6 @@ export const describeInvitationsRoutes = conformance(
     itRequiresSignIn(host, revokeInvitationRoute, one)
     itRequiresSignIn(host, listPendingInvitationsRoute)
     itRequiresSignIn(host, acceptInvitationRoute, () => ({ params: { token: NO_SUCH_TOKEN } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )
