@@ -120,7 +120,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
   not one, so an import of it does not resolve
 - All HTTP via kit-ui's `api/api-client.ts` (`api.get/post/put/patch/delete/upload`): cookie credentials,
   typed `ApiError` from the shared envelope, a `schema` option that zod-parses the response with
-  the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC (D13)
+  the same `@rocketflare/shared/<module>` schema the server uses. No `hono/client` RPC
 - **A schema embedding an agent or flag key** (the agent list, a run, the flag admin contracts) is
   the app's: kit hooks and components read it from `useContracts()` (`KitContractsSlice<'agents'>`
   for a `…QueryOptions(contracts, …)` factory), never from the `@rocketflare/shared/ai/agents` or
@@ -145,7 +145,7 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 - Pagination meta is `{ page, pageSize, total, totalPages }`; every list renders
   `PaginationControls` (hides itself at one page). Forms: controlled inputs validated with the
   server's `@rocketflare/shared` schema, `FieldError` per field
-- Files (D23): `api.upload(target, file, { fields, schema })` is the direct upload — presign
+- Files: `api.upload(target, file, { fields, schema })` is the direct upload — presign
   (`POST /api/uploads`), `PUT` the file straight to storage with exactly the answered headers and
   no cookie, then confirm, whose answer `schema` parses. Never post a file to the Worker. Check
   type/size with `@rocketflare/shared/files` first (`validateAvatarFile`) so 413/415 are a
@@ -159,9 +159,9 @@ is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is 
 ## State
 
 TanStack Query owns server state — never add a store for it. zustand owns only
-kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); theme/density are DOM attributes.
+kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/websocketClient.ts`); theme/density are DOM attributes.
 
-## Realtime (D8) — DB is the truth, the WebSocket is a nudge
+## Realtime — DB is the truth, the WebSocket is a nudge
 
 - Realtime events never become state: `WebSocketProvider` invalidates query roots and the hooks
   re-fetch. The event → root map is **`REALTIME_INVALIDATIONS` / `invalidationsFor()` in
@@ -173,7 +173,7 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
   resource: pick the root first, use the same string in the service's nudge and `query-keys.ts`,
   and never subscribe to the socket from a hook. Components read query state, never the socket
 
-## Streaming (AG-UI over SSE, D17)
+## Streaming (AG-UI over SSE)
 
 - SSE is consumed with **`fetch`, never `EventSource`** (GET-only, cannot carry the CSRF header),
   through kit-ui's `streams/sse.ts`, never `api-client`'s `request()`. Transports, socket client,
@@ -197,7 +197,7 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
   (`{ action, subject }`, `<IfCan>` / `<IfCannot>`). Owner-ONLY actions (delete org, assign/strip
   owner) check `tenant.role === 'owner'` — `manage Tenant` is also held by support and global
   admins. A `SideNav` item uses the SAME guard as its page. All cosmetic; the server enforces
-- **Feature flags (D30)**: gate with `{ feature: 'x' }` as a `NavGuard` or `useFeature('x')`, both
+- **Feature flags**: gate with `{ feature: 'x' }` as a `NavGuard` or `useFeature('x')`, both
   reading `session.features`. **Never `{ action: 'access', subject: 'Feature:x' }`**: a global
   admin's `manage all` satisfies it, so they would see a nav item whose routes the server 404s. A
   `NavGuard` LIST means AND — `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })`.
@@ -254,7 +254,7 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
   library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)
   is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
   that resolves its own copy
-- **Visibility (D29)**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
+- **Visibility**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of
   "who can see this". Render them only where the save would succeed; offer an admin every group, a
   member only `useMyGroups()` (what `resolveRequestedVisibility` accepts). An EMPTY selection is
   WARNED about, never blocked
@@ -266,9 +266,9 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
 (`ui/kit.ts`; `{ kitUi: testKitUi(...) }` for a block on its own); `makeSession()` builds a
 post-parse session whose `permissions` come from the real matrix via `packRules(buildAbility(...))`.
 
-## Plugins (D31)
+## Plugins
 
-A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`; there is no `pages/ExampleFeature.tsx`) and
+A plugin's UI (`UiPlugin`, `src/plugins/<id>/ui/`) and
 its eager-entry import allowlist: `apps/web/src/plugins/CLAUDE.md`.
 
 A plugin's top-bar control is a `UiPlugin.header` item rendered by `PluginHeaderSlot`, never an

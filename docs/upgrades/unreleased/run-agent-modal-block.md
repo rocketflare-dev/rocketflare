@@ -19,7 +19,7 @@ manual: true
 
 ## How to apply
 
-- A copy that kept the kit's agent pages: delete `apps/web/src/ui/pages/agents/RunAgentModal.tsx`, take `apps/web/src/ui/components/agents/RunAgentModal.tsx`, `components/agents/forms/registry.ts`, `pages/agents/forms/index.ts` and the three pages.
+- A copy that kept the kit's agent pages: delete `apps/web/src/ui/pages/agents/RunAgentModal.tsx`, take `packages/kit-ui/src/components/agents/RunAgentModal.tsx`, `components/agents/forms/registry.ts`, `pages/agents/forms/index.ts` and the three pages.
 - A copy that added forms to `CORE_AGENT_FORMS`: keep its entries; only the lines below the registry change (the `jsonForm` constant and the `formFor` function are replaced by the `createFormFor` call and a re-export).
 - A copy that edited the modal: re-apply the edit in `components/agents/RunAgentModal.tsx`. An edit that read the registry directly now reads the `formFor` prop.
 - Any other place the copy renders `<RunAgentModal>` (its own page or domain) adds `formFor={formFor}` with `formFor` from `@/ui/pages/agents/forms`. TypeScript names each one, because the prop is required.

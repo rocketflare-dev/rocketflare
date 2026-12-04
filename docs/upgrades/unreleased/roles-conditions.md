@@ -23,7 +23,7 @@ Whose run, document or file it is now lives in the role matrix as a condition, s
 
 ## How to apply
 
-- Take the kit's `apps/web/src/permissions/{conditions,subjects,roles,abilities,index}.ts`, `apps/web/src/api/services/rules-sql.ts`, `packages/shared/src/kit/{subjects,permissions}.ts`, and the changed run, document, file, member, readiness and auth files (`api/services/agents/{visibility,run-actions,triggers}.ts`, `api/services/ai/{documents,files,configs}.ts`, `api/services/{members,member-ability}.ts`, `api/middleware/auth.ts`, `api/services/mcp/caller.ts`, `api/utils/core/ability.ts`, `api/routes/ai-config.ts`).
+- Take the kit's `apps/web/src/permissions/{conditions,subjects,roles,abilities,index}.ts`, `packages/kit-core/src/permissions/internal/rules-sql.ts`, `packages/shared/src/kit/{subjects,permissions}.ts`, and the changed run, document, file, member, readiness and auth files (`api/services/agents/{visibility,run-actions,triggers}.ts`, `api/services/ai/{documents,files,configs}.ts`, `api/services/{members,member-ability}.ts`, `api/middleware/auth.ts`, `api/services/mcp/caller.ts`, `api/utils/core/ability.ts`, `api/routes/ai-config.ts`).
 - If the copy changed who may delete, retry or re-share a document, delete a file, or see, cancel or answer a run (an edit to `row.ownerUserId !== auth.user.id`, `run.requestedByUserId !== auth.user.id` or `canSeeRun`), take the kit's service and write the rule as the member's cell in `src/kit.ts`: `withCells(kitRoles, 'member', { AgentRun: [{ actions: ['create'], when: { agentKey: { $in: ['my-agent'] } } }, { actions: ['manage'], when: { requestedByUserId: actorRef('userId') } }] })`. A rule the conditions cannot say (a document READ narrowed to its owner) stays a recorded local edit.
 - Replace every check about one run, document or file that names only the subject (`can('delete', 'Document')`) with the instance (`can('delete', instanceOf('Document', doc))`); under a conditional cell a name-only check answers "yes".
 - Where a copy builds an ability by hand (a test helper, a job), pass `actor: { kind, userId, tenantId, role, groupIds }`, or conditional rules match nothing.
@@ -31,13 +31,13 @@ Whose run, document or file it is now lives in the role matrix as a condition, s
 
 ## Conflicts to expect
 
-- `apps/web/src/api/services/agents/visibility.ts` → `canSeeRun`/`visibleRunsSql` take a `RunCaller` and read the rules → take the kit's file; a copy's own visibility rule becomes a cell.
-- `apps/web/src/permissions/roles.ts` → the member's `AgentRun`, `Document` and `File` cells are rule lists → keep the copy's other cells.
+- `packages/kit-agents/src/runs/internal/visibility.ts` → `canSeeRun`/`visibleRunsSql` take a `RunCaller` and read the rules → take the kit's file; a copy's own visibility rule becomes a cell.
+- `packages/kit-core/src/permissions/roles.ts` → the member's `AgentRun`, `Document` and `File` cells are rule lists → keep the copy's other cells.
 - `apps/web/src/ui/pages/documents/DocumentsPage.tsx`, `ui/pages/agents/RunPage.tsx`, `ui/hooks/useMayAnswer.ts` (now takes the run), `ui/pages/settings/People.tsx`, `ui/pages/chat/ChatPage.tsx` → instance checks, readable columns, chat readiness → take the kit's lines.
 - A copy's own test comparing `/auth/session.permissions` or a type-level `can('delete', 'Document')` for a member → the member's cells are conditional → compare by instance. A kit test the copy edited → take the kit's (the roles-tests-testkit note).
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/run-access-pins.test.ts apps/web/tests/api/owner-of-record-pins.test.ts apps/web/tests/api/roster-readiness-pins.test.ts apps/web/tests/api/rules-sql-agreement.test.ts` passes. The pins test the kit's own cells whatever the copy's matrix says (`withKitDefaultRoles()`, the roles-tests-testkit note): never edit them to match the copy.
-- `pnpm test config apps/web/tests/config/role-matrix.test.ts apps/web/tests/config/instance-checks.test.ts` passes.
+- `pnpm test api packages/kit-agents/tests/api/run-access-pins.test.ts packages/kit-core/tests/api/owner-of-record-pins.test.ts packages/kit-core/tests/api/roster-readiness-pins.test.ts packages/kit-core/tests/api/rules-sql-agreement.test.ts` passes. The pins test the kit's own cells whatever the copy's matrix says (`withKitDefaultRoles()`, the roles-tests-testkit note): never edit them to match the copy.
+- `pnpm test config packages/kit-core/tests/config/role-matrix.test.ts apps/web/tests/config/instance-checks.test.ts` passes.
 - `pnpm gate` passes.

@@ -53,7 +53,7 @@ pnpm test:db:up && pnpm test     # the full suite against a throwaway Postgres o
 ```
 
 The bootstrap is [`SETUP.md`](SETUP.md) Part 1 as one re-runnable command — every step prints a
-`✔ n/9` verification line; the numbered steps there are what it runs, for doing it by hand or
+`✔ n/10` verification line; the numbered steps there are what it runs, for doing it by hand or
 debugging one step (`pnpm preflight` is the read-only check). No external credentials are needed:
 magic links are logged; chat, agents and embeddings run on Workers AI through a logged-in Cloudflare
 account, or answer 503 with `bash packages/kit-tools/bin/bootstrap.sh --offline` (`DEV_WORKERS_AI=off` in `.dev.vars`; no
@@ -64,21 +64,25 @@ tracked file changes) until a key exists. If you are working somewhere Docker ca
 
 A pnpm workspace; `CLAUDE.md` is the map and every significant directory has its own `CLAUDE.md`.
 
-- 📂 `apps/web/` — `@rocketflare/web`: the Cloudflare Worker (Hono API, queue and cron handlers, the
-  Durable Object and Workflow) and the React UI, plus `wrangler*.toml`, `migrations/`, `scripts/`, `tests/`
-- 📂 `apps/cli/` — `@rocketflare/cli`: the `rocketflare` command-line client
-- 📂 `packages/shared/` — `@rocketflare/shared`: the zod contracts the API validates with and the UI
-  and CLI parse with (private, consumed as TypeScript source)
-- 📂 `docs/` — `CONCEPTS.md` (how each subsystem works, the decision record, and its known gaps),
-  `ADAPTING.md`, `DEPLOY.md`, `RLS.md`, `upgrades/` (one porting note per release)
+- 📂 `packages/kit-*/` — the twelve sealed packages: the kit's code, the same bytes in every app.
+  Each `README.md` says what the package holds, how to test it and where a new thing goes. The
+  tooling a copy runs is `packages/kit-tools/` (`bin/`, one file per command)
+- 📂 `apps/web/` — `@rocketflare/web`: the app's scaffold for the Cloudflare Worker and the React UI
+  (routes, pages, the assembly files), plus `wrangler*.toml`, `migrations/`, `scripts/` (the app's
+  own scripts), `tests/`
+- 📂 `apps/cli/` — `@rocketflare/cli`: the `rocketflare` command-line client, assembled from kit-cli
+- 📂 `packages/shared/` — `@rocketflare/shared`: the app's zod contracts (the kit's are in
+  `packages/kit-contracts/`), private, consumed as TypeScript source
+- 📂 `docs/` — `CONCEPTS.md` (how each subsystem works and its known gaps), `ADAPTING.md`,
+  `DEPLOY.md`, `RLS.md`, `KIT-API.md`, `ledger/` (generated), `upgrades/` (one porting note per
+  release), `plans/` (the kit's design history)
 - 📂 `scripts/` — the kit repository's own tooling, all `kitOnly`: the release cutter
-  (`release.mjs`), the ledger, the boundary and thin-page checks, the codemods, the nudges and
-  `install.sh`; plus `upgrade.mjs` over `lib/replant.mjs`, the refuser a 0.x copy's `kit:upgrade`
-  reaches (the one pair a copy also carries). The tooling a copy runs is `packages/kit-tools/`
-  (`bin/`, one file per command)
-- 📂 `.claude/rules/` — layer conventions (api, database, ui, cli, testing, code-quality,
-  cloudflare), loaded by path when you or a coding agent touch that layer; `.claude/skills/` — the
-  `/rf-setup`, `/rf-preflight`, `/rf-adapt`, `/rf-provision` and `/rf-upgrade` slash commands
+  (`release.mjs`), the ledger, the release manifest, the boundary and thin-page checks, the
+  codemods, the nudges and `install.sh`; and `upgrade.mjs` over `lib/replant.mjs`, the refuser a
+  0.x copy's `kit:upgrade` reads from the kit's tag. A copy receives none of `scripts/`
+- 📂 `.claude/rules/kit/` — layer conventions, loaded by path when you or a coding agent touch that
+  layer; `.claude/rules/kit-maintainer.md` — the maintainer's rules, always loaded here and never
+  in a copy; `.claude/skills/` — the `rf-*` skills
 
 ### <a name="what-a-change-must-include"></a> What a change must include
 
@@ -97,12 +101,14 @@ The repo's **non-negotiables** are listed in `CLAUDE.md`; the ones contributors 
   force-push over a released tag orphans each one of them, permanently. Releases are cut with
   `pnpm kit:release <version>` and the tag gate refuses one without its porting note.
 - **Contracts first**: a new or changed API surface starts as a zod schema in
-  `packages/shared/src/`, then the route validates with it, then the UI/CLI parse with it.
+  `packages/kit-contracts/src/` (the kit's) or `packages/shared/src/` (the app's), then the route validates with it, then the UI/CLI parse with it.
 - **Tenant isolation**: every domain query filters by the tenant from the auth context; every tenant
   table calls `tenantIsolation()`; every analytics cube scopes its SQL and has a case in
   the analytics plugin's own `cube-isolation.test.ts`.
 - **Routes enqueue, never run** long work; concurrency is a database claim row, never a `Map`.
 - **Two tomls, one shape**: a binding, cron or `[vars]` key is added to both `wrangler*.toml` files.
+- **A package edit regenerates what records it**: the ledger, then the release manifest, then
+  the checks ([The release manifest](#release-manifest) has the order).
 - **Docs in sync**: a behaviour change updates `docs/CONCEPTS.md` (and its "Known gaps"), `SETUP.md`,
   `docs/DEPLOY.md` or the relevant `.claude/rules/kit/*.md` in the same PR. The table in
   `.claude/rules/kit/code-quality.md` says which.
@@ -128,7 +134,7 @@ reaches its own package by a relative path and another package only by its publi
 entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
 names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`. Here every package's
 tests run; a copy collects only the packages it patched or ejected (`gate/test-tiers` in
-kit-tools, `docs/CONCEPTS.md` §4), so the "Gate on a renamed copy" jobs run the app's tests alone.
+kit-tools, `docs/CONCEPTS.md` §13), so the "Gate on a renamed copy" jobs run the app's tests alone.
 
 ```bash
 pnpm test                       # every package
@@ -198,8 +204,12 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
    <step>, <run>`. A warning, never a block: decide whether to fix the plugin or the kit first.
    It needs `gh` logged in; without it, it says the matrix was not checked.
-2. `git add docs/upgrades/X.Y.Z.md && git commit -am "Release X.Y.Z" && git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z`.
-   The `git add` matters: `-a` stages only tracked files, and the porting note is a new one.
+2. `git add docs/upgrades/X.Y.Z.md && git commit -am "Release X.Y.Z" && node packages/kit-tools/bin/upgrade.mjs --verify-release . && git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z`
+   (the release prints this line). The `git add` matters: `-a` stages only tracked files, and the
+   porting note is a new one. `--verify-release` checks the committed tree against its own
+   `release.json`, the check every app's `kit:upgrade` makes of what it fetches; the release
+   refuses an uncommitted file under `packages/kit-*`, which the manifest would list and the tag
+   would not hold.
    The tag has to be annotated because tags are signed. The kit's `deploy.yml` skips deployment,
    since its tomls hold placeholders, and the tag runs `plugin-matrix.yml` against itself: every
    published plugin's latest release, plus all of them together. A red run is the report; its
@@ -211,14 +221,14 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    deployment for the same reason as the tag, so the kit never has a draft Release to publish
    instead (`SETUP.md` 3.7 covers a copy that deploys).
 4. **Update the site's changelog**, which never happens automatically. `rocketflare-www` stores
-   the release list as committed data (`src/data/releases.ts`) so it can build without the kit. In a
+   the release list as committed data (`rocketflare-www/src/data/releases.ts`) so it can build without the kit. In a
    checkout next to this one, on a branch (a push to its `main` deploys):
    `npm run sync:releases` adds the entry from the new porting note's frontmatter with a `TODO`
    summary. Replace that with one line in the site's voice, then run
    `npm run check:releases && npm run build` and open a PR. Merging deploys rocketflare.dev.
    In a Claude Code session you are reminded of this step: `scripts/release-site-nudge.mjs` fires
    on the release commit (any commit that changes the root `package.json` version). The plugins
-   monorepo carries the same hook, and there step 4 also means updating `src/data/plugins.ts`.
+   monorepo carries the same hook, and there step 4 also means updating `rocketflare-www/src/data/plugins.ts`.
 
 ### <a name="kit-boundaries"></a> Package boundaries (`pnpm kit:boundaries`)
 
@@ -269,7 +279,7 @@ and `--matrix` add a matrix between the contexts, and `--json` lists them as `co
 subpaths**: where the signed-off layout (`LAYOUT`, `scripts/lib/kit-layout.mjs`) puts the file in
 `packages/<id>/src/`, a kit-internal module in its folder's `internal/`, so kit-core's
 `src/org/members.ts` is `./org/members`, its `src/jobs/internal/producer.ts` (kit-internal)
-`./jobs/internal/producer`, kit-ui's `src/hooks/useAuth.ts` is `./hooks/useAuth`; the three
+`./jobs/internal/producer`, `packages/kit-ui/src/hooks/useAuth.tsx` is `./hooks/useAuth`; the three
 packages the layout does not place yet keep folder roots (`PACKAGE_ROOTS`: `@testkit/unit` is
 `./unit`). `movedPathOf` is the one lookup, and `subpathOf` reads it. Two lists, grouped by what each
 module is for: `PACKAGE_ENTRIES`, the **public** modules an app's shell, its domains and its
@@ -345,7 +355,7 @@ or a relative climb out — is an error of its own, never baselined), the source
 `tests/config/` through `packages/kit-testkit/src/fixtures/source-files.ts` (the driver seam, the tenant-query scan, the
 `@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
 surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
-guard (`packages/kit-*/**` is steered like core), and `.rocketflare.json` (`packages/kit-*/**` is
+guard (`packages/kit-*/**` is its sealed tier), and `.rocketflare.json` (`packages/kit-*/**` is
 core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
 `vitest.config.ts` fails a package file importing it, at build and in tests, and each package
 typechecks on its own in the gate (`pnpm -r typecheck`): `packages/kit-tools/tests/config/package-typecheck.test.ts`
@@ -385,8 +395,7 @@ tool.
 
 Kit-repository-only (plan `docs/plans/hybrid-kit-1-0-step-8.md` §1, "As built").
 `docs/ledger/<package>.json` holds one row per export of each kit package's entries: its key
-`<package>/<subpath>#<name>` (the subpath the name will be imported from once the packages exist,
-never today's file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
+`<package>/<subpath>#<name>` (the subpath the name is imported from, never the file), its kind, its tier (`public` or `kit-internal`), a 12-hex hash of its shape,
 the kit types it names (`refs`), and `deprecated` where the declaration carries a `@deprecated`
 tag. Which modules are entries, and their tiers, is the boundary map's lists (`PACKAGE_ENTRIES`,
 `INTERNAL_ENTRIES` in `kit-packages.mjs`, read through its `packageEntries`): a module joins the
@@ -431,9 +440,24 @@ a copy's `pnpm kit:verify` holds its packages to it (format and rules:
 `packages/kit-tools/README.md`). It is generated and committed: never edit it by hand, never
 hand-merge it.
 
-- After any change under `packages/kit-*/`, run `pnpm kit:manifest` and commit the result with the
-  change. The gate's first step, `pnpm kit:verify`, holds this tree to the committed manifest, so
-  a stale one fails the gate and names the files that moved.
+**After editing a kit package** (any file under `packages/kit-*/`, a README included), in this
+order, before the commit:
+
+1. `pnpm kit:ledger`, after any change to what a package exports (`pnpm kit:ledger --check` says
+   whether one is needed). A layout change comes first: the file in `LAYOUT`
+   (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`.
+2. `pnpm kit:manifest`, after the ledger. The gate's first step, `pnpm kit:verify`, holds this
+   tree to the committed manifest, so a stale one fails the gate and names the files that moved.
+3. The checks: `pnpm gate`, `pnpm kit:ledger --check`, `pnpm kit:ledger --registries`,
+   `pnpm kit:boundaries`, `pnpm kit:thin-pages`,
+   `node packages/kit-tools/bin/plugin-api-doc.mjs --check`,
+   `node packages/kit-tools/bin/release-check.mjs --unreleased` and
+   `pnpm plugin check example-feature`.
+
+**When `release.json` conflicts in a merge**, do not resolve it by hand: take either side, finish
+the merge of the sources, and run `pnpm kit:manifest` (and `pnpm kit:ledger` for a conflicting
+ledger file). The result is what the merged tree says, which neither side had.
+
 - `pnpm kit:manifest --check` fails on a stale one; `kit.yml`'s Kit checks job runs it.
 - `pnpm kit:release` writes it after stamping the version, so the tag carries one that names it.
 - A dependency bump changes it too: the manifest records the versions `pnpm-lock.yaml` resolves.
@@ -558,22 +582,21 @@ is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/do
 
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
-A copy receives `CLAUDE.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
-`neverPort`, and `kit:upgrade` ports each change to one as a hunk. Text about a tool whose files
-are all `kitOnly` (`pnpm kit:boundaries` above, the release scripts) rejects there, or lands
-describing something the copy does not have — 0.51.3's `kit:boundaries` text did both. Describe
-such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
+A copy receives `KIT.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or
+`neverPort`, and `kit:upgrade` replaces each one the app has not changed. Text about a tool whose
+files are all `kitOnly` (`pnpm kit:boundaries` above, the release scripts) would describe
+something the copy does not have. Describe such a tool here. `tests/kit-only/kit-only-mentions.test.ts` fails a received markdown file that
 names a kit-only root script or `scripts/` path beyond the counts it allows, each with its reason
 (mostly the release flow, marked "kit repository only"); lower a count when a mention goes. It
 reads markdown only, not code comments or config, and released porting notes are exempt. The one
 kit-only file an agent loads by itself is `.claude/rules/kit-maintainer.md` (no `paths:` front
 matter, so always loaded in the kit, and never in a copy): it holds the short rules and points
-here for the rest. Of the maintainer tools, `CLAUDE.md` names only `pnpm kit:release`.
+here for the rest. Of the maintainer tools, `KIT.md` names only `pnpm kit:release`.
 
 ### <a name="architecture-guidelines"></a> Architecture guidelines
 
 - **One Worker, one target.** Everything ships as a single Cloudflare Worker; no Node-only APIs in
-  `apps/web/src/` (`pnpm build:api` catches what `tsc` cannot).
+  `apps/web/src/` or a server package (`pnpm web build:api` catches what `tsc` cannot).
 - **Postgres is the truth.** Realtime events are nudges that make the UI re-query; job and run state
   lives in rows; vectors live in pgvector under the tenant predicate.
 - **Drizzle only, parameters only.** SQL goes through Drizzle or the `sql` tag with bound parameters;

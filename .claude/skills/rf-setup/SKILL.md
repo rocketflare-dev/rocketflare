@@ -60,8 +60,8 @@ signature is identical for both:
   → say no. Deleting the history of the kit's own checkout is the one truly unrecoverable thing in
   this skill.
 
-On yes, run the kit's detach script. It records the kit commit in `.rocketflare.json` (the only
-way `pnpm kit:upgrade` can diff against the kit later) and in the first commit's message, then
+On yes, run the kit's detach script. It records the kit commit in `.rocketflare.json` (where
+`pnpm kit:upgrade` starts from later) and in the first commit's message, then
 replaces the history:
 
 ```
@@ -96,7 +96,7 @@ invent one, and never echo the URL back (it holds a password). A Neon URL (`*.ne
 selects the `neon` driver locally — HTTPS and WebSocket only, which a sandbox with no TCP out
 allows; any other URL gets `postgres`.
 
-`--driver neon|postgres` sets the LOCAL database driver (D35), written to `apps/web/.dev.vars` as
+`--driver neon|postgres` sets the LOCAL database driver, written to `apps/web/.dev.vars` as
 `DATABASE_DRIVER`. The default is `postgres` (TCP to the Docker database, nothing else running),
 whatever the tomls say — their `DATABASE_DRIVER` is the DEPLOYED driver, `neon` in a fresh copy.
 Don't pass `--driver` unless the user asks to run the deployed Neon driver locally: `neon` with the
@@ -180,7 +180,7 @@ prerequisite lines, then hands over to `packages/kit-tools/bin/bootstrap.mjs` fo
 |---|---|---|
 | 1 | `toolchain` | Node 26, pnpm 10, Docker daemon and `docker compose` reachable. With `--db-url` it reads `docker skipped (external database <host>/<db>)` |
 | 2 | `install` | `pnpm install` done; `wrangler` resolves in `apps/web` |
-| 3 | `secrets` | `apps/web/.dev.vars` exists with `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY` (generated, git-ignored) and `DATABASE_DRIVER` (the LOCAL driver, D35: `postgres` unless `--driver`, a Neon `--db-url`, or a value already there says otherwise — a note names it when it changes). With `--db-url` it notes `DATABASE_URL set from --db-url` |
+| 3 | `secrets` | `apps/web/.dev.vars` exists with `DATABASE_URL`, `OAUTH_ENCRYPTION_KEY` (generated, git-ignored) and `DATABASE_DRIVER` (the LOCAL driver, `postgres` unless `--driver`, a Neon `--db-url`, or a value already there says otherwise — a note names it when it changes). With `--db-url` it notes `DATABASE_URL set from --db-url` |
 | 4 | `database` | this checkout's Postgres container is up and healthy on the port it chose (5432 unless taken; the step says so and writes it to `.dev.vars`); the `Connected to … (<driver> driver)` part names the local driver. Under `neon` the Neon proxy container is up too (`local driver neon: Neon proxy at http://localhost:<port>`). With `--db-url` there is no container: the line reads `external <host>/<db> · Connected to …` once `db:check` answers |
 | 5 | `migrate` | role → migrations → grants applied; the pgvector extension is installed |
 | 6 | `plugins` | every plugin in `.rocketflare.json`'s `defaultPlugins` is installed, its tables generated and migrated. The kit declares none, so in the kit the line reads `no defaultPlugins declared — nothing to install` and there is no **Analytics** nav item — dashboards, cubes and fact tables are the opt-in `analytics` plugin (`docs/CONCEPTS.md` §8, `/rf-plugin add analytics`). Skipped with `--no-plugins` |

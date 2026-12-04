@@ -18,16 +18,16 @@ manual: false
 
 ## How to apply
 
-- Take the kit's `apps/web/tests/helpers/entry-points.ts` and `apps/web/tests/kit/integration.ts`.
+- Take the kit's `packages/kit-testkit/src/fixtures/entry-points.ts` and `packages/kit-testkit/src/integration.ts`.
 - In each of the copy's own tests that fires a cron for one unit, pass the scope: `runCron(cron, env, ctx, { unit: '<unit id>', tenants: [tenant.id] })`.
 - A test that hands `runCron` (or `dispatchScheduled`) only its own tasks and spies on each task's `run` to add every other tenant to `tenantsOff`: replace the spy and the hand-built table with `{ unit: '<unit id>', tenants: [...] }`.
 - Optional: write a bare table argument as `{ registry: { … } }`.
 
 ## Conflicts to expect
 
-- `apps/web/tests/helpers/entry-points.ts`, in a copy that edited `runCron`: keep the edits, and take the scope handling around them.
+- `packages/kit-testkit/src/fixtures/entry-points.ts`, in a copy that edited `runCron`: keep the edits, and take the scope handling around them.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/scheduled.test.ts` passes, including `runCron scoped to a unit, tasks and organisations`.
+- `pnpm test api packages/kit-platform-cloudflare/tests/api/scheduled.test.ts` passes, including `runCron scoped to a unit, tasks and organisations`.
 - `pnpm gate` passes.

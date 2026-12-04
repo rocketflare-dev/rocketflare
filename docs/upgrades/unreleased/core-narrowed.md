@@ -23,11 +23,11 @@ Kit-core stops exporting 23 names only their own module uses, drops 4 re-exports
   - a re-export dropped: import the name from the file it is now only exported from (above);
   - `INVITATION_ROLES`: the app's assignable roles, `contracts.roles.assignableRoleSchema`; `MEMBERSHIP_ROLES`: the app's roles, `contracts.roles.keys`;
   - `UnknownRoleError`: nothing throws it; tell an unknown role's empty ability apart with `unknownRoleOf(ability)` (it names the role);
-  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a recorded local edit (`localEdits`).
+  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a recorded patch (`pnpm kit:own <package> patch`; `localEdits` on 0.x).
 
 ## Conflicts to expect
 
-- `apps/web/src/db/schema/pkg/core.ts` → a copy that added its own table file to kit-core's slice keeps its `export *` line beside the named ones, or writes its names out too.
+- `packages/kit-core/src/schema.ts` → a copy that added its own table file to kit-core's slice keeps its `export *` line beside the named ones, or writes its names out too.
 
 ## Verify
 

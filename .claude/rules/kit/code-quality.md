@@ -63,27 +63,28 @@ the full gate. Run the full `pnpm gate` before you push (docs/CONCEPTS.md §4).
 
 ## Contracts first
 
-New or changed API surface starts as a zod schema in `packages/shared/src/` (`@rocketflare/shared`), then
-server validation, then the UI and the CLI parse the response with the same schema. The error envelope is `{ error, statusCode, code?,
-details? }` (`packages/shared/src/errors.ts`) everywhere, including validation failures.
+New or changed API surface starts as a zod schema: the kit's in `packages/kit-contracts/src/`, an
+app's in `packages/shared/src/` (`@rocketflare/shared`). Then server validation, then the UI and the CLI parse the response with the same schema. The error envelope is `{ error, statusCode, code?,
+details? }` (`@rocketflare/kit-contracts/errors`) everywhere, including validation failures.
 
 ## Docs in sync (Non-Negotiable)
 
 Changing behaviour changes the doc in the same PR. The table names the kit's files, which is what
-to update in the kit repository. **In an app** they are the kit's and `kit:upgrade` replaces them
-whole: the app's change goes in its own (`docs/app/` for capabilities, setup and deploy steps,
+to update in the kit repository. **In an app** they are the kit's: `kit:upgrade` replaces one
+whole while the app has not changed it, and leaves a changed one alone with the kit's diff. So the
+app's change goes in its own (`docs/app/` for capabilities, setup and deploy steps,
 `.claude/rules/app/` and the directory's `CLAUDE.md` for conventions; `docs/CONCEPTS.md` §13).
 
 | You changed | Update |
 |---|---|
-| **kit repository only:** any behaviour an adopted copy could want | a fragment, `docs/upgrades/unreleased/<slug>.md` (one per PR, so parallel PRs never conflict; the single `unreleased.md` is still accepted) — the ONLY thing that carries a change into the copies people are running (`docs/upgrades/README.md`); `kit.yml` fails a PR touching `apps/**` or `packages/**` without one. **An app built from the kit writes none** — the rename removes that check, and a kit note in an app collides with the kit's own on the next `kit:upgrade`. **Write it in the note format** (`docs/upgrades/README.md` § "Writing one"): four headings, paragraph 1 of "What changed" is lifted verbatim into `CHANGELOG.md` so it is one standalone sentence of ≤ 40 words, no `###` sub-headings, "How to apply" self-contained (a fragment's steps unnumbered: the release numbers them), aim for ≤ 150 lines (longer passes, with a warning that a release is due), rationale linked from `docs/CONCEPTS.md` rather than restated |
+| **kit repository only:** any behaviour an adopted copy could want | a fragment, `docs/upgrades/unreleased/<slug>.md` (one per PR, so parallel PRs never conflict; the single `unreleased.md` is still accepted) — the ONLY thing that carries a change into the copies people are running (`docs/upgrades/README.md`); `kit.yml` fails a PR touching `apps/**` or `packages/**` without one. **An app built from the kit writes none**: the rename removes the folder and its check, and an app releases by tagging its own version. **Write it in the note format** (`docs/upgrades/README.md` § "Writing one"): four headings, paragraph 1 of "What changed" is lifted verbatim into `CHANGELOG.md` so it is one standalone sentence of ≤ 40 words, no `###` sub-headings, "How to apply" self-contained (a fragment's steps unnumbered: the release numbers them), aim for ≤ 150 lines (longer passes, with a warning that a release is due), rationale linked from `docs/CONCEPTS.md` rather than restated |
 | a capability, a mode, a default | `docs/CONCEPTS.md` section + its "Known gaps" |
 | a command, an env name, a setup step | `SETUP.md`, `apps/web/.dev.vars.example`, `README.md` commands; root `package.json` scripts if a new package script should be reachable from the root; `packages/kit-tools/bin/bootstrap.mjs` (the step that runs it and its verify line) and `.claude/skills/rf-setup/SKILL.md` (the step table) |
 | a skill or its flags | the skill's `SKILL.md` (and its companion `checklist.md` / `reference.md`), `README.md` "Getting started", `docs/CONCEPTS.md` §13 |
 | a binding, a toml key, the release flow | `docs/DEPLOY.md`, both `wrangler*.toml` comments |
 | a convention in a layer | the matching `.claude/rules/kit/*.md` and `apps/web/src/<dir>/KIT.md` / `packages/shared/KIT.md` |
-| a plugin slot, the plugin contract or the reference plugin (D31) | `docs/CONCEPTS.md` §16 + the matching `.claude/rules/kit/*.md` + `apps/web/src/plugins/KIT.md` |
-| a MEMBER of a declared plugin API entry — `@/plugins/api`, `@/db/schema/kit`, `@/plugins/api/ui{,-wiring}`, `@rocketflare/shared/plugins/*`, the CLI entry, `@testkit/*` (D31) | `node packages/kit-tools/bin/plugin-api-doc.mjs` and commit `docs/plugin-surface.json` and `docs/plugin-api.md` — the kit's published plugin API, whose freshness `kit.yml` checks (a copy publishes none, so its gate does not). There is no version to bump: the surface IS the contract, and a plugin naming a symbol it no longer carries fails `pnpm plugin check` by name, with its replacement import |
+| a plugin slot, the plugin contract or the reference plugin | `docs/CONCEPTS.md` §16 + the matching `.claude/rules/kit/*.md` + `apps/web/src/plugins/KIT.md` |
+| a MEMBER of a declared plugin API entry — `@/plugins/api`, `@/db/schema/kit`, `@/plugins/api/ui{,-wiring}`, `@rocketflare/shared/plugins/*`, the CLI entry, `@testkit/*` | `node packages/kit-tools/bin/plugin-api-doc.mjs` and commit `docs/plugin-surface.json` and `docs/plugin-api.md` — the kit's published plugin API, whose freshness `kit.yml` checks (a copy publishes none, so its gate does not). There is no version to bump: the surface IS the contract, and a plugin naming a symbol it no longer carries fails `pnpm plugin check` by name, with its replacement import |
 | a CLI command, flag or exit code | `docs/CONCEPTS.md` → CLI, `.claude/rules/kit/cli.md` |
 | a rename target | `docs/ADAPTING.md` |
 

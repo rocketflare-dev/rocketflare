@@ -16,7 +16,7 @@ The kit's UI no longer reads `import.meta.env.DEV`: `App.tsx` passes `dev` to `<
 
 ## How to apply
 
-- Take the kit's `apps/web/src/ui/lib/kit-ui.tsx`, `ui/components/ErrorBoundary.tsx` and `ui/components/ProtectedRoute.tsx`.
+- Take the kit's `packages/kit-ui/src/kit-ui.tsx`, `ui/components/ErrorBoundary.tsx` and `ui/components/ProtectedRoute.tsx`.
 - In the copy's `apps/web/src/ui/App.tsx`, mount the assembly as `<KitUiProvider value={kitUi} dev={import.meta.env.DEV}>`.
 
 ## Conflicts to expect
@@ -25,4 +25,4 @@ None expected.
 
 ## Verify
 
-- `pnpm test ui tests/ui/error-boundary.test.tsx` passes, and in `pnpm dev` a page that throws shows its error message.
+- `pnpm test ui packages/kit-ui/tests/ui/error-boundary.test.tsx` passes, and in `pnpm dev` a page that throws shows its error message.

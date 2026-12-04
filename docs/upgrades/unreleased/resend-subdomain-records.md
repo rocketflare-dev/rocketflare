@@ -16,12 +16,12 @@ manual: false
 
 ## How to apply
 
-- Take `apps/web/scripts/provision/resend.ts`.
+- Take `packages/kit-tools/src/provision/resend.ts`.
 - If the copy provisioned email on a subdomain before this release, delete the doubled records (`*.mail.mail.example.com`-shaped names) from the Cloudflare zone, then run `pnpm provision email` again. A copy that fixed the names by hand in its own `qualifyRecordName` can take the kit's function instead.
 
 ## Conflicts to expect
 
-`apps/web/scripts/provision/resend.ts` → `qualifyRecordName` gains a loop over the domain's parents → take the kit's function whole.
+`packages/kit-tools/src/provision/resend.ts` → `qualifyRecordName` gains a loop over the domain's parents → take the kit's function whole.
 
 ## Verify
 

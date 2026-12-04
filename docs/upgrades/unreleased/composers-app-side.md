@@ -19,13 +19,13 @@ The reference plugin and the plugin seam's types no longer import the app's comp
 ## How to apply
 
 - Take the kit's `apps/web/src/plugins/types.ts` import lines (lines 26 and 446: `@rocketflare/shared/plugins` → `@rocketflare/shared/plugins/types`).
-- Take the kit's `testContracts` function and its `KitContracts` type import in `apps/web/tests/kit/unit.ts`.
+- Take the kit's `testContracts` function and its `KitContracts` type import in `packages/kit-testkit/src/unit.ts`.
 - If the copy still has `example-feature`, take the kit's `packages/shared/src/plugins/example-feature/index.ts` imports, `apps/web/src/plugins/example-feature/jobs/ping.ts` import, `tests/config/contracts.test.ts` and `plugin.json` `uses`.
-- Take the kit's `packages/shared/CLAUDE.md`, `apps/web/tests/config/shared-imports.test.ts` comment changes, and regenerate `docs/plugin-api.md` and `docs/plugin-surface.json` with `node scripts/plugin-api-doc.mjs` if the copy keeps them.
+- Take the kit's `packages/shared/CLAUDE.md`, `apps/web/tests/config/shared-imports.test.ts` comment changes, and regenerate `docs/plugin-api.md` and `docs/plugin-surface.json` with `node packages/kit-tools/bin/plugin-api-doc.mjs` if the copy keeps them.
 
 ## Conflicts to expect
 
-- `apps/web/tests/kit/unit.ts` → a copy that added its own builders keeps them and adds `testContracts` beside the re-exports.
+- `packages/kit-testkit/src/unit.ts` → a copy that added its own builders keeps them and adds `testContracts` beside the re-exports.
 - `packages/shared/src/plugins/example-feature/index.ts` → a copy that edited the example keeps its edit and changes only the import lines.
 
 ## Verify

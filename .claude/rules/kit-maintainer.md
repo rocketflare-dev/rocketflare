@@ -8,8 +8,8 @@ matter on purpose: it is always loaded here.
 
 Text about a tool or step that only the kit has belongs here, in `CONTRIBUTING.md` or under
 `docs/plans/`. Never in a file a copy receives: a `KIT.md` (the root's or a directory's), a
-`CLAUDE.md` stub, `.claude/rules/kit/*.md`, `docs/CONCEPTS.md`. A copy's upgrade ports those files, and text about a
-tool it does not have arrives as a rejected patch. `tests/kit-only/kit-only-mentions.test.ts`
+`CLAUDE.md` stub, `.claude/rules/kit/*.md`, `docs/CONCEPTS.md`. A copy receives those files, and
+text about a tool it does not have tells its agent to run something that is not there. `tests/kit-only/kit-only-mentions.test.ts`
 fails on a new mention; the fix is to move the text, not to add to its allowlist.
 
 ## Guidance in the kit repository
@@ -29,7 +29,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
 
 ## Package boundaries
 
-`pnpm kit:boundaries` holds the kit to its future `packages/kit-*` boundaries
+`pnpm kit:boundaries` holds the kit to its `packages/kit-*` boundaries
 (`CONTRIBUTING.md`, "Package boundaries"; the plan is `docs/plans/hybrid-kit-1-0.md`).
 
 - Four baselines, and all may only shrink: imports that cross a package line
@@ -38,7 +38,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   to a later one (`scripts/kit-boundaries-contexts-baseline.txt`), and imports of a package's
   module the importer may not reach (`scripts/kit-boundaries-internal-baseline.txt`).
 - Every package lists its public modules (`PACKAGE_ENTRIES`) and the ones only other kit
-  packages may import (`INTERNAL_ENTRIES`), written as future subpaths (the place `LAYOUT` in
+  packages may import (`INTERNAL_ENTRIES`), written as subpaths (the place `LAYOUT` in
   `scripts/lib/kit-layout.mjs` gives the file; `movedPathOf` is the one lookup). A new
   module meant for callers joins its package's list in its group, in the same commit as its first
   importer from outside. A plugin imports only the declared plugin entries; a published plugin's
@@ -47,8 +47,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   plugin entry, run `pnpm kit:ledger` (it also writes `docs/ledger/plugin-entries.json`) and then
   `pnpm plugin export example-feature --in-place`: the reference manifest's `hashes` are pinned.
 - `kit-ai` holds four contexts, lowest first: `spend`, `inference`, `knowledge`, `conversation`
-  (`contexts` in the map, each claiming folders of the package's tree after the move; plan §17,
-  decision 24). A new kit-ai file goes in one of them. If it
+  (`contexts` in the map, each claiming folders of the package's tree). A new kit-ai file goes in one of them. If it
   needs a later context, take the value as a parameter or publish an event; do not add a line.
 - After removing a crossing or a read, run `pnpm kit:boundaries --update` and commit the shorter
   file. Never edit a baseline by hand, and never hand-merge one: resolve the source, run
@@ -108,11 +107,19 @@ module, the generated files and their commands, and each `kit:boundaries` line:
   runner aliases `cloudflare:workers`, so an import mistake passes every test.
 - A change to access-control code proves its tests with mutations and reports the table.
 
-## Releases and the 0.51 line
+## After editing a package
 
-- Copies upgrade by reading porting notes. A change with no fragment in
-  `docs/upgrades/unreleased/` never reaches them (`docs/upgrades/README.md`).
-- The upgrader that plans a jump is the target release's; the one that runs `--continue` is the
-  copy's own. A note says what a copy must do by hand on the jump that delivers a fix.
-- Once the 1.0 branch merges, `main` no longer cuts 0.51 releases. They come from a `0.51`
-  maintenance branch cut from the last 0.51 tag, and take security and serious fixes only.
+Any edit under `packages/kit-*` (a README included) changes the release manifest. In order:
+`pnpm kit:ledger` (after any export change), then `pnpm kit:manifest`, then the checks
+(`CONTRIBUTING.md`, "The release manifest"). The gate's first step, `kit:verify`, fails on a stale
+`packages/kit-tools/release.json`. When `release.json` conflicts in a merge, never hand-merge it:
+take either side and run `pnpm kit:manifest` again.
+
+## Releases and the 0.x line
+
+- A 1.x app upgrades with `pnpm kit:upgrade`, which runs the target release's upgrader and lists
+  the release's porting notes in its report. A change a copy must act on has a fragment in
+  `docs/upgrades/unreleased/` (`docs/upgrades/README.md`).
+- A 0.x copy never upgrades to 1.0: it replants (not shipped yet). Once 1.0 reaches `main`, 0.x
+  releases come from a `0.52` maintenance branch cut from tag 0.52.2, and take security and
+  serious fixes only.

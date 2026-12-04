@@ -19,19 +19,19 @@ A member whose selected organisation is suspended can now switch to another inst
 
 ## How to apply
 
-- Take the kit's `packages/shared/src/auth.ts` `suspendedTenant` field on `sessionResponseSchema`, and the kit's `apps/web/src/api/middleware/auth.ts` (`resolveCookieAuthAllowingSuspended`, `SuspendedSelection`), `apps/web/src/api/auth/session-actions.ts` (`selectSessionTenant`), `apps/web/src/api/routes/auth/session.ts` and `apps/web/src/api/services/auth.ts` (`defaultTenantFor`, the `options` argument of `buildSessionResponse`).
+- Take the kit's `packages/shared/src/auth.ts` `suspendedTenant` field on `sessionResponseSchema`, and the kit's `packages/kit-core/src/http/middleware/auth.ts` (`resolveCookieAuthAllowingSuspended`, `SuspendedSelection`), `packages/kit-core/src/identity/sessions/session-actions.ts` (`selectSessionTenant`), `apps/web/src/api/routes/auth/session.ts` and `packages/kit-core/src/identity/admission.ts` (`defaultTenantFor`, the `options` argument of `buildSessionResponse`).
 - If the copy rewrote `apps/web/src/api/routes/auth/session.ts`, make its `GET /auth/session` and `POST /auth/select-tenant` handlers read the session with `resolveCookieAuthAllowingSuspended(c)` instead of `resolveCookieAuth(c)`, and pass `{ suspendedTenantId: resolved.suspendedTenant?.id ?? null }` as the fourth argument of `buildSessionResponse` in `GET /auth/session`. Never use `resolveCookieAuthAllowingSuspended` in any other route.
-- Take the kit's `apps/web/src/ui/hooks/useAuth.tsx` (`suspendedTenant` on the context value) and `apps/web/src/ui/pages/SelectTenant.tsx`; a copy that restyled `SelectTenant.tsx` keeps its styling and adds the suspended notice, the disabled suspended row and the single-mode branch.
-- Take the kit's `apps/web/src/api/auth/sessions.ts` `deleteSessionByToken` and the kit's `signOut` in `apps/web/src/api/auth/session-actions.ts`. If the copy rewrote `apps/web/src/api/routes/auth/session.ts`, make its `POST /auth/logout` handler call `signOut(deps, cookieJar(c))` with no auth argument and drop its `resolveCookieAuth(c).catch(() => null)` line.
+- Take the kit's `packages/kit-ui/src/hooks/useAuth.tsx` (`suspendedTenant` on the context value) and `apps/web/src/ui/pages/SelectTenant.tsx`; a copy that restyled `SelectTenant.tsx` keeps its styling and adds the suspended notice, the disabled suspended row and the single-mode branch.
+- Take the kit's `packages/kit-core/src/identity/sessions/internal/sessions.ts` `deleteSessionByToken` and the kit's `signOut` in `packages/kit-core/src/identity/sessions/session-actions.ts`. If the copy rewrote `apps/web/src/api/routes/auth/session.ts`, make its `POST /auth/logout` handler call `signOut(deps, cookieJar(c))` with no auth argument and drop its `resolveCookieAuth(c).catch(() => null)` line.
 - In a test that asserted `GET /auth/session` answers 403 for a session whose selected organisation is suspended, assert 200 with `tenant: null` and `suspendedTenant` instead; a tenant route on the same session still answers 403 `tenant_suspended`.
 
 ## Conflicts to expect
 
-- `apps/web/src/api/middleware/auth.ts` → `resolveCookieAuth` now wraps a private `resolveCookie(c, token, mode)` → keep the copy's own additions inside `resolveCookie`.
+- `packages/kit-core/src/http/middleware/auth.ts` → `resolveCookieAuth` now wraps a private `resolveCookie(c, token, mode)` → keep the copy's own additions inside `resolveCookie`.
 - `apps/web/src/ui/pages/SelectTenant.tsx` → suspended notice and row state added → keep the copy's layout, take the new branches.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/auth-session.test.ts apps/web/tests/api/admin.test.ts` passes.
+- `pnpm test api packages/kit-core/tests/api/auth-session.test.ts packages/kit-core/tests/api/admin.test.ts` passes.
 - `pnpm test ui apps/web/tests/ui/select-tenant.test.tsx` passes.
 - `pnpm gate` passes.

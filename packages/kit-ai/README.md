@@ -207,19 +207,21 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
-`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+package's own dependencies. In the kit repository,
+`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
+`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/api/` (57 files: chat, knowledge, documents, retrieval, the tools) and `tests/config/`
-(21: the model client, the tool loop, chunking, extraction). Each area guide lists its own.
+`tests/api/` (chat, knowledge, documents, retrieval, the tools) and `tests/config/`
+(the model client, the tool loop, chunking, extraction). Each area guide lists its own.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
-package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
-until then its tests are not collected: they ran when the kit released it. To run them over an
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
+sealed package's tests are not collected: they ran when the kit released it. They join the
+app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
+`docs/CONCEPTS.md` §13). To run them over an
 app anyway: `TEST_SEALED_PACKAGES=kit-ai pnpm test api config packages/kit-ai/tests` (`all` names every
-package); a host test of a unit the app removed can then fail. Which packages run is
-`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+package); a host test of a unit the app removed can then fail.
+`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test api config packages/kit-ai/tests`.
 - One file: `pnpm test api packages/kit-ai/tests/api/ingest-retrieval.test.ts`.

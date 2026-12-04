@@ -17,7 +17,7 @@ Escape or a backdrop click in a modal opened from inside another modal now close
 
 ## How to apply
 
-- Take `apps/web/src/ui/components/shared/Modal.tsx`, `apps/web/src/ui/components/shared/ConfirmModal.tsx` and the new `apps/web/tests/ui/modal-escape.test.tsx`.
+- Take `packages/kit-ui/src/components/shared/Modal.tsx`, `packages/kit-ui/src/components/shared/ConfirmModal.tsx` and the new `packages/kit-ui/tests/ui/modal-escape.test.tsx`.
 - A copy that guarded against the double close (an `onClose` that checked which modal was topmost, or a `stopPropagation` on the inner modal) can remove the guard. One that ignored `onCancel` while busy can pass `dismissable={false}` instead.
 
 ## Conflicts to expect
@@ -26,5 +26,5 @@ Escape or a backdrop click in a modal opened from inside another modal now close
 
 ## Verify
 
-- `pnpm test ui apps/web/tests/ui/modal-escape.test.tsx` passes.
+- `pnpm test ui packages/kit-ui/tests/ui/modal-escape.test.tsx` passes.
 - In the browser, open a confirmation from inside a modal and press Escape: only the confirmation closes.

@@ -198,8 +198,8 @@ recorded acceptance (`egressAccepted: '<reason>'`); anything else gets `requires
 
 ## 5. `upgrade` and `remove`
 
-**Upgrade** ports the plugin's *own* later releases, by exactly the machinery `pnpm kit:upgrade`
-uses on the kit:
+**Upgrade** ports the plugin's *own* later releases. It has its own machinery (a file is replaced
+or patched, a hunk that does not apply is a reject), not `pnpm kit:upgrade`'s:
 
 ```
 pnpm plugin upgrade <id> [--to <ref>]        # the plan

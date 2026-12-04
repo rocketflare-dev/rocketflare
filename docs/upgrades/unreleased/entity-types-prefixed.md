@@ -37,9 +37,9 @@ Every knowledge entity type is now `<unit id>.<name>`, registered by the domain 
 
 ## Conflicts to expect
 
-`apps/web/src/api/services/knowledge/registry.ts` → the import of `./entity-types` and the `owner: null` entry go → keep any change of your own to the composition, drop both.
+`packages/kit-ai/src/knowledge/facts/internal/registry.ts` → the import of `./entity-types` and the `owner: null` entry go → keep any change of your own to the composition, drop both.
 
 ## Verify
 
-- `pnpm test config apps/web/tests/config/knowledge-entity-types.test.ts` passes, and so does the installed set in it.
+- `pnpm test config packages/kit-ai/tests/config/knowledge-entity-types.test.ts` passes, and so does the installed set in it.
 - No row keeps a bare type: `SELECT count(*) FROM knowledge_facts WHERE entity_type NOT LIKE '%.%'` and the same over `knowledge_entities.type` answer 0.

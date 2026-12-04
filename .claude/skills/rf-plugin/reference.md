@@ -201,7 +201,7 @@ Field notes, in the order they bite:
   before it) is checked by name, as before. An older kit ignores the key.
 - **`requires.kit` and `requires.pluginApi` are gone**, and a manifest still carrying either fails
   LOUDLY naming the replacement rather than being ignored. Both were predictions about kits that did
-  not exist yet, and both went stale (`docs/CONCEPTS.md` §16, decision 5c).
+  not exist yet, and both went stale (`docs/CONCEPTS.md` §16).
 - **`repo` is required** and `subdir` optional — a plugin you cannot fetch again cannot be upgraded.
   `repo` equal to the kit's own repository with an empty `subdir` means **vendored**: `upgrade`
   defers to `pnpm kit:upgrade` and `minKit` is not checked at all, because the same release cut
@@ -209,8 +209,9 @@ Field notes, in the order they bite:
 - **`anchor`** is the path the manifest is copied to inside a host, and that copy is written by
   `pnpm plugin add` from the source manifest. **Do not hand-edit it**: a plugin's version exists
   once, which is what stops an anchor left behind failing every install of a correct release.
-- **`registries`** are the six host barrels, listed so `pnpm kit:upgrade` can flag a kit change to
-  one of them as `touches-plugin-registry` — the kit CAN move ground under a plugin.
+- **`registries`** are the six host barrels the plugin writes a line into. A plugin release's
+  note names the ones it touches (`touches_registries`), and `pnpm plugin upgrade` says to re-check
+  those lines.
 - **`dependencies`** are installed into the HOST's packages (`pnpm --dir apps/web add …`). A plugin
   ships no `package.json` of its own into a host.
 - **`bindings[]`** is `{ type, binding, name?, consumer?, className?, storage? }`, and `type` is one
@@ -460,7 +461,7 @@ refusals as `dependencyClashes`. Re-running at the same version writes nothing.
 ## Where an install is recorded
 
 A `kind: 'plugin'` **surface** carrying `source: { repo, subdir, version, commit }`, `installedAt`,
-`requires` and `history[]` — so §13's upgrade machinery covers it for free. Two files:
+`requires` and `history[]`, which `pnpm plugin upgrade` reads (`docs/CONCEPTS.md` §16). Two files:
 
 - **`.rocketflare.json`** — an app, committed, so the team and CI see it.
 - **`.rocketflare.local.json`** — the git-ignored **sidecar**, used with `--local` and always inside
@@ -547,9 +548,9 @@ The contract is in `apps/web/src/plugins/CLAUDE.md` (never write a session; prov
   (`packages/kit-core/src/identity/sign-in/*-sign-in.ts`) take this as an `SsoCheck` the route binds.
 
 Worked examples: `apps/web/src/plugins/example-feature/api/sso.ts` (dev-only) and
-`apps/web/src/plugins/example-feature/services/sso-policy.ts`; `tests/api/identity.test.ts` under that plugin drives `provisionFor`.
+`apps/web/src/plugins/example-feature/services/sso-policy.ts`; that plugin's `apps/web/src/plugins/example-feature/tests/api/identity.test.ts` drives `provisionFor`.
 
-## Events and agent triggers — "start an agent when X happens" (D42)
+## Events and agent triggers — "start an agent when X happens"
 
 A plugin that wants others to react to something it does DECLARES an event and emits it; it never
 calls another plugin, and never starts an agent it does not own by key from a request.

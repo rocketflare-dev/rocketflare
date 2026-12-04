@@ -35,7 +35,7 @@ kit-ui's `components/chat/Markdown` — `DocumentsPage` and `SearchPage` must NO
   `UploadDocumentForm.tsx`, and Search's pure parts (URL state, request, filter options, hit
   groups) are kit-ui's `components/documents/knowledge-search.ts`.
 
-## To review (`ReviewList.tsx`, `?view=review`, D43)
+## To review (`ReviewList.tsx`, `?view=review`)
 
 - With `KNOWLEDGE_FACTS_GUARD` (the `knowledge-facts` flag AND `read KnowledgeFact`) the page
   carries a Documents | To review switch (`role="tablist"`, `?view=` with `replace`); without it
@@ -49,7 +49,7 @@ kit-ui's `components/chat/Markdown` — `DocumentsPage` and `SearchPage` must NO
   so a disagreement appears once (the tab's count still counts facts). Settled items update in place on the
   `['knowledge']` refetch — no success toast.
 
-## Facts (`FactsBrowser.tsx`, `?view=facts`, D43)
+## Facts (`FactsBrowser.tsx`, `?view=facts`)
 
 - A third tab of the same switch (behind `KNOWLEDGE_FACTS_GUARD`), a BROWSE view, not a queue: no
   bulk action, and the To review badge is untouched. `useKnowledgeEntities` → `GET

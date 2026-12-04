@@ -17,7 +17,7 @@ manual: false
 
 ## How to apply
 
-Take `scripts/lib/plugin-shape.mjs` (`requestOptionKeys`) and `scripts/lib/thin-rules.mjs` (`routeReasons`).
+Take `packages/kit-tools/src/plugins/plugin-shape.mjs` (`requestOptionKeys`) and `packages/kit-tools/src/plugins/thin-rules.mjs` (`routeReasons`).
 
 ## Conflicts to expect
 

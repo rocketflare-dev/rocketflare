@@ -5,7 +5,7 @@ description: Exercise the example-feature reference plugin end to end — turn i
 
 # example-feature — exercising the reference plugin
 
-`example-feature` is the plugin the kit ships to be READ and then DELETED (D31, decision 3). It is
+`example-feature` is the plugin the kit ships to be READ and then DELETED. It is
 a notes list that touches every slot a plugin can fill. This skill is also the reference for the
 plugin skills slot itself: it lives at `.claude/skills/example-feature/` because the plugin's
 manifest declares `"skills": ["example-feature"]`, and `pnpm plugin remove example-feature` deletes
@@ -39,7 +39,7 @@ To turn it on, a global admin opens <http://localhost:3000/admin/feature-flags> 
 A new organisation gets one welcome note from the `onTenantCreated` hook. Members may read and
 create; editing and deleting other people's notes is admin-level (`ExampleNote` grants).
 
-Creating a note also EMITS `example-feature.note.created` (D42). Two subscribers get their own
+Creating a note also EMITS `example-feature.note.created`. Two subscribers get their own
 queued delivery: the handler writes an `example_note.created` row to the activity feed, and the
 `example-feature.note-stats` agent is triggered (not for a title starting "draft") — it shows on
 <http://localhost:3000/agents> with the event as who started it. `GET /api/agents/bindable?event=
@@ -52,7 +52,7 @@ example-feature.note.created` lists it as bindable too.
 line `example-feature.ping: pong` with the tenant id. No line → the queue consumer is not running;
 check `pnpm dev` started wrangler cleanly.
 
-## 4. The public mount — a signed link with no session (D34)
+## 4. The public mount — a signed link with no session
 
 `POST /api/example-feature/ping-link` (signed in) mints a URL under
 `/api/hooks/example-feature/ping?state=…`, valid for a few minutes. Opening it needs NO session: the

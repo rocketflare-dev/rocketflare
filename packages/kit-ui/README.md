@@ -61,11 +61,14 @@ Every module has one of three tiers, and its path shows which:
   domain or a plugin imports it by name, `@rocketflare/kit-ui/<subpath>`
   (`@rocketflare/kit-ui/hooks/useMembers`). The kit records every public name and its signature,
   and changes one only through a deprecation.
-- **Kit-internal:** listed in `exports` under an `internal/` folder. kit-ui has none today.
+- **Kit-internal:** listed in `exports` under an `internal/` folder. Another kit package (or the
+  kit's own tests) may import it; an app or a plugin never does. kit-ui has five:
+  `components/agents/fields/internal/schemaFields`, `components/shell/internal/ThemeToggle`,
+  `streams/internal/websocketClient`, `streams/internal/websocketStore` and
+  `styles/internal/tokens`.
 - **Private:** not listed in `exports`, so it does not resolve by name at all. Only this package's
   own files import it, by a relative path. Examples: the parts behind the `components/shared`
-  barrel (`Modal.tsx`, `Toast.tsx`), `SchemaForm`'s field components, the timeline's rows, the
-  WebSocket client and its store.
+  barrel (`Modal.tsx`, `Toast.tsx`), `SchemaForm`'s field components and the timeline's rows.
 
 An app or a plugin imports public subpaths only. An import containing `/internal/` is wrong
 outside the kit, and an import of a private module does not resolve. What a page imports is the
@@ -110,12 +113,12 @@ sign-in page's). kit-ui reads no `import.meta.env`: the app passes `dev={import.
 
 **Live data (`streams/`).**
 
-- `websocketClient.ts`: a singleton outside React. It opens `/ws?tenantId=` on the same origin
+- `internal/websocketClient.ts`: a singleton outside React. It opens `/ws?tenantId=` on the same origin
   (Vite proxies it in development), backs off `min(1 s · 2^attempt, 30 s)` jittered in
   `[base/2, base]`; a close 1001/1012, or a reason "upgraded" / "new version" (the Worker was
   redeployed), reconnects in 100 ms without counting as a failure. It sends `{"type":"ping"}`
   every 30 s and parses events with `realtimeEventSchema`. It is the only writer of
-  `websocketStore.ts` (the one zustand store), whose `disconnectedAt` is kept at the first drop
+  `internal/websocketStore.ts` (the one zustand store), whose `disconnectedAt` is kept at the first drop
   so `ConnectionBanner` measures the whole outage. `setFactory()` is the test seam: reset it in
   `afterEach`.
 - `sse.ts`: `readSse(response, parse, onEvent, { signal })`, `SseFrameBuffer` (survives frames
@@ -152,7 +155,7 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   `nav`, filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`; a
   live count is `NavItem.badgeKey` resolved by `useNavBadges()` inside it), the realtime trio
   (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `ErrorBoundary`, `BrandFavicon`,
-  `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `ThemeToggle.tsx` is the one list of the two
+  `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `internal/ThemeToggle.tsx` is the one list of the two
   theme names, which are the same in every app.
 - Plugins (`components/plugins/`): `PluginHeaderSlot` renders a placement's `UiPlugin.header`
   items, each guarded and isolated; `PluginHomeCards` renders `UiPlugin.homeCards` on Home the
@@ -200,7 +203,7 @@ layers of the domain-flow diagram: readers first, each layer ordered by its read
 
 **Styles (`styles/`).** `kit.css` holds the kit's structure and primitives (`.surface-panel`,
 `.data-table`, `.status-badge`, the shell), the token fallbacks, its own `@source` lines and the
-safelist; `tokens.ts` is `KIT_TOKENS`, the fallback value of every token; `stacked-table.ts` the
+safelist; `internal/tokens.ts` is `KIT_TOKENS`, the fallback value of every token; `stacked-table.ts` the
 classes a table uses to stack below `sm` with one set of DOM nodes. The app's `index.css` imports
 `@rocketflare/kit-ui/styles.css` and the app's `theme.css` sets the tokens; a rebrand never edits
 `kit.css`.
@@ -221,7 +224,7 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
 - **A new transport or stream:** `streams/` (live data) or `api/` (request and response).
 - **A page or a route:** not here. Pages are the app's (`apps/web/src/ui/pages/`); the route table
   is the app's `App.tsx`.
-- **A colour, font or radius:** not here. Tokens are the app's `theme.css`; `styles/tokens.ts`
+- **A colour, font or radius:** not here. Tokens are the app's `theme.css`; `styles/internal/tokens.ts`
   holds only the fallbacks.
 
 ## Rules you must not break
@@ -239,13 +242,13 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
   `apps/web/tests/config/ui-bundle.test.ts`, `packages/kit-tools/tests/config/ui-bundle-check.test.ts`.
 - **Every UI folder is scanned by Tailwind.** `kit.css` carries this package's `@source` lines, or
   a class used only here is never generated. Test: `apps/web/tests/config/ui-sources.test.ts`.
-- **The two theme names are fixed** (`THEMES` in `components/shell/ThemeToggle.tsx`). Test:
+- **The two theme names are fixed** (`THEMES` in `components/shell/internal/ThemeToggle.tsx`). Test:
   `apps/web/tests/config/theme-names.test.ts`.
 - **Token fallbacks are the token list.** Every token `kit.css` reads has a fallback in
-  `styles/tokens.ts`. Tests: `apps/web/tests/ui/kit-tokens.test.ts`,
+  `styles/internal/tokens.ts`. Tests: `apps/web/tests/ui/kit-tokens.test.ts`,
   `apps/web/tests/ui/contrast.test.ts`.
 - **A hook never writes a path.** Requests are built from route contracts (`callRoute`). Tests:
-  `apps/web/tests/ui/route-pins-*.test.tsx`.
+  `packages/kit-ui/tests/ui/route-pins-*.test.tsx`.
 - **A query-key root is declared once.** Test: `packages/kit-ui/tests/ui/query-keys-collisions.test.ts`.
 - **No product name in what a user sees.** Names come from the app's brand and `APP_NAME`.
 
@@ -256,20 +259,22 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
-`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+package's own dependencies. In the kit repository,
+`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
+`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/ui/` (49 files: components, hooks and clients in a browser-like environment, the route
-and hook pins with their helpers in `tests/ui/helpers/`) and `tests/config/` (2). The app's
+`tests/ui/` (components, hooks and clients in a browser-like environment, the route
+and hook pins with their helpers in `tests/ui/helpers/`) and `tests/config/`. The app's
 pages, theme and bundle guards stay in the app.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
-package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
-until then its tests are not collected: they ran when the kit released it. To run them over an
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
+sealed package's tests are not collected: they ran when the kit released it. They join the
+app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
+`docs/CONCEPTS.md` §13). To run them over an
 app anyway: `TEST_SEALED_PACKAGES=kit-ui pnpm test ui config packages/kit-ui/tests` (`all` names every
-package); a host test of a unit the app removed can then fail. Which packages run is
-`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+package); a host test of a unit the app removed can then fail.
+`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test ui config packages/kit-ui/tests`.
 - One file: `pnpm test ui packages/kit-ui/tests/ui/sse.test.ts` (no database needed).

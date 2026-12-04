@@ -207,7 +207,7 @@ app to keep.
 
 **How to check.**
 ```
-head -3 LICENSE; grep -n '"license"' package.json apps/*/package.json packages/*/package.json
+head -3 LICENSE; grep -n '"license"' package.json apps/*/package.json packages/shared/package.json
 cat docs/design/design.json 2>/dev/null | grep -A2 '"owner"'
 ```
 
@@ -216,13 +216,14 @@ app, by legal name, and may anyone else use its code?" Recommend all rights rese
 - **All rights reserved:** write `LICENSE` as
   `Copyright (c) <year> <legal name>. All rights reserved.`, then a blank line, then
   `This app includes the Rocketflare starter kit, used under the MIT licence. Its notice is in
-  LICENSES/kit-MIT.txt.`. Set every `package.json` `"license"` to `"UNLICENSED"` (npm's word for
-  "not licensed to others").
+  LICENSES/kit-MIT.txt.`. Set `"license"` to `"UNLICENSED"` (npm's word for "not licensed to
+  others") in the root, `apps/*` and `packages/shared` `package.json` files. Leave the sealed
+  `packages/kit-*` ones as they are: they are the kit's, and `pnpm kit:verify` fails on an edit.
 - **An open licence:** write that licence's text with their name, add the same sentence about the
   kit, and set `"license"` to its SPDX id.
 
-Never edit or delete `LICENSES/kit-MIT.txt`. `LICENSE` and `LICENSES/**` are on `neverPort`, so a
-later `kit:upgrade` leaves both alone.
+Never edit or delete `LICENSES/kit-MIT.txt`. `kit:upgrade` never replaces a file the app changed
+or added, so both stay as written.
 
 ---
 

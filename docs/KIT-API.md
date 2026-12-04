@@ -232,10 +232,12 @@ longer match it either.
 - **You cannot see a module's tier in your app.** The tier lists and the ledger live in the kit
   repository; a copy receives the plugin API page (`docs/plugin-api.md`) and each release's
   exports table, not the whole list.
-- **Only domains and plugins are checked.** An import from the rest of your app into a
-  kit-internal or private module is not refused until the kit moves into packages.
-- **The upgrader does not yet scan your app** for the changed or deprecated exports it calls; read
-  the release's exports table.
+- **Only domains and plugins are checked.** A private module does not resolve at all (it is not
+  in its package's `exports`), but an import from the rest of your app into a kit-internal
+  (`internal/`) entry resolves, and nothing in your app refuses it.
+- **The upgrader does not scan your app** for the changed or deprecated exports it calls. Its
+  report's "Export changes" lists what the release added, removed or changed per package; read it,
+  and the release's exports table, against your imports.
 - **A changed hash only warns.** A plugin does not record which release it was exported against,
   so `plugin check` cannot read whether the release notes called the change compatible.
 - **Hashes are compared by name.** A type two entries export under one name resolves to the

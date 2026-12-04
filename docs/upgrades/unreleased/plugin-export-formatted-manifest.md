@@ -16,7 +16,7 @@ manual: false
 
 ## How to apply
 
-Take `scripts/plugin.mjs` (`cmdExport`). A plugin repository re-exports once and commits the format-only change to `rocketflare-plugin.json`.
+Take `packages/kit-tools/bin/plugin.mjs` (`cmdExport`). A plugin repository re-exports once and commits the format-only change to `rocketflare-plugin.json`.
 
 ## Conflicts to expect
 

@@ -22,17 +22,17 @@ The example agents' prompts move out of the kit's prompt registry into each agen
 
 ## How to apply
 
-- Take the kit's `services/prompts.ts`, `services/agents/kit-unit.ts` and `tests/config/prompt-keys-registry.test.ts`.
+- Take the kit's `services/prompts.ts`, `services/agents/kit-unit.ts` and `packages/kit-ai/tests/config/prompt-keys-registry.test.ts`.
 - For each example agent the copy kept: take the kit's `examples/<key>.ts`, add its prompt to `AGENT_PROMPTS` in `registry.ts`, and add `promptKeys: CORE_AGENT_KEYS` to `exampleAgentsUnit`.
 - A copy's own agent whose prompt it added to `CORE_PROMPT_REGISTRY`: move the entry beside the agent and list it in `AGENT_PROMPTS`.
 - In `src/kit.ts`: `createKitAgentsUnit(agentDirectory, AGENT_PROMPTS)`.
 
 ## Conflicts to expect
 
-- `apps/web/src/api/services/prompts.ts` → the copy removed an example agent's entry → take the kit's file.
+- `packages/kit-ai/src/prompts/internal/registry.ts` → the copy removed an example agent's entry → take the kit's file.
 - `apps/web/src/api/services/agents/registry.ts` → the copy's own agents → keep them, add `AGENT_PROMPTS`.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/ai-prompts.test.ts` passes, and Settings → Prompts lists the same prompts as before.
+- `pnpm test api packages/kit-ai/tests/api/ai-prompts.test.ts` passes, and Settings → Prompts lists the same prompts as before.
 - `pnpm gate` passes.

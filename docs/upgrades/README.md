@@ -24,7 +24,10 @@ never from the app's own `docs/upgrades/`:
 - **`migrations`** is listed under "Database": the upgrader runs `drizzle-kit generate --name
   kit-<version>` and connects to no database, so a step says what the generated SQL should hold
   and what to run.
-- **`breaking`** marks the note in the report.
+- **`breaking`** marks the note in the report, and **`manual`** is carried with it.
+
+It reads no other field: `touches_surfaces`, `requires_surfaces` and `app_steps` were read by the
+0.x upgrader, and are still written and checked (below) for the notes 0.x copies read.
 
 A release must therefore have, at its tag (`pnpm kit:release` writes or checks each):
 
@@ -60,16 +63,15 @@ manual: false
 | Field | Meaning |
 |---|---|
 | `version` | must equal the filename stem and the root `package.json` version at the tag |
-| `previous` | the note this one follows; `null` only on the baseline. The chain must be unbroken — it is what `/rf-upgrade` walks |
+| `previous` | the note this one follows; `null` only on the baseline. The chain must be unbroken: the release refuses a broken one |
 | `breaking` | an adopter has to change their own code, not just accept ours |
-| `migrations` | human descriptions of the schema change, **never file names**. An adopter never copies a kit migration; they port the schema and run `pnpm db:generate`. Several read better as a block sequence (`migrations:` then one `  - "…"` per line) than crammed into one inline list |
+| `migrations` | human descriptions of the schema change, **never file names**. An app never copies a kit migration: from 1.0 the upgrader replaces the packages' table definitions and runs `drizzle-kit generate` into the app's own journal. Several read better as a block sequence (`migrations:` then one `  - "…"` per line) than crammed into one inline list |
 | `areas` | `api` · `ui` · `shared` · `db` · `cli` · `config` · `docs` — what to read first |
-| `touches_surfaces` | surface ids from `.rocketflare.json`. Files under an absent surface are dropped |
-| `requires_surfaces` | gates the WHOLE note: absent locally, the release does not apply to this app |
+| `touches_surfaces` | surface ids from `.rocketflare.json` the change touches. The 0.x upgrader dropped files under an absent surface; the 1.x upgrader does not read it (it skips the files of an example the app removed by itself) |
+| `requires_surfaces` | surface ids the whole change needs. The 0.x upgrader skipped a note whose surface the copy lacked; the 1.x upgrader does not read it |
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
-| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one — except in the replant release |
+| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, which the 0.x upgrader walked with `--decide <id>`; the 1.x upgrader has no `--decide`) or `codemod:<id>`, each registered in `APP_STEPS` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one — except in the replant release |
 | `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it; the release is exempt from the `app_steps` rule, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
-
 | `exports` | optional: the kit's public exports the release changed, one map per row — `row` (`<package>/<subpath>#<name>`), `change` (`added`, `compatible`, `breaking`, `removed`, `deprecated`), and `member` / `use` where they apply (a deprecated member; the replacement). Absent on every note before the first release that ships the ledger. The same rows are a table at the end of "What changed" |
 
 Any list may be written inline (`areas: [api, ui]`) or as a block sequence, one `  - item` per

@@ -29,19 +29,22 @@ Why: you are about to rename packages, delete examples and rewrite docs; a fork 
 only invites merge conflicts with a kit that will keep evolving independently.
 
 **Detached is not frozen.** `.rocketflare.json` at the root records which kit version and commit this
-copy came from, and `/rf-adapt` writes your names into it. Later, `/rf-upgrade` (or `pnpm
-kit:upgrade`) fetches the kit into a throwaway mirror, translates its diff into your names, drops
-everything belonging to a part you deleted, and hands you the rest to apply — guided by the release
-notes in `docs/upgrades/`. So delete freely in §2 below: an upgrade never recreates what you removed.
+copy came from, and `/rf-adapt` writes your names into it; the rename also writes
+`.rocketflare.lock.json`, the hashes of what the app was born with. Later, `/rf-upgrade` (or `pnpm
+kit:upgrade`) replaces the sealed packages with the next release's, replaces each scaffold file you
+have not changed, and leaves every file you changed or deleted alone, with the kit's diff in its
+report. It never merges, and never adds back an example you removed, so delete freely in §2 below
+(`docs/CONCEPTS.md` §13).
 
-Keep `.rocketflare.json`. Deleting it is the one thing that costs you the upgrade path.
+Keep `.rocketflare.json` and `.rocketflare.lock.json`. Deleting either costs you the upgrade path.
 
-**Examples and scaffold.** Two words for what the kit gives you. **Examples** are demo content
-you delete or replace: the example domains, the example agents and CLI commands, the reference
-plugin `example-feature`, and a plugin's sample data. Removing them is meant to be one step, the
-examples command (being built); until it lands, §2 says what to delete. The **scaffold** is the
-routes, pages and assembly files (`src/kit.ts`, `api/index.ts`, `App.tsx`): yours to keep and
-edit. `docs/CONCEPTS.md` §13 (D45) defines both and says where 1.0 takes them.
+**Examples, scaffold and sealed packages.** Three words for what the kit gives you. **Examples**
+are demo content you delete or replace: the example domains, the example agents and CLI commands,
+the reference plugin `example-feature`, and a plugin's sample data. `pnpm examples remove` takes
+them out (§2). The **scaffold** is the routes, pages and assembly files (`src/kit.ts`,
+`api/index.ts`, `App.tsx`): yours to keep and edit. The **sealed packages** (`packages/kit-*`) are
+the kit's code: you use them, and change them only through `pnpm kit:own` (§3).
+`docs/CONCEPTS.md` §13 defines all three.
 
 ## 1. Rename (exact find/replace targets)
 
@@ -53,8 +56,9 @@ Pick an app slug (`myapp`, lowercase, digits, hyphens; starts with a letter), a 
 without `--dry-run`, performs the mechanical rows below in one pass and reports the careful ones —
 `.claude/skills/rf-adapt/checklist.md` walks those six, lettered (a)–(f) as in the **Script** column.
 The script walks every text file git knows about (tracked and untracked, `.gitignore` honoured;
-`pnpm-lock.yaml`, `LICENSE`, `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the two svgs,
-the tool itself, its test and the adapt skill are skipped; the `rocketflare-dev` org and every
+the sealed packages (`packages/kit-*`, which keep the kit's names), `pnpm-lock.yaml`, `LICENSE`,
+`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the two svgs, the tool itself, its test and
+the adapt skill are skipped; the `rocketflare-dev` org and every
 `rocketflare-dev/<repo>` — the kit's origin, its plugins, the neon-proxy image, the reusable plugin
 CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.dev/plugins`) plus `apps/web/.dev.vars` when it exists (git-ignored, but its
 `DATABASE_URL` must follow the compose file), applies nine ordered token classes — `@rocketflare/`
@@ -63,7 +67,8 @@ CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.de
 `rocketflare_` → `<snake>_`, `rocketflare-` → `<slug>-` (except the two fixed theme names), `Rocketflare` → the display name, bare
 `rocketflare` → `<slug>` — refuses a dirty tree without `--force`, then runs `pnpm install`,
 `node packages/kit-tools/bin/plugin-api-doc.mjs` (the plugin API's entry labels carry the package name) and
-`biome check --write` (`--skip-install` to defer all three). Exit `0` ok · `1` error · `2` usage. Delete
+`biome check --write`, and writes `.rocketflare.lock.json`, the hashes of what the app is born with
+(`--skip-install` defers all four; `--lock` writes the lock afterwards). Exit `0` ok · `1` error · `2` usage. Delete
 `apps/web/.provision.json` (the git-ignored provisioning cache) when re-adapting a copy that was
 already provisioned — the rename never rewrites it (`.dev.vars` is the only git-ignored file it
 opts in), so its cached app name and ids would be the old ones. The rename also restarts the root
@@ -77,17 +82,17 @@ or nothing resolves.
 | `@rocketflare/web`, `@rocketflare/cli` | the `name` field of `apps/web/package.json`, `apps/cli/package.json`; the root `package.json` scripts (`--filter @rocketflare/web`, `--filter @rocketflare/cli`); `.github/workflows/deploy.yml` (`--filter @rocketflare/web`); `CLAUDE.md`, `docs/*.md`, `.claude/rules/kit/*.md` | `@myapp/web`, `@myapp/cli` — then `pnpm install` (relinks the workspace) | automatic (`scope`) |
 | `@rocketflare/kit-*`, `@rocketflare/shared` | the twelve sealed packages, and the contracts package every one of them imports | keep: a sealed package is the same bytes in every app (`pnpm kit:verify`), so it and the package it imports keep the kit's scope | never renamed (`SEALED_PACKAGE_PATH`, `KIT.fixedPatterns`) |
 | `rocketflare` (root package name) | root `package.json` `name` | `myapp` | automatic (`bare`) |
-| `rocketflare_` (API key prefix, separator included — keys are `rocketflare_<43 chars>`) | nowhere as a literal: the server derives it from `APP_SLUG` (`apiKeyPrefix(cfg)`, `<snake>_`, in `packages/kit-core/src/crypto/internal/hash.ts`; the stored handle is that prefix and 8 more); the CLI's `apiKeyPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts` (its masked form is that prefix and 4 more); the `rocketflare_…` literals in `apps/web/tests/{api/keys,api/auth-cli,ui/api-keys}.test.*` and `apps/cli/tests/*` | `myapp_` — existing keys keep working (they are verified by hash) | automatic — `src/brand.ts` `slug` is written, the CLI literal translated (`snake`) and checked, reported as (a) |
+| `rocketflare_` (API key prefix, separator included — keys are `rocketflare_<43 chars>`) | nowhere as a literal: the server derives it from `APP_SLUG` (`apiKeyPrefix(cfg)`, `<snake>_`, in `packages/kit-core/src/crypto/internal/hash.ts`; the stored handle is that prefix and 8 more); the CLI's `apiKeyPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts` (its masked form is that prefix and 4 more); the `rocketflare_…` literal in `apps/web/tests/ui/api-keys.test.tsx` (the kit packages' tests read the prefix from config) | `myapp_` — existing keys keep working (they are verified by hash) | automatic — `src/brand.ts` `slug` is written, the CLI literal translated (`snake`) and checked, reported as (a) |
 | `rocketflare` (CLI bin) | `apps/cli/package.json` `bin` key; `bin` in the `NAMES` literal of `apps/cli/src/cli.ts` (the command name, the hints, the User-Agent); the `pnpm cli` examples in `SETUP.md`, `README.md`, `docs/CONCEPTS.md` | `myapp` — users type `myapp login` | automatic (`bare`), checked as (a) |
 | `~/.rocketflare` (CLI config dir) | `configDir` in the `NAMES` literal of `apps/cli/src/cli.ts` (`<PREFIX>_CONFIG_DIR` relocates it); `.claude/rules/kit/cli.md`; `SETUP.md` 1.7 | `~/.myapp` | automatic (`cfgdir`), checked as (a) |
 | `ROCKETFLARE_` (CLI env prefix: `ROCKETFLARE_API_KEY`, `ROCKETFLARE_URL`, `ROCKETFLARE_CONFIG_DIR`, `ROCKETFLARE_DEBUG`) | `envPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts`; `apps/cli/tests`; `docs/CONCEPTS.md` → CLI; `.claude/rules/kit/cli.md` | `MYAPP_` | automatic (`env`), checked as (a) |
 | the kit's own names: `KIT_NAME` (`packages/kit-contracts/src/registry/internal/name.ts`: the OTLP scope, the word no plugin id may contain), the `rocketflare.<x>` span attributes and `Symbol.for` keys, the signed-state label `rocketflare:signed-state:v1`, the eval targets `rocketflare-{agent,chat,facts,judge,retrieval,skill}`, the tooling switches `ROCKETFLARE_{BOOTSTRAP_SKIP,ALLOW_ROOT,GUARD,UPDATE_CHECK,PROC_VERSION,WINDOWS_ROOT}` | kit code and kit tooling | nothing: they are the kit's in every app | kept verbatim (`KIT.fixed`, `KIT.fixedPatterns` in `packages/kit-tools/src/setup/internal/rename-lib.mjs`) |
 | `rocketflare` | `apps/web/package.json` `cfld.name`; `apps/web/wrangler.toml` / `wrangler.staging.toml` `name` (staging keeps `-staging`); `packages/kit-tools/bin/cf-provision.sh`; `.claude/rules/kit/cloudflare.md` examples | `myapp` | automatic (`bare` / `kebab`) |
 | `rocketflare-agent-run` (Workflow — name is account-scoped) | `name = ` in `[[workflows]]` of both tomls (staging `-staging`); no code references — the binding is always `AGENT_RUN_WORKFLOW`, the class `AgentRunWorkflow`; `docs/DEPLOY.md`, `.claude/rules/kit/cloudflare.md`, `packages/kit-platform-cloudflare/README.md` examples | `myapp-agent-run` — nothing to create; `wrangler deploy` registers it | automatic (`kebab`); the `-staging` suffix reported as (d) |
-| `rocketflare-jobs` (queue — name is account-scoped) | `queue = ` in `[[queues.producers]]` AND `[[queues.consumers]]` of both tomls (staging `-staging`; the commented `dead_letter_queue` too). The consumer matches `batch.queue` by the prefix `<APP_SLUG>-jobs` (`isJobsQueue`, `packages/kit-core/src/jobs/internal/producer.ts`; `APP_SLUG` is `src/brand.ts` `slug`), so the tomls and the slug must agree or every batch is `ackAll()`ed as "unknown queue" (`tests/config/runtime-names.test.ts` checks them); the literals in `apps/web/tests/api/{queue-dispatch,jobs-producer,jobs-consumer}.test.ts` | `myapp-jobs` — then `wrangler queues create myapp-jobs[-staging]` per environment | automatic (`kebab` in the tomls; `src/brand.ts` `slug` written); reported as (d) |
+| `rocketflare-jobs` (queue — name is account-scoped) | `queue = ` in `[[queues.producers]]` AND `[[queues.consumers]]` of both tomls (staging `-staging`; the commented `dead_letter_queue` too). The consumer matches `batch.queue` by the prefix `<APP_SLUG>-jobs` (`isJobsQueue`, `packages/kit-core/src/jobs/internal/producer.ts`; `APP_SLUG` is `src/brand.ts` `slug`), so the tomls and the slug must agree or every batch is `ackAll()`ed as "unknown queue" (`tests/config/runtime-names.test.ts` checks them; the kit packages' queue tests read the slug from config) | `myapp-jobs` — then `wrangler queues create myapp-jobs[-staging]` per environment | automatic (`kebab` in the tomls; `src/brand.ts` `slug` written); reported as (d) |
 | `rocketflare-files` (R2 bucket — account-scoped) | `bucket_name` in `[[r2_buckets]]` of both tomls (staging `-staging`); no code references — the binding is always `FILES` | `myapp-files` — then `wrangler r2 bucket create myapp-files[-staging]` | automatic (`kebab`); reported as (d) |
 | `rocketflare_dev`, `rocketflare_test`, `rocketflare` / `rocketflare_pass`, `test` / `test` | `apps/web/docker-compose.dev.yml`, `apps/web/docker-compose.test.yml`, `apps/web/.dev.vars.example`, `apps/web/.env.test`, `apps/web/drizzle.config.ts`, `localConnectionString` in both tomls, `.github/workflows/ci.yml` (Postgres service) | `myapp_dev`, `myapp_test`, `myapp` / a local-only password | automatic (`dbuser` + `snake`: the owner stays the snake form — `db-roles.ts` refuses a hyphenated identifier; `.dev.vars` `DATABASE_URL` rewritten when the file exists); reported as (c) |
-| `rocketflare_app` | `packages/kit-core/src/db/internal/rls.ts` `APP_ROLE`, `apps/web/.env.test` `APP_DATABASE_URL`, `docs/RLS.md` | `myapp_app` (policies name the role; do this before the first migration) | automatic, including `apps/web/migrations/**` (SQL + meta snapshots) — WARNED as (b): a database migrated under the old name keeps the old role; drop it and migrate again |
+| `rocketflare_app` (the RLS role) | `packages/kit-core/src/db/internal/rls.ts` `APP_ROLE`, `apps/web/migrations/**`, `apps/web/.env.test` `APP_DATABASE_URL`, `docs/RLS.md` | keep: kit-core's policies name it, so it is the same role in every app | never renamed (`KIT.fixed`) |
 | `Rocketflare` / `Rocketflare Test` | `[vars] APP_NAME` in both tomls, `apps/web/.env.test`, `apps/web/src/ui/index.html` `<title>`, `README.md`; `name` in `apps/web/src/brand.ts`, the name the UI shows until the deployment's `APP_NAME` answers, the server's default `APP_NAME` and `EMAIL_FROM` (and the single tenant's name in `pnpm seed`). After the rename, `APP_NAME` in `apps/web/wrangler.toml` is the one to change: the build writes it into the page's `<title>` | display name | automatic (`display`); `src/brand.ts` is written from the display name, not translated |
 | `noreply@rocketflare.dev`, `app.rocketflare.dev`, `staging.rocketflare.dev` | `[vars] EMAIL_FROM`, `APP_URL`, commented `routes` in both tomls | your domains | automatic (`domain`, from `--domain`) |
 | `rocketflare-light` / `rocketflare-dark` | `THEMES` in `packages/kit-ui/src/components/shell/internal/ThemeToggle.tsx` (the list), the two `@plugin "daisyui/theme"` names in `apps/web/src/shared/theme-tokens.css`, the two `[data-theme]` blocks of `apps/web/src/ui/theme.css`, `data-theme` in `apps/web/src/ui/index.html`, `apps/web/src/ui/public/assets/theme-init.js` | keep: fixed kit names in every app, like a role name; the kit's UI and plugins' stylesheets select on them | never renamed (`KIT.fixed`); `tests/config/theme-names.test.ts` holds the five files to `THEMES` |
@@ -106,8 +111,8 @@ parity test will tell you if the two tomls drifted during the rename, and the ga
 ## 2. Delete once you have real ones
 
 Each example is a **surface** in `.rocketflare.json`, with an anchor file. Delete the anchor and
-`pnpm kit:upgrade` stops offering you that surface's changes forever — no bookkeeping, nothing to
-tell it. That is what makes deleting safe, and one command does the deleting:
+`pnpm kit:upgrade` never adds that example's files back: no bookkeeping, nothing to tell it. That
+is what makes deleting safe, and one command does the deleting:
 
 ```bash
 pnpm examples                          # every example: present, removed or kept, and what needs what
@@ -137,8 +142,8 @@ outputs lists, the five app lists, the seed), the commands run after (`node pack
 for a domain), and the steps only a person takes, which the plan prints. The agent runtime stays:
 the `kit-agents` package, `packages/kit-platform-cloudflare/src/agent-run.ts`, the app's
 `apps/web/src/api/services/agents/registry.ts` and `RunPage` are the runtime's, not an example's, and an app with no agent at all compiles (`AgentKey` is then `string`,
-and `agentKeySchema` refuses every key). `pnpm kit:upgrade` keeps the recipes current with the
-kit's files; a copy made before they existed is refused with that advice.
+and `agentKeySchema` refuses every key). `pnpm kit:upgrade` writes the release's recipes into
+`.rocketflare.json`, so they stay current with the kit's files.
 
 Two surfaces the command never removes, and says so: `demo-seed` (the `--demo` workspace of
 `packages/kit-tools/src/seed/seed.ts` is the kit's; the removed examples take their demo data with them)
@@ -231,10 +236,22 @@ never a path with `/internal/`), never edits them, and an upgrade replaces them 
 Core column below names a package file, that is the kit's own list, shown so you know where the
 kit's entries live: your app adds its entry through the unit slot on the right (a domain) or
 through the app's scaffold files the column names (`apps/web/src/kit.ts`, `api/index.ts`,
-`App.tsx`, `cli.ts`…). A change no seam can carry goes through `pnpm kit:own`: copy one module
-into the app (`<package>/<file> copy-out`), record a patch on the package with a reason
-(`<package> patch`, worth raising upstream when it fixes a kit bug), or eject the package
-(`docs/CONCEPTS.md` §13 "For an app").
+`App.tsx`, `cli.ts`…).
+
+**When the kit's behaviour must change**, take the first of four levels that works
+(`docs/CONCEPTS.md` §13):
+
+1. **Use** the public API: a slot, a public subpath, a config var, a theme token. Nothing to keep.
+2. **Copy one file out**: `pnpm kit:own <package>/<file> copy-out` copies one public module into
+   your app and points your importers at it. The package stays sealed.
+3. **Patch** the package: `pnpm kit:own <package> patch --reason "…"` opens it, you edit, then
+   `pnpm kit:own <package> patch --save` keeps the diff in `patches/<package>.patch`. An upgrade
+   applies it again. `--kind fix` marks a kit bug, worth reporting upstream.
+4. **Eject** the package: `pnpm kit:own <package> eject --reason "…"`. It is yours from then on and
+   upgrades leave it alone.
+
+Each command prints its plan and writes nothing; add `--apply` to carry it out.
+`pnpm kit:own <piece> release` gives a piece back.
 
 | Layer | Core location | The unit slot (a domain or a plugin) |
 |---|---|---|
@@ -458,7 +475,7 @@ schema — in-flight messages of the old type must still parse. In a plugin it i
 (namespace the `type` with the plugin's id) and `ServerPlugin.jobHandlers`, which is checked to
 cover exactly the variants that plugin declared.
 
-**Adding a file scope** (D23) is a kit change (in an app, a recorded patch on `kit-core`, `pnpm kit:own kit-core patch`, plus the `packages/shared` edit): add it to `FILE_SCOPES` in `packages/shared/src/files.ts` AND the
+**Adding a file scope** (D23) is a kit change (in an app, a recorded patch on `kit-core`, `pnpm kit:own kit-core patch --reason "…"`, plus the `packages/shared` edit): add it to `FILE_SCOPES` in `packages/shared/src/files.ts` AND the
 mirrored `FILE_SCOPES` in `packages/kit-core/src/files/internal/tables/files.ts` (a `text` enum — no migration for a new
 value, but `pnpm db:generate` should produce nothing), then give it a rule in `checkContentType`
 in `apps/web/src/api/routes/files.ts` if it needs a MIME allowlist like `avatars`. Per-scope size
@@ -470,7 +487,7 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
   its tree. **Heat-map charts**: `@nivo/heatmap` is an optional drizzle-cube peer whose named import
   breaks the Rolldown build, so `apps/web/vite.config.ts` aliases it to the plugin's own
   `ui/lib/nivo-heatmap.tsx` stub (which renders a notice). To enable it:
-  `pnpm --filter @rocketflare/web add @nivo/heatmap`, delete the alias and the stub, `pnpm build:ui`.
+  `pnpm --filter @rocketflare/web add @nivo/heatmap`, delete the alias and the stub, `pnpm web build:ui`.
   **Dashboard theming**: drizzle-cube reads `--dc-*` CSS variables, mapped to the kit's tokens in
   the plugin's `ui/drizzle-cube-theme.css` — which is imported beside the library's own stylesheet
   so it ships only in the lazy analytics chunk. Change the kit's tokens, not the `--dc-*` lines.
@@ -504,15 +521,15 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
 ## 3c. Adopting an app-owned plugin as a domain
 
 The recipe is `docs/CONCEPTS.md` §20, "Adopting an app-owned plugin as a domain". It lives there
-because `kit:upgrade` ports CONCEPTS into a copy and never ports this file, and the copies made
-before domains existed are the ones that need it.
+because `kit:upgrade` keeps CONCEPTS current in an app and never touches this file.
 
 ## 4. Keep the docs true
 
 `CLAUDE.md` is auto-loaded by every agent session, and imports the kit's `KIT.md`;
 `docs/CONCEPTS.md` is what it points to for "does this exist"; `SETUP.md` is what it *runs*. Those
 three, every `KIT.md`, `.claude/rules/kit/` and the kit's other documents are the KIT's: `kit:upgrade`
-replaces each whole, so text you add to them is not yours to keep (`docs/CONCEPTS.md` §13). Yours
+replaces each one you have not changed, and leaves one you changed with the kit's diff, so it stops
+receiving the kit's corrections. Write your text in your own files (`docs/CONCEPTS.md` §13). Yours
 are every `CLAUDE.md` (below its `@KIT.md` line), `.claude/rules/app/`, your own skills and
 `docs/app/`. When you add a subsystem or a domain, add a section with a "Known gaps" list to
 `docs/app/CONCEPTS.md`; when you add an env name, a command or a setup step, put it in
@@ -545,7 +562,7 @@ request access", or `invite_only` for a closed team.
 ## 6. If you ever need a Node/Docker target
 
 The kit is Cloudflare-first and ships no Node adapter (locked decision). The recipe if it is ever
-required: an `apps/web/src/server.ts` using `@hono/node-server` + `serve-static` for
+required: a `server.ts` of your own in `apps/web/src/`, using `@hono/node-server` + `serve-static` for
 `apps/web/dist/ui`, a WebSocket
 server replacing the Durable Object behind the `Broadcaster` seam in
 `packages/kit-core/src/realtime/internal/realtime.ts`, pg-boss or similar behind the `JobsQueue` interface in

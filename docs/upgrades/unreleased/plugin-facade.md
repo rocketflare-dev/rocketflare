@@ -22,7 +22,7 @@ Every plugin context now carries the platform its invocation holds (`ctx.platfor
 
 ## How to apply
 
-- Take the kit's `apps/web/src/plugins/api/` (delete `jobs-queue.ts` and `models.ts`; add `upload-targets.ts`), `plugins/types.ts`, `units/server.ts`, `platform/cloudflare/{step,storage}.ts`, `api/workflows/agent-run.ts`, `api/middleware/{public-types,public-mounts,public-sites,security-headers}.ts`, `api/services/uploads/targets.ts`, `api/services/agents/{definition,inventory,replay,runtime}.ts`, `api/services/ai/tools/search-knowledge.ts`, `api/services/mcp/{tools,authorization}.ts`, `ui/components/{plugin-slots.ts,PluginHeaderSlot.tsx,PluginHomeCards.tsx,SideNav.tsx}`, `ui/hooks/useNavigationEntries.ts`, `scripts/agent-replay.ts` and `tests/kit/unit.ts`.
+- Take the kit's `apps/web/src/plugins/api/` (delete `jobs-queue.ts` and `models.ts`; add `upload-targets.ts`), `plugins/types.ts`, `units/server.ts`, `platform/cloudflare/{step,storage}.ts`, `api/workflows/agent-run.ts`, `api/middleware/{public-types,public-mounts,public-sites,security-headers}.ts`, `api/services/uploads/targets.ts`, `api/services/agents/{definition,inventory,replay,runtime}.ts`, `api/services/ai/tools/search-knowledge.ts`, `api/services/mcp/{tools,authorization}.ts`, `ui/components/{plugin-slots.ts,PluginHeaderSlot.tsx,PluginHomeCards.tsx,SideNav.tsx}`, `ui/hooks/useNavigationEntries.ts`, `scripts/agent-replay.ts` and `packages/kit-testkit/src/unit.ts`.
 - In the copy's own code, a context built by hand for a plugin API function (`{ db, config, logger, env }`) adds `platform`: `platformOf(c)` in a route, `ctx.platform` from a job, cron or event context, `testPlatform(env)` in a test.
 - A hand-built `AgentToolContext`, `AgentContext` or replay platform adds `storage` and `jobs` (`null` when there are none).
 - An import of `jobsOf`, `modelsOf`, `storageOf`, `runsOf` or `hubOf` becomes `ctx.platform.jobs`, `.ai`, `.storage`, `.runs` or `.realtime`; an import of `cloudflareStep` from `api/workflows/agent-run` becomes one from `platform/cloudflare/step`.
@@ -36,6 +36,6 @@ Every plugin context now carries the platform its invocation holds (`ctx.platfor
 
 ## Verify
 
-- `pnpm test config apps/web/tests/config/plugin-context-platform.test.ts apps/web/tests/config/plugin-api-load-order.test.ts` and `pnpm test api apps/web/tests/api/uploads.test.ts apps/web/tests/api/security/plugin-identity-admission.test.ts` pass.
-- `node scripts/plugin-api-doc.mjs` reports the surface up to date.
+- `pnpm test config packages/kit-sdk/tests/config/plugin-context-platform.test.ts apps/web/tests/config/plugin-api-load-order.test.ts` and `pnpm test api packages/kit-core/tests/api/uploads.test.ts packages/kit-core/tests/api/security/plugin-identity-admission.test.ts` pass.
+- `node packages/kit-tools/bin/plugin-api-doc.mjs` reports the surface up to date.
 - `pnpm gate` passes.

@@ -10,7 +10,7 @@ replant: true
 
 ## What changed
 
-The kit's code moved out of the app's tree into nine sealed workspace packages: `packages/kit-contracts`, `kit-core`, `kit-ai`, `kit-agents`, `kit-mcp`, `kit-platform-cloudflare`, `kit-ui`, `kit-sdk` and `kit-cli`. 712 files moved, each to the place the signed-off layout gives it (`docs/plans/hybrid-kit-1-0-phase-b1-tree.md` in the kit). The app imports a kit module by its package name (`@rocketflare/kit-core/db/client`); each package's `exports` lists exactly its public and kit-internal modules, and nothing else is importable.
+The kit's code moved out of the app's tree into nine sealed workspace packages: `packages/kit-contracts`, `kit-core`, `kit-ai`, `kit-agents`, `kit-mcp`, `kit-platform-cloudflare`, `kit-ui`, `kit-sdk` and `kit-cli` (kit-tools, kit-testkit and kit-evals followed, twelve in all). 712 files moved, each to the place the signed-off layout gives it (`docs/plans/hybrid-kit-1-0-phase-b1-tree.md` in the kit). The app imports a kit module by its package name (`@rocketflare/kit-core/db/client`); each package's `exports` lists exactly its public and kit-internal modules, and nothing else is importable.
 
 - Every import of a moved file was rewritten to the package name or, inside a package, to a relative path. Stylesheets too: `ui/index.css` imports `@rocketflare/kit-ui/styles.css`, and kit-ui's stylesheet scans its own package. The emitted CSS is byte for byte the same.
 - Each package has its own `package.json` (`exports` generated from the package map and held to it), `tsconfig.json`, and, where it needs one alone, `src/registry.test-d.ts`, which registers a schema and a config so `pnpm -r typecheck` compiles the package with no app. kit-platform-cloudflare carries `worker-runtime.d.ts`, the Workers runtime types from `wrangler types --include-env=false`, excluded from lint.
@@ -30,5 +30,5 @@ None for a replanted copy. A local edit to a kit file under `apps/web/src`, `app
 ## Verify
 
 - `pnpm gate` passes.
-- `pnpm kit:ledger --check`, `pnpm kit:boundaries`, `pnpm kit:thin-pages` and `node scripts/plugin-api-doc.mjs --check` pass (kit repository).
+- `pnpm kit:ledger --check`, `pnpm kit:boundaries`, `pnpm kit:thin-pages` and `node packages/kit-tools/bin/plugin-api-doc.mjs --check` pass (kit repository).
 - `pnpm plugin check example-feature` passes.

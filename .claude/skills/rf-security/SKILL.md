@@ -157,5 +157,7 @@ missing, a count is negative or not a whole number, a count has no fixing releas
 
 Report the counts, then each confirmed finding with its severity, and everything
 `needs_validation` with its blocking fact. The audit does not change source. When a finding is
-fixed, its proof moves to `apps/web/tests/api/security/` as a permanent regression test. State the
+fixed, its proof moves to a permanent regression test: in the kit, the `tests/api/security/`
+folder of the package it fixes (`packages/kit-core/tests/api/security/`, …); in an app, under
+`apps/web/tests/api/`. State the
 coverage honestly: a clean run is not proof of no bugs, and a quick or scoped run is partial.

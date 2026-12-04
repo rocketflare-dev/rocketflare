@@ -119,7 +119,7 @@ are in `.claude/rules/kit/ui.md`.
   ordered by their event rows, `outputFor().artifacts?.()` the fallback for an agent that declares
   none. Usage shows the run's timestamps (requested, by whom, started, finished) — only DURATION
   in the header — and **says in words** that model cost is not attributed per run, never `$0.00`.
-- **One field renderer, two callers.** `components/agents/fields/schemaFields.ts` is pure: `fieldsFromJsonSchema`
+- **One field renderer, two callers.** kit-ui's `components/agents/fields/internal/schemaFields.ts` is pure: `fieldsFromJsonSchema`
   supports a flat object of string / number / boolean / enum and **returns `null` for `$ref`,
   `allOf`/`anyOf`/`oneOf`, nested objects and arrays — the caller then falls back to the JSON
   textarea WHOLE, never per field** (a silently dropped required field is invisible until the run

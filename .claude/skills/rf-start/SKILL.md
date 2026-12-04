@@ -51,8 +51,8 @@ cd <folder> && bash packages/kit-tools/bin/detach.sh
 ```
 
 One sentence first: *the clone still carries the kit's own history; this replaces it with one
-commit of yours, and records which kit commit you started from, so later kit improvements can be
-ported in (`pnpm kit:upgrade`).* A fresh clone holds nothing of theirs, so this loses nothing.
+commit of yours, and records which kit commit you started from, so later kit releases can be
+taken in (`pnpm kit:upgrade`).* A fresh clone holds nothing of theirs, so this loses nothing.
 
 | Output | Meaning |
 |---|---|
