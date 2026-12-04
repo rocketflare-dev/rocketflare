@@ -1006,3 +1006,62 @@ The nav seams were checked in jsdom, not in a browser (no screenshots of the rai
 **Privacy check.** Everything written on this branch was searched for the words seen in the
 copies' edits (names, labels, routes, domains, organisations); none appears. Fixtures use neutral
 names (`orders`).
+
+## As-built: R3, the plant step and its state
+
+**What exists.** `scripts/replant.mjs` (kitOnly) dispatches to `scripts/replant/<command>.mjs`,
+each exporting `main(argv, io)` that returns the exit code: `check`, `plant`, `status`,
+`refresh`, and `inventory` once R1's module lands (until then the dispatcher names the missing
+file and exits 2). The entry is `scripts/replant.mjs`, not `scripts/replant/replant.mjs` as Part
+7.1's table and Part 8.2's refuser text put it; R7 points the refuser at it. `plant` and
+`refresh` print a plan unless given `--apply`.
+
+- **check** runs every Phase 0 precondition and prints each with its way out: a git repository
+  whose `main` holds the provenance file; a 0.x copy (not the kit, not on 1.0, not already
+  `replanted`); the pin at 0.51.0 or later (below it: `kit:upgrade --to 0.52.3` first); names the
+  1.0 rename takes; a clean checkout; no 0.x upgrade in flight (`.upgrade/work`, `*.rej`); a git
+  identity; the branch and worktree free, or this replant's own (then: `status`, or `plant` to
+  resume); the release present, its tag a commit, its tree free of escaping paths, case twins
+  and links out, and every sealed package as its `release.json` lists. `plant --apply` runs the
+  same checks before its first write.
+- **plant** has three phases, each a commit on `replant/<version>` in a worktree beside the copy
+  (`<copy>-replant`): `plant` (the release's tree written through `git read-tree --empty` and
+  `git add`, the tree oid checked against the release's; the release's own rename run with the
+  names from the copy's provenance file; the files the rename changed formatted with the
+  workbench's Biome; the lock as born; `kit.commit` and `replanted` stamped), `install` (`pnpm
+  install`, the plugin surface, `lint:fix`, the lock again; needs `--install` or an install done by
+  hand) and `examples` (the release's `examples.mjs remove` for each example surface the copy's
+  `main` does not carry). The install and examples need `node_modules`, which the plant commit
+  cannot, so they are their own commits rather than one.
+- **State**: `<worktree>/.upgrade/replant-<version>/state.json`, `format: 1`, written through a
+  temporary file and a rename. Before the plant commit a resumed run clears the worktree (all but
+  `.git` and `.upgrade`) and redoes the deterministic steps; after it, a resumed phase resets to
+  `HEAD`. `REPLANT_KILL_AFTER=<step>` SIGKILLs the command after a step; the tests kill after each
+  of branch, state, tree, rename, format, provenance, verify and commit and get the same tree.
+- **Trailers**: `Replant-Release`, `Replant-Release-Commit`, `Replant-From`, `Replant-Base`,
+  `Replant-Main`, `Replant-Phase` on each phase commit; `Replant-Item: <id>` for an item's commit.
+  `status` rebuilds a missing state from them and corrects a stale one (the history wins).
+- **refresh** lists `main`'s commits since the branch point that the branch has not merged: one
+  item per path (`main:<sha12>:<path>`, kind `main-change`), one per merge whose resolution
+  changed files (`main:<sha12>`, `main-merge`). It prints the hand-over, `git merge -s ours
+  --no-edit main` in the worktree, and never runs it.
+- **The record** written into `.rocketflare.json`, after `app`:
+  `"replanted": { "from": "0.51.4", "at": "2026-12-04", "legacyRole": "my_app_app" }`
+  (`at` is the plant day, `SOURCE_DATE_EPOCH` when set).
+
+**Not built here.** The temporary skill placed at `<worktree>/.claude/skills/rf-replant/` with an
+`.git/info/exclude` line (Part 7.2) waits for the skill; `next`, `db` and `finish` are later
+slices. The colour is not passed to the rename (a 0.x provenance file does not record it); the
+theme is carried as an item.
+
+**Measured.** Fixture tests: `apps/web/tests/kit-only/replant-{check,plant,resume,state}.test.ts`
+on `fixtures/replant-kit.ts` (a kit whose 1.0.0 runs the real rename), 35 tests, each 1 to 3.5 s
+under a load average near 25. A real run: a copy made from tag 0.51.4 and renamed as that tag's
+`kit.yml` does (`my-app`, "My App", `example.com`), against a clone of this branch tagged 1.0.0
+with its manifest regenerated (2,885 files): `check` 2.5 s; the plan 2.5 s; `plant --apply` 6.8 s
+(the plant commit; 2 files formatted after the rename); `plant --apply --install` 12.8 s (the
+install commit, 3 files; no example to remove). In the worktree: `pnpm kit:verify` clean (1,625
+files in 13 packages), `pnpm typecheck` green (13.9 s), `pnpm lint` green (482 files). `pnpm gate` there: verify, lint, typecheck green; the test step
+failed two 5 s timeouts at a load average of 43 (each test 210 ms alone), then `pnpm gate test`
+passed (34 s: 1,450 web tests, 236 api, 20 driver) and `pnpm gate build` passed. The copy's
+refs, HEAD, index and every tracked file were byte-identical before and after.

@@ -47,7 +47,10 @@ import {
 } from '../../packages/kit-tools/src/upgrade/verify-lib.mjs'
 import { COPY_OPTIONS, copyOptions, examplesToRemove, printResults, runChecks } from './check.mjs'
 import {
+  branchFor,
   consoleIo,
+  DEFAULT_RELEASE,
+  defaultWorktree,
   EXIT,
   git,
   gitOut,
@@ -231,9 +234,11 @@ function formatChanged(wt, releaseTree, io) {
         .filter(l => l.startsWith('120000 '))
         .map(l => l.slice(l.indexOf('\t') + 1))
     )
+    // Biome's own configuration is left out: `biomeFormatter` stages it at `.rendered/biome.json`,
+    // which Biome 2 reads as a second root configuration and then formats nothing at all.
     const files = new Map(
       changed
-        .filter(rel => !links.has(rel))
+        .filter(rel => !links.has(rel) && path.posix.basename(rel) !== 'biome.json')
         .map(rel => [rel, readFileSync(path.join(wt, rel), 'utf8')])
     )
     const out = biomeFormatter(wt, scratch, formatter)(files, 'rename')
@@ -465,6 +470,17 @@ function ensureWorktree(run_, copy, options) {
   return wt
 }
 
+/** The command that runs this plant again, with the options it was given. */
+function rerun(options, copyRoot, wt) {
+  const args = ['plant', copyRoot, '--apply']
+  if (options.kit !== WORKBENCH) args.push('--kit', options.kit)
+  if (options.to !== DEFAULT_RELEASE) args.push('--to', options.to)
+  if (options.branch !== branchFor(options.to)) args.push('--branch', options.branch)
+  if (realish(wt) !== realish(defaultWorktree(copyRoot))) args.push('--worktree', wt)
+  if (options.main !== 'main') args.push('--main', options.main)
+  return ['node', path.join(WORKBENCH, 'scripts/replant.mjs'), ...args].map(quote).join(' ')
+}
+
 /** The plan, as lines. */
 function planLines(run_, options) {
   const { copy, names, release, stage, existing, examples } = run_
@@ -597,8 +613,8 @@ function apply(run_, options, io) {
           '',
           'Next, install the planted app, then run plant again to finish (the install commit and the examples):',
           `  cd ${quote(wt)} && pnpm install`,
-          `  node ${quote(path.join(WORKBENCH, 'scripts/replant.mjs'))} plant ${quote(copy.root)} --apply`,
-          `or: plant ${quote(copy.root)} --apply --install`,
+          `  ${rerun(options, copy.root, wt)}`,
+          `or, to have plant run the install itself: ${rerun(options, copy.root, wt)} --install`,
           '',
           `State: ${path.relative(wt, path.join(stateDirOf(wt, state.release.version), 'state.json'))} in the worktree. Undo: ${undo}`
         )
@@ -620,7 +636,7 @@ function apply(run_, options, io) {
   io.log(
     '',
     `Planted: ${options.branch} in ${wt}. The copy's checkout and its branches are as they were; nothing was pushed.`,
-    `Next: in the worktree, \`pnpm kit:verify\` and \`pnpm gate\`; then the app's own work is carried (status: node scripts/replant.mjs status ${quote(wt)}).`,
+    `Next: in the worktree, \`pnpm kit:verify\` and \`pnpm gate\`; then the app's own work is carried (status: node ${quote(path.join(WORKBENCH, 'scripts/replant.mjs'))} status ${quote(wt)}).`,
     `Undo: ${undo}`
   )
   return { exitCode: EXIT.ok, worktree: wt }
