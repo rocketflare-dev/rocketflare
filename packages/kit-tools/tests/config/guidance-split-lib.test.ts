@@ -1,7 +1,7 @@
 /**
  * `packages/kit-tools/src/upgrade/guidance-split.mjs` and the guidance classes of `classifyPath`: who owns a guidance
  * file, where the app's half of a kit file lives, and how a copy's own text is told from the
- * kit's. Pure functions over strings; the end-to-end upgrade is `upgrade-guidance.test.ts`.
+ * kit's. Pure functions over strings; the 0.x upgrader's end-to-end suite went with it.
  */
 import { describe, expect, it } from 'vitest'
 import {

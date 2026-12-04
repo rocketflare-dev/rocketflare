@@ -1,9 +1,9 @@
 /**
  * The release notes under `docs/upgrades/` are the instruction set a copy of the kit follows to
  * absorb a later release. They are only useful if the chain is unbroken and the shape is
- * predictable, because `scripts/upgrade.mjs` and the `/rf-upgrade` skill both read them
- * mechanically. This file is what keeps them that way — including the guard that a release cannot
- * be cut without one. The `config` project: no database.
+ * predictable, because the upgrader and the `/rf-upgrade` skill both read them mechanically. This
+ * file is what keeps them that way, including the guard that a release cannot be cut without one.
+ * The `kit-only` project: no database.
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -14,7 +14,7 @@ import {
   fragmentCheckOptions,
   listFragments,
 } from '../../../../packages/kit-tools/bin/release-check.mjs'
-import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
   compareVersions,
   fragmentProblems,
@@ -24,7 +24,7 @@ import {
   noteProblems,
   parseNote,
   VERSION_RE,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const manifest = rawManifest as unknown as Manifest

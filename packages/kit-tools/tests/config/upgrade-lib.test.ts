@@ -1,51 +1,45 @@
 /**
- * `scripts/upgrade.mjs`'s pure half: path classification against `.rocketflare.json` and the diff
- * translator. The `config` project — no database, no git, no network.
+ * The parts of kit-tools' upgrade library that outlive the 0.x upgrader, each with a live caller:
+ * the globs (rename, the guard, the gate), the kit predicate, the rename's kit-only stripping of
+ * scripts and hooks, the vendored-plugin test and the default-plugin checks (`plugin`, bootstrap,
+ * `kit:release`), the deploy gate (`release-check --deployable`), the diff splitter and translator
+ * (`plugin upgrade`), the note parser and paths (`release-check`, `kit:release`), the mirror's
+ * ancestry (`plugin upgrade`) and the update check's stops. Carried over from the 0.x upgrader's
+ * own suite when that upgrader was cut to its refuser.
  *
- * The translator is the risky part. It rewrites a kit diff into an adopted app's names before
- * anything is applied, and it is only safe because of two properties asserted below: a
- * substitution moves columns and never lines (so `@@` headers stay valid), and `index` lines are
- * stripped (so `git apply --3way` cannot silently merge against a preimage that no longer
- * describes anything).
+ * The translator is the risky part. It rewrites a diff into an app's names before anything is
+ * applied, and it is only safe because of two properties asserted below: a substitution moves
+ * columns and never lines (so `@@` headers stay valid), and `index` lines are stripped (so
+ * `git apply --3way` cannot silently merge against a preimage that no longer describes anything).
+ *
+ * The `config` project: no database and no network; one case runs git in a temporary directory.
  */
-import { readFileSync } from 'node:fs'
-import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import rawManifest from '../../../../.rocketflare.json'
-import { deriveNames } from '../../../../scripts/lib/rename-lib.mjs'
-import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+import { deriveNames, KIT } from '../../src/setup/internal/rename-lib.mjs'
+import type { Manifest } from '../../src/upgrade/internal/upgrade-lib.d.mts'
 import {
-  ALWAYS_PORTED_TOOLING,
-  absentSurfaces,
   BinaryPatchError,
-  classifyPath,
   countLines,
   defaultPluginEntries,
   defaultPluginEntryProblems,
   defaultPluginProblems,
-  dropAppliedRemovals,
   globToRegExp,
   isDeployable,
   isKitManifest,
   isVendored,
   KIT_ONLY_PATHS,
   kitOnlyGlobs,
-  localEditFor,
   matchesAny,
+  notePath,
   parseNote,
-  retiredManual,
   splitDiff,
+  stopBefore,
   stripIndexLines,
   stripKitOnlyHooks,
   stripKitOnlyWiring,
   translateBlock,
-  upgraderHandoff,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../src/upgrade/internal/upgrade-lib.mjs'
 
-// A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
-const manifest = rawManifest as unknown as Manifest
-
-const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const names = deriveNames('acme', 'Acme Logistics', { domain: 'acme.io' })
 
 describe('globs', () => {
@@ -68,274 +62,14 @@ describe('the manifest predicate', () => {
     // `app === null` IS the question, so a renamed copy answers `false` and is RIGHT to. Asserting
     // `isKitManifest(manifest) === true` against the repo's own file made every adopted copy's
     // `pnpm test` red on its first run, which is the opposite of what adopting a copy promises.
-    expect(isKitManifest({ ...manifest, app: null })).toBe(true)
+    const manifest = { kit: { name: KIT.slug, repo: 'r', version: '1.0.0', commit: null } }
+    expect(isKitManifest({ ...manifest, app: null } as unknown as Manifest)).toBe(true)
     expect(
-      isKitManifest({ ...manifest, app: { slug: 'acme', display: 'Acme', domain: 'acme.io' } })
+      isKitManifest({
+        ...manifest,
+        app: { slug: 'acme', display: 'Acme', domain: 'acme.io' },
+      } as unknown as Manifest)
     ).toBe(false)
-    // …and this checkout agrees with itself, whichever of the two it is.
-    expect(isKitManifest(manifest)).toBe(manifest.app === null)
-  })
-
-  it('finds the surfaces whose anchor is gone', () => {
-    const withoutAgent = ['README.md']
-    expect(absentSurfaces(manifest, withoutAgent)).toContain(manifest.surfaces[0]?.id)
-    expect(absentSurfaces(manifest, withoutAgent).length).toBe(manifest.surfaces.length)
-  })
-})
-
-describe('retiredManual', () => {
-  it("names the kit's own manual entries the target release dropped, never the copy's", () => {
-    const from = { manual: ['README.md', 'old.kit.json'] }
-    expect(retiredManual(from, { manual: ['README.md'] })).toEqual(['old.kit.json'])
-    expect(retiredManual(from, { manual: ['README.md', 'old.kit.json', 'new.md'] })).toEqual([])
-    expect(retiredManual(null, { manual: [] })).toEqual([])
-    expect(retiredManual(from, {})).toEqual([])
-  })
-})
-
-describe('classifyPath', () => {
-  const base = { manifest, existsLocally: true, change: 'modified' as const }
-
-  it('drops anything under a surface this app deleted — the rule that matters most', () => {
-    // Whichever surface this checkout lists first — an app may have deleted any one of them.
-    const surface = manifest.surfaces[0]
-    if (!surface) throw new Error('the manifest lists no surfaces')
-    const c = classifyPath(surface.anchor, { ...base, absent: [surface.id] })
-    expect(c.class).toBe('skipped-surface-absent')
-    expect(c.surface).toBe(surface.id)
-    expect(c.translate).toBe(false)
-  })
-
-  it('never touches a file an installed plugin owns, even though the kit shipped it', () => {
-    // A plugin has its own repository and its own release chain. A kit diff that rewrote its
-    // files would be porting one version of a plugin over another, with neither side told.
-    const withPlugin = {
-      ...manifest,
-      surfaces: [
-        ...manifest.surfaces,
-        {
-          id: 'approvals',
-          kind: 'plugin' as const,
-          label: 'Approvals',
-          anchor: 'apps/web/src/plugins/approvals/plugin.json',
-          paths: ['apps/web/src/plugins/approvals/**'],
-          registries: ['apps/web/src/plugins/server.ts'],
-        },
-      ],
-    }
-    const c = classifyPath('apps/web/src/plugins/approvals/api/routes.ts', {
-      ...base,
-      manifest: withPlugin,
-    })
-    expect(c.class).toBe('skipped-plugin-owned')
-    expect(c.surface).toBe('approvals')
-    expect(c.translate).toBe(false)
-    expect(c.reason).toMatch(/pnpm plugin upgrade approvals/)
-  })
-
-  it('ports a VENDORED plugin (the kit repo, no subdirectory) as core', () => {
-    // `pnpm plugin upgrade` refuses a vendored plugin and points at `kit:upgrade`; if this skipped
-    // it too, the reference plugin would never move. Its files are the kit's, translated as core.
-    const withVendored = {
-      ...manifest,
-      kit: { ...manifest.kit, repo: 'https://github.com/acme/kit.git' },
-      surfaces: [
-        ...manifest.surfaces.filter(s => s.kind !== 'plugin'),
-        {
-          id: 'example-feature',
-          kind: 'plugin' as const,
-          label: 'Example',
-          anchor: 'apps/web/src/plugins/example-feature/plugin.json',
-          paths: ['apps/web/src/plugins/example-feature/**'],
-          registries: [],
-          source: { repo: 'https://github.com/acme/kit/', subdir: '', version: '0.1.0' },
-        },
-      ],
-    }
-    const c = classifyPath('apps/web/src/plugins/example-feature/server.ts', {
-      ...base,
-      manifest: withVendored,
-      existsLocally: true,
-    })
-    expect(c.class).toBe('modified')
-    expect(c.translate).toBe(true)
-    const added = classifyPath('apps/web/src/plugins/example-feature/tests/api/mcp.test.ts', {
-      ...base,
-      manifest: withVendored,
-      existsLocally: false,
-      change: 'added',
-    })
-    expect(added.class).toBe('added')
-    // The same repository with a subdirectory is a third-party plugin and stays skipped.
-    const sub = {
-      ...withVendored,
-      surfaces: withVendored.surfaces.map(s =>
-        s.id === 'example-feature'
-          ? { ...s, source: { repo: 'https://github.com/acme/kit.git', subdir: 'plugins/x' } }
-          : s
-      ),
-    }
-    expect(
-      classifyPath('apps/web/src/plugins/example-feature/server.ts', { ...base, manifest: sub })
-        .class
-    ).toBe('skipped-plugin-owned')
-  })
-
-  it('still drops a plugin whose anchor is gone as absent, not as plugin-owned', () => {
-    // Order matters: "the adopter removed it" is the stronger statement, and an uninstalled
-    // plugin's leftovers must not be recreated by an upgrade any more than a deleted example is.
-    const withPlugin = {
-      ...manifest,
-      surfaces: [
-        ...manifest.surfaces,
-        {
-          id: 'approvals',
-          kind: 'plugin' as const,
-          label: 'Approvals',
-          anchor: 'apps/web/src/plugins/approvals/plugin.json',
-          paths: ['apps/web/src/plugins/approvals/**'],
-          registries: [],
-        },
-      ],
-    }
-    const c = classifyPath('apps/web/src/plugins/approvals/api/routes.ts', {
-      ...base,
-      manifest: withPlugin,
-      absent: ['approvals'],
-    })
-    expect(c.class).toBe('skipped-surface-absent')
-  })
-
-  it('never applies a kit migration', () => {
-    const c = classifyPath('apps/web/migrations/0007_add_thing.sql', base)
-    expect(c.class).toBe('migration-derived')
-    expect(classifyPath('apps/web/migrations/meta/_journal.json', base).class).toBe(
-      'migration-derived'
-    )
-    expect(c.reason).toMatch(/db:generate/)
-  })
-
-  it('sends the wrangler tomls and the env examples to a human', () => {
-    expect(classifyPath('apps/web/wrangler.toml', base).class).toBe('manual-toml')
-    expect(classifyPath('apps/web/wrangler.staging.toml', base).class).toBe('manual-toml')
-    expect(classifyPath('apps/web/.dev.vars.example', base).class).toBe('manual-env')
-  })
-
-  it('keeps kit-only files out of an app', () => {
-    for (const p of [
-      'LICENSE',
-      'SECURITY.md',
-      'scripts/install.sh',
-      'docs/ADAPTING.md',
-      'pnpm-lock.yaml',
-    ]) {
-      expect(classifyPath(p, base).class, p).toBe('skipped-kit-only')
-    }
-  })
-
-  it("never ports the kit's own tests, whatever the kit did to them", () => {
-    // `kitOnly` (docs/CONCEPTS.md §13): true of the kit repository and of nothing made from it.
-    for (const change of ['added', 'modified', 'deleted'] as const) {
-      const c = classifyPath('apps/web/tests/kit-only/upgrade-notes.test.ts', {
-        ...base,
-        change,
-        existsLocally: false,
-        includeKitTooling: true,
-      })
-      expect(c.class, change).toBe('skipped-kit-only')
-      expect(c.translate).toBe(false)
-    }
-  })
-
-  it("honours the floor for a manifest that predates `kitOnly`, and the TARGET kit's list", () => {
-    // `.rocketflare.json` is never ported, so an older copy's file has no `kitOnly` key at all.
-    const older = { ...manifest, kitOnly: undefined }
-    expect(
-      classifyPath('apps/web/tests/kit-only/x.test.ts', { ...base, manifest: older }).class
-    ).toBe('skipped-kit-only')
-    // A path a LATER kit declares kit-only, which this copy's manifest has never heard of.
-    const later = 'apps/cli/tests/kit-only/release.test.ts'
-    expect(
-      classifyPath(later, { ...base, manifest: older, change: 'added', existsLocally: false }).class
-    ).toBe('added')
-    expect(
-      classifyPath(later, {
-        ...base,
-        manifest: older,
-        change: 'added',
-        existsLocally: false,
-        kitOnly: ['apps/cli/tests/kit-only/**'],
-      }).class
-    ).toBe('skipped-kit-only')
-  })
-
-  it("ports rename-lib verbatim even off a copy's neverPort — ported tools import it (#178)", () => {
-    // Every copy made before 0.44.0 lists it in its own (never-ported) neverPort, beside the 0.x
-    // rename CLI (this checkout's manifest names the CLI where kit-tools keeps it).
-    const older = {
-      ...manifest,
-      neverPort: [...manifest.neverPort, ...ALWAYS_PORTED_TOOLING, 'scripts/rename.mjs'],
-    }
-    for (const p of ALWAYS_PORTED_TOOLING) {
-      const c = classifyPath(p, { ...base, manifest: older })
-      expect(c.class, p).toBe('modified')
-      expect(c.translate, p).toBe(false)
-    }
-    // The CLI that drives the rename is still the kit's alone.
-    expect(classifyPath('scripts/rename.mjs', { ...base, manifest: older }).class).toBe(
-      'skipped-kit-only'
-    )
-  })
-
-  it('ports the kit tooling untranslated when asked', () => {
-    // A 0.x manifest, which lists the rename CLI at its 0.x path.
-    const zeroX = { ...manifest, neverPort: [...manifest.neverPort, 'scripts/rename.mjs'] }
-    const c = classifyPath('scripts/rename.mjs', {
-      ...base,
-      manifest: zeroX,
-      includeKitTooling: true,
-    })
-    expect(c.class).toBe('verbatim')
-    expect(c.translate).toBe(false)
-  })
-
-  it('treats the README and CI as decisions, not edits', () => {
-    expect(classifyPath('README.md', base).class).toBe('manual')
-    expect(classifyPath('.github/workflows/deploy.yml', base).class).toBe('manual')
-  })
-
-  it('reads a file the adopter deleted as skipped, not as an error', () => {
-    const c = classifyPath('apps/web/src/api/routes/members.ts', { ...base, existsLocally: false })
-    expect(c.class).toBe('skipped-locally-deleted')
-  })
-
-  it('separates a clean add from one that collides', () => {
-    expect(
-      classifyPath('apps/web/src/api/routes/new.ts', {
-        ...base,
-        change: 'added',
-        existsLocally: false,
-      }).class
-    ).toBe('added')
-    expect(
-      classifyPath('apps/web/src/api/routes/new.ts', {
-        ...base,
-        change: 'added',
-        existsLocally: true,
-      }).class
-    ).toBe('added-collides')
-  })
-
-  it('never deletes on its own', () => {
-    expect(
-      classifyPath('apps/web/src/api/routes/old.ts', { ...base, change: 'deleted' }).class
-    ).toBe('deleted')
-  })
-
-  it('classifies an ordinary source change as modified and translated', () => {
-    const c = classifyPath('apps/web/src/api/index.ts', base)
-    expect(c.class).toBe('modified')
-    expect(c.translate).toBe(true)
   })
 })
 
@@ -343,18 +77,18 @@ const PATCH = `diff --git a/apps/web/src/api/index.ts b/apps/web/src/api/index.t
 index 1234abc..5678def 100644
 --- a/apps/web/src/api/index.ts
 +++ b/apps/web/src/api/index.ts
-@@ -1,4 +1,4 @@ export function createApp(rocketflare: string) {
- import { thing } from '@rocketflare/shared/errors'
--const name = 'rocketflare-web'
-+const name = 'rocketflare-worker'
- export const ROCKETFLARE_KEY = 'rocketflare_'
+@@ -1,4 +1,4 @@ export function createApp(${KIT.slug}: string) {
+ import { thing } from '@${KIT.slug}/shared/errors'
+-const name = '${KIT.slug}-web'
++const name = '${KIT.slug}-worker'
+ export const ${KIT.upper}_KEY = '${KIT.slug}_'
 diff --git a/LICENSE b/LICENSE
 index aaa..bbb 100644
 --- a/LICENSE
 +++ b/LICENSE
 @@ -1,2 +1,2 @@
--Copyright Rocketflare
-+Copyright Rocketflare Ltd
+-Copyright ${KIT.display}
++Copyright ${KIT.display} Ltd
 `
 
 describe('kit-only wiring', () => {
@@ -449,14 +183,6 @@ describe('stripKitOnlyHooks', () => {
       removed: [],
     })
   })
-
-  it("strips exactly what the kit's own settings and manifest name", () => {
-    const own = readFileSync(path.join(REPO_ROOT, '.claude/settings.json'), 'utf8')
-    const { text } = stripKitOnlyHooks(own, kitOnlyGlobs(manifest))
-    const commands = JSON.stringify(JSON.parse(text))
-    expect(commands).not.toMatch(/nudge/)
-    expect(commands).toContain('update-check.mjs')
-  })
 })
 
 describe('isVendored', () => {
@@ -466,7 +192,7 @@ describe('isVendored', () => {
   const KIT_REPO = 'https://github.com/rocketflare-dev/rocketflare.git'
 
   it('is the same answer from either module', async () => {
-    const { isVendored: fromPluginLib } = await import('../../../../scripts/lib/plugin-lib.mjs')
+    const { isVendored: fromPluginLib } = await import('../../src/plugins/internal/plugin-lib.mjs')
     expect(fromPluginLib).toBe(isVendored)
   })
 
@@ -489,16 +215,16 @@ describe('default plugins', () => {
   //. The entries are OBJECTS because a bare id says nothing about where the
   // plugin comes from; a string still parses, and is then reported as having no repo rather than
   // having a URL guessed for it.
-  const KIT = 'https://github.com/rocketflare-dev/rocketflare.git'
+  const KIT_REPO = 'https://github.com/rocketflare-dev/rocketflare.git'
   const ok = (minKit: string | null) => () => ({ ok: true, minKit })
 
   it('normalises both shapes and defaults the optional fields', () => {
     expect(
       defaultPluginEntries({
-        defaultPlugins: [{ id: 'analytics', repo: KIT, ref: '0.6.0' }, 'legacy'],
+        defaultPlugins: [{ id: 'analytics', repo: KIT_REPO, ref: '0.6.0' }, 'legacy'],
       } as never)
     ).toEqual([
-      { id: 'analytics', repo: KIT, ref: '0.6.0', subdir: '' },
+      { id: 'analytics', repo: KIT_REPO, ref: '0.6.0', subdir: '' },
       { id: 'legacy', repo: null, ref: null, subdir: '' },
     ])
     expect(defaultPluginEntries(null)).toEqual([])
@@ -568,12 +294,12 @@ describe('default plugins', () => {
     // Same repository, no subdirectory: the same release cut both, so the floor describes the kit
     // it shipped inside rather than a compatibility claim.
     const entries = defaultPluginEntries({
-      defaultPlugins: [{ id: 'example-feature', repo: KIT, ref: '0.4.0' }],
+      defaultPlugins: [{ id: 'example-feature', repo: KIT_REPO, ref: '0.4.0' }],
     } as never)
-    expect(defaultPluginProblems(entries, '0.6.0', ok('9.9.9'), { kitRepo: KIT })).toEqual([])
+    expect(defaultPluginProblems(entries, '0.6.0', ok('9.9.9'), { kitRepo: KIT_REPO })).toEqual([])
     // …but a plugin in a SUBDIRECTORY of the kit repo is not vendored, and is checked.
-    const sub = [{ id: 'x', repo: KIT, ref: null, subdir: 'plugins/x' }]
-    expect(defaultPluginProblems(sub, '0.6.0', ok('9.9.9'), { kitRepo: KIT })).toHaveLength(1)
+    const sub = [{ id: 'x', repo: KIT_REPO, ref: null, subdir: 'plugins/x' }]
+    expect(defaultPluginProblems(sub, '0.6.0', ok('9.9.9'), { kitRepo: KIT_REPO })).toHaveLength(1)
   })
 
   it('catches the same plugin listed twice', () => {
@@ -631,13 +357,13 @@ describe('defaultPluginEntryProblems', () => {
 describe('isDeployable', () => {
   // This gates the deploy workflow, so the expensive mistake is a false "skip": somebody's
   // production release quietly not happening. Every ambiguous case must deploy.
-  const KIT = { app: null } as unknown as Manifest
+  const THE_KIT = { app: null } as unknown as Manifest
   const APP = { app: { slug: 'acme', display: 'Acme', domain: 'acme.io' } } as unknown as Manifest
   const placeholder = { 'apps/web/wrangler.toml': 'id = "<KV_NAMESPACE_ID>"' }
   const provisioned = { 'apps/web/wrangler.toml': 'id = "0f1e2d3c4b5a69788796a5b4c3d2e1f0"' }
 
   it('skips only the kit that has never been provisioned', () => {
-    const d = isDeployable(KIT, placeholder)
+    const d = isDeployable(THE_KIT, placeholder)
     expect(d.deployable).toBe(false)
     expect(d.reason).toContain('apps/web/wrangler.toml')
   })
@@ -648,7 +374,7 @@ describe('isDeployable', () => {
   })
 
   it('deploys a kit-shaped repo that someone pointed at real resources', () => {
-    expect(isDeployable(KIT, provisioned).deployable).toBe(true)
+    expect(isDeployable(THE_KIT, provisioned).deployable).toBe(true)
   })
 
   it('deploys when there is no manifest at all', () => {
@@ -656,7 +382,7 @@ describe('isDeployable', () => {
   })
 
   it('names both tomls when both are unprovisioned', () => {
-    const d = isDeployable(KIT, {
+    const d = isDeployable(THE_KIT, {
       'apps/web/wrangler.toml': '<A_ID>',
       'apps/web/wrangler.staging.toml': '<B_ID>',
     })
@@ -688,7 +414,7 @@ describe('translateBlock', () => {
     expect(t).toContain("+const name = 'acme-worker'")
     expect(t).toContain('ACME_KEY')
     expect(t).toContain("'acme_'")
-    expect(t).not.toContain('rocketflare')
+    expect(t).not.toContain(KIT.slug)
   })
 
   it('leaves the hunk header counts byte-identical', () => {
@@ -705,8 +431,8 @@ describe('translateBlock', () => {
 
   it('translates the path lines even when the body is left alone', () => {
     const t = translateBlock(license, names, { translate: false })
-    expect(t).toContain('-Copyright Rocketflare')
-    expect(t).toContain('+Copyright Rocketflare Ltd')
+    expect(t).toContain(`-Copyright ${KIT.display}`)
+    expect(t).toContain(`+Copyright ${KIT.display} Ltd`)
     expect(countLines(stripIndexLines(license.raw))).toBe(countLines(t))
   })
 
@@ -808,7 +534,8 @@ describe('mirror().isAncestor', () => {
     const { execFileSync } = await import('node:child_process')
     const { mkdtempSync, rmSync } = await import('node:fs')
     const { tmpdir } = await import('node:os')
-    const { mirror } = await import('../../../../scripts/lib/git-lib.mjs')
+    const path = await import('node:path')
+    const { mirror } = await import('../../src/repository/git-lib.mjs')
     const dir = mkdtempSync(path.join(tmpdir(), 'ancestor-'))
     const git = (...args: string[]) =>
       execFileSync('git', ['-c', 'user.name=t', '-c', 'user.email=t@t', ...args], { cwd: dir })
@@ -827,75 +554,21 @@ describe('mirror().isAncestor', () => {
   })
 })
 
-describe('upgraderHandoff (#178)', () => {
-  it("runs the target's upgrader only when it differs and reads the hand-over", () => {
-    const here = readFileSync(path.join(REPO_ROOT, 'scripts/upgrade.mjs'), 'utf8')
-    expect(upgraderHandoff({ local: here, target: here })).toBe('same')
-    expect(upgraderHandoff({ local: here, target: null })).toBe('same')
-    expect(upgraderHandoff({ local: here, target: `${here}\n// later` })).toBe('delegate')
-    expect(upgraderHandoff({ local: here, target: '// an upgrader from before it' })).toBe(
-      'too-old'
+describe('stopBefore', () => {
+  it('stops a copy below 0.44.0 at 0.44.1, and nothing else', () => {
+    expect(stopBefore('0.36.1', '0.51.0')?.at).toBe('0.44.1')
+    expect(stopBefore('0.36.1', null)?.at).toBe('0.44.1')
+    expect(stopBefore('0.36.1', '0.44.1')).toBeNull()
+    expect(stopBefore('0.36.1', '0.40.0')).toBeNull()
+    expect(stopBefore('0.44.0', '0.51.0')).toBeNull()
+    expect(stopBefore(null, '0.51.0')).toBeNull()
+  })
+})
+
+describe('notePath', () => {
+  it('keeps only the basename under notes/', () => {
+    expect(notePath('.upgrade/work/0.3.0', 'docs/upgrades/0.3.0.md')).toBe(
+      '.upgrade/work/0.3.0/notes/0.3.0.md'
     )
-  })
-})
-
-describe('localEditFor', () => {
-  const manifest = {
-    localEdits: [
-      {
-        path: 'apps/web/src/db/client.ts',
-        kind: 'fix',
-        reason: 'Retries a dropped pool socket once',
-      },
-      {
-        path: 'apps/web/src/api/middleware/**',
-        kind: 'change',
-        reason: 'Region header for the proxy',
-      },
-    ],
-  }
-
-  it('finds the recorded reason for a path, by exact path or glob, and nothing else', () => {
-    expect(localEditFor(manifest, 'apps/web/src/db/client.ts')).toEqual({
-      kind: 'fix',
-      reason: 'Retries a dropped pool socket once',
-    })
-    expect(localEditFor(manifest, 'apps/web/src/api/middleware/cors.ts')?.kind).toBe('change')
-    expect(localEditFor(manifest, 'apps/web/src/api/index.ts')).toBeNull()
-    expect(localEditFor({}, 'x')).toBeNull()
-  })
-})
-
-describe('dropAppliedRemovals', () => {
-  const header = 'diff a/CLAUDE.md b/CLAUDE.md\t(rejected hunks)'
-  const removal = [
-    '@@ -94,3 +94,2 @@ pnpm lint',
-    ' pnpm web <script>',
-    '-pnpm kit:boundaries  # kit repo only',
-    ' ```',
-  ].join('\n')
-  const change = ['@@ -10,2 +10,2 @@', ' keep', '-old line', '+new line'].join('\n')
-
-  it('drops a removal of text the copy does not have, and the whole reject with it', () => {
-    const rej = `${header}\n${removal}\n`
-    expect(dropAppliedRemovals(rej, 'pnpm web <script>\n```\n')).toEqual({ text: null, dropped: 1 })
-  })
-
-  it('keeps a removal whose text is still in the file', () => {
-    const rej = `${header}\n${removal}\n`
-    const file = 'pnpm web <script>\npnpm kit:boundaries  # kit repo only\n'
-    expect(dropAppliedRemovals(rej, file)).toEqual({ text: rej, dropped: 0 })
-  })
-
-  it('keeps any hunk that adds lines, and rewrites the reject without the dropped one', () => {
-    const rej = `${header}\n${removal}\n${change}\n`
-    const left = dropAppliedRemovals(rej, 'keep\nold line\n')
-    expect(left.dropped).toBe(1)
-    expect(left.text).toBe(`${header}\n${change}\n`)
-  })
-
-  it('never treats a removal of blank lines alone as applied', () => {
-    const rej = `${header}\n@@ -1,2 +1,1 @@\n context\n-\n`
-    expect(dropAppliedRemovals(rej, 'context\n').text).toBe(rej)
   })
 })

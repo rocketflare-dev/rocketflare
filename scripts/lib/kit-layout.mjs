@@ -961,7 +961,7 @@ export const LAYOUT = Object.freeze({
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard: 'the edit guard the agent hooks run: its tiers, rules and advice',
       upgrade:
-        'the update check and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split',
+        'the update check, the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
       design:
@@ -1010,7 +1010,7 @@ export const LAYOUT = Object.freeze({
         'test-db',
       ]),
       ...libRules('guard/', ['kit-guard-lib', 'kit-guard-rules']),
-      ...libRules('upgrade/', ['upgrade-lib', 'update-check-lib', 'egress-decision']),
+      ...libRules('upgrade/', ['upgrade-lib', 'update-check-lib']),
       [
         `${TL}/guidance-split.mjs`,
         'upgrade/guidance-split.mjs',

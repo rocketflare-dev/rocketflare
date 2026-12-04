@@ -3,7 +3,7 @@
 One file per kit release, `X.Y.Z.md`, plus — in the kit repository only — the pending changes: one
 fragment per pull request under `unreleased/`, and the older single `unreleased.md`, which still
 works (both are `kitOnly`: an app never has them, and writes no porting note). `CHANGELOG.md` at the repository root is the human index; these are the porting
-instructions, and `scripts/upgrade.mjs` reads their frontmatter.
+instructions, and the upgrader reads their frontmatter.
 
 They exist because a copy of the kit is detached and renamed, so it can never merge from upstream.
 `pnpm kit:upgrade` replays a translated, filtered kit diff into a copy — and these notes are what
@@ -40,8 +40,8 @@ manual: false
 | `touches_surfaces` | surface ids from `.rocketflare.json`. Files under an absent surface are dropped |
 | `requires_surfaces` | gates the WHOLE note: absent locally, the release does not apply to this app |
 | `manual` | true when the change cannot be applied mechanically and the body is the only instruction |
-| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one — except in the replant release |
-| `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `scripts/lib/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it; the release is exempt from the `app_steps` rule, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
+| `app_steps` | optional: the `kit:upgrade` steps a change ships for app code — `decision:<id>` (a manual decision, `kit:upgrade --decide <id>`) or `codemod:<id>`, each registered in `APP_STEPS` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`). A `breaking: true` change must name one: app code is invisible to the plugin matrix, so a contract change ships a mechanical step, and `pnpm kit:release` refuses a breaking part without one — except in the replant release |
+| `replant` | optional, `true` only, and only on 1.0.0 (`REPLANT_RELEASE` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`): the release a 0.x copy replants onto and never ports. `kit:upgrade` refuses to cross it; the release is exempt from the `app_steps` rule, and its note opens with a notice saying so. A fragment carries it; the release writes it into the note |
 
 | `exports` | optional: the kit's public exports the release changed, one map per row — `row` (`<package>/<subpath>#<name>`), `change` (`added`, `compatible`, `breaking`, `removed`, `deprecated`), and `member` / `use` where they apply (a deprecated member; the replacement). Absent on every note before the first release that ships the ledger. The same rows are a table at the end of "What changed" |
 
@@ -50,7 +50,7 @@ line. `exports` is the one list of maps: each `  - row: …` item continues with
 `    change: …` lines. Quote an item that contains a comma — `parseNote` is quote-aware, so the comma stays inside
 the string instead of splitting it in two.
 
-The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/upgrade-notes.test.ts`
+The four headings are fixed and must appear in that order; `apps/web/tests/kit-only/release-notes.test.ts`
 enforces every rule above.
 
 ## Roll-ups
@@ -61,7 +61,7 @@ the release before it. A roll-up, `rollups/<first>-<last>.md` (minor versions, e
 release before it: what changes, the breaking steps and their `app_steps`, the decisions
 `kit:upgrade` asks, what waits for configuration, then one numbered order that points into the
 notes. The notes stay the authority for file lists; a roll-up never restates them. It has no
-frontmatter and no fixed headings, and `scripts/upgrade.mjs` does not read it.
+frontmatter and no fixed headings, and the upgrader does not read it.
 
 In the kit repository, a roll-up written before its last release names that release's note
 without a link, because the note is folded at release time. When `pnpm kit:release` cuts it, link
@@ -88,7 +88,7 @@ A fragment is a note cut down to one change (`unreleased/README.md` has an examp
   "Verify" are written **unnumbered** (`- `), because the release numbers them; a number a step
   does carry is ignored.
 - `release-check --unreleased` (CI) checks every fragment a pull request adds or edits, and refuses
-  a malformed one by name (`fragmentProblems` in `scripts/lib/upgrade-lib.mjs`).
+  a malformed one by name (`fragmentProblems` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`).
 
 How the release folds them (`mergeNotes` in `scripts/release.mjs`):
 

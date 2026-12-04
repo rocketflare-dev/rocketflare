@@ -71,10 +71,11 @@ A pnpm workspace; `CLAUDE.md` is the map and every significant directory has its
   and CLI parse with (private, consumed as TypeScript source)
 - 📂 `docs/` — `CONCEPTS.md` (how each subsystem works, the decision record, and its known gaps),
   `ADAPTING.md`, `DEPLOY.md`, `RLS.md`, `upgrades/` (one porting note per release)
-- 📂 `scripts/` — first-run tooling: `bootstrap.sh` / `bootstrap.mjs`, `install.sh`, `rename.mjs`,
-  `lib/`; and the upgrade path: `upgrade.mjs`, `release.mjs`, `release-check.mjs`, and
-  `upgrade-drift.mjs` (kit-only: run from a kit checkout against a copy mid-hop to 0.44.1, it sorts
-  the old upgrader's rejects into rename drift, which `--take` resolves, and real edits)
+- 📂 `scripts/` — the kit repository's own tooling, all `kitOnly`: the release cutter
+  (`release.mjs`), the ledger, the boundary and thin-page checks, the codemods, the nudges and
+  `install.sh`; plus `upgrade.mjs` over `lib/replant.mjs`, the refuser a 0.x copy's `kit:upgrade`
+  reaches (the one pair a copy also carries). The tooling a copy runs is `packages/kit-tools/`
+  (`bin/`, one file per command)
 - 📂 `.claude/rules/` — layer conventions (api, database, ui, cli, testing, code-quality,
   cloudflare), loaded by path when you or a coding agent touch that layer; `.claude/skills/` — the
   `/rf-setup`, `/rf-preflight`, `/rf-adapt`, `/rf-provision` and `/rf-upgrade` slash commands
