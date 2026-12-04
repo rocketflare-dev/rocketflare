@@ -1,0 +1,28 @@
+/** Hand-written types for `upgrade-run.mjs` (the workspace has no `allowJs`). */
+import type { Formatter, UpgradePlan } from './upgrade-plan.mjs'
+
+export const UPGRADE_ROOT_ENV: string
+export const EXIT: Readonly<{ ok: 0; refused: 1; usage: 2 }>
+export const USAGE: string
+export function parseArgs(
+  argv: string[]
+):
+  | { to: string | null; apply: boolean; gate: boolean; fetch: boolean }
+  | { help: true }
+  | { error: string }
+export function spawnRunner(root: string): Runner
+export type Runner = (cmd: string, args: string[]) => { status: number; error?: string | null }
+export function runUpgrade(options: {
+  root: string
+  argv: string[]
+  self: { version: string | null; toolsDir: string }
+  handedOver?: boolean
+  run?: Runner
+  format?: Formatter
+  handover?: boolean
+  log?: (line: string) => void
+  warn?: (line: string) => void
+  afterWrite?: (index: number, rel: string) => void
+  today?: string
+}): { exitCode: number; plan?: UpgradePlan; report?: { md: string; json: string } }
+export function summaryLines(plan: UpgradePlan): string[]

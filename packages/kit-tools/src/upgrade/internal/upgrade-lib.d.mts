@@ -103,11 +103,6 @@ export const ALWAYS_PORTED_TOOLING: readonly string[]
 export const KIT_ONLY_PROJECT: string
 export const UPGRADE_ROOT_ENV: string
 export const UPGRADE_DELEGATED_ENV: string
-export const UPGRADER_FILES: Readonly<{ script: string; lib: string }>
-export function upgraderHandoff(scripts: {
-  local: string
-  target: string | null
-}): 'same' | 'delegate' | 'too-old'
 export function kitOnlyGlobs(
   manifest: Pick<Manifest, 'kitOnly'> | null | undefined,
   extra?: readonly string[] | null
@@ -160,22 +155,6 @@ export const CLASSES: readonly FileClass[]
 
 /** The app's unit lists: never ported, created empty where missing. */
 export const APP_OWNED_PATHS: readonly string[]
-export const EMPTY_APP_LISTS: Readonly<Record<string, string>>
-export function missingAppLists(exists: (path: string) => boolean): Array<{ path: string; text: string }>
-/** The `manual` globs the kit's own manifest dropped between `from` and the target release. */
-export function retiredManual(
-  fromManifest: { manual?: string[] } | null | undefined,
-  targetManifest: { manual?: string[] } | null | undefined
-): string[]
-/**
- * Example surfaces the target release adds: in the target manifest, in neither the copy's nor the
- * base release's (a copy's deleted entry is in the base, so it stays deleted).
- */
-export function arrivingExamples(
-  localManifest: Pick<Manifest, 'surfaces'> | null | undefined,
-  targetManifest: Pick<Manifest, 'surfaces'> | null | undefined,
-  baseManifest?: Pick<Manifest, 'surfaces'> | null
-): Manifest['surfaces']
 
 export type Change = 'added' | 'modified' | 'deleted' | 'binary'
 export interface ClassifyContext {
@@ -206,11 +185,6 @@ export interface DiffBlock {
   raw: string
 }
 export function splitDiff(patchText: string): DiffBlock[]
-/** A reject without its hunks that only remove lines the copy no longer has; null text = none left. */
-export function dropAppliedRemovals(
-  rejText: string,
-  fileText: string
-): { text: string | null; dropped: number }
 export class BinaryPatchError extends Error {}
 export function translateBlock(
   block: DiffBlock,
@@ -225,12 +199,6 @@ export interface TranslateResult {
   kept: number
   skipped: Array<{ header: string } & Partial<Classification> & { path?: string }>
 }
-export function translatePatch(
-  patchText: string,
-  names: Names,
-  decide: (header: string) => (Classification & { path?: string }) | undefined
-): TranslateResult
-export const APPLYABLE: ReadonlySet<FileClass>
 
 export interface NoteFrontmatter {
   version: string
@@ -281,12 +249,6 @@ export const NOTES_SUBDIR: 'notes'
  * `--apply` writes it.
  */
 export function notePath(workDir: string, noteFile: string): string
-/** The "Release notes" lines of the text report; a dry run names the note at the kit ref. */
-export function noteReportLines<N extends { version: string; file: string }>(
-  notes: readonly N[],
-  applicable: readonly N[],
-  options: { workDir: string; dryRun?: boolean; toRef: string }
-): string[]
 export const NOTE_HEADINGS: readonly string[]
 
 /** What `noteProblems` needs from its caller; see the implementation for why each is optional. */
@@ -422,48 +384,13 @@ export function defaultPluginProblems(
 /** The first release whose upgrader hands a run over; a copy below it is told to stop at `HANDOVER_STOP`. */
 export const HANDOVER_VERSION: string
 export const HANDOVER_STOP: string
-/** True when an upgrader script predates the hand-over (it never names `UPGRADE_ROOT_ENV`). */
-export function upgraderLeftBehind(scriptText: string | null | undefined): boolean
 
 export interface SiteRepair {
   from: string
   to: string
   count: number
 }
-/** Kit-website links an older name map rewrote into the app's domain, put back from `kitText`. */
-export function kitSiteRepairs(
-  copyText: string,
-  kitText: string,
-  names: Pick<Names, 'domain'> | null
-): { text: string; repaired: SiteRepair[] }
 
-export const LOOK_FILES: readonly string[]
-export function lookOf(relPath: string, text: string | null | undefined): string | null
-export function lookDivergence(files: {
-  local: Record<string, string | null | undefined>
-  base: Record<string, string | null | undefined>
-}): string[]
-export function lookManualReason(diverged: readonly string[]): string
-export function matchingRelease(
-  localText: string | null | undefined,
-  candidates: readonly { ref: string; text: string }[],
-  options?: { normalise?: ((text: string) => string) | null }
-): string | null
-export function withOwnLook(relPath: string, text: string, ours: string): string
-export function ownLookForAddedFile(
-  relPath: string,
-  kitText: string | null,
-  local: Readonly<Record<string, string | null>> | null
-): string | null
-export function keepOwnLookTokens(
-  files: { tokensCss: string | null; themeCss: string | null },
-  defaults: { tokensCss: string | null; themeCss: string | null }
-): {
-  tokensCss: string | null
-  themeCss: string | null
-  added: { file: string; kind: string; prop: string; value: string }[]
-  failing: string[]
-}
 export interface UpgradeStop {
   below: string
   at: string
@@ -495,4 +422,3 @@ export function replantRefusal(args: {
   to: string
   newestOld?: string | null
 }): string[]
-export function exampleRecipes(local: unknown, target: unknown): Record<string, unknown>

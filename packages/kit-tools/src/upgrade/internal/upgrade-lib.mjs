@@ -1,8 +1,8 @@
 /**
- * The pure half of the 0.x upgrader (`scripts/upgrade.mjs` up to 0.52.3; from 1.0 that path is a
- * refuser over `scripts/lib/replant.mjs`): path classification against `.rocketflare.json`, the
- * diff translator, and the release-note parser, which the rename, `plugin`, the update check and
- * the release tooling still share. No I/O and nothing runs at import time, so
+ * What was the pure half of the 0.x upgrader (`scripts/upgrade.mjs` up to 0.52.3; from 1.0 that
+ * path is a kit-only refuser over `scripts/lib/replant.mjs`): path classification against
+ * `.rocketflare.json`, the diff translator, and the release-note parser, which the rename,
+ * `plugin`, the update check, `kit:upgrade` and the release tooling share. No I/O and nothing runs at import time, so
  * `packages/kit-tools/tests/config/upgrade-lib.test.ts` can drive it under vitest;
  * `upgrade-lib.d.mts` beside this file is the hand-written type surface (no `allowJs`).
  *
@@ -24,7 +24,6 @@
  *     content is translated, and their absence makes `git apply --3way` fail loudly rather than
  *     silently merge against the wrong preimage.
  */
-import { addMissingTokens, tokenBlocks } from '../../design/brand.mjs'
 import { applyReplacements, isExcluded } from '../../setup/internal/rename-lib.mjs'
 
 // ---------------------------------------------------------------- globs
@@ -102,9 +101,6 @@ export const ALWAYS_PORTED_TOOLING = Object.freeze([
  */
 export const UPGRADE_ROOT_ENV = 'KIT_UPGRADE_ROOT'
 export const UPGRADE_DELEGATED_ENV = 'KIT_UPGRADE_DELEGATED'
-
-/** The tooling a hand-over extracts from the target release: the script and everything it imports. */
-export const UPGRADER_FILES = Object.freeze({ script: 'scripts/upgrade.mjs', lib: 'scripts/lib' })
 
 /**
  * Releases a copy must stop at on the way up: `{ below, at, why }` — a copy older than `below`
@@ -233,38 +229,6 @@ export function replantRefusal({ from, to, newestOld = null }) {
 }
 
 /**
- * The removal recipes (`remove`, read by `pnpm examples`) of this copy's example surfaces, as the
- * target release writes them: `{ id: remove }` for each `kind: "example"` surface both manifests
- * carry whose recipe differs. A recipe names lines in the KIT's files, so it is the target's, always
- * — the copy's files are the target's once the upgrade lands, and the manifest is never ported, so
- * without this a copy made before a recipe existed (or changed) would remove with a stale one.
- */
-export function exampleRecipes(local, target) {
-  const out = {}
-  const theirs = new Map((target?.surfaces ?? []).map(s => [s.id, s]))
-  for (const s of local?.surfaces ?? []) {
-    const t = theirs.get(s.id)
-    if (s.kind !== 'example' || t?.kind !== 'example' || t.remove === undefined) continue
-    if (JSON.stringify(s.remove) !== JSON.stringify(t.remove)) out[s.id] = structuredClone(t.remove)
-  }
-  return out
-}
-
-/**
- * Whether to run the target release's upgrader in place of this one: `same` (the bytes match, so
- * nothing to gain), `delegate` (it differs and reads `UPGRADE_ROOT_ENV`), or `too-old` (it
- * differs but predates the hand-over, so it would act on its own directory — run this one, and
- * say that fixes in between do not apply). `null` target text = not readable = `same`.
- * @param {{ local: string, target: string | null }} scripts
- */
-export function upgraderHandoff({ local, target }) {
-  if (target === null || target === local) return 'same'
-  // The script names the constant, never its value: that identifier is what marks one that
-  // reads the hand-over.
-  return /\bUPGRADE_ROOT_ENV\b/.test(target) ? 'delegate' : 'too-old'
-}
-
-/**
  * The first release whose upgrader hands the run over (`UPGRADE_ROOT_ENV`). A copy below it plans
  * every jump with its OWN old upgrader — no 3-way merge, the old name map, the vendored plugin
  * skipped — and no code from the target release ever runs there, so the target can only TELL it,
@@ -273,15 +237,6 @@ export function upgraderHandoff({ local, target }) {
  */
 export const HANDOVER_VERSION = '0.44.0'
 export const HANDOVER_STOP = '0.44.1'
-
-/**
- * True when an upgrader script cannot hand a run over — it predates `HANDOVER_VERSION`. Read over
- * the COPY's `scripts/upgrade.mjs` after an apply: a patch to it that rejected leaves the copy on
- * an upgrader that will plan every later jump itself, so the run says so instead of staying quiet.
- */
-export function upgraderLeftBehind(scriptText) {
-  return typeof scriptText === 'string' && !/\bUPGRADE_ROOT_ENV\b/.test(scriptText)
-}
 
 /** The vitest project (`apps/web/vitest.config.ts`) that runs them — kit only, like its files. */
 export const KIT_ONLY_PROJECT = 'kit-only'
@@ -439,9 +394,8 @@ export const CLASSES = Object.freeze([
 
 /**
  * The app's unit lists — which of its own domains exist (docs/CONCEPTS.md §20). The app writes
- * them and the kit never does: a kit change to one is skipped, and an upgrade only CREATES one,
- * empty, where a copy older than domains has none (the core it ports imports all five). The kit's
- * own copies list its example domains, which an existing app never receives.
+ * them and the kit never does: an upgrade never writes one, and reports a kit change to one with
+ * its diff. The kit's own copies list its example domains, which an existing app never receives.
  */
 export const APP_OWNED_PATHS = Object.freeze([
   'apps/web/src/app.ts',
@@ -450,69 +404,6 @@ export const APP_OWNED_PATHS = Object.freeze([
   'packages/shared/src/app.ts',
   'apps/cli/src/app.ts',
 ])
-
-const APP_LIST_HEADER = (half, more = '') =>
-  `/**\n * The app's own domains, ${half} — ONE line per domain, written by hand (docs/CONCEPTS.md §20).` +
-  `\n * App-owned: \`kit:upgrade\` created this file empty and never writes to it again.${more}\n */\n`
-
-/** What an upgrade writes for each missing app list. Names-free, so it needs no translation. */
-export const EMPTY_APP_LISTS = Object.freeze({
-  'apps/web/src/app.ts':
-    APP_LIST_HEADER('server half', "\n *\n *     import { expenses } from './expenses'") +
-    "import type { AnyServerDomain } from './plugins/types'\n\n" +
-    'export const APP_DOMAINS = [] as const satisfies readonly AnyServerDomain[]\n',
-  'apps/web/src/app-ui.ts':
-    APP_LIST_HEADER('UI half') +
-    "import type { AnyUiDomain } from './plugins/types'\n\n" +
-    'export const APP_DOMAIN_UIS = [] as const satisfies readonly AnyUiDomain[]\n',
-  'apps/web/src/app-schema.ts': `${APP_LIST_HEADER('tables', "\n *\n *     export * from './expenses/db/schema'")}export {}\n`,
-  'packages/shared/src/app.ts':
-    APP_LIST_HEADER('shared half') +
-    "import type { SharedDomain } from './plugins/types'\n\n" +
-    'export const SHARED_DOMAINS = [] as const satisfies readonly SharedDomain[]\n\n' +
-    '/** The list widened for iteration; `SHARED_DOMAINS` is for type derivation. */\n' +
-    'export const sharedDomains: readonly SharedDomain[] = SHARED_DOMAINS\n',
-  'apps/cli/src/app.ts':
-    APP_LIST_HEADER('CLI half') +
-    "import type { AnyCliPlugin } from './plugins/types'\n\n" +
-    'export const APP_COMMANDS = [] as const satisfies readonly AnyCliPlugin[]\n',
-})
-
-/** The app lists a copy is missing, `{ path, text }` each — what an upgrade creates. */
-export function missingAppLists(exists) {
-  return APP_OWNED_PATHS.filter(p => !exists(p)).map(p => ({ path: p, text: EMPTY_APP_LISTS[p] }))
-}
-
-/**
- * The `kind: "example"` surfaces the target release ADDS: in the target's manifest, not in the
- * kit's manifest at the release this copy upgrades from (`baseManifest`), and not in this copy's.
- * An example teaches by being in a FRESH copy; an existing app gets the note, never the files:
- * each is classified absent for the run and recorded, absent, in the copy's manifest at the stamp,
- * so every later upgrade skips it too.
- *
- * The base decides "new" because the copy's own list cannot: an entry the copy DELETED (its files
- * gone, then the entry, so its own checks report nothing absent) is missing there exactly like one
- * the release adds. The base kit had the deleted one, so it stays deleted. With no readable base,
- * every example the copy lacks is arriving, as before the base was read.
- */
-export function arrivingExamples(localManifest, targetManifest, baseManifest = null) {
-  const known = new Set((localManifest?.surfaces ?? []).map(s => s.id))
-  for (const s of baseManifest?.surfaces ?? []) known.add(s.id)
-  return (targetManifest?.surfaces ?? []).filter(s => s.kind === 'example' && !known.has(s.id))
-}
-
-/**
- * The `manual` globs the kit itself stopped declaring between `from` and the target release: listed
- * in the `from` kit's manifest, gone from the target's. `.rocketflare.json` is never ported, so a
- * copy's own list still names them; a file the kit deleted along with its entry must classify as
- * the deletion it is, not as a manual diff left for someone to notice. A glob the copy added
- * itself is never in the `from` kit's list, so it is kept. Either manifest unreadable = none.
- */
-export function retiredManual(fromManifest, targetManifest) {
-  if (!Array.isArray(fromManifest?.manual) || !Array.isArray(targetManifest?.manual)) return []
-  const kept = new Set(targetManifest.manual)
-  return fromManifest.manual.filter(g => !kept.has(g))
-}
 
 const TOML_PATHS = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
 const ENV_PATHS = ['apps/web/.dev.vars.example', 'apps/web/.env.test']
@@ -630,8 +521,8 @@ export function classifyPath(relPath, ctx) {
     }
   }
   // Agent guidance has one owner per file (`guidance`, the TARGET release's lists; docs/CONCEPTS.md
-  // §13). The app's is never written once it exists; the kit's is replaced whole, never patched —
-  // `scripts/upgrade.mjs` moves the copy's own text out of it first (`lib/guidance-split.mjs`).
+  // §13). The app's is never written once it exists; the kit's is replaced whole, never patched
+  // (the 0.x upgrader moved the copy's own text out of it first: `guidance-split.mjs`).
   if (guidance && change !== 'binary') {
     const dir = relPath.includes('/') ? relPath.slice(0, relPath.lastIndexOf('/')) : '.'
     if (matchesAny(relPath, guidance.app ?? [])) {
@@ -722,37 +613,6 @@ export function splitDiff(patchText) {
   return blocks.map(b => ({ header: b.header, raw: `${b.lines.join('\n').replace(/\n+$/, '')}\n` }))
 }
 
-/**
- * A `*.rej` without the hunks the copy already has: a hunk that only REMOVES lines, none of which
- * is still in `fileText`, removes text this copy never took (it rejected the release that added
- * it, or deleted it by hand) — rejecting it again only asks a person to delete nothing. Blank
- * removed lines are not evidence either way. `{ text, dropped }`: `text` is the reject left (its
- * header line and the hunks kept), null when no hunk is left.
- */
-export function dropAppliedRemovals(rejText, fileText) {
-  const lines = rejText.split('\n')
-  const header = []
-  const hunks = []
-  for (const line of lines) {
-    if (line.startsWith('@@')) hunks.push([line])
-    else if (hunks.length > 0) hunks.at(-1).push(line)
-    else header.push(line)
-  }
-  const present = new Set(fileText.split('\n').map(l => l.trim()))
-  const applied = hunk => {
-    const body = hunk.slice(1)
-    if (body.some(l => l.startsWith('+'))) return false
-    const removed = body.filter(l => l.startsWith('-')).map(l => l.slice(1).trim())
-    const evidence = removed.filter(l => l !== '')
-    return evidence.length > 0 && evidence.every(l => !present.has(l))
-  }
-  const kept = hunks.filter(h => !applied(h))
-  const dropped = hunks.length - kept.length
-  if (kept.length === 0) return { text: null, dropped }
-  if (dropped === 0) return { text: rejText, dropped }
-  return { text: `${[...header, ...kept.flat()].join('\n').replace(/\n*$/, '')}\n`, dropped }
-}
-
 /** Thrown when a diff carries bytes a text substitution must not touch. */
 export class BinaryPatchError extends Error {
   constructor(header) {
@@ -823,27 +683,6 @@ export function stripIndexLines(text) {
     .join('\n')
 }
 
-/**
- * Translate a whole diff, dropping the blocks whose classification says they must not be applied.
- * `decide(header) → { path, class, translate }` is supplied by the caller, which knows the paths.
- */
-export function translatePatch(patchText, names, decide) {
-  const kept = []
-  const skipped = []
-  for (const block of splitDiff(patchText)) {
-    const d = decide(block.header)
-    if (!d || !APPLYABLE.has(d.class)) {
-      skipped.push({ header: block.header, ...d })
-      continue
-    }
-    kept.push(translateBlock(block, names, { translate: d.translate }))
-  }
-  return { patch: kept.join(''), kept: kept.length, skipped }
-}
-
-/** The classes that go into `apply.patch`. Everything else is reported, never applied. */
-export const APPLYABLE = new Set(['modified', 'verbatim'])
-
 // ---------------------------------------------------------------- release notes
 
 /** Where a plan run copies each release note in range, relative to its work dir. */
@@ -858,26 +697,6 @@ export const NOTES_SUBDIR = 'notes'
 export function notePath(workDir, noteFile) {
   const base = noteFile.split('/').pop()
   return workDir ? `${workDir}/${NOTES_SUBDIR}/${base}` : `${NOTES_SUBDIR}/${base}`
-}
-
-/**
- * The "Release notes" lines of the text report. A dry run writes nothing, so it names the note at
- * the kit ref instead (`<ref>:<path>`, what `git show` takes), labelled as such, rather than a
- * local path that is not there.
- */
-export function noteReportLines(notes, applicable, { workDir, dryRun = false, toRef }) {
-  if (notes.length === 0) return []
-  const lines = [
-    '',
-    dryRun
-      ? `Release notes (in the kit at ${toRef} — dry run, not copied here; a plan run writes them to ${workDir}/${NOTES_SUBDIR}/):`
-      : `Release notes (read them here — docs/upgrades/ gets them only with --apply):`,
-  ]
-  for (const n of notes) {
-    const where = dryRun ? `${toRef}:${n.file}` : notePath(workDir, n.file)
-    lines.push(`  ${n.version}  ${where}${applicable.includes(n) ? '' : '  (not applicable here)'}`)
-  }
-  return lines
 }
 
 const unquote = s => s.replace(/^["']|["']$/g, '')
@@ -1621,228 +1440,4 @@ export function defaultPluginProblems(entries, version, resolve, { kitRepo = nul
     }
   }
   return problems
-}
-
-// ---------------------------------------------------------------- repairs of older upgrades
-
-/**
- * A link to a page of the kit's website (`rocketflare.dev/<path>`) with nothing before it that
- * makes it an app address — the rule `KIT.sitePattern` uses, plus the page path.
- */
-const KIT_SITE_LINK = /(?<![\w.@-])rocketflare\.dev\/[\w/.#-]*/g
-const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-/**
- * The kit-website links an older name map rewrote into the app's domain, put back.
- *
- * Until `KIT.sitePattern`, the rename and every upgrade translated `rocketflare.dev/plugins`,
- * `/install.sh` and `/security/…` like an app address, so a copy's plugin catalogue URL, its
- * installer line and its link to the kit's security page named pages of the app's OWN domain that
- * do not exist. The current map keeps them, but nothing re-translates a file the kit has not
- * changed since, so the upgrade repairs it: for each such link in the KIT's version of the same
- * file (`kitText`, untranslated), its mistranslated form (`<domain>/<path>` with no subdomain or
- * `@` before it) is put back in the copy's text. Only links the kit's own file carries are
- * touched, so an app page of the same path in another file is left alone; a bare mention of the
- * site, with no path, is never touched — it reads the same as the app's own apex.
- *
- * Pure: `{ text, repaired: [{ from, to, count }] }`, `text` identical when nothing changed.
- */
-export function kitSiteRepairs(copyText, kitText, names) {
-  const repaired = []
-  if (!names?.domain || typeof copyText !== 'string' || typeof kitText !== 'string') {
-    return { text: copyText, repaired }
-  }
-  const links = [...new Set(kitText.match(KIT_SITE_LINK) ?? [])].sort((a, b) => b.length - a.length)
-  let text = copyText
-  for (const link of links) {
-    const wrong = names.domain + link.slice('rocketflare.dev'.length)
-    if (wrong === link) continue
-    let count = 0
-    text = text.replace(new RegExp(`(?<![\\w.@-])${escapeRe(wrong)}(?![\\w-])`, 'g'), () => {
-      count += 1
-      return link
-    })
-    if (count > 0) repaired.push({ from: wrong, to: link, count })
-  }
-  return { text: repaired.length > 0 ? text : copyText, repaired }
-}
-
-/**
- * The files that carry the app's LOOK (`docs/CONCEPTS.md` §7), and the part of each that is the
- * look: `theme-tokens.css` whole, the token blocks of `theme.css`, the `theme-color` of
- * `index.html`, the font imports of `main.tsx`. A copy that changed any of it has a look of its
- * own, which an upgrade must never restyle hunk by hunk — the 0.45.0 note said to decline the new
- * look, and the hunks that merged cleanly landed anyway: half a palette, and a font import whose
- * package was never added. The look changes only through `pnpm design:docs --adopt-default-look`.
- *
- * `index.css` is last: before the stylesheet was split it held the token blocks `theme.css` holds
- * now, so the release that splits it still sees a copy's own look there (`ownLookForAddedFile`
- * moves it). After the split its look part is empty on both sides, which says nothing.
- * `LOOK_FILES[0]` and `[1]` are the two token files `keepOwnLookTokens` reads.
- */
-export const LOOK_FILES = Object.freeze([
-  'apps/web/src/shared/theme-tokens.css',
-  'apps/web/src/ui/theme.css',
-  'apps/web/src/ui/index.html',
-  'apps/web/src/ui/main.tsx',
-  'apps/web/src/ui/index.css',
-])
-
-/** The look part of one of `LOOK_FILES`, normalised; null for any other path or no text. */
-export function lookOf(relPath, text) {
-  if (typeof text !== 'string') return null
-  const tidy = t => t.replace(/[ \t]+$/gm, '').trim()
-  switch (relPath) {
-    case 'apps/web/src/shared/theme-tokens.css':
-      return tidy(text)
-    case 'apps/web/src/ui/theme.css':
-    case 'apps/web/src/ui/index.css':
-      return tokenBlocks(text)
-        .map(b => `${b.kind} ${b.name ?? ''}{${tidy(text.slice(b.start, b.end))}}`)
-        .join('\n')
-    case 'apps/web/src/ui/index.html':
-      return /<meta name="theme-color" content="([^"]*)"/.exec(text)?.[1] ?? ''
-    case 'apps/web/src/ui/main.tsx':
-      return (text.match(/^import\s+['"]@fontsource[^'"]*['"]/gm) ?? []).join('\n')
-    default:
-      return null
-  }
-}
-
-/**
- * The look files whose look part differs between the copy (`local`) and the kit release it is
- * upgrading from (`base`, translated into the app's names), each a `{ path: text | null }` map.
- * Empty means the copy still wears the kit's look, and its look files port like any other. A
- * file missing on either side says nothing either way.
- */
-export function lookDivergence({ local, base }) {
-  return LOOK_FILES.filter(p => {
-    const mine = lookOf(p, local?.[p] ?? null)
-    const kit = lookOf(p, base?.[p] ?? null)
-    return mine !== null && kit !== null && mine !== kit
-  })
-}
-
-/** Why a look file is `manual` in a copy with a look of its own. */
-export function lookManualReason(diverged) {
-  const files = diverged.map(p => p.split('/').pop()).join(', ')
-  return (
-    `this app has its own look (${files} differ from the kit's): take only the hunks outside the ` +
-    'look — the theme tokens, the `[data-theme]` blocks, `theme-color` and the font imports stay ' +
-    'yours (the merged copy already keeps them, adding only the tokens the release introduced, ' +
-    "derived from your palette); `pnpm design:docs --adopt-default-look` is the one way to take the kit's look"
-  )
-}
-
-const FONT_IMPORT = /^import\s+['"]@fontsource[^'"]*['"].*$/
-
-/** The first contiguous run of `@fontsource` import lines in `text`: `[first, last]` line indexes. */
-function fontImportRun(lines) {
-  const first = lines.findIndex(l => FONT_IMPORT.test(l))
-  if (first === -1) return null
-  let last = first
-  while (last + 1 < lines.length && FONT_IMPORT.test(lines[last + 1])) last += 1
-  return [first, last]
-}
-
-/**
- * `text` (a kit version of one of `LOOK_FILES`) with its look — the part `lookOf` reads — replaced
- * by the app's own (`ours`). Fed to a 3-way merge as both base and theirs, it makes the kit's
- * restyle invisible to the merge, so the merge lands every change OUTSIDE the look and none
- * inside it: the app's palette, radii, fonts and dark block stay exactly as they are, rather than
- * merging hunk by hunk into half the kit's look and half the app's. A token the kit ADDED comes
- * back separately, derived from the app's palette (`keepOwnLookTokens`).
- */
-export function withOwnLook(relPath, text, ours) {
-  if (typeof text !== 'string' || typeof ours !== 'string') return text
-  switch (relPath) {
-    case 'apps/web/src/shared/theme-tokens.css':
-      return ours
-    case 'apps/web/src/ui/theme.css':
-    case 'apps/web/src/ui/index.css': {
-      const own = tokenBlocks(ours)
-      let out = text
-      // From the end, so earlier offsets stay valid.
-      for (const b of tokenBlocks(text).reverse()) {
-        const mine = own.find(o => o.kind === b.kind && o.name === b.name)
-        if (mine) out = out.slice(0, b.start) + ours.slice(mine.start, mine.end) + out.slice(b.end)
-      }
-      return out
-    }
-    case 'apps/web/src/ui/index.html': {
-      const mine = /<meta name="theme-color" content="([^"]*)"/.exec(ours)?.[1]
-      if (mine === undefined) return text
-      return text.replace(
-        /(<meta name="theme-color" content=")[^"]*(")/,
-        (_, a, b) => `${a}${mine}${b}`
-      )
-    }
-    case 'apps/web/src/ui/main.tsx': {
-      const own = ours.split('\n')
-      const theirs = text.split('\n')
-      const a = fontImportRun(own)
-      const b = fontImportRun(theirs)
-      if (!a || !b) return text
-      theirs.splice(b[0], b[1] - b[0] + 1, ...own.slice(a[0], a[1] + 1))
-      return theirs.join('\n')
-    }
-    default:
-      return text
-  }
-}
-
-/**
- * A look file the release ADDS, in an app with its own look: the kit's new file with the app's
- * look written into it, or null when the app has no look of its own to move there. Today one
- * case: the release that splits the stylesheet adds `theme.css`, and a copy's own token blocks
- * are still in its `index.css` (`local` maps each look file to the copy's text). The kit's
- * `theme.css` keeps its header and takes the copy's blocks, matched by kind (`@theme`, light,
- * dark) as `withOwnLook` matches them.
- */
-export function ownLookForAddedFile(relPath, kitText, local) {
-  if (relPath !== 'apps/web/src/ui/theme.css' || typeof kitText !== 'string') return null
-  const legacy = local?.['apps/web/src/ui/index.css']
-  if (typeof legacy !== 'string' || tokenBlocks(legacy).length === 0) return null
-  return withOwnLook(relPath, kitText, legacy)
-}
-
-/**
- * The tokens a release added, in an app with its own look: `addMissingTokens` over the merged
- * look files, with the target release's as the defaults. `files` and `defaults` are
- * `{ tokensCss, themeCss }`. Returns `{ tokensCss, themeCss, added, failing }`; a non-empty
- * `failing` leaves both files as they were (the app's own contrast has to be fixed first).
- */
-export function keepOwnLookTokens(files, defaults) {
-  if (
-    [files, defaults].some(x => typeof x?.tokensCss !== 'string' || typeof x?.themeCss !== 'string')
-  )
-    return { ...files, added: [], failing: [] }
-  const r = addMissingTokens({ current: files, defaults })
-  if (r.failing.length > 0) return { ...files, added: [], failing: r.failing }
-  return { tokensCss: r.tokensCss, themeCss: r.themeCss, added: r.added, failing: [] }
-}
-
-/**
- * The kit release a VENDORED plugin's file really is in this copy: the newest of `candidates`
- * (`[{ ref, text }]`, newest first, each already translated) whose text is byte-identical to the
- * copy's — or, failing that, identical once `normalise` (the copy's Biome) has formatted it — or
- * null when none is (local edits, or a name map that has moved since).
- *
- * The vendored plugin (`example-feature`) is ported like core since 0.44.0, but an upgrader older
- * than that skipped it as plugin-owned. A copy that crossed releases with one is stamped at a later
- * version while the plugin's files are still at the version it was made from, and an upgrade that
- * ports only its own hop's diff never brings them forward. Finding the real base turns that drift
- * back into an ordinary patch: base = that release, theirs = the target.
- */
-export function matchingRelease(localText, candidates, { normalise = null } = {}) {
-  if (typeof localText !== 'string') return null
-  for (const c of candidates ?? []) if (c.text === localText) return c.ref
-  // Then as the copy's formatter would leave each one (`formatText`): a release that differs only
-  // in where the translation moved a line break or an import is still that release.
-  if (normalise) {
-    for (const c of candidates ?? []) {
-      if (typeof c.text === 'string' && normalise(c.text) === localText) return c.ref
-    }
-  }
-  return null
 }

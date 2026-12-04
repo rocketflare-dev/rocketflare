@@ -177,9 +177,9 @@ export function deriveNames(slug, display, options = {}) {
   const colour = options.colour ?? null
   if (colour !== null && colourProblem(colour)) throw new Error(`colour: ${colourProblem(colour)}`)
   const trimmed = typeof display === 'string' ? display.trim() : ''
-  // A newline here would break more than the rename: `scripts/upgrade.mjs` translates kit diffs
-  // with these same replacements, and its hunk headers are only safe because every substitution
-  // changes columns and never line counts.
+  // A newline here would break more than the rename: `kit:upgrade` and `plugin` translate kit
+  // files and diffs with these same replacements, and a diff's hunk headers are only safe because
+  // every substitution changes columns and never line counts.
   if (/[\r\n]/.test(trimmed)) {
     throw new Error('display name must be a single line')
   }

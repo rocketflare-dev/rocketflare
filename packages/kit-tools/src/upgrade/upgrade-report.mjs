@@ -1,0 +1,270 @@
+/**
+ * The upgrade's report: `.upgrade/<version>/report.md` for a person and `report.json` for an agent,
+ * both from one plan (`./upgrade-plan.mjs`). One section per class of change, each listing exactly
+ * the files it names; a class with nothing in it is left out of the Markdown and kept, empty, in
+ * the JSON. The JSON's shape is fixed in 1.0.0 (`format: 1`): a field may be added, never renamed
+ * or given another meaning.
+ */
+import { mkdirSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { formatJson } from '../repository/json-format.mjs'
+import { repoPathProblem } from '../repository/repo-paths.mjs'
+
+/** Undo for an upgrade that wrote files: git alone, since the tree was clean when it began. */
+export const UNDO = 'git checkout -- . && git clean -fd'
+
+/** What authenticates a release, said once in every report. */
+export const AUTHENTICATION =
+  "The release was checked against its own release.json: every sealed package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit tags are not signed. Compare the commit above with the release's published commit if that matters here."
+
+/** The report as JSON: the plan less the bytes it would write. */
+export function reportJson(plan, extra = {}) {
+  const { writes, diffs, ...rest } = plan
+  return {
+    ...rest,
+    writes: writes.map(w => ({ path: w.path, kind: w.kind, section: w.section })),
+    diffs: diffs.map(d => d.path),
+    authentication: AUTHENTICATION,
+    undo: plan.status === 'plan' || plan.status === 'refused' ? null : UNDO,
+    ...extra,
+  }
+}
+
+const list = (items, line) => items.map(i => `- ${line(i)}`)
+const code = s => `\`${s}\``
+
+/** The report as Markdown. `diffDir` is where the diffs it names were written, relative to root. */
+export function reportMarkdown(plan, { diffDir, run = null } = {}) {
+  const at = p => code(`${diffDir}/${p}`)
+  const out = []
+  const title =
+    plan.status === 'refused'
+      ? `# Upgrade ${plan.from} → ${plan.to}: refused`
+      : plan.status === 'plan'
+        ? `# Upgrade ${plan.from} → ${plan.to}: the plan`
+        : `# Upgrade ${plan.from} → ${plan.to}`
+  out.push(title, '')
+  out.push(`Release ${plan.to} is commit ${code(plan.commit ?? 'unknown')}. ${AUTHENTICATION}`, '')
+  if (plan.status === 'refused') {
+    out.push('Nothing in the app was written.', '')
+    for (const r of plan.refusals) {
+      out.push(`## Refused: ${r.reason}`, '')
+      if (r.details.length) out.push('```', ...r.details, '```', '')
+      if (r.ways.length) out.push('Ways out:', '', ...list(r.ways, w => w), '')
+    }
+    return `${out.join('\n').trimEnd()}\n`
+  }
+  if (plan.status === 'plan') {
+    out.push(
+      `Nothing has been written. \`pnpm kit:upgrade --to ${plan.to} --apply\` writes ${plan.writes.length} file${plan.writes.length === 1 ? '' : 's'}, then runs the commands at the end.`,
+      ''
+    )
+  }
+  if (run) {
+    out.push(`## Where it got to`, '', run.summary, '')
+    if (run.resume) out.push('To finish:', '', '```', run.resume, '```', '')
+    out.push(
+      'To undo everything it wrote (the tree was clean when it began):',
+      '',
+      '```',
+      UNDO,
+      '```',
+      ''
+    )
+    if (run.installed) {
+      out.push('then `pnpm install`, to put `node_modules` back as the lockfile has it.', '')
+    }
+  }
+  const section = (heading, lines, intro = null) => {
+    if (lines.length === 0) return
+    out.push(`## ${heading}`, '')
+    if (intro) out.push(intro, '')
+    out.push(...lines, '')
+  }
+  const p = plan.packages
+  section('Sealed packages replaced', [
+    ...list(
+      p.swapped,
+      s => `${s.id}: ${s.changed} file${s.changed === 1 ? '' : 's'} changed, ${s.removed} removed`
+    ),
+    ...list(p.added, s => `${s.id}: new in ${plan.to} (${s.files} files)`),
+    ...list(p.removed, s => `${s.id}: removed by ${plan.to}`),
+  ])
+  section(
+    'Patches re-applied',
+    list(p.patched, s => {
+      if (s.unsaved)
+        return `${s.id}: opened for a patch with nothing saved; replaced as the release's`
+      const drift = s.drift.length
+        ? `; moved: ${s.drift.map(d => `${d.file} (${d.offsets.map(o => (o > 0 ? `+${o}` : `${o}`)).join(', ')} lines)`).join('; ')}`
+        : '; every hunk where it was'
+      return `${s.id}: the package replaced, then ${code(`patches/${s.id}.patch`)} applied to ${s.files.join(', ')}${drift}${s.resaved ? '; the patch saved again against the new release' : ''}`
+    })
+  )
+  section(
+    'Ejected packages (not touched)',
+    list(p.ejected, s =>
+      s.diff
+        ? `${s.id}: the release changed ${s.changed} file${s.changed === 1 ? '' : 's'}; the kit's diff is ${at(s.diff)}`
+        : `${s.id}: the release did not change it`
+    )
+  )
+  section(
+    'Copied-out files whose original changed',
+    list(plan.copyOuts, c =>
+      c.change === 'removed'
+        ? `${code(c.to)} (from ${code(`packages/${c.key}`)}): the release no longer ships the original; the diff is ${at(c.diff)}`
+        : `${code(c.to)} (from ${code(`packages/${c.key}`)}): the original changed; the diff is ${at(c.diff)}`
+    ),
+    "The app's copy was not touched. Read the diff and carry over what applies."
+  )
+  const s = plan.scaffold
+  section(
+    'Scaffold files replaced',
+    list(s.replaced, f => code(f.path)),
+    "Untouched since birth or the last upgrade: the release's file, in this app's names."
+  )
+  section(
+    'Scaffold files added',
+    list(s.added, f => code(f.path))
+  )
+  section(
+    'Scaffold files removed',
+    list(s.removed, f => code(f.path)),
+    'The release no longer ships them, and the app had not changed them.'
+  )
+  section(
+    'Scaffold files the app changed (left alone)',
+    list(
+      s.changedByApp,
+      f => `${code(f.path)}: the kit's change is ${at(f.diff)}${f.why ? ` (${f.why})` : ''}`
+    ),
+    'Read each diff and carry over what applies. No file was merged.'
+  )
+  section(
+    "Scaffold files that are the app's own since birth (left alone)",
+    list(
+      s.ownSinceBirth,
+      f => `${code(f.path)}: the kit's change is ${at(f.diff)}${f.why ? ` (${f.why})` : ''}`
+    ),
+    "The rename wrote these for this app (or the app's formatter gives them another form), so they were never the kit's bytes."
+  )
+  section(
+    'Scaffold files the app deleted (skipped)',
+    list(s.deletedByApp, f => `${code(f.path)}: the kit's change is ${at(f.diff)}`)
+  )
+  section(
+    'Files the release removed that the app changed (kept)',
+    list(s.keptRemovedByKit, f => `${code(f.path)}: the kit's last change is ${at(f.diff)}`)
+  )
+  section(
+    'New files where the app has its own (kept)',
+    list(s.appFileThere, f => `${code(f.path)}: the release's file is ${at(f.kit)}`)
+  )
+  section(
+    'New files skipped: they belong to a part the app removed',
+    list(s.skippedSurface, f => `${code(f.path)} (${f.surface})`)
+  )
+  section('.rocketflare.json', [
+    ...list(plan.manifestKeys.updated, k => `${code(k)}: the release's value`),
+    ...list(
+      plan.manifestKeys.kept,
+      k => `${code(k)}: the app changed it, so it was kept; the release changed it too`
+    ),
+  ])
+  section('Regenerated files', [
+    ...list(plan.regenerated, r => `${code(r.path)}: ${r.by}`),
+    ...list(
+      plan.commands.filter(c => c.regenerates),
+      c => `${c.regenerates.map(code).join(', ')}: by ${code([c.cmd, ...c.args].join(' '))}`
+    ),
+  ])
+  const d = plan.dependencies
+  section(
+    'Dependencies',
+    [
+      ...list(
+        d.packages,
+        x => `${x.package}: ${x.name} ${x.from ?? '(none)'} → ${x.to ?? '(removed)'}`
+      ),
+      ...list(d.overrides, o =>
+        o.caughtUp
+          ? `override ${o.name} ${o.version}: the release now tests with it too; the override can go`
+          : `override ${o.name} ${o.version}: kept (the release tests with ${o.release.join(', ') || 'none'})`
+      ),
+      ...(d.overridesCarried?.length
+        ? [`- carried into pnpm-workspace.yaml: ${d.overridesCarried.map(code).join(', ')}`]
+        : []),
+      ...list(d.packageJson, x =>
+        x.add
+          ? `${code(x.file)}: the release adds a dependency on ${x.name} (${x.spec}); add it`
+          : `${code(x.file)}: the release drops ${x.name}; remove it`
+      ),
+    ],
+    'The packages declare ranges, so `pnpm install` may resolve versions other than the ones the release was tested with; `pnpm kit:verify` names any that differ.'
+  )
+  section(
+    'Database',
+    [
+      ...list(plan.database.migrations, m => `${m.version}: ${m.migration}`),
+      ...list(plan.database.supplements, x => `supplement changed: ${code(x.path)}`),
+      ...list(plan.database.warnings, w => w),
+    ],
+    'The upgrade writes a migration with `drizzle-kit generate` when a table changed; it never connects to a database. Read the new SQL, then `pnpm db:generate --check` (a scratch database) and `pnpm db:migrate`.'
+  )
+  section(
+    'Export changes',
+    list(plan.exportChanges, e =>
+      [
+        `${e.package}:`,
+        e.added.length ? `added ${e.added.map(code).join(', ')}` : null,
+        e.removed.length ? `removed ${e.removed.map(code).join(', ')}` : null,
+        e.changed.length ? `changed ${e.changed.map(code).join(', ')}` : null,
+      ]
+        .filter(Boolean)
+        .join(' ')
+    )
+  )
+  if (plan.notes.length) {
+    out.push('## What a person must do (porting notes)', '')
+    for (const n of plan.notes) {
+      out.push(
+        `### ${n.version}${n.breaking ? ' (breaking)' : ''}`,
+        '',
+        `From ${code(n.path)} in the release.`,
+        ''
+      )
+      if (n.howToApply) out.push(n.howToApply, '')
+      if (n.conflicts) out.push('Conflicts to expect:', '', n.conflicts, '')
+    }
+  }
+  if (plan.commands.length) {
+    out.push('## Commands', '')
+    for (const c of plan.commands) {
+      const state = run?.commands?.find(r => r.id === c.id)?.status
+      out.push(`- ${code([c.cmd, ...c.args].join(' '))}: ${c.why}${state ? ` (${state})` : ''}`)
+    }
+    out.push('')
+  }
+  return `${out.join('\n').trimEnd()}\n`
+}
+
+/**
+ * Write the report and the diffs it names under `workDir` (which is under `.upgrade/`). Returns the
+ * two report paths. A diff path is checked like any other path from a release.
+ */
+export function writeReport(workDir, plan, { run = null, rootRel = '.upgrade' } = {}) {
+  mkdirSync(workDir, { recursive: true })
+  for (const d of plan.diffs) {
+    const problem = repoPathProblem(d.path)
+    if (problem) throw new Error(`refusing to write the diff ${d.path}: it ${problem}`)
+    const abs = path.join(workDir, d.path)
+    mkdirSync(path.dirname(abs), { recursive: true })
+    writeFileSync(abs, d.bytes ?? Buffer.from(d.text, 'latin1'))
+  }
+  const md = path.join(workDir, 'report.md')
+  const json = path.join(workDir, 'report.json')
+  writeFileSync(md, reportMarkdown(plan, { diffDir: rootRel, run }))
+  writeFileSync(json, formatJson(reportJson(plan, run ? { run } : {})))
+  return { md, json }
+}

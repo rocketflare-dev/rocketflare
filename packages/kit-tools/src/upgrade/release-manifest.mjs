@@ -68,15 +68,38 @@ export const WALK_SKIP = Object.freeze([
 ])
 
 /**
+ * The files a command generates from the app's own source and configuration. An upgrade never
+ * compares or copies them: it runs their commands after it has written the rest (`plugin-api-doc`,
+ * `unit-doors`, `pnpm types`), so they are not scaffold either.
+ */
+export const GENERATED_FILES = Object.freeze([
+  'apps/web/worker-configuration.d.ts',
+  'apps/web/src/units/public-functions.json',
+  'docs/plugin-api.md',
+  'docs/plugin-surface.json',
+])
+
+/**
  * The files outside the sealed packages that are not scaffold, each because the copy owns it from
  * birth as a record, not as kit code: the copy's own manifest and lock, the dependency lockfile
- * pnpm writes, the app's migration journal (a release never changes one: `db:generate` writes the
- * app's next migration), and the app's recorded patches.
+ * pnpm writes, its `CHANGELOG.md` (the rename starts it empty: the app's own releases), the app's
+ * migration journal (a release never changes one: `db:generate` writes the app's next migration),
+ * the app's recorded patches, and the generated files above.
  */
 export const SCAFFOLD_EXCLUDED = Object.freeze({
-  files: [KIT_MANIFEST, LOCK_FILE, 'pnpm-lock.yaml'],
+  files: [KIT_MANIFEST, LOCK_FILE, 'pnpm-lock.yaml', 'CHANGELOG.md', ...GENERATED_FILES],
   prefixes: ['apps/web/migrations/', `${PATCHES_DIR}/`],
 })
+
+/**
+ * True when `rel` is scaffold by the rule: outside the sealed packages and not excluded above.
+ * Whether the app took the file from the kit is a separate question (the upgrader asks the release).
+ */
+export function isScaffoldPath(rel) {
+  if (sealedPackageOf(rel)) return false
+  if (SCAFFOLD_EXCLUDED.files.includes(rel)) return false
+  return !SCAFFOLD_EXCLUDED.prefixes.some(prefix => rel.startsWith(prefix))
+}
 
 const MANIFEST_PURPOSE =
   'The sealed packages as this kit release shipped them: read by `pnpm kit:verify`, replaced whole by an upgrade. Generated: never edit it.'
@@ -441,22 +464,38 @@ export function readReleaseManifest(root) {
  * that the app now owns, docs, tests and examples included. Sorted in byte order.
  */
 export function scaffoldFiles(root) {
-  return gitFiles(root)
-    .filter(rel => {
-      if (sealedPackageOf(rel)) return false
-      if (SCAFFOLD_EXCLUDED.files.includes(rel)) return false
-      if (SCAFFOLD_EXCLUDED.prefixes.some(prefix => rel.startsWith(prefix))) return false
-      return true
-    })
-    .sort(byteOrder)
+  return gitFiles(root).filter(isScaffoldPath).sort(byteOrder)
+}
+
+/**
+ * The hash a scaffold file is recorded under: its bytes, except that the root `package.json`'s
+ * top-level `version` is read as `0.0.0`. The app numbers its own releases there (the rename starts
+ * it at 0.1.0), and a version bump is not a change to the kit's file.
+ */
+export function scaffoldHash(rel, bytes) {
+  if (rel !== 'package.json') return hashBytes(bytes)
+  const text = Buffer.from(bytes).toString('utf8')
+  return hashBytes(
+    Buffer.from(
+      text.replace(/^(\s*"version"\s*:\s*")[^"]*"/m, (_, head) => `${head}0.0.0"`),
+      'utf8'
+    )
+  )
 }
 
 /** `{ [path]: hash }` for the scaffold files that exist (a staged deletion is left out). */
 export function hashScaffold(root, files = scaffoldFiles(root)) {
   const out = {}
   for (const rel of files) {
-    const hash = hashPath(path.join(root, rel))
-    if (hash !== null) out[rel] = hash
+    const abs = path.join(root, rel)
+    let st
+    try {
+      st = lstatSync(abs)
+    } catch {
+      continue
+    }
+    if (st.isSymbolicLink()) out[rel] = hashBytes(Buffer.from(readlinkSync(abs), 'utf8'))
+    else if (st.isFile()) out[rel] = scaffoldHash(rel, readFileSync(abs))
   }
   return sortedHashes(out)
 }

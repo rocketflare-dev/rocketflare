@@ -13,7 +13,9 @@ export const LOCK_FILE: string
 export const KIT_MANIFEST: string
 export const PATCHES_DIR: string
 export const WALK_SKIP: readonly string[]
+export const GENERATED_FILES: readonly string[]
 export const SCAFFOLD_EXCLUDED: { readonly files: readonly string[]; readonly prefixes: readonly string[] }
+export function isScaffoldPath(rel: string): boolean
 
 /** `{ [path]: sha256 }`, keys in byte order. */
 export type FileHashes = Record<string, string>
@@ -94,6 +96,7 @@ export function readReleaseManifest(
   root: string
 ): { manifest: ReleaseManifest; text: string } | RecordError
 export function scaffoldFiles(root: string): string[]
+export function scaffoldHash(rel: string, bytes: Uint8Array): string
 export function hashScaffold(root: string, files?: string[]): FileHashes
 export function buildLock(input: {
   manifest: ReleaseManifest
