@@ -29,4 +29,4 @@ The file service behind `/api/files` moved from kit-ai to `@rocketflare/kit-core
 ## Verify
 
 - `pnpm typecheck` passes.
-- `pnpm test api tests/api/file-access-rules.test.ts` passes.
+- `pnpm test api packages/kit-core/tests/api/file-access-rules.test.ts` passes.

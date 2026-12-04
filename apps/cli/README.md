@@ -92,7 +92,9 @@ domain's folder under `src/`, listed in `src/app.ts` (`src/example-sales/` is th
 4. Register it in the domain's `register(program, action)` — `action(...)` builds the context from
    the global options, and `src/cli.ts` maps thrown errors to exit codes. Commands never call
    `process.exit`.
-5. Test it under `tests/` with `mockFetch` + `testContext` (see `tests/helpers.ts`).
+5. Test it under `tests/`. kit-cli's own tests show the pattern (a mocked `fetch` and a test
+   context, `packages/kit-cli/tests/cli/helpers.ts`), but an app's test may not import a package's
+   test files: write the few lines it needs beside it.
 
 ## Build
 
@@ -105,7 +107,9 @@ cli …`) needs no build. Run `node apps/cli/dist/cli.js --help` to check the bu
 
 ## Tests
 
-`pnpm --filter @rocketflare/cli test` — vitest, Node environment, no server needed: `config.test.ts`
-(temp dir, permissions, precedence), `api.test.ts` (mocked `fetch`: envelope → `CliApiError`, schema
-validation), `login.test.ts` (real loopback server + simulated browser redirect, key redaction),
-`commands.test.ts` (tables and `--json`).
+`pnpm --filter @rocketflare/cli test` — vitest, Node environment, no server needed. The app's own
+tests are in `tests/` (the example commands' `example-commands.test.ts`, which `pnpm examples remove
+example-cli-commands` deletes with them). kit-cli's tests (config, the API client, the login
+handoff, the commands' tables and `--json`) live in its package, `packages/kit-cli/tests/cli/`, and
+run here: always in the kit, in an app only when it patches or ejects kit-cli (`docs/CONCEPTS.md`
+§13).

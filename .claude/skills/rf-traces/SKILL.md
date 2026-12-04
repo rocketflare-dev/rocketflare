@@ -7,7 +7,7 @@ argument-hint: "[run id | trace id | message id | \"latest failure\"]"
 # Traces — debug AI work from its span tree
 
 Every agent run, chat turn and AI job (`chat.compact`, `document.index`, `document.convert`) is
-recorded as OTLP spans (D32, `docs/CONCEPTS.md` §9). They **always** land in the tenant-scoped
+recorded as OTLP spans (`docs/CONCEPTS.md` §9). They **always** land in the tenant-scoped
 `ai_spans` table, whether or not a backend is configured, so this works on a laptop with zero
 credentials. An OTLP backend (Langfuse, Phoenix, …) receives the same spans on top. You read them
 from the terminal; nothing here needs a vendor account.
@@ -69,7 +69,7 @@ invoke_agent research-topic   ERROR …            ← root: the run / turn / jo
    tool answering `{ error, hint }` is a dead end the model should act on — did the next generation
    act on it or call the same thing again?
 3. **Empty or irrelevant retrieval.** `retrieval` output with zero hits, or hits from the wrong
-   documents: the knowledge base is empty for this requester (D29 visibility applies), the documents
+   documents: the knowledge base is empty for this requester (visibility applies), the documents
    are not `indexed`, or embeddings failed. Dense search always returns *something*, so check the
    titles, not just the count.
 4. **Outliers.** Tokens-in growing turn over turn is the transcript growing (a tool result too big;
@@ -79,7 +79,7 @@ invoke_agent research-topic   ERROR …            ← root: the run / turn / jo
 5. **Report**: the span, what it shows (quote the args/result), the likely cause, and the file where
    the fix lives. Offer the change; do not make it unasked.
 
-**Hand-off.** A failure worth keeping should become a regression case (D33). If a person rated it
+**Hand-off.** A failure worth keeping should become a regression case. If a person rated it
 down, `pnpm cli feedback list --rating down` finds it, and `pnpm cli evals promote <messageId|runId>
 --dataset <name>` drafts the case, with the retrieved passages and tool calls included. It's tenant
 data, so say so. Then hand over to `rf-evals` to write the expectation and run it. Traces from eval
@@ -96,7 +96,7 @@ in `[vars]` of **both** tomls (parity test) and the secrets through `wrangler se
 | Backend | Set | Notes |
 |---|---|---|
 | **Local only** (default) | nothing | `ai_spans` + `pnpm cli traces`. 14 days' retention (`OBSERVABILITY_SPAN_RETENTION_DAYS`) |
-| **Langfuse Cloud** | secrets `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | the `langfuse` preset is picked automatically: OTLP to `https://cloud.langfuse.com/api/public/otel`, Basic auth + `x-langfuse-ingestion-version: 4`. A pre-D32 deployment migrates with no new secret. Optional `OBSERVABILITY_TRACE_URL=https://cloud.langfuse.com/project/<id>/traces/{traceId}` makes `traces show` print a link |
+| **Langfuse Cloud** | secrets `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | the `langfuse` preset is picked automatically: OTLP to `https://cloud.langfuse.com/api/public/otel`, Basic auth + `x-langfuse-ingestion-version: 4`. An older deployment migrates with no new secret. Optional `OBSERVABILITY_TRACE_URL=https://cloud.langfuse.com/project/<id>/traces/{traceId}` makes `traces show` print a link |
 | **Self-hosted Langfuse** | the two keys + `LANGFUSE_BASE_URL` (or `OTEL_EXPORTER_OTLP_ENDPOINT=<host>/api/public/otel`) | same preset |
 | **Phoenix** | `OBSERVABILITY_PRESET=phoenix`, `OTEL_EXPORTER_OTLP_ENDPOINT=http://localhost:6006` | locally: `docker run -p 6006:6006 arizephoenix/phoenix`, UI on :6006. Protobuf by default — Phoenix accepts only `application/x-protobuf`. Phoenix Cloud: its URL as the endpoint, and the auth header its docs give in `OTEL_EXPORTER_OTLP_HEADERS` |
 | **Any OTLP/HTTP backend** | `OTEL_EXPORTER_OTLP_ENDPOINT` (+ secret `OTEL_EXPORTER_OTLP_HEADERS=k=v,k=v`, values URL-encoded) | JSON by default; `OTEL_EXPORTER_OTLP_PROTOCOL=http/protobuf` if it needs it. `/v1/traces` is appended |

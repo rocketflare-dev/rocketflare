@@ -184,7 +184,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   enqueues. Its `message` is Cloudflare's `ForwardableEmailMessage` itself (the plugin API's
   `EmailHandler`); kit-core dispatches only the neutral `InboundEmail` part. Routing the address to
   the Worker is a per-zone Cloudflare step, in no toml.
-- **Events (D42) are declared, then emitted after the write.** Declare `events: { '<id>.x.y':
+- **Events are declared, then emitted after the write.** Declare `events: { '<id>.x.y':
   schema }` in the shared entry AND list the names in `plugin.json` `"events"`; `await ctx.emit(name,
   { payload, idempotencyKey: '<thing>:<id>' })` once the row is stored (a request/run context is
   tenant-bound; a background one takes `tenantId`). Keep the payload to ids and what subscribers
@@ -261,7 +261,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `unchanged` for the same text, so a cron can resync everything cheaply. Find it with
   `searchKnowledge(ctx, { platformSources })`, or declare `knowledgeSources(scope)` so the kit's
   `search_knowledge` tool covers it. **Never tenant data**: every organisation reads it.
-- **`knowledgeEntityTypes`** (D43) — a FIELD, not a barrel (still six): `EntityTypeRegistration`s
+- **`knowledgeEntityTypes`** — a FIELD, not a barrel (still six): `EntityTypeRegistration`s
   from `@/plugins/api`, `type` `<id>.<name>`, snake_case fact keys whose value schemas render as
   JSON schema (`z.iso.date()`, never `z.date()`), and optionally one of YOUR tables with
   `labelColumn` (the default trigram resolver) or your own `resolve` filtering by

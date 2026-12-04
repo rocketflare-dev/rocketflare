@@ -137,7 +137,7 @@ writes `DATABASE_DRIVER=postgres` there — postgres.js over TCP to the compose 
 running. To run the deployed Neon driver against the same local database, `pnpm dev:db:up --neon`
 also starts a Neon proxy in front of it (per-checkout port from :4444) and writes
 `DATABASE_DRIVER=neon` + `NEON_LOCAL_PROXY`; `pnpm dev:db:up --postgres` switches back and stops the
-proxy. `pnpm bootstrap --driver neon|postgres` sets the same thing. Verify: `pnpm db:check` prints
+proxy. `pnpm bootstrap --driver neon|postgres` sets the same thing. Verify: `pnpm web db:check` prints
 `Connected to … (neon driver)` or `(postgres driver)`.
 
 Why three steps: a policy's `TO rocketflare_app` needs the role
@@ -241,7 +241,7 @@ pnpm dev              # apps/web: wrangler dev :3001 + vite :3000 (strict ports;
 > and change `APP_URL` in `.dev.vars` to the new UI port, because the Worker builds its OAuth
 > redirects, magic links and CORS/CSRF allow-list from it. `DEV_ALLOWED_HOSTS=a.example,b.example`
 > lets Vite answer for extra hostnames (a sandbox preview URL). `pnpm dev`, Vite, the bootstrap and
-> the seed all read these through `packages/kit-tools/src/setup/dev-ports.mjs`; `pnpm dev:api` on its own reads only
+> the seed all read these through `packages/kit-tools/src/setup/dev-ports.mjs`; `pnpm web dev:api` on its own reads only
 > the shell. Substitute your ports for 3000/3001 everywhere below; the CLI's default server stays
 > :3001, so pass `--server http://localhost:<DEV_API_PORT>`. `pnpm dev:tunnel` still targets :3000
 > (cfld reads `apps/web/package.json`'s `cfld.port`).
@@ -339,13 +339,16 @@ is the one to watch: two tenants, every cube, disjoint rows.
 `apps/web/tests/config/wrangler-parity.test.ts` passes with the
 placeholder ids still in the tomls — the placeholder check only runs with `REQUIRE_PROVISIONED=1`
 (Part 3). Single web projects: `pnpm web test:api`, `pnpm web test:ui`, `pnpm web test:config`.
+The kit packages' own tests (`packages/<id>/tests/`) run in the same projects: every package's in
+the kit, in an app only the packages it patched or ejected. `pnpm test` prints one line saying
+which; `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed ones for one run (`docs/CONCEPTS.md` §13).
 
 ### 1.9 The gate
 ```bash
 pnpm gate
 ```
-Verify: exits 0. This is the pre-commit gate for the whole workspace — lint, typecheck, test,
-build, stopping at the first failure (`--keep-going` runs them all, `pnpm gate --list` shows them)
+Verify: exits 0. This is the pre-commit gate for the whole workspace — `kit:verify` (the
+sealed packages are the release's bytes, `docs/CONCEPTS.md` §13), lint, typecheck, test, build, stopping at the first failure (`--keep-going` runs them all, `pnpm gate --list` shows them)
 — and the one job a copy's CI runs. `typecheck` regenerates
 `apps/web/worker-configuration.d.ts` (commit it if it changed) and `build` produces
 `apps/web/dist/{ui,api}` and `apps/cli/dist/cli.js`. The Worker bundle is large — drizzle-cube's
@@ -654,8 +657,9 @@ and doubtful facts sent to a person for review): off until two things are true.
 1. **An entity type is registered** — the kit registers none. Add one to a domain's
    `knowledgeEntityTypes` in `defineDomain` (type `<domain id>.<name>`; the header of
    `packages/kit-ai/src/knowledge/facts/types.ts` shows a type over one of your tables and one
-   with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. `pnpm web test:config` runs `knowledge-entity-types.test.ts`,
-   which refuses a bad registration.
+   with no table), or from a plugin through `ServerPlugin.knowledgeEntityTypes`. kit-ai's `knowledge-entity-types.test.ts` refuses a bad registration.
+   In an app it runs only once the app owns kit-ai; run it for one pass with
+   `TEST_SEALED_PACKAGES=kit-ai pnpm test config packages/kit-ai/tests/config/knowledge-entity-types.test.ts`.
 2. **The `knowledge-facts` flag is on for the tenant** — default off. As a global admin, open
    **Admin → Feature flags → Knowledge facts** and set it On (every tenant), to Rollout, or force it
    on for one organisation (§2.8).

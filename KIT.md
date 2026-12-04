@@ -19,7 +19,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > $35–200+; agree the mode and budget first, `docs/SECURITY-AUDIT.md`); **`/rf-provision` is
 > user-invoked only** (it creates paid resources and prompts for tokens on a TTY) — asked to deploy,
 > tell the user to run `/rf-provision`.
-> **Plugins** (D31, `docs/CONCEPTS.md` §16): a plugin is a git repository copied in, wired through six
+> **Plugins** (`docs/CONCEPTS.md` §16): a plugin is a git repository copied in, wired through six
 > barrels — `pnpm plugin add|upgrade|remove|list|check`, driven by `/rf-plugin`, which always shows the
 > plan before `--apply`. `pnpm plugin list --available` lists what is published: check it before building. It imports the host only through the DECLARED entries (`docs/plugin-api.md`,
 > generated and diff-checked) and receives everything else as injected context. `defaultPlugins` in
@@ -31,11 +31,11 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > same slots and namespaces, one boundary check (`packages/kit-tools/src/plugins/internal/units.mjs`). Another domain is reached
 > through its `public.ts` along a `dependsOn` edge, or by its event; its tables only with a warning.
 > `example-hr` / `example-sales` are the examples (fresh copies only).
-> **Copies of the kit upgrade.** `.rocketflare.json` records the kit version, the app's names and the
-> manifest of replaceable surfaces; `/rf-upgrade` ports later releases into a copy and never
-> recreates a surface whose anchor file is gone. **Except 1.0.0:** a copy on 0.x never ports it —
-> `kit:upgrade` refuses the crossing and offers the newest 0.x release; it replants instead
-> (`/rf-replant`, `docs/CONCEPTS.md` §13). **In the kit repository only** (`.rocketflare.json`
+> **The kit and the app** (`docs/CONCEPTS.md` §13): the `packages/kit-*` packages are sealed (the
+> same bytes in every app, checked by `pnpm kit:verify`, replaced whole on upgrade); everything else
+> is the app's scaffold. `/rf-upgrade` takes a later 1.x release (`pnpm kit:upgrade`: a plan, then
+> `--apply`; it never merges). A 0.x app does not upgrade to 1.0: it replants (not shipped yet,
+> §13.8). **In the kit repository only** (`.rocketflare.json`
 > `app` is null): a behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`,
 > in the same commit — `kit.yml` fails without one — and `pnpm kit:release <version>` cuts the release. **In an
 > app** neither exists (the rename removes them): never write a kit porting note; release by bumping
@@ -46,7 +46,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 - **Runtime**: Cloudflare Workers (`nodejs_compat`); one Worker exports `fetch`+`queue`+`scheduled`
   + DO/Workflow classes (`src/worker.ts`). Node 26, pnpm 10
 - **API**: Hono 4, zod contracts from `@rocketflare/shared`, CASL. **DB**: Postgres 17 + pgvector —
-  Docker locally; deployed, `DATABASE_DRIVER` (D35) picks Drizzle over the Neon serverless driver
+  Docker locally; deployed, `DATABASE_DRIVER` picks Drizzle over the Neon serverless driver
   (`neon`, HTTP + a WS pool for transactions — the kit's tomls) or `postgres.js` via Hyperdrive
   (`postgres`, any Postgres — a missing var, and local/`.dev.vars`); `openDatabase(env, schema)`, 1 client/request;
   raw results only through `rows()`/`affected()`
@@ -56,28 +56,27 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
   `[ai]`, zero key → 503); Anthropic / OpenAI-compatible / Workers AI chat streamed as **AG-UI**
   (`@ag-ui/core` pinned; SSE or protobuf; `POST /api/agui/run` is the protocol endpoint), chat calls
   the knowledge tools, agents on `AGENT_RUN_WORKFLOW` (projected to AG-UI on read) with typed
-  decisions (`ctx.decide`, D37: TypeSafe's Jev as the `decisions` scope, else the chat model),
-  Workers AI → pgvector (uploads: R2 → `AI.toMarkdown` → pgvector), OTLP tracing (D32: GenAI
-  spans → Langfuse/Phoenix/any backend, always also `ai_spans` → `rocketflare traces`); evals (D33:
-  `apps/evals`, vitest-evals on vitest 4, `pnpm eval`, never in the gate) + thumbs feedback →
+  decisions (`ctx.decide`: TypeSafe's Jev as the `decisions` scope, else the chat model),
+  Workers AI → pgvector (uploads: R2 → `AI.toMarkdown` → pgvector), OTLP tracing (GenAI
+  spans → Langfuse/Phoenix/any backend, always also `ai_spans` → `rocketflare traces`); evals
+  (`apps/evals`, vitest-evals on vitest 4, `pnpm eval`, never in the gate) + thumbs feedback →
   `rocketflare evals promote`
 - **MCP**: core server at `/mcp` and `/mcp/t/<slug>` (`packages/kit-mcp`); OAuth only,
   the app is its own authorization server (no API keys, no cookies); dark unless `FEATURES_ENABLED`
   names `mcp`. A feature reaches MCP as a TOOL (`.claude/rules/kit/tools.md`), never a route (`/rf-mcp`)
-- **Analytics**: not core — the opt-in `analytics` PLUGIN (D31, `/rf-plugin add analytics`; the
+- **Analytics**: not core — the opt-in `analytics` PLUGIN (`/rf-plugin add analytics`; the
   bootstrap skips it): drizzle-cube at `/cubejs-api`, its cube tools through `tools` (so MCP too),
   `:15`-cron fact tables, dashboards
 - **UI**: React 19 + Vite, DaisyUI 5 / Tailwind v4, React Router 7, TanStack Query 5; served as `ASSETS`
 - **CLI**: commander + chalk + open; `tsx` in dev, esbuild → `dist/cli.js` (bin `rocketflare`)
-- **Tests**: vitest projects `api` · `api-isolated` · `api-fixtures` · `driver` · `ui` · `ui-isolated` · `config` · `config-isolated` · `kit-only` + `kit-only-ui` (the kit's own
-  tests, `apps/web/tests/kit-only/`, deleted by the rename — never in a copy) (Postgres :5433, a database per
-  checkout — `pnpm test:db:prune` drops stale ones; the suite under `postgres`, then `driver` — the seam's conformance suite — under `neon` through the
-  local proxy); each project also runs the kit packages' own tests, `packages/<id>/tests/<project>`:
-  every package's in the kit, in an app only the patched or ejected ones (`gate/test-tiers`;
-  `TEST_SEALED_PACKAGES=<id>|all` adds a sealed one for a run) (the app keeps its conformance, scaffold
-  and example tests); cli (with `packages/kit-cli/tests`, on the same rule);
-  the eval kit's unit tests (`packages/kit-evals/tests`, run by `apps/evals`). Evals themselves are
-  `pnpm eval`, outside the gate
+- **Tests**: vitest projects `api` · `api-isolated` · `api-fixtures` · `driver` · `ui` · `ui-isolated` ·
+  `config` · `config-isolated` (Postgres :5433, a database per checkout; the suite under
+  `postgres`, then `driver`, the driver seam's conformance suite, under `neon` through the local
+  proxy); cli; the eval kit's unit tests. The app's tests live in `apps/*/tests/`; a kit package's
+  in `packages/<id>/tests/<project>/`, collected in the kit always and in an app only for a package
+  it patches or ejects (`TEST_SEALED_PACKAGES=<id>|all` adds one for a run; CONCEPTS §13.6). The
+  kit's own `kit-only` + `kit-only-ui` (`apps/web/tests/kit-only/`) are deleted by the rename.
+  Evals are `pnpm eval`, outside the gate
 - **Lint**: Biome 2 at the root (single quotes, `asNeeded` semicolons, 100 cols)
 
 ## Commands (from the workspace root)
@@ -93,15 +92,16 @@ pnpm gate --changed[=<ref>]  # local commits: each step over what the branch cha
 pnpm test  # every package; starts the test DB + Neon proxy; suite under postgres, then driver under neon
 pnpm test api|ui|config|driver [file…]  # the inner loop: one suite (shared + isolated projects), DB expected up
 TEST_DATABASE_BRANCH=gate-… pnpm test  # a sandbox gate: no Docker, the whole suite on a Neon gate branch (CONCEPTS §4)
-pnpm dev:db:up --neon|--postgres  # D35: local dev on either driver
-pnpm eval [suite] [--model x] [--compare] · pnpm eval:baseline · pnpm eval:view  # real-model evals (D33, docs/EVALS.md)
-pnpm web agent:replay <agent> --tenant <slug> [--candidate f] [--live]  # D38: today's agent code over past runs, read-only
+pnpm dev:db:up --neon|--postgres  # local dev on either driver
+pnpm eval [suite] [--model x] [--compare] · pnpm eval:baseline · pnpm eval:view  # real-model evals (docs/EVALS.md)
+pnpm web agent:replay <agent> --tenant <slug> [--candidate f] [--live]  # today's agent code over past runs, read-only
 pnpm security:sandbox build|verify|test --run <dir>|down  # the /rf-security sandbox (Docker); the audit drives it
 pnpm lint · pnpm typecheck · pnpm build  # workspace-wide
 pnpm web <script>  # any apps/web script (test:api, db:check…)
 pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provision all  # (or one phase: --help)
-pnpm kit:verify [--json] [--save]  # the sealed packages/kit-* against packages/kit-tools/release.json: 0 clean, 1 differences (with the ways out), 2 cannot verify
-pnpm kit:upgrade [--to X.Y.Z] [--apply]  # port a later kit release into this app (the kit repo also has kit:release)
+pnpm kit:verify [--json] [--save]  # sealed packages vs packages/kit-tools/release.json: 0 clean, 1 differs (ways out named), 2 cannot verify
+pnpm kit:own [<piece> copy-out|patch|eject|release] [--apply]  # take a kit piece as the app's, or give it back (CONCEPTS §13.3)
+pnpm kit:upgrade [--to X.Y.Z] [--apply]  # a later 1.x release: plan, then apply; report in .upgrade/<v>/ (/rf-upgrade)
 pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's examples; remove them (plan, then --apply)
 ```
 
@@ -112,7 +112,8 @@ pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's 
 
 ```
 apps/web/          @rocketflare/web, the app's scaffold — wrangler*.toml, worker-configuration.d.ts,
-│                  .dev.vars(.example), .env.test, drizzle.config.ts, migrations/, scripts/, tests/
+│                  .dev.vars(.example), .env.test, drizzle.config.ts, migrations/, tests/,
+│                  scripts/ (the app's own: seed, agent replay, roles table, tool egress)
 │  src/worker.ts   export default { fetch, queue, scheduled }; class NotificationsHub, AgentRunWorkflow
 │  src/kit.ts      the app's assembly: kit.config(env), kit.platform(env, config), its units and roles
 │  src/config.ts   the app's config: every package's slice + its own appConfig + units' vars → loadConfig
@@ -121,7 +122,7 @@ apps/web/          @rocketflare/web, the app's scaffold — wrangler*.toml, work
 │                  services/agents/ (the agent registry and the example agents)
 │  src/db/schema/  the schema barrel (every package's slice, plugins', domains') and relations()
 │  src/ui/         the React app: App.tsx, kit.ts (createKitUi), nav.ts, pages/, brand/, theme.css
-│  src/app.ts      the app's own domains (+ app-ui.ts, app-schema.ts; app-owned, never ported)
+│  src/app.ts      the app's own domains (+ app-ui.ts, app-schema.ts)
 │  src/<domain>/   an app domain: index.ts (defineDomain), server/, ui/, db/, public.ts — e.g.
 │                  example-hr/, example-sales/ (§20); src/units/ merges plugins + domains
 │  src/plugins/    the plugin seam: api/ (what a plugin imports), the server/ui/schema/worker-exports
@@ -129,8 +130,8 @@ apps/web/          @rocketflare/web, the app's scaffold — wrangler*.toml, work
 │                  vendored as the reference one; `analytics/` once you opt in to it)
 apps/cli/          @rocketflare/cli — src/cli.ts (assembles kit-cli's commands), app.ts (domains'
                    commands), plugins/ (CLI_PLUGINS barrel + each plugin's commands)
-apps/evals/        @rocketflare/evals — vitest-evals suites over apps/web in-process: kit/ (targets, judges),
-                   suites/, datasets/*.jsonl, baselines/; `pnpm eval` only, never the gate (docs/EVALS.md)
+apps/evals/        @rocketflare/evals — the app's eval suites/, datasets/*.jsonl, baselines/ over
+                   apps/web in-process; `pnpm eval` only, never the gate (docs/EVALS.md)
 packages/kit-*/    the kit's code, sealed: each package's README.md says what it holds and where things go
 │  kit-contracts   zod contracts for every kit route, record, event and job; the registry builders
 │  kit-core        the server foundation: db, http, identity, org, permissions, jobs, files, events…
@@ -141,24 +142,26 @@ packages/kit-*/    the kit's code, sealed: each package's README.md says what it
 │  kit-ui          React: components, hooks, the API and stream clients, navigation, the stylesheet
 │  kit-sdk         what a domain or a plugin is handed: the context family, the plugin slot types
 │  kit-cli         the CLI framework and the generic commands, as factories
+│  kit-tools       every command (bin/<name>.mjs): bootstrap, gate, test, migrate, rename, guard,
+│                  verify, own, upgrade, plugin, examples, provision…; release.json, the manifest
+│  kit-testkit     the test kit (`@testkit/*`): integration and unit harnesses, public fixtures
+│  kit-evals       the eval kit: targets, judges, scoring
 packages/shared/   @rocketflare/shared — the app's contracts: units.ts, app.ts, contracts.ts, each domain's
                    and plugin's contracts, and a stub per public kit-contracts module (CLAUDE.md)
-scripts/           bootstrap.sh → bootstrap.mjs (10 steps), rename.mjs, upgrade.mjs (port a kit
-                   release into a copy), release-check.mjs (deploy gates),
-                   kit-update-check.mjs (SessionStart: tells a copy about a newer kit release), lib/;
-                   kit repo only (`kitOnly`, deleted by the rename): install.sh, release.mjs,
-                   changelog-nudge.mjs + release-site-nudge.mjs (maintainer PreToolUse hooks)
-.rocketflare.json  kit version + commit, the app's names, the replaceable-surface manifest
-docs/upgrades/     one porting note per kit release (+ unreleased/ fragments and unreleased.md, kit repo only) — CHANGELOG.md is the index
-.claude/skills/    the rf-* skills named at the top: SKILL.md + any reference/checklist files; rf-agent-docs
-                   ships check.mjs, rf-security tools/ (runner, guard hook)
+patches/           an app's recorded patches over sealed packages (`kit:own <package> patch --save`)
+.rocketflare.json  the kit release, the app's names, ownership, overrides, surfaces, guidance owners
+.rocketflare.lock.json  in an app: what it was born with; written by rename, kit:own, kit:upgrade
+scripts/           kit repository only (deleted by the rename): release, ledger, manifest and
+                   boundary checks, codemods, nudge hooks, the 0.x refuser
+docs/upgrades/     one porting note per kit release (+ unreleased/ fragments, kit repo only) — CHANGELOG.md is the index
 ```
 
 **`packages/kit-*`.** One package per capability, no build: `@rocketflare/kit-<name>/<subpath>` →
 `./src/<subpath>.ts(x)` through each `package.json`'s `exports`. A module's path says its tier: listed
 in `exports` is public, under an `internal/` folder is for other kit packages only, not listed is
 private. An app, a domain or a plugin imports public subpaths only. A package imports only packages
-earlier in the order contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli.
+earlier in the order contracts, core, ai, agents, mcp, platform-cloudflare, ui, sdk, cli, tools,
+testkit, evals.
 
 **Contracts.** `packages/kit-contracts` and `packages/shared` import only `zod`, siblings, type-only
 `@casl/ability`, and `@ag-ui/core` (pinned, zod-only, no platform APIs) in kit-contracts'
@@ -169,7 +172,7 @@ sides, which a mirror cannot give. A fifth dependency needs the same written jus
 **`apps/cli`.** `login` opens `GET /auth/cli?redirect_uri=http://127.0.0.1:<port>/callback`; the server
 mints a tenant API key `cli:<host>` → `?key=&tenant_id=&tenant_name=`; stored `0600` in
 `~/.rocketflare/config.json` (`ROCKETFLARE_API_KEY`/`ROCKETFLARE_URL` for CI). Also `logout|whoami|status|config`,
-`members|keys|activity list --json`, `agents run <key> --input|--batch` (D39), `agents inspect <runId>` (the run timeline, D44), `agents inventory` (tiers, egress, trifecta), `agents audit export|list` (the audit record, admin+), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/kit/cli.md`)
+`members|keys|activity list --json`, `agents run <key> --input|--batch`, `agents inspect <runId>` (the run timeline), `agents inventory` (tiers, egress, trifecta), `agents audit export|list` (the audit record, admin+), `docs list|search|ingest|retry`, `facts review|confirm|reject|prefer` (`.claude/rules/kit/cli.md`)
 
 ## Config model
 
@@ -183,12 +186,12 @@ composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `AP
 `SIGNUP_MODE` (`open|invite_only|approval`; `BOOTSTRAP_ADMIN_EMAILS` seeds the first admin) ·
 `TENANT_SCOPE_MODE` (`off|enforce`, `docs/RLS.md`) · `DEV_COOKIE_SCOPE` (`port|host`, development on http
 only; `port` names the session cookie `dev-session-<port>`, not Secure) · `EMAIL_SENDER` (`resend|cloudflare`; missing =
-`resend`; `cloudflare` sends through the app's `[[send_email]]` binding, no fallback — `docs/DEPLOY.md` § Email sender) · `DATABASE_DRIVER` (`neon|postgres`, D35; missing =
+`resend`; `cloudflare` sends through the app's `[[send_email]]` binding, no fallback — `docs/DEPLOY.md` § Email sender) · `DATABASE_DRIVER` (`neon|postgres`; missing =
 `postgres`, `neon` needs the `DATABASE_URL` secret; `.dev.vars` overrides locally, with `NEON_LOCAL_PROXY`) · `AGENT_MAX_OUTPUT_TOKENS` · `AGENT_MAX_TURNS` ·
 `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` (50; 429 above) ·
 `MAX_OWNED_TENANTS_PER_USER` (10) · `INVITATION_EMAILS_PER_USER_PER_DAY` (500) ·
 `INVITATION_EMAILS_PER_TENANT_PER_DAY` (1000) (optional, undeclared = these defaults) · `AGENT_RUN_MAX_TOKENS` / `AGENT_RUN_MAX_COST_USD` /
-`AGENT_TENANT_DAILY_COST_USD` (D39 budgets, unset = no cap; `meta.budget` overrides per agent; the
+`AGENT_TENANT_DAILY_COST_USD` (budgets, unset = no cap; `meta.budget` overrides per agent; the
 chain run → agent → domain → tenant, tenant admins may only lower agent/domain caps) ·
 `CHAT_TENANT_DAILY_COST_USD` / `CHAT_USER_DAILY_COST_USD` (the kit chat per tenant / per person, unset = no cap) ·
 `KNOWLEDGE_TENANT_DAILY_COST_USD` (unset = no cap; pauses fact extraction and contextual prefixes only, never indexing or search) ·
@@ -197,7 +200,7 @@ chain run → agent → domain → tenant, tenant admins may only lower agent/do
 `RERANK_MIN_SCORE` (drop reranked hits below it; unset = off) · `RERANK_CANDIDATES` (chunks reranked, 20) ·
 `CHAT_KNOWLEDGE_TOOLS` (`true|false` — chat may call the knowledge tools) ·
 `CHAT_HISTORY_MAX_CHARS` (history a turn replays; older turns are summarised by `chat.compact`) ·
-`FEATURES_ENABLED` (D30 — comma-separated feature keys this deployment ships at all; fail-closed,
+`FEATURES_ENABLED` (comma-separated feature keys this deployment ships at all; fail-closed,
 consulted only for a flag marked `environmentGated`; the rollout state itself lives in Postgres) ·
 `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_LABEL`/`OIDC_SCOPES`/`AUTH_OIDC_ONLY`/`OIDC_TRUST_EMAIL`
 (optional SSO through any OIDC issuer, declared only when used — `SETUP.md` 2.3b; secret
@@ -212,30 +215,34 @@ Rules (auto-loaded by path), the kit's in `.claude/rules/kit/`: `api.md` · `dat
 
 ## Guidance: the kit's and the app's
 
-Every guidance file has one owner (`docs/CONCEPTS.md` §13, `guidance` in `.rocketflare.json`).
-The kit's: this file, every `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills and the kit's
-documents (`docs/CONCEPTS.md`, `SETUP.md`, `docs/DEPLOY.md` and the rest) — `kit:upgrade` replaces
-each whole, and they describe the kit as shipped, parts your app removed included. The app's:
-every `CLAUDE.md` (it opens with `@KIT.md`; write below that line), `.claude/rules/app/` (or any
-rule outside `kit/`), its own skills and `docs/app/` — an upgrade never changes them. Put the
-app's conventions, its corrections and what it removed ("this app has no knowledge base") in its
-own files, read after the kit's.
+The kit's (this file, every `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills, the kit's documents)
+describe the kit as shipped, parts the app removed included; `kit:upgrade` replaces each while the
+app has not changed it. The app's (every `CLAUDE.md` below its `@KIT.md` line,
+`.claude/rules/app/`, its own skills, `docs/app/`) are never touched. Put the app's conventions,
+corrections and removals ("this app has no knowledge base") in its own files (CONCEPTS §13.9).
 
 ## Changing the core
 
 **The kit packages (`packages/kit-*`) are sealed:** every app has the same bytes, an upgrade
-replaces them whole, and `pnpm kit:verify` (the gate's first step) checks them against the release.
-Extend them through their seams (a domain's or a plugin's slots, `@rocketflare/kit-sdk`, the public
-subpaths, theme tokens). The guard (`packages/kit-tools/bin/guard.mjs`, CONCEPTS §13) refuses an
-edit to a package file every time, naming the three ways to own it with `pnpm kit:own`: copy one
-module into the app (`<package>/<file> copy-out`), record a patch (`<package> patch --reason "…"`,
-edit, then `--save`, kept in `patches/<package>.patch`), or eject the package (`<package> eject
---reason "…"`). Each prints its plan; `--apply` writes it and the record in `.rocketflare.json`
-`ownership`, whose reason you show the user in your final message (a kit bug is `--kind fix`, worth
-reporting upstream); `<piece> release` gives it back. The rest of the kit's code in a copy (the
-routes, pages and wiring under `apps/web/src`, `apps/cli/src`) is the app's scaffold: the first
-edit to a steered file in a session is refused once with the seam that fits, and made again it goes
-through, with no record. Generated files are refused: run the command named. UI work passes `pnpm design:lint`.
+replaces them whole, and `pnpm kit:verify` (the gate's first step) checks them. Everything else is
+the app's scaffold: edit it directly. To change kit behaviour, take the first of four levels that
+works (CONCEPTS §13.3):
+
+1. **Use the public API**: a domain's or a plugin's slots, `@rocketflare/kit-sdk`, the packages'
+   public subpaths, config, the role matrix, theme tokens. Or change the scaffold that calls it.
+2. **Copy one file out**: `pnpm kit:own <package>/<file> copy-out` (one public module, the package
+   stays sealed).
+3. **Patch**: `pnpm kit:own <package> patch --reason "…" [--kind fix|change]`, edit, then
+   `pnpm kit:own <package> patch --save` (`patches/<package>.patch`, re-applied by every upgrade).
+4. **Eject**: `pnpm kit:own <package> eject --reason "…"` (the package is the app's from then on).
+
+Each prints its plan; `--apply` writes it and the record in `.rocketflare.json` `ownership`. Show
+the user the reason in your final message (a kit bug is `--kind fix`, worth reporting upstream).
+`pnpm kit:own <piece> release` gives a piece back. The guard (CONCEPTS §13.5) refuses an edit to a
+sealed file every time with these commands; pauses the first edit to kit scaffold it steers (the
+Worker entry, `api/index.ts`, the kit's routes and guidance…) once with the seam that fits, then
+lets it through; and refuses generated files: run the command it names. UI work passes
+`pnpm design:lint`.
 
 ## Non-Negotiables
 
@@ -269,7 +276,7 @@ through, with no record. Generated files are refused: run the command named. UI 
   **in the kit repository** it also adds a fragment, `docs/upgrades/unreleased/<slug>.md` — copies absorb
   changes by reading those notes, so a change with no note never reaches them (`kit.yml` and the
   tag gate enforce it). An app writes no porting note
-- **A plugin composes, it never redefines** (D31): it namespaces everything with its id (tables
+- **A plugin composes, it never redefines**: it namespaces everything with its id (tables
   prefixed from it — `example-feature` → `example_*`, and `plugin check` fails a collision — job
   types `<id>.x`, query-key roots `<id>:…`, `/api/<id>`, CUSTOM events `<id>.` — **never `kit.`**),
   reaches core only through the six barrels, its own four published entries and the DECLARED import

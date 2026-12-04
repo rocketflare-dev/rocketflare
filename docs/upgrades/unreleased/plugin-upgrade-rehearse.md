@@ -15,7 +15,7 @@ manual: false
 
 ## How to apply
 
-Take `scripts/plugin.mjs` (`parseArgs`, `cmdUpgrade`, `main`). Nothing to run.
+Take `packages/kit-tools/bin/plugin.mjs` (`parseArgs`, `cmdUpgrade`, `main`). Nothing to run.
 
 ## Conflicts to expect
 

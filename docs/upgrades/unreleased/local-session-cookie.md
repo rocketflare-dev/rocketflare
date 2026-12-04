@@ -20,7 +20,7 @@ In development on an `http:` `APP_URL`, the session and OAuth flow cookies are n
 
 ## How to apply
 
-- Take `apps/web/src/api/auth/cookies.ts`, `apps/web/src/api/middleware/csrf.ts`, the `DEV_COOKIE_SCOPE` entry in `apps/web/src/config.ts`, the `DEV_COOKIE_SCOPE` line in `apps/web/tests/mocks/bindings.ts`, and the new `apps/web/tests/api/security/session-cookie-scope.test.ts`.
+- Take `packages/kit-core/src/identity/sessions/cookies.ts`, `packages/kit-core/src/http/middleware/csrf.ts`, the `DEV_COOKIE_SCOPE` entry in `apps/web/src/config.ts`, the `DEV_COOKIE_SCOPE` line in `packages/kit-platform-cloudflare/src/testing/internal/bindings.ts`, and the new `packages/kit-core/tests/api/security/session-cookie-scope.test.ts`.
 - Add the commented `DEV_COOKIE_SCOPE` lines to `apps/web/.dev.vars.example`, and the cookie note in `SETUP.md`.
 - A copy that worked around the collision (a different host per app such as `127.0.0.1` vs `localhost`, or a renamed cookie in a local edit of `cookies.ts`) can remove the workaround; one that told Safari users to use the tunnel or another browser can drop that advice.
 - A copy whose own code reads the session cookie with `getCookie(c, SESSION_COOKIE_NAME)` should read it with `readSessionToken(cookieJar(c))` instead, or it will miss the local cookie.
@@ -31,5 +31,5 @@ In development on an `http:` `APP_URL`, the session and OAuth flow cookies are n
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/security/session-cookie-scope.test.ts` passes.
+- `pnpm test api packages/kit-core/tests/api/security/session-cookie-scope.test.ts` passes.
 - `pnpm dev`, sign in, and the browser holds `dev-session-3000` (not `Secure`); a second local app on another port stays signed in alongside it.

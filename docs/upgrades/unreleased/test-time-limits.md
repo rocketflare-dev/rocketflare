@@ -11,7 +11,7 @@ manual: false
 
 The web test suite keeps vitest's 5 second limit a test, and the `config` and `kit-only` projects, which drive child processes, now give their hooks the same 20 seconds as their tests.
 
-- `testTimeout` stays 5 seconds, `hookTimeout` 10 and `teardownTimeout` 5, all scaled by the latency factor (`apps/web/tests/helpers/latency.ts`): 4 under `neon` through the local proxy, 12 on a Neon gate branch, raised by `TEST_LATENCY_FACTOR`.
+- `testTimeout` stays 5 seconds, `hookTimeout` 10 and `teardownTimeout` 5, all scaled by the latency factor (`packages/kit-testkit/src/setup/latency.ts`): 4 under `neon` through the local proxy, 12 on a Neon gate branch, raised by `TEST_LATENCY_FACTOR`.
 - `config` and `config-isolated` (and `kit-only` in the kit) set `hookTimeout` to `PROCESS_TEST_TIMEOUT`, 20 seconds, beside their `testTimeout`. A `beforeAll` there builds a git fixture or a TypeScript program over the whole repository. Under a full run one measured up to 10.7 seconds, past the 10 second default.
 - A cron tick fired from a test no longer has to walk every tenant in the shared test database: scope it with `runCron(cron, env, ctx, { unit, tenants })` (`runcron-scope`).
 

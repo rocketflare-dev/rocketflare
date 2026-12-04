@@ -49,7 +49,7 @@ It is set in two layers:
 
 ## 3. What was built
 
-- **`apps/web/src/db/client.ts`** — `openDatabase(env)` replaces eight hand-built resolvers
+- **`packages/kit-core/src/db/client.ts`** — `openDatabase(env)` replaces eight hand-built resolvers
   (middleware, `streamDatabase`, the jobs consumer, `scheduled`, both workflow step helpers, the
   span store; scripts via `getScriptDatabase`). `Database` is `PgDatabase<PgQueryResultHKT, typeof
   schema>`, so a raw `execute()` is `unknown` and the old `tx as unknown as Database` casts are gone.

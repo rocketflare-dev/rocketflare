@@ -66,7 +66,7 @@ one. The modules:
 | `schema-symbols.ts` | the build-time symbols a table file needs at module scope (`tenantRef`, `timestamps`, `tenantIsolation`, `membershipIsolation`, and the kit tables a foreign key points at: `tenants`, `users`, `tenantUsers`, the group tables, `activityEvents`): one of the two things that cannot be injected |
 | `ui-wiring.ts` | the wiring half of the plugin UI kit (`NavItem`, `NavGroup`, `NavGuard`, `TabConfig`, `QuickLink`, `useNavGuard`, `featureGuard`, `defineDomainUi`): the only kit module a unit's UI entry imports, because that file ships in the main bundle |
 | `ui-kit.ts` | the components half of the plugin UI kit (the shared blocks, `showToast`…), for a unit's pages only |
-| `registry.test-d.ts` | the type registrations this package's own typecheck compiles against, in place of an app's `src/env.ts`. Test-only |
+| `registry.test-d.ts` | the type registrations this package's own typecheck compiles against, in place of an app's `apps/web/src/env.ts`. Test-only |
 
 ## Public, kit-internal and private
 
@@ -150,20 +150,22 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
-`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+package's own dependencies. In the kit repository,
+`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
+`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/api/` (6 files: the contexts end to end), `tests/config/` (3: the seam's shape) and
-`tests/ui/` (1). The app's plugin guard (`apps/web/tests/config/plugins.test.ts`) stays in the
+`tests/api/` (the contexts end to end), `tests/config/` (the seam's shape) and
+`tests/ui/`. The app's plugin guard (`apps/web/tests/config/plugins.test.ts`) stays in the
 app. A plugin's own tests use `@testkit/integration` and `@testkit/unit`.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
-package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
-until then its tests are not collected: they ran when the kit released it. To run them over an
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
+sealed package's tests are not collected: they ran when the kit released it. They join the
+app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
+`docs/CONCEPTS.md` §13). To run them over an
 app anyway: `TEST_SEALED_PACKAGES=kit-sdk pnpm test api config ui packages/kit-sdk/tests` (`all` names every
-package); a host test of a unit the app removed can then fail. Which packages run is
-`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+package); a host test of a unit the app removed can then fail.
+`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test api config ui packages/kit-sdk/tests`.
 - One file: `pnpm test api packages/kit-sdk/tests/api/public-sites.test.ts`.

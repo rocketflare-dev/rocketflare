@@ -140,7 +140,7 @@ unit's `grants` against a recorder and lists each subject outside the unit's dec
 | `File` | manage | manage | manage | manage | create + read; `delete` when `ownerUserId` is theirs (a condition; `deleteFile` asks about the instance) |
 | `AiConfig`, `Prompt` | manage | manage | manage | manage | read (Settings → AI and Prompts are read-only for members; `/api/ai/usage` and `/api/ai/agent-models` writes need `manage AiConfig`) |
 | `Conversation` | manage | manage | manage | manage | manage (own only: the chat service filters every query by `userId`; another member's thread is 404, admins included) |
-| `AgentRun` | manage | manage | manage | manage | create; `manage` when `requestedByUserId` is theirs (a condition). Asserted by the run services themselves from the `ability` they are passed: `apps/web/src/api/routes/agents.ts` calls no `guardPermission`; kit-agents' `runs/visibility.ts` asks the instance (`canSeeRun` read, `canActOnRun` update) and lists through `rulesToSql`, unless `isRunAdmin` (the role in the run's unit has `seesAllRows` and an unconditional `update AgentRun`), which sees and cancels every run of the unit; a start asks `create` on the run it would start (`runToStart`: this agent, this person) |
+| `AgentRun` | manage | manage | manage | manage | create; `manage` when `requestedByUserId` is theirs (a condition). Asserted by the run services themselves from the `ability` they are passed: `apps/web/src/api/routes/agents.ts` calls no `guardPermission`; kit-agents' `runs/internal/visibility.ts` asks the instance (`canSeeRun` read, `canActOnRun` update) and lists through `rulesToSql`, unless `isRunAdmin` (the role in the run's unit has `seesAllRows` and an unconditional `update AgentRun`), which sees and cancels every run of the unit; a start asks `create` on the run it would start (`runToStart`: this agent, this person) |
 | `Group` | manage | manage | manage | manage | read (administering groups is `manage Group`; a member's only read is `GET /api/groups/mine`. Which rows a group lets you see is a SQL predicate in `internal/access.ts`, never a CASL condition) |
 | `Document` | manage | manage | manage | manage | create + read (anyone ingests and searches); `update` + `delete` when `ownerUserId` is theirs (a condition: `deleteDocument`, `retryDocument` and `setDocumentVisibility` ask about the instance) |
 | `AccessRequest`, `User` (platform) | manage | – | – | – | – |
@@ -248,7 +248,7 @@ The core matrix test stays core-only; a plugin ships its own.
 
 **Answering an agent's question is `update AgentRun` plus a policy the ability cannot express.**
 `AgentMeta.approvers` is `'requester'` (the default: whoever may act on the run) or `'admin'`, and
-`canAnswerRun` in kit-agents' `runs/visibility.ts` is `approversFor(agents, agentKey) === 'admin' ?
+`canAnswerRun` in kit-agents' `runs/internal/visibility.ts` is `approversFor(agents, agentKey) === 'admin' ?
 isRunAdmin(auth, run) : canActOnRun(auth, run)` (`update` on the instance): a service check,
 applied by `answerInterrupt` and the inbox (kit-agents' `interrupts/asks.ts`), so a rewritten route
 cannot skip it. The approver policy is the agent's code, not a cell: the matrix decides whose run it

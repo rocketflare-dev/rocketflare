@@ -29,16 +29,18 @@ missing: kit text names it for the kit, so leave that sentence alone. It also ch
 split: a `CLAUDE.md` beside a `KIT.md` imports it on line 1, and every `@path` import resolves. In a
 copy, a stale reference in a KIT-owned file (`guidance.kit` in `.rocketflare.json`: `KIT.md`,
 `.claude/rules/kit/`, the `rf-*` skills, the kit's documents) is `!`, not `✖`: the kit's text
-describes the kit as shipped and `kit:upgrade` replaces it whole, so the fix is a line in the app's
-own file saying what this app removed. Mark a file of hypothetical paths with
+describes the kit as shipped, and `kit:upgrade` replaces it whole while the app has not changed it,
+so the fix is a line in the app's own file saying what this app removed. Mark a file of hypothetical paths with
 `<!-- agent-docs-check: hypothetical -->` (comments are stripped before injection, so it is free).
 
 ## 2. Judge what the script cannot
 
 Read root `CLAUDE.md` and the `KIT.md` it imports, then each nested `CLAUDE.md` / `KIT.md` pair,
 rule and skill the findings touch. **Fix only files this checkout owns**: in a copy, the app's
-`CLAUDE.md` files, `.claude/rules/app/`, its own skills and `docs/app/` — never a kit-owned file,
-whose text the next upgrade puts back (`docs/CONCEPTS.md` §13); in the kit, the `KIT.md` files. Check, in
+`CLAUDE.md` files, `.claude/rules/app/`, its own skills and `docs/app/` — never a kit-owned file
+(a changed one stops taking the kit's updates: the upgrade leaves it alone with the kit's diff,
+`docs/CONCEPTS.md` §13), and never a `README.md` or `CLAUDE.md` under `packages/kit-*` (sealed:
+`pnpm kit:verify` fails on the edit); in the kit, the `KIT.md` files. Check, in
 this order — the first three break agents, the rest cost them:
 
 1. **It loads where it is needed.** Nested `CLAUDE.md` loads only when the agent touches that

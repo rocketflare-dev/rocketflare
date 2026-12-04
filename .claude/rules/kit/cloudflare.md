@@ -23,21 +23,21 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
 
 - Typed by `pnpm types` → `apps/web/worker-configuration.d.ts` (`Cloudflare.Env`), committed. After editing a
   toml, run `pnpm types` and commit the result
-- Baseline: `ASSETS`, `RATE_LIMIT_KV`, and `HYPERDRIVE` **only under `DATABASE_DRIVER = "postgres"`**
-  (D35): the kit's tomls say `neon` and carry no `[[hyperdrive]]` block, so `wrangler types` omits
+- Baseline: `ASSETS`, `RATE_LIMIT_KV`, and `HYPERDRIVE` **only under `DATABASE_DRIVER = "postgres"`**:
+  the kit's tomls say `neon` and carry no `[[hyperdrive]]` block, so `wrangler types` omits
   it and `AppBindings` (`src/env.ts`, the app's one binding type, registered in the kit's type
   registry as `RegisteredBindings`) adds it back as optional — `Cloudflare.Env & { HYPERDRIVE?:
   Hyperdrive }`. The parity test wants the block in both tomls or neither, and none in a `neon` file.
   Phase 2: `JOBS_QUEUE`, `NOTIFICATIONS_HUB`,
   `FILES`. Phase 3 (built): `AGENT_RUN_WORKFLOW` (`[[workflows]]`, class `AgentRunWorkflow`) and `AI`
-  (`[ai] binding = "AI"`, Workers AI embeddings). The analytics PLUGIN (D19, D31) adds **no binding**:
+  (`[ai] binding = "AI"`, Workers AI embeddings). The analytics PLUGIN adds **no binding**:
   its cubes read through the request's database handle, its fact tables rebuild on a cron, and the optional `ANALYTICS_ENGINE`
   dataset is deliberately NOT wired (the toml comment is the only trace). Optional: `ANALYTICS_ENGINE`,
   `HYPERDRIVE_APP`
 - Optional bindings are optional in code too: the rate limiter no-ops without `RATE_LIMIT_KV`
   (`platform.rateLimiter` / `platform.locks` are `null`; the KV is read only in
   `packages/kit-platform-cloudflare/src/internal/rate-limits.ts`),
-  OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither; `platform.mailer` is `null` without it, the binding read only in `packages/kit-platform-cloudflare/src/mailer.ts`), realtime nudges without
+  OTLP export without a configured backend (the local `ai_spans` store still records), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither; `platform.mailer` is `null` without it, the binding read only in `packages/kit-platform-cloudflare/src/mailer.ts`), realtime nudges without
   `NOTIFICATIONS_HUB`. Check presence, don't crash — **except where silence would lose data**: a
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing
   `FILES` is a 503 `storage_not_configured` (`platform.storage` / `platform.bucket(binding)` are
@@ -56,19 +56,19 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   `wrangler secret put` deployed. Never a secret in a toml. AI vars in both tomls:
   `AGENT_MAX_OUTPUT_TOKENS = "16384"`, `AGENT_MAX_TURNS = "30"`, `CHAT_KNOWLEDGE_TOOLS = "true"`, `CHAT_HISTORY_MAX_CHARS = "24000"`,
   `AGENT_INTERRUPT_TIMEOUT = "168 hours"` (passed verbatim to `step.waitForEvent`),
-  `FEATURES_ENABLED = ""` (D30: keys this deployment ships at all; blank is fail-closed, and the key
+  `FEATURES_ENABLED = ""` (keys this deployment ships at all; blank is fail-closed, and the key
   must ALSO be in `.dev.vars.example` — `wrangler dev` reads `[vars]` from `wrangler.toml`, so a
   feature shipped dark in production would otherwise be dark on every laptop),
-  `OBSERVABILITY_CAPTURE_CONTENT = "false"`, `OBSERVABILITY_SPAN_RETENTION_DAYS = "14"` (D32);
+  `OBSERVABILITY_CAPTURE_CONTENT = "false"`, `OBSERVABILITY_SPAN_RETENTION_DAYS = "14"`;
   `OBSERVABILITY_PRESET`, `OTEL_EXPORTER_OTLP_ENDPOINT`, `OTEL_EXPORTER_OTLP_PROTOCOL`,
   `OBSERVABILITY_TRACE_URL`, `LANGFUSE_BASE_URL` and `LANGFUSE_TRACING_ENVIRONMENT` default in
   kit-core's config slice (`packages/kit-core/src/config.ts`) and are added to BOTH files only when used (the parity test compares `[vars]` keys;
   the tomls carry them as a comment). AI secrets: `ANTHROPIC_API_KEY`, `EMBEDDINGS_API_KEY`,
-  `TYPESAFE_API_KEY` (D37, decisions), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`) — all optional. Upload secrets: `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`
+  `TYPESAFE_API_KEY` (decisions), `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY`, `OTEL_EXPORTER_OTLP_HEADERS` (`k=v,k=v`) — all optional. Upload secrets: `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY`
   (an R2 API token's key pair, with the `R2_ACCOUNT_ID` / `FILES_BUCKET_NAME` vars both tomls carry)
   — optional: without them uploads go through the Worker, ≤ 10 MB (`docs/DEPLOY.md` § Direct uploads)
 
-## Two tomls, one shape (D6)
+## Two tomls, one shape
 
 `apps/web/wrangler.toml` (production) and `apps/web/wrangler.staging.toml` are standalone copies. `[env.*]` does not
 inherit bindings, so two files are more honest than one with a hidden gap. They may differ in:
@@ -144,7 +144,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
 - `scheduledHandler(kit)` (`packages/kit-platform-cloudflare/src/scheduled.ts`): `invocationOf(host, env, ctx)`
   (config, platform, `kit.database`, a recorded `waitUntil`) → kit-core
   `dispatchScheduled(host, inv, controller.cron)`, the tasks of `kit.units` keyed on the cron (`'0 4 * * *'` →
-  `pruneExpired` + `pruneAiSpans` (D32 — `ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
+  `pruneExpired` + `pruneAiSpans` (`ai_spans` past `OBSERVABILITY_SPAN_RETENTION_DAYS`, ONE
   DELETE for every tenant, answered from the `(tenant_id, started_at)` index — never a round trip per tenant); plus every installed plugin's `scheduledTasks` (the analytics plugin's
   `'15 * * * *'` — every registered fact table, per tenant,
   DELETE+INSERT, per-tenant failures collected and logged as a warning); one DB client per run, closed
@@ -184,7 +184,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   No `waitUntil` in a step — nudges go to the run's `platform.realtime` (built once per `run()`) and
   are collected and awaited by `createStepRealtime(hub, logger).settle()`, the
   tracer (`tracerFor(cfg, { store: databaseSpanStore(db) })`) is flushed at the end of `executeRun`
-  while the step's client is still open, and the `finish` step records the run's root span (D32)
+  while the step's client is still open, and the `finish` step records the run's root span
 - **Parking on a human is `step.waitForEvent` + `instance.sendEvent`** (issue #17), which is
   Cloudflare's documented pattern for it — "wait for human approval" is a named use case. Five rules,
   every one of which has a failure mode nothing else catches:
@@ -250,7 +250,7 @@ MCP path in the adapter) or a thin adapter of our own over `drizzle-cube/server`
 dependency to `src/api`, compare `gzip -c dist/api/worker.js | wc -c` before and after — **the delta
 is the thing to look at, not the absolute.**
 
-## Plugins and the tomls (D31)
+## Plugins and the tomls
 
 **A plugin never edits a wrangler toml; `pnpm provision cloudflare <env>` does it for you, from the
 plugin's own `plugin.json`** (the one thing `pnpm plugin add` writes itself is the `publicSites`
@@ -280,13 +280,13 @@ naming rule lives in ONE place, `packages/kit-tools/src/provision/internal/plugi
 rename a resource and the next provision run creates a second one beside the live one and points
 the toml at it.
 
-**A class binding is only writable because of the sixth barrel** (D31). `class_name` resolves
+**A class binding is only writable because of the sixth barrel**. `class_name` resolves
 against the named exports of `src/worker.ts` and nowhere else, so before
 `apps/web/src/plugins/worker-exports.ts` existed, writing either block would have produced a toml
 pointing at a class nothing exported — and `wrangler deploy` refuses the whole script for that.
 `d1`, `vectorize` and `analytics_engine` have no equivalent mechanism and stay refused BY NAME.
 `hyperdrive` is refused for a different reason — the host owns the one database (and may not use
-Hyperdrive at all, D35), and asking for a second is a design conversation rather than a flag.
+Hyperdrive at all), and asking for a second is a design conversation rather than a flag.
 
 **A `[[migrations]]` tag is append-only and host-owned**, which is the same rule the SQL migrations
 follow and for the same reason: it is the record of what this Worker has already told Cloudflare.
@@ -375,7 +375,7 @@ commented TOML the kit ships and re-serialising through a TOML library drops eve
 different existing id refused unless `--force`) is the one writer of ids, `APP_URL`, `EMAIL_FROM`,
 the `routes` line and the database driver (`DATABASE_DRIVER` plus the `[[hyperdrive]]` block, added
 under `postgres` and removed under `neon`, in BOTH tomls — `pnpm provision cloudflare <env> --driver
-neon|postgres`, D35) — `cf-provision.sh --apply` calls it; nobody hand-types an id. (The only other
+neon|postgres`) — `cf-provision.sh --apply` calls it; nobody hand-types an id. (The only other
 programmatic toml writer is `toggleAiBlock`, same byte-preserving rule: the bootstrap uses it only to
 restore an `[ai]` block an older release commented out, and `dev-ai.mjs` to write the git-ignored
 offline copy.) Worker secrets go in

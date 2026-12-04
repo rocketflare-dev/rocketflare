@@ -22,11 +22,11 @@ The web app's agents, AI settings, chat, knowledge and documents hooks build eve
 - Take the kit's `packages/shared/src/routes/`, `packages/shared/src/ai/config.ts` and `packages/shared/src/kit/agents.ts`.
 - Take the kit's versions of the hooks and the two stream clients named above. Where the copy edited one, keep its edit and replace each `api.get|post|put|delete('/api/…', …, { schema })` with `callRoute(<route>, { params, query, body })`, passing the same toast options as the third argument.
 - Take the kit's `apps/web/tests/kit/conformance/routes/` and `apps/web/tests/api/route-conformance.test.ts`. A copy that keeps its own host object adds the new seeds; `promotable` may answer `null` when the copy registers no entity type with a table.
-- Take `apps/web/tests/ui/helpers/route-pins.tsx` and `apps/web/tests/ui/route-pins-*.test.tsx`.
+- Take `packages/kit-ui/tests/ui/helpers/route-pins.tsx` and `apps/web/tests/ui/route-pins-*.test.tsx`.
 
 ## Conflicts to expect
 
-- `apps/web/src/ui/hooks/useAiConfig.ts` where the copy widened the providers schema → widen `aiProviderInfoSchema` in `packages/shared/src/ai/config.ts` instead, and import it from there; the hook re-exports only the `AiProviderInfo` type.
+- `packages/kit-ui/src/hooks/useAiConfig.ts` where the copy widened the providers schema → widen `aiProviderInfoSchema` in `packages/shared/src/ai/config.ts` instead, and import it from there; the hook re-exports only the `AiProviderInfo` type.
 - `apps/web/tests/api/route-conformance.test.ts` where the copy edited the host → keep the copy's host and add the new `seed` members and the `without` environments.
 
 ## Verify

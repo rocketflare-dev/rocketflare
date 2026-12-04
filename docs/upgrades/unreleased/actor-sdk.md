@@ -11,7 +11,7 @@ manual: false
 
 A plugin's tools now receive who they act for as `ToolCtx.actor`, `Actor` is exported from `@/plugins/api`, and `pnpm plugin check` warns about every deprecated plugin-API form a plugin uses.
 
-- `AgentToolContext.actor` (`apps/web/src/api/services/ai/tools/context.ts`, optional): set by every context the kit builds for tools that run (chat and a plugin's `streamChat`: the request's person; MCP: the client's person; an agent run and its replay: `runActor`, the requester while their grant holds, else the run's unit; the inventory: the admin). The egress check's stub, whose tools never run, carries none.
+- `AgentToolContext.actor` (`packages/kit-ai/src/tool-loop/internal/context.ts`, optional): set by every context the kit builds for tools that run (chat and a plugin's `streamChat`: the request's person; MCP: the client's person; an agent run and its replay: `runActor`, the requester while their grant holds, else the run's unit; the inventory: the admin). The egress check's stub, whose tools never run, carries none.
 - `toolCtx(ctx)` passes it on as `ToolCtx.actor`: optional and `@deprecated No replacement`, required at 1.0, like `PluginContext.actor`. A context assembled with no actor gives tools no `actor` key, exactly as before.
 - `Actor` is exported from `@/plugins/api` (`./types`), so a plugin's own function can take one and pass it on.
 - `SearchKnowledgeContext` and `searchKnowledgeWith` pick `'actor'` from `PluginContext` (optional): every call compiles as before.
@@ -26,7 +26,7 @@ The context-taking SDK functions keep their forms: `ingestDocument`, `ingestDocu
 
 ## How to apply
 
-- Take the kit's files named above, and `apps/web/tests/kit/unit.ts` (`makeToolCtx` and `makeAgentToolContext` carry an actor only when given one).
+- Take the kit's files named above, and `packages/kit-testkit/src/unit.ts` (`makeToolCtx` and `makeAgentToolContext` carry an actor only when given one).
 - A copy's own builder of an `AgentToolContext` (a tool list built outside the kit's chat, MCP and agent runtime): set `actor` to the caller's (`auth.actor` in a route, `ctx.actor` in a job).
 - A copy's own tool that records activity: `recordActivityAs(db, input, toolCtx(ctx).actor ?? null)`.
 - A copy's own service scope typed `Pick<AuthContext, 'ability'>` beside a `tenantId`: add `'actor'`.
@@ -34,10 +34,10 @@ The context-taking SDK functions keep their forms: `ingestDocument`, `ingestDocu
 ## Conflicts to expect
 
 - `apps/web/src/plugins/api/index.ts` and `types.ts` → `Actor` joins the type exports → keep the copy's own members, take the kit's lines.
-- `apps/web/src/api/services/agents/inventory.ts` and `apps/web/src/api/routes/agents.ts` → the inventory takes `actor` → take the kit's lines.
+- `packages/kit-agents/src/governance/inventory.ts` and `apps/web/src/api/routes/agents.ts` → the inventory takes `actor` → take the kit's lines.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/tool-actor.test.ts` passes (chat, MCP and agent-run tools see their actor).
-- `pnpm test config apps/web/tests/config/tool-ctx.test.ts` passes.
+- `pnpm test api packages/kit-ai/tests/api/tool-actor.test.ts` passes (chat, MCP and agent-run tools see their actor).
+- `pnpm test config packages/kit-core/tests/config/tool-ctx.test.ts` passes.
 - `pnpm gate` passes.

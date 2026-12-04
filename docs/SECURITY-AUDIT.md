@@ -76,8 +76,9 @@ deployment that has not taken the fix yet. Keep findings out of issues, PRs and 
 a fix commit describes the behaviour, not the attack. Even after a fix has released, only counts
 are published, never the individual finding (see "Publishing a report").
 
-When a finding is fixed, its proof becomes a permanent regression test in
-`apps/web/tests/api/security/`, named for the behaviour.
+When a finding is fixed, its proof becomes a permanent regression test, named for the behaviour:
+in the `tests/api/security/` folder of the kit package that holds the fix (`packages/kit-core/tests/api/security/`
+and its siblings), or under `apps/web/tests/api/` for a fix in the app's own code.
 
 ## The sandbox and the guard
 

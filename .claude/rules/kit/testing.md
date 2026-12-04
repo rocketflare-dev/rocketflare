@@ -20,7 +20,7 @@ paths:
 # Testing Patterns
 
 Vitest in `apps/web` (the commands below are root scripts delegating there), ten projects (`apps/web/vitest.config.ts`): `api` + `api-isolated` + `api-fixtures` (Node, **real Postgres** on 5433),
-`driver` (D35: `tests/driver/**` runs the driver seam's CONFORMANCE suites,
+`driver` (`tests/driver/**` runs the driver seam's CONFORMANCE suites,
 `@testkit/conformance/database`, through `openDatabase`, under both drivers; `tests/driver/CLAUDE.md`),
 `ui` + `ui-isolated` (jsdom + Testing Library), `config` (Node, no database: wrangler parity, env schema, pure
 helpers, the driver guards `driver-results.test.ts` and `driver-conformance.test.ts`, and every
@@ -55,6 +55,13 @@ with its reason): an app reaches a package through its public entries, the bindi
 `fixtures/agent-runs`, scripted models through `fixtures/ai` (`scriptChatClient`,
 `scriptDecisions`). A test whose subject is a package's own behaviour moves to that package; the
 app keeps the half about its own files.
+
+**Running a package's tests.** Name the suite and the folder: `pnpm test config
+packages/kit-tools/tests/config`, `pnpm test api packages/kit-mcp/tests/api` (the test database
+must be up), `pnpm test ui packages/kit-ui/tests/ui`; kit-cli's run with the CLI's tests (`pnpm
+--filter @rocketflare/cli test`), kit-evals' with `pnpm --filter @rocketflare/evals test`. Each
+package README's "Testing it" names its own. In an app, a sealed package's tests are not
+collected, so add `TEST_SEALED_PACKAGES=<id>` to the same command (below).
 
 **Which packages' tests run.** In the kit repository, every package's. In an app, only the
 packages `.rocketflare.json` `ownership` records as patched or ejected (a copied-out file does
@@ -98,17 +105,18 @@ the local suite under `neon` instead (kit.yml's backstop; a way to chase a seam 
 nothing made from it — the porting notes and the root version being the kit's (`release-notes`),
 the release and rename machinery (`release-lib`, `release-root`, `rename-lib`,
 `rename-safe-identifiers`), the maintainer nudge hooks, the plugin CI that plugin repositories call
-from the kit, the manifest's kit-state claims (`kit-only/kit-manifest.test.ts`), the 0.x upgrader
-(`upgrade-*`), the package map and its guards (`kit-boundaries`, `kit-packages-moved`,
+from the kit, the manifest's kit-state claims (`kit-only/kit-manifest.test.ts`), the 0.x
+upgrader's refuser (`upgrade-replant`), the package map and its guards (`kit-boundaries`, `kit-packages-moved`,
 `package-readmes`, `source-comment-paths`, `test-imports`), the codemods, the ledger, the kit's
 own doc guards (`gate-string`), the rf-security runner (`rf-security/`), and the kit's exact
-composition (`ui/assembly-nav`, `ui/home`, the `*-composition` tests). The tests of the tooling a
+composition (`kit-only/ui/assembly-nav.test.tsx`, `kit-only/ui/home.test.tsx`, the
+`*-composition` tests). The tests of the tooling a
 copy runs (the gate, the bootstrap, provisioning, the plugin tool, the dev helpers) are kit-tools'
 own, in `packages/kit-tools/tests/`. `packages/kit-tools/bin/rename.mjs` deletes the directory — and every other
 `kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
 hooks — when a copy is born and unwires `--project kit-only`; both kit-only projects are
 registered only while the directory exists;
-`kit:upgrade` never ports one; `tests/config/kit-manifest.test.ts` fails a copy that carries one.
+`kit:upgrade` never adds one; `tests/config/kit-manifest.test.ts` fails a copy that carries one.
 A test of anything the APP ships (its config, its composition: plugins well-formed, the MCP
 seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
 copy's differ by design. Build a fixture
@@ -120,8 +128,9 @@ THIS checkout in `kit-only`. A test reading a kit file names it by key, `<packag
 tested in `kit-only` by `tests/kit-only/rf-security/`: child-process runs of `audit.mjs` and
 `guard-hook.mjs` over a synthetic run in the OS temp directory (`fixture.ts` plays the agents';
 `RF_SECURITY_RUNS` points the runs root there), never a real run's files. A confirmed audit
-finding, once fixed, lands as a permanent regression test in `tests/api/security/`, named for the
-behaviour rather than the attack.
+finding, once fixed, lands as a permanent regression test in the `tests/api/security/` folder of
+the package it fixes (`packages/kit-core/tests/api/security/`, …), named for the behaviour rather
+than the attack.
 
 ## Tests run under Node, against the real Hono app
 
@@ -203,7 +212,7 @@ behaviour rather than the attack.
   `node:http` server on 127.0.0.1 (`security/ai-config-stored-credential.test.ts`) or injects
   `fetch`. A row on a vendor's DEFAULT endpoint is a real call: give it a local `baseUrl`. A test
   that takes seconds is waiting on something — a timeout, a retry backoff, a lock — not slow
-- **Both drivers (D35), one seam.** `.env.test` sets `DATABASE_DRIVER=postgres`, so the narrow
+- **Both drivers, one seam.** `.env.test` sets `DATABASE_DRIVER=postgres`, so the narrow
   scripts and the suite run postgres.js; `pnpm test` then runs the `driver` project under `neon`
   through the proxy on :4433 (compose profile `neon`). App code does not branch on the driver, so
   the conformance pass proves the deployed path (`packages/kit-core/src/db/README.md`). Fixture
@@ -274,7 +283,7 @@ Polling hooks (`agents-page`, `run-page`, `documents-page`): test the pure decis
 (`runPollInterval(status)` over `runOwesAnswer`, so a parked run polls NEVER), not `refetchInterval`
 with fake timers; `run-page` mounts inside `WebSocketProvider` with the `FakeSocket` to prove an
 `entity.changed { entity: 'agent-run' }` nudge refetches — and that it does NOT wipe
-`['agent-run-agui']`, which the stream owns. `run-stream` covers the read-stream client. Streaming (`chat-page.test.tsx`, `sse.test.ts`): `tests/ui/helpers/sse.ts` builds fake
+`['agent-run-agui']`, which the stream owns. `run-stream` covers the read-stream client. Streaming (`chat-page.test.tsx`, `sse.test.ts`): `@rocketflare/kit-testkit/fixtures/sse` builds fake
 `text/event-stream` `Response`s in the server's AG-UI framing — `data:` only, no `event:` line —
 (`aguiRun({ text, tools, unterminated })` for a whole turn, `sseResponse(frames)`,
 `streamResponse` for arbitrary chunk boundaries, `hangingSseResponse` for the Stop button); assert with `waitFor`, not `findBy` — bubbles
@@ -285,7 +294,7 @@ remount when the optimistic id becomes the persisted one. Pure parsers (`chunkin
 check over a registry, with no database, that would otherwise only fail at runtime in somebody's
 tenant.
 
-## Evals are not tests (D33)
+## Evals are not tests
 
 Quality of real model output is measured by `pnpm eval` in `apps/evals` (vitest-evals on vitest 4,
 `docs/EVALS.md`), never by these suites: a test asserts behaviour with a `FakeChatClient` and must
@@ -344,6 +353,6 @@ never touch the real `~/.rocketflare`. Assert `CliError.exitCode` and `--json` o
 - **A fixture server plugin without a mock.** `withServerPlugins(fixtures, { replace? })`
   (`packages/kit-testkit/src/fixtures/server-plugins.ts`) splices fixtures into the real `serverPlugins` for one file
   and restores it after, so the file shares the `api` registry (`plugin-tools`, `mcp-plugin-tools`,
-  `plugin-tenant-status-hook`, `security/chat-approval-gates`). Only consumers that read the barrel
+  `plugin-tenant-status-hook`, kit-ai's `packages/kit-ai/tests/api/security/chat-approval-gates.test.ts`). Only consumers that read the barrel
   at CALL time see a fixture — the tool builder, the MCP listing, the tenant hooks, job and cron
   dispatch; a read at app build (mounts) or memoised (agents) needs the mock

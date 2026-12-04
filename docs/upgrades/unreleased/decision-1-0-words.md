@@ -9,7 +9,7 @@ manual: false
 
 ## What changed
 
-The decision behind 1.0 is recorded as D45 in `docs/CONCEPTS.md` §13: sealed building blocks in `packages/kit-*`, and a scaffold (the routes, pages and assembly files) that the app owns. It also fixes four words the kit's documents now use one way:
+The decision behind 1.0 is recorded in `docs/CONCEPTS.md` §13: sealed building blocks in `packages/kit-*`, and a scaffold (the routes, pages and assembly files) that the app owns. It also fixes four words the kit's documents now use one way:
 
 - **example**: demo content an app deletes or replaces (the example domains, agents and CLI commands, `example-feature`, a plugin's sample data).
 - **scaffold**: files copied into the app that the app owns and edits (the kit's routes and pages, and a plugin's).

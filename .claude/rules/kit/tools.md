@@ -48,9 +48,7 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   value check calls each `tools(ctx)` with a stub context (and reads every `defineTool` call for a
   builder that queries first) and FAILS a tool without it in `pnpm gate` and `pnpm plugin check`;
   `buildAgentTools` refuses one at run time (`tool_egress_unanswered`, nothing runs). A terminal
-  tool (no handler) answers `false`. A 0.x copy that jumped releases answers its own tools
-  through its upgrader's `pnpm kit:upgrade --decide tool-egress` (`--plugin <id>` for a plugin of
-  its own repository); from 1.0 the gate's failure names each tool to answer by hand.
+  tool (no handler) answers `false`. The gate's failure names each tool to answer by hand.
 - **The trifecta: a `readsContent` tool and an egress tool nothing answers, in one set — REFUSED.**
   Chat's set, an agent loop's and each unit's own are judged (`packages/kit-ai/src/tool-loop/internal/governance.ts`):
   the model reads a planted instruction in a document and sends the document out. A tool that

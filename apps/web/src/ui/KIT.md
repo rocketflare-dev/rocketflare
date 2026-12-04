@@ -46,7 +46,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
   structure and primitives, the token fallbacks (`KIT_TOKENS`) and the safelist are kit-ui's
   `styles/`. A rebrand edits `theme.css` and `../shared/theme-tokens.css`, never the kit's
   stylesheet. The two theme names (`rocketflare-light`, `rocketflare-dark`) are fixed in every
-  app: `THEMES` in kit-ui's `components/shell/ThemeToggle.tsx` is the list, and
+  app: `THEMES` in kit-ui's `components/shell/internal/ThemeToggle.tsx` is the list, and
   `tests/config/theme-names.test.ts` holds `index.html`, `public/assets/theme-init.js` and both
   stylesheets to it.
 - What a page imports of the kit is the module a block or area offers (the

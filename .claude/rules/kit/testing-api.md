@@ -99,7 +99,7 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
   fixture PDF is text typed `application/pdf`; override `convert` for `format: 'error'` (→ `failed` +
   ack) or a throw (→ `failed` + retry); `createTestEnv({ AI: undefined, EMBEDDINGS_API_KEY })` is the
   Worker that embeds but cannot convert (503 `conversion_not_configured`, nothing stored)
-- Tracing (D32): `packages/kit-core/tests/config/observability.test.ts` needs no database — `createTracer({ sinks:
+- Tracing: `packages/kit-core/tests/config/observability.test.ts` needs no database — `createTracer({ sinks:
   [collect] })` hands a test every recorded span, `tracerFor(cfg, { fetch })` takes an injected
   `fetch` for the OTLP POST, and the OTLP/JSON request is compared to a FIXTURE (the protobuf case
   walks the bytes back with a small decoder). Nesting is asserted through the real `runToolLoop`, so
@@ -126,7 +126,8 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
   envelopes (`files.test.ts`, `document-upload.test.ts`; the shared flow — mismatch, expiry,
   cross-tenant 404, prune, the key rule, write-once — is `uploads.test.ts`; a test plugin target
   declares its `permission`). A UI test stubs the three calls with
-  `uploadRoutes(confirmAnswer)` and reads them back with `uploadCalls` (`tests/ui/helpers/uploads.ts`)
+  `uploadRoutes(confirmAnswer)` and reads them back with `uploadCalls`
+  (`@rocketflare/kit-testkit/fixtures/upload-routes`)
 
 ## What every API test file includes
 

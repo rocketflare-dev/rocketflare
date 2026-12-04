@@ -307,7 +307,7 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
 - **`ai/interrupts.ts` imports neither `@ag-ui/core` nor `registry/agents.ts`**, which imports it:
   two zod modules in a cycle crash at module evaluation, not at compile time.
 - **The route contracts are pinned.** Tests: `packages/kit-contracts/tests/config/route-contracts.test.ts`, the
-  UI's `apps/web/tests/ui/route-pins-*.test.tsx` and the CLI's `packages/kit-cli/tests/cli/route-pins.test.ts`.
+  UI's `packages/kit-ui/tests/ui/route-pins-*.test.tsx` and the CLI's `packages/kit-cli/tests/cli/route-pins.test.ts`.
 - **No product name** in a contract a client sees (codes, messages, token prefixes).
 
 ## Testing it
@@ -317,19 +317,21 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
-`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+package's own dependencies. In the kit repository,
+`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
+`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/config/` (5 files: the route contracts, the contracts object, model traits, pricing, the
+`tests/config/` (the route contracts, the contracts object, model traits, pricing, the
 agents' interrupts). The app's own contract guard (`shared-imports`) stays in the app.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
-package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
-until then its tests are not collected: they ran when the kit released it. To run them over an
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
+sealed package's tests are not collected: they ran when the kit released it. They join the
+app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
+`docs/CONCEPTS.md` §13). To run them over an
 app anyway: `TEST_SEALED_PACKAGES=kit-contracts pnpm test config packages/kit-contracts/tests` (`all` names every
-package); a host test of a unit the app removed can then fail. Which packages run is
-`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+package); a host test of a unit the app removed can then fail.
+`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test config packages/kit-contracts/tests`.
 - One file: `pnpm test config packages/kit-contracts/tests/config/route-contracts.test.ts`.

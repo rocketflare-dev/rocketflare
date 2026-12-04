@@ -16,8 +16,8 @@ Release notes may carry an `exports` front-matter list naming the kit exports a 
 
 ## How to apply
 
-- Take the comment changes in `apps/web/src/plugins/types.ts`, `apps/web/src/plugins/api/ai.ts`, `apps/web/src/plugins/api/uploads.ts`, `apps/web/src/ui/lib/api-client.ts`, `apps/web/src/api/middleware/body-limit.ts` and `apps/cli/src/api.ts` as they come; they reword doc comments only.
-- Take the split export in `apps/web/tests/kit/integration.ts` (`runCron` and `SCHEDULED_TASKS` in one statement, `runCron as dispatchScheduled` in its own) as it comes; both names stay exported.
+- Take the comment changes in `apps/web/src/plugins/types.ts`, `packages/kit-sdk/src/ai.ts`, `packages/kit-sdk/src/uploads.ts`, `packages/kit-ui/src/api/api-client.ts`, `packages/kit-core/src/http/middleware/body-limit.ts` and `packages/kit-cli/src/api.ts` as they come; they reword doc comments only.
+- Take the split export in `packages/kit-testkit/src/integration.ts` (`runCron` and `SCHEDULED_TASKS` in one statement, `runCron as dispatchScheduled` in its own) as it comes; both names stay exported.
 
 ## Conflicts to expect
 

@@ -26,4 +26,4 @@ None.
 ## Verify
 
 - `pnpm db:migrate` prints `SQL supplements applied (1)`.
-- `pnpm test api tests/api/schema-supplements.test.ts` passes.
+- `pnpm test api packages/kit-core/tests/api/schema-supplements.test.ts` passes.

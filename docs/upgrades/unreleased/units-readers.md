@@ -22,23 +22,23 @@ Every server reader of the unit list now takes it as a required argument, nothin
 
 ## How to apply
 
-- Take the kit's new files: `apps/web/src/units/app-units.ts`, `apps/web/src/api/services/ai/{tokens,usage-tap}.ts`, `apps/web/src/api/services/ai/tools/{context,tool-units}.ts`, `apps/web/tests/api/{kit-unit-deployment-features,agent-run-settled-off-step}.test.ts`, `apps/web/tests/config/visibility-resources.test.ts`.
+- Take the kit's new files: `apps/web/src/units/app-units.ts`, `apps/web/src/api/services/ai/{tokens,usage-tap}.ts`, `apps/web/src/api/services/ai/tools/{context,tool-units}.ts`, `apps/web/tests/api/{kit-unit-deployment-features,agent-run-settled-off-step}.test.ts`, `packages/kit-core/tests/config/visibility-resources.test.ts`.
 - Delete `apps/web/src/units/plugin-doors.ts`.
-- Take the kit's versions of `apps/web/src/api/index.ts`, `apps/web/src/kit.ts`, `apps/web/src/units/server.ts`, `apps/web/src/api/units.ts`, `apps/web/src/api/utils/routes/api-prefixes.ts`, the services under `apps/web/src/api/services/` (`access`, `budgets`, `domain-settings`, `features`, `group-admin`, `member-ability`, `prompts`, and the `agents/`, `ai/`, `knowledge/` and `mcp/` files that call them), the queue handlers under `apps/web/src/api/queues/handlers/`, `apps/web/src/api/scheduled.ts`, `apps/web/src/api/email.ts`, the routes that call them (`agents`, `agents-autonomy`, `ai-agent-models`, `ai-documents`, `ai-prompts`, `budget-overrides`, `chat`, `groups`, `knowledge`, `mcp`, `mcp-settings`), `apps/web/src/plugins/api/*` and `apps/web/src/api/services/agents/{run-reads,sweeps,settled}.ts`.
-- Take the kit's versions of `apps/web/tests/kit/unit.ts`, `apps/web/tests/helpers/{request,server-plugins,agent-runs}.ts`, `apps/web/tests/ui/helpers/renderWithProviders.tsx`, `apps/web/scripts/{tool-egress,agent-replay}.ts` and the eval kit (`apps/evals/kit/*.ts`).
-- Copy-owned code that calls a function listed under "What changed" adds the list: `unitsOf(c)` in a route, `ctx.units` in a job, cron or email handler, `kit.units` in a script, `testHost.units` (`apps/web/tests/helpers/entry-points.ts`) in a test. Code that imported `API_PREFIXES` calls `apiPrefixes(units)`; code that imported `app` from `apps/web/src/api/index.ts` keeps working, and code building its own app calls `createApp(units)`.
+- Take the kit's versions of `apps/web/src/api/index.ts`, `apps/web/src/kit.ts`, `apps/web/src/units/server.ts`, `packages/kit-core/src/units/units.ts`, `packages/kit-core/src/http/api-prefixes.ts`, the services under `apps/web/src/api/services/` (`access`, `budgets`, `domain-settings`, `features`, `group-admin`, `member-ability`, `prompts`, and the `agents/`, `ai/`, `knowledge/` and `mcp/` files that call them), the queue handlers under `apps/web/src/api/queues/handlers/`, `packages/kit-core/src/jobs/internal/scheduled.ts`, `packages/kit-core/src/email/internal/inbound.ts`, the routes that call them (`agents`, `agents-autonomy`, `ai-agent-models`, `ai-documents`, `ai-prompts`, `budget-overrides`, `chat`, `groups`, `knowledge`, `mcp`, `mcp-settings`), `apps/web/src/plugins/api/*` and `apps/web/src/api/services/agents/{run-reads,sweeps,settled}.ts`.
+- Take the kit's versions of `packages/kit-testkit/src/unit.ts`, `apps/web/tests/helpers/{request,server-plugins,agent-runs}.ts`, `apps/web/tests/ui/helpers/renderWithProviders.tsx`, `apps/web/scripts/{tool-egress,agent-replay}.ts` and the eval kit (`apps/evals/kit/*.ts`).
+- Copy-owned code that calls a function listed under "What changed" adds the list: `unitsOf(c)` in a route, `ctx.units` in a job, cron or email handler, `kit.units` in a script, `testHost.units` (`packages/kit-testkit/src/fixtures/entry-points.ts`) in a test. Code that imported `API_PREFIXES` calls `apiPrefixes(units)`; code that imported `app` from `apps/web/src/api/index.ts` keeps working, and code building its own app calls `createApp(units)`.
 - Copy-owned code that imported `AgentToolContext`, `estimateTokens`, `tapUsage` or the tool-unit functions from their old modules may keep the re-exports, or import from the new files.
 - A copy that called `runSweepLostRuns` itself passes the settled-event dependencies (`{ jobs, units, logger }`) before `now`.
 
 ## Conflicts to expect
 
 - `apps/web/src/api/index.ts` → the copy's own mounts or middleware → move them inside `createApp(units)`, which holds the old module body.
-- `apps/web/src/api/services/prompts.ts`, `budgets.ts`, `access.ts` → the copy's own registry edits → keep them, over the `units` argument instead of the barrel.
+- `packages/kit-ai/src/prompts/internal/registry.ts`, `budgets.ts`, `access.ts` → the copy's own registry edits → keep them, over the `units` argument instead of the barrel.
 - Copy-owned callers → a compile error naming the missing `units` → pass the list as above.
 
 ## Verify
 
-- `pnpm test api apps/web/tests/api/kit-units-governance.test.ts apps/web/tests/api/kit-unit-deployment-features.test.ts apps/web/tests/api/agent-run-settled-off-step.test.ts` passes.
-- `pnpm test config apps/web/tests/config/units-import-order.test.ts apps/web/tests/config/visibility-resources.test.ts` passes.
+- `pnpm test api packages/kit-core/tests/api/kit-units-governance.test.ts packages/kit-core/tests/api/kit-unit-deployment-features.test.ts packages/kit-agents/tests/api/agent-run-settled-off-step.test.ts` passes.
+- `pnpm test config apps/web/tests/config/units-import-order.test.ts packages/kit-core/tests/config/visibility-resources.test.ts` passes.
 - `pnpm plugin check` passes with your installed plugins.
 - `pnpm gate` passes.

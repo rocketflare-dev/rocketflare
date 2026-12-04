@@ -39,7 +39,7 @@ The test kit runs under vitest in Node. Nothing a Worker or a browser bundle loa
 | (root) | the two front doors a test imports (`integration`, `unit`), the register of real database handles they hand out, and the UI assembly with no app that `integration` offers |
 | `conformance/` | the suites an app runs over its own composition: the database driver, the role matrix, the units’ hooks |
 | `fixtures/` | what the app’s own tests build on: the app under test and the units it composes, the database, the Worker bindings’ fakes, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures |
-| `internal/` | what the kit's own tests share and an app's do not: agent runs and their directory stub, the database safety rules, events, OAuth, pins, sweeps, uploads, the startup error, the WebSocket relay |
+| `internal/` | what the kit's own tests share and an app's do not: agent runs and their directory stub, the database safety rules, events, OAuth, pins, sweeps, uploads, the WebSocket relay |
 | `setup/` | what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard |
 
 Inside `conformance/`, `platform/` holds one suite per platform capability, run over the app's
@@ -56,7 +56,8 @@ Every module has one of three tiers, and its path shows which:
   doors only, as `@testkit/integration` and `@testkit/unit`.
 - **Kit-internal:** listed in `exports` under `internal/`. The kit's own tests import them
   (`@rocketflare/kit-testkit/internal/agent-directory`); an app's tests do not.
-- **Private:** not listed: `real-db.ts` and `kit-ui.ts`, reached through the front doors.
+- **Private:** not listed: `real-db.ts`, `kit-ui.ts` and `startup-error.ts`, reached through the
+  front doors and the setup files.
 
 ## How it works
 
@@ -143,20 +144,22 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
-`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+package's own dependencies. In the kit repository,
+`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
+`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/api/` (2 files: the test database, the front doors) and `tests/config/` (9: the
+`tests/api/` (the test database, the front doors) and `tests/config/` (the
 conformance marker, the database safety, the latency factor, the network guard, the source
 files, the start-up error, the factories, the contributions, the WebSocket relay). Beyond those, every suite is its test, since every test runs on it.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
-package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
-until then its tests are not collected: they ran when the kit released it. To run them over an
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
+sealed package's tests are not collected: they ran when the kit released it. They join the
+app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
+`docs/CONCEPTS.md` §13). To run them over an
 app anyway: `TEST_SEALED_PACKAGES=kit-testkit pnpm test api config packages/kit-testkit/tests` (`all` names every
-package); a host test of a unit the app removed can then fail. Which packages run is
-`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+package); a host test of a unit the app removed can then fail.
+`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - Its own: `pnpm test api config packages/kit-testkit/tests`.
 - Everything: `pnpm test`.

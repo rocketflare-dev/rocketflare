@@ -17,7 +17,7 @@ manual: false
 
 ## How to apply
 
-- Take `apps/web/src/ui/components/shared/Modal.tsx` and the new `apps/web/tests/ui/modal-autofocus.test.tsx`.
+- Take `packages/kit-ui/src/components/shared/Modal.tsx` and the new `packages/kit-ui/tests/ui/modal-autofocus.test.tsx`.
 - A copy that worked around this with a deferred `setTimeout(() => ref.current?.focus())` in a modal's child can drop the workaround and use `autoFocus`.
 
 ## Conflicts to expect
@@ -26,5 +26,5 @@ A copy that edited `Modal.tsx` sees a conflict in its open effect: keep the line
 
 ## Verify
 
-- `pnpm test ui apps/web/tests/ui/modal-autofocus.test.tsx` passes.
+- `pnpm test ui packages/kit-ui/tests/ui/modal-autofocus.test.tsx` passes.
 - In the browser, open a modal whose field has `autoFocus`: the caret is in the field.

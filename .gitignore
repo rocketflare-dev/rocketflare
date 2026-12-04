@@ -16,7 +16,8 @@ apps/web/.wrangler.offline.toml
 .env.local
 *.local
 .secrets.*.json
-.drizzle-cube.json  # the analytics plugin's local tooling config (D31) — never committed
+# the analytics plugin's local tooling config: never committed
+.drizzle-cube.json
 .cfld.json
 
 # Logs / coverage

@@ -18,13 +18,13 @@ works and its known gaps: `docs/CONCEPTS.md` §9.
 | `documents/documents.ts` | the knowledge base as a PERSON acts on it: every rule behind the app's `apps/web/src/api/routes/ai-documents.ts`. `ingestDocumentText`, `listDocuments` (`{ items, total }`), `searchDocuments` (provenance stripped), `documentFacets`, `getDocument`, `readDocumentContent`, `listPassages`, `getDocumentCard`, `documentsHealthFor`, `requestReembed`, `requestContextualizeBackfill`, `deleteDocument`, `retryDocument`, `setDocumentVisibility`, `findVisibleDocument`. Each asserts its action from `auth.ability` first (`assertCan`), then a RAW path id (`requireUuid`), then tenant AND `visibleDocuments` (hidden is the absent 404), then owner or `delete`/`manage Document`; effects are passed in (`defer` for activity, `realtime`, `jobs`, `storage`, `env`) |
 | `documents/ingest.ts` | `ingestText` and `ingestFile`, `indexDocument` (shared with the job handlers), `afterTextIndexed` (rules below) |
 | `documents/internal/chunking.ts` | splitting text into passages for embedding (rules below); re-exports `CHARS_PER_TOKEN` / `estimateTokens` from `spend/tokens.ts` |
-| `documents/convert.ts` | document → text: text-like types are decoded as UTF-8 here; everything else goes through the platform's `converter`. `ConversionFailedError` is the permanent case |
+| `documents/internal/convert.ts` | document → text: text-like types are decoded as UTF-8 here; everything else goes through the platform's `converter`. `ConversionFailedError` is the permanent case |
 | `documents/document-content.ts` | a document's TEXT: `readDocumentWindow`, `listDocumentPassages`, `readDocumentCard` |
 | `documents/document-visibility.ts` | who may read a document, as SQL (`visibleDocuments`), and the documents' entry in the registry of restrictable resources, carried on kit-ai's unit |
 | `documents/internal/contextualize.ts` | contextual prefixes (`knowledge-context` flag): `contextualizeDocument`, the body of the `document.contextualize` job (gates, then one call per passage still without a context, prompt key `knowledge-context`, the document or its 48,000-character window as the STABLE system prompt so it caches, the passage as the user turn, then `cleanContext`, re-embed with `storedEmbeddingInput`, and a write per window guarded on the content hash and the passage text); `enqueueContextualize` (from `afterTextIndexed`, never throws); `enqueueContextualizeBackfill` (the route's) |
 | `documents/internal/platform-documents.ts` | platform documents (rules below) |
 | `documents/reindex.ts` | upkeep: the health counts, the stale re-embed, the retry of a failed document (rules below) |
-| `documents/upload-target.ts` | kit-ai's upload target, `documents`: `prepare` checks the type, the fields and the visibility and answers every 503 before a URL is signed; `confirm` ingests the stored bytes; its `owner` tells kit-core's file service (`@rocketflare/kit-core/files/files`) that a stored original is as visible as its document and is deleted only with it (409 `owned_by_document`). The shared upload flow is kit-core's (`packages/kit-core/src/files/uploads.ts`) |
+| `documents/internal/upload-target.ts` | kit-ai's upload target, `documents`: `prepare` checks the type, the fields and the visibility and answers every 503 before a URL is signed; `confirm` ingests the stored bytes; its `owner` tells kit-core's file service (`@rocketflare/kit-core/files/files`) that a stored original is as visible as its document and is deleted only with it (409 `owned_by_document`). The shared upload flow is kit-core's (`packages/kit-core/src/files/uploads.ts`) |
 | `documents/document-index.ts` · `document-convert.ts` · `document-reembed.ts` · `document-contextualize.ts` | the four job handlers, named after their job types. The message carries ids only; each re-reads the row |
 | `tools/index.ts` | the one tool list (below) |
 | `tools/search-knowledge.ts` · `get-document.ts` · `list-documents.ts` · `lookup-facts.ts` | the four built-in tools |
@@ -62,7 +62,7 @@ answers JSON.
 - A hidden id is answered exactly like an unknown one.
 - With the tenant's `knowledge-facts` flag (`ctx.features`, else read from the tenant),
   `lookup_facts { entity?, type?, key?, asOf? }` is the fourth tool and `search_knowledge` adds a
-  `facts` block for the entities the query names (`facts/lookup.ts`). Both descriptions carry the
+  `facts` block for the entities the query names (`facts/internal/lookup.ts`). Both descriptions carry the
   conflict rule: every side is cited, never one picked silently.
 - **A tool answer must be actionable:** never a bare "nothing found", but an `error` and a `hint`,
   and what does exist.
@@ -96,7 +96,7 @@ answers JSON.
   trust and the reviewer of the facts read from it.
 - `afterTextIndexed` is the one place `knowledge.extract` and `document.contextualize` are
   enqueued, and only when the text changed (never on `unchanged` or a dedupe). It reaches
-  `facts/enqueue.ts` and `documents/internal/contextualize.ts` through a LAZY import, because the
+  `facts/internal/enqueue.ts` and `documents/internal/contextualize.ts` through a LAZY import, because the
   plugin API loads `ingest.ts` and the knowledge registry reads the plugin barrel
   (`apps/web/tests/config/plugin-api-load-order.test.ts`).
 - **An `externalId` makes ingest an upsert:** the same `(tenant, source, externalId)` updates the

@@ -36,5 +36,5 @@ The shared contracts that embed an app's agent keys or feature keys are now buil
 ## Verify
 
 - `pnpm --filter @rocketflare/shared typecheck` passes (three programs).
-- `pnpm test config apps/web/tests/config/shared-imports.test.ts apps/web/tests/config/features.test.ts` passes.
+- `pnpm test config apps/web/tests/config/shared-imports.test.ts packages/kit-core/tests/config/features.test.ts` passes.
 - `pnpm gate` passes.

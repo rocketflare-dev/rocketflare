@@ -16,7 +16,7 @@ manual: false
 
 ## How to apply
 
-- Take the kit's `scripts/plugin.mjs`.
+- Take the kit's `packages/kit-tools/bin/plugin.mjs`.
 - A plugin already upgraded from a branch records the stale version. Run `pnpm plugin upgrade <id> --to <same ref> --apply` again, or set `source.version` in `.rocketflare.json` (or `.rocketflare.local.json`) by hand to the installed `plugin.json`'s `version`.
 
 ## Conflicts to expect

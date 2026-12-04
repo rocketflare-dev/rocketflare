@@ -27,10 +27,11 @@ contract → schema → route → page (→ command) loop, not a platform projec
 
 ## Getting started
 
-The kit is a starting point, not a dependency: take a copy, cut it loose from this repository's
-history, and make it your own — you will rename, delete and rewrite freely, and you never merge from
-here. Cut loose is not cut off: your copy keeps a `.rocketflare.json` saying where it came from, and
-`/rf-upgrade` ports later kit releases into it without recreating anything you deleted.
+Take a copy, cut it loose from this repository's history, and make it your own. The kit's code
+comes as sealed packages (`packages/kit-*`): the same bytes in every app, used through their public
+API. Everything else is scaffold: routes, pages and wiring you rename, delete and rewrite freely.
+Cut loose is not cut off: `/rf-upgrade` replaces the sealed packages with a later release's, and
+each scaffold file you have not changed, never merges, and never brings back what you deleted.
 
 **Starting a new app? Paste this into Claude Code** in the folder where you keep your projects:
 
@@ -85,13 +86,13 @@ bash packages/kit-tools/bin/bootstrap.sh          # checks Node 26 / pnpm 10 / D
 Nothing external is required: no email sender configured → magic-link URLs are logged by `wrangler dev`; no AI
 key → chat, agents and embeddings run on Workers AI through the `[ai]` binding (billed to your
 Cloudflare account, 10k free neurons/day); no Cloudflare login, or zero-spend wanted → `--offline`.
-Then `pnpm gate` — lint, typecheck, test and build, the same command CI runs; `pnpm test` starts a
+Then `pnpm gate` — `kit:verify`, lint, typecheck, test and build, the same command CI runs; `pnpm test` starts a
 throwaway Postgres on :5433 and the Neon proxy itself, runs the suite, then proves the driver seam
 under the Neon driver. Before
 building your app, rename it: `/rf-adapt` or [`docs/ADAPTING.md`](docs/ADAPTING.md). Later,
-`/rf-upgrade` (or `pnpm kit:upgrade`) reads `.rocketflare.json` and the release notes in
-[`docs/upgrades/`](docs/upgrades/), translates the kit's diff into your names, and skips every part
-you removed. [`CHANGELOG.md`](CHANGELOG.md) is what you would be catching up on.
+`/rf-upgrade` (or `pnpm kit:upgrade`) plans the next release, then applies it: the sealed packages
+replaced, untouched scaffold files replaced, every file you changed left alone with the kit's diff
+(`docs/CONCEPTS.md` §13). [`CHANGELOG.md`](CHANGELOG.md) is what you would be catching up on.
 
 ## Stack
 
@@ -163,11 +164,12 @@ is the page for browsing them.
 - Every response is parsed with the same zod schema the server validated with; exit codes distinguish "not logged in" (2) and "forbidden" (3) from other errors (1).
 
 ### Developer experience
-- **Contracts first** — `packages/shared` holds the zod schemas the API validates with and the UI and CLI parse with; consumed as TypeScript source, no build step.
+- **Contracts first** — `packages/kit-contracts` (the kit's) and `packages/shared` (the app's) hold the zod schemas the API validates with and the UI and CLI parse with; consumed as TypeScript source, no build step.
+- **Sealed packages, a scaffold you own** — `pnpm kit:verify` (the gate's first step) checks the packages are the release's bytes; when one must change, `pnpm kit:own` copies one file out, records a patch, or ejects the package, each with a reason (`docs/CONCEPTS.md` §13).
 - **Two environments, one shape** — `wrangler.toml` and `wrangler.staging.toml` kept identical in everything code can observe by a parity test; account-scoped names suffixed `-staging`.
 - **Release dance** — tag = root version → staging deploys; publish the GitHub Release → production ships the same tag. Migrations run in CI against the environment's Neon branch before deploy. Or set `DEPLOYER_URL` and an external deployer ships it instead, so CI holds no Cloudflare token and no production database credential ([`docs/DEPLOYER.md`](docs/DEPLOYER.md)).
 - **Tests that mean something** — API tests drive the real Hono app against a real Postgres; queue consumers, Workflow steps, the Durable Object and cron tasks are plain functions tested directly; UI tests in jsdom; a config project checks tomls, permissions and dashboard templates with no database.
-- **Agent-readable** — `CLAUDE.md` (also `AGENTS.md`), path-scoped rules in `.claude/rules/`, a `CLAUDE.md` in every significant directory, and `docs/CONCEPTS.md` describing each subsystem, its invariant and its known gaps.
+- **Agent-readable** — `CLAUDE.md` (also `AGENTS.md`, importing the kit's `KIT.md`), path-scoped rules in `.claude/rules/kit/`, a `CLAUDE.md` in every significant directory and a `README.md` in every package, and `docs/CONCEPTS.md` describing each subsystem, its invariant and its known gaps.
 - **Domains** — each of the app's own processes is a domain: its trees under `apps/web/src/<id>/` (with its contracts and commands beside them), one `defineDomain` call and one hand-written line in each app list, with the same slots a plugin has. A domain reaches another only through that domain's `public.ts` along a declared `dependsOn` edge, or by handling its events, and one boundary check covers domains and plugins together. `example-hr` and `example-sales` are the worked pair.
 - **Plugins** — a reusable capability that works across domains and across apps is a separate git repository copied in (never npm-installed, exactly like the kit): six barrels take one line each, and a plugin contributes contracts, tables with RLS policies, routes, jobs, agent tools, lifecycle hooks, Durable Object and Workflow classes, lazy pages, nav items and CLI commands without a core file naming it. In the other direction it imports the kit only through declared entries — a family of injected execution contexts, versioned as `PLUGIN_API` and documented in a generated, diff-checked `docs/plugin-api.md` — so the plugin surface can stand still while kit internals move. `pnpm plugin check` is an exhaustive audit whose every finding carries the file, the line and the exact edit, and CI runs the same command; `example-feature` is the vendored reference plugin, and it is meant to be deleted.
 - **Design tokens** — two DaisyUI themes whose brand values live in one header block; a contrast test gates the emitted tokens.
@@ -177,11 +179,12 @@ is the page for browsing them.
 ```
 rocketflare/          workspace root: package.json (scripts delegate via pnpm -r / --filter),
 │                     pnpm-workspace.yaml, biome.json, tsconfig.base.json, CLAUDE.md, docs/, .github/
-├── apps/web/         @rocketflare/web — Worker (Hono API) + React UI; wrangler*.toml, migrations/, scripts/, tests/
+├── apps/web/         @rocketflare/web — the app's scaffold: Worker (Hono API) + React UI; wrangler*.toml, migrations/, scripts/, tests/
 ├── apps/cli/         @rocketflare/cli — `rocketflare` CLI: login, logout, whoami, status, members/keys/activity list, traces list|show, feedback list, evals promote, config
 ├── apps/evals/       @rocketflare/evals — developer-run eval suites (vitest-evals): `pnpm eval`, never part of the gate
-└── packages/shared/  @rocketflare/shared — PRIVATE zod contracts, error envelope, pagination, permission types;
-                      consumed as TypeScript source through the workspace link (no build step)
+├── packages/kit-*/   the twelve sealed kit packages (core, ai, agents, mcp, ui, cli, tools, testkit…), each with a README
+└── packages/shared/  @rocketflare/shared — the app's PRIVATE zod contracts; consumed as TypeScript source
+                      through the workspace link (no build step)
 ```
 
 Everything runs from the root: `pnpm bootstrap` (= `bash packages/kit-tools/bin/bootstrap.sh` once Node and pnpm
@@ -196,9 +199,10 @@ then `pnpm provision all` (the deploy orchestrator: Neon, Cloudflare, GitHub, se
 `pnpm provision --help` lists the phases;
 `pnpm web provision:cloudflare <env> --apply` is its Cloudflare-resources half). `wrangler` is a
 devDependency of `apps/web`, so it is `pnpm --filter @rocketflare/web exec wrangler …`, never `pnpm exec
-wrangler` at the root. Root `scripts/` holds the first-run tooling: `bootstrap.sh` / `bootstrap.mjs`,
-`rename.mjs` (`docs/ADAPTING.md` §1 as one command) and their `lib/` — plus, in the kit repository
-only, `install.sh` and the release and maintainer-hook scripts, which the rename deletes.
+wrangler` at the root. The tooling is `packages/kit-tools/bin/`, one file per command: `bootstrap.sh` /
+`bootstrap.mjs`, `rename.mjs` (`docs/ADAPTING.md` §1 as one command), `verify.mjs`, `own.mjs`,
+`upgrade.mjs` and the rest. Root `scripts/` exists in the kit repository only (`install.sh` and the
+release and maintainer scripts): the rename deletes it.
 
 ## Not included (by design)
 
@@ -222,8 +226,9 @@ there list every known gap.
 | [`docs/KIT-API.md`](docs/KIT-API.md) | you import from the kit: which names are public and how one is retired, the actor every piece of work carries, and the conformance suites your gate runs |
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | what a security review should try to break, including what a plugin author must prove — yours to rewrite in a copy |
 | [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) | running `/rf-security`: modes, cost, the sandbox, reading the results, cadence |
-| `.claude/rules/kit/*.md` | layer conventions (api, database, ui, cli, testing, code-quality, cloudflare) — auto-loaded by path |
-| `.claude/skills/` | the slash commands a coding agent drives: `/rf-setup` (first run), `/rf-preflight` (read-only diagnosis), `/rf-adapt` (rename + checklist), `/rf-how-do-i` (coaching for a new feature — asks, plans, writes `docs/features/<slug>.md`, never the code), `/rf-upgrade` (port later kit releases into your copy), `/rf-plugin` (install, upgrade, remove or audit a plugin), `/rf-traces` (debug a run or chat turn from its span tree; pick or switch a tracing backend), `/rf-evals` (write, run and interpret evals; compare models or prompts; turn thumbs-down into cases), `/rf-agent-replay` (replay an agent's past runs with the code you just changed — recorded answers, no model calls), `/rf-agent-docs` (audit the CLAUDE.md files, rules and skills for stale paths, oversized files and contradictions, then fix them), `/rf-mcp` (turn on the MCP server, add an MCP tool, connect Claude or ChatGPT, debug a connection) — an agent may run those when you ask in plain words — `/rf-security` (a multi-agent security audit, whole codebase or a diff; it spends agent calls, so an agent runs it only when you ask and agrees the budget first), and `/rf-provision` (deploy to Cloudflare + Neon + Resend), which only you can start: it creates paid resources and prompts for tokens |
+| `packages/<id>/README.md` | you use or change a kit package: what it holds, how to test it, the rules you must not break, where a new thing goes |
+| `.claude/rules/kit/*.md` | layer conventions (api, database, ui, cli, testing, code-quality, cloudflare, tools) — auto-loaded by path |
+| `.claude/skills/` | the slash commands a coding agent drives: `/rf-setup` (first run), `/rf-preflight` (read-only diagnosis), `/rf-adapt` (rename + checklist), `/rf-how-do-i` (coaching for a new feature — asks, plans, writes `docs/features/<slug>.md`, never the code), `/rf-upgrade` (plan and apply a later kit release, then walk its report), `/rf-plugin` (install, upgrade, remove or audit a plugin), `/rf-traces` (debug a run or chat turn from its span tree; pick or switch a tracing backend), `/rf-evals` (write, run and interpret evals; compare models or prompts; turn thumbs-down into cases), `/rf-agent-replay` (replay an agent's past runs with the code you just changed — recorded answers, no model calls), `/rf-agent-docs` (audit the CLAUDE.md files, rules and skills for stale paths, oversized files and contradictions, then fix them), `/rf-mcp` (turn on the MCP server, add an MCP tool, connect Claude or ChatGPT, debug a connection) — an agent may run those when you ask in plain words — `/rf-security` (a multi-agent security audit, whole codebase or a diff; it spends agent calls, so an agent runs it only when you ask and agrees the budget first), and `/rf-provision` (deploy to Cloudflare + Neon + Resend), which only you can start: it creates paid resources and prompts for tokens |
 
 ## Provenance
 

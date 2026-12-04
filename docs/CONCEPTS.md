@@ -17,7 +17,7 @@ is the kit's: in a copy `kit:upgrade` replaces it whole, so an app records its o
 | 2 | [Auth](#2-auth) | 10 | [Deployment](#10-deployment) |
 | 3 | [API shell](#3-api-shell) | 11 | [CLI](#11-cli) |
 | 4 | [Database](#4-database) | 12 | [Shared package](#12-shared-package) |
-| 5 | [Background work and realtime](#5-background-work-and-realtime) | 13 | [Upgrading a copy](#13-upgrading-a-copy) |
+| 5 | [Background work and realtime](#5-background-work-and-realtime) | 13 | [The kit and the app](#13-the-kit-and-the-app) |
 | 6 | [Email and storage](#6-email-and-storage) | 14 | [Definition of done](#14-definition-of-done-for-the-kit) |
 | 7 | [UI shell](#7-ui-shell) | 15 | [Feature flags](#15-feature-flags) |
 | 8 | [Analytics](#8-analytics) | 16 | [Plugins](#16-plugins) |
@@ -726,7 +726,7 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   loopback origin. `SETUP.md` 1.6.
 - **Local Workers AI switch**: `DEV_WORKERS_AI=off` (shell, then `.dev.vars`; `pnpm bootstrap
   --offline` writes it, `--online` sets it `on`) makes every local `wrangler dev` launch —
-  `pnpm dev`, `pnpm dev:api`, `pnpm dev:tunnel` — run from `apps/web/.wrangler.offline.toml`, a
+  `pnpm dev`, `pnpm web dev:api`, `pnpm dev:tunnel` — run from `apps/web/.wrangler.offline.toml`, a
   git-ignored copy of `wrangler.toml` with `[ai]` commented out, regenerated at each launch
   (`packages/kit-tools/src/setup/dev-ai.mjs`). The Worker then has no `AI` at all, so the resolver falls through
   exactly as on a Worker deployed without the binding. The tracked tomls and
@@ -743,7 +743,7 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
 **Known gaps:** while `pnpm dev:tunnel` runs, the development instance is public, and its
 password-less dev sign-in (`POST /auth/dev-login`, any email in development) with it: anyone who
 learns the hostname can sign in as any user (`SETUP.md` 1.10 — dummy data, stop it when done);
-`pnpm dev:tunnel` always targets :3000 (cfld reads `package.json`); `pnpm dev:api`
+`pnpm dev:tunnel` always targets :3000 (cfld reads `package.json`); `pnpm web dev:api`
 alone reads `DEV_API_PORT` from the shell only, not `.dev.vars`; no `/api/ready` smoke step against a preview; no OpenAPI (`@hono/zod-openapi` is the
 path); no per-PR previews.
 
@@ -825,17 +825,10 @@ path); no per-PR previews.
   names both fixes, never a skip), then every package, the web suite under `postgres`, and the
   `driver` project under `neon`. `pnpm test <suite…> [file…]` (`api|ui|config|driver`, the
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
-- **Package tests** (`packages/kit-tools/src/gate/test-tiers.mjs`). A kit package's tests live in
-  `packages/<id>/tests/<kind>/` and run in the app's projects, over the app. Which ones run: in
-  the kit repository every package's; in an app only a package `.rocketflare.json` `ownership`
-  records as patched or ejected, since a sealed package's tests ran in the kit's release (a
-  copy-out does not count). The vitest configs ask it while they run; the tsconfig `include`s
-  and, in an app, Biome's skip list of sealed packages hold a written form of it that
-  `tests/config/test-tiers.test.ts` keeps equal and `node packages/kit-tools/bin/test-tiers.mjs
-  --write` rewrites. `pnpm test`, `pnpm gate` and `--list` print one line saying which ran.
-  `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed packages to one run. Known gap: a patched
-  package's host tests run over the app, so one testing a unit the app removed fails; a
-  `requires` skip is for 1.1.
+- **Package tests.** A kit package's tests live in `packages/<id>/tests/<project>/` and run in the
+  app's vitest projects, over the app: every package's in the kit repository, in an app only those
+  of a package it patches or ejects. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed packages
+  to one run. The rule, its written form and its known gap: §13.6.
 - **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
   the main one, each worktree, each copy — reaches the same test Postgres on :5433, and global
   setup truncates every table, so a shared database meant one checkout's truncate landing in
@@ -1308,7 +1301,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   when the brand has none), `useAppInfo` falls back field by field. A copy rebrands in those two
   places, never in a kit component. A logo or favicon is an
   `https://` URL or a root-relative path into the app's own static assets (`/brand/logo.svg` is
-  `src/ui/public/brand/logo.svg`); anything else stops the Worker at `loadConfig`, and the page
+  `brand/logo.svg` under `apps/web/src/ui/public/`); anything else stops the Worker at `loadConfig`, and the page
   drops a value the same schema refuses. `LogoMark` renders the configured logo as an `<img>` and
   returns to the bundled mark if it fails to load. That `<img>`, and never the bundled mark,
   carries `data-brand-logo`: the stable hook an app styles its logo by, with a plain rule in
@@ -1566,8 +1559,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `<id>:egress-unverifiable`, never zero. At run time `buildAgentTools` refuses a list holding a
   tool with no answer (`ToolEgressUnansweredError`, `tool_egress_unanswered`, naming the tool and
   its unit): chat, an agent run (settled `failed`, never retried) and the MCP server all refuse,
-  and nothing runs — for a tool the gate never saw. A copy that jumps past the release that made it required gets the
-  `tool-egress` manual decision from `kit:upgrade` (§13). **The autonomy tier and the
+  and nothing runs — for a tool the gate never saw. **The autonomy tier and the
   trifecta** (`packages/kit-ai/src/tool-loop/internal/governance.ts`, one pure judge for the gate, the runtime and
   the inventory) are computed from those facts, never declared. A write is `sideEffects: true`;
   egress is `egress: true`, and a tool that does not answer counts as egress; approved means
@@ -2769,486 +2761,393 @@ settled run).
 composers are still where `apps/web`, `apps/cli` and the plugins import the contracts from, so
 moving `src/kit/` into a package also re-points those imports.
 
-## 13. Upgrading a copy
+## 13. The kit and the app
 
-**Rocketflare 1.0 is sealed building blocks plus a scaffold the app owns (D45).** Decided on
-2026-12-01. The preparation (Phase A) is built in this kit; the move into packages (Phase B) is
-not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit repository).
+An app made from the kit holds two kinds of code. **Sealed packages** are the kit's: the same
+bytes in every app, checked by `pnpm kit:verify`, replaced whole by an upgrade. The **scaffold** is
+the app's: copied in once, then edited freely. This section says what each is, how an app changes
+kit behaviour, what the gate runs, how an app takes a later release, and how an app is born.
+Formats and commands in full: `packages/kit-tools/README.md`. The upgrade, step by step for an
+agent: `/rf-upgrade`.
 
-- **What 1.0 is.** The kit's code splits in two. **Building blocks** (engines, services,
-  middleware, hooks, components, table definitions) go into twelve workspace packages,
-  `packages/kit-*`. They are vendored into each app as source, identical in every app, sealed
-  (checked against the hash recorded for the kit version) and replaced whole on upgrade. The
-  **scaffold** (every route, page and their tests, and the files that assemble the app:
-  `src/kit.ts`, `api/index.ts`, `worker.ts`, `App.tsx`, the CLI entry) is copied into the app once
-  and is the app's from then on. 1.0 is the first release with a declared public API and a promise
-  about it (§21).
-- **Why.** Between releases most kit change lands in code copies never edit (MCP, uploads,
-  observability, the units machinery). Copies edit registries, wiring and routes, where kit lines
-  and app lines share a file. Porting every release as a diff made each upgrade a merge, and most
-  of its rejects were mechanical: format drift, an old upgrader running the hop, generated files
-  patched instead of regenerated, the app's look caught in a merge. Sealing the code copies leave
-  alone, and handing over the code they change, removes the merge.
-- **What exists now.** The twelve packages are folder groups inside today's tree, each with the
-  modules it offers, and the kit holds its own imports to those lines. Routes and pages are thin
-  callers, so the security checks sit in the blocks (`.claude/rules/kit/api.md`). `src/kit.ts`
-  assembles the app. The public API has a ledger and a deprecation rule (§21,
-  `docs/KIT-API.md`). Kit guidance is split from the app's (`KIT.md` beside each `CLAUDE.md`,
-  below). The role matrix is app data (`docs/ROLES.md`). A plugin manifest sorts its files into
-  engine and `scaffold` (§16). The 1.x upgrader is `pnpm kit:upgrade`
-  (`packages/kit-tools/bin/upgrade.mjs`, below). **Not built:** the replant. `scripts/upgrade.mjs`
-  is the 0.x refuser (below), kit-only; the 0.x upgrader paragraphs further down describe the code
-  0.x copies run.
-- **The seal: `release.json`, the lock and `kit:verify`.** `packages/kit-tools/release.json` is
-  the release manifest: per sealed package its name, version, resolved third-party versions, a
-  digest, and the sha256 of every file as git stores it (every file git lists under
-  `packages/kit-*/`, tests and docs included; the manifest leaves itself out). The kit commits
-  it and checks it fresh in CI; a copy receives it. The rename never touches a sealed package, so
-  a copy holds the release's bytes under the kit's names (`@rocketflare/kit-*`, and the
-  contracts package `@rocketflare/shared` they import, keep their scope; so do the RLS role
-  `rocketflare_app` and the security sandbox's names). It then writes `.rocketflare.lock.json`:
-  the hash of the manifest it verifies against, each package's digest as shipped (and as patched),
-  and the sha256 of every scaffold file as born, which an upgrade decides by (no merge). `pnpm
-  kit:verify` is the gate's first step: (1) each sealed package's files are the release's bytes;
-  (2) a package `.rocketflare.json` `ownership` records as patched is the release plus
-  `patches/<package>.patch`, applied in memory; (3) an ejected one is skipped; (4)
-  `pnpm-lock.yaml` resolves each package's dependencies to the release's versions, unless the app
-  overrides the name with exactly the version `overrides` records (`{ "<name>": { version,
-  reason } }`). The versions checked are what the package runs on (`dependencies`, optional and
-  peer), plus `devDependencies` for a patched package, whose tests run in the app's gate (unless
-  its patch changes its `package.json`). A package opened for a patch with nothing saved
-  (`patches/<package>.patch` absent) is checked as sealed: clean with a note, and an edit asks
-  for `--save`. It exits 1 on a difference, naming each file and the ways out (undo, copy the
-  file out, record a patch, eject: the `kit:own` commands, each with `--apply` to carry it out),
-  and 2 when it cannot verify (no manifest, a newer format, line endings git rewrote, an
-  `ownership` or `overrides` it cannot read). It needs no git. In the kit repository it
-  holds the tree to the committed manifest, so a package edit regenerates it (CONTRIBUTING.md).
-  Formats and rules: `packages/kit-tools/README.md`. **Gaps:** a 0.x copy has no lock and is not
-  sealed. The lock pins the
-  hash of `release.json`, which only a release (or `--save` with kit-tools ejected) changes:
-  `kit:own` writes the lock's package half and never that hash, so no `kit:own` command can
-  strand an app on a manifest it no longer has.
-- **For an app.** The scaffold is yours to edit, rewrite or delete. A block is used through its
-  public API. When a block does not fit, there are four levels: use it, copy one piece out,
-  record a patch, or eject the whole package (it stops being swapped). `pnpm kit:own`
-  (`packages/kit-tools/bin/own.mjs`) does the last three, and `<piece> release` undoes each. Every
-  command prints its plan and writes nothing; `--apply` carries it out, `--json` prints the plan
-  as data, a second run is a no-op, and in the kit repository it refuses.
-  `kit:own <package>/<file> copy-out [--to <path>]` copies one public `src/` module into the app
-  (default `<home>/<package>/<file less src/>`: `apps/web/src/own` for server and shared modules,
-  `apps/web/src/ui/own` for `kit-ui`, `apps/cli/src/own`, `apps/evals/own`, `apps/web/tests/own`
-  for the test kit, `apps/web/scripts/own` for kit-tools), rewrites its relative imports to the
-  package's public names and the app's importers to the copy, and records
-  `{ mode: "copy-out", to, since }`; the package stays sealed. It refuses a module whose
-  identity matters (a class, which `instanceof` checks; a top-level `let` or `Map`/`Set`, a
-  registry; a `declare module`/`global`), a private or kit-internal one, and one that leans on
-  those, naming patch instead. `kit:own <package> patch --reason "…" [--kind fix|change]` opens a
-  whole package for edits (the guard goes silent there); `patch --save` writes
-  `patches/<package>.patch` (a git-style diff, text files only: a binary change is refused) and
-  the patched digest in the lock. `kit:own <package> eject --reason "…"` (or `--all eject`) makes
-  the package the app's: verify skips it, its tests join the app's gate (the test tiers write
-  the tsconfig and Biome lists), and an upgrade no longer replaces it. **Ejecting every package**
-  (`--all eject`, kit-tools included) is leaving the kit, and the app keeps working: nothing is
-  sealed, `kit:verify` says the app has left the kit and checks nothing, and the copy's gate runs
-  every package's tests over its own app (proved on a renamed copy by the kit's CI). Two things
-  stand down by themselves, and `kit:own` says so in one line: the guard stops steering scaffold
-  edits (generated files are still refused, since the app's own commands still write them), and
-  the update check stops offering releases. `release` on any one package brings both back.
-  Ejecting kit-tools alone makes `kit:upgrade` refuse (the app owns its upgrader), while
-  `kit:verify` still checks the other packages. A package's host tests of a unit the app removed
-  fail once the app owns that package (a `requires` skip is 1.1). `release` gives a piece
-  back: a patch is reversed to the shipped bytes (from the tree if it matches, else the saved
-  patch reversed, git's history, or the upgrade mirror; refused with a recovery line if none
-  holds them, and refused while edits are unsaved unless `--discard`); an eject is re-sealed only
-  if its tree is still the release's, else refused with the diff; a copy-out drops only the
-  record, the copy stays the app's. The record lives in `.rocketflare.json` `ownership` (its one
-  schema, reader and writer: `packages/kit-tools/src/upgrade/ownership.mjs`; a malformed one
-  stops verify, the guard and `kit:own` alike, none guesses). A 0.x copy's `localEdits` is
-  converted on the first `kit:own` run: an entry inside a package becomes an opened patch with
-  no patch file (verify passes while the package is the release's, so the edit is re-made and
-  saved), an entry on scaffold is dropped with its reason shown, scaffold needing no record. Migrations stay in the
-  app's one journal; a kit release adds SQL supplements for what `db:generate` cannot write.
-  Existing copies stay on a pre-1.0 maintenance line (security and serious fixes) and cross to
-  1.0 by a **replant** (re-created on 1.0, their own code carried over), not by `kit:upgrade`.
-- **1.0.0 is exempt from upgrading** (decided 2026-12-03). `REPLANT_RELEASE`
-  (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`) names it, and its porting note says `replant: true`, written by
-  the release from a fragment carrying it, with a notice at its top that an app on 0.x
-  replants rather than ports it (`replantNotice`; the one place naming the replant guide is
-  `REPLANT_GUIDE`, still the plan's name `/rf-replant`). That release alone is exempt from the
-  app-step rule below; the field is refused on any other version. 0.52.3's `kit:upgrade` refuses
-  to carry a copy below it across it, `--force` included, and with no `--to` aims such a copy at
-  the newest 0.x release. An older 0.x copy's own upgrader knows none of this, but it hands every
-  run to the target release's `scripts/upgrade.mjs` (from 0.44.0 on). From 1.0 that file is a
-  permanent refuser over one self-contained library, `scripts/lib/replant.mjs`: whatever the flags,
-  it prints the replant guide, exits 1 and writes nothing. So 1.x keeps it at that path, naming
-  `UPGRADE_ROOT_ENV` and importing only `scripts/lib/` (`tests/kit-only/upgrade-replant.test.ts`
-  runs the released 0.52.2 and 0.52.3 upgraders against it). The refuser and its library are
-  kit-only: a 0.x upgrader reads them from the kit's tag, and a copy made from 1.0 has neither (its
-  `kit:upgrade` is the 1.x upgrader). The SessionStart update
-  check in such a copy still announces 1.0.0, with its CHANGELOG line, which is the replant
-  notice; from 1.0 on the check offers a 0.x copy only the newest 0.x release and names 1.0 as a
-  replant. The 0.52 maintenance line is cut from tag 0.52.2 just before 1.0 reaches `main`.
-- **For a plugin.** A plugin is a unit with two parts: a sealed **engine**
-  (`packages/plugin-<id>`: tables, services, tools, jobs, hooks, components) and a **scaffold**
-  (its routes, pages, nav and tests, copied into `apps/web/src/<id>/` and the app's from then on).
-  The manifest's `scaffold` and `entries` keys record the split today, and `plugin check` warns
-  about what must change before the move (§16). A plugin's sample content, such as the analytics
-  plugin's sample dashboards, is an example delivered through its scaffold.
-- **For upgrades.** The upgrader never merges. Blocks are swapped whole and their patches
-  re-applied; generated files are regenerated; a scaffold file the app has not touched is
-  replaced; a scaffold file the app changed is left alone and the kit's change reported; the
-  app's own files are never touched; the database takes `db:generate` plus supplements. The first
-  step of every upgrade swaps the upgrader itself to the target release.
+**The words** (used this way in every kit document):
 
-**D45 decisions** (the plan's §17 has all 29, numbered as here):
+| Word | Means |
+| --- | --- |
+| **sealed package** | A `packages/kit-*` package: vendored as source, identical in every app, checked by `kit:verify`, replaced whole by `kit:upgrade` |
+| **scaffold** | Every other file the kit ships into an app: routes, pages, the assembly files, the app's tests, the tomls, the guidance. The app owns it from birth |
+| **example** | Demo content an app deletes or replaces with `pnpm examples remove`: the example domains (`example-hr`, `example-sales`), the example agents and CLI commands, the reference plugin `example-feature` |
+| **owned piece** | A sealed package, or one file of one, that the app has taken as its own with `pnpm kit:own` |
+| **copy-out** | One public module copied into the app and imported from there; the package stays sealed |
+| **patch** | A recorded diff over one sealed package, `patches/<package>.patch`, with a reason |
+| **eject** | A whole package unsealed in place: the app's from then on |
+| **release manifest** | `packages/kit-tools/release.json`: every sealed file's hash as the release shipped it |
+| **lock** | `.rocketflare.lock.json`: what this app was born with, or last upgraded to |
+| **the gate** | `pnpm gate`: verify → lint → typecheck → test → build |
+| **public API** | The names a kit package exports and promises (§21, `docs/KIT-API.md`) |
+| **surface** | A part listed in `.rocketflare.json` `surfaces` (an example, an optional feature, a plugin), with an anchor file whose presence says the app still has it |
 
-| # | Choice | Rejected, and why |
-|---|---|---|
-| — | Blocks are vendored as source, npm-shaped, with the kit's names inside | Real npm packages now: a build, a registry and coordinated releases. Translated names: every app's blocks would differ, and drift returns |
-| — | Routes and pages are never sealed | Mountable route modules: routes are what an app changes most |
-| 1 | Eject unseals one package in place; a partial eject is allowed at any layer | Ejecting upward in a cascade: a low-level eject costs everything |
-| 2 | A ledger with signature hashes, a one-minor deprecation, one version for every package | No contract: every release breaks every app. Per-package semver: a maintainer burden |
-| 4 | One migration journal, the app's; supplements from the kit | Two journals: unproven in drizzle-kit, a baseline on live databases, split ownership |
-| 6 | Cross to 1.0 at once; existing copies replant | Sealing piece by piece with an in-place upgrader: months of half-and-half |
-| 8 | A plugin is a sealed engine plus a scaffold | Sealing plugin pages: plugin UI is nearly always changed |
-| 11 | The upgrader never merges | Keeping the three-way merge: the source of the field reports |
-| 14 | The only sealed routes are protocol endpoints an outside specification defines (§8.12 of the plan) | No exception: stale copies of security-critical endpoints |
-| 18 | A plugin's dashboards and similar content are examples, scaffolded and app-owned | Sealing them in the engine: they are the app's content |
-| 20 | Twelve packages | Seventeen: every cross-package import becomes ledgered API |
-| 27 | The role matrix is app data | Subtracting with CASL `cannot`: measured not to work |
+### 13.1 Sealed packages and the scaffold
 
-**The words** (used this way in the kit's documents):
+- **Sealed packages.** Twelve packages hold the kit's code: contracts, core, ai, agents, mcp,
+  platform-cloudflare, ui, sdk, cli, and the three that build and test an app, tools, testkit and
+  evals. Each `README.md` says what it holds, how to test it and where a new thing goes. An app,
+  a domain or a plugin imports their public subpaths only (§21). Every app holds the release's
+  bytes under the kit's names: the rename never touches a package, so `@rocketflare/kit-*`,
+  `@rocketflare/shared` (every package depends on it), the RLS role `rocketflare_app` and the
+  security sandbox's names are the same in every app.
+- **Why sealed.** Most kit change lands in code an app never edits (MCP, uploads,
+  observability, the units machinery). Replacing that code whole on upgrade removes the merge
+  that made every 0.x upgrade slow and error-prone.
+- **The scaffold.** Every route and page, the files that assemble the app (`src/kit.ts`,
+  `api/index.ts`, `worker.ts`, `ui/App.tsx`, `apps/cli/src/cli.ts`), the unit lists, the tomls,
+  `package.json`, the app's tests and the guidance. Routes and pages are thin: the security checks
+  sit in the packages (`.claude/rules/kit/api.md`). An app edits, rewrites or deletes scaffold
+  without asking anyone; an upgrade replaces a scaffold file only while the app has not changed it
+  (13.7).
+- **Plugins.** A plugin is a unit with two parts: an engine (tables, services, tools, jobs,
+  components) and a scaffold (routes, pages, nav, tests), recorded by its manifest's `scaffold` and
+  `entries` keys (§16). Its engine is not yet a sealed package: `packages/plugin-*` is sealed by the
+  guard by rule, but `kit:verify` and `kit:own` know `kit-*` packages only.
 
-| Word | Means | Not |
-|---|---|---|
-| **example** | Demo content an app deletes or replaces: the example domains (`example-hr`, `example-sales`), the example agents and CLI commands, the reference plugin `example-feature`, a plugin's sample data (the analytics plugin's sample dashboards). Removing them is meant to be one step, the examples command (being built) | the routes and pages an app keeps and edits |
-| **scaffold** | Files copied into the app that the app then owns and edits: the kit's routes, pages and assembly files, and a plugin's (its manifest's `scaffold`) | demo content |
-| **surface** | A replaceable part listed in `.rocketflare.json` (`example`, `optional-feature`, `plugin`, …) that the upgrader ports or skips | the names a package exports |
-| **public API** | The names a kit package exports and promises (`docs/KIT-API.md`, the ledger) | a manifest surface |
-| **building block** | Code in a sealed package, called by the app, edited only by copy-out, patch or eject | scaffold |
+### 13.2 `kit:verify`: the seal
 
-**A renamed copy with deleted examples still absorbs later kit releases (D27).**
+`pnpm kit:verify` is the gate's first step, so every gate checks the seal. It reads two files.
 
-- **`.rocketflare.json`**: kit `{id, repo, version, commit}`, the app's names (`app === null` means
-  "this is the kit", asked only through `readManifest()`), `history[]`, `retiredSurfaces`
-  (never deleted), and the **surface manifest**. Surfaces are `example`, `optional-feature` and
-  `plugin`, each with an anchor file whose existence is its presence (delete the anchor to opt
-  out). An `optional-feature` surface lists only its scaffold (route, page, nav and Home entries,
-  registration lines): removing it leaves the kit's services in place. An
-  `example` surface also carries its `remove` recipe — the lines it owns in files it does
-  not (`edits`), the commands run after (`run`), the steps left to a person (`steps`), or `keep`
-  with the reason it is never removed — which `pnpm examples remove <id…>|--all [--apply]`
-  (`packages/kit-tools/src/plugins/internal/examples-lib.mjs`) carries out after printing the plan, refusing an example a
-  remaining one `requires`; `kit:upgrade` writes the target's recipes into a copy's manifest at
-  the stamp, since the manifest is never ported. Every other path is `neverPort`, `kitOnly`, `manual` or `core`; the kit's own
-  `tests/kit-only/kit-manifest.test.ts` requires 100% coverage — an app's new paths never appear in
-  a kit diff, so a copy owes the manifest nothing for them.
-- **Kit-only files** (`kitOnly`): what is true of the kit repository and of nothing made from it.
-  Its tests (`apps/web/tests/kit-only/**`, vitest projects `kit-only` and `kit-only-ui`) — porting
-  notes and the root version being the kit's, the release/rename machinery, the maintainer hooks,
-  plugin CI, the manifest's kit-state claims, the kit's doc guards, the package map's guards, the
-  kit's exact composition, and the tests of the maintainer tooling (`scripts/**`, the rf-security
-  runner) — while the tests of the tooling a copy runs are kit-tools' own
-  (`packages/kit-tools/tests/`, shipped with it) —
-  which the kit's gate runs (`pnpm test` names the project only while its directory exists); its
-  workflows (`kit.yml`, `plugin-ci.yml`, `plugin-matrix.yml`); its maintainer scripts
-  (`release.mjs`, `plugin-matrix.mjs`, the two nudges and `nudge-lib`, `default-plugins.mjs`, `install.sh`); and its
-  project files (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, the pending porting notes
-  `docs/upgrades/unreleased.md` and the fragments in `docs/upgrades/unreleased/`). `packages/kit-tools/bin/rename.mjs` deletes them when a
-  copy is born, and with them every package.json script (`kit:release`) and `.claude/settings.json`
-  hook that names one (`stripKitOnlyWiring`, `stripKitOnlyHooks`); it also writes the app its own
-  `SECURITY.md`, drops `retiredSurfaces` and records the scripts it removed as `kitOnlyScripts`,
-  which `/rf-agent-docs`'s check reads so kit text naming them ("in the kit repository only") is
-  not a failure in a copy. `classifyPath` never ports one (the TARGET kit's list too, and `KIT_ONLY_PATHS` is the
-  floor for a pre-0.15.8 manifest); `tests/config/kit-manifest.test.ts` fails a copy that carries
-  one or a script or hook that calls one, and `kit.yml`'s renamed-copy gate asserts none survive
-  and passes at an app version (`1.2.3`).
-- **Guidance has one owner per file** (`guidance` in `.rocketflare.json`, read from the TARGET
-  release like `kitOnly`). The kit's (`guidance.kit`): the root and every per-directory `KIT.md`,
-  `.claude/rules/kit/`, the `rf-*` skills, and the kit's documents (`SETUP.md`, `docs/CONCEPTS.md`,
-  `docs/DEPLOY.md`, `docs/RLS.md`, `docs/ROLES.md` and the rest the list names). The app's
-  (`guidance.app`): every `CLAUDE.md`, which opens with `@KIT.md` so Claude Code loads the kit's
-  text with it (an import counts against the 40,000-character cap as a file of its own, so each
-  half has the whole cap), `.claude/rules/app/` (any rule outside `kit/` is the app's), its own
-  skills and `docs/app/`. A plugin's guidance is the plugin's: a surface is classified before
-  `guidance`, so `plugins/<id>/CLAUDE.md` is never the app's and an absent feature's `KIT.md` is
-  never written. `.claude/settings.json` stays `manual`: Claude Code reads one shared project
-  settings file, so kit hooks cannot live apart from the app's; each kit hook entry calls a
-  kit-owned script and stays stable. `AGENTS.md` symlinks to the root `CLAUDE.md`. In a fresh copy
-  every `CLAUDE.md` is the kit's stub: the import and an ownership comment (the root adds a
-  `## This app` heading, which `/rf-adapt` fills). The 1.x `kit:upgrade` never writes an
-  app-owned guidance file and replaces a kit one only while the app has not changed it (else the
-  kit's diff); the 0.x one classes a changed kit-owned
-  file `replaced` (written whole, never patched) after moving the copy's own text out of it into
-  the app's file beside it (`packages/kit-tools/src/upgrade/guidance-split.mjs`: blocks equal to any kit release's are
-  the kit's; the rest is loaded app text, or, when it resembles a kit line, kept in an HTML comment
-  for a person); an app-owned file is `skipped-app-owned`, and only created, from the kit's stub,
-  when missing in a directory the copy has. The release that splits a copy is `guidance-split`.
-- **No test judges the checkout it runs in**: config tests travel into every copy, which is renamed
-  and then provisioned with real ids, so the toml patcher's tests run on a snapshot of the shipped
-  tomls, and the kit's own files are judged by `kit.yml` and `tests/kit-only/`.
+- **The release manifest**, `packages/kit-tools/release.json`: for each sealed package, its name,
+  version, resolved third-party versions (`dependencies` and `devDependencies`), a digest, and the
+  sha256 of every file git lists under `packages/kit-*/` (tests, READMEs and `CLAUDE.md` included;
+  the manifest leaves itself out). The kit commits it and checks it fresh; an app receives it and
+  never edits it.
+- **The lock**, `.rocketflare.lock.json`: the hash of the release manifest the app verifies
+  against, each package's digest as shipped (and as patched), and the sha256 of every scaffold file
+  as born. The rename writes it when an app is born; `kit:own` writes its package half;
+  `kit:upgrade` rewrites it. The kit repository has none.
+
+It checks four things:
+
+1. each sealed package's files are the release's bytes: nothing changed, missing or extra;
+2. a patched package is the release plus `patches/<package>.patch`;
+3. an ejected package is skipped (the app's own);
+4. `pnpm-lock.yaml` resolves each package's runtime dependencies to the release's versions (and a
+   patched package's dev dependencies too), unless `.rocketflare.json` `overrides` records the
+   version the app chose, with a reason.
+
+Exit 0 is clean. Exit 1 names each file that differs and the ways out, as exact commands: undo
+it, copy the file out, record a patch, or eject the package (13.3). Exit 2 means it cannot verify:
+no manifest, a format newer than it reads, line endings git rewrote (`core.autocrlf`), or an
+`ownership` or `overrides` record it cannot read. It needs no git: without one it walks the
+folders. `--save` records the packages in the lock once the tree is clean. In the kit repository
+it holds the tree to the committed manifest, so an edit under `packages/kit-*` is followed by
+regenerating it (CONTRIBUTING.md, "The release manifest").
+
+### 13.3 Changing kit behaviour: four levels
+
+Take the first level that works. Each step down costs the app more at every upgrade.
+
+| Level | Command | The app maintains | An upgrade |
+| --- | --- | --- | --- |
+| **1. Use the public API** | none | nothing | replaces the package |
+| **2. Copy one file out** | `pnpm kit:own <package>/<file> copy-out [--to <path>]` | that one file | replaces the package; writes the original's diff for the app to read |
+| **3. Patch** | `pnpm kit:own <package> patch --reason "…" [--kind fix\|change]`, edit, then `pnpm kit:own <package> patch --save` | a recorded diff, `patches/<package>.patch` | replaces the package, then re-applies the patch; refuses if it no longer applies |
+| **4. Eject** | `pnpm kit:own <package> eject --reason "…"` | the whole package | leaves it alone; writes the kit's diff |
+
+- **1. Use the public API.** Most changes need no ownership at all: a domain's or a plugin's
+  slots (§16, §20), `@rocketflare/kit-sdk`, the packages' public subpaths, config vars, the role
+  matrix (`docs/ROLES.md`), the theme tokens. Scaffold is already the app's: change a route, a
+  page or `kit.ts` directly.
+- **2. Copy-out** is for one public module the app wants different, typically a UI component.
+  The module is copied to `<home>/own/<package>/<file less src/>` (`apps/web/src/own/…` for server
+  and shared modules, `apps/web/src/ui/own/…` for kit-ui, `apps/cli/src/own/…` for kit-cli; `--to`
+  picks another place). Its relative imports become the package's public names, and the app's
+  importers are rewritten to the copy. The package stays sealed, so code inside the kit still uses
+  the original. A module whose identity matters is refused, with patch named instead: a class
+  (`instanceof` checks), a top-level `let`, `Map` or `Set` (a registry), a `declare module`; so is a
+  private or kit-internal module, and one that imports either.
+- **3. Patch** is for a small change inside a package. `patch` opens the package: the guard goes
+  silent there and `kit:verify` checks it as sealed until something is saved. Edit, then
+  `patch --save` writes `patches/<package>.patch` (a git-style diff, text only) and the patched
+  digest in the lock. `--kind fix` marks a kit bug worth reporting upstream; `change` is the app's
+  own choice. The package's tests now run in the app's gate (13.6).
+- **4. Eject** is for a package the app reshapes. It stays where it is and no import changes;
+  `kit:verify` skips it, its tests run in the app's gate, Biome lints it, and an upgrade leaves it
+  alone. Ejecting a patched package drops its patch file.
+
+**Every `kit:own` command is a plan** until `--apply`; `--json` prints the plan as data; a second
+run says nothing changed; in the kit repository it refuses. `pnpm kit:own` alone lists what the app
+owns. An applied plan writes the record, the lock's package half and the test tiers, formats what
+it wrote with Biome, then runs `kit:verify`. Show the user the reason you recorded.
+
+**Giving a piece back:** `pnpm kit:own <piece> release --apply`. A patch is reversed to the
+shipped bytes (refused while edits are unsaved, unless `--discard`). An eject is re-sealed only if
+the package is still the release's; otherwise it is refused with the diff. A copy-out drops only the
+record: the app's copy stays the app's.
+
+**The record** is `.rocketflare.json` `ownership`, one schema read by `kit:verify`, the guard, the
+test tiers, `kit:own` and `kit:upgrade` (`packages/kit-tools/src/upgrade/ownership.mjs`):
+
+```jsonc
+"ownership": {
+  "kit-mcp": { "mode": "patch", "kind": "fix", "reason": "Fixes the listing order after a reconnect", "since": "1.0.0" },
+  "kit-agents": { "mode": "eject", "reason": "The run engine is reshaped for this app's queue", "since": "1.0.0" },
+  "kit-ui/src/components/agents/RunStatusBadge.tsx": { "mode": "copy-out", "to": "apps/web/src/ui/own/kit-ui/components/agents/RunStatusBadge.tsx", "since": "1.0.0" }
+}
+```
+
+A reason is at least 20 characters and says why. A malformed record stops `kit:verify` (exit 2),
+`kit:own` and `kit:upgrade`, and the guard holds the turn naming it: none of them guesses. A 0.x
+`localEdits` record is converted on the first `kit:own` run.
+
+### 13.4 Leaving the kit
+
+`pnpm kit:own --all eject --reason "…" --apply` ejects every package, kit-tools included. The app
+keeps working: nothing is sealed, `kit:verify` says the app has left the kit and checks nothing,
+and the gate runs every package's tests over the app (the kit's CI proves this on a renamed copy).
+Two things stand down by themselves, and `kit:own` says so: the guard stops steering scaffold
+edits (generated files are still refused, because the app's own commands still write them), and
+the update check stops offering releases. `release` on any one package brings both back.
+Ejecting kit-tools alone makes `kit:upgrade` refuse, because the app now owns its upgrader;
+`kit:verify` still checks the other packages.
+
+### 13.5 The guard
+
+`packages/kit-tools/bin/guard.mjs`, one Claude Code hook entry for `SessionStart`, `PreToolUse`,
+`PostToolUse` and `Stop`. Its map (`packages/kit-tools/src/guard/internal/kit-guard-rules.mjs`)
+has four tiers, checked in this order:
+
+| Tier | Paths | What happens |
+| --- | --- | --- |
+| **generated** | worker types, `docs/plugin-api.md`, the unit doors, the migration journal, `pnpm-lock.yaml`, `release.json`, the lock, the plugin barrels | refused every time, naming the command that regenerates it |
+| **sealed** | every file under `packages/kit-*/` and `packages/plugin-*/`, their `README.md` and `CLAUDE.md` included | refused every time, naming the three `kit:own` commands for the path and the seam that usually fits; silent for a package recorded as patched or ejected, and for an app's copy-out |
+| **open** | the examples, Home and its registries, the theme tokens and logo, `docs/design/`, the app's guidance, and every path no rule names | no friction |
+| **steer** | scaffold the kit ships and an app often changes: the Worker entry, `api/index.ts`, the auth routes, the plugin seam files, the kit's route files, `scripts/**`, `apps/web/tests/config/**`, the kit's guidance | the first edit in a session is refused once with the seam that usually fits; made again, it goes through. No record: the file is the app's |
+
+At `Stop`, a sealed file changed in the working tree (by any tool, Bash included) in a package the
+app does not own holds the turn once, naming `pnpm kit:verify` and `pnpm kit:own`; so does a
+malformed `ownership` record, a thin reason, or a 0.x `localEdits` key left to convert. The same
+hook runs the UI lint (`pnpm design:lint`, `.claude/rules/kit/ui.md`). The core half runs in an
+app (`app != null`) or with `ROCKETFLARE_GUARD=1`; the UI lint wherever the guard is on.
+`guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off. In an app
+that has left the kit (13.4) only the generated tier remains.
+
+### 13.6 The gate in an app
+
+`pnpm gate` runs verify → lint → typecheck → test → build, the same command in the kit, in an app
+and in CI. What it reads differs:
+
+- **The app's own tests always run**: conformance (the route, roles, RLS and driver suites over the
+  app as composed), the scaffold's tests, and the examples' tests, all under `apps/`. An app test
+  asserts over what the app composes, never over the kit's list: `@rocketflare/kit-testkit`'s
+  `fixtures/composition` gives `composes(unit)` and `composedUnits()`, and a conformance suite named
+  for a unit (`conformance(…, { unit })`) runs only when the app composes it.
+- **A package's own tests** (`packages/<id>/tests/<project>/`) run in the kit for every package,
+  and in an app only for a package it patches or ejects: they test the kit's code, which a sealed
+  package's verified bytes already prove. The answer is `packages/kit-tools/src/gate/test-tiers.mjs`;
+  `pnpm test` and `pnpm gate` print it in one line. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds
+  sealed packages for one run. The tsconfig includes and Biome's skip list say the same thing in
+  writing (`node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them; `kit:own` runs it).
+- **Biome** lints the scaffold and owned packages only: a sealed package is skipped, so the app's
+  lint settings cannot fail files it may not edit.
+- **An owned package's tests can fail where the app removed a unit they test** (a patched kit-ai
+  in an app without knowledge fails its knowledge tests). That is accepted in 1.0, and only an owned
+  package's tests can do it. For an ejected package the tests are the app's own: adapt or delete
+  them. For a patched package, give it back (`pnpm kit:own <package> release`) if the change can
+  live elsewhere, or keep the failing tests until a `requires` skip arrives (planned for 1.1).
+- **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only
+  (`apps/web/tests/kit-only/`) and never reach an app. An app that wants its own nav pinned writes
+  its own scaffold test.
+
+### 13.7 Upgrading within 1.x
+
+`pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]`
+(`packages/kit-tools/bin/upgrade.mjs`). Without `--apply` it plans: it writes only under
+`.upgrade/` and says exactly what `--apply` would do. **It never merges**: every file is replaced
+whole or left alone.
+
+**Before anything, it refuses** (exit 1, nothing written to the app, the reason and the ways out
+printed) when: the app is below 1.0.0 (13.8); the lock is missing; the git tree is not clean;
+`.upgrade/` is not git-ignored; `ownership` or `overrides` is malformed; kit-tools is ejected;
+`kit:verify` is not clean; `kit.repo` is not set; or the target is not a release or is older than
+the app's. On the same release it prints `Already on …`.
+
+**Then it fetches and checks.** It fetches `kit.repo` into `.upgrade/kit.git`, writes the app's
+release and the target under `.upgrade/<version>/tree/`, refuses any path that is not a plain file
+inside the repository, and checks each tree against its own `release.json`; the app's release
+manifest must hash as the lock says. Tags are not signed, so this proves a release is whole, not
+who published it; the report names the commit. **The target's upgrader decides:** the app's
+`kit:upgrade` hands the run to the target release's `bin/upgrade.mjs` (a patched kit-tools is
+patched first), so a fix to the upgrader reaches the upgrade that crosses it.
+
+**What happens to each kind of file:**
+
+| Kind | On upgrade |
+| --- | --- |
+| Sealed package | replaced by the target's files |
+| Patched package | replaced, then the patch applied by exact lines (a hunk may move, never fuzz) and saved again; if one hunk does not apply, the whole upgrade is refused, naming the hunks |
+| Ejected package | left alone; the kit's diff is written for the app to read |
+| Copied-out file | the app's copy left alone; the original's diff is written |
+| Scaffold file the app has not changed | replaced by the target's file in the app's names, when the lock hash and the base release's file (rendered as the rename rendered it) both say it is still the kit's |
+| Scaffold file the app changed, wrote at birth, or deleted | left alone (deleted stays deleted); the kit's diff is written |
+| New file in the release | added, unless the app already has a file there, or it belongs to an example or feature the app removed, or to an example new in the release |
+| File the release deleted | deleted if untouched; kept, with the diff, if the app changed it |
+| Generated files | regenerated |
+| Database | a migration file written by `drizzle-kit generate` when a table changed (never a database); SQL supplements run at the next `db:migrate` (§4) |
+| `.rocketflare.json` | only `kit`, `history` and the keys the release owns; the app's keys are never taken from the release |
+
+The unit lists and the app's guidance (`CLAUDE.md`, `.claude/rules/app/`, `docs/app/`) are never
+written. A kit guidance file (`KIT.md`, `.claude/rules/kit/`, an `rf-*` skill, a kit document) is
+scaffold like any other: replaced while the app has not changed it, left alone with the diff
+otherwise.
+
+**`--apply`** checks the tree is still clean, writes every file, then runs, stopping at the first
+failure: `pnpm install`, the generators (`plugin-api-doc`, `unit-doors`, `pnpm types`),
+`drizzle-kit generate --name kit-<version>`, `kit:verify --save`, `test-tiers --write`, and
+`pnpm gate` (`--no-gate` stops before it). It never commits. `.upgrade/<version>/state.json`
+records how far it got.
+
+**The report**, `.upgrade/<version>/report.md` for a person and `report.json` for an agent (its
+shape is fixed: fields may be added, none renamed), has one section per class, each naming its
+files: packages replaced, patches re-applied, ejected packages, copied-out files whose original
+changed, scaffold replaced, added, removed, changed by the app, own since birth, deleted by the app,
+new files skipped, `.rocketflare.json`, regenerated files, dependencies and overrides, database,
+export changes, the porting notes' steps, and the commands with their state. Every diff it names is
+under `.upgrade/<version>/diffs/`.
+
+**Undo:** `git checkout -- . && git clean -fd`, then `pnpm install`. The tree was clean when it
+began and nothing outside it but the ignored `.upgrade/` was written. `.upgrade/` is a cache:
+deleting it is always safe.
+
+### 13.8 Crossing from 0.x: the replant
+
+An app on 0.x does not upgrade to 1.0.0. It replants: a new 1.0 app is made and the old app's own
+code is carried into it. **The replant is not shipped yet.** What exists today:
+
+- 0.52.3's `kit:upgrade` refuses any target from 1.0.0 on, whatever the flags, and with no `--to`
+  offers the newest 0.x release. An older 0.x upgrader hands its run to the target release's
+  `scripts/upgrade.mjs`, which in 1.x releases is a refuser: it prints the replant guide, exits 1
+  and writes nothing. The kit keeps that file for this purpose; an app made from 1.0 does not have
+  it.
+- The SessionStart update check tells a 0.x app that 1.0 is a replant, not an upgrade, and offers
+  only the newest 0.x release.
+- The plan for the replant: §18 "Replant: how an existing copy crosses" of the kit's
+  `docs/plans/hybrid-kit-1-0.md`. Fixes for 0.x apps ship on a 0.x maintenance line.
+- 1.0.0 is the release a replant lands on. Its porting note says `replant: true` and opens with
+  that notice; it is the one release exempt from the rule that a breaking change ships an app step
+  (13.10).
+
+### 13.9 How an app is born
+
+`packages/kit-tools/bin/rename.mjs` turns a clone of the kit into an app (`/rf-adapt` drives it).
+
+- **`.rocketflare.json`** holds what a person writes or reads: the kit it came from (`{ name,
+  repo, version, commit }`), the app's names (`app`; null means "this is the kit", asked only through
+  `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, the surfaces
+  (each with an anchor file whose presence says the app has it), and the path lists `kitOnly`,
+  `neverPort`, `manual`, `core` and `guidance`. `kit:upgrade` updates only `kit`, `history` and the
+  keys the release owns.
+- **The lock** is written after the rename's install (13.2). The rename skips every sealed package,
+  so the app's first `kit:verify` is clean.
+- **Kit-only files** (`kitOnly`) are true of the kit repository and of nothing made from it: its
+  own tests (`apps/web/tests/kit-only/`, projects `kit-only` and `kit-only-ui`), its workflows, its
+  maintainer scripts (`scripts/`), `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md` and the pending porting
+  notes. The rename deletes them, with every `package.json` script and `.claude/settings.json` hook
+  that names one, and records the removed scripts as `kitOnlyScripts` (which `/rf-agent-docs`
+  reads). `apps/web/tests/config/kit-manifest.test.ts` fails an app that still carries one. The
+  tooling an app runs is kit-tools', tested in `packages/kit-tools/tests/`.
+- **Guidance has one owner per file** (`guidance` in `.rocketflare.json`). The kit's: the root and
+  every per-directory `KIT.md`, `.claude/rules/kit/`, the `rf-*` skills, and the kit's documents
+  (`SETUP.md`, `docs/CONCEPTS.md`, `docs/DEPLOY.md`, `docs/RLS.md`, `docs/ROLES.md` and the rest
+  of the list). The app's: every `CLAUDE.md`, which opens with `@KIT.md` so Claude Code loads the
+  kit's text first (an import counts against the 40,000-character cap as a file of its own),
+  `.claude/rules/app/`, its own skills, and `docs/app/`. A plugin's guidance is the plugin's.
+  `.claude/settings.json` stays the app's: each kit hook entry calls a kit-tools bin. In a fresh
+  app every `CLAUDE.md` is a stub: the import and an ownership comment (the root adds `## This
+  app`, which `/rf-adapt` fills). The 0.x line moved an app's text out of kit guidance files
+  (`packages/kit-tools/src/upgrade/guidance-split.mjs`); the 1.x upgrader does not.
 - **Runtime names: the app's, and the kit's.** Kit code names no app. The app's names arrive as
-  config or from its own files: `APP_SLUG` (`src/brand.ts` `slug`, no kit default) gives the jobs
-  queue `<slug>-jobs` (`isJobsQueue`, which the tomls' queue names must match) and the API-key
-  prefix `<snake>_` (the stored handle is that prefix and 8 more); `APP_NAME` and `EMAIL_FROM`
-  default from `BRAND.name`; the CLI's command, env prefix, config directory and key prefix are the
-  `NAMES` literal in `apps/cli/src/cli.ts`. The rename writes the slug and checks the CLI literal
-  (row a). The kit's own names are the same in every app and the rename keeps them (`KIT.fixed`,
-  `KIT.fixedPatterns`): `KIT_NAME` (the OTLP scope, the reserved plugin-id word), the
-  `rocketflare.<x>` span attributes and Symbols, the signed-state HKDF label, the eval targets,
-  the tooling switches and the two theme names. The kit-only `runtime-names-guard.test.ts` fails on
-  any other mention of the kit in kit-package source; `runtime-names-rename.test.ts` shows which
-  names a rename moves. The rename never touches a sealed package, so the RLS role
-  (`rocketflare_app`), the test-database stamp and the demo seed's salt are the kit's in a copy
-  born now. **Known gaps:** a 0.x copy holds data under its own spelling of those three (the
-  rename translated them then), which its replant must carry; a copy made before this change
-  carries `<slug>.*` attributes, a `<slug>:` signed-state label and `<slug>-*` eval targets until
-  its replant.
-- **A copy's version is its own**: the rename restarts the root `package.json` version at `0.1.0`
-  and empties `CHANGELOG.md` (`restartAppVersion`, only while the root version is still the kit's),
-  so an app's releases never read as kit releases. Which kit it came from lives in one place,
-  `.rocketflare.json` `kit.version`; the upgrade never ports the root version or `CHANGELOG.md`
-  (`manual` / `neverPort`), so the two numbers never meet again.
-- **Porting notes** (kit repository only): one `docs/upgrades/X.Y.Z.md` per release (frontmatter +
-  four headings). A pending change is a fragment, `docs/upgrades/unreleased/<slug>.md` (one per
-  PR, so parallel PRs never conflict; `unreleased.md` still accumulates entries too). `kit.yml`
-  fails a PR touching `apps/**`/`packages/**` without a fragment or an entry, and refuses a
-  malformed fragment; the tag gate refuses a release without its note or with a fragment left
-  over. `pnpm kit:release` writes everything: it folds the fragments and `unreleased.md` into one
-  note (`mergeNotes`: frontmatter unioned, `order: first` first, steps renumbered), then deletes
-  the fragments. An app writes none: `kit:upgrade` reads the notes from the
-  kit's mirror, not from the copy's `docs/upgrades/`, and the copy releases by bumping its root
-  version and tagging. **A breaking change ships an app-side step**: app code is invisible to the
-  plugin matrix, so a contract change (a field becoming required, a removal) comes with a
-  mechanical step in `kit:upgrade` — a manual decision `decision:<id>` or a codemod
-  `codemod:<id>`, registered in `APP_STEPS` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`) — and the fragment
-  names it in `app_steps: [...]` beside `breaking: true`. `pnpm kit:release` refuses a release
-  with a breaking part that names none, or names one `kit:upgrade` does not have — except the
-  replant release (1.0.0, above), which no copy ports.
-- **Roll-ups**: a copy jumping a series reads one document, `docs/upgrades/rollups/<a>-<b>.md`,
-  which orders that series' notes (breaking steps, decisions, what waits for configuration) and
-  points into them; linked from `CHANGELOG.md` and `docs/upgrades/README.md`. Prose only, read by
-  no tool: `kit:upgrade` targets a version, not a series, and neither prints a roll-up nor
-  offers an LTS line yet.
-- **Manual decisions**: when the notes a jump crosses name `decision:<id>`, the upgrade report
-  lists what needs answering in the copy's tree (after `--apply`, the tree it just wrote), however
-  many releases the jump spans. `pnpm kit:upgrade --decide <id>` walks it: on a terminal, one
-  question per item and ONE confirmation that writes every answer, then Biome; without one (an
-  agent's run) it writes the proposals to `.upgrade/decisions/<id>.json` for the person to
-  confirm, and `--decide <id> --apply` writes them. The one in the 0.x line is `tool-egress`
-  (`scripts/lib/egress-decision.mjs` in the 0.x releases): every app-owned tool without an `egress` answer — its
-  domains, core it appended to, any plugin not owned by a repository of its own; never a terminal
-  tool — with an answer proposed from a static read of the handler and the functions it calls
-  (fetch, email, a webhook, an outside URL, a publish or a remote MCP call → `true`; only the
-  database → `false`; a queue, an unreadable package or nothing either way → no proposal, ask),
-  the line it rests on, and the question *Can this tool send your data outside your organisation
-  (to another service, email, webhook, or the internet)?*
-- **The 1.x upgrader**: `pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]`
-  (`packages/kit-tools/bin/upgrade.mjs`; the plan `src/upgrade/upgrade-plan.mjs`, the run
-  `upgrade-run.mjs`, the report `upgrade-report.mjs`, fetching `release-tree.mjs`). A plan by
-  default; `--apply` writes it. It needs a copy on 1.0.0 or later with its lock, a clean git tree,
-  `.upgrade/` ignored, a readable `ownership`, kit-tools not ejected and `kit:verify` clean; each
-  refusal says why and writes nothing to the app. It fetches `kit.repo` into `.upgrade/kit.git`
-  (blobless) and writes the base and target trees to `.upgrade/<version>/tree/`, every path
-  checked (`repo-paths.mjs`) and each tree checked against its own `release.json`; the base's
-  manifest must hash as the lock says. Tags are not signed: that proves a release whole, not who
-  made it, and the report names the commit. **The target's upgrader decides**: the copy's runs the
-  target's `bin/upgrade.mjs` from the tree (or a patched copy of kit-tools under
-  `.upgrade/<version>/handover/`, when the app patches it) with `KIT_UPGRADE_ROOT` and
-  `--no-fetch`; that code imports only `node:` and relative files. Everything is decided before
-  the first write. A sealed package is replaced by the target's files; a patched one is replaced,
-  then its patch applied by exact lines (a hunk may move, never fuzz) and saved again, and one
-  that does not apply refuses the upgrade, naming the hunks and the ways out; an ejected one is
-  left with the kit's diff; a copied-out original's change is written as a diff. A scaffold file
-  the lock says is untouched, and that the base release rendered into the app (the rename's
-  translation, the kit-only stripping, the tiers, the app's Biome) gives byte for byte, is
-  replaced by the target rendered the same way; any other is left alone with the kit's diff. The
-  unit lists and the app's guidance are never written; a new file is added unless the app has one
-  there, or it belongs to an example (a new one, or one the app removed). **No three-way merge.**
-  Then it runs `pnpm install`, the generators, `drizzle-kit generate` (a migration file; never a
-  database), `verify --save`, the test tiers and the gate, stopping at the first failure; the
-  report (`.upgrade/<version>/report.{md,json}`) says where it got to. Undo is
-  `git checkout -- . && git clean -fd`: nothing is written outside the tree but the ignored
-  `.upgrade/`, and nothing is committed. **Gaps:** no rename of a file across releases is
-  followed (the old path is removed, the new one added); dependencies are ranges, not a catalog,
-  so `pnpm install` may resolve versions the release was not tested with (`kit:verify` names
-  them); the kit's change to a guidance file the app edited is a diff, not the 0.x split.
-- **The 0.x upgrader** (`scripts/upgrade.mjs` up to 0.52.3; from 1.0 that path is the refuser
-  above, kit-only). The function names in this and the next paragraph are the 0.x releases'
-  `scripts/lib/upgrade-lib.mjs`; 1.x has none of them. A blobless mirror in `.upgrade/`. It classifies paths, drops absent
-  surfaces and plugin-owned files (a vendored plugin's are ported as core — it has no release chain
-  of its own), translates through the same `applyReplacements()` as the rename,
-  then patches. A file whose patch no longer applies (usually hunk context the copy's own formatter
-  moved — import order) is merged 3-way with `git merge-file` (base = the old kit file, theirs =
-  the new one, both translated and then formatted by the copy's own Biome over stdin —
-  `formatText` — so a line a shorter name let Biome join, or an import it re-sorted, is not a
-  conflict; a copy file equal to the formatted base simply takes the formatted target); a clean
-  merge is taken and staged, a conflicting one becomes a `*.rej`, or conflict markers in place
-  under `--3way`. In a markdown file, a rejected hunk that only removes lines, none of them still in the copy's file,
-  is dropped from the reject as already applied (`dropAppliedRemovals`): the copy never took that
-  text, so there is nothing to remove. A `manual` file the kit changed gets the same merge as a starting point under
-  `.upgrade/work/<v>/merged/`, never written into the tree; its kit-website links are repaired
-  first, as the tree's are, and `.claude/settings.json` and the `package.json` files lose every hook and script
-  naming a `kitOnly` file on both kit sides first, as the rename removed them. A migration file
-  gets no merge (only its `reference/` copy), and a move whose target is `kitOnly` is not listed
-  as one to carry edits across. A `manual` entry the kit's own manifest dropped between the two
-  ends (`retiredManual`) stops counting as manual for the run, though the copy's list still names
-  it (`.rocketflare.json` is never ported): a file the kit deleted with its entry is a plain
-  deletion, removed under `--apply-deletes`. The blobs of both ends are fetched in one round trip before the
-  plan reads them (`prefetchTrees`, missing blobs only); fetched lazily, one request each, a
-  first plan took minutes. `--continue` resolves a `kit.commit` of null (or a tag) to the commit
-  the plan run resolved, and the 0.x line's stamp adds the top-level manifest keys a copy older than them
-  lacks (`guard`, `localEdits` and their notes); from 1.0 `ownership` replaces `localEdits`.
-  **The target release's upgrader plans the jump**: when its `scripts/upgrade.mjs` differs from
-  the copy's, the copy's extracts it and `scripts/lib/` from the mirror into `.upgrade/tool/<v>/`
-  (translated as the rename translated the copy's) and runs that, pointed back at the checkout by
-  `KIT_UPGRADE_ROOT`, so an upgrader fix released inside the range applies to the jump that crosses
-  it. `scripts/lib/rename-lib.{mjs,d.mts}` is always ported verbatim (`ALWAYS_PORTED_TOOLING`),
-  whatever a copy's `neverPort` says: the ported tools import it. A plan run works on a dirty
-  tree; `--apply` needs a clean one, `git rm`s the kit's deletions only with `--apply-deletes`,
-  and `git add`s exactly what it wrote (rejected and conflicted files stay unstaged), so the
-  gate's `git ls-files` scanners see the new files. It **never** applies kit migrations (snapshots are
-  cumulative), writes resource ids into tomls, applies deletions unasked, or ports the root
-  version. The version stamp is written last and only by `--continue` — never by `--apply`, clean
-  or not, because the `manual` files and the notes' decisions come after it — once every `*.rej`
-  an apply left is resolved and deleted and no conflict marker remains; it marks the plan
-  `continued`, and over a stamp an upgrader up to 0.51.3 wrote on a clean apply (the target
-  recorded, the hop last in `history`, the plan not `continued` — `stampedByApply`) it finishes the
-  hop instead of refusing. `pnpm plugin upgrade <id> --continue` is the
-  same finish for a plugin. Every release path is checked
-  before anything is written, a plan run included: one that is not a plain path inside the
-  repository (`packages/kit-tools/src/repository/repo-paths.mjs`), is under `.git/`, or reaches an added file through a
-  symlink stops the run.
-- **What the upgrade repairs and protects.** A copy below 0.44.0 runs its OWN upgrader, so no
-  code from the target ever runs there: the only channel to it is the porting notes, which its
-  upgrader copies into the plan and its `/rf-upgrade` reads before applying. So the kit tells it
-  in a note: stop, upgrade to **0.44.1** first (`HANDOVER_STOP`), then continue — from there the
-  target's upgrader plans every jump. The stop is also said before anything is planned: the
-  SessionStart update check names it, `/rf-upgrade` checks for it first, and a current upgrader
-  refuses a jump across it without `--force` (`upgradeStops`, `stopBefore`). That second jump repairs what an old upgrader left: the
-  **vendored plugin** is brought to the target's version (each file compared with the kit's own
-  releases, translated, and ported from the one it really is — `matchingRelease`; an addition or
-  deletion the old upgrader skipped is planned too), and **kit-website links** the old name map
-  rewrote into the app's domain are put back (`kitSiteRepairs`; the map now keeps the apex
-  `rocketflare.dev` and its pages, `KIT.sitePattern`, while `app.`/`staging.`/`noreply@`/
-  `security@` still move). A copy whose **look** differs from the kit's at its recorded version
-  (`LOOK_FILES`: `theme-tokens.css`, the token blocks of `theme.css`, `theme-color`, the font
-  imports of `main.tsx`, and the token blocks `index.css` held before the stylesheet was split)
-  gets those files as `manual`; the release that adds `theme.css` to such a copy plans it
-  `manual` too, its merged copy the kit's file holding the copy's own blocks
-  (`ownLookForAddedFile`) — the look changes only through
-  `pnpm design:docs --adopt-default-look`. Their `merged/` copies keep the look whole: on both kit
-  sides the look is replaced by the app's before the merge (`withOwnLook`), so only changes
-  outside it land, and a token the release added that the app does not declare is derived from
-  the app's palette into them (`keepOwnLookTokens`, the same `addMissingTokens` as
-  `pnpm design:docs --add-missing-tokens`), or listed as failing contrast and left out. Every file the apply writes goes through the copy's own
-  Biome (`packages/kit-tools/src/gate/biome-run.mjs`, shared with `pnpm plugin`), since a translated name moves
-  line lengths and import order. After an apply, a copy whose `scripts/upgrade.mjs` still cannot
-  hand over is warned, because its next upgrade would plan without every fix since.
-- **A copy starts with a design**:
-  - `/rf-start` is the one entry point the website's prompt names. It runs, in order:
-    1. `packages/kit-tools/bin/detach.sh`, which records the kit commit in `.rocketflare.json` and replaces the
-       history. `install.sh` and `/rf-setup` §0 run the same script. It refuses a copy that is already detached, so it and `/rf-start` stay in copies harmlessly, as `/rf-adapt` does.
-    2. setup (`/rf-setup`);
-    3. `/rf-design`;
-    4. `/rf-adapt`.
-  - `/rf-design` asks the shape questions the kit makes expensive later. The first is where the
-    work goes: in an app that exists, "is this a new domain in the app you already have?"; in a
-    fresh one, "which domains does it start with?" (§20). Then organisations, roles and words, AI,
-    money, non-functional needs, hosting, licence, and integrations, matched against
-    `pnpm plugin list --available`. Each decision records the options weighed. It writes
-    `docs/design/*.md` (`boundaries.md` holds each domain's id, reason, dependencies and the
-    alternatives rejected) and `docs/design/design.json`, runs an independent reviewer, and renders it
-    as local pages in the app's brand (`pnpm design:docs`, into `docs/design/html/`).
-  - `/rf-adapt` then reads the names, `docs/design/brand.css` and the licence answer from the
-    design. The app's `LICENSE` becomes its owner's, and the kit's MIT notice stays in
-    `LICENSES/kit-MIT.txt`. Both paths are `neverPort`.
-  - Known gaps: the shape questions are a conversation, so nothing checks that a later stage
-    stayed inside the design. That is the end-of-stage review's job, which doesn't exist yet.
-- **A copy hears about releases on its own**: a Claude Code `SessionStart` hook
-  (`packages/kit-tools/bin/update-check.mjs`, in `.claude/settings.json`) compares `kit.version` with the
-  newest tag at `kit.repo` (`git ls-remote`, cached a day in the git-ignored
-  `.claude/kit-update-check.json`; a failed check an hour) and hands Claude one message to relay
-  once per session, with the CHANGELOG summaries and a pointer to `/rf-upgrade`. Copies only, a
-  fresh `startup` only, never in CI, `ROCKETFLARE_UPDATE_CHECK=0` to silence; any failure is
-  silence.
-- **The kit reminds its own maintainers too** (kit repository only — both scripts and their hook
-  entries are `kitOnly`, so a copy never runs them): two `PreToolUse` hooks on `git commit` —
-  `changelog-nudge.mjs` (source changed, no fragment or `unreleased.md` entry) and `release-site-nudge.mjs`
-  (root `package.json` version changed → update rocketflare.dev after tagging). Both answer with
-  `hookSpecificOutput.additionalContext`, because a `PreToolUse` hook's plain stdout reaches only
-  the debug log.
-- **The security audit travels** (§18): `/rf-security`, its runner and the sandbox are `core`, so
-  a copy keeps them; the rename moves its runs root with the config directory
-  (`~/.<slug>/security-runs`) and the guard hook with it. `docs/THREAT-MODEL.md` is the copy's
-  own: the `threat-model` surface, and `manual` as well, so `kit:upgrade` shows the kit's diff to it
-  and never applies one, and never recreates it once deleted.
-- **A copy is paused once, then recorded, when it changes kit core** (`packages/kit-tools/bin/guard.mjs`, one
-  Claude Code hook entry for `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`; decisions in
-  `lib/kit-guard-lib.mjs`, the map in `lib/kit-guard-rules.mjs`, kit-owned and ported like any
-  `scripts/lib/` file). The map has four tiers, checked in this order: `generated` (the worker types,
-  `docs/plugin-api.md`, the migration journal, the lockfile, `release.json`, the plugin barrels:
-  refused every time, naming the regenerate command); `sealed` (every file under
-  `packages/kit-*/` and `packages/plugin-*/`, their `CLAUDE.md` and `README.md` included, by rule:
-  refused every time with the three `kit:own` commands for the path and the seam advice looked up
-  for it, silent once `ownership` records the package as patched or ejected; a copy-out leaves the
-  package sealed and the app's copy open); `open` (the examples and every `example` surface's
-  paths, Home and its registries, the theme tokens, `LogoMark`, `ui/public/`, `docs/design/`,
-  and every path the map does not name, the app's own code); and `steer` (the app's scaffold
-  the kit ships: the Worker entry, `api/index.ts`, `kit.ts`, the auth routes, the plugin seam
-  files, the route files the kit ships in `api/routes/`, listed by name so an app's own
-  `api/routes/<feature>.ts` stays open, `scripts/**`, `tests/config/**`, the kit's guidance). The
-  first edit of an EXISTING steer file in a session is PAUSED: refused once with the seam that
-  fits, a new file wired in with one line, or the edit itself, which needs no record (the file is
-  the app's), and "make it again; it will go through". The path is recorded as steered in the
-  session state before the refusal is returned, so the retry passes silently, and through the
-  person's own permission prompt (no `allow` is ever set). It is a refusal rather than an allowed
-  edit with context because Claude Code hands an allowed edit's `additionalContext` to the model
-  only with the tool result, after the edit has landed. At `Stop`, a sealed file changed in the
-  working tree (modified, new or deleted, so an edit made through Bash too) in a package the app
-  does not own holds the turn once, naming `pnpm kit:verify` and `kit:own`; so does an
-  `ownership` record that is malformed or has a thin reason (under 20 characters, or "user
-  asked"), and a `localEdits` key left to convert, and the agent shows the records to the
-  person. The same hook runs the **UI lint**
-  (`lib/ui-lint.mjs`, `pnpm design:lint`, the rules in `.claude/rules/kit/ui.md` "Visual quality"): a
-  review after each edit to a UI file, and bans still in a changed UI file hold the `Stop` once;
-  reflexes are asked once, as a transcript notice, and never hold it. `stop_hook_active` is
-  honoured and every error is silence. The core half runs in a copy (`app != null`) or with
-  `ROCKETFLARE_GUARD=1`; the lint half wherever the guard is on, the kit included;
-  `guard.enabled: false` or `ROCKETFLARE_GUARD=0` turns both off. In an app that has ejected
-  every kit package the core half refuses generated files only: nothing is sealed and no release
-  is taken, so there is nothing to steer for (`leftTheKit`). State is per session in
-  `$TMPDIR/rocketflare-guard/<session_id>.json`.
-- **Released history is never rewritten** — every copy pins a commit.
+  config or from its own files: `APP_SLUG` (`src/brand.ts` `slug`) gives the jobs queue
+  `<slug>-jobs` and the API-key prefix; `APP_NAME` and `EMAIL_FROM` default from `BRAND.name`; the
+  CLI's command, env prefix and config directory are the `NAMES` literal in `apps/cli/src/cli.ts`.
+  The kit's own names are the same in every app (`KIT.fixed`, `KIT.fixedPatterns`): `KIT_NAME`,
+  the `rocketflare.<x>` span attributes and Symbols, the signed-state label, the eval targets, the
+  tooling switches, the two theme names. The kit-only `runtime-names-guard.test.ts` fails on any
+  other mention of the kit in package source.
+- **An app's version is its own.** The rename restarts the root `package.json` version at `0.1.0`
+  and empties `CHANGELOG.md`. Which kit it came from lives in `.rocketflare.json` `kit.version`
+  alone. An app releases by bumping its root version and tagging.
+- **No test judges the checkout it runs in.** App tests travel into every app, renamed and
+  provisioned with real ids, so the toml patcher's tests run on a snapshot of the shipped tomls;
+  the kit's own files are judged by `kit.yml` and `apps/web/tests/kit-only/`.
 
-**Known gaps:** a copy pinned before 0.10.1 has no update hook until it upgrades (and
-`.claude/settings.json` is `manual`, so that upgrade must add the hook entry by hand); summaries
-only for a GitHub-hosted kit; tomls and `.dev.vars.example` are diffed, not merged; the reject rate is not
-predicted; pre-manifest copies need `--adopt`; no partial upgrades; nothing checks the adopter ran
-migrations; a lockstep plugin release bumps every plugin in a monorepo (per-plugin `<id>-vX.Y.Z` tags, §16,
-avoid it); a copy on 0.15.7 or older deletes
-its kit-only tests by hand once (its upgrader predates `kitOnly`); a copy renamed before 0.24.0
-keeps the maintainer scripts, `CONTRIBUTING.md`/`CODE_OF_CONDUCT.md` and the two nudge hooks until
-it deletes them by hand (`kit:upgrade` stops porting a `kitOnly` file but never deletes one — that
-release's note lists them); the rename script itself and `rf-adapt` stay in a copy (`neverPort`),
-because the rename runs once, when a copy is born, and nothing is left to rename after it. A copy
-below 0.44.0 cannot be stopped by code, only told by a note: an agent or person that skips the
-notes and applies a far jump with the old upgrader still gets the old result (repaired on the next
-upgrade, from 0.44.1 on); a vendored-plugin file with local edits matches no release and is only
-named in a warning; a mistranslated bare mention of the site (no page path) is not repaired; the
-look check compares only the look files, so a look built elsewhere (a component's own colours)
-still takes the kit's hunks; the formatted comparison needs Biome installed in the copy (without
-`node_modules` it compares the raw texts, as before). The guard is
-Claude Code only (an editor, a terminal or another agent never sees it; `kit:verify` in the gate
-is what holds the seal for them); an edit made through Bash is seen only at `Stop`, through `git
-status`, so it is never refused; the pause costs one refused tool call per steer path per session, and an agent that retries
-without reading the reason passes it (the `Stop` check still asks for the record); a route file the
-kit adds in a later release is open until `kit:upgrade` ports the rule naming it; `Stop` reads the whole working tree, so in a checkout shared by two sessions one can be
-held for the other's change; core edits committed before a session are not asked about; the UI
-lint is text heuristics (a JSX tag stack it cannot balance reports no nested card), so it misses
-what it cannot see and an earned exception costs a `ui-allow`; `.rocketflare.json` is never ported,
-so an upgraded 0.x copy adds `guard` by hand (absent, the guard runs with defaults); a 1.0 copy's
-`ownership` is written by `kit:own` alone.
+### 13.10 Releases and porting notes (the kit repository)
+
+- One porting note per release, `docs/upgrades/X.Y.Z.md` (front matter and four headings,
+  `docs/upgrades/README.md`). A pending change is a fragment, `docs/upgrades/unreleased/<slug>.md`,
+  one per change so parallel work never conflicts. `kit.yml` fails a change to `apps/**` or
+  `packages/**` without one; the tag gate refuses a release without its note or with a fragment
+  left over. `pnpm kit:release` folds the fragments into the note, stamps the version, writes the
+  release manifest and deletes the fragments.
+- A breaking change names an app-side step (`app_steps`, registered in `APP_STEPS`); the release
+  refuses one that names none, except the replant release (13.8).
+- `kit:upgrade` reads the notes from the release tree, not from the app's `docs/upgrades/`, and
+  puts each note's "How to apply" in the report. An app writes no porting note.
+- **Released history is never rewritten**: every app pins a kit commit, and a force-push to a
+  released tag orphans every app made from it.
+
+### 13.11 Around the app's life
+
+- **Starting with a design.** `/rf-start` is the one entry point the website names: it runs
+  `packages/kit-tools/bin/detach.sh` (records the kit commit, replaces the history; refuses a copy
+  already detached), then `/rf-setup`, `/rf-design` and `/rf-adapt`. `/rf-design` asks the shape
+  questions that are expensive later (first: which domains, §20), records the options weighed in
+  `docs/design/*.md` and `design.json`, runs an independent reviewer, and renders the pages with
+  `pnpm design:docs`. `/rf-adapt` reads the names, `docs/design/brand.css` and the licence from
+  it; the kit's MIT notice moves to `LICENSES/kit-MIT.txt`.
+- **Hearing about releases.** A `SessionStart` hook (`packages/kit-tools/bin/update-check.mjs`)
+  compares `kit.version` with the newest tag at `kit.repo` (`git ls-remote`, cached a day in the
+  git-ignored `.claude/kit-update-check.json`) and gives Claude one message to relay once, with
+  the CHANGELOG summaries and a pointer to `/rf-upgrade`. Apps only, a fresh `startup` only, never
+  in CI, silent on any failure; `ROCKETFLARE_UPDATE_CHECK=0` silences it, and an app that has
+  left the kit hears nothing.
+- **The kit reminds its maintainers** (kit repository only): two `PreToolUse` hooks on `git
+  commit`, `changelog-nudge.mjs` (source changed with no fragment) and `release-site-nudge.mjs`
+  (the root version changed: update the website after tagging).
+- **The security audit travels** (§18): `/rf-security`, its runner and the sandbox reach every
+  app; the rename moves its runs root to `~/.<slug>/security-runs`. `docs/THREAT-MODEL.md` is the
+  app's own.
+
+**Known gaps.**
+
+- **Not shipped:** the replant (13.8). A 0.x app has no lock, its packages hold its own names,
+  and it is not sealed; a 0.x app also holds data under its own spelling of the RLS role, the
+  test-database stamp and the demo seed's salt, which its replant must carry.
+- **The upgrader** follows no rename of a file across releases (the old path is removed, the new
+  one added); does not run `pnpm db:generate --check` or `pnpm db:migrate` (the report says to);
+  has no three-way help for a scaffold file the app changed (the diff only); and does not report
+  registry keys a release adds or removes. Dependencies are ranges, not a pnpm catalog, so
+  `pnpm install` may resolve versions the release was not tested with; `kit:verify` then names
+  them. Not yet exercised on a real app: a multi-release jump, a release that removes a package,
+  `kit:own … release` reading shipped bytes from `.upgrade/<version>/tree/`, Windows paths and CRLF
+  (`kit:verify` refuses CRLF rather than handling it).
+- **A breaking change's app step.** The release rule asks a breaking 1.x change to name an
+  `APP_STEPS` entry, but the 1.x upgrader runs none (the only registered one, the `tool-egress`
+  decision, belongs to the 0.x upgrader). Until it does, a breaking change reaches an app as a
+  porting note's steps in the report.
+- **`kit.repo` must be the kit's GitHub URL**: an app that points it at an internal mirror fails
+  `apps/web/tests/config/kit-manifest.test.ts`, and `units.test.ts` stops exempting the vendored
+  `example-feature` (it compares the plugin's `source.repo` with `kit.repo`).
+- **Ownership**: an eject is a whole package (a folder or file eject is planned for 1.1); a patch
+  holds text only (a binary change needs an eject); `kit:own` and `kit:verify` know `kit-*`
+  packages only.
+- **The gate in an app** runs an owned package's host tests even for units the app removed
+  (13.6).
+- **The guard** is Claude Code only: an editor, a terminal or another agent never sees it, and
+  `kit:verify` in the gate is what holds the seal for them. An edit made through Bash is seen only
+  at `Stop`, through `git status`. The steer pause costs one refused tool call per path per
+  session, and an agent that retries without reading the reason passes it. `Stop` reads the whole
+  working tree, so in a checkout shared by two sessions one can be held for the other's change.
+  The UI lint is text heuristics.
+- **The update check** gives summaries only for a GitHub-hosted kit.
 
 ## 14. Definition of done for the kit
 
@@ -3404,9 +3303,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   convention; **two plugins declaring the same table is a `plugin check` failure**, and so is a
   plugin table inside an app domain's namespace (§20).
 - **Record**: a `kind: 'plugin'` surface (`source: {repo, subdir, version, commit}`). In the kit or
-  with `--local` it goes in the git-ignored `.rocketflare.local.json`. A kit diff never touches
-  plugin-owned files. A vendored plugin (`example-feature`) upgrades with the kit: `kit:upgrade`
-  ports its files as core, and `plugin upgrade` refuses it and points there.
+  with `--local` it goes in the git-ignored `.rocketflare.local.json`. A kit upgrade never writes
+  a plugin's files: they are not in the kit's release, and the plugin has its own. A vendored plugin (`example-feature`) upgrades with the kit: its files are
+  scaffold to `kit:upgrade` (§13.7), and `plugin upgrade` refuses it and points there.
 - **Compatibility is OBSERVED (decision 5c)**: the kit emits its plugin API as
   `docs/plugin-surface.json` (#182: every declared entry's exported names and kinds, the expanded
   context members, the moved-symbol map, and the `@rf/*` alias of `@/plugins/api/*`), generated by
@@ -4187,7 +4086,7 @@ it costs and how to read it: `docs/SECURITY-AUDIT.md`.
 - **Cadence**: a diff-scoped `standard` run before a release touching auth, tenancy/RLS, the
   identity or plugin seams, or AI tool binding (the kit's `kit:release` warns, never fails,
   `AUDIT_CADENCE_GLOBS` in `scripts/release.mjs`); a quarterly `deep` run. A fixed finding's proof
-  becomes a regression test in `apps/web/tests/api/security/`.
+  becomes a regression test in the package it tests, `packages/<id>/tests/api/security/`.
 
 **Known gaps:** no scheduled or CI audit; proofs run locally only, under Node rather than workerd,
 so runtime- and browser-specific behaviour needs a separate local check; it needs Docker and a
@@ -4464,14 +4363,9 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   settles of its own runs and of the units it `dependsOn`, the same edge as `public.ts`. Flags default off; `pnpm seed` turns them on
   and `--demo` adds rows. `kind: "example"` surfaces in `.rocketflare.json`: they reach FRESH copies
   only.
-- **Upgrades** (§13): the 1.x `kit:upgrade` never writes the five lists (a kit change to one is a
-  diff in the report) and adds none of a `kind: "example"` surface's files when a later release
-  adds the example. In the 0.x line the lists are `skipped-app-owned` — a kit change to one never
-  lands, and `kit:upgrade` creates each, empty, only where it is missing. A `kind: "example"`
-  surface a later release adds is classified absent, reported "available, not applied", and recorded absent in the
-  copy's manifest at the stamp. "Adds" means the kit's manifest at the release the copy upgrades
-  from does not list it (`arrivingExamples`): an example a copy deleted, files and entry, is in
-  that base and stays deleted.
+- **Upgrades** (§13.7): `kit:upgrade` never writes the five lists (a kit change to one is a
+  diff in the report), and adds none of an example's files: neither an example the app removed nor
+  one new in the release. An example reaches a fresh app only.
 
 **Adopting an app-owned plugin as a domain.** A copy made before domains existed may hold its own
 processes as in-tree plugins. They keep working as plugins, and each one is already a unit. Move one

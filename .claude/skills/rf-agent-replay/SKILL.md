@@ -6,7 +6,7 @@ argument-hint: "<agent key> [--tenant <slug>] [--candidate <file>] [--live]"
 
 # Replay — run today's agent code over yesterday's runs
 
-D38 (`docs/CONCEPTS.md` §9). Every settled run recorded what the outside world told it: decision
+`docs/CONCEPTS.md` §9. Every settled run recorded what the outside world told it: decision
 answers (`agent_run_decisions`), `ctx.once` results (`agent_run_effects`), a person's answers
 (`agent_run_interrupts`). Replay runs the agent's CURRENT `run()` and answers every one of those
 calls from the record, so a code change is checked against real past cases in minutes, for free.
@@ -91,7 +91,7 @@ Tell the user, in this order:
 - A tool loop is replayable when it is given `journal: ctx.journal` (`research-topic` is), and only
   for runs inside the journal's retention (30 days by default). A loop without it stops strict
   replay at its first model call. Decomposing the loop into `once` and `decide` steps (`rf-how-do-i`,
-  the D37 example `triage-research`) still gives the sharper report: a judgment per question rather
+  the example `triage-research`) still gives the sharper report: a judgment per question rather
   than per turn.
 - A `ctx.once` called in a loop passes what differs as `{ inputs }`. The same key twice in one
   attempt fails the run (`agent_effect_key_conflict`), in a replay as in production.
@@ -120,7 +120,8 @@ A candidate is a `.ts` file whose default export is an agent definition with the
 It is usually a variant that wraps the registry's agent:
 
 ```ts
-import { decideWithShapes } from '<repo>/apps/web/src/api/services/agents/decisions'
+// kit-internal: a candidate is a throwaway file, never app code
+import { decideWithShapes } from '<repo>/packages/kit-agents/src/runtime/internal/decisions'
 import { triageResearchAgent } from '<repo>/apps/web/src/api/services/agents/examples/triage-research'
 export default {
   meta: triageResearchAgent.meta,

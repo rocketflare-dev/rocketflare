@@ -123,7 +123,7 @@ createNotificationsHub<AppBindings>() {}`, a class declaration for the same reas
   `HYPERDRIVE`, `FILES`, `RATE_LIMIT_KV`, `NOTIFICATIONS_HUB`, `AGENT_RUN_WORKFLOW`, `EMAIL`,
   `JOBS_QUEUE`); kit code holds `platform.*`. The Cloudflare side of each capability, with source
   guards that the neutral side never names its binding, is tested in
-  the `platform-*.test.ts` files under `apps/web/tests/config/` (`platform-runs.test.ts` for the Workflow
+  this package's `tests/config/platform-*.test.ts` (`platform-runs.test.ts` for the Workflow
   binding, `platform-jobs.test.ts` for the queue).
 - **Every adapter keeps its interface's promise:** the conformance suites
   (`apps/web/tests/config/platform-*-conformance.test.ts`) run against both this package and the
@@ -142,21 +142,23 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
-`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+package's own dependencies. In the kit repository,
+`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
+`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/api/` (6 files: the hub, the queue and cron entries, SigV4 uploads) and `tests/config/`
-(9: each platform member, the database URL). The conformance runners that hold the platform to each capability's suite
+`tests/api/` (the hub, the queue and cron entries, SigV4 uploads) and `tests/config/`
+(each platform member, the database URL). The conformance runners that hold the platform to each capability's suite
 stay in the app (`apps/web/tests/config/platform-*-conformance.test.ts`), with the toml parity
 guard.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
-package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
-until then its tests are not collected: they ran when the kit released it. To run them over an
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
+sealed package's tests are not collected: they ran when the kit released it. They join the
+app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
+`docs/CONCEPTS.md` §13). To run them over an
 app anyway: `TEST_SEALED_PACKAGES=kit-platform-cloudflare pnpm test api config packages/kit-platform-cloudflare/tests` (`all` names every
-package); a host test of a unit the app removed can then fail. Which packages run is
-`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+package); a host test of a unit the app removed can then fail.
+`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - The fakes: `testing/internal/bindings.ts` (`Cloudflare.Env`-shaped test bindings: in-memory KV, a
   404 assets fetcher, the test database for the selected driver, a recording queue, an in-memory

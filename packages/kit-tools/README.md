@@ -55,12 +55,12 @@ by name. Every command, and the scripts that run it:
 | `bin/cfld.mjs` | `pnpm dev:tunnel`, `pnpm web cfld` |
 | `bin/check-ui-bundle.mjs` | `build:ui`, after `vite build` |
 | `bin/db-generate.ts` | `pnpm db:generate` |
-| `bin/db-roles.ts` | `pnpm db:roles`, and the role and grant phases of `db:migrate` and `db:migrate:ci` |
+| `bin/db-roles.ts` | `pnpm web db:roles`, and the role and grant phases of `db:migrate` and `db:migrate:ci` |
 | `bin/deployer.mjs` | the deploy workflow's external-deployer path |
 | `bin/design-docs.mjs` | `pnpm design:docs` |
 | `bin/design-lint.mjs` | `pnpm design:lint` |
 | `bin/detach.sh` | `install.sh`, `/rf-start` and `/rf-setup`: a fresh clone detached from the kit's history |
-| `bin/dev-db.mjs` | `pnpm dev:db:up`, `dev:db:down`, `dev:db:status`, and `dev:api`'s environment |
+| `bin/dev-db.mjs` | `pnpm dev:db:up`, `dev:db:down`, `dev:db:status`, and the environment of `pnpm web dev:api` |
 | `bin/dev-server.mjs` | `pnpm dev`, `dev:stop`, `dev:status` |
 | `bin/examples.mjs` | `pnpm examples` |
 | `bin/gate.mjs` | `pnpm gate` |
@@ -74,7 +74,7 @@ by name. Every command, and the scripts that run it:
 | `bin/release-check.mjs` | the deploy workflow (`--deployable`, `--gated`, `--tag`) and the kit's CI (`--unreleased`) |
 | `bin/rename.mjs` | `/rf-adapt`: a fresh copy renamed to the app |
 | `bin/security-sandbox.mjs` | `pnpm security:sandbox` |
-| `bin/test-db-connection.ts` | `pnpm db:check` |
+| `bin/test-db-connection.ts` | `pnpm web db:check` |
 | `bin/test-db-prune.ts` | `pnpm test:db:prune` |
 | `bin/test.mjs` | `pnpm test`, and every `test:*` script of the web app |
 | `bin/test-tiers.mjs` | after a hand edit to `.rocketflare.json` `ownership`: which packages' tests run, and `--write` rewrites the tsconfig includes and Biome's skip list to match |
@@ -83,7 +83,7 @@ by name. Every command, and the scripts that run it:
 | `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
 | `bin/upgrade.mjs` | `pnpm kit:upgrade`: the plan for a later release, written with `--apply`; `--verify-release <dir>` checks a release commit before its tag |
 | `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step: the sealed packages against `release.json` |
-| `bin/wrangler-dev.mjs` | `pnpm dev:api` |
+| `bin/wrangler-dev.mjs` | `pnpm web dev:api` |
 
 ## Public, kit-internal and private
 
@@ -111,7 +111,7 @@ the root, and a command that runs another one, or a tool inside `apps/web`, name
 repository path.
 
 The commands keep working after the rename: they read the app's names from `.rocketflare.json`
-and `src/brand.ts`, never from a literal. The rename never touches a sealed package
+and `apps/web/src/brand.ts`, never from a literal. The rename never touches a sealed package
 (`packages/kit-*`, `SEALED_PACKAGE_PATH` in `src/setup/internal/rename-lib.mjs`): every app holds
 the same bytes, under the kit's own names.
 
@@ -223,9 +223,13 @@ manifest hash, so it cannot leave the lock pointing at a manifest the app does n
 default, written with `--apply`. Exit 0 planned, applied or already there; 1 refused or failed; 2
 usage.
 
-1. **Preconditions.** A copy (`app` set) on 1.0.0 or later, the lock present, a clean git tree,
-   `.upgrade/` ignored, the ownership record well formed, kit-tools not ejected, and `kit:verify`
-   clean: a difference in a sealed package the app does not own refuses, with the verify report.
+1. **Preconditions**, in this order; each refuses with its reason and writes nothing: an app
+   (`app` set) on 1.0.0 or later (a 0.x app replants, `docs/upgrades/README.md`); the lock
+   present; a clean git tree (untracked files count); `.upgrade/` ignored by git; `ownership` and
+   `overrides` well formed; kit-tools not ejected (the app owns its upgrader: `pnpm kit:own
+   kit-tools release --apply` gives it back); `kit:verify` clean (a difference in a sealed package
+   the app does not own refuses, with the verify report); `kit.repo` set; the target a release tag
+   not older than the app's (the same one prints `Already on …` and exits 0).
 2. **Fetch** `kit.repo` into `.upgrade/kit.git` (a blobless bare mirror) and write the release
    the app is on (its `kit.commit`, else its tag) and the target tag to `.upgrade/<version>/tree/`,
    every path checked (`repo-paths.mjs`: no `..`, no `.git`, not absolute, no symlink on the way;
@@ -247,10 +251,12 @@ usage.
    app's Biome), gives byte for byte is the kit's: the target rendered the same way replaces it.
    Otherwise it is left alone and the kit's diff written: changed by the app, the app's own since
    birth (the rename wrote it, a unit list, the app's guidance), deleted by the app. A file new
-   in the release is added unless the app has one there or it belongs to an example the app
-   removed. No three-way merge.
+   in the release is added unless the app has one there or it belongs to an example (one the app
+   removed, or one new in the release). A file the release deletes is deleted only when the app
+   left it untouched. No three-way merge.
 5. **Write**, then run: `pnpm install`, `plugin-api-doc`, `unit-doors`, `pnpm types`,
-   `drizzle-kit generate --name kit-<version>` (a migration file; no database is touched),
+   `drizzle-kit generate --name kit-<version, dots as dashes>` (a migration file; no database is
+   touched: run `pnpm db:migrate` yourself after),
    `verify.mjs --save`, `test-tiers.mjs --write`, `pnpm gate`. The first failure stops the run.
 6. **Report**: `.upgrade/<version>/report.md` and `report.json` (`format: 1`), one section per
    class, the diffs under `.upgrade/<version>/diffs/`, the porting notes' steps for a person, the
@@ -261,9 +267,21 @@ usage.
 a crash between two writes included. `.upgrade/<version>/state.json` says where a run got to.
 Nothing is committed for the app.
 
+The mirror, all under the git-ignored `.upgrade/`: `kit.git` (the blobless clone; its
+`remote.origin.url` is `kit.repo` as written), and per release `<version>/tree/` (the release at
+its tag, checked), `<version>/stage/` (where the app's Biome formats a rendered file),
+`<version>/handover/packages/kit-tools/` (a patched kit-tools only),
+`<version>/diffs/{scaffold,copy-out,eject}/…`, `<version>/report.{md,json}` and
+`<version>/state.json`. The report JSON's top-level keys: `format`, `status`
+(`plan|refused|writing|applied|failed`), `from`, `to`, `commit`, `refusals`, `packages`
+(`swapped`, `added`, `removed`, `patched`, `ejected`), `copyOuts`, `scaffold` (`replaced`,
+`added`, `removed`, `changedByApp`, `ownSinceBirth`, `deletedByApp`, `keptRemovedByKit`,
+`appFileThere`, `skippedSurface`), `manifestKeys`, `regenerated`, `dependencies`, `database`,
+`exportChanges`, `notes`, `commands`, `writes`, `diffs`, `authentication`, `undo`, `run`.
+
 Fixed in 1.0.0, because an older release's upgrader runs a newer one: the bin path, the
-`KIT_UPGRADE_ROOT` hand-over with `--no-fetch`, the mirror layout above, the lock's format, and
-the report JSON's fields (added to, never renamed).
+`KIT_UPGRADE_ROOT` hand-over with `--no-fetch`, the mirror layout, the lock's format, and the
+report JSON's fields (added to, never renamed).
 
 ## Where a new thing goes
 
@@ -298,23 +316,25 @@ projects (`api`, `ui`, `config`): the app is their host. A test reaches its own 
 relative path (its private modules included), another kit package by name (a public or
 `internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
 the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
-package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
-`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+package's own dependencies. In the kit repository,
+`apps/web/tests/kit-only/kit-package-manifests.test.ts` holds that list and
+`apps/web/tests/kit-only/test-imports.test.ts` the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/config/` (68 files: the gate and its `--changed` selection, provisioning, the rename,
+`tests/config/` (the gate and its `--changed` selection, provisioning, the rename,
 the bootstrap, the plugin tool, the package boundary, `kit:verify`, `kit:own` and `kit:upgrade`,
-the last over git fixtures in `tests/config/fixtures/upgrade-kit.ts`) and `tests/api/` (3: the database roles,
+the last over git fixtures in `tests/config/fixtures/upgrade-kit.ts`) and `tests/api/` (the database roles,
 the seed's features). They ship with the copy, as the package does. The kit repository's
 tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay
 in `apps/web/tests/kit-only/`, which a copy never has.
 
-In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
-package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
-until then its tests are not collected: they ran when the kit released it. To run them over an
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app, a
+sealed package's tests are not collected: they ran when the kit released it. They join the
+app's gate once the app patches or ejects the package (`.rocketflare.json` `ownership`,
+`docs/CONCEPTS.md` §13). To run them over an
 app anyway: `TEST_SEALED_PACKAGES=kit-tools pnpm test api config packages/kit-tools/tests` (`all` names every
-package); a host test of a unit the app removed can then fail. Which packages run is
-`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+package); a host test of a unit the app removed can then fail.
+`@rocketflare/kit-tools/gate/test-tiers` answers which packages run.
 
 - All of them: `pnpm test api config packages/kit-tools/tests`.
 - One file: `pnpm test config packages/kit-tools/tests/config/gate-changed.test.ts`.

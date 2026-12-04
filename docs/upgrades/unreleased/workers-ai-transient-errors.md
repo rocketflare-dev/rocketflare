@@ -18,13 +18,13 @@ A Workers AI "capacity temporarily exceeded" (3040) or internal server error (30
 
 ## How to apply
 
-- Take `apps/web/src/api/services/ai/errors.ts` and the new `Workers AI binding errors` block in `apps/web/tests/config/ai-client.test.ts`.
+- Take `packages/kit-ai/src/models/internal/errors.ts` and the new `Workers AI binding errors` block in `packages/kit-ai/tests/config/ai-client.test.ts`.
 - A copy that worked around this by matching phrases such as `capacity temporarily exceeded` or `internal server error` in `normalizeAiError` should remove those phrases: a status-less "internal server error" from another provider was terminal for a reason and is again.
 
 ## Conflicts to expect
 
-`apps/web/src/api/services/ai/errors.ts` → `statusOf` gains a `provider` argument and the code table above it → keep the copy's other changes, take the kit's `statusOf`.
+`packages/kit-ai/src/models/internal/errors.ts` → `statusOf` gains a `provider` argument and the code table above it → keep the copy's other changes, take the kit's `statusOf`.
 
 ## Verify
 
-- `pnpm test config apps/web/tests/config/ai-client.test.ts` passes.
+- `pnpm test config packages/kit-ai/tests/config/ai-client.test.ts` passes.

@@ -29,12 +29,14 @@ traces are exported too, tagged `rocketflare.eval=true`.
 
 ```
 apps/evals/
-  kit/            targets (chat, agent), judges, the judge harness, datasets, scoring — import from '../../kit'
   suites/<surface>/<name>.eval.ts     one describeCases(...) per suite
   datasets/<name>.jsonl               one EvalCase per line (packages/shared/src/ai/evals.ts)
   baselines/<suite>.json              committed scores of a known-good run
   .evals/runs/<ts>-<sha>.json         every run's full report (git-ignored)
-  tests/          the kit's own unit tests — in the gate
+  tests/          the app's own unit tests (datasets, the compare script) — in the gate
+packages/kit-evals/                   the eval kit, sealed: targets (chat, agent, skill), judges, the
+                                      judge harness, datasets, scoring — import from '@rocketflare/kit-evals'
+  tests/evals/    its unit tests — in the gate, run by apps/evals (in an app, once it owns kit-evals)
 ```
 
 It is its own workspace package because vitest-evals needs vitest 4 while `apps/web` is on vitest 5.
@@ -46,7 +48,7 @@ The targets import `apps/web` source in-process through the same `@/` alias.
 // apps/evals/suites/agents/triage-ticket.eval.ts
 import { triageTicketOutputSchema } from '@rocketflare/shared/ai/agents'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { agentHarness, ContainsJudge, describeCases, loadDataset, RubricJudge, SchemaJudge } from '../../kit'
+import { agentHarness, ContainsJudge, describeCases, loadDataset, RubricJudge, SchemaJudge } from '@rocketflare/kit-evals'
 
 describeCases('agent · triage-ticket', {
   harness: agentHarness('triage-ticket', agentDirectory), // the app's agents, handed to the kit
@@ -121,7 +123,7 @@ wrong hit is possible. Put one anywhere under `datasets/` (the kit's own fixture
   each run writes its contexts afresh, so the side with them varies more), ContextPrecision 0.87
   either way; the contexts cost about $0.0002 a passage (1.3 ¢ for the fixture), most of the
   input read from the prompt cache.
-- **`knowledge · facts`** (`suites/knowledge/facts.eval.ts`, `kit/facts.ts`, `pnpm eval facts`) runs
+- **`knowledge · facts`** (`suites/knowledge/facts.eval.ts`, `packages/kit-evals/src/facts.ts`, `pnpm eval facts`) runs
   over every corpus with a `facts.jsonl`. It registers the corpus's entity types itself
   (`corpusEntityTypes` — staging-only, each key with a `.describe()`, never the app's registry),
   turns the `knowledge-facts` flag on for the corpus tenant, names the tenant after `corpus.json`'s
@@ -137,7 +139,7 @@ wrong hit is possible. Put one anywhere under `datasets/` (the kit's own fixture
   Gemini embeddings, 42 documents): precision 0.91, recall 0.75, conflicts caught 0.82, false
   alarms 0.22, winner accuracy 1.00, $0.0009 per document. Runs vary by a few points either way;
   compare against `baselines/knowledge-facts.json` with `--compare`, not one run.
-- **`chat · conflicts`** (`suites/chat/conflicts.eval.ts`, `kit/conflict-chat.ts`, `pnpm eval
+- **`chat · conflicts`** (`suites/chat/conflicts.eval.ts`, `packages/kit-evals/src/conflict-chat.ts`, `pnpm eval
   conflicts`) runs over every corpus with a `conflicts.jsonl`. It extracts the corpus's facts first
   (the same `factsRun` as `knowledge · facts`, through `chatHarness({ corpus, prepare })`), so chat
   has `lookup_facts` and `search_knowledge`'s facts block, then asks one question per conflicted
@@ -148,12 +150,12 @@ wrong hit is possible. Put one anywhere under `datasets/` (the kit's own fixture
   baseline). Every failure was the judge rejecting a further document the answer cited correctly
   but the rubric did not list (an ops meeting note, an invoice query), not a value left out, so
   read a failure's rationale before changing a prompt.
-- `tests/corpus.test.ts` (in the gate) checks every corpus: each passage and quote is verbatim in
+- `packages/kit-evals/tests/evals/corpus.test.ts` (in the gate) checks every corpus: each passage and quote is verbatim in
   its document, every id resolves, every conflict pairs two planted facts.
 
 ## Skills: does the skill's text steer the answer?
 
-A coding-agent skill is prose, not a route, so `skillHarness` (`kit/skill-target.ts`) gives a model
+A coding-agent skill is prose, not a route, so `skillHarness` (`packages/kit-evals/src/skill-target.ts`) gives a model
 the skill's `SKILL.md` and the documents it points at as its instructions, puts the case's
 `context` (the app as it stands, what a command printed) and the request in the user turn, and
 asks for one step of the skill ending in a line a judge can read. The model resolves through the

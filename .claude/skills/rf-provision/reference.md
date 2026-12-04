@@ -1,7 +1,7 @@
 # /rf-provision — reference
 
 Companion to `SKILL.md`. The implementation is `packages/kit-tools/bin/provision.ts` with the vendor
-clients in `apps/web/scripts/provision/{neon,resend,cloudflare-dns,secrets,patch-toml,redact,config}.ts`;
+clients in `packages/kit-tools/src/provision/{neon,resend,cloudflare-dns,secrets,patch-toml,redact,config}.ts`;
 each client's header comment cites the API page every call was checked against (2026-09-02).
 
 ## Where the tokens live
@@ -51,7 +51,7 @@ pooled URI, resolved from the Neon API, never from the file — and a `postgres`
 | deploy | `pnpm deploy[:staging]`; under `neon`, `wrangler secret put DATABASE_URL` (stdin) right after the first deploy (a secret needs the Worker to exist); `wrangler deployments list --json`, `GET /api/health`, `GET /api/ready` |
 | secrets | `wrangler secret list --format json`, `wrangler secret put NAME` (stdin) — `DATABASE_URL` too under `neon` |
 
-Plugin resources (D31, Decision 12): `cloudflare <env>` also creates whatever each installed
+Plugin resources: `cloudflare <env>` also creates whatever each installed
 plugin's `plugin.json` declares in `bindings[]`, named **`<app>-<id>-<name>[-staging]`** — and
 **`<APP>_<ID>_<NAME>[_STAGING]`** for a KV namespace, mirroring the kit's own
 `<APP>_RATE_LIMIT[_STAGING]`. `binding` is identical in both tomls; only the resource name carries
@@ -79,7 +79,7 @@ API references: Neon https://api-docs.neon.tech/reference/ · Resend https://res
 · Cloudflare https://developers.cloudflare.com/api/ · wrangler https://developers.cloudflare.com/workers/wrangler/commands/
 · gh https://cli.github.com/manual/ · GitHub Environments https://docs.github.com/en/rest/deployments/environments
 
-## Choosing and switching drivers (D35)
+## Choosing and switching drivers
 
 The driver is `[vars] DATABASE_DRIVER` in each toml — `neon` in the kit's, missing (= `postgres`)
 in a copy from before 0.15.0. `--driver neon|postgres` on any phase overrides the toml for that

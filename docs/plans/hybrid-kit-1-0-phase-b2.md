@@ -2483,3 +2483,66 @@ Under machine load (load average 6–9) most cases took 0.4–0.9 s, and some re
   - `units.test.ts` fails, because `exampleIdsOf` decides that `example-feature` is the kit's
     vendored example by comparing its `source.repo` with `kit.repo`. An app that points
     `kit.repo` at an internal mirror loses the example exemption.
+
+## As built: the docs tell the 1.x story (S10)
+
+**What changed.** The documentation now describes the kit as it is: twelve sealed packages, the
+scaffold the app owns, `kit:verify`, the four levels of `kit:own`, the guard's tiers, the gate's
+test tiers and the 1.x `kit:upgrade`. 196 tracked files changed, plus one new test.
+
+- `docs/CONCEPTS.md` §13 is rewritten as "The kit and the app": the words, sealed packages and
+  the scaffold, `kit:verify`, the four levels, leaving the kit, the guard, the gate in an app,
+  upgrading within 1.x, the replant (what exists: the 0.52.3 refusal and the kit-only refuser),
+  how an app is born, releases and porting notes, and an honest "Known gaps". §4, §9, §16 and §20
+  lose their pre-package statements.
+- `KIT.md` (the root `CLAUDE.md` imports it): a new "The kit and the app" paragraph, the Tests
+  line, `kit:own`/`kit:verify`/`kit:upgrade` in Commands, the tree with all twelve packages, the
+  lock and `patches/`, "Changing the core" as the four levels, no decision numbers. Per-directory
+  `KIT.md` files: moved paths fixed.
+- Rules and skills: every moved path, removed command and 0.x upgrade sentence fixed. `rf-upgrade`
+  (`SKILL.md` and `porting.md`) is rewritten for 1.x: check, plan, each refusal and its way out,
+  the report, apply, carrying the diffs over, the database, commit, undo, and the truthful answer
+  for a 0.x app. `rf-how-do-i` gains "a change to kit behaviour" (the four levels, worked on the
+  chat stream) and "a test question" (a package's tests, a kit test failing after a unit is
+  removed, pinning the app's own nav with a scaffold test).
+- The twelve package READMEs, the root documents (SETUP, ADAPTING, DEPLOY, KIT-API, EVALS,
+  NEON-DRIVER, SECURITY-AUDIT, THREAT-MODEL, CONTRIBUTING, README, `apps/cli/README.md`) and
+  `docs/upgrades/README.md`. CONTRIBUTING gives the routine after editing a package (ledger, then
+  manifest, then the checks) and says to regenerate `release.json` on a merge conflict.
+- 118 unreleased porting-note fragments: paths moved to the packages (893 rewrites), and the
+  contradictions with the 1.x upgrader fixed. None merged or deleted.
+
+**The upgrade and ownership passages** live in three places, for whoever changes those commands
+next: `docs/CONCEPTS.md` §13.3–§13.8, `.claude/skills/rf-upgrade/` (`SKILL.md`, `porting.md`) and
+`packages/kit-tools/README.md` ("The ownership record and `kit:own`", "`kit:upgrade`"). Shorter
+summaries that point to §13: `KIT.md` "Changing the core", `docs/ADAPTING.md` §0 and §3,
+`.claude/skills/rf-how-do-i/SKILL.md`, `.claude/rules/kit-maintainer.md`, `README.md`.
+
+**The doc guard.** `apps/web/tests/kit-only/doc-references.test.ts` fails when a tracked Markdown
+file names a repository path that does not exist, a relative link that does not resolve, or a
+`pnpm` script that is not defined. It skips `docs/plans/`, `docs/upgrades/`, `CHANGELOG.md`,
+`docs/research/` and the vendored security skill, and passes paths an app creates (each prefix
+listed with its reason) and git-ignored paths. On the base commit `2e2886fe` it finds 58 problems
+(172 documents, about 28,000 code spans, about 1,170 commands); now 0. An earlier version of the
+same test counted 80 on the work in progress; 58 is the like-for-like number.
+
+**Found outside the slice.** `.gitignore` had `.drizzle-cube.json  # …` on one line. Git has no
+trailing comments, so the entry never matched; the comment is now on its own line.
+
+**Not verified.** The package test commands added to `.claude/rules/kit/testing.md` were not run
+one by one. `docs/DEPLOYER.md`, `docs/CONNECTORS.md`, `docs/RLS.md`, `docs/ROLES.md` and the eval
+datasets' documents were scanned by the guard, not read whole. Decision numbers remain in lines
+nobody else touched, and in `example-feature`'s own `CLAUDE.md`. `bootstrap.mjs --help` still
+says "(D35)" (code). The rf-agent-docs check still warns about `docs/design/*` paths, which an
+app creates; teaching `check.mjs` about them is a script change.
+
+**For the owner.**
+
+- **App steps.** `pnpm kit:release` requires an `app_steps` entry for every breaking part, and
+  the only registered step, `decision:tool-egress`, is a 0.x upgrader step the 1.x upgrader cannot
+  run. Either the rule moves to the 1.x upgrader or it is dropped for 1.0.
+- **Phase A fragments** still say "How to apply" in 0.x terms in places where the steps are
+  correct but read as a port. They were fixed where they contradicted 1.x, not rewritten.
+- **`kit.repo` on a mirror** breaks two config tests and the example exemption (S8's finding);
+  CONCEPTS §13 lists it as a gap.
+- `KIT.md` is 286 lines, over the 200 the agent-docs check suggests; it is 24,629 characters.
