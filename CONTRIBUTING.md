@@ -439,7 +439,8 @@ says what a hash sees and cannot see).
   release's table at its tag). It ships in kit-tools, so every app has it: `pnpm plugin export`
   records its hashes in a plugin's manifest (with `hashesFrom`), and `pnpm plugin
   add|upgrade|check|list` compare them in an app as here (`docs/KIT-API.md`). It is a sealed
-  kit-tools file, so `pnpm kit:manifest` follows. The vendored `example-feature` manifest is pinned
+  kit-tools file, so `pnpm kit:manifest` follows. `node scripts/plugin-api-range.mjs <plugin.json>`
+  prints the oldest and newest release a plugin fits, from the tables at the release tags. The vendored `example-feature` manifest is pinned
   to the table: after `pnpm kit:ledger`, run `pnpm plugin export example-feature --in-place`.
 
 ### <a name="release-manifest"></a> The release manifest (`pnpm kit:manifest`)

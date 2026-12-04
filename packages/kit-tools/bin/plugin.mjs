@@ -312,7 +312,10 @@ function apiCompatibility(m, files, args) {
   const result = compareWithApiTable({ uses: m.uses, hashes: hashed ? m.hashes : null }, table)
   for (const f of result.warnings) {
     if (f.kind === 'deprecated') {
-      verdict.warn.push(`${f.entry} :: ${f.symbol} is deprecated${f.use ? ` — use ${f.use}` : ''}`)
+      // A member the app writes is deprecated for its kit-package form, often of the same name:
+      // name the form, not the name.
+      const use = appWrittenAdvice(f.entry, f.symbol) ?? (f.use ? `use ${f.use}` : null)
+      verdict.warn.push(`${f.entry} :: ${f.symbol} is deprecated${use ? ` — ${use}` : ''}`)
     }
   }
   if (!hashed) {

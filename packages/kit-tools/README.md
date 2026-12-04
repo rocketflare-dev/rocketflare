@@ -36,7 +36,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `guard/` | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives |
-| `plugins/` | installing, checking and removing units: the plugin library and its checks (shape, order, surface, the API table comparison, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
+| `plugins/` | installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
@@ -127,7 +127,7 @@ know. To keep the file small, entries are grouped, a member with only a hash is 
 hash, a re-export points at the member it re-exports, and an entry that re-exports a package entry
 whole is written as that entry's name.
 
-The kit's `pnpm kit:ledger` generates it; an app never edits it, and `kit:upgrade` replaces it
+The kit generates it with each release; an app never edits it, and `kit:upgrade` replaces it
 with the release's. `src/plugins/internal/api-table.mjs` reads it, and its `compareWithApiTable`
 is the one comparison `pnpm plugin check|add|upgrade|list` make (`docs/KIT-API.md`, "What a
 plugin's `uses` and `hashes` mean").

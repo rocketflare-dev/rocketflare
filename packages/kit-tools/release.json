@@ -1251,7 +1251,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "ef98c6d346b2c5820b1bf65d081e43eafebad589caccf725b06419577c713b73",
+      "digest": "d8081c8f675c5d35661f6cc56696f52d94145979f01afd3d4851413343519e0d",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1271,7 +1271,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "c273c986c41aa4c5b32a6af61935db6bf2306d8ef3954ba5491315e33567b6fe",
+        "README.md": "e662ae3a1ad708c5cea13a5a21955ad9bbba3fd044ce9a00b5fadc7b64e78b07",
         "api.json": "b72634f5a40353e1fd8101ad69e49ff119826f0c0e8d112f7871c8f30c7e56f6",
         "bin/bootstrap.mjs": "ddd1c9df938b438b8638d3655760843f81e16c29834d7e544de126ba92720fa8",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
@@ -1296,7 +1296,7 @@
         "bin/own.mjs": "d65c8b661949dc59c9efd4378ae6599653d62bca63c77704d5619b8eb17fb16e",
         "bin/plugin-api-doc.mjs": "af530121c4d35f4b654e5577b3729c60d7a7a8ae4bfd31348aba346d2957dbad",
         "bin/plugin-builds.mjs": "7a68a6c173b2e20a45eb84116decf3fdd4d6e964e562af962d01bc5e6f1de522",
-        "bin/plugin.mjs": "cf4cb1e1220d8988f95b40fdae9a0a18f6286d9ffe8d7254278102da91f6976e",
+        "bin/plugin.mjs": "593cdb73b9b45736f3affb64ff47a7b08713714e3a29f17560023f69d3532281",
         "bin/provision.ts": "ce46c9285b0095747c3b9c54aa528de41ad8e0f6f8198ab83782bc5ecc66fe9b",
         "bin/release-check.d.mts": "055178bb0938f4c7d869437a87266445813f4e8b3a9cd314103214b12c8f8f93",
         "bin/release-check.mjs": "b57f9f2f763abae10ce0985dc369783ff1b224cf0db80990da004c5959bc3dd9",
