@@ -802,3 +802,117 @@ crossing (`@/db/client`) is B3's.
   its real path typechecks clean. Scratch proofs must run from a real path.
 - **kit-evals tests running under the evals vitest from the package.** Not prototyped. The evals
   config has no `testDirs`, so S1 adds one.
+
+## As built: kit-tools, kit-testkit and kit-evals moved
+
+Slice S1, on `kit/b2-move` from `kit/1.0-phase-b` at `9c78df69`.
+
+**What moved.** The codemod moved 241 files (`scripts/codemod/b1.mjs --packages
+kit-tools,kit-testkit,kit-evals --private-relative --apply`, on a scratch clone, committed as it
+wrote them):
+
+- kit-tools: 146 files, from `scripts/` and `apps/web/scripts/`;
+- kit-testkit: 77 files, from `apps/web/tests/{kit,helpers}`, `setup.ts` and `api-setup.ts`;
+- kit-evals: 18 files, from `apps/evals/kit/`.
+
+Commit 1 is the tool's output alone. The tool was fixed five times on the way, each fix
+committed before a re-run from clean:
+
+- self-built paths in files that stay;
+- the move's own inputs are left alone;
+- a path written from `apps/web` is followed anywhere;
+- migrations are never rewritten;
+- a `./`-relative path inside `apps/web` gets the path from its file.
+
+The 0.x upgrader's 38 library files are copied back byte-identical under `scripts/lib/`.
+`scripts/upgrade.mjs` is untouched. `scripts/` now holds 56 kitOnly files, the upgrader and its
+38 copies, and nothing else (checked by script).
+
+**Commands (Q14).** There are 32 commands in `packages/kit-tools/bin/`, one per file. Every pnpm
+script kept its name:
+
+- 105 scripts before, 117 after;
+- 72 unchanged;
+- 33 re-targeted to `packages/kit-tools/bin/<name>`;
+- 12 added, each a package's own `typecheck`.
+
+The migrator and the roles step gained their own commands, `bin/migrate.ts` and
+`bin/db-roles.ts`; their `src/` modules export a function and no longer run on import.
+
+A probe ran every harmless script and statically resolved the rest (105 of 105). Each script
+gave the same exit status and resolution as on the base.
+
+**Test kit (Q15).** The 15 helpers the app's tests import are public under `fixtures/`; the rest
+are under `internal/`. `@testkit/*` keeps its name and resolves into `packages/kit-testkit/src`,
+so the whole src is reachable through the alias.
+
+The boundary escape is closed: the app hands in `renderWithProviders` through `provideTestApp`.
+`@testkit/unit` takes its platform from `testHost.platform`, which the base already did.
+
+**Hooks, CI and install.**
+
+- The hooks run `packages/kit-tools/bin/{guard,update-check}.mjs`. Each hook in
+  `.claude/settings.json` was invoked with realistic stdin JSON: exit 0, under 0.11 s.
+- `plugin-ci.yml` finds the plugin tool in either place, kit-tools from 1.0 or
+  `scripts/plugin.mjs` in a 0.x tag.
+- `install.sh` runs `packages/kit-tools/bin/bootstrap.sh`, and falls back to `scripts/` for an
+  older tag.
+
+**Guards and scans.**
+
+| Guard | Before | After |
+|---|---|---|
+| `package-readmes` | 9 packages, 46 tests | 12 packages, 62 tests (adds a check that the kit-tools README names every `bin/` command) |
+| `source-comment-paths` | 9 packages | 12 packages |
+| `kit-package-manifests` | 12 tests | 15 tests |
+| kit ledger | 5,085 rows | 5,280 rows |
+
+`source-comment-paths` found 95 stale paths or decision numbers in the moved comments, all fixed.
+It now skips a conformance suite's case labels.
+
+These scans exclude the Node-only packages by name:
+
+- node-apis;
+- driver-results;
+- theme-names;
+- ui-sources;
+- actor-constructions;
+- role-name-comparisons.
+
+**Proofs.**
+
+- `pnpm gate` is green.
+- Per-file test counts: 666 files before and after; 9,280 tests passed before, 9,298 after (+18):
+  - `package-readmes` +16;
+  - `kit-package-manifests` +3;
+  - `plugin-ci` +1;
+  - `kit-files` −1 (its in-place fixture test was removed with the in-place table);
+  - `surfaces-off-packages` −1 (its "move later" test was removed: all 12 are sealed).
+- These checks are green: `kit:ledger --check`, `kit:ledger --registries`, `kit:boundaries`,
+  `kit:thin-pages`, `plugin-api-doc --check`, `release-check --unreleased --base
+  kit/1.0-phase-b`.
+- `pnpm plugin check example-feature` passes, and `db:generate` reports no changes.
+- The 0.x upgrader's 13 test files (366 tests, replant included) are green.
+- Two renamed scratch copies were gated, each on its own test database, dropped afterwards by
+  exact name:
+  - kitOnly removed: full gate green;
+  - examples also removed: full gate green.
+- `pnpm preflight` in both copies stops at the same two steps as the base, `.dev.vars` and the
+  dev database (neither is created here).
+- In a scratch clone, both CI plugins (analytics-v3.18.0, web-knowledge-v3.18.0) were installed
+  the way `kit.yml` does it. Their 22 `@testkit` imports resolve, and the full gate is green.
+
+**Two defects only the scratch copies found.**
+
+- A `./tests/setup.ts` in the vitest config was rewritten as a repository path; fixed in the
+  tool.
+- The rename skipped `tests/config/kit-manifest.test.ts`, whose imports are now package names.
+  Its exclusion dates from before the token map kept the manifest's name, and is gone.
+
+**Not verified.**
+
+- `plugin-ci.yml` against a real 0.x tag in Actions.
+- `install.sh` from the published site.
+- `pnpm bootstrap` past preflight (it would create a dev database).
+- The test kit still imports kit-platform-cloudflare's testing internals in 12 files (the
+  binding fakes and the Workflow step double). Only the platform is taken from the hand-in.
