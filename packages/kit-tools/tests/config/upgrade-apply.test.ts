@@ -83,6 +83,8 @@ beforeAll(() => {
         since: '1.0.0',
       },
     }
+    // A replanted app's record: the app's own, which an upgrade keeps as it is.
+    m.replanted = { from: '0.51.4', at: '2026-12-04', legacyRole: 'acme_desk_app' }
   })
   copy.write('packages/kit-beta/src/index.ts', "export const b = 'the app'\n")
   patchInCopy(copy, 'kit-alpha', 'src/alpha.ts', t => t.replace('alpha5 = 5', 'alpha5 = 50'))
@@ -226,6 +228,7 @@ describe('the central case: a release taken with no merge', () => {
     const m = copy.manifest()
     expect(m.kit.version).toBe('1.0.1')
     expect(m.history.at(-1)).toMatchObject({ at: '2026-12-04', versions: '1.0.0 → 1.0.1' })
+    expect(m.replanted).toEqual({ from: '0.51.4', at: '2026-12-04', legacyRole: 'acme_desk_app' })
     expect(verifyTree(copy.root).exitCode).toBe(EXIT.clean)
     const lock = readLock(copy.root)
     expect('lock' in lock && lock.lock.kit.version).toBe('1.0.1')

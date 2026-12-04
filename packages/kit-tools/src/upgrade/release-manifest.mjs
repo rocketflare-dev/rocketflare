@@ -1134,6 +1134,71 @@ export function kitManifestProblem(kitManifest) {
   return null
 }
 
+/**
+ * The role the sealed packages' RLS policies name in every app: kit-core's `APP_ROLE`, repeated
+ * here because this module is plain JavaScript (`db-roles-legacy.test.ts` holds the two equal).
+ */
+export const KIT_APP_ROLE = 'rocketflare_app'
+
+/**
+ * A 0.x app's role, `<snake>_app`, as the 0.x rename made it from the app's slug. Strict on
+ * purpose: the value comes from a JSON file and ends up as an identifier in `ALTER ROLE`, so
+ * anything that would need quoting, or is longer than Postgres keeps (63 bytes), is refused.
+ */
+export const LEGACY_ROLE_RE = /^[a-z][a-z0-9_]{0,58}_app$/
+
+/** What `.rocketflare.json` says about the key, for the `$replanted` note beside it. */
+export const REPLANTED_NOTE =
+  'Written once, by the replant that carried this app from a 0.x release to 1.0: `from` (the 0.x release), `at` (the date) and `legacyRole` (the app\'s 0.x database role). The role phase of `pnpm db:migrate` renames `legacyRole` to `rocketflare_app` where only the old role exists, and never drops a role (docs/RLS.md, "After a replant"). An app made from 1.0 has no such key.'
+
+/** Why `role` cannot be a replanted app's legacy role, or null when it can. */
+export function legacyRoleProblem(role) {
+  if (typeof role !== 'string') return `must be a string, got ${JSON.stringify(role)}`
+  if (role === KIT_APP_ROLE) return `is \`${KIT_APP_ROLE}\` itself: there is nothing to rename`
+  if (role.startsWith('pg_')) return 'starts with `pg_`, which Postgres reserves for its own roles'
+  if (!LEGACY_ROLE_RE.test(role)) {
+    return `${JSON.stringify(role)} is not a 0.x app role: lowercase letters, digits and underscores, starting with a letter, ending in \`_app\`, at most 63 characters`
+  }
+  return null
+}
+
+/**
+ * What is wrong with a `replanted` value, one line each; empty when it is well formed or absent.
+ * `{ from: "0.51.4", at: "2026-12-04", legacyRole: "<snake>_app" }`. Fields this reader does not
+ * know are allowed, so a later release can add one without a new format.
+ * @param {unknown} replanted
+ */
+export function replantedProblems(replanted) {
+  if (replanted === undefined) return []
+  if (replanted === null || typeof replanted !== 'object' || Array.isArray(replanted)) {
+    return ['`replanted` must be an object: { from, at, legacyRole }']
+  }
+  const { from, at, legacyRole } = /** @type {Record<string, unknown>} */ (replanted)
+  const problems = []
+  if (typeof from !== 'string' || !/^0\.\d+\.\d+$/.test(from)) {
+    problems.push(`replanted.from: the 0.x release replanted from, got ${JSON.stringify(from)}`)
+  }
+  if (typeof at !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(at)) {
+    problems.push(`replanted.at: the date as YYYY-MM-DD, got ${JSON.stringify(at)}`)
+  }
+  const role = legacyRoleProblem(legacyRole)
+  if (role) problems.push(`replanted.legacyRole ${role}`)
+  return problems
+}
+
+/**
+ * The replant record of `.rocketflare.json` (already parsed): `{ replanted, problems }`, where
+ * `replanted` is null for an app that was never replanted, and for a record with problems (a
+ * caller refuses rather than guess).
+ * @param {unknown} kitManifest
+ */
+export function readReplanted(kitManifest) {
+  const value = /** @type {{ replanted?: unknown } | null} */ (kitManifest)?.replanted
+  const problems = replantedProblems(value)
+  if (value === undefined || problems.length) return { replanted: null, problems }
+  return { replanted: /** @type {any} */ (value), problems }
+}
+
 /** `.rocketflare.json` at `root`, or null when it is missing or unreadable. */
 export function readKitManifest(root) {
   try {
