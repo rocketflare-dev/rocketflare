@@ -2154,10 +2154,16 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
     },
   ]
   let costTotal = 0
-  // Each row keeps its index as its id, so a copy that drops chat re-seeds no row twice.
+  // Each row keeps its index as its id, so a copy that drops chat or an example agent re-seeds no
+  // row twice. A row is written only for what the app still has: chat, and each agent's own runs.
+  const present: Record<string, boolean> = {
+    chat: hasChat,
+    'agent:summarize-text': Boolean(exampleAgents.summarizeText),
+    'agent:research-topic': Boolean(exampleAgents.researchTopic),
+  }
   const usageRowsWritten = usageRows
     .map((u, i) => ({ ...u, i }))
-    .filter(u => hasChat || u.feature !== 'chat')
+    .filter(u => present[u.feature] ?? true)
   await db
     .insert(aiUsage)
     .values(
