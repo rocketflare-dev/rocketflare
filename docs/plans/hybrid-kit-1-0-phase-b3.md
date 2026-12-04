@@ -1,0 +1,669 @@
+# Hybrid kit 1.0, Phase B3: plugins become sealed packages (design)
+
+Design only. Nothing in this document has been built, no plugin has moved and nothing has been
+released. It settles how each of the twelve plugins becomes one sealed package with a scaffold,
+how the kit's 1.x tooling (verify, own, upgrade, the lock) learns about plugin packages, how
+compatibility is checked by signature hash, what the codemod does, and in which order the work
+lands. It builds on the main plan (`hybrid-kit-1-0.md` §15, §18 "Plugins moving", "A plugin that
+starts life inside an app"), the B1 package rules (`hybrid-kit-1-0-phase-b1.md` §1.4) and the B2
+upgrader (`hybrid-kit-1-0-phase-b2.md`).
+
+**What was read.** Kit base: `kit/1.0-phase-b` at `f2dc2809`. Public plugin repository at
+`1b28031` (`origin/main`; every plugin's tree equals its newest tag: analytics, freeagent and
+web-knowledge 3.18.0; connectors, guide and inbox 3.17.0; global-search, issue-reports and m365
+3.15.0). Commercial plugin repository at `7166b0a` (sso 0.12.0, sites 0.17.0): read for counts
+only. This document names nothing inside it; the two commercial plugins appear as "sso" and
+"sites" with numbers and generic categories.
+
+**Words used.** One term per concept, the owner's vocabulary:
+
+| Term | Means here |
+|---|---|
+| **engine** | the sealed half of a plugin: `packages/plugin-<id>/src/`, byte-identical in every app |
+| **scaffold** | the app-owned half: route handlers, pages, CLI commands and their tests, copied once from the package's `scaffold/` folder and then the app's own |
+| **surface** | what an app has of the kit or a plugin, recorded in `.rocketflare.json` |
+| **public API** | the subpaths a package's `package.json` `exports` lists; everything else is private |
+| **plugin manifest** | `plugin.json` at the package root (today `rocketflare-plugin.json` plus the anchor `plugin.json`) |
+| **release manifest** | `release.json`: the file hashes of one release (the kit's today in `packages/kit-tools/`) |
+| **lock** | `.rocketflare.lock.json`: what this app holds, and which files of it are unchanged |
+| **uses** | the kit members a plugin imports, as recorded in its plugin manifest |
+| **API table** | the new generated file of public kit members and their signature hashes that an app carries |
+
+---
+
+## Part 0. Decisions for the owner
+
+Each row is answerable in one line. Measurements name their command in the part that cites them.
+
+| # | Decision | Options | What was measured | Recommendation |
+|---|---|---|---|---|
+| Q1 | Where does a plugin's scaffold land in an app? | (a) `apps/web/src/plugins/<id>/` (where the whole plugin lives today); (b) `apps/web/src/<id>/`, a domain's place, as plan §15 says | Plan §15 says both "an ordinary domain under `apps/web/src/<id>/`" and "a plugin and a domain never share an id; a plugin's screens are not a domain". The boundary check (`scripts/lib/units.mjs`), the guard tiers, the barrels and 19 kit tests already read `plugins/<id>/` as the plugin's | **(a)**. One id, one folder; the scaffold is a plugin's, not a domain; nothing that reads plugin trees today changes meaning |
+| Q2 | Is the scaffold a domain listed in `src/app.ts`? | (a) no: the plugin's barrel line imports the scaffold's assembly file; (b) yes: a domain with `dependsOn` the plugin | `app.ts` is app-owned and never written by an upgrade; a domain and a plugin with one id breaks the id rule | **(a)**. The scaffold is app-owned code inside a plugin, wired by the plugin's own barrel line |
+| Q3 | Which way does composition run? | (a) the scaffold assembles the engine with its routes and pages through a kit-sdk helper; (b) the engine keeps importing its mount files | 11 of 12 plugins' engines import two scaffold files each (the server mount and the UI routes); m365 none (`codemod-proto.mjs`, Part 4) | **(a)**. A sealed package cannot import app files. The engine exports what the scaffold needs; the scaffold's `server.ts` / `ui.ts` compose |
+| Q4 | What happens to the 21 app-written members of the plugin API? | (a) move each into kit-sdk as a form that takes the context, in 1.0.0; (b) leave them in the app and let plugins keep importing `@/plugins/api` | `@/plugins/api/index.ts` is an app file that re-exports kit-sdk plus 21 members it writes itself (`toolCtx`, `allTables`, `extensions`, …). 11 of 12 plugins import at least one, 56 imports in all (`map.mjs`, Part 3.2) | **(a)**. This is the precondition for sealing any plugin, and it is kit work that must ship in 1.0.0 |
+| Q5 | One plugin manifest or two? | (a) one `plugin.json` at the package root; (b) keep `rocketflare-plugin.json` plus the anchor | The anchor exists only to find three trees; a package has one root | **(a)**. `paths`, `anchor`, `subdir` and `registries` go; `scaffold.files` become paths relative to `scaffold/` |
+| Q6 | How is a plugin release sealed? | (a) its own `release.json`, same format number and reader as the kit's, a `plugin` key in place of `kit`; (b) plugin rows added to the kit's `release.json` | The kit's manifest is regenerated per kit release; a plugin releases on its own clock | **(a)**. The kit's `release-manifest.mjs` reads both; the vendored example plugin's rows ride in the kit's |
+| Q7 | Where does the lock record a plugin? | (a) a new `plugins` key; (b) inside `packages` | `upgrade-plan.mjs` rebuilds `lock.packages` from the kit manifest alone, so plugin rows there would be dropped at every kit upgrade; unknown top-level keys survive (`buildLock` `extra`) | **(a)**. `plugins.<id> = { version, manifest, shipped, patched?, scaffold }` |
+| Q8 | Can a person patch or eject a plugin package? | (a) yes, `kit:own plugin-<id> patch|eject|copy-out|release`, same ownership record; (b) a separate `plugin own` | `kit:own` and `ownership.mjs` are written for `kit-*` ids; the guard's sealed tier already covers `packages/plugin-*/**` | **(a)**. One verb, one record, ids `plugin-<id>` |
+| Q9 | Does an app carry signature hashes? | (a) yes: a generated API table in kit-tools, covered by the kit's release manifest; (b) no: apps keep comparing by name | `docs/ledger/**` is kit-only, so in every app today a plugin check compares by name. Public kit members plus what their signatures reference: 4,253 rows, about 262 KB of JSON (Part 3.4) | **(a)**. Without it "checked by signature hash" never happens where it matters |
+| Q10 | What does a mismatch do? | (a) `plugin add`/`upgrade` refuse on a removed or breaking member before any write; `kit:upgrade` plans it and refuses `--apply` until the plugin is upgraded, ejected or removed; changed-without-record warns; (b) warnings only | The porting-note `exports` rows already say `compatible`/`breaking`/`removed` per moved public row (`docs/upgrades/README.md` line 76) | **(a)** |
+| Q11 | How does a plugin package declare dependencies, with no pnpm catalog? | (a) as the kit packages do: third-party ranges in `dependencies`, the UI and server libraries the host shares as `peerDependencies`, kit packages as `workspace:*`; resolved versions in the plugin's release manifest; `kit:verify` reports drift; (b) add a catalog | Kit packages already use form (a) (`packages/kit-sdk/package.json`); the prototype's alone typecheck needed exactly the peer list (Part 4.3) | **(a)** |
+| Q12 | Where does the codemod live? | (a) kit-tools, `pnpm plugin convert <id>`, plan by default, `--apply`; (b) a one-off script in each plugin repository | Needed three times: the kit's example, both plugin repositories, and the replant for app-owned plugins | **(a)** |
+| Q13 | The vendored example plugin? | (a) `packages/plugin-example-feature/` in the kit repository, its rows in the kit's release manifest, upgraded by `kit:upgrade`; (b) published from a plugin repository | It ships with the kit today and upgrades with it | **(a)**. Its version follows the kit's |
+| Q14 | Plugin repository layout after the move | (a) `plugins/<id>/` IS the package root (package.json, plugin.json, release.json, src, scaffold, tests, skills), with `docs/upgrades/` beside it and left out of what installs; (b) a nested `plugins/<id>/package/` | `plugin add` copies only what the release manifest lists, so notes can sit beside the package | **(a)** |
+| Q15 | Version numbers of the new majors | (a) each plugin's next major (public plugins 4.0.0, sso and sites 1.0.0); (b) all at 1.0.0 | Public plugins are on 3.x; the two commercial ones on 0.x | **(a)**. A major says "new shape"; numbers stay monotonic per plugin |
+| Q16 | Old majors | (a) a maintenance branch per plugin (`<id>/3.x`), security fixes only, for as long as the kit's 0.x branch; (b) no fixes | The plan already says "on the same terms as the kit's maintenance branch" | **(a)** |
+| Q17 | sites | (a) last, and allowed to take longer than 1.x's first minor; nothing in the kit waits on it; (b) same slice as the others | Its scaffold half imports engine files that are not entries 232 times; every other plugin 0 to 6 (Part 4.2) | **(a)**. It needs its own public API design, not just the codemod |
+| Q18 | The fork | confirm with the owner: (a) the fork keeps the `@rocketflare/kit-*` and `@rocketflare/plugin-*` names and the hash check decides; (b) the fork publishes its own plugin builds under its own scope | Part 8.4 | **Ask.** Not designed here |
+
+Already decided, not reopened: plugin majors come after kit 1.0.0; the 82 deprecated import stubs
+ship in 1.0.0 and go in the first minor after the last plugin major; 1.0 releases are unsigned
+and signing comes later; every format this document defines freezes at 1.0.0 and only grows by
+optional keys after.
+
+---
+
+## Part 1. The plugin package
+
+### 1.1 Shape
+
+```
+packages/plugin-<id>/
+  package.json        name @rocketflare/plugin-<id> (author's scope), version = the plugin's, private
+  tsconfig.json       extends the base; no paths; types []; include src/** and tests/**; excludes scaffold/
+  README.md           fixed shape, as a kit package's; CLAUDE.md is one line: @README.md
+  plugin.json         the plugin manifest (Part 1.3)
+  release.json        the release manifest of this release (Part 2.1); not listed in itself
+  src/
+    server.ts         the server half (today index.ts): SERVER plugin object without routes
+    public.ts         what other units may call (definePublic), today public.ts
+    ui/index.ts       the UI half without pages
+    ui/public.ts      UI components other units may use; ui/public-light.ts where a plugin has one
+    contracts/index.ts  the shared half (today packages/shared/src/plugins/<id>/)
+    schema/index.ts   the tables (today db/schema/)
+    cli/index.ts      engine CLI pieces, if any
+    worker.ts         Durable Object / Workflow classes, if any
+    testing.ts        test support the scaffold's tests import (Part 4.2), if any
+    registry.test-d.ts  the registrations the package compiles against alone
+  scaffold/           path under scaffold/ = path in the app
+    apps/web/src/plugins/<id>/server.ts   the assembly: engine + routes
+    apps/web/src/plugins/<id>/ui.ts       the assembly: engine UI + pages + nav
+    apps/web/src/plugins/<id>/api/…       route handlers
+    apps/web/src/plugins/<id>/ui/pages/…  pages
+    apps/web/tests/plugins/<id>/…         the scaffold's tests
+    apps/cli/src/plugins/<id>/…           CLI commands
+  tests/<project>/    the engine's tests (api, ui, config), run in the plugin repository's CI
+  skills/<name>/      agent skills, copied to .claude/skills/<id>[-<name>] at add
+```
+
+Subpath exports, all to `src/<subpath>.ts` or `src/<subpath>/index.ts` so the resolver in
+`source-roots.mjs` keeps working unchanged: `./server`, `./public`, `./ui`, `./ui/public`
+(`./ui/public-light` where one exists), `./contracts`, `./schema`, `./cli`, `./worker`,
+`./testing`. Only those a plugin has. The prototype produced between 2 (m365) and 7 (analytics).
+
+### 1.2 Which kit-package rules apply
+
+| Rule (B1 §1.4) | For a plugin package |
+|---|---|
+| `private: true`, no build, exports to `.ts` | same |
+| tsconfig extends base, no `paths`, `types: []` | same; `scaffold/` excluded from the package program (it compiles in the app) |
+| README of fixed shape + `CLAUDE.md` `@README.md` | same |
+| Tier by path: exports public, `internal/` kit-internal, the rest private | **two tiers only**: public and private. `internal/` exists for sibling kit packages of one author; a plugin has none |
+| Folders are nouns, not layers | same rule, not yet followed: 10 of 12 engines have a `services/` folder (3 to 14 files each), m365 and the example excepted (`find … services`). Not a blocker; the codemod keeps folders and `plugin check` warns |
+| `registry.test-d.ts` so the package typechecks alone | same; registers the plugin's own contract unit, its tables and the config of the kit packages it reaches (Part 4.3) |
+| Layout as data in `scripts/lib/kit-layout.mjs` | **no**: that file is kit-only. `plugin check` checks the same rules from `plugin.json` and `package.json` |
+| Tests in `tests/<project>/` | same; they run in the plugin repository, and in an app only when the package is patched or ejected (the kit packages' tier) |
+| Third-party dependencies | Q11: ranges in `dependencies`, shared libraries as peers, kit packages `workspace:*` |
+
+### 1.3 The plugin manifest
+
+`plugin.json` keeps what an installer must know and nothing a package already says:
+
+- kept: `id`, `label`, `version`, `repo`, `minKit` (a readable floor only), `requires`,
+  `dependencies` (other plugins), `bindings`, `crons`, `vars`, `apiPrefixes`, `workerExports`,
+  `events`, `schema`, `skills`, `dev`, `claudeHooks`, `hostFiles`, `shapeExceptions`;
+- changed: `uses` keyed by package subpath (`@rocketflare/kit-sdk/ai#toolCtx`) instead of the
+  `@/plugins/api` alias; `hashes` the same keys with their signature hash; new `hashesFrom`, the
+  kit version the hashes were taken from;
+- `scaffold`: `files` (paths under `scaffold/`), `tests`, and `assembly: { server?, ui?, cli? }`,
+  the files the barrels import (Part 7.1); `hashes` move to the release manifest;
+- dropped: `paths`, `anchor`, `subdir`, `registries`, `entries` (the package's `exports` are the
+  entries), `coreEdits` (already refused), `appOwned` (an app-owned plugin is recognised by having
+  no `repo` and no `release.json`).
+
+`plugin export` writes it; `plugin check` validates it against `package.json`.
+
+### 1.4 The scaffold: where it lands, who owns it, what upgrade does
+
+- **Lands** at the path it has under `scaffold/`: `apps/web/src/plugins/<id>/`,
+  `apps/web/tests/plugins/<id>/`, `apps/cli/src/plugins/<id>/` (Q1).
+- **Owned** by the app from the moment `plugin add` writes it. The guard puts these paths in the
+  open tier.
+- **Recorded** in the lock: `plugins.<id>.scaffold = { <path>: <sha256 as shipped> }`, the same
+  shape as the kit's `scaffold` half.
+- **Upgrade** treats each file as `kit:upgrade` treats the kit's scaffold: a file still at its
+  shipped hash is replaced by the new release's; a changed file is left alone and the new
+  version's diff is written beside it in the report; a file the new release adds is written; a
+  file it drops is left and named. Never merged, never a `.rej`.
+- **Scaffold notes**: a release that changes a scaffold file says so in its note (Part 8.2), so an
+  app that changed the file knows what to apply by hand.
+
+---
+
+## Part 2. Sealing and verification
+
+### 2.1 The plugin's release manifest
+
+Same format number (`1`), same reader, one new top-level key in place of `kit`:
+
+```json
+{ "$purpose": "…", "format": 1, "hash": "sha256",
+  "plugin": { "id": "analytics", "name": "@rocketflare/plugin-analytics", "version": "4.0.0" },
+  "packages": { "plugin-analytics": { "name": "…", "version": "4.0.0", "digest": "…",
+      "dependencies": {…}, "devDependencies": {…}, "files": { "src/server.ts": "…" } } },
+  "scaffold": { "apps/web/src/plugins/analytics/server.ts": "…" } }
+```
+
+`packages` has exactly one entry, so the kit's `verifyTree` reads it without a branch. `scaffold`
+carries the shipped hashes that seed the lock. `release.json` is not in its own `files`.
+
+### 2.2 How `kit:verify` finds it
+
+It reads the kit's `packages/kit-tools/release.json` as today, then every
+`packages/plugin-*/release.json` whose id the lock's `plugins` names. A `packages/plugin-*` folder
+with no `release.json` and no lock row is an app-owned plugin: reported as "app-owned, not
+verified", exit 0. A lock row with no folder, or a folder with a `release.json` and no lock row,
+is a fault (exit 1). The lock's `plugins.<id>.manifest` is the sha256 of that `release.json`, so a
+hand-edited manifest is caught the same way as a hand-edited file.
+
+### 2.3 `kit:own` for plugin packages
+
+`pnpm kit:own plugin-<id> patch|eject|copy-out|release` behaves exactly as for a kit package:
+`patch` records `patches/plugin-<id>.patch` and `plugins.<id>.patched`; `eject` stops verifying it
+and turns its tests on in the app; `copy-out` copies one file to the app and leaves the package
+sealed; `release` undoes. The ownership record keeps one map with both id kinds.
+
+### 2.4 Every place that assumes `kit-`
+
+Measured by `grep -rn "kit-\[\|'kit-'\|kit-\*\|packages/kit-" packages/kit-tools/src scripts` on
+`f2dc2809`, then read one by one. Each widens to "a sealed package is `kit-*` or `plugin-*`":
+
+| File | Line(s) | Assumption |
+|---|---|---|
+| `kit-tools/src/upgrade/release-manifest.mjs` | `SEALED_PACKAGE_RE`, `sealedPackageOf`, `isScaffoldPath`, `buildLock`, `setLockPackages` | the sealed-package pattern and the lock's halves |
+| `kit-tools/src/upgrade/verify-lib.mjs` | 310, 463 | "a `packages/kit-*` folder is the kit's" |
+| `kit-tools/src/upgrade/ownership.mjs` | 60, 71, 85, 335 | ownership ids, `appPathProblem`, `convertLocalEdits` |
+| `kit-tools/src/upgrade/own-lib.mjs` | 422, 849 | `startsWith('kit-')`, the `@rocketflare/kit-` specifier |
+| `kit-tools/src/upgrade/upgrade-plan.mjs` | `planPackages`, 1358, 1366 | iterates kit packages only; rebuilds `lock.packages` |
+| `kit-tools/src/upgrade/release-tree.mjs` | 284 | which folders of a release tree are packages |
+| `kit-tools/src/gate/test-tiers.mjs` | 57, 62, 210, 213 | which package tests run and which Biome skips |
+| `kit-tools/src/setup/internal/rename-lib.mjs` | 382 (`SEALED_PACKAGE_PATH`) | the rename leaves sealed packages alone (133 already keeps `plugin-`) |
+| `kit-tools/src/repository/kit-files.mjs` | 175, 216, 231 | which files are the kit's |
+| `kit-tools/src/design/ui-lint.mjs` | 146 | which UI files are linted as kit |
+| `scripts/release.mjs` (kit-only) | 253, 824–830, 1205 | release cuts kit packages only |
+| `scripts/lib/kit-actor-rule.mjs`, `test-homes.mjs`, `scripts/codemod/*` (kit-only) | 382 and others | kit-package paths |
+
+Already plugin-aware: the guard's sealed globs (`kit-guard-rules.mjs`), `source-roots.mjs`
+(`PACKAGE_KINDS`), `plugins/internal/surface.mjs` (`PLUGIN_ROOTS`), `plugins/internal/units.mjs`
+(261, 434, 904). Six kit tests already use a `packages/plugin-orders/…` fixture.
+
+### 2.5 The lock record
+
+```json
+"plugins": {
+  "analytics": { "version": "4.0.0", "manifest": "<sha256 of release.json>",
+                 "shipped": "<digest>", "patched": "<sha256 of the patch>",
+                 "scaffold": { "apps/web/src/plugins/analytics/server.ts": "<sha256>" } } }
+```
+
+Separate from `packages` because `kit:upgrade` rebuilds that half from the kit's manifest alone
+(Q7). `kit:upgrade` copies `plugins` through untouched except for the vendored example, whose row
+it rewrites from the kit release. A tree plugin (an old major) has no row: the lock knows nothing
+of it, and `plugin check` keeps checking it as today.
+
+### 2.6 What `kit:upgrade` does with plugin packages
+
+1. Never replaces a plugin package (only the example's, which ships in the kit release).
+2. Reads each installed plugin's `uses`/`hashes` against the new kit's API table (Part 3) and
+   prints, per plugin, the members that changed and the note row that classes them.
+3. Refuses `--apply` if a plugin uses a member the new kit removed or broke, naming the plugin
+   release that fixes it when the plugin's repository has one (`plugin list --available`), else
+   "eject or remove `<id>` first". Nothing is written before this check.
+4. Keeps the `plugins` half of the lock byte-for-byte.
+
+### 2.7 Formats that freeze at 1.0.0
+
+`plugin.json`, a plugin's `release.json` (format 1 with the `plugin` key), the lock's `plugins`
+key, the ownership id `plugin-<id>`, the API table's row shape. Each may only gain optional keys
+later; readers ignore unknown keys (the lock reader already does). Signing adds a `signature`
+file beside `release.json`; nothing above changes for it.
+
+---
+
+## Part 3. Compatibility by signature hash
+
+### 3.1 What is declared, hashed and checked
+
+- **Declared**: `uses`, every kit member the plugin imports, keyed by package subpath and name.
+  `plugin export` writes it from the source; `plugin check` fails a stale one.
+- **Hashed**: `hashes`, the signature hash of each used member at export time, from the kit's API
+  table, plus `hashesFrom`, the kit version.
+- **Checked**:
+
+| When | Against | A removed or breaking member | A changed member the notes call compatible | Changed, no note row |
+|---|---|---|---|---|
+| `plugin add` / `plugin upgrade` (plan) | the app's API table | refuse before any write, exit 6 | pass | warn |
+| `kit:upgrade` (plan) | the target kit's API table and the notes in between | refuse `--apply` (Part 2.6) | pass | warn |
+| the gate (`plugin check` step) | the app's API table | fail | pass | warn |
+| `plugin-matrix.yml` | each kit release in the plugin's range | job fails | pass | warning count in the summary |
+
+**The message** names the plugin, the member, what happened to it in which kit release, and the
+one action: "analytics 4.0.0 uses `@rocketflare/kit-sdk/ai#toolCtx`, which kit 1.3.0 removed
+(deprecated in 1.2.0, use `toolContext`). Upgrade analytics (`pnpm plugin upgrade analytics`,
+4.1.0 is published) or eject it (`pnpm kit:own plugin-analytics eject`)."
+
+### 3.2 What each plugin uses, by package
+
+Distinct (entry, member) pairs each plugin imports today, tests included, mapped to the package
+the member lives in (`map.mjs` over the twelve trees, reading each import through
+`@/plugins/api` and its stubs to the declaring package):
+
+| Plugin | Pairs | kit-sdk | kit-contracts | kit-testkit | kit-cli | kit-ai | app-written | another plugin | host file |
+|---|---|---|---|---|---|---|---|---|---|
+| analytics | 103 | 57 | 7 | 26 | 8 | 0 | 4 | 1 (own alias) | 0 |
+| connectors | 80 | 40 | 1 | 24 | 8 | 0 | 5 | 2 (own alias) | 0 |
+| freeagent | 69 | 40 | 1 | 18 | 5 | 0 | 5 | 0 | 0 |
+| global-search | 60 | 33 | 2 | 17 | 0 | 0 | 8 | 0 | 0 |
+| guide | 53 | 26 | 4 | 17 | 0 | 0 | 5 | 0 | 1 |
+| inbox | 68 | 42 | 1 | 13 | 6 | 0 | 6 | 0 | 0 |
+| issue-reports | 42 | 22 | 4 | 8 | 0 | 0 | 8 | 0 | 0 |
+| m365 | 22 | 1 | 0 | 9 | 0 | 0 | 0 | 12 (connectors) | 0 |
+| web-knowledge | 46 | 23 | 0 | 18 | 4 | 0 | 1 | 0 | 0 |
+| sso | 65 | 35 | 4 | 22 | 0 | 0 | 4 | 0 | 0 |
+| sites | 133 | 79 | 9 | 20 | 9 | 0 | 9 | 7 (own alias) | 0 |
+| example-feature | 91 | 43 | 8 | 24 | 7 | 2 | 7 | 0 | 0 |
+
+Every package import maps one-to-one: `@/plugins/api` → `@rocketflare/kit-sdk/<subpath>`,
+`@/db/schema/kit` → `@rocketflare/kit-sdk/schema-symbols`, `@testkit/*` →
+`@rocketflare/kit-testkit/*`, the `@rocketflare/shared` stubs → `@rocketflare/kit-contracts/*`, the
+CLI `../api` → `@rocketflare/kit-cli`. The only member with no package home is guide's one
+`@/host/guide/…` generated file, which stays a host file the scaffold owns.
+
+**The app-written members** (the "app-written" column): `allTables` (9 plugins; in three it is
+engine code, the rest tests), `toolCtx` (6), `publicCtx` (5), `extensions` (5), `agentCtx` (3),
+`ingestDocument` (3), `extensionSources` (3), `deleteIngestedDocument`, `identityFor`,
+`listBindableAgents`, `memberCan`, `provisionFor`, `searchKnowledge` (2 each),
+`chatModelAvailable`, `createStepRealtimeFor`, `ingestDocumentFile`, `ingestPlatformDocument`,
+`listAgents`, `prunePlatformDocuments`, `uiExtensions`, `uiExtensionSources` (1 each). They live in
+`apps/web/src/plugins/api/index.ts`, `peers.ts` and `ui.ts`: the app fills platform, units,
+contracts and schema into a context it builds by hand. A sealed package cannot import them. Each
+becomes a kit-sdk function that takes what it needs from the context the kit already hands a
+plugin (`ctx.units`, `ctx.platform`, `ctx.contracts`, `ctx.schema`, all required at 1.0 already):
+`allTables(ctx)`, `extensions(ctx, key)`, `listAgents(ctx)`, `toolCtx(ctx, …)`; the UI pair
+becomes a hook over the UI context; the Cloudflare-only ones (`createStepRealtimeFor`,
+`workflowCtx`) go to `kit-platform-cloudflare`'s public subpath. issue-reports additionally
+imports 5 members of the app's composed agent contracts, which need a context form too.
+
+### 3.3 "Published plugins see a hash warning until their majors are cut": what it is
+
+It is not a hash warning. Measured by installing all eleven published plugins into one scratch
+clone of the kit (`pnpm plugin add <id> --apply --local --allow-dirty`, one after another, each
+ending with `plugin check`):
+
+- **No published manifest carries `hashes`** (all twelve read). The `hash-changed` warning in
+  `bin/plugin.mjs` runs only when `hashes` is recorded, so it never fires today.
+- **An app has no ledger.** `docs/ledger/**` is kit-only, removed by the rename; in an app every
+  comparison is by name and `check` says "compared by name only". Only the kit repository and
+  plugin CI (which runs inside a kit checkout) compare hashes at all.
+- **What published plugins do see**, with all twelve installed together and one
+  `pnpm plugin check --json` over the full house: 26 warnings, 0 of them hash or `uses-*` rows.
+  14 are `deprecated:` by name: `recordActivity` (`@/plugins/api`, use `recordActivityAs`) in 8
+  plugins (analytics, connectors, freeagent, global-search, inbox, web-knowledge, sso, sites) and
+  `dispatchScheduled` (`@testkit/integration`, use `runCron`) in 6 (analytics, connectors,
+  freeagent, guide, sso, sites). 12 are shape warnings that are not about compatibility (a plugin
+  reading `env.AI` directly, a role compared by name, a deprecated member used in sites' own
+  code). The 8 failures were all `migration`: the scratch host never ran `pnpm db:generate`,
+  which `plugin add` tells the person to run; expected, and not a compatibility signal. Because
+  no manifest has `hashes`, an unrecorded import would only warn; none was found.
+
+**When it goes away.** Each warning class ends with that plugin's package major: the codemod
+rewrites `uses` to package keys, `plugin export` records `hashes` and `hashesFrom`, the deprecated
+members are replaced in the same commit, and from then a stale `uses` fails. The 82 import stubs
+(and the deprecated rows) are removed in the first kit minor after the last plugin major, which
+is the latest a tree plugin can still install.
+
+### 3.4 Hashes in an app: the API table
+
+To check by hash in an app, the app must carry the hashes. Proposed: `pnpm kit:manifest` also
+writes `packages/kit-tools/api.json`, `{ format: 1, kit: { version }, rows: { "<package>/<subpath>#<name>": "<hash>" } }`,
+listed in the kit's release manifest like any kit-tools file. Size, measured over
+`docs/ledger/kit-*.json` on `f2dc2809`: 3,970 public rows; with the private rows their signatures
+reference (followed through `refs`), 4,253 rows, about 262 KB. The kit's release manifest itself is
+176 KB. The porting notes' `exports` rows (already written per release) classify every change, so
+`kit:upgrade` and `plugin upgrade` read the notes between two versions from the release tree they
+already fetch.
+
+---
+
+## Part 4. The codemod
+
+### 4.1 What it does
+
+`pnpm plugin convert <id> [--from <dir>]`, plan by default, `--apply` to write:
+
+1. **Place files.** Shared tree → `src/contracts/`; web engine → `src/` (`index.ts` →
+   `server.ts`, `db/schema/**` → `src/schema/**`); files matched by the manifest's
+   `scaffold.files` → `scaffold/<their app path>`; engine tests → `tests/<project>/`; scaffold
+   tests → `scaffold/apps/web/tests/plugins/<id>/…`; CLI → `src/cli/` or the scaffold; skills →
+   `skills/`; the manifest → `plugin.json`.
+2. **Rewrite imports** in every code file: the declared aliases to package subpaths (Part 3.2),
+   the plugin's own cross-tree imports to relative paths on the same side, a scaffold file's
+   import of the engine to the package subpath that exports it.
+3. **Write `package.json`** (exports from what exists, dependencies from the manifest's
+   `dependencies`, peers from the host's shared libraries the source imports, kit packages it
+   imports as `workspace:*`), `tsconfig.json`, `registry.test-d.ts`, README stub.
+4. **Report what is left for a person**, by category, with file and line.
+
+### 4.2 Prototype results
+
+`/tmp` scratch, prototype script over each plugin's tree at the commits above; nothing compiled
+except where stated. "Rewritten" counts import specifiers rewritten mechanically; "unchanged" are
+third-party specifiers; "left" are the ones the script could not settle.
+
+| Plugin | Files placed (engine / scaffold / manifest / guidance) | Rewritten | Unchanged | Left | Left, by category |
+|---|---|---|---|---|---|
+| example-feature | 38 (25 / 12 / 1 / 0) | 133 | 33 | 16 | 14 app-written members, 2 engine→scaffold mounts |
+| analytics | 93 (68 / 19 / 1 / 5) | 242 | 122 | 8 | 3 app-written, 2 mounts, 2 scaffold test → engine test helper, 1 stylesheet outside the plugin |
+| connectors | 44 (30 / 10 / 1 / 3) | 151 | 34 | 10 | 6 app-written, 3 mounts, 1 crossing |
+| freeagent | 47 (36 / 9 / 1 / 1) | 183 | 35 | 12 | 5 app-written, 2 mounts, 5 crossings |
+| global-search | 47 (37 / 9 / 1 / 0) | 130 | 37 | 10 | 8 app-written, 2 mounts |
+| guide | 50 (35 / 8 / 1 / 6) | 111 | 54 | 10 | 5 app-written, 2 mounts, 2 crossings, 1 host file |
+| inbox | 34 (22 / 10 / 1 / 1) | 104 | 30 | 12 | 5 app-written, 2 mounts, 5 crossings |
+| issue-reports | 26 (18 / 7 / 1 / 0) | 57 | 21 | 8 | 1 app-written, 2 mounts, 5 app agent contracts |
+| m365 | 10 (9 / 0 / 1 / 0) | 16 | 5 | 0 | none |
+| web-knowledge | 36 (27 / 8 / 1 / 0) | 93 | 17 | 3 | 1 app-written, 2 mounts |
+| sso | 101 (85 / 15 / 1 / 0) | 274 | 79 | 43 | 12 app-written, 2 mounts, 6 crossings into engine test support, 23 test-time raw-text imports of files outside the plugin |
+| sites | 437 (347 / 71 / 1 / 18) | 2,130 | 588 | 284 | 22 app-written, 2 mounts, 232 crossings (134 into non-entry server files, 21 into non-entry UI files, 77 into engine test support), 26 imports outside the plugin (20 from tests, 3 asset imports), 3 deep app imports, 2 app contract modules |
+
+Read across: every file places mechanically by the manifest's own globs; of the specifiers that
+are not third-party, between 86 % (sso) and 100 % (m365) rewrite mechanically, the median plugin
+about 92 % (rewritten ÷ (rewritten + left)).
+What is left falls into five categories, of which two are kit work (app-written members, Q4;
+the mount inversion, Q3) and three are per-plugin (a crossing becomes an export on `./testing` or
+`./public`, or the file moves across; an outside import becomes a package-local copy; a host file
+stays in the scaffold).
+
+### 4.3 Typecheck alone
+
+The prototype then ran `tsc --noEmit -p packages/plugin-<id>` in a scratch workspace with the kit
+packages present (`pnpm install --no-frozen-lockfile` there):
+
+| Step | example-feature | analytics |
+|---|---|---|
+| package as first written | 78 errors | (not run) |
+| + host shared libraries as peers, + `registry.test-d.ts` registering the plugin's own contract unit, its tables and the reached packages' config | **5** | **4** |
+
+The residue is exactly the app-written members (`@/plugins/api`, `@/plugins/api/peers`) and, in
+analytics, one stylesheet import needing a `*.css` module declaration. So once Q4 lands, both
+packages typecheck alone; the registry file is the one new piece every plugin needs, and the
+codemod can write it from the manifest. Two lessons: the first 78 errors were all of the classes
+"undeclared peer" and "registry empty", none of them in the plugin's logic; and `scaffold/` must be
+excluded from the package program (it compiles in the app, against the app's registry).
+
+### 4.4 Dependencies without a catalog
+
+What the plan's step 2 calls "on the kit's catalog" does not exist: the workspace has no pnpm
+catalog. Instead (Q11): a plugin's third-party libraries are `dependencies` with ranges (analytics:
+5, sites: 6, the rest 0 to 4); the libraries the host shares (`react`, `react-dom`,
+`react-router`, `@tanstack/react-query`, `zod`, `drizzle-orm`, `hono`, `@heroicons/react`) are
+`peerDependencies`, so one copy runs; kit packages are `workspace:*`. The plugin's release manifest
+records the resolved versions; `kit:verify` reports drift and prints the pin command, as for kit
+packages.
+
+---
+
+## Part 5. Engine and scaffold, per plugin
+
+Sorted by each plugin's own `scaffold.files` globs, measured by `measure.mjs` over the trees above
+(code files only: `.ts .tsx .mts .mjs .js .css`; a test is under `tests/` or named `.test.`; a route
+file is non-test code containing `createRouter(` or `new Hono`; a page is under `ui/pages/`).
+
+| Plugin | Files | Engine src (files / lines) | Scaffold src (files / lines) | Engine tests | Scaffold tests | Route files: scaffold / engine | Pages | Tables | Jobs | Tools | Crons |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| example-feature | 39 | 18 / 1,225 | 7 / 547 | 6 | 5 | 3 / 0 | 1 | 2 | 1 | 0 | 0 |
+| analytics | 95 | 47 / 3,976 | 12 / 1,273 | 15 | 5 | 1 / 1 | 3 | 2 | 1 | 1 | 1 |
+| connectors | 46 | 26 / 3,465 | 7 / 858 | 2 | 3 | 2 / 0 | 2 | 1 | 0 | 1 | 0 |
+| freeagent | 49 | 29 / 4,213 | 7 / 585 | 5 | 2 | 2 / 0 | 2 | 2 | 6 | 1 | 0 |
+| global-search | 49 | 29 / 3,205 | 5 / 572 | 6 | 4 | 1 / 0 | 2 | 0 | 0 | 0 | 0 |
+| guide | 59 | 31 / 4,104 | 7 / 653 | 7 | 1 | 1 / 0 | 4 | 1 | 1 | 1 | 0 |
+| inbox | 36 | 19 / 2,603 | 6 / 723 | 1 | 4 | 1 / 0 | 2 | 2 | 2 | 0 | 0 |
+| issue-reports | 28 | 14 / 1,126 | 5 / 432 | 3 | 2 | 1 / 0 | 2 | 0 | 0 | 0 | 0 |
+| m365 | 12 | 4 / 697 | 0 / 0 | 3 | 0 | 0 / 0 | 0 | 0 | 0 | 0 | 0 |
+| web-knowledge | 38 | 23 / 1,458 | 5 / 367 | 2 | 3 | 1 / 0 | 1 | 0 | 2 | 0 | 0 |
+| sso | 103 | 45 / 6,823 | 8 / 1,211 | 14 | 7 | 4 / 0 | 2 | 1 | 0 | 0 | 0 |
+| sites | 441 | 280 / 62,539 | 37 / 3,605 | 61 | 33 | 29 / 1 | 7 | 30 | 0 | 1 | 0 |
+
+(Jobs count `type: z.literal(` and are approximate; "Files" excludes upgrade notes.)
+
+**The rule the split follows**: route handlers, pages, page routes and CLI commands, and the tests
+of exactly those, are scaffold; everything they call is engine. Ten of twelve fit it already: the
+scaffold is 13 % to 30 % of the source lines, thin handlers over engine services.
+
+**Misfits**:
+
+- **m365** has no scaffold at all (it extends connectors). Fine: engine-only plugins scaffold
+  nothing, and its barrel lines point at the package.
+- **analytics** has one engine route file (a protocol endpoint the engine owns, served under its
+  own prefix). It stays engine: the engine may keep mounts that are protocol, not screens.
+- **sso**: by its globs, 85 % of its lines are engine and all four route files are scaffold; its
+  scaffold's tests reach into engine test support 6 times and read 23 files outside the plugin as
+  raw text. A clean fit once those move to `./testing`.
+- **sites**: two UI bundles (an admin bundle and a separate public site bundle), 30 tables, 30
+  route files carrying 151 handlers, 29 of them sorted scaffold by its globs, but its scaffold
+  imports non-entry engine files 155 times and engine test support 77 times. Its globs mark files
+  scaffold that are not thin. It needs its own design of what the second bundle's entry is and
+  which handlers are engine (Q17); the codemod alone would produce a package whose public API is
+  most of its internals.
+
+---
+
+## Part 6. Plugin tooling after the move
+
+### 6.1 Commands
+
+| Command | Today (tree plugin) | After (package plugin) |
+|---|---|---|
+| `plugin add <id>[@ref]` | copies three trees, rewrites names, writes barrels, merges nothing | fetches the release tree, verifies it against its own `release.json`, checks compatibility (Part 3), copies `packages/plugin-<id>/` and the scaffold, writes the barrel lines, the lock row, the surface record, bindings in both tomls, skills; runs `pnpm install` |
+| `plugin upgrade <id>` | replays a translated diff, `*.rej` on conflict | replaces the package (refused if patched: re-apply the patch after, or `kit:own … release` first), handles the scaffold per Part 1.4, reports upgraded code that runs (`runs-code.mjs`) |
+| `plugin remove <id>` | deletes the trees | deletes the package, the scaffold files still at their shipped hash (changed ones listed and kept), barrel lines, lock row, surface record; tables are left for the person (as today) |
+| `plugin list [--available]` | reads repo manifests | the same, reading `plugin.json`; shows package plugins and tree plugins side by side |
+| `plugin check` | shape, uses, deprecated, hashes | adds the package rules (1.2), the API table (3.4), the lock row against `release.json` |
+| `plugin export` | writes the manifest | writes `plugin.json` and `release.json` |
+| `plugin convert <id>` | — | the codemod (Part 4) |
+
+Tree plugins (old majors) keep working on kit 1.x until the stubs go: `plugin add` reads the old
+manifest shape when there is no `package.json` in the release tree.
+
+### 6.2 What it reuses from the 1.x upgrader
+
+`release-tree.mjs` (fetch a tag into a temporary tree), `unified-diff.mjs` (the scaffold diff
+written beside a changed file), the planning half of `upgrade-plan.mjs` (one plan, all checks,
+then writes), `runs-code.mjs` (naming upgraded code that runs: tests, scripts, hooks, skills),
+the path containment check. One code path for both, parameterised by "kit" or "plugin `<id>`".
+
+### 6.3 The safety bar, the same as `kit:upgrade`'s
+
+1. **Plan by default**; `--apply` writes.
+2. **Every check before the first write**: the release verifies against its own manifest, the
+   compatibility check passes, the target paths are inside the app, nothing it will replace is
+   patched without a decision, the working tree is clean (or `--allow-dirty`).
+3. **Undo is git's**: the plan prints `git checkout -- . && git clean -fd`.
+4. **Containment**: every path written resolves inside the app root; a release that names
+   `../` or an absolute path is refused.
+5. **Upgraded code that runs is named** before `--apply` prompts, so a person reads what will
+   execute on the next `pnpm test` or `pnpm dev`.
+6. **Unsigned in 1.0**: the release is verified against its own manifest only, which catches a
+   damaged or hand-edited tree, not a malicious author. Signing comes with the LTS work and adds a
+   file, not a format change.
+
+---
+
+## Part 7. Barrels, default plugins, fresh clone, app-owned plugins
+
+### 7.1 The six barrels
+
+Stay six, generated, one line per plugin. Each line imports either the scaffold's assembly file
+(when the plugin has one) or the package subpath:
+
+| Barrel | Line imports |
+|---|---|
+| `apps/web/src/plugins/server.ts` | `./<id>/server` (scaffold assembly) or `@rocketflare/plugin-<id>/server` |
+| `apps/web/src/plugins/ui.ts` | `./<id>/ui` or `@rocketflare/plugin-<id>/ui` |
+| `apps/web/src/plugins/schema.ts` | `@rocketflare/plugin-<id>/schema` |
+| `apps/web/src/plugins/worker-exports.ts` | `@rocketflare/plugin-<id>/worker` |
+| `packages/shared/src/plugins/index.ts` | `@rocketflare/plugin-<id>/contracts` |
+| `apps/cli/src/plugins/index.ts` | `./<id>/index` or `@rocketflare/plugin-<id>/cli` |
+
+`app.ts` and its twins are untouched: they hold domains.
+
+### 7.2 `defaultPlugins` and a fresh clone
+
+`defaultPlugins` in `.rocketflare.json` keeps its meaning. Bootstrap step `6/10 plugins` runs
+`plugin add` for each, which now writes a package and its scaffold. A fresh clone of an app that
+already installed plugins has them committed (package, scaffold, lock row), so step 6 only
+verifies (`kit:verify` covers plugin packages) and installs nothing.
+
+### 7.3 App-owned plugins
+
+A plugin an app wrote lives at `packages/plugin-<id>/` under the app's scope
+(`@<app>/plugin-<id>`), has no `repo` and no `release.json`, is not in the lock, is unsealed (the
+guard puts it in the open tier) and is wired by the same barrel lines. It follows every rule in
+Part 1.2 and `plugin check` checks it, so it can be published later by adding a repository and
+running `plugin export`. Its screens may sit in the package's own `scaffold/` or already in the
+app; either works, because nothing upgrades it.
+
+---
+
+## Part 8. The two plugin repositories
+
+### 8.1 Layout
+
+```
+plugins/<id>/            the package root (Part 1.1), byte-identical to packages/plugin-<id>/ in an app
+plugins/<id>/docs/upgrades/  release notes, beside the package, not installed
+CHANGELOG.md
+scripts/release-plugin.mjs
+.github/workflows/ci.yml, plugin-matrix.yml
+```
+
+The repository becomes a pnpm workspace over `plugins/*` for local development inside a kit host,
+as plugin CI already does.
+
+### 8.2 CI and release
+
+- **`plugin-matrix.yml`** tests each plugin against the kit releases its API table admits: the
+  newest kit, plus the oldest kit whose API table still carries every used member at its recorded
+  hash or a compatible one. `minKit` stays as the readable floor in the summary; the hash check
+  decides. The full-house job stays.
+- **`release-plugin.mjs`** writes two kinds of note entry: an **engine** entry (an `exports` row
+  per changed public member of the plugin, with `compatible`/`breaking`/`removed`/`deprecated`),
+  and a **scaffold** entry (which scaffold files changed and what an app that changed them applies
+  by hand). It runs `plugin export` so `plugin.json` and `release.json` are stamped with the
+  version, and the tag gate checks the release manifest against the tree.
+- **The plugin's own public API is ledgered**: `pnpm kit:ledger` runs over a plugin package as it
+  does over a kit package, so a domain or another plugin that depends on it (m365 on connectors)
+  is checked by hash too.
+
+### 8.3 Old majors
+
+A branch `<id>/3.x` (public) and `<id>/0.x` (commercial) per plugin, cut at its last tree release:
+security fixes only, released with the same script in tree form, until the kit's 0.x maintenance
+ends. `pnpm plugin list --available` shows both lines and which kit each needs.
+
+### 8.4 The fork (to confirm with the owner)
+
+The name translator that turns `@rocketflare` into the fork's scope is retired: a package keeps one
+name in every app so it stays byte-identical and its release manifest verifies. That leaves the
+fork two choices. If it keeps the `@rocketflare/kit-*` package names with the same public API, the
+signature-hash check decides whether a plugin built against the kit also installs on the fork,
+member by member, and one plugin build serves both. If its public API differs, it publishes its
+own plugin builds under its own scope from the same sources, and the matrix runs them against the
+fork. This document designs neither; the owner should choose before the first public plugin major.
+
+---
+
+## Part 9. Order, slices and proofs
+
+| # | Slice | Size | Risk | Depends on | Runs beside | Proved by |
+|---|---|---|---|---|---|---|
+| P1 | Context forms of the 21 app-written members in kit-sdk (and kit-platform-cloudflare); the app's `@/plugins/api` re-exports them | M | M: touches hand-built contexts | — | P2, P3 | every app-written member has a kit-sdk form; the twelve plugins still pass under the old names |
+| P2 | `withRoutes` / `withPages` assembly helpers; the example's engine stops importing its mounts | S | L | — | P1, P3 | the example installs with a scaffold assembly; its tests pass |
+| P3 | Widen every `kit-` assumption (Part 2.4); `plugins` lock key; ownership ids `plugin-<id>`; `kit:verify` reads plugin release manifests | M | M: the 1.x upgrader's core | — | P1, P2 | fixture app with a `packages/plugin-orders` sealed package: verify clean, patch, eject, release, `kit:upgrade` keeps the lock row |
+| P4 | API table generated by `kit:manifest`; `plugin check`/`add` compare by hash in an app; `hashesFrom` | S | L | — | P1–P3 | a fixture app (no `docs/ledger`) fails a plugin whose recorded hash names a removed member |
+| P5 | `plugin convert` (the codemod), writes package.json, tsconfig, registry file | M | M | P1, P2 | P3, P4 | the example converts; its package typechecks alone with 0 errors |
+| P6 | `plugin add|upgrade|remove|export` for package plugins (Part 6), on the upgrader's pieces | L | H: every write path | P3, P4 | P5 | scratch app: add, upgrade across a release with a scaffold change, remove, eject; each plan writes nothing |
+| P7 | The example as `packages/plugin-example-feature`, its rows in the kit's release manifest; `kit:upgrade` upgrades it | S | L | P5, P6 | — | `pnpm gate` in the kit; a renamed copy verifies clean |
+| P8 | **Kit 1.0.0 ships** P1–P7 with the stubs still in | — | — | P7 | — | owner go-ahead |
+| P9 | sso 1.0.0 (commercial repo) | M | M | P8 | P10 | the plugin's own CI and a scratch app |
+| P10 | analytics 4.0.0 | M | M: the protocol mount | P8 | P9 | as above, with the full house |
+| P11 | The other eight public plugins (connectors before m365) | M each, S for m365 | L | P10 | each other | the matrix |
+| P12 | sites 1.0.0, after its own public-API design | L | H | P9 | — | its own acceptance |
+| P13 | First kit minor after the last plugin major: remove the 82 stubs and tree-plugin support | S | L | P11, P12 | — | the matrix with every plugin on its new major |
+
+**Critical path**: P1 → P5 → P6 → P7 → P8. P3 and P4 run beside it.
+
+**Inside the kit repository without the owner**: P1 to P7, the example plugin's package, the
+fixtures and tests. **Needs the owner's go-ahead**: any push, kit 1.0.0, every plugin release,
+anything in either plugin repository, the commercial repository above all.
+
+**Phase acceptance.** In a renamed scratch app on kit 1.0.0: install the ten public plugins and
+sso at their new majors (N = 11, sites when it is ready); `pnpm gate` passes; `kit:verify` is
+clean over kit and plugin packages; upgrade one plugin across a release that changes one scaffold
+file the app also changed (the file is left, its diff reported) while the package carries a
+`kit:own patch` (refused until resolved, then re-applied); remove one plugin; eject one. Each step
+planned first, and the plan writes nothing.
+
+**Needs 1.0.0**: P1 to P7 and the formats of Part 2.7. **Can wait for 1.x**: every plugin major,
+the matrix change, ledgering plugins' own public API, signing.
+
+---
+
+## Part 10. What the replant (B4) needs from B3
+
+1. `plugin convert` in kit-tools, so the replant can turn an app-owned tree plugin into
+   `packages/plugin-<id>` with its scaffold (Part 7.3), and report what is left by category.
+2. The inventory of a copy's edits to plugin files, mapped to scaffold paths, so those edits are
+   re-applied in the scaffold the copy now owns. Edits to engine files become a `kit:own
+   plugin-<id> patch` or an eject, decided per plugin with the person.
+3. `plugin add` at the new major taking over an installed tree plugin in place: same id, tables
+   kept (prefixes do not change, so `db:generate` emits nothing), barrel lines rewritten, the
+   surface record converted.
+4. The lock's `plugins` key and the ownership ids, so the replanted app's first `kit:verify` is
+   clean.
+5. The API table, so the replant can tell before it starts which installed plugins have a major
+   that fits kit 1.0.0 and which must stay tree plugins until theirs is out.
+
+---
+
+## What was not verified
+
+- **The installs ran in a scratch clone of `f2dc2809`**, not in a renamed copy. All eleven
+  published plugins plus the example installed together, each `plugin add --local` exiting 0
+  (19 s to 113 s each); the full-house check is in Part 3.3. No migration was generated and no
+  test or gate was run in that host.
+- **The codemod is a prototype**: file placement and import rewriting were run on all twelve
+  trees; the package was compiled alone only for example-feature and analytics. Nothing was run:
+  no test, no build, no app consuming a converted package.
+- **The `withRoutes` / `withPages` helpers do not exist.** That the inversion is two files per
+  plugin is measured; that one helper shape fits all eleven is not.
+- **The context forms of the 21 app-written members** are designed by name only. Whether each can
+  be written from what the kit context carries today (rather than needing a new context field)
+  was not checked member by member.
+- **The API table size** was taken from the ledger as it stands; the closure through `refs` was
+  followed by name, which may over-collect where two packages export one name.
+- **The matrix change** (testing against the oldest kit whose API table admits a plugin) is a
+  design; nobody has computed that range for any plugin.
+- **The jobs column** counts `type: z.literal(`, which over- or under-counts where a plugin builds
+  job types another way.
+- **Nothing in either plugin repository was changed**, and the fork was not read.
+- The scratch trees under `/tmp` were deleted after measuring.
