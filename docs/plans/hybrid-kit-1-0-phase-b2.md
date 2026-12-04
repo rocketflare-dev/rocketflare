@@ -546,7 +546,10 @@ converts on the first run.
 - `migrate` runs the composed units' supplements after the drizzle migrations on every run,
   in unit order. The existing `schema-supplements.test.ts` becomes the kit-core host test that
   checks each one exists.
-- The supplements run under the fixed role `rocketflare_app` (the role rename itself is B4's).
+- The supplements run as the migration owner, like the migrations; the grants phase then gives
+  the app role access to what they create. (This line first said they run under the app role;
+  that role cannot create objects. Corrected when the slice was built: see "As built: SQL
+  supplements".)
 - Migrations stay the app's (`apps/web/migrations/`, carried by the replant). A package never
   ships a migration.
 
