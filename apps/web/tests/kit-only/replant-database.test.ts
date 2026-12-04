@@ -611,6 +611,23 @@ describe.skipIf(EPHEMERAL || OTHER_PLUGINS)(
       expect(diffParity(before, await snapshotDatabase(urlOf(databases.copy), env))).toEqual([])
     })
 
+    it("reads a table's implicit owner grants (a NULL ACL, as pg_restore leaves one) as granted", async () => {
+      const db = postgres(urlOf(databases.copy), { max: 1, onnotice: () => {} })
+      try {
+        await db.unsafe('CREATE TABLE parity_owner_only (id int)')
+        // What pg_restore leaves on a table whose ACL is the owner's default: none at all.
+        await db.unsafe("UPDATE pg_class SET relacl = NULL WHERE relname = 'parity_owner_only'")
+        const implicit = await snapshotDatabase(urlOf(databases.copy), env)
+        await db.unsafe('REVOKE ALL ON parity_owner_only FROM PUBLIC')
+        const explicit = await snapshotDatabase(urlOf(databases.copy), env)
+        expect(implicit.grants.filter(g => g.endsWith(' ON parity_owner_only'))).not.toEqual([])
+        expect(diffParity(implicit, explicit)).toEqual([])
+      } finally {
+        await db.unsafe('DROP TABLE IF EXISTS parity_owner_only')
+        await db.end({ timeout: 5 })
+      }
+    })
+
     it('a database made from nothing takes the carried folder; the untouched one cannot', async () => {
       await admin.unsafe(`CREATE ROLE ${freshRole} NOLOGIN`)
       const replanted = replantedFolder(freshRole)

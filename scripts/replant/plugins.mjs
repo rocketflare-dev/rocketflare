@@ -58,7 +58,6 @@ import { kitLayoutHome, takeInventory } from './inventory.mjs'
 import { loadMaps } from './maps.mjs'
 import { loadPinRename } from './normalise.mjs'
 import {
-  BARREL_FIRST,
   barrelEdits,
   checkByPlugin,
   FORMATTED_FILE,
@@ -69,7 +68,6 @@ import {
   probeStatements,
   surfaceRecord,
   unrecordedPluginDirs,
-  withBarrelFirst,
 } from './plugins-lib.mjs'
 import { openRelease } from './release.mjs'
 import { planRewrite } from './rewrite.mjs'
@@ -377,7 +375,6 @@ export async function planPlugins(state, wt, { sources = [] } = {}) {
     }
 
     // The files.
-    const testOrder = []
     // A published plugin's file the inventory found identical to its release is written as 1.0's
     // `plugin add` writes the release (its clone given): the release's text through 1.0's rename
     // in the app's names, the bytes the next `plugin upgrade` compares the tree with.
@@ -436,16 +433,6 @@ export async function planPlugins(state, wt, { sources = [] } = {}) {
           continue
         }
       }
-      const first = withBarrelFirst(
-        f.path,
-        out.bytes.toString('utf8'),
-        `apps/web/src/plugins/${s.id}/tests/`
-      )
-      if (first !== null) {
-        out.bytes = Buffer.from(first)
-        out.changed = true
-        testOrder.push(f.path)
-      }
       if (out.rewrite) entry.counts.rewritten += out.changed ? 1 : 0
       if (out.reversed) entry.counts.reversed += 1
       if (out.release) entry.counts.release += 1
@@ -457,17 +444,6 @@ export async function planPlugins(state, wt, { sources = [] } = {}) {
       })
     }
     entry.counts.written = entry.writes.length
-    if (testOrder.length) {
-      entry.items.push({
-        id: itemId('plugin-test-order', s.id),
-        kind: 'plugin-test-order',
-        state: 'deferred',
-        reason:
-          "a line the replant added: kept until the plugin's own release (or 1.0's test kit) loads the barrel first",
-        paths: testOrder,
-        title: `${testOrder.length} of ${s.id}'s test file(s) load the plugin API first (\`${BARREL_FIRST}\`, which imports the server barrel): 1.0's test kit loads the app only when a test asks, and a test entering the plugin first read the barrel half-imported`,
-      })
-    }
 
     // Its barrel lines and its record.
     const planned = new Set(entry.writes.map(w => w.path))

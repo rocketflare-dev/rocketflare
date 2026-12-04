@@ -293,30 +293,27 @@ export const seam = {
         leftover(
           'name-sources',
           names.map(n => n.where),
-          `the app's name differs between its 0.x sources (${names.map(n => `${n.where}: ${JSON.stringify(n.name)}`).join('; ')}); 1.0 has one, \`BRAND.name\` in ${NEW.brand} (set to ${JSON.stringify(r.values.name)}), which the tomls' APP_NAME overrides when deployed: make them one, and update the scaffold tests that pin the name`
+          `the app's name differs between its 0.x sources (${names.map(n => `${n.where}: ${JSON.stringify(n.name)}`).join('; ')}); 1.0 has one, \`BRAND.name\` in ${NEW.brand} (set to ${JSON.stringify(r.values.name)}), which the tomls' APP_NAME overrides when deployed: make them one`
         )
       )
     }
-    // 1.0's scaffold tests pin the bundled values the rename wrote; a carried value breaks them.
-    const pinned = {}
-    for (const kind of ['appInfo', 'loginPanel']) {
-      Object.assign(pinned, brandValues(kind, OLD[kind], ctx.pin(OLD[kind])).values)
-    }
-    const moved = ['name', 'tagline'].filter(
-      k => r.values[k] !== undefined && pinned[k] !== undefined && r.values[k] !== pinned[k]
-    )
-    if (moved.length) {
+    // 1.0's scaffold tests read the name and the tagline from `BRAND` (`@/brand`), so a carried
+    // value moves with them. The sign-in art is the one they still pin: "a deployment that sets
+    // nothing" expects the bundled drawing, which a carried `loginPanelArt` replaces.
+    const pinnedArt = brandValues('loginPanel', OLD.loginPanel, ctx.pin(OLD.loginPanel)).values
+      .loginPanelArt
+    if (r.values.loginPanelArt !== undefined && r.values.loginPanelArt !== pinnedArt) {
       const tests = ctx
         .nowPaths()
         .filter(p => /(^|\/)tests\/.*\.test\.tsx?$/.test(p) && !/^packages\//.test(p))
-        .filter(p => moved.some(k => ctx.now(p)?.includes(pinned[k])))
+        .filter(p => /data-art|loginPanelArt/.test(ctx.now(p) ?? ''))
         .sort()
       if (tests.length) {
         r.leftovers.push(
           leftover(
             'tests',
             tests,
-            `1.0's scaffold tests pin the bundled ${moved.map(k => `${k} ${JSON.stringify(pinned[k])}`).join(' and ')}, now the app's ${moved.map(k => JSON.stringify(r.values[k])).join(' and ')}: update the pins where they mean the bundled value (${tests.join(', ')})`
+            `the sign-in art is now the app's ${JSON.stringify(r.values.loginPanelArt)}; 1.0's scaffold tests may pin the bundled ${JSON.stringify(pinnedArt)} where no deployment var sets one: update those pins to the app's art (${tests.join(', ')})`
           )
         )
       }

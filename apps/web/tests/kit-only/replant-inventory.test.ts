@@ -398,9 +398,17 @@ describe('the classes', () => {
       deleted: 1,
     })
     expect(first.summary.edited).toMatchObject({ scaffold: 1, sealed: 2, gone: 1, kitSideSmall: 2 })
-    // The sealed file whose kit side changed a lot and the gone one are the agent's; the scaffold
-    // and sealed files whose kit side did not change re-apply without judgement.
-    expect(first.summary.agentItems).toEqual({ all: 4, code: 2, guidance: 1, plugins: 1 })
+    // What the loop takes in: each edited file is an item (two of them quick: their kit side did
+    // not change), the changed test, the plugin edit; the guidance file carries only the app's own
+    // text, which the guidance step settles without an item.
+    expect(first.summary.agentItems).toEqual({
+      all: 6,
+      edited: 4,
+      quick: 2,
+      tests: 1,
+      guidance: 0,
+      plugins: 1,
+    })
     expect(first.copy.tracked).toBe(first.files.filter(f => f.class !== 'deleted').length)
   })
 })

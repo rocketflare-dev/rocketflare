@@ -331,7 +331,8 @@ function namespaceMembers(program, local) {
  * - `maps` (`paths`, `symbols`);
  * - `placeOf(oldOwnPath)` → its 1.0 path;
  * - `copyExports(kitPath)` → the names the COPY's version of a kit file exports (a Set) or null;
- * - `suggestHome(kitPath)` → where a symbol the copy added to that kit file should move.
+ * - `suggestHome(kitPath, importer)` → where a symbol the copy added to that kit file should move
+ *   (inside the importer's domain when it has one; `importer` is the importing file's path in the copy).
  *
  * Returns `{ text, changed, counts: { specifiers, statements, renamed, reversed }, items }`.
  */
@@ -555,7 +556,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       if (!a) {
         const added = ctx.copyExports(kitPath)
         if (added?.has(name)) {
-          const home = ctx.suggestHome(kitPath)
+          const home = ctx.suggestHome(kitPath, oldFile ?? file)
           item(
             'app-added-to-kit-module',
             decl.start,

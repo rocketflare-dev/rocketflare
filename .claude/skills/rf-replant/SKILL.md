@@ -38,16 +38,20 @@ Run each without `--apply`, show the person the plan (the table, the counts), ap
 
 1. `check <app>`: every precondition. A refusal names its way out; fix nothing in the app
    yourself, tell the person.
-2. `inventory <app>`: show the summary table and the size of the loop: the edited files by home
-   (scaffold + sealed + gone), the changed kit tests and the edited guidance, plus about one item
-   per own file whose imports name a kit file the app edited. Its "Agent items (estimate)" row
-   counts fewer (the rehearsal: 2 against 12 items); say the sum, not that row.
+2. `inventory <app> --plugin-source <clone>`: give one clone per plugin repository the app
+   installed from (`pnpm plugin list` names them; a clone's `origin` must be the repository's
+   URL). Without it the plugins' files are "not compared" and an edit the app made to a plugin is
+   missed. Show the summary table and its "Agent items (estimate)" row: what the loop takes in
+   from the inventory, one item per edited kit file, changed test, guidance file to review and
+   plugin edit. The rewriter adds about one item per own import of something 1.0 moved or sealed
+   (the rehearsal: 57 estimated, 18 import items on top).
 3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.0 tree
    in the app's names. Then `pnpm kit:verify` in the worktree must be clean.
 4. `carry <worktree>` then `--apply`: the mechanical carries, one commit per seam.
-5. From here, `next <worktree>` says what is left: `guidance`, `tests`, then `rewrite`, each run
-   as a plan first. `rewrite --apply` leaves its writes uncommitted: `next` shows them as the item
-   `phase:rewrite`; read the diff, then close it.
+5. From here, `next <worktree>` says what is left: `guidance`, `tests`, `rewrite`, then
+   `plugins`, each run as a plan first. `rewrite --apply` leaves its writes uncommitted: `next`
+   shows them as the item `phase:rewrite`; read the diff, then close it. `plugins` takes the same
+   `--plugin-source` clones as `inventory`, and commits one plugin at a time.
 
 ## The loop
 
@@ -99,4 +103,6 @@ and its commits become items.
 report `docs/app/replant-<version>.md` committed, and this skill removed. Relay what it prints: the
 items set aside or left for the owner, the test database's name, and the person's next steps (the
 review, the database step on a branch of production, staging, the hand-over `git merge -s ours`).
-Run none of those yourself.
+Run none of those yourself. After the hand-over the app's own checkout needs `pnpm install`, and
+its own pre-replant test database dropped by name (its policies still name the old role, which a
+server where the worktree's test database made `rocketflare_app` never renames).

@@ -100,6 +100,14 @@ const PERMISSIONS_KIT = TEST(
   'permissions',
   "  it('members read', () => {\n    expect('member').toBe('member')\n  })\n"
 )
+const SIDENAV_KIT = TEST('sidenav', "  it('lists', () => {\n    expect(2).toBe(2)\n  })\n")
+/** The copy's own block in a nav pin (rule 4): the app's, and it names a helper 1.0 moved. */
+const ACME_NAV_BLOCK =
+  "describe('the Acme nav', () => {\n  it('has invoices', () => {\n    expect(testDb).toBeTruthy()\n  })\n})\n"
+const SIDENAV_COPY = SIDENAV_KIT.replace(
+  "from 'vitest'\n",
+  "from 'vitest'\nimport { testDb } from '../helpers/db'\n"
+).concat(`\n${ACME_NAV_BLOCK}`)
 const UNCHANGED_KIT = TEST('unchanged', "  it('runs', () => {\n    expect(0).toBe(0)\n  })\n")
 
 /** Two sections of own text in the root CLAUDE.md, about 21,000 characters each. */
@@ -127,6 +135,7 @@ const OLD = {
   'apps/web/tests/api/activity.test.ts': ACTIVITY_KIT,
   'apps/web/tests/api/mailbox.test.ts': MAILBOX_KIT,
   'apps/web/tests/config/permissions.test.ts': PERMISSIONS_KIT,
+  'apps/web/tests/ui/sidenav.test.tsx': SIDENAV_KIT,
 }
 
 const MOVED: Record<string, string> = {
@@ -141,6 +150,7 @@ const MOVED: Record<string, string> = {
   'apps/web/tests/api/activity.test.ts': 'packages/kit-core/tests/api/activity.test.ts',
   'apps/web/tests/api/mailbox.test.ts': 'packages/kit-core/tests/api/mailbox.test.ts',
   'apps/web/tests/config/permissions.test.ts': 'packages/kit-core/tests/config/permissions.test.ts',
+  'apps/web/tests/ui/sidenav.test.tsx': 'packages/kit-core/tests/ui/sidenav.test.tsx',
 }
 
 const NEXT: Record<string, string | null> = {
@@ -178,7 +188,7 @@ const HOMES: Record<string, TestHomeRow[]> = {
   ],
   ...Object.fromEntries(
     Object.entries(MOVED)
-      .filter(([old]) => old.endsWith('.test.ts'))
+      .filter(([old]) => /\.test\.tsx?$/.test(old))
       .map(([old, to]) => [
         old,
         [{ from: old, home: 'kit-core', kind: 'host', to, rule: 'subject' }],
@@ -232,6 +242,7 @@ beforeAll(async () => {
       'members read',
       'managers read'
     ),
+    'apps/web/tests/ui/sidenav.test.tsx': SIDENAV_COPY,
     'apps/web/tests/api/invoices.test.ts': OWN_TEST,
     'apps/web/tests/fixtures/invoices.json': '{ "invoices": [] }\n',
   }
@@ -280,6 +291,7 @@ const ITEMS = {
   health: id('test', 'apps/web/tests/api/health.test.ts'),
   members: id('test', 'apps/web/tests/api/members.test.ts'),
   activity: id('test', 'apps/web/tests/api/activity.test.ts'),
+  sidenav: id('test', 'apps/web/tests/ui/sidenav.test.tsx'),
   mailbox: id('test', 'apps/web/tests/api/mailbox.test.ts'),
   ownTest: id('own', 'apps/web/tests/api/invoices.test.ts'),
   ownFixture: id('own', 'apps/web/tests/fixtures/invoices.json'),
@@ -402,6 +414,14 @@ describe('replant tests', () => {
     expect(testsOut).toContain('apps/web/tests/config/permissions.test.ts (rule 4)')
   })
 
+  it("keeps the copy's own block from a kit makeup pin it drops, and lists the moved helper it names", () => {
+    expect(read('apps/web/tests/ui/sidenav.app.test.tsx')).toBe(
+      `import { describe, expect, it } from 'vitest'\nimport { testDb } from '../helpers/db'\n\n${ACME_NAV_BLOCK}`
+    )
+    expect(testsOut).toContain('apps/web/tests/ui/sidenav.test.tsx (rule 4)')
+    expect(testsOut).toContain('--also apps/web/tests/ui/sidenav.app.test.tsx --apply')
+  })
+
   it('carries own tests and fixtures whole, and lists helpers 1.0 does not offer an app test', () => {
     expect(read('apps/web/tests/api/invoices.test.ts')).toBe(OWN_TEST)
     expect(read('apps/web/tests/fixtures/invoices.json')).toBe('{ "invoices": [] }\n')
@@ -417,13 +437,17 @@ describe('replant tests', () => {
   it('records exactly these items, done ones in the commit trailers', () => {
     const log = git(wt, 'log', '-1', '--format=%(trailers:only,unfold)', 'HEAD')
     expect(log.split('\n').filter(Boolean).sort()).toEqual(
-      [ITEMS.activity, ITEMS.ownTest, ITEMS.ownFixture].map(i => `Replant-Item: ${i}`).sort()
+      [ITEMS.activity, ITEMS.sidenav, ITEMS.ownTest, ITEMS.ownFixture]
+        .map(i => `Replant-Item: ${i}`)
+        .sort()
     )
     expect(stateItems().filter(l => / test-/.test(l))).toEqual(
       [
         `${ITEMS.health} test-reconcile todo`,
         `${ITEMS.members} test-decide todo`,
         `${ITEMS.activity} test-extracted done`,
+        `${ITEMS.sidenav} test-extracted done`,
+        `${ITEMS.sidenav}:helpers test-helpers todo`,
         `${ITEMS.mailbox} test-with-edit todo`,
         `${ITEMS.ownTest} test-own done`,
         `${ITEMS.ownTest}:helpers test-helpers todo`,
@@ -482,23 +506,32 @@ describe('the rules, alone', () => {
           ['old/a/y.ts', { to: 'packages/kit-core/src/a/y.ts', score: 100 }],
           ['old/b/x.ts', { to: 'packages/kit-core/src/b/x.ts', score: 100 }],
           ['old/b/y.ts', { to: 'packages/kit-ai/src/b/y.ts', score: 100 }],
+          ['old/cron.ts', { to: 'packages/kit-core/src/jobs/internal/cron.ts', score: 100 }],
         ]),
         deleted: new Set(['old/gone.ts']),
       },
       layout: null,
-      pinFiles: ['old/a/x.ts', 'old/a/y.ts', 'old/b/x.ts', 'old/b/y.ts', 'old/gone.ts'],
+      pinFiles: [
+        'old/a/x.ts',
+        'old/a/y.ts',
+        'old/b/x.ts',
+        'old/b/y.ts',
+        'old/gone.ts',
+        'old/cron.ts',
+      ],
       exists: () => true,
     })
     const lookup = pathLookup(map, () => false)
     expect(
-      rewritePaths('see `old/a/` and old/a/x.ts, old/b/, old/gone.ts', ['old'], lookup)
+      rewritePaths('see `old/a/` and old/a/x.ts, old/b/, old/gone.ts, old/cron.ts', ['old'], lookup)
     ).toEqual({
-      text: 'see `packages/kit-core/src/a/` and packages/kit-core/src/a/x.ts, old/b/, old/gone.ts',
+      // A path whose 1.0 home is a sealed package's internal source is stale, never rewritten.
+      text: 'see `packages/kit-core/src/a/` and packages/kit-core/src/a/x.ts, old/b/, old/gone.ts, old/cron.ts',
       rewritten: [
         { from: 'old/a/', to: 'packages/kit-core/src/a/' },
         { from: 'old/a/x.ts', to: 'packages/kit-core/src/a/x.ts' },
       ],
-      stale: ['old/b/', 'old/gone.ts'],
+      stale: ['old/b/', 'old/gone.ts', 'old/cron.ts'],
     })
   })
 })

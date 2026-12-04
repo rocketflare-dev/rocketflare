@@ -21,6 +21,7 @@ import path from 'node:path'
 import { consoleIo, EXIT, git, parseArgs, quote, realish } from './common.mjs'
 import {
   changedPaths,
+  currentHome,
   groupOf,
   linkedItems,
   loadLoop,
@@ -50,6 +51,16 @@ Close it with \`done\`; \`status\` lists every item.`
 
 /** Run a step's plan in-process and say whether it would write anything. */
 async function planHasWrites(step, wt, workbench) {
+  if (step === 'plugins') {
+    const { plugins } = await import('./plugins.mjs')
+    const out = []
+    const io = { log: (...l) => out.push(...l), warn: (...l) => out.push(...l) }
+    const r = await plugins({ worktree: wt, json: true, sources: [] }, io)
+    if (r.exitCode !== EXIT.ok || !r.plan) {
+      throw new Error(`\`plugins\` refused: ${out.join(' ').slice(0, 400)}`)
+    }
+    return r.plan.plugins.some(p => !p.done)
+  }
   if (step === 'rewrite') {
     const { planRewrite } = await import('./rewrite.mjs')
     const plan = await planRewrite({ worktree: wt, kitDir: workbench })
@@ -82,7 +93,12 @@ const cmd = (state, ...args) =>
 export function moveHome({ file, moveTo }) {
   const m = /^apps\/web\/src\/([^/]+)\//.exec(file ?? '')
   const HOST = new Set(['api', 'ui', 'db', 'shared', 'plugins', 'units', 'permissions', 'own'])
-  if (!m || HOST.has(m[1]) || moveTo?.startsWith(`apps/web/src/${m[1]}/`)) return moveTo
+  const inside = [
+    `apps/web/src/${m?.[1]}/`,
+    `packages/shared/src/${m?.[1]}/`,
+    `apps/cli/src/${m?.[1]}/`,
+  ]
+  if (!m || HOST.has(m[1]) || inside.some(d => moveTo?.startsWith(d))) return moveTo
   return `apps/web/src/${m[1]}/ (the importer's domain; a domain imports only its own folder, so not ${moveTo}), checked by \`pnpm test config apps/web/tests/config/units.test.ts\``
 }
 
@@ -108,11 +124,19 @@ async function render(state, wt, item, ctx) {
         `  ${done('--note "the own code\'s imports rewritten"')}`
       )
     } else {
+      const src = step === 'plugins' ? ['--plugin-source', '<clone>'] : []
       L.push(
         '',
         'Run it as a plan, show the person what it will write, then apply it:',
-        `  ${cmd(state, step, wt)}`,
-        `  ${cmd(state, step, wt, '--apply')}`,
+        `  ${cmd(state, step, wt, ...src)}`,
+        `  ${cmd(state, step, wt, ...src, '--apply')}`,
+        ...(step === 'plugins'
+          ? [
+              'Give `--plugin-source <clone>` once per plugin installed from a repository: the same clones',
+              "`inventory` took (each clone's origin is the plugin's repository URL). Without one, a plugin",
+              "file the copy edited is not found, and the copy's edit is lost at its next upgrade.",
+            ]
+          : []),
         `Then \`next\` again.${step === 'rewrite' ? ' Its writes are left uncommitted for review: `next` shows them as the item phase:rewrite.' : ''}`
       )
     }
@@ -283,10 +307,29 @@ async function render(state, wt, item, ctx) {
 
   if (item.kind.startsWith('main-')) {
     const c = s.commit
+    const short = c?.slice(0, 12)
     L.push(
-      `  main's commit ${c?.slice(0, 12)}: ${s.subject ?? ''}`,
-      `  read it (the worktree shares the app's objects): git show ${c?.slice(0, 12)} -- ${item.paths.map(quote).join(' ')}`,
-      `  an own file at the same path takes it as a patch: git show ${c?.slice(0, 12)} -- ${item.paths.map(quote).join(' ')} | git apply --3way`,
+      `  main's commit ${short}: ${s.subject ?? ''}`,
+      `  read it (the worktree shares the app's objects): git show ${short} -- ${item.paths.map(quote).join(' ')}`
+    )
+    for (const p of item.paths) {
+      const home = currentHome(state, wt, p)
+      if (home === p) {
+        L.push(
+          `  an own file at the same path takes it as a patch: git show ${short} -- ${quote(p)} | git apply --3way`
+        )
+      } else if (home) {
+        L.push(
+          `  ${p} is ${home} on the replant branch (moved by the rewrite or an item); an own file takes the change there:`,
+          `    git show ${short} -- ${quote(p)} | sed ${quote(`s|${p}|${home}|g`)} | git apply --3way`
+        )
+      } else {
+        L.push(
+          `  ${p} is not on the replant branch: carry its intent by hand, or settle it with --nothing`
+        )
+      }
+    }
+    L.push(
       '',
       'Carry its change onto the 1.0 tree the way its kind of file is carried (own file: as it is, imports rewritten; kit file: the ladder).',
       `Close: ${done('--note "<how it was carried>"')}`

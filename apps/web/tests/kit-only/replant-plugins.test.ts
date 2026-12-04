@@ -29,12 +29,10 @@ import {
 } from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import { pluginOrigin, remoteKeysOf, repoKey } from '../../../../scripts/replant/classify.mjs'
 import {
-  BARREL_FIRST,
   checkByPlugin,
   packageMajor,
   probeStatements,
   unrecordedPluginDirs,
-  withBarrelFirst,
 } from '../../../../scripts/replant/plugins-lib.mjs'
 import { statePathOf } from '../../../../scripts/replant/state.mjs'
 import { DAY, fakePnpm, git, replant, replantWorld, snapshot } from './fixtures/replant-kit'
@@ -392,9 +390,9 @@ describe('replant plugins', () => {
     expect(existsSync(path.join(wt, 'packages/plugin-example-feature'))).toBe(false)
   })
 
-  it('loads the plugin API first in a server test that enters the plugin', () => {
+  it("adds no line to a plugin's tests: 1.0's test kit loads the app first", () => {
     const t = read('apps/web/src/plugins/glossary/tests/api/glossary.test.ts')
-    expect(t.split('\n').filter(l => l.startsWith('import'))[0]).toBe(BARREL_FIRST)
+    expect(t).not.toContain("import '@/plugins/api/peers'")
   })
 
   it('writes the barrel lines in 1.0 shape', () => {
@@ -429,9 +427,6 @@ describe('replant plugins', () => {
         'plugin-barrel done ',
         'plugin-edit deferred apps/web/src/plugins/tasks/index.ts',
         'plugin-package-major deferred ',
-        'plugin-test-order deferred apps/web/src/plugins/glossary/tests/api/glossary.test.ts',
-        'plugin-test-order deferred apps/web/src/plugins/notes/tests/api/notes.test.ts',
-        'plugin-test-order deferred apps/web/src/plugins/tasks/tests/api/tasks.test.ts',
       ].sort()
     )
     const s = state()
@@ -503,17 +498,6 @@ describe('the plugin step’s rules', () => {
       command: 'pnpm plugin upgrade a --to 2.0.0',
     })
     expect(packageMajor({ id: 'a', installed: '2.0.0', tags, shapeAt })).toBeNull()
-  })
-
-  it('puts the plugin API first only in a server test that leaves its tests folder', () => {
-    const root = 'apps/web/src/plugins/a/tests/'
-    const leaves = "import { x } from '../../services/x'\n"
-    expect(withBarrelFirst(`${root}api/x.test.ts`, leaves, root)?.split('\n')[2]).toBe(BARREL_FIRST)
-    expect(withBarrelFirst(`${root}ui/x.test.tsx`, leaves, root)).toBeNull()
-    expect(
-      withBarrelFirst(`${root}api/x.test.ts`, "import { h } from '../helpers'\n", root)
-    ).toBeNull()
-    expect(withBarrelFirst(`${root}api/helpers.ts`, leaves, root)).toBeNull()
   })
 
   it('sorts a generated migration by whose table each statement names', () => {

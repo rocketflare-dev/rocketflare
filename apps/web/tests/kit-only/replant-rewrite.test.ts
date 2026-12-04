@@ -217,6 +217,13 @@ const seesAllRows = true
 export const check = (role: string) => isAdminLevel(role) && seesAllRows
 `
 
+/** The copy's own domain's routes: an own helper in a folder 1.0 empties, a contract it added. */
+const LEDGER_ROUTES = `import { LEDGER_PAGE } from '@ivy/shared/pagination'
+import { rate } from '@/api/services/rates'
+
+export const ledgerRoutes = () => rate * LEDGER_PAGE
+`
+
 function copyTree(pin: string): Tree {
   const tr = (s: string) =>
     s
@@ -234,6 +241,13 @@ function copyTree(pin: string): Tree {
   tree['apps/web/tests/api/guard.test.ts'] = GUARD_TEST
   tree['apps/web/src/api/services/whole.ts'] = WHOLE
   tree['apps/web/migrations/0000_init.sql'] = 'CREATE TABLE invoices (id int);\n'
+  // A domain of the copy's own, using an own helper in the folder 1.0 empties and a contract the
+  // copy added to a kit module: both belong inside the domain, which imports only its own folder.
+  tree['packages/shared/src/pagination.ts'] =
+    'export type Page = { n: number }\nexport const LEDGER_PAGE = 50\n'
+  tree[`${S}/rates.ts`] = 'export const rate = 2\n'
+  tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
+  tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
     kit: { id: 'rocketflare', version: '0.51.0', commit: pin },
     app: { slug: 'ivy', display: 'Ivy' },
@@ -362,6 +376,26 @@ export const check = (role: string) => isAdminLevel(role) && seesAllRows
   })
 })
 
+describe("the copy's own domain", () => {
+  it('moves an own helper only the domain uses into the domain, and points its import there', () => {
+    expect(existsSync(path.join(WORKTREE, `${S}/rates.ts`))).toBe(false)
+    expect(existsSync(path.join(WORKTREE, 'apps/web/src/ivy/api/services/rates.ts'))).toBe(false)
+    expect(read('apps/web/src/ledger/server/services/rates.ts')).toBe('export const rate = 2\n')
+    expect(read('apps/web/src/ledger/server/routes.ts')).toContain(
+      "import { rate } from '@/ledger/server/services/rates'"
+    )
+  })
+
+  it("sends a contract the domain added to a kit module to the domain's contracts", () => {
+    const moved = applied.items.find(i => i.names?.includes('LEDGER_PAGE'))
+    expect(moved).toMatchObject({
+      kind: 'app-added-to-kit-module',
+      file: 'apps/web/src/ledger/server/routes.ts',
+      moveTo: 'packages/shared/src/ledger/pagination.ts',
+    })
+  })
+})
+
 describe('the items', () => {
   it('lists exactly what cannot be rewritten, each with its kind, place and candidates', () => {
     expect(applied.items.map(({ id, ...rest }) => rest)).toEqual([
@@ -401,6 +435,17 @@ describe('the items', () => {
         specifier: '@/api/services/jobs',
         detail: '@rocketflare/kit-core/jobs/internal/producer is kit-internal',
         candidates: ['packages/kit-core/src/jobs/internal/producer.ts'],
+      },
+      {
+        kind: 'app-added-to-kit-module',
+        file: 'apps/web/src/ledger/server/routes.ts',
+        line: 1,
+        specifier: '@rocketflare/shared/pagination',
+        names: ['LEDGER_PAGE'],
+        definedIn: 'packages/shared/src/pagination.ts',
+        moveTo: 'packages/shared/src/ledger/pagination.ts',
+        detail:
+          "`LEDGER_PAGE` is the copy's own, added to packages/shared/src/pagination.ts: move it to packages/shared/src/ledger/pagination.ts",
       },
       {
         kind: 'mock-of-sealed',

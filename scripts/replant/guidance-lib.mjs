@@ -191,10 +191,15 @@ export function rewritePaths(text, roots, lookup) {
   return { text: out + text.slice(at), rewritten, stale }
 }
 
+/** A sealed package's internal source (an `internal` folder under `packages/kit-<pkg>/src`): never a guide's path. */
+export const SEALED_INTERNAL = /^packages\/kit-[^/]+\/src\/(?:.*\/)?internal(?:\/|$)/
+
 /**
  * The lookup `rewritePaths` takes, over the kit's path map and the 1.0 tree: a path the 1.0 tree
- * has is left; a 0.x kit file or folder that moved to one place gets it; any other 0.x kit path is
- * stale; anything else (the app's own paths) is left.
+ * has is left; a 0.x kit file or folder that moved to one place gets it, unless that place is a
+ * sealed package's internal source (the app's text would send an agent into code it may not
+ * import or edit: stale, for the review); any other 0.x kit path is stale; anything else (the
+ * app's own paths) is left.
  */
 export function pathLookup(map, has) {
   return token => {
@@ -203,11 +208,11 @@ export function pathLookup(map, has) {
     if (has(bare)) return null
     if (map.isPinFile(bare)) {
       const h = map.file(bare)
-      return h.path && !h.split ? { to: h.path } : { stale: true }
+      return h.path && !h.split && !SEALED_INTERNAL.test(h.path) ? { to: h.path } : { stale: true }
     }
     if (map.isPinDir(bare)) {
       const to = map.dir(bare)
-      return to ? { to: `${to}${slash}` } : { stale: true }
+      return to && !SEALED_INTERNAL.test(to) ? { to: `${to}${slash}` } : { stale: true }
     }
     return null
   }

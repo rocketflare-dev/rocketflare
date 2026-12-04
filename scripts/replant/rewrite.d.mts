@@ -20,7 +20,8 @@ export interface RewriteArgs {
 export function parseArgs(argv: readonly string[]): RewriteArgs | { error: string }
 /** Throws unless `worktree` is a linked worktree of a repository, and not the kit's checkout. */
 export function checkWorktree(worktree: string, kitDir: string): void
-export function suggestHome(kitPath: string, slug: string): string
+export function suggestHome(kitPath: string, slug: string, domain?: string | null): string
+export function specifiersOf(text: string): string[]
 
 export interface RewriteFile {
   path: string

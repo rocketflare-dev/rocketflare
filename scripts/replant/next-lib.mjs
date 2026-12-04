@@ -101,6 +101,37 @@ export const LOOP_TRAILER = Object.freeze({
 export const rewriteFileOf = state =>
   path.join(stateDirOf(state.worktree, state.release.version), 'rewrite.json')
 
+/**
+ * Where a path of the copy's main lives on the replant branch now: itself while it exists; else
+ * where the rewriter moved it (`rewrite.json`), then followed through the branch's renames since
+ * the plant (a `git mv` by an item). Null when it is nowhere (deleted, or never carried).
+ */
+export function currentHome(state, wt, p) {
+  if (existsSync(path.join(wt, p))) return p
+  let cur = p
+  try {
+    const plan = JSON.parse(readFileSync(rewriteFileOf(state), 'utf8'))
+    cur = (plan.files ?? []).find(f => f.from === p && f.path)?.path ?? p
+  } catch {}
+  const plant = state.phases?.find(x => x.id === 'plant')?.commit
+  if (plant) {
+    const r = git(wt, [
+      'log',
+      '--reverse',
+      '--format=',
+      '--name-status',
+      '-M',
+      '--diff-filter=R',
+      `${plant}..HEAD`,
+    ])
+    for (const line of r.ok ? r.out.split('\n') : []) {
+      const [status, from, to] = line.split('\t')
+      if (status?.startsWith('R') && from === cur && to) cur = to
+    }
+  }
+  return existsSync(path.join(wt, cur)) ? cur : null
+}
+
 /** The proposals folder, beside the state. */
 export const proposalsDirOf = state =>
   path.join(stateDirOf(state.worktree, state.release.version), 'proposals')
@@ -305,7 +336,12 @@ export function changedPaths(wt) {
     const rec = parts[i]
     if (!rec) continue
     out.push(rec.slice(3))
-    if (rec[0] === 'R' || rec[0] === 'C') i += 1
+    // A rename or copy: its source path follows. A `git mv` is a change to both paths (an item
+    // whose path was moved changed it).
+    if (rec[0] === 'R' || rec[0] === 'C') {
+      i += 1
+      if (parts[i]) out.push(parts[i])
+    }
   }
   return out
 }
@@ -338,25 +374,42 @@ export async function pendingPhases(state, wt, { planHasWrites }) {
     }
     state.loop.phases[step] = 'done'
   }
-  if (rewriteDone || state.loop.phases.rewrite === 'done') return out
-  const rewriteFile = rewriteFileOf(state)
-  if (dirty.length && existsSync(rewriteFile)) {
+  if (!(rewriteDone || state.loop.phases.rewrite === 'done')) {
+    const r = await rewritePhase(state, dirty, planHasWrites)
+    if (r) {
+      out.push(r)
+      return out
+    }
+  }
+  // The copy's plugins, after the rewrite: each one carried in its own commit (`plugins`).
+  if (state.loop.phases.plugins === 'done' || done.has('phase:plugins')) return out
+  if (dirty.length) return out
+  if (await planHasWrites('plugins')) {
     out.push(
-      phaseItem(
-        'rewrite',
-        'the rewriter wrote into the worktree: review its changes, then close this item to commit them',
-        { applied: true }
-      )
+      phaseItem('plugins', "the copy's installed plugins are not carried into the 1.0 tree yet")
     )
     return out
   }
+  state.loop.phases.plugins = 'done'
+  return out
+}
+
+/** The rewrite's phase item, or null once it has nothing left (then recorded done). */
+async function rewritePhase(state, dirty, planHasWrites) {
+  const rewriteFile = rewriteFileOf(state)
+  if (dirty.length && existsSync(rewriteFile)) {
+    return phaseItem(
+      'rewrite',
+      'the rewriter wrote into the worktree: review its changes, then close this item to commit them',
+      { applied: true }
+    )
+  }
   if (await planHasWrites('rewrite')) {
-    out.push(phaseItem('rewrite', "the own code's imports are not rewritten yet"))
-    return out
+    return phaseItem('rewrite', "the own code's imports are not rewritten yet")
   }
   // Nothing to write and nothing written: the rewrite is a no-op for this copy.
   state.loop.phases.rewrite = 'done'
-  return out
+  return null
 }
 
 function phaseItem(step, why, extra = {}) {

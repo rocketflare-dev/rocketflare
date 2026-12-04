@@ -5,7 +5,12 @@
  */
 import { describe, expect, it } from 'vitest'
 import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
-import { carryBrand, NEW, OLD } from '../../../../scripts/replant/carry-brand.mjs'
+import {
+  seam as brandSeam,
+  carryBrand,
+  NEW,
+  OLD,
+} from '../../../../scripts/replant/carry-brand.mjs'
 import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
 import { carryHooks } from '../../../../scripts/replant/carry-hooks.mjs'
 import { mergeKeyed, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
@@ -137,6 +142,39 @@ describe('brand', () => {
   it('refuses to accept a planted slug that is not the app’s', () => {
     const r = carryBrand({ old: pin, pin, now, slug: 'other' })
     expect(r.leftovers.map(l => l.key)).toEqual(['slug'])
+  })
+
+  it('names the scaffold tests that pin the sign-in art, and none for a name (they read BRAND)', () => {
+    const PINS = 'apps/web/tests/ui/brand-pins.test.tsx'
+    const NAMED = 'apps/web/tests/ui/title.test.tsx'
+    const tree: Record<string, string> = {
+      [NEW.brand]: now.brand,
+      [NEW.brandIndex]: now.brandIndex,
+      [PINS]: "expect(panel.getAttribute('data-art')).toBe('rocket')\n",
+      [NAMED]: 'expect(screen.getByText(BRAND.name)).toBeTruthy()\n',
+    }
+    const oldTree: Record<string, string> = {
+      [OLD.appInfo]: pin.appInfo.replace("'Acme Desk'", "'Acme Helpdesk'"),
+      [OLD.loginPanel]: "export const LOGIN_PANEL = { art: 'type' }\n",
+    }
+    const pinTree: Record<string, string> = {
+      [OLD.appInfo]: pin.appInfo,
+      [OLD.loginPanel]: "export const LOGIN_PANEL = { art: 'rocket' }\n",
+    }
+    const r = brandSeam.run({
+      old: (p: string) => oldTree[p] ?? null,
+      pin: (p: string) => pinTree[p] ?? null,
+      now: (p: string) => tree[p] ?? null,
+      oldBytes: () => null,
+      nowBytes: () => null,
+      nowPaths: () => Object.keys(tree),
+      names: { slug: 'acme-desk' },
+      carryIds: () => [],
+      pathOfId: () => '',
+    })
+    const tests = r.leftovers.filter((l: { key: string }) => l.key.endsWith('tests'))
+    expect(tests.map((l: { paths: string[] }) => l.paths)).toEqual([[PINS]])
+    expect(tests[0].title).toContain('"type"')
   })
 })
 

@@ -17,6 +17,24 @@ Before `done`, run the acceptance `next` printed, narrowest first:
 - A test that fails for a change of an item already closed belongs to that change: fix the test
   only when it is this item's test file (and say which earlier item it follows); otherwise set
   this item aside (`--deferred`) and take that test's item.
+- Until the database item, the test database is built from the app's carried 0.x migrations: a
+  test that reads a column 1.0 added (`actor_kind`, an agent run's subject) answers 500. Run
+  `pnpm db:generate --name replant` early when that blocks an item's test (the database item
+  then checks and commits it).
+- **The first patch of a package brings all its tests into the gate.** They pin the kit's
+  behaviour; one may pin something the app changed elsewhere (a role cell through `withCells`, a
+  scaffold route, its `appConfig` slice). Right after `kit:own <package> patch --apply`, run the
+  package's tests (`pnpm test api|config packages/<package>/tests`), and carry each failure's
+  intent into that package's patch (a role pin re-recorded only for the answers the app changed).
+- **A change of behaviour in a scaffold route** (who may read it, what it answers) also meets the
+  route's conformance suite (`apps/web/tests/api/route-conformance.test.ts` runs the test kit's)
+  and kit-core's role pins (`packages/kit-core/tests/api/__pins__/`): run both. A conformance case
+  the app no longer meets is the whole suite taken out of the app's run, with its intent kept in an
+  app test (the response shape included).
+- A role cell changed (`withCells`) regenerates `docs/roles-table.md`: `pnpm web roles:table`. A
+  nav item or badge: a UI test that renders the shell (a key the shell refuses fails only there).
+- A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): run it after
+  the theme carry.
 
 `done` itself checks what is mechanical: something changed (or `--nothing`), the rung and its
 `kit:own` record, `pnpm kit:verify` clean, Biome on the changed files.
@@ -65,13 +83,17 @@ then the same ladder from rung 1.
 
 **`guidance-*`**: the copy's own text in CLAUDE.md, rules, docs or skills. The guidance step put
 it in its 1.0 home; settle what it could not (a section 1.0 rewrote, a file over its size).
-`node .claude/skills/rf-agent-docs/check.mjs --quiet` must pass.
+`node .claude/skills/rf-agent-docs/check.mjs --quiet` must pass. The guidance step ran before the
+code moved: every own path in the app's text (a rule's `paths:`, a skill's steps, CLAUDE.md's
+sections) still names its 0.x place. Re-point each at where the code is now (a domain's folder);
+only a rule's globs fail the check, a path in prose does not.
 
 **`main-*`**: a commit on the app's main since the branch point (`refresh <worktree> --apply`
 lists them; run it whenever the app's main moves). Read it in the worktree, which shares the
-app's objects (`git show <sha> -- <path>`). Own code at the same path takes it as a patch (`git
-show … | git apply --3way`), then `rewrite --also` if it added imports; a kit file goes down the
-ladder like any edit.
+app's objects (`git show <sha> -- <path>`). Own code takes it as a patch where it is now: `next`
+names that place when the rewrite or an item moved the file, with the patch re-pointed (`git show
+… | sed … | git apply --3way`); then `rewrite --also` if it added imports. A kit file goes down
+the ladder like any edit.
 
 **The database** (`carry:migrations:generate`, always last): `pnpm db:generate --name replant`,
 then `db-check … --remove-superseded`. A statement it refuses is destructive: the owner decides,
@@ -91,8 +113,10 @@ Take the first rung the evidence supports; write that evidence in your summary a
    nothing of the kit's. Move it to the app file `next` names and point every import at it. When
    the importer is a domain's (`apps/web/src/<domain>/`), the file goes inside that domain: a
    domain imports only its own folder, `@/plugins/api` and other domains' `public.ts`, and
-   `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The same holds for an own
-   file the rewriter moved out of a folder 1.0 emptied, when a domain imports it.
+   `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The rewriter names
+   that place itself (a contract in `packages/shared/src/<domain>/`), and an own file it moves out
+   of a folder 1.0 emptied lands in the domain when one domain alone imports it. A seam or move
+   close touches other files than the item's: `done` takes it.
 4. **copy-out**: the edit changes behaviour of one **public** module, and the app reaches that
    behaviour only through its own imports of it (`api/index.ts`, its pages). Before applying, read
    the plan's warning about re-exports: if a kit module reaches the original for the same

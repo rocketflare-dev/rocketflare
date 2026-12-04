@@ -51,6 +51,7 @@ import {
   textHash,
   tierOf,
 } from './classify.mjs'
+import { isEntry } from './common.mjs'
 import {
   blobDiffCounts,
   commitOf,
@@ -967,10 +968,12 @@ function pluginSummary(plugins, files) {
 }
 
 /**
- * The counts of Part 1's table for one copy, and the estimate of Part 1.3: agent items are code
- * edits that are neither seam-tagged nor small on the kit side, guidance files carrying the app's
- * text, and edited files of plugins with an upstream. Own code's imports of kit internals (R2's
- * rewriter) are not counted here.
+ * The counts of Part 1's table for one copy, and the estimate of the loop's size: what `next`
+ * takes in from this inventory, one item each. Every edited kit file (code and config) is an item,
+ * an edit item or a carry's leftover in its place, however small or seam-tagged (`quick` counts
+ * those, which settle fastest); every changed kit test; every guidance file with text resembling
+ * the kit's (a review item: the app's own text is carried without one); every edited file of a
+ * plugin with an upstream. The rewriter's import items are counted when it runs (`status`).
  */
 export function summarise(files, tracked) {
   const count = pred => files.filter(pred).length
@@ -985,14 +988,15 @@ export function summarise(files, tracked) {
   }
   const guidance = files.filter(f => f.class === 'guidance')
   const tests = files.filter(f => f.class === 'test')
-  const agentCode = code.filter(f => f.seams.length === 0 && !f.reappliesWithoutJudgement)
-  const agentGuidance = guidance.filter(
+  const quick = code.filter(f => f.seams.length > 0 || f.reappliesWithoutJudgement)
+  const withAppText = guidance.filter(
     f => (f.guidance?.appBlocks ?? 0) + (f.guidance?.editedBlocks ?? 0) > 0
   )
+  const agentGuidance = guidance.filter(f => (f.guidance?.editedBlocks ?? 0) > 0)
   const agentPlugins = files.filter(
     f => f.class === 'plugin' && f.plugin.status === 'edited' && f.plugin.origin !== 'app'
   )
-  const agentItems = agentCode.length + agentGuidance.length + agentPlugins.length
+  const agentItems = edited.length + tests.length + agentGuidance.length + agentPlugins.length
   return {
     tracked,
     classes: byClass,
@@ -1034,7 +1038,7 @@ export function summarise(files, tracked) {
     },
     guidance: {
       edited: guidance.length,
-      withAppText: agentGuidance.length,
+      withAppText: withAppText.length,
       appChars: guidance.reduce((n, f) => n + (f.guidance?.appChars ?? 0), 0),
       editedChars: guidance.reduce((n, f) => n + (f.guidance?.editedChars ?? 0), 0),
     },
@@ -1056,7 +1060,9 @@ export function summarise(files, tracked) {
     ),
     agentItems: {
       all: agentItems,
-      code: agentCode.length,
+      edited: edited.length,
+      quick: quick.length,
+      tests: tests.length,
       guidance: agentGuidance.length,
       plugins: agentPlugins.length,
     },
@@ -1128,7 +1134,7 @@ export function renderReport(report) {
     `| Mechanical carries | ${kv(s.carry)} |`,
     `| Plugin files | ${kv(s.plugin)} |`,
     `| Kit files the copy deleted | ${kv(s.deleted)} |`,
-    `| Agent items (estimate) | ${s.agentItems.all} (code ${s.agentItems.code}, guidance ${s.agentItems.guidance}, plugins ${s.agentItems.plugins}; own-code imports not counted) |`,
+    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; plugin edits ${s.agentItems.plugins}). The rewriter's import items come on top, counted when it runs |`,
     `| Mechanical share of the tree | ${pct(s.mechanicalShare)} |`,
     ''
   )
@@ -1292,6 +1298,7 @@ export async function main(argv, { out = console.log, err = console.error } = {}
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// By real path (`isEntry`): started through a symlink (macOS's `/tmp`), a plain compare ran nothing.
+if (isEntry(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2))
 }

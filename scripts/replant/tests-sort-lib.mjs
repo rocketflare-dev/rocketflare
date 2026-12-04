@@ -17,7 +17,9 @@
  *                                        dropped, with a line naming what holds it in the app
  *   4. a package home, and the test pins the kit's makeup that 1.0 made app data (the role matrix,
  *      the nav and Home, the registries: `MAKEUP_PINS`)
- *                                        dropped, with a line naming the seam that holds it now
+ *                                        dropped, with a line naming the seam that holds it now;
+ *                                        when the copy's whole change is new blocks, those are
+ *                                        the app's and are extracted as in 6 first
  *   5. a package home, and the copy's version imports a sealed kit file it edited
  *                                        an item linked to that edit's item: the test travels
  *                                        with its patch or copy-out

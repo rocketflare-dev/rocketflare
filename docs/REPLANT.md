@@ -29,8 +29,8 @@ are worked by hand, one item each.
 | The app edited | Items | What to expect |
 | --- | --- | --- |
 | Nothing of the kit | 1–3 (the database, `.dev.vars`) | under an hour: the phases are scripted |
-| A few files | about one per edited file | a few hours; the rehearsal copy (below) had 12 |
-| Tens of files, the kit's services | tens | days; several patches, and questions for the owner |
+| A few files | about one per edited file | a few hours; the first rehearsal copy (below) had 12 |
+| Tens of files, the kit's services | tens | a day or more; the second rehearsal copy had 79 |
 | A kit file rewritten (an agent runtime, a nav) | one item, but a large one | the owner decides between a patch and eject |
 
 Measured on a scratch copy of 0.51.4 with eight hand edits (one per rung, a scaffold route and
@@ -39,6 +39,19 @@ check, inventory (5 s), plant with its install (15 s), the twelve carries, guida
 rewrite took under a minute of machine time. The loop had 12 items, each a few minutes of an
 agent's work; `finish` (install, `kit:verify`, the gate) took 46 s. The gate found one thing the
 loop had not: a helper moved out of a kit file must live inside the domain that imports it.
+
+A second rehearsal took a heavier scratch copy: cut at 0.50.0 and brought to 0.51.4 by its own
+upgrader, two own domains with tables, routes, pages, jobs, an agent and a tool, 47 edited kit
+files across every class (brand and theme, both tomls, permissions, nav, routes and pages, kit
+services, three behaviour changes, two restyled components, a column on a kit table), eight
+changed kit tests, 15,000 characters of own guidance, and three plugins (two published, one
+edited; one the app's own). The scripted phases took about six minutes; the loop had 79 items
+(42 closed with a change, 31 settled by another item's change or with nothing to do) and about
+twenty minutes of an agent's work, most of it turning the app's shipments code into a domain;
+`finish` ran the gate five times before it passed (90 s each), each failure a kit test the loop
+had not run. The database step on a restored copy of the seeded database: the migration was
+additive, the role renamed, every row and policy equal, isolation held as `rocketflare_app`, and
+the rollback brought back a working 0.51.4.
 
 ## The order of the work
 
@@ -51,9 +64,9 @@ loop had not: a helper moved out of a kit file must live inside the domain that 
 4. **Carry** (`carry <worktree> --apply`): the mechanical carries, a commit each: migrations,
    tomls, `.dev.vars.example`, config, brand, theme, runtime names, hooks, CI, the app's units,
    the provenance file, and the app's own files.
-5. **Guidance, tests, rewrite**: the app's own text in its 1.0 homes; its tests sorted (unchanged
-   kit tests dropped, changed ones by their 1.0 home, its own carried); the imports of its own
-   code rewritten onto 1.0's modules.
+5. **Guidance, tests, rewrite, plugins**: the app's own text in its 1.0 homes; its tests sorted
+   (unchanged kit tests dropped, changed ones by their 1.0 home, its own carried); the imports of
+   its own code rewritten onto 1.0's modules; its installed plugins carried, one commit each.
 6. **The item loop** (`next`, then `done`): one item at a time, in a fixed order: what the carries
    left, the imports with the edits they depend on, scaffold edits (with a three-way proposal),
    edits to sealed code, tests, guidance, the app's later commits, the database. An edit to sealed
@@ -88,10 +101,12 @@ app's own `db:migrate`.
 
 ## Plugins
 
-A plugin installed in the 0.x app (its tree under `apps/web/src/plugins/`) is to be carried as
-the app's own code in the old plugin shape, and moved to a published 1.0 plugin later. **That
-carry is the replant's plugin step, which is still being built (slice R8 of the plan) and is not
-on this checkout:** until it is, replant only an app whose plugins are the kit's examples.
+`plugins <worktree> --plugin-source <clone>` carries each plugin installed in the 0.x app, one
+commit each, after the rewrite: a published plugin as its release's tree in 1.0's shape, so its
+next `plugin upgrade` sees no edit; one the app edited keeps the edit, recorded for that upgrade;
+an app-owned plugin as the app's own code, its imports rewritten. Give the same clones to
+`inventory`, one per plugin repository (each clone's `origin` the repository's URL): without one,
+a plugin's files are not compared and an edit the app made to them is missed.
 
 ## Which apps can replant
 
@@ -107,11 +122,16 @@ on this checkout:** until it is, replant only an app whose plugins are the kit's
 
 Said plainly, so nobody relies on it:
 
-- **A real app.** The replant has run on scratch copies only: the rehearsal copy above, and the
-  fixtures of its tests. The first pilot on a real app is the next step.
+- **A real app.** The replant has run on scratch copies only: the two rehearsal copies above, and
+  the fixtures of its tests. The first pilot on a real app is the next step.
 - **The live database step**: the role rename and its rollback are proved on a local Postgres 17
-  (and the `neon` driver through its local proxy), not on Neon itself, where the migration owner
-  is not a superuser; never on a copy of production data, and never in `enforce` mode under load.
-- **Plugins** (above), and an app whose `main` moves during the replant beyond `refresh`'s items.
-- **The staging deploy** of a replanted app.
+  (and the `neon` driver through its local proxy), and on a restored copy of a seeded database;
+  not on Neon itself, where the migration owner is not a superuser; never on a copy of real
+  production data, and never in `enforce` mode under load.
+- **An app in `TENANT_SCOPE_MODE=enforce`**: both rehearsals ran in `off`.
+- **A plugin release newer than the copy's**, or a published plugin the app edited and later
+  upgrades: the carried edit is recorded for that upgrade, which no rehearsal has run.
+- **The staging deploy** of a replanted app, and its deploy workflow's migrate.
+- **The app's other checkouts and CI after the hand-over**: the rehearsals checked the app's own
+  checkout only (it needs `pnpm install`, and its pre-replant test database dropped by name).
 - **A workbench other than macOS.** The scripts were run on macOS only.
