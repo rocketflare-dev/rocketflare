@@ -214,6 +214,13 @@ database (`pnpm test` starts it).
 `tests/api/` (57 files: chat, knowledge, documents, retrieval, the tools) and `tests/config/`
 (21: the model client, the tool loop, chunking, extraction). Each area guide lists its own.
 
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
+package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
+until then its tests are not collected: they ran when the kit released it. To run them over an
+app anyway: `TEST_SEALED_PACKAGES=kit-ai pnpm test api config packages/kit-ai/tests` (`all` names every
+package); a host test of a unit the app removed can then fail. Which packages run is
+`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+
 - All of them: `pnpm test api config packages/kit-ai/tests`.
 - One file: `pnpm test api packages/kit-ai/tests/api/ingest-retrieval.test.ts`.
 - The unit tests: `pnpm test config packages/kit-ai/tests/config/ai-client.test.ts`.

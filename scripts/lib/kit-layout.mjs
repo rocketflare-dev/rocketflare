@@ -1117,6 +1117,11 @@ export const LAYOUT = Object.freeze({
     single: {
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
     },
+    added: {
+      'gate/test-tiers.mjs':
+        'which kit packages’ tests a checkout collects (every one in the kit, the patched and ejected ones in an app), public: the app’s vitest configs ask it',
+      'gate/test-tiers.d.mts': 'with its module',
+    },
   },
 
   'kit-testkit': {

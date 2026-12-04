@@ -1,5 +1,6 @@
 import fs from 'node:fs'
 import path from 'node:path'
+import { testTiers } from '@rocketflare/kit-tools/gate/test-tiers'
 
 /**
  * The api suite is ONE suite split across two vitest projects that differ in one thing:
@@ -76,8 +77,9 @@ export function apiTestFiles(dir: string): string[] {
 /**
  * Where one kind of test lives: the app's `tests/<kind>`, then every installed plugin's
  * `src/plugins/<id>/tests/<kind>` (a plugin's tests move with it), then every app domain's
- * `tests/<id>/<kind>`, then every kit package's `packages/<id>/tests/<kind>` (a package's tests
- * live in the package they test, and join the app's projects: the app is the host that runs them).
+ * `tests/<id>/<kind>`, then each collected kit package's `packages/<id>/tests/<kind>` (a package's
+ * tests live in the package they test, and join the app's projects: the app is the host that runs
+ * them; `kitPackageIds` says which packages).
  * `vitest.config.ts` routes files from these directories and `tests/config/isolation-contract.test.ts`
  * checks the same ones, so no test escapes the contract. `abs` is absolute, `rel` relative to
  * `webRoot` (`apps/web`).
@@ -111,15 +113,14 @@ export function testDirs(
   ]
 }
 
-/** The kit packages beside the app, sorted by folder: whose `tests/` the projects collect. */
+/**
+ * The kit packages whose `tests/` the projects collect, sorted by folder: every one in the kit
+ * repository; in an app, only those it has patched or ejected (`.rocketflare.json` `ownership`),
+ * plus any `TEST_SEALED_PACKAGES` names for this run. The answer is kit-tools' `gate/test-tiers`,
+ * the one the typecheck includes, Biome and `pnpm test`'s printed line follow too.
+ */
 export function kitPackageIds(webRoot: string): string[] {
-  const dir = path.join(webRoot, '../../packages')
-  if (!fs.existsSync(dir)) return []
-  return fs
-    .readdirSync(dir, { withFileTypes: true })
-    .filter(e => e.isDirectory() && e.name.startsWith('kit-'))
-    .map(e => e.name)
-    .sort()
+  return testTiers(path.resolve(webRoot, '../..')).collected
 }
 
 /**

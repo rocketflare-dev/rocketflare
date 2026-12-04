@@ -20,8 +20,22 @@ export const gateStepSchema = z.object({
 })
 export type GateStep = z.infer<typeof gateStepSchema>
 
+/**
+ * Which kit packages' tests the `test` step collects: every one in the kit repository; in an app,
+ * the ones it patched or ejected. `override` names the variable that adds a sealed package's for
+ * one run; `line` is what `pnpm test` prints about it.
+ */
+export const gatePackageTestsSchema = z.object({
+  collected: z.array(z.string()),
+  notCollected: z.array(z.string()),
+  override: z.string().min(1),
+  line: z.string().min(1),
+})
+export type GatePackageTests = z.infer<typeof gatePackageTestsSchema>
+
 export const gateListSchema = z.object({
   schema: z.literal(GATE_LIST_SCHEMA_VERSION),
   steps: z.array(gateStepSchema).min(1),
+  packageTests: gatePackageTestsSchema.optional(),
 })
 export type GateList = z.infer<typeof gateListSchema>

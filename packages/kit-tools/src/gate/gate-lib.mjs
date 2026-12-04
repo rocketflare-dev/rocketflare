@@ -11,6 +11,8 @@
  * `pnpm plugin check` runs at `plugin add|upgrade` and in plugin CI.
  */
 
+import { SEALED_TESTS_ENV, tiersLine } from './test-tiers.mjs'
+
 export const GATE_LIST_SCHEMA_VERSION = 1
 
 /** In run order. `command` is argv; `database` means the step needs a test database. */
@@ -47,11 +49,25 @@ export const GATE_USAGE = `usage: pnpm gate [step…] [--skip <step>]… [--keep
 
 steps: ${GATE_STEPS.map(s => s.id).join(', ')}`
 
-/** The `--list --json` document. */
-export function gateList() {
+/**
+ * The `--list --json` document. `tiers` (`test-tiers.mjs`) adds `packageTests`: which kit packages'
+ * tests the test step collects, which it leaves out, and the line `pnpm test` prints about them.
+ * @param {import('./test-tiers.mjs').TestTiers} [tiers]
+ */
+export function gateList(tiers) {
   return {
     schema: GATE_LIST_SCHEMA_VERSION,
     steps: GATE_STEPS.map(({ id, display, database }) => ({ id, command: display, database })),
+    ...(tiers
+      ? {
+          packageTests: {
+            collected: tiers.collected,
+            notCollected: tiers.skipped,
+            override: SEALED_TESTS_ENV,
+            line: tiersLine(tiers),
+          },
+        }
+      : {}),
   }
 }
 

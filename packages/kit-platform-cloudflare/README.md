@@ -151,6 +151,13 @@ database (`pnpm test` starts it).
 stay in the app (`apps/web/tests/config/platform-*-conformance.test.ts`), with the toml parity
 guard.
 
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
+package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
+until then its tests are not collected: they ran when the kit released it. To run them over an
+app anyway: `TEST_SEALED_PACKAGES=kit-platform-cloudflare pnpm test api config packages/kit-platform-cloudflare/tests` (`all` names every
+package); a host test of a unit the app removed can then fail. Which packages run is
+`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+
 - The fakes: `testing/internal/bindings.ts` (`Cloudflare.Env`-shaped test bindings: in-memory KV, a
   404 assets fetcher, the test database for the selected driver, a recording queue, an in-memory
   R2 bucket, a recording Durable Object namespace) and `testing/internal/cloudflare-workers.ts`,

@@ -3,6 +3,9 @@
  * packages a change reaches, and which web test files run. The rule under test everywhere: when
  * the selection cannot see a dependency, it runs more, never less.
  */
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   affectedPackages,
@@ -11,6 +14,7 @@ import {
   readsFiles,
   selectTests,
 } from '../../src/gate/gate-changed.mjs'
+import { fsHelpers } from '../../src/gate/gate-changed-git.mjs'
 import { parseGateArgs } from '../../src/gate/gate-lib.mjs'
 import { planSelectedTests } from '../../src/gate/internal/test-plan.mjs'
 
@@ -156,6 +160,72 @@ describe('which web tests run', () => {
   it('counts the filesystem and child processes as reading files, and nothing else', () => {
     expect(readsFiles("import { spawnSync } from 'node:child_process'")).toBe(true)
     expect(readsFiles("import path from 'node:path'")).toBe(false)
+  })
+})
+
+describe('pnpm test --changed: the modules a test reads the repository through', () => {
+  const FS = "import { readFileSync } from 'node:fs'\n"
+
+  it('names the test kit and test helpers that read files, and the tooling that reaches one', () => {
+    const root = mkdtempSync(path.join(tmpdir(), 'fs-helpers-'))
+    const file = (rel: string, text: string) => {
+      mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+      writeFileSync(path.join(root, rel), text)
+    }
+    try {
+      // The test kit and the helpers beside the tests: one level, as before.
+      file('packages/kit-testkit/src/fixtures/db.ts', FS)
+      file('packages/kit-testkit/src/integration.ts', "import { db } from './fixtures/db'\n")
+      file('apps/web/tests/helpers/route-pins.ts', FS)
+      file('apps/web/tests/helpers/pure.ts', "import path from 'node:path'\n")
+      file('packages/kit-core/tests/api/fixtures/seed.ts', FS)
+      file('apps/web/tests/config/guard.test.ts', FS)
+      // The tooling: a reader, a module reaching one by a relative import (with or without its
+      // extension), and one that reaches none.
+      file('packages/kit-tools/src/repository/kit-files.mjs', FS)
+      file('packages/kit-tools/src/repository/kit-files.d.mts', 'export const x: 1\n')
+      file(
+        'packages/kit-tools/src/plugins/internal/examples-lib.mjs',
+        "import { x } from '../../repository/kit-files.mjs'\n"
+      )
+      file('packages/kit-tools/src/database/migrate.ts', "export * from './internal/sql'\n")
+      file('packages/kit-tools/src/database/internal/sql.ts', FS)
+      file('packages/kit-tools/src/gate/pure.mjs', "import path from 'node:path'\n")
+      file(
+        'packages/kit-tools/bin/release-check.mjs',
+        "import '../src/plugins/internal/examples-lib.mjs'\n"
+      )
+      file('scripts/lib/kit-host-pairs.mjs', FS)
+      file('scripts/kit-ledger.mjs', "import './lib/kit-host-pairs.mjs'\n")
+      expect(fsHelpers(root)).toEqual([
+        'bin/release-check',
+        'database/internal/sql',
+        'database/migrate',
+        'fixtures/db',
+        'fixtures/seed',
+        'helpers/route-pins',
+        'lib/kit-host-pairs',
+        'plugins/internal/examples-lib',
+        'repository/kit-files',
+        'scripts/kit-ledger',
+      ])
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+    }
+  })
+
+  it('a test importing one by package name or by path is run on every change', () => {
+    const helpers = ['plugins/internal/examples-lib', 'lib/kit-host-pairs']
+    expect(
+      readsFiles(
+        "import { x } from '@rocketflare/kit-tools/plugins/internal/examples-lib'",
+        helpers
+      )
+    ).toBe(true)
+    expect(
+      readsFiles("import { x } from '../../../../scripts/lib/kit-host-pairs.mjs'", helpers)
+    ).toBe(true)
+    expect(readsFiles("import { x } from '@rocketflare/kit-tools/gate/pure'", helpers)).toBe(false)
   })
 })
 

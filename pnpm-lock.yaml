@@ -52,6 +52,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@rocketflare/kit-tools':
+        specifier: workspace:*
+        version: link:../../packages/kit-tools
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6

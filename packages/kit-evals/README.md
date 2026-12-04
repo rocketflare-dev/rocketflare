@@ -68,6 +68,13 @@ The eval kit's unit tests live in it, under `tests/evals/` (6 files, no model, n
 run in the eval app beside its own (`apps/evals/vitest.unit.config.ts`). The app's datasets and
 its compare script keep their tests in `apps/evals/tests`.
 
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
+package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
+until then its tests are not collected: they ran when the kit released it. To run them over an
+app anyway: `TEST_SEALED_PACKAGES=kit-evals pnpm --filter @rocketflare/evals test` (`all` names every
+package); a host test of a unit the app removed can then fail. Which packages run is
+`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+
 - All of them, with the app's own: `pnpm --filter @rocketflare/evals test`.
 - One file: `pnpm --filter @rocketflare/evals exec vitest run --config vitest.unit.config.ts
   ../../packages/kit-evals/tests/evals/scoring.test.ts`.

@@ -52,6 +52,27 @@ describe('pnpm gate', () => {
     expect(GATE_STEPS.find(s => s.id === 'test')?.command).toEqual(['pnpm', 'test'])
   })
 
+  it('--list --json says which packages’ tests the test step collects, in the schema', () => {
+    const tiers = {
+      repository: 'app' as const,
+      packages: ['kit-ai', 'kit-mcp'],
+      owned: [{ id: 'kit-mcp', mode: 'patch' as const }],
+      forced: [],
+      collected: ['kit-mcp'],
+      sealed: ['kit-ai'],
+      skipped: ['kit-ai'],
+    }
+    const list = gateListSchema.parse(gateList(tiers))
+    expect(list.packageTests).toEqual({
+      collected: ['kit-mcp'],
+      notCollected: ['kit-ai'],
+      override: 'TEST_SEALED_PACKAGES',
+      line: expect.stringMatching(/^package tests: kit-mcp \(patched\) collected/),
+    })
+    // A reader of the version-1 document without the field still parses it.
+    expect(gateListSchema.parse(gateList()).packageTests).toBeUndefined()
+  })
+
   it('has no step for generated files (the four owners live elsewhere)', () => {
     expect(GATE_STEPS.map(s => s.id)).not.toContain('generated')
   })

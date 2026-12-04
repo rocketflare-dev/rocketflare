@@ -104,8 +104,10 @@ const KIT_ONLY_DIR = path.resolve(import.meta.dirname, './tests/kit-only')
  * so that installing or removing one moves its tests with it and never touches `tests/`; a kit
  * package keeps its own in `packages/<id>/tests/{api,ui,config}`, run here because the app is the
  * host its tests drive. `testDirs` lists the app's directory, every plugin's, every domain's and
- * every package's, the same list the isolation contract test walks, because the
- * `// @vitest-isolate` marker decides which api project a file joins.
+ * each collected package's (every package in the kit; in an app, the ones it patched or ejected,
+ * or names in `TEST_SEALED_PACKAGES`: kit-tools' `gate/test-tiers`), the same list the isolation
+ * contract test walks, because the `// @vitest-isolate` marker decides which api project a file
+ * joins.
  */
 function apiTestFiles(project: 'api' | 'api-isolated' | 'api-fixtures'): string[] {
   const projectOf = (source: string) =>

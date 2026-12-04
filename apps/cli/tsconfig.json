@@ -1,5 +1,5 @@
 {
   "extends": "../../tsconfig.base.json",
   "compilerOptions": { "types": ["node"], "lib": ["ES2022"] },
-  "include": ["src/**/*", "tests/**/*", "../../packages/kit-cli/tests/**/*"]
+  "include": ["src/**/*", "tests/**/*", "../../packages/kit-*/tests/cli/**/*"]
 }

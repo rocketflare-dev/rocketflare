@@ -75,6 +75,7 @@ by name. Every command, and the scripts that run it:
 | `bin/test-db-connection.ts` | `pnpm db:check` |
 | `bin/test-db-prune.ts` | `pnpm test:db:prune` |
 | `bin/test.mjs` | `pnpm test`, and every `test:*` script of the web app |
+| `bin/test-tiers.mjs` | after a hand edit to `.rocketflare.json` `ownership`: which packages' tests run, and `--write` rewrites the tsconfig includes and Biome's skip list to match |
 | `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child |
 | `bin/unit-doors.mjs` | after a unit's published functions change; a removal recipe runs it |
 | `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
@@ -141,9 +142,16 @@ database (`pnpm test` starts it).
 
 `tests/config/` (58 files: the gate and its `--changed` selection, provisioning, the rename,
 the bootstrap, the plugin tool, the package boundary) and `tests/api/` (3: the database roles,
-the seed's features). They ship with the copy: the tooling is the app's own. The kit repository's
+the seed's features). They ship with the copy, as the package does. The kit repository's
 tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay
 in `apps/web/tests/kit-only/`, which a copy never has.
+
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
+package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
+until then its tests are not collected: they ran when the kit released it. To run them over an
+app anyway: `TEST_SEALED_PACKAGES=kit-tools pnpm test api config packages/kit-tools/tests` (`all` names every
+package); a host test of a unit the app removed can then fail. Which packages run is
+`@rocketflare/kit-tools/gate/test-tiers`'s answer.
 
 - All of them: `pnpm test api config packages/kit-tools/tests`.
 - One file: `pnpm test config packages/kit-tools/tests/config/gate-changed.test.ts`.
