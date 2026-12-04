@@ -31,6 +31,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it, vi } from 'vitest'
@@ -77,6 +78,9 @@ import {
 } from '../../src/org/tenant-admin'
 import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
 import type { Realtime } from '../../src/realtime/internal/realtime'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

@@ -32,12 +32,16 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
 import { MCP_GET_DOCUMENT_MAX_CHARS } from '../../../src/server'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 

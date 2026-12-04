@@ -8,9 +8,30 @@
  * text, so the write check also walks the path on disk from the root down.
  *
  * `repoPathProblem` is pure; `writePathProblem` and `containedPath` read the filesystem.
+ *
+ * And one comparison of two spellings of a path: `isEntry`, whether a module is the script node
+ * was started with, the guard every command and script that is also imported puts around its
+ * `main`. Compared by real path: node resolves the main module's symlinks before it sets
+ * `import.meta.url`, while `process.argv[1]` keeps the path as spelled, so started through a
+ * symlinked path (macOS's `/tmp` is `/private/tmp`, a checkout reached through a link) the two
+ * differ, and a guard comparing them as text runs nothing and exits 0: a check that silently
+ * passes.
+ *
+ *     if (isEntry(import.meta.url)) process.exitCode = main(process.argv.slice(2))
  */
-import { lstatSync } from 'node:fs'
+import { lstatSync, realpathSync } from 'node:fs'
 import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+
+/** True when `metaUrl` (a module's `import.meta.url`) is the file `argv1` names, as real paths. */
+export function isEntry(metaUrl, argv1 = process.argv[1]) {
+  if (!argv1) return false
+  try {
+    return realpathSync(path.resolve(argv1)) === realpathSync(fileURLToPath(metaUrl))
+  } catch {
+    return false
+  }
+}
 
 /** A segment naming a git directory on any filesystem: `.git`, `.GIT`, `.git.`, `.git `. */
 const GIT_SEGMENT = /^\.git[. ]*$/i

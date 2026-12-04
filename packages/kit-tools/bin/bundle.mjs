@@ -38,7 +38,6 @@ import {
   writeFileSync,
 } from 'node:fs'
 import path from 'node:path'
-import { fileURLToPath } from 'node:url'
 import {
   assetName,
   attachPlan,
@@ -52,6 +51,7 @@ import {
   unpackBundle,
   verifyBundle,
 } from '../src/deploy/bundle-lib.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 import { readToml } from './deployer.mjs'
 
 /** The largest asset `fetch` downloads; a real bundle is ~1 MB. */
@@ -372,7 +372,7 @@ async function prune() {
 
 const COMMANDS = { pack, verify, attach, fetch: fetchBundle, prune }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)
+const isMain = isEntry(import.meta.url)
 if (isMain) {
   const name = process.argv[2]
   const command = COMMANDS[name]

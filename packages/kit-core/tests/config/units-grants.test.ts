@@ -14,6 +14,7 @@
 import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
 import { CORE_UPLOAD_TARGETS } from '@rocketflare/kit-contracts/uploads'
 import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
+import { kitDefaultRoleMatrix } from '@rocketflare/kit-testkit/fixtures/roles'
 import type { AppAbility } from '@rocketflare/shared/permissions'
 import { Hono } from 'hono'
 import { describe, expect, expectTypeOf, it } from 'vitest'
@@ -26,7 +27,8 @@ import { UnitsNotMountedError, unitsMiddleware, unitsOf } from '../../src/http/m
 import type { AppEnv } from '../../src/http/types'
 import { grantableUnits } from '../../src/org/internal/domain-grants'
 import { openDomainsFor, unitAccessDefaults } from '../../src/org/internal/domain-settings'
-import { buildAbility, RoleMatrixMissingError } from '../../src/permissions/internal'
+import { buildAbility, RoleMatrixMissingError, withCells } from '../../src/permissions/internal'
+import { createKitCoreUnit } from '../../src/unit'
 import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
 /** A kit unit that declares everything an app could govern — none of it may reach a list. */
@@ -52,8 +54,14 @@ const governedFixture: CoreUnit = {
   homeSections: { chat: async () => ({ ready: false }) },
 }
 
-/** Kit-core's unit, which carries the role matrix every ability is compiled from. */
-const kitCore = kit.units.find(u => u.id === KIT_UNIT_IDS.core) as CoreUnit
+/**
+ * Kit-core's unit, which carries the role matrix every ability is compiled from: a fixture one, so
+ * what these grants add is measured against cells this file states, never the app's (an app may
+ * give a member `read Trace`). The two member cells the assertions read are written out.
+ */
+const kitCore = createKitCoreUnit(
+  withCells(kitDefaultRoleMatrix(), 'member', { Trace: [], AiConfig: ['read'] })
+) as CoreUnit
 const units = [kitFixture, governedFixture]
 const member = (domainRoles: Record<string, 'admin'>): AppAbility =>
   buildAbility({ role: 'member', isGlobalAdmin: false, features: [], domainRoles }, [

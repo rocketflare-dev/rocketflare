@@ -94,19 +94,8 @@ export function gitOut(cwd, args, options) {
   return r.out
 }
 
-/**
- * Whether the module at `metaUrl` is the script node was started with. Compared by real path:
- * started through a symlink (macOS's `/tmp` is `/private/tmp`), the two spellings differ, and a
- * plain compare silently ran nothing and exited 0.
- */
-export function isEntry(metaUrl, argv1 = process.argv[1]) {
-  if (!argv1) return false
-  try {
-    return realpathSync(path.resolve(argv1)) === realpathSync(fileURLToPath(metaUrl))
-  } catch {
-    return false
-  }
-}
+/** Whether the module at `metaUrl` is the script node was started with (kit-tools' one guard). */
+export { isEntry } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 
 /** The real path of `p` when it exists, else its resolved path with its existing parent real. */
 export function realish(p) {

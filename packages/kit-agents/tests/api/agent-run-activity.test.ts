@@ -21,6 +21,7 @@ import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -32,6 +33,9 @@ import { answerInterrupt } from '../../src/interrupts/asks'
 import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import type { AgentDirectory } from '../../src/runs/internal/visibility'
 import { cancelRunAs, type RunActor, startRun, startRunBatch } from '../../src/runs/run-actions'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const original = AGENTS[FIXTURE_AGENT]
 beforeAll(() => {

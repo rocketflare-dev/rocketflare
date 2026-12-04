@@ -19,6 +19,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { callMcpTool } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -27,6 +28,9 @@ import { autonomyLimits, mcpToolCalls } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
 import type { Tool } from '../../src/tool-loop/agent-loop'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const LIMITED = 'limited-fixture'
 const OTHER = 'other-fixture'

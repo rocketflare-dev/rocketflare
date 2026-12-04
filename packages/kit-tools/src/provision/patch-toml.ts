@@ -16,7 +16,6 @@
  * Hyperdrive binding whose id does not exist, so a Neon Worker cannot carry one.
  */
 import fs from 'node:fs'
-import { fileURLToPath } from 'node:url'
 import {
   applyWorkerFirstAll,
   isWorkerFirstAll,
@@ -24,6 +23,7 @@ import {
   tomlArrayExtent,
   workerFirstPatterns,
 } from '../plugins/internal/plugin-lib.mjs'
+import { isEntry } from '../repository/repo-paths.mjs'
 
 export type DatabaseDriver = 'neon' | 'postgres'
 
@@ -701,5 +701,4 @@ function main(argv: string[]) {
   }
 }
 
-const invokedPath = process.argv[1]
-if (invokedPath && fileURLToPath(import.meta.url) === invokedPath) main(process.argv.slice(2))
+if (isEntry(import.meta.url)) main(process.argv.slice(2))

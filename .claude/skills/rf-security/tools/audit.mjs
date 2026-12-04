@@ -42,6 +42,7 @@ import {
   writeJsonNew,
   writeNew,
 } from './lib.mjs'
+import { isEntry } from '../../../../packages/kit-tools/src/repository/repo-paths.mjs'
 
 // ---------------------------------------------------------------------------------------------
 // Profiles and budgets
@@ -2366,7 +2367,7 @@ export function main(argv) {
   COMMANDS[command][0](parseArgs(rest))
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     main(process.argv.slice(2))
   } catch (e) {

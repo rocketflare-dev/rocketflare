@@ -23,6 +23,7 @@ import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { readManifest } from '../packages/kit-tools/src/repository/internal/manifest.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 import {
   defaultPluginEntries,
   defaultPluginEntryProblems,
@@ -99,7 +100,7 @@ function main(argv) {
   return 0
 }
 
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2))
   } catch (err) {

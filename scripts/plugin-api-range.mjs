@@ -27,6 +27,7 @@ import {
   compareVersions,
   parseApiTable,
 } from '../packages/kit-tools/src/plugins/internal/api-table.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const VERSION_RE = /^\d+\.\d+\.\d+$/
@@ -123,7 +124,7 @@ function main(argv) {
   return range.newest ? 0 : 3
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = main(process.argv.slice(2))
   } catch (error) {

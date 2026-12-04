@@ -13,8 +13,12 @@
  * separately to `'admin' | 'member'`: adding a role compiles, and changing the kit's defaults or
  * the map's value type fails here.
  */
+import type { AgentsSliceConfig } from '@rocketflare/kit-agents/config'
+import type { AiSliceConfig } from '@rocketflare/kit-ai/config'
 import type { IdpAppRole } from '@rocketflare/kit-contracts/identity/internal/idp'
 import type { BuiltInRole } from '@rocketflare/kit-contracts/registry/roles'
+import type { CoreConfig } from '@rocketflare/kit-core/config'
+import type { McpSliceConfig } from '@rocketflare/kit-mcp/config'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { AppConfig } from '@/config'
 
@@ -116,6 +120,11 @@ describe('AppConfig', () => {
     expectTypeOf<keyof AppConfig>().toEqualTypeOf<keyof AppConfigBefore>()
     // No index signature: an arbitrary string is not a key.
     expectTypeOf<string>().not.toExtend<keyof AppConfig>()
+  })
+
+  it('is exactly the four package slices intersected: the kit’s appConfig is empty', () => {
+    type Intersected = CoreConfig & AiSliceConfig & AgentsSliceConfig & McpSliceConfig
+    expectTypeOf<AppConfig>().toEqualTypeOf<{ [K in keyof Intersected]: Intersected[K] }>()
   })
 
   it('maps an issuer role to the kit’s default roles, and to any the app adds', () => {

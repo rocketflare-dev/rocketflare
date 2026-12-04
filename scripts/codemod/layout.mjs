@@ -22,6 +22,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
+import { isEntry } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 import {
   FOLDER_LIMIT,
   LAYOUT,
@@ -623,6 +624,6 @@ async function main(argv) {
 }
 
 // Not a top-level await: `./b1.mjs` imports this module, so main() runs once it has evaluated.
-if (import.meta.url === `file://${process.argv[1]}`) {
+if (isEntry(import.meta.url)) {
   main(process.argv.slice(2)).then(code => process.exit(code))
 }

@@ -18,7 +18,8 @@ contracts. How to use the CLI: `apps/cli/README.md`. The rules for CLI code:
 
 Imports: `@rocketflare/kit-contracts`.
 
-Imported by: no other kit package. The app imports it: `apps/cli/src/cli.ts` (every command, the
+Imported by: `@rocketflare/kit-testkit` (its CLI fixture, `fixtures/cli`, builds a command's
+context from this package's parts). The app imports it: `apps/cli/src/cli.ts` (every command, the
 context, the errors), `apps/cli/src/app.ts` and the plugin barrel (`plugins/types`), and the stubs
 `apps/cli/src/plugins/api.ts` and `types.ts`.
 

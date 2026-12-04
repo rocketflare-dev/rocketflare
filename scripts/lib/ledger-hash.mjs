@@ -390,6 +390,9 @@ export function createLedgerHasher(ts, program, { repoRoot, isRepoFile } = {}) {
       if (p.flags & SF.ValueModule && p.valueDeclaration && ts.isSourceFile(p.valueDeclaration))
         break
       if (p.name.startsWith('"')) break
+      // A global is named alike wherever it is declared: `declare global` in a module parents it
+      // to `__global`, and which declaration the checker hands back depends on the program.
+      if (p.name === '__global') break
       if (!(p.flags & (SF.Namespace | SF.Enum | SF.NamespaceModule | SF.ValueModule))) break
       parts.unshift(p.name)
     }

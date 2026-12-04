@@ -432,6 +432,27 @@ describe('more edits, each with its expected outcome', () => {
   })
 })
 
+describe('globals', () => {
+  // A dependency's global, as `@types/node` declares `FormData`: in a script, or through
+  // `declare global` in a module, which parents the symbol to `__global`.
+  const GLOBAL = 'node_modules/fixture-globals/index.d.ts'
+  const api = 'export interface Client { send(form: FixtureForm): Promise<Response> }'
+
+  it('a global is `ext:Name` however its dependency declares it — same', () => {
+    const script = row({ 'api.ts': api, [GLOBAL]: 'interface FixtureForm { a: string }' }, 'Client')
+    const inModule = row(
+      {
+        'api.ts': api,
+        [GLOBAL]: 'export {}\ndeclare global { interface FixtureForm { a: string } }',
+      },
+      'Client'
+    )
+    expect(inModule.shape).toContain('ext:FixtureForm')
+    expect(inModule.shape).toBe(script.shape)
+    expect(inModule.hash).toBe(script.hash)
+  })
+})
+
 describe('template literal types — walked, never printed', () => {
   it('a written template literal type and an inferred one: no fallback, and the text is in the hash', () => {
     const tpl = (prefix: string) => ({

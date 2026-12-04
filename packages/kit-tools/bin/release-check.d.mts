@@ -2,7 +2,7 @@
  * Hand-written types for the exports of `release-check.mjs` that something else drives (the
  * workspace has no `allowJs`), the same arrangement as `release.d.mts` beside it.
  *
- * `main` is deliberately absent: it is the CLI, guarded by `import.meta.url === process.argv[1]`,
+ * `main` is deliberately absent: it is the CLI, guarded by `isEntry(import.meta.url)`,
  * and nothing should be importing it.
  */
 import type { Deployability } from '../src/upgrade/internal/upgrade-lib.d.mts'

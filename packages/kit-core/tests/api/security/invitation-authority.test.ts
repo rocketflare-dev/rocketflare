@@ -19,12 +19,16 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { teamInvitations, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const newEmail = () => `invitee_${uniqueId().toLowerCase()}@example.test`

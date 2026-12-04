@@ -16,7 +16,7 @@
  */
 
 /** The only `fetch` call site. `request()` returns `{ status, raw, data }` — `raw` is what `--json` prints. */
-export type { ApiClient, ApiResponse, QueryValue, RequestOptions } from '../api'
+export type { ApiClient, ApiResponse, FetchLike, QueryValue, RequestOptions } from '../api'
 export { CliApiError, exitCodeForStatus } from '../api'
 /** The per-invocation context: resolved config, output, and the injectable `fetch`/`open` seams. */
 export type { CommandContext, ContextOptions, OpenLike } from '../context'

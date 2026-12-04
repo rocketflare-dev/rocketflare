@@ -5,6 +5,8 @@
  * and re-running the search; the facts block shows only with the flag; an empty knowledge base
  * shows an empty state pointing at `/documents`.
  */
+
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { useLocation } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -19,6 +21,9 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const now = '2025-06-01T00:00:00Z'
 const DOC_A = '55555555-5555-4555-8555-555555555555'

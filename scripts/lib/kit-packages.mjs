@@ -1369,6 +1369,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/ai',
   'fixtures/auth',
   'fixtures/bindings',
+  'fixtures/cli',
   'fixtures/composition',
   'fixtures/db',
   'fixtures/entry-points',

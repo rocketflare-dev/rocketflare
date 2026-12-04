@@ -4,7 +4,7 @@
  * typechecks against this.
  *
  * Only the two testable seams are declared. `main` is deliberately absent: it is the CLI, guarded
- * by `import.meta.url === process.argv[1]`, and nothing should be importing it.
+ * by `isEntry(import.meta.url)`, and nothing should be importing it.
  */
 import type { Mirror } from '../packages/kit-tools/src/repository/git-lib.d.mts'
 import type {

@@ -51,7 +51,7 @@
   --series-3: var(--color-info);
   --series-4: var(--color-success);
   --series-5: var(--color-warning);
-  --flare: color-mix(in oklch, var(--color-warning) 50%, var(--color-neutral-content));
+  --flare: color-mix(in srgb, var(--color-warning) 40%, var(--color-neutral-content));
   --focus-ring: var(--color-primary);
   --selection-surface: color-mix(in oklch, var(--color-primary) 20%, var(--color-base-100));
   --surface-bubble: var(--color-base-200);

@@ -22,6 +22,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -33,6 +34,9 @@ import {
   removeBudgetOverrideAs,
   setBudgetOverrideAs,
 } from '../../src/budgets/budgets'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

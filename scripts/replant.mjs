@@ -22,9 +22,10 @@
  *
  * Exit codes: 0 ok · 1 refused or failed · 2 usage.
  */
-import { existsSync, realpathSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'replant')
 
@@ -106,17 +107,7 @@ export async function dispatch(command, argv) {
   }
 }
 
-// By real path: started through a symlink (macOS's `/tmp`), a plain compare ran nothing, exit 0.
-const isEntry = () => {
-  try {
-    return (
-      realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
-    )
-  } catch {
-    return false
-  }
-}
-if (process.argv[1] && isEntry()) {
+if (isEntry(import.meta.url)) {
   try {
     process.exitCode = await dispatch(process.argv[2], process.argv.slice(3))
   } catch (err) {

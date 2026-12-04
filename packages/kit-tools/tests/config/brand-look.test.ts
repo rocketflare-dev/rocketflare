@@ -5,14 +5,16 @@
  * `pnpm design:docs --adopt-default-look` — the kit's default token files taken by a copy, from a
  * kit checkout or from the upgrade's mirror, in the copy's names, with its brand.css on top.
  *
- * Kit-only: it reads the kit's own token files and asserts on the kit's hue (35, ember) and names;
- * every other expected value is read from those files, so a retuned default needs no edit here.
- * The CLI runs against throwaway checkouts in the OS temp directory. No network.
+ * It reads the app's token files and holds over any hue they sit on: every expected value is read
+ * from those files, so a retuned default or an app rebranded by hue needs no edit here (the kit's
+ * own hue, 35, is pinned in `apps/web/tests/kit-only/default-look.test.ts`). The CLI runs against
+ * throwaway checkouts in the OS temp directory. No network.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { KIT_TOKENS } from '@rocketflare/kit-ui/styles/internal/tokens'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   adoptDefaultLook,
@@ -62,21 +64,40 @@ const failures = (files: { tokensCss: string; themeCss: string }) => {
   )
 }
 
+/** The failing pairs of the kit's token fallbacks alone over `tokensCss` (a theme.css with none). */
+const fallbackFailures = (tokensCss: string) => {
+  const themes = themeTokens(tokensCss)
+  return (['light', 'dark'] as const).flatMap(kind => {
+    const r = checkTheme(themes[kind].tokens, { ...themes[kind].root, ...KIT_TOKENS })
+    return r.pairs
+      .filter(p => !p.ok)
+      .map(p => `${kind} ${p.fg} on ${p.bg}: ${p.ratio ?? p.problem}`)
+  })
+}
+const EVERY_HUE = Array.from({ length: 360 }, (_, hue) => hue)
+
 describe('one hue turns the palette', () => {
   it('keeps every contrast floor at every hue, so --colour and --brand-hue cannot pick a failing one', () => {
     const k = kit()
-    const broken = Array.from({ length: 72 }, (_, i) => i * 5).flatMap(hue =>
-      failures(applyHue(k, hue)).map(f => `${hue}°: ${f}`)
+    const broken = EVERY_HUE.flatMap(hue => failures(applyHue(k, hue)).map(f => `${hue}°: ${f}`))
+    expect(broken).toEqual([])
+  })
+
+  it('keeps every floor on the kit’s fallbacks alone at every hue: the flare keeps its gold', () => {
+    // A theme.css that declares no kit token shows kit.css's fallbacks over the DaisyUI palette.
+    const k = kit()
+    const broken = EVERY_HUE.flatMap(hue =>
+      fallbackFailures(applyHue(k, hue).tokensCss).map(f => `${hue}°: ${f}`)
     )
     expect(broken).toEqual([])
   })
 
   it('reads the hue from the files, never assumes it', () => {
     const k = kit()
-    // The kit's default, ember: a warm rust hue the neutrals, primary and rail all share.
-    expect(brandHue(both(k))).toBe(35)
-    expect(kitTokens().light['--color-primary']).toMatch(/ 35\)$/)
-    expect(brandHue(applyHue(k, 40).tokensCss)).toBe(40)
+    // The neutrals, primary and rail share one hue, whichever the app's is.
+    expect(kitTokens().light['--color-primary']).toMatch(new RegExp(` ${KIT_HUE}\\)$`))
+    const other = (KIT_HUE + 40) % 360
+    expect(brandHue(applyHue(k, other).tokensCss)).toBe(other)
     expect(hueOf('#777777')).toMatchObject({ error: expect.stringMatching(/grey/) })
     expect(hueOf('120')).toEqual({ hue: 120 })
   })

@@ -1981,3 +1981,145 @@ cli 283; evals 50.
 **Not verified.** kit.yml's plugins job and renamed-copy job on this branch (run locally only);
 `kit:upgrade --apply` and `kit:own --apply` holding the lock across a real hand-over (the
 inheritance is tested with a child process); the lock on Windows (pid probing by signal 0).
+
+## As built: kit fixes from the replant rehearsal (`kit/kitfix`, 2026-12-04)
+
+The replant rehearsal (B4 R9) found kit defects of one shape: true only in the kit repository, but
+asserted by a package test or built into a shipped package. Each is fixed at its cause, with a test
+that fails before and passes after. Commits: `ce8be4bc` (everything below except what follows),
+`e8a8f78d` (the CLI fixture's move to the test kit, the ledger's global names), and the commit that
+adds this entry (the scaffold tests, `isEntry` moved into `repo-paths.mjs`, the two package READMEs,
+the plugin manifest's `FetchLike` hash).
+
+**How the siblings were found.** Renamed scratch copies under `/tmp`, made the way kit.yml makes
+them (`rename.mjs my-app --domain example.com`, then `rename.mjs --lock`), with every package
+ejected (`kit:own --all eject`), so every package's tests run in the app. Five variants:
+
+| Copy | What the app did |
+|---|---|
+| base | nothing beyond the rename and the eject |
+| app | brand "Tidewater Freight", another tagline, hue 200 (`applyHue`); an `appConfig` slice with two keys; member cells changed through `withCells` and a `dispatcher` role; a `shipments` domain (table, route, page, nav entry with a badge, user-menu link, job, event and handler, tool, agent; migration generated); `analytics` added at `analytics-v3.18.0` from the plugins checkout |
+| e | chat and knowledge removed, with the example agents and domains that need them (`pnpm examples remove … --apply`, migration generated) |
+| roles | a heavy matrix: member, admin, support cells changed, two added roles, admin `seesAllRows: false` |
+| roles2 | a second matrix: member reading conversations, runs, notifications, the tenant and MCP settings; admin many cells; owner's `ApiKey`, `Trace`, `McpSettings`, `Document` changed |
+
+Each copy ran `pnpm test api|ui|config|driver` and the CLI's tests one by one, and `pnpm typecheck`.
+
+**What failed, why, and where it went.**
+
+| Test | Why it failed in the app | Where it went |
+|---|---|---|
+| `kit-core/tests/config/config-builder.test.ts` (typecheck) | pinned `AppConfig` to exactly the four package slices; the app's own `appConfig` adds keys | package: `AppConfig` is the composed config and extends the four slices (`toExtend`); the exact equality moved to kit-only `config-type.test.ts` |
+| `kit-core/tests/config/units-grants.test.ts` | built kit-core from the app's `@/kit`, so "member cannot read Trace" read the app's cells | package: the unit is built from a fixture matrix (`createKitCoreUnit(withCells(kitDefaultRoleMatrix(), 'member', …))`) |
+| `kit-tools/tests/config/brand-look.test.ts`, `keep-look.test.ts` | assumed the look sits on hue 35 | package: they read the hue from the token files; the kit's 35 is pinned in kit-only `brand-values.test.ts` |
+| the app's `kit-tokens` contrast test, dark theme | the `--flare` fallback fell to 2.9:1 at hue 200 | a kit defect, fixed (K3 below) |
+| 72 package test files: kit-agents 15, kit-ai 26, kit-core 23, kit-mcp 5, kit-ui 2, plugin-example-feature 1 | they expect the kit's default cells; the app changed cells or added a role | package: each runs under the kit's matrix, `withKitDefaultRoles()` |
+| 10 scaffold tests: `example-sales/api/prompt-visibility`, `example-hr/api/policies`, `api/inventory-public-functions`, `ui/{search-page, plugin-route-tiers, run-page, api-keys, home-documents, mcp-settings, roles-added-role}` | the same: kit pages and routes tested under the kit's cells | the same line; they ship to every copy, so a copy that changes cells no longer sees them red |
+| the app's `config/units.test.ts` and `kit-tools plugin-lib.test.ts` (second round only) | this branch's own first cut put the CLI fixture in kit-cli, not a declared entry, and the example domain's test imported it | moved to `@rocketflare/kit-testkit/fixtures/cli` (`e8a8f78d`) |
+| the app's `roles-table.test.ts`, `inventory-public-functions` "matches the source" | the app changed its roles and added a domain without regenerating `docs/roles-table.md` and the public-functions file | correct failures, the app's to fix (`pnpm web roles:table`, `node packages/kit-tools/bin/unit-doors.mjs`) |
+| e: 77 api files (309 tests) and 2 config files (3 tests): `platform-ai`, `platform-storage` | removed units: each writes or reads `documents`/`conversations`, calls `/api/ai/documents` or `/api/chat`, the `chat` prompt, `search_knowledge` or `list_documents`, or (the two config files) reads the removed scaffold files `routes/chat.ts` and `routes/ai-documents.ts` | the accepted limit, not fixed. Every failure was checked by its first error, and each is this kind |
+
+**Results on the copies, from this branch.** base: green. app: green except the two app-owned
+generated files. roles and roles2: green once the scaffold tests were fixed (checked by running the
+ten files in each copy). e: the 312 removed-unit failures and nothing else; ui, driver, cli and
+typecheck green. Earlier, from the rehearsal base: app 4 package failures plus typecheck; roles 50
+api failures across 22 package files; roles2 210 api failures plus kit-core `actor.test` and two kit-ui
+guards.
+
+**Setup-level default, not taken.** 165 package test files name roles without
+`withKitDefaultRoles()`; only those that failed in some variant were changed. The alternative is
+to make the test kit's setup run every package test under the kit's matrix by default. That is
+safer for the next app's matrix, but it changes what every package test means. An owner decision;
+the per-file line is the documented pattern today.
+
+**K3, the `--flare` fallback.** It was `color-mix(in oklch, warning 50%, neutral-content)`, which
+mixes along the shorter hue arc. Rotate the app's hue and the flare's hue wandered from 2° to 356°.
+On the kit's fallbacks alone (`kit.css`), the dark theme failed at 206 of 360 hues (57°–269°);
+the worst was 2.81:1 at 266°, the flare on the rail surface against a floor of 3. Light: 0 failures,
+worst 4.53:1 at 249° (warning on the warning surface, floor 4.5). Now `color-mix(in srgb, warning
+40%, neutral-content)`: 0 failures in either theme at every hue. The dark worst is 3.49:1 at 94°
+(the flare on the rail); the light worst is unchanged, 4.53:1 at 249°; the flare's hue stays 74°–99°
+(gold). At the default hue the dark flare moves from L0.549 C0.084 H63 to L0.510 C0.078 H88. The
+declared palette (`theme-tokens.css` + `theme.css`) passes at every hue: light worst 4.57:1 at 0°,
+dark worst 5.36:1 at 165°. `brand-look.test.ts` now sweeps all 360 hues, over the declared palette
+and over the fallbacks alone; the new sweep fails on the old `kit.css`. A candidate mixing `in oklab`
+was rejected: `contrast.mjs` does not parse oklab, so it "passed" unmeasured. `pnpm design:lint`: 279
+files, 0 bans.
+
+**K5, the pins writer.** `renderPins` keeps the file when no answer changed (no write, mtime
+unchanged), rewrites only a changed entry, inserts a new case at its sorted place, keeps each kept
+entry's exact text and escapes (`·`), and lays out new entries as Biome would. It reproduces
+the three kit-core pins files byte for byte, and `ROLE_PINS_WRITE=1` over
+`role-rules-{reads,authority,principals}` (433 tests) leaves them unchanged.
+`kit-testkit/tests/config/pins.test.ts`: 7 tests, all failing on the old writer.
+
+**Entry guards.** One helper, `isEntry(import.meta.url)` in
+`packages/kit-tools/src/repository/repo-paths.mjs` (beside the other path rule: a module of its own
+would take `repository/` past its size limit), compares real paths.
+Replaced in: `packages/kit-tools/bin/{bundle, deployer, check-ui-bundle, design-lint,
+release-check}.mjs`, `packages/kit-tools/src/provision/patch-toml.ts`,
+`scripts/{default-plugins, kit-ledger, kit-manifest, plugin-api-range, plugin-matrix, release,
+replant}.mjs`, `scripts/codemod/{b1, layout, rekey-check}.mjs`, `scripts/replant/common.mjs` (its own
+copy now re-exports it), `.claude/skills/rf-security/tools/{audit, guard-hook}.mjs`. Two comments
+(`release-check.d.mts`, `release.d.mts`) were updated. Tests:
+`kit-tools/tests/config/entry-guards.test.ts` starts each kit-tools command through a symlink to the
+checkout (6 failed on the old guards). Kit-only `entry-guards.test.ts` does the same for each
+script, including the audit's guard hook, which must still refuse `mv` while an audit is active,
+and scans every tracked source for a hand-written `process.argv[1]` + `import.meta.url` comparison.
+
+**K1, the CLI test helpers.** `@rocketflare/kit-testkit/fixtures/cli`: `commandTestContext({
+contracts, routes, json?, loggedIn? })` (logged in from its own environment, no file read or
+written), `mockFetch`, `jsonResponse`, `TEST_CLI_NAMES`. `FetchLike` is exported from
+`@rocketflare/kit-cli/plugins/api`. It is a test kit fixture because the test kit's fixtures are
+declared entries: a domain's or a plugin's test may import them, and a kit-cli module it may not
+(the first cut put it in kit-cli and the boundary check refused the example's test). Package test
+`kit-testkit/tests/config/cli-fixture.test.ts`; used by `apps/cli/src/example-sales/index.test.ts`
+(the example domain's `leads` command, table and `--json`; it goes with the example). `apps/cli`
+gains `@rocketflare/kit-testkit` as a dev dependency.
+
+**A ledger defect found on the way.** Importing the test kit from a CLI test moved `ApiClient`'s
+hash: `FormData` was written `ext:__global.FormData` or `ext:FormData` depending on which
+declaration the checker returned for that program. `nameOf` in `scripts/lib/ledger-hash.mjs` now
+stops at the `__global` parent; a fixture case in `ledger-hash.test.ts` fails without it. Two rows
+moved: `ApiClient` (65f7cc5042f1 → 7d09f4d30b93) and the new `FetchLike`. No ledger has been
+released, so no plugin recorded the old hash.
+
+**F-R10, one domain per feature and shared code.** `docs/CONCEPTS.md` §20 has two new bullets: one
+domain per feature, everything named from its id, imports only its own folders plus the declared
+entries; and "Code two domains share": server code goes in the owning domain's `public.ts` along
+`dependsOn` (or in a third domain both depend on), and pure code may also sit in the owner's shared
+contracts or in an app folder under `packages/shared/src/`. Verified by experiment with
+`unitFindings`: a folder of the app's own under `apps/web/src/`, imported by both example domains,
+fails both imports as `kind: 'kit-import'`; the same file under `packages/shared/src/shared-lib/`
+passes, because the check declares the whole of `packages/shared/src`. `docs/ADAPTING.md` and the
+traps list in `rf-how-do-i` point there. **Finding, not changed:** the refusal of an app's own
+`apps/web/src/` folder says "a kit module that is not a declared entry" and suggests
+`@/plugins/api`, which misleads; it should name the app folder and point at `public.ts`.
+
+**The route conformance waiver (design only).** The smallest addition is an optional
+`RouteHost.waive?: Readonly<Record<string, string>>`, keyed `'<contract> <case id>'` (`'route:members
+M2'`) or a route id for the generated sign-in cases, with the value as the reason. `conformance()`
+registers one `beforeEach` that calls `ctx.skip(reason)` on a match (measured: vitest 5 marks the
+test skipped with the reason shown) and one `afterAll` that fails on a waiver that matched nothing,
+so a stale one cannot linger. It is about 20 lines in `conformance/index.ts`, 3 in `routes/host.ts`,
+and the driver-conformance config test's "no skip but the unit one" rule must allow it. Every case
+can be named: 131 of the 136 direct `it(` calls carry a case id, and the 109 generated sign-in and
+API-key cases carry the route id. It is additive, an optional field with no change to any suite,
+so the recommendation is **1.1**, unless an app the owner knows of needs it at the 1.0 cut.
+
+**Freezes at 1.0.0:** `@rocketflare/kit-testkit/fixtures/cli` (`commandTestContext`, its options,
+`mockFetch`, `jsonResponse`, `TEST_CLI_NAMES`); `FetchLike` in `@rocketflare/kit-cli/plugins/api`;
+`withKitDefaultRoles()` as the way a package test pins the kit's matrix; the `--flare` fallback's
+value; the pins file layout `renderPins` keeps.
+
+**Checks**, at the final commit: `pnpm gate` green (web 7404 passed, 5 skipped; driver 2240, 2
+skipped; driver under neon 20; cli 285; evals 50); `kit:ledger --check` and `--registries`,
+`kit:boundaries`, `kit:thin-pages`, `plugin-api-doc --check`, `release-check --unreleased --base
+kit/1.0-phase-a`, `plugin check example-feature`, `kit:manifest --check`, `design:lint` and
+`gitleaks git` all clean. Porting note: `docs/upgrades/unreleased/package-tests-hold-in-any-app.md`.
+
+**Not verified.** kit.yml's renamed-copy and plugins jobs on this branch (run locally on scratch
+copies only). The variants combined into one copy (each matrix was its own copy; the app copy
+combined brand, config, roles, domain and plugin). The `ROLE_PINS_WRITE` writer on a pins file
+Biome had reflowed by hand in some other way than the three kit files. The symlink tests on Linux
+(macOS only).

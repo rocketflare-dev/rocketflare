@@ -4548,6 +4548,21 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   one, the callee's subjects answer on the callee's grant (§1, "Domain grants"). A domain that
   reads from a PLUGIN (its published entries, or its tables) names it in `dependsOn` too, so the
   flow shows in Settings → Domains and turning the plugin off warns that the domain stops with it.
+- **One domain per feature, everything named from its id**: each feature of the app is its own
+  domain, and everything it registers starts with that id — job types and events `<id>.x`, mounts
+  under `/api/<id>`, query-key roots `<id>:…`, tables from its prefix (the config test checks the
+  names; the boundary check the tables). A domain imports only its own folders, the declared kit
+  entries, `packages/shared/src`, and, along a `dependsOn` edge, another domain's `public.ts` or a
+  plugin's published entries.
+- **Code two domains share** has one home per kind. Server code (a query, a rule, a calculation
+  over rows) belongs to the domain that owns the concept: the other calls it through that
+  domain's `public.ts` and lists it in `dependsOn`; when neither owns it, a third domain holds it
+  and both depend on that one. Pure code (constants, zod schemas, a formula over plain values) can
+  also sit in the owner's shared contracts (`packages/shared/src/<owner>/`, reached as
+  `@rocketflare/shared/<owner>/index`), or in a folder of the app's own in `packages/shared/src/`
+  that no unit owns: the boundary check lets any unit import `packages/shared/src`, which imports
+  only `zod` and its siblings. A folder of the app's own under `apps/web/src/` is refused (a
+  domain's import of one fails as `kit-import`), so server code has no shared folder.
 - **Domain grants** (§1): a group granted `admin` of a unit runs that unit's own `grants` as an
   admin; `ctx.isAdmin` stays the tenant role, `ctx.unitRole` / `ctx.isUnitAdmin` carry the
   unit's. A run is stamped with its agent's unit (`agent_runs.domain`) and an admin of that unit

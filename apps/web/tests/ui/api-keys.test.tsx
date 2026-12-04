@@ -1,3 +1,4 @@
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import ApiKeys from '@/ui/pages/settings/ApiKeys'
@@ -9,6 +10,9 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const now = '2025-06-01T00:00:00Z'
 const key = (id: string, name: string, revokedAt: string | null) => ({
