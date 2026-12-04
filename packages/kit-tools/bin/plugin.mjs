@@ -173,6 +173,7 @@ import {
   resolveSpecifier,
   usesDrift,
   usesOf,
+  usesOfSources,
 } from '../src/plugins/internal/surface.mjs'
 import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
 import {
@@ -197,6 +198,9 @@ import {
   pluginWorkDir,
   readPackageRelease,
   renderPackagePlan,
+  renderTreeToPackage,
+  treeFolders,
+  treeToPackageReport,
   unsupportedManifestProblems,
   writeDiffs,
 } from '../src/plugins/package/plugin-package.mjs'
@@ -376,7 +380,12 @@ function apiCompatibility(m, files, args) {
     }
   }
   for (const f of result.warnings) {
-    if (f.kind === 'unrecorded' || f.kind === 'gone-refs' || f.kind === 'reaches-changed') {
+    if (
+      f.kind === 'unrecorded' ||
+      f.kind === 'gone-refs' ||
+      f.kind === 'reaches-changed' ||
+      f.kind === 'outside-api'
+    ) {
       verdict.warn.push(describeApiFinding(f, table, plugin))
     }
   }
@@ -1669,7 +1678,7 @@ function cmdUpgrade(args, host) {
     packageAtTarget('package.json') &&
     !packageAtTarget(PLUGIN_MANIFEST_FILE)
   )
-    return refuseTreeToPackage(id, surface, toVersion ?? to)
+    return refuseTreeToPackage(id, surface, toVersion ?? to, { m, from, to, subdir, host })
 
   const notes = notesBetween(m, to, {
     after: source.version ?? null,
@@ -4268,6 +4277,46 @@ function packageReleaseAt({ repo, subdir, ref, id, args, local = false }) {
   }
 }
 
+/**
+ * A package plugin's manifest with `uses` widened to what its code really imports, and the
+ * imports its `plugin.json` does not declare, as `entry#name`: a release whose `uses` leaves out a
+ * member it calls is compared on the member all the same, so a stale or hand-trimmed `uses` cannot
+ * carry a removed member past the check. `dir` is the package folder (in the app or a release
+ * tree); its files are read at their app path (`packages/plugin-<id>/…`), as `plugin convert`
+ * derives `uses` (`usesOfSources`).
+ */
+function withActualUses(pj, dir, id) {
+  const sources = []
+  const walkCode = rel => {
+    for (const e of readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const at = rel === '' ? e.name : `${rel}/${e.name}`
+      if (e.name === 'node_modules' || e.name === '.git' || at === 'skills') continue
+      if (e.isDirectory()) walkCode(at)
+      else if (e.isFile() && /\.(tsx?|mts|mjs|jsx?)$/.test(e.name))
+        sources.push([`${packageDirOf(id)}/${at}`, readFileSync(path.join(dir, at), 'utf8')])
+    }
+  }
+  if (existsSync(dir)) walkCode('')
+  let actual = {}
+  try {
+    actual = usesOfSources(sources)
+  } catch {}
+  const declared = pj?.uses && typeof pj.uses === 'object' ? pj.uses : {}
+  const uses = {}
+  const undeclared = []
+  for (const entry of [...new Set([...Object.keys(declared), ...Object.keys(actual)])].sort()) {
+    const named = Array.isArray(declared[entry]) ? declared[entry] : []
+    for (const name of actual[entry] ?? [])
+      if (!named.includes(name)) undeclared.push(`${entry}#${name}`)
+    uses[entry] = [...new Set([...named, ...(actual[entry] ?? [])])].sort()
+  }
+  return { pj: { ...pj, uses }, undeclared }
+}
+
+/** The warning `add`, `upgrade` and `check` give for imports a plugin's `uses` leaves out. */
+const undeclaredLine = (id, undeclared) =>
+  `${id} imports ${undeclared.length} kit member(s) its plugin.json \`uses\` does not declare (${undeclared.slice(0, 5).join(', ')}${undeclared.length > 5 ? ', …' : ''}): they are compared by name; its author re-runs \`pnpm plugin export\``
+
 /** `plugin add` for a source that is a plugin package. */
 function cmdAddPackage(args, host, source) {
   const pluginJson = JSON.parse(source.read(PACKAGE_PLUGIN_MANIFEST).toString('utf8'))
@@ -4346,11 +4395,15 @@ function cmdAddPackage(args, host, source) {
     return 6
   }
   const dir = got.release.dir
+  const actual =
+    appOwned || !got.release.manifest
+      ? null
+      : withActualUses(pj, path.join(dir, packageDirOf(id)), id)
   const api =
     appOwned || !got.release.manifest
       ? null
       : apiCompatibility(
-          pj,
+          actual.pj,
           () =>
             Object.keys(got.release.manifest.packages[`plugin-${id}`].files).map(f => ({
               path: `${packageDirOf(id)}/${f}`,
@@ -4358,6 +4411,7 @@ function cmdAddPackage(args, host, source) {
             })),
           args
         )
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
   const work = got.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageAdd({
     root: REPO_ROOT,
@@ -4416,10 +4470,16 @@ function cmdUpgradePackage(args, host, surface) {
     patched && surface.source?.commit && !local
       ? packageReleaseAt({ repo, subdir, ref: surface.source.commit, id, args }).release
       : null
-  const pj = target.release.pluginJson ?? {}
+  const actual = target.release.manifest
+    ? withActualUses(
+        target.release.pluginJson ?? {},
+        path.join(target.release.dir, packageDirOf(id)),
+        id
+      )
+    : null
   const api = target.release.manifest
     ? apiCompatibility(
-        pj,
+        actual.pj,
         () =>
           Object.keys(target.release.manifest.packages[pkgId].files).map(f => ({
             path: `${packageDirOf(id)}/${f}`,
@@ -4428,6 +4488,7 @@ function cmdUpgradePackage(args, host, surface) {
         args
       )
     : null
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
   const work = target.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageUpgrade({
     root: REPO_ROOT,
@@ -4468,22 +4529,73 @@ function cmdRemovePackage(args, host, surface) {
 }
 
 /**
- * A plugin installed as a copied tree whose next release is a package: not ported in this kit.
- * The steps that are safe by hand, said exactly.
+ * A plugin installed as a copied tree whose next release is a package: not ported in this kit, and
+ * nothing is written. What it means for this app is worked out first, read only: the files of the
+ * tree the app changed since it was installed (compared with that release, each diff written under
+ * `.upgrade/`) with their homes in the package, and whether the package's tables are the tree's.
+ * Then the steps, each one command with its own plan and git's undo.
  */
-function refuseTreeToPackage(id, surface, to) {
+function refuseTreeToPackage(id, surface, to, { m, from, to: toRef, subdir, host }) {
+  const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
+  const outOfRepo = rel => (subdir === '' ? rel : rel.slice(subdir.length + 1))
+  const appFiles = treeFolders(id).flatMap(f => filesUnder(f.slice(0, -1)))
+  const pinnedFiles = treeFolders(id).flatMap(f => m.listFiles(from, inRepo(f)).map(outOfRepo))
+  const targetFiles = m
+    .listFiles(toRef, subdir)
+    .map(outOfRepo)
+    .filter(f => !f.startsWith('docs/upgrades/'))
+  const json = (ref, file) => {
+    const r = m.tryShow(ref, inRepo(file))
+    try {
+      return r.ok ? JSON.parse(r.out) : null
+    } catch {
+      return null
+    }
+  }
+  const readDisk = rel =>
+    lstatSync(abs(rel)).isSymbolicLink()
+      ? Buffer.from(readlinkSync(abs(rel)))
+      : readFileSync(abs(rel))
+  const report = treeToPackageReport({
+    id,
+    appFiles,
+    appBytes: readDisk,
+    pinned: {
+      files: pinnedFiles,
+      bytes: rel => Buffer.from(materialise(m.showRaw(from, inRepo(rel)), host.names, rel)),
+    },
+    same: (rel, disk, was) =>
+      disk.equals(was) || disk.equals(Buffer.from(formattedLikeAdd(rel, was))),
+    targetFiles,
+    tables: {
+      before: json(from, PLUGIN_MANIFEST_FILE)?.schema?.tables ?? [],
+      after: json(toRef, PACKAGE_PLUGIN_MANIFEST)?.schema?.tables ?? [],
+    },
+  })
+  const work = pluginWorkDir(REPO_ROOT, id, 'to-package')
+  rmSync(work, { recursive: true, force: true })
+  for (const f of report.files) {
+    const rel = `${f.path}.diff`
+    if (writePathProblem(work, rel)) continue
+    mkdirSync(path.dirname(path.join(work, rel)), { recursive: true })
+    writeFileSync(path.join(work, rel), f.diff)
+  }
+  const appRoot = surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`
+  const repoArg = `${surface.source?.repo ?? '<repo>'}@${toRef}${subdir ? ` --subdir ${subdir}` : ''}`
   warn(
-    `error: ${id}'s release ${to} is a plugin package (packages/plugin-${id}/), and ${id} is installed here as a copied tree (${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/).`,
-    'An upgrade does not move a plugin from one shape to the other: what the app changed in the tree has no place to go in a sealed package.',
+    `error: ${id}'s release ${to} is a plugin package (packages/plugin-${id}/), and ${id} is installed here as a copied tree (${appRoot}/).`,
+    'An upgrade does not move a plugin from one shape to the other in one step: the tree is removed by its own plan, then the package is added by its own.',
     '',
-    'By hand, in this order (each step is one commit git can undo):',
-    `  1. git diff the tree against its release to keep what you changed: pnpm plugin upgrade ${id} --to <its installed release> shows nothing to do when it is clean`,
-    `  2. pnpm plugin remove ${id} --apply            (removes the tree, barrels and surface; tables stay)`,
-    `  3. pnpm plugin add ${surface.source?.repo ?? '<repo>'}@${to}${surface.source?.subdir ? ` --subdir ${surface.source.subdir}` : ''}   (read the plan), then the same with --apply`,
-    `  4. pnpm db:generate --name plugin-${id}       (expected empty: the tables keep their names; read any SQL before db:migrate)`,
-    '  5. carry your changes into the scaffold files under apps/web/src/plugins/<id>/ (they are yours), or `pnpm kit:own plugin-<id> patch` for the package',
+    ...renderTreeToPackage(report, { id, diffsAt: path.relative(REPO_ROOT, work) }),
     '',
-    'Nothing written.'
+    'By hand, in this order (each step prints its plan first; commit after each, so git can undo it):',
+    `  1. keep what you changed: the diffs above are under ${path.relative(REPO_ROOT, work)}/ (ignored by git), and git keeps the tree after step 2`,
+    `  2. pnpm plugin remove ${id}, read the plan, then the same with --apply (add --force-app-owned if it stops for files you changed in the plugin's app-owned paths). Its tables stay`,
+    `  3. pnpm plugin add ${repoArg}, read the plan, then the same with --apply`,
+    `  4. pnpm db:generate --name plugin-${id}-package   (see "Tables" above; read any SQL before pnpm db:migrate)`,
+    '  5. carry each change listed above to its new home, then pnpm gate',
+    '',
+    'Nothing written in the app.'
   )
   return 1
 }
@@ -4575,8 +4687,19 @@ function checkPackagePlugin(s, anchor, add, host) {
     })
   }
   const { table } = apiTable()
-  if (table && recordsHashes(anchor)) {
-    const r = compareWithApiTable({ uses: anchor.uses, hashes: anchor.hashes }, table)
+  // What the package's code imports, declared or not, compared by name at least.
+  const actual = withActualUses(anchor, abs(packageDirOf(id)), id)
+  if (actual.undeclared.length > 0)
+    add('warn', `${id}:uses-undeclared`, {
+      file: s.anchor,
+      problem: undeclaredLine(id, actual.undeclared),
+      fix: 'the plugin’s next release re-exports its manifest',
+    })
+  if (table) {
+    const r = compareWithApiTable(
+      { uses: actual.pj.uses, hashes: recordsHashes(anchor) ? anchor.hashes : null },
+      table
+    )
     for (const f of r.removed) {
       add('fail', `${id}:api:${f.entry}#${f.symbol}`, {
         file: s.anchor,
@@ -4589,6 +4712,13 @@ function checkPackagePlugin(s, anchor, add, host) {
         file: s.anchor,
         problem: `uses ${f.entry} :: ${f.symbol}, whose signature changed since the plugin's release`,
         fix: 'read the kit release notes; the gate proves whether it still compiles',
+      })
+    }
+    for (const f of r.warnings.filter(w => w.kind === 'outside-api')) {
+      add('warn', `${id}:api-outside:${f.entry}`, {
+        file: s.anchor,
+        problem: describeApiFinding(f, table, { id }),
+        fix: 'the plugin should reach the kit through its declared packages (kit-sdk, kit-contracts, kit-testkit, kit-cli)',
       })
     }
   }

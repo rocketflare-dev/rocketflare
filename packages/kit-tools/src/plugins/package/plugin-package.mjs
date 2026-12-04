@@ -60,6 +60,7 @@ import { readOwnership } from '../../upgrade/ownership.mjs'
 import {
   buildPluginRelease,
   byteOrder,
+  classifyPluginFolders,
   formatReleaseManifest,
   hashBytes,
   KIT_MANIFEST,
@@ -72,6 +73,8 @@ import {
   PLUGIN_SCAFFOLD_DIR,
   pluginLockRow,
   pluginPackageId,
+  pluginScaffoldPathProblem,
+  pluginScaffoldRoots,
   readLock,
   readPluginReleaseManifest,
   scaffoldHash,
@@ -108,6 +111,8 @@ import { assemblyOf } from '../plugin-sort.mjs'
 
 /** A plugin package's own manifest, at the package root. */
 export const PACKAGE_PLUGIN_MANIFEST = 'plugin.json'
+/** The `plugin.json` format this kit reads; a manifest without `format` is this one. */
+export const PLUGIN_MANIFEST_FORMAT = 1
 /** The subpaths a plugin package may export (Part 1.1): two tiers, public and private, no `internal/`. */
 export const PLUGIN_PACKAGE_EXPORTS = Object.freeze([
   './server',
@@ -123,6 +128,11 @@ export const PLUGIN_PACKAGE_EXPORTS = Object.freeze([
 ])
 /** Inside a plugin's folder in its repository, the release notes: beside the package, never installed. */
 const NOTES_DIR = 'docs/upgrades/'
+/**
+ * Reserved beside the package for a later kit's release signatures: excused when unlisted, never
+ * installed, so a release that adds one still installs in an app on this kit.
+ */
+const SIGNATURES_DIR = 'signatures/'
 /** The value an app's `package.json` names an installed plugin package with. */
 export const WORKSPACE_RANGE = 'workspace:*'
 /** How every write of a plugin command is undone: git, since every target is tracked or untracked-not-ignored. */
@@ -133,12 +143,61 @@ export const NOT_UNDONE =
 /** Said wherever a release is called verified. */
 export const UNSIGNED =
   'Plugin releases are not signed: the check proves the release is whole and matches its own release.json, not who made it.'
-/** The app paths a plugin's scaffold may lay a file under, by root. */
-const SCAFFOLD_ROOTS = id => [
-  `apps/web/src/plugins/${id}/`,
-  `apps/web/tests/plugins/${id}/`,
-  `apps/cli/src/plugins/${id}/`,
-]
+/** What installing a release means, said in every add and upgrade plan. */
+export const TRUST =
+  "A plugin release is its author's code: its package runs in your Worker, its scaffold tests run on this machine at `pnpm test`, and pnpm runs its package.json install scripts at the install below. Read it before --apply."
+/** The app paths a plugin's scaffold may lay a file under, by root (the release manifest's rule). */
+const SCAFFOLD_ROOTS = pluginScaffoldRoots
+/**
+ * A plugin package's name: `@<scope>/plugin-<id>`, the scope plain npm characters. The barrel lines,
+ * the consumers' `package.json` and pnpm's workspace all take this string as it is, so it never
+ * carries a quote, a slash more, a `..` or a name the app already depends on.
+ */
+const PACKAGE_NAME_RE = /^@[a-z0-9][a-z0-9._~-]*\/plugin-[a-z0-9]+(?:-[a-z0-9]+)*$/
+/** The characters an assembly path may hold: it becomes an import specifier in a barrel. */
+const ASSEMBLY_PATH_RE = /^[A-Za-z0-9._/-]+\.(?:ts|tsx)$/
+
+/** Why `name` cannot be plugin `id`'s package name, or null. */
+export function packageNameProblem(name, id) {
+  if (typeof name !== 'string' || !PACKAGE_NAME_RE.test(name))
+    return `package.json names the package ${JSON.stringify(name)}, which is not @<scope>/${pluginPackageId(id)}`
+  if (!name.endsWith(`/${pluginPackageId(id)}`))
+    return `package.json names the package ${name}, not @<scope>/${pluginPackageId(id)}`
+  return null
+}
+
+/**
+ * Why the app cannot take a package named `name` for plugin `id`, or null: another package of the
+ * workspace has the name, or an app package already depends on it from somewhere else (a registry
+ * package of that name would be shadowed by the plugin's folder).
+ */
+function packageNameTaken(root, name, id) {
+  const own = packageDirOf(id)
+  for (const parent of ['apps', PACKAGES_DIR]) {
+    let dirs = []
+    try {
+      dirs = readdirSync(path.join(root, parent), { withFileTypes: true })
+    } catch {
+      continue
+    }
+    for (const d of dirs) {
+      if (!d.isDirectory() || `${parent}/${d.name}` === own) continue
+      const pkg = tryJson(path.join(root, parent, d.name, 'package.json'))
+      if (pkg?.name === name)
+        return `${parent}/${d.name} is already the package ${name} in this workspace`
+      for (const field of ['dependencies', 'devDependencies', 'peerDependencies']) {
+        const range = pkg?.[field]?.[name]
+        if (range !== undefined && range !== WORKSPACE_RANGE)
+          return `${parent}/${d.name}/package.json already depends on ${name} (${range}): the plugin's folder would take its place`
+      }
+    }
+  }
+  const rootPkg = tryJson(path.join(root, 'package.json'))
+  for (const field of ['dependencies', 'devDependencies'])
+    if (rootPkg?.[field]?.[name] !== undefined)
+      return `package.json already depends on ${name}: the plugin's folder would take its place`
+  return null
+}
 /** Which app package imports which barrels: its `package.json` gains the plugin package. */
 const CONSUMERS = Object.freeze([
   { pkg: 'apps/web', kinds: ['server', 'ui', 'schema', 'worker'], prefix: 'apps/web/' },
@@ -252,7 +311,7 @@ export function readPackageRelease(source, { id, version = null }) {
     version,
     label: `${into}/${PLUGIN_RELEASE_FILE}`,
     read: () => readPluginReleaseManifest(source.dir, pkgId),
-    ignore: rel => rel.startsWith(notesAt),
+    ignore: rel => rel.startsWith(notesAt) || rel.startsWith(`${into}/${SIGNATURES_DIR}`),
   })
   problems.push(...checked.problems)
   const out = { id, dir: source.dir, source, manifest: checked.manifest, text: checked.text }
@@ -267,6 +326,21 @@ export function readPackageRelease(source, { id, version = null }) {
   if (!packageJson) problems.push(`${into}/package.json is missing or not JSON`)
   if (pluginJson && pluginJson.id !== id)
     problems.push(`${into}/${PACKAGE_PLUGIN_MANIFEST} names the plugin ${pluginJson.id}, not ${id}`)
+  if (packageJson) {
+    const bad = packageNameProblem(packageJson.name, id)
+    if (bad) problems.push(`${into}/${bad}`)
+    else if (
+      packageJson.name !== checked.manifest.plugin.name ||
+      packageJson.name !== checked.manifest.packages[pkgId].name
+    )
+      problems.push(
+        `${into}/package.json names the package ${packageJson.name}, its release.json ${checked.manifest.plugin.name}`
+      )
+    if (packageJson.version !== checked.manifest.plugin.version)
+      problems.push(
+        `${into}/package.json is version ${packageJson.version}, its release.json ${checked.manifest.plugin.version}`
+      )
+  }
   if (pluginJson?.version !== undefined && pluginJson?.version !== checked.manifest.plugin.version)
     problems.push(
       `${into}/${PACKAGE_PLUGIN_MANIFEST} is version ${pluginJson.version}, its release.json ${checked.manifest.plugin.version}`
@@ -280,11 +354,52 @@ export function readPackageRelease(source, { id, version = null }) {
   return { ...out, pluginJson, packageJson, notes, problems }
 }
 
-/** The manifest problems `add` and `upgrade` refuse before anything else: what this path cannot lay out. */
-export function unsupportedManifestProblems(pluginJson) {
+/**
+ * The manifest problems `add` and `upgrade` refuse before anything else: what this path cannot lay
+ * out. `files`, when given, are the package's files: each assembly file must be one it ships under
+ * `scaffold/`.
+ */
+export function unsupportedManifestProblems(pluginJson, files = null) {
   const m = pluginJson ?? {}
   const out = []
   if (pluginIdProblem(m.id)) out.push(pluginIdProblem(m.id))
+  // A manifest written for a later kit says so; this kit reads format 1 (absent is 1).
+  if (m.format !== undefined && m.format !== PLUGIN_MANIFEST_FORMAT)
+    out.push(
+      `is plugin.json format ${JSON.stringify(m.format)}, and this kit reads format ${PLUGIN_MANIFEST_FORMAT}: upgrade the kit first (pnpm kit:upgrade)`
+    )
+  // Every string of the manifest may reach a line of the plan (a label, a table, a binding): one
+  // with a newline or another control character could forge the lines a person reads.
+  const controlled = []
+  const scan = (v, at) => {
+    // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are the point
+    if (typeof v === 'string' && /[\x00-\x1f\x7f]/.test(v)) controlled.push(at)
+    else if (v && typeof v === 'object')
+      for (const [k, x] of Object.entries(v)) scan(x, at ? `${at}.${k}` : k)
+  }
+  scan(m, '')
+  if (controlled.length > 0)
+    out.push(
+      `holds a control character (a newline, a tab…) in ${controlled.slice(0, 5).join(', ')}: no manifest string may`
+    )
+  const assembly = m.scaffold?.assembly
+  if (assembly != null && (typeof assembly !== 'object' || Array.isArray(assembly)))
+    out.push('declares "scaffold.assembly" that is not an object of files')
+  for (const [kind, file] of Object.entries(
+    assembly && typeof assembly === 'object' ? assembly : {}
+  )) {
+    const bad =
+      typeof file !== 'string'
+        ? 'is not a path'
+        : (pluginScaffoldPathProblem(m.id, file) ??
+          (ASSEMBLY_PATH_RE.test(file)
+            ? null
+            : 'holds a character a barrel import cannot carry (letters, digits, . _ / - and a .ts or .tsx ending only)') ??
+          (files && !files.includes(`${PLUGIN_SCAFFOLD_DIR}/${file}`)
+            ? 'is not a file the release ships under scaffold/'
+            : null))
+    if (bad) out.push(`its scaffold.assembly.${kind} ${JSON.stringify(file)} ${bad}`)
+  }
   for (const key of ['claudeHooks', 'hostFiles', 'coreEdits']) {
     const value = m[key]
     if (value != null && (!Array.isArray(value) || value.length > 0))
@@ -452,12 +567,34 @@ function newPlan(command, id) {
     },
     barrels: [],
     dependencies: [],
+    packageDependencies: [],
     records: [],
     copyOuts: [],
     tables: [],
     declarations: [],
     commands: [],
   }
+}
+
+/** A string as a plan line may show it: quoted when it holds a control character. */
+// biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are the point
+const plain = v => (/[\x00-\x1f\x7f]/.test(String(v)) ? JSON.stringify(String(v)) : String(v))
+
+/**
+ * The third-party dependencies a package brings that the app did not have from it before: `[{ name,
+ * range, from }]`, `from` the range the installed release named (null when new). pnpm fetches them
+ * from the registry at the install, and `release.json` does not cover their bytes.
+ */
+function brought(packageJson, before = null) {
+  const out = []
+  for (const field of ['dependencies', 'optionalDependencies']) {
+    for (const [name, range] of Object.entries(packageJson?.[field] ?? {})) {
+      if (typeof range === 'string' && range.startsWith('workspace:')) continue
+      const was = before?.dependencies?.[name] ?? before?.optionalDependencies?.[name] ?? null
+      if (was !== range) out.push({ name: plain(name), range: plain(range), from: was })
+    }
+  }
+  return out.sort((a, b) => byteOrder(a.name, b.name))
 }
 
 /** Refuse: `code` decides the exit (`EXIT_OF`). */
@@ -684,16 +821,26 @@ export function planPackageAdd(input) {
     return refuse(
       plan,
       'release',
-      `the release of ${id} does not match its own release.json, so nothing in it is used`,
+      `the release of ${id} fails the checks below (its files against its own release.json, and what a plugin release may name), so nothing in it is used`,
       release.problems,
-      ['report it to the plugin: a release must hash as its manifest says. Nothing was written.']
+      ["report it to the plugin's author. Nothing was written."]
     )
   const pluginJson = release.pluginJson
   const packageJson = release.packageJson
-  const unsupported = unsupportedManifestProblems(pluginJson)
+  const into = packageDirOf(id)
+  const pkgId = pluginPackageId(id)
+  const packageFiles = appOwned
+    ? release.files
+    : Object.keys(release.manifest.packages[pkgId].files)
+  const unsupported = unsupportedManifestProblems(pluginJson, packageFiles)
+  const nameProblem =
+    packageNameProblem(packageJson?.name, id) ?? packageNameTaken(root, packageJson?.name, id)
+  if (nameProblem) unsupported.push(nameProblem)
   if (unsupported.length > 0)
     return refuse(plan, 'manifest', `${id} declares what this kit cannot install`, unsupported, [
-      'That is a bug in the plugin. Nothing has been written.',
+      appOwned
+        ? 'Fix it in your package, then run the command again. Nothing has been written.'
+        : 'That is a bug in the plugin. Nothing has been written.',
     ])
   if ((input.installedIds ?? []).includes(id))
     return refuse(
@@ -713,11 +860,6 @@ export function planPackageAdd(input) {
   for (const w of input.api?.warn ?? []) plan.warnings.push(w)
   for (const n of input.api?.note ?? []) plan.notes.push(n)
 
-  const into = packageDirOf(id)
-  const pkgId = pluginPackageId(id)
-  const packageFiles = appOwned
-    ? release.files
-    : Object.keys(release.manifest.packages[pkgId].files)
   if (!appOwned) {
     if (existsSync(path.join(root, into)))
       return refuse(
@@ -741,6 +883,7 @@ export function planPackageAdd(input) {
       'package'
     )
     plan.package.files = packageFiles.length + 1
+    plan.packageDependencies = brought(packageJson)
   }
 
   // The scaffold, rendered into the app; a path the app already holds with other bytes refuses.
@@ -911,10 +1054,13 @@ export function planPackageUpgrade(input) {
     return refuse(
       plan,
       'release',
-      `release ${plan.to ?? '?'} of ${id} does not match its own release.json, so nothing in it is used`,
+      `release ${plan.to ?? '?'} of ${id} fails the checks below (its files against its own release.json, and what a plugin release may name), so nothing in it is used`,
       target.problems
     )
-  const unsupported = unsupportedManifestProblems(target.pluginJson)
+  const unsupported = unsupportedManifestProblems(
+    target.pluginJson,
+    Object.keys(target.manifest.packages[pkgId].files)
+  )
   if (unsupported.length > 0)
     return refuse(
       plan,
@@ -1026,6 +1172,20 @@ export function planPackageUpgrade(input) {
         input.base?.problems ?? ['no base release'],
         ['re-run with the plugin repository reachable']
       )
+    // The patch was made on the installed release: the base fetched again must be that one.
+    if (
+      installed.row?.manifest &&
+      hashBytes(Buffer.from(input.base.text ?? '', 'utf8')) !== installed.row.manifest
+    )
+      return refuse(
+        plan,
+        'base',
+        `the release fetched as ${id} ${plan.from} is not the one installed here: its release.json does not hash as ${LOCK_FILE} records`,
+        [],
+        [
+          'check the recorded source (`.rocketflare.json` surface `source`) names the repository this plugin came from',
+        ]
+      )
     const patched = patchTarget(plan, {
       root,
       id: pkgId,
@@ -1069,6 +1229,7 @@ export function planPackageUpgrade(input) {
   )
   plan.package.changed = changed.length
   plan.package.removed = gone.length
+  plan.packageDependencies = brought(target.packageJson, installed.packageJson)
   for (const file of changed) {
     const before = readEntry(root, `${into}/${file}`)
     const code = runsCodeEntry(
@@ -1296,6 +1457,32 @@ function trackedUnder(root, rel) {
 }
 
 /**
+ * The files under the folder `rel` git ignores, its install links (`node_modules`) left out: what
+ * deleting the folder deletes beyond what git can bring back.
+ */
+function ignoredUnder(root, rel) {
+  const r = spawnSync(
+    'git',
+    [
+      '-c',
+      'core.quotePath=false',
+      'ls-files',
+      '-z',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--',
+      `${rel}/`,
+    ],
+    { cwd: root, encoding: 'utf8' }
+  )
+  return (r.stdout ?? '')
+    .split('\0')
+    .filter(f => f !== '' && !f.split('/').includes('node_modules'))
+    .sort(byteOrder)
+}
+
+/**
  * The plan for removing a package plugin: its package (unless the app owns it), each scaffold file
  * still at its born hash (a changed one is listed and kept), its barrel lines, its workspace
  * dependency, its surface and its lock row. Tables, toml bindings and live resources are named,
@@ -1344,6 +1531,9 @@ export function planPackageRemove(input) {
   const texts = new Map()
   for (const file of trackedUnder(root, into)) put(plan, file, { kind: 'delete' }, 'package')
   plan.package.files = plan.writes.length
+  // The folder goes whole at the end (its install links are not git's): every other file git
+  // ignores in it is named here, since the undo cannot bring it back.
+  plan.package.ignored = ignoredUnder(root, into)
   if (input.force && mode) {
     if (existsSync(path.join(root, PATCHES_DIR, `${pkgId}.patch`))) {
       put(plan, `${PATCHES_DIR}/${pkgId}.patch`, { kind: 'delete' }, 'package')
@@ -1446,8 +1636,10 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     lines.push('', 'Nothing written.')
     return lines
   }
-  if (plan.command !== 'remove' && !plan.package.appOwned)
+  if (plan.command !== 'remove' && !plan.package.appOwned) {
     lines.push(`  verified: every file hashes as its release.json lists. ${UNSIGNED}`)
+    lines.push(`  ${TRUST}`)
+  }
   const s = plan.scaffold
   const section = (title, items) => {
     if (items.length === 0) return
@@ -1470,6 +1662,9 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       ...(plan.package.patchFile
         ? [`${plan.package.patchFile}  (your patch: --force-app-owned)`]
         : []),
+      ...(plan.package.ignored ?? []).map(
+        f => `${f}  (ignored by git: deleted with the folder, and the undo cannot bring it back)`
+      ),
       ...s.removed.map(f => `${f.path}  (scaffold, as born)`),
     ])
   section(
@@ -1520,6 +1715,10 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     ])
   )
   section(
+    'Third-party dependencies it brings (pnpm fetches them from the registry at the install below; release.json does not cover their bytes)',
+    plan.packageDependencies.map(d => `${d.name} ${d.range}${d.from ? ` (was ${d.from})` : ''}`)
+  )
+  section(
     'Workspace dependency',
     plan.dependencies.map(d => `${d.add ? '+' : '-'} ${d.path}: ${d.dependency}`)
   )
@@ -1541,7 +1740,16 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       '',
       'Files that run code (read them before --apply: they run on the next install, test, dev or hook)'
     )
-    for (const r of plan.runsCode) lines.push(`  ${r.change.padEnd(9)} ${r.path}  — ${r.trigger}`)
+    for (const r of plan.runsCode) {
+      lines.push(`  ${r.change.padEnd(9)} ${r.path}  — ${r.trigger}`)
+      // A script is one shell line: show it, old and new, rather than only that it exists.
+      for (const c of r.scripts ?? []) {
+        if (c.from !== null)
+          lines.push(`      - ${JSON.stringify(c.script)}: ${JSON.stringify(c.from)}`)
+        if (c.to !== null)
+          lines.push(`      + ${JSON.stringify(c.script)}: ${JSON.stringify(c.to)}`)
+      }
+    }
   }
   if (plan.commands.length > 0)
     lines.push(
@@ -1777,12 +1985,14 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
     )
   for (const [sub, target] of Object.entries(packageJson.exports ?? {})) {
     const file = typeof target === 'string' ? target : (target?.default ?? target?.types ?? '')
+    // A subpath this kit does not know is a later kit's (or a mistake): never wired, so a warning,
+    // and a release that adds one still checks in an app on this kit.
     if (!PLUGIN_PACKAGE_EXPORTS.includes(sub))
       f(
-        'fail',
+        'warn',
         'export',
         `${into}/package.json`,
-        `exports ${sub}, which is not a plugin subpath`,
+        `exports ${sub}, which is not a subpath this kit wires (nothing imports it)`,
         `one of ${PLUGIN_PACKAGE_EXPORTS.join(', ')}`
       )
     else if (!/^\.\/src\//.test(file) || /\/internal\//.test(file))
@@ -1828,11 +2038,16 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'move it out; what is not exported is private already'
     )
   if (appOwned) return out
-  // Sealed means it has its own release manifest or a lock row. With neither, it is a package
-  // nobody installed: the author's own checkout after `plugin convert`, or the app's own plugin.
+  // Sealed means it has its own release manifest, a lock row, or a surface that records it
+  // installed from a release (`classifyPluginFolders`). With none, it is a package nobody
+  // installed: the author's own checkout after `plugin convert`, or the app's own plugin.
   if (!existsSync(path.join(root, into, PLUGIN_RELEASE_FILE))) {
     const held = readLock(root)
-    if ('error' in held || !lockPluginRow(held.lock, pkgId)) return out
+    if (
+      ('error' in held || !lockPluginRow(held.lock, pkgId)) &&
+      !classifyPluginFolders(root).sealed.includes(pkgId)
+    )
+      return out
   }
   const read = readPluginReleaseManifest(root, pkgId)
   if ('error' in read) {
@@ -1869,4 +2084,123 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'pnpm kit:verify names the difference'
     )
   return out
+}
+
+// ------------------------------------------------------------------ a tree plugin's package major
+
+/** The three folders a tree plugin occupies in an app, each ending in `/`. */
+export const treeFolders = id => [
+  `apps/web/src/plugins/${id}/`,
+  `packages/shared/src/plugins/${id}/`,
+  `apps/cli/src/plugins/${id}/`,
+]
+
+/**
+ * Where a file of a tree plugin lives in its package release: `{ kind: 'scaffold' | 'engine' |
+ * 'none', path, guessed }`. The same app path under the package's `scaffold/` is the scaffold (the
+ * app's own after the add); else the tree's folder maps onto the engine's `src/` (the web tree to
+ * `src/`, the shared tree to `src/contracts/`, the CLI tree to `src/cli/`); else a file of the
+ * same name, when only one has it (`guessed`).
+ */
+export function packageHomeOf(id, rel, targetFiles) {
+  const files = new Set(targetFiles)
+  if (files.has(`${PLUGIN_SCAFFOLD_DIR}/${rel}`))
+    return { kind: 'scaffold', path: rel, guessed: false }
+  const [web, shared, cli] = treeFolders(id)
+  const candidates = rel.startsWith(web)
+    ? [`src/${rel.slice(web.length)}`]
+    : rel.startsWith(shared)
+      ? [`src/contracts/${rel.slice(shared.length)}`, `src/${rel.slice(shared.length)}`]
+      : rel.startsWith(cli)
+        ? [`src/cli/${rel.slice(cli.length)}`]
+        : []
+  const hit = candidates.find(c => files.has(c))
+  if (hit) return { kind: 'engine', path: `${packageDirOf(id)}/${hit}`, guessed: false }
+  const name = path.posix.basename(rel)
+  const named = targetFiles.filter(f => path.posix.basename(f) === name)
+  if (named.length === 1) {
+    const f = named[0]
+    return f.startsWith(`${PLUGIN_SCAFFOLD_DIR}/`)
+      ? { kind: 'scaffold', path: f.slice(PLUGIN_SCAFFOLD_DIR.length + 1), guessed: true }
+      : { kind: 'engine', path: `${packageDirOf(id)}/${f}`, guessed: true }
+  }
+  return { kind: 'none', path: null, guessed: false }
+}
+
+/**
+ * What moving an installed tree plugin to its package major means for this app, read only: every
+ * file of its three folders the app changed, added or deleted since the release it was installed
+ * at, each with its diff and its home in the package release, and whether the package's tables
+ * are the tree's (so `pnpm db:generate` after the move should emit nothing for them).
+ *
+ * `appFiles` are the files on disk in the tree's folders; `pinned` the installed release in this
+ * app's names (`files`, app paths; `bytes(rel)`); `same(rel, disk, pinned)` decides an untouched
+ * file (as `add` would have formatted it); `targetFiles` the package release's files
+ * (package-relative); `tables` the old and new `schema.tables`.
+ */
+export function treeToPackageReport({ id, appFiles, appBytes, pinned, same, targetFiles, tables }) {
+  const files = []
+  const inTree = rel => treeFolders(id).some(f => rel.startsWith(f))
+  const pinnedSet = new Set(pinned.files.filter(inTree))
+  for (const rel of [...new Set([...appFiles.filter(inTree), ...pinnedSet])].sort(byteOrder)) {
+    const disk = appFiles.includes(rel) ? appBytes(rel) : null
+    const was = pinnedSet.has(rel) ? pinned.bytes(rel) : null
+    if (disk && was && same(rel, disk, was)) continue
+    const change = !was ? 'added' : !disk ? 'deleted' : 'changed'
+    files.push({
+      path: rel,
+      change,
+      home: packageHomeOf(id, rel, targetFiles),
+      diff: createFilePatch(rel, was ? latin1(was) : null, disk ? latin1(disk) : null),
+    })
+  }
+  const before = new Set(tables.before ?? [])
+  const after = new Set(tables.after ?? [])
+  return {
+    files,
+    tables: {
+      same: [...after].filter(t => before.has(t)).sort(),
+      added: [...after].filter(t => !before.has(t)).sort(),
+      dropped: [...before].filter(t => !after.has(t)).sort(),
+    },
+  }
+}
+
+/** The report as the lines `plugin upgrade` prints before the steps. */
+export function renderTreeToPackage(report, { id, diffsAt }) {
+  const lines = []
+  if (report.files.length === 0)
+    lines.push(
+      `Your ${id} tree is as it was installed: nothing of yours to carry over (compared with its release, file by file).`
+    )
+  else {
+    lines.push(
+      `Files of the ${id} tree you changed, added or deleted since it was installed (${report.files.length}); each diff is in ${diffsAt}/:`
+    )
+    for (const f of report.files) {
+      const home =
+        f.change === 'added' && f.home.kind === 'none'
+          ? `→ yours: after the add, keep it under apps/web/src/plugins/${id}/ (the scaffold's folder) or move it to a domain of your own`
+          : f.change === 'deleted' && f.home.kind === 'none'
+            ? '→ gone from the package release too: nothing to carry'
+            : f.home.kind === 'scaffold'
+              ? `→ ${f.home.path} (scaffold: yours after the add; make the change there)`
+              : f.home.kind === 'engine'
+                ? `→ ${f.home.path} (sealed engine: \`pnpm kit:own ${pluginPackageId(id)} patch\`, or ask the plugin for a seam)`
+                : '→ no file of that name in the package release: read its notes for where it went'
+      lines.push(
+        `  ${f.change.padEnd(8)} ${f.path}  ${home}${f.home.guessed ? ' (matched by name)' : ''}`
+      )
+    }
+  }
+  const t = report.tables
+  if (t.added.length === 0 && t.dropped.length === 0)
+    lines.push(
+      `Tables: the package declares the tree's (${t.same.join(', ') || 'none'}), so \`pnpm db:generate\` after the move should emit nothing for them. Compared by name only: read any SQL it writes before \`pnpm db:migrate\`.`
+    )
+  else
+    lines.push(
+      `Tables: the package ${t.added.length ? `adds ${t.added.join(', ')}` : ''}${t.added.length && t.dropped.length ? ' and ' : ''}${t.dropped.length ? `no longer declares ${t.dropped.join(', ')}` : ''}, so \`pnpm db:generate\` after the move WILL emit SQL${t.dropped.length ? ', a DROP among it: keep the data first (`pnpm plugin remove --archive` copies the tables)' : ''}. Read it before \`pnpm db:migrate\`.`
+    )
+  return lines
 }

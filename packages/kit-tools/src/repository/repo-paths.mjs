@@ -19,6 +19,10 @@ const GIT_SEGMENT = /^\.git[. ]*$/i
 export function repoPathProblem(rel) {
   if (typeof rel !== 'string' || rel === '') return 'is not a repository-relative path'
   if (rel.includes('\0') || rel.includes('\\')) return 'contains a backslash or a NUL'
+  // A newline or another control character in a path would print as more than one line of a plan,
+  // so a release could forge the lines a person reads before `--apply`.
+  // biome-ignore lint/suspicious/noControlCharactersInRegex: the control characters are the point
+  if (/[\x00-\x1f\x7f]/.test(rel)) return 'contains a control character'
   if (rel.startsWith('/') || /^[A-Za-z]:/.test(rel)) return 'is an absolute path'
   const segments = rel.split('/')
   const odd = segments.find(s => s === '' || s === '.' || s === '..')

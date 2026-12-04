@@ -45,6 +45,7 @@ import {
   hashBytes,
   hashSealedFiles,
   isKitRepository,
+  KIT_MANIFEST,
   kitManifestProblem,
   LOCK_FILE,
   listSealedFiles,
@@ -379,7 +380,9 @@ export function verifyTree(root, options = {}) {
         extra,
         own.error === 'missing' ? 'manifest-missing' : 'manifest-unreadable',
         own.error === 'missing'
-          ? 'the lock records this plugin, and its release manifest is gone'
+          ? row
+            ? 'the lock records this plugin, and its release manifest is gone'
+            : `${KIT_MANIFEST} records plugin ${pluginId} as installed from a release, and its release manifest and ${LOCK_FILE} row are both gone: reinstall it (pnpm plugin remove, then pnpm plugin add) or eject it (pnpm kit:own ${id} eject)`
           : own.message,
         manifestRel
       )

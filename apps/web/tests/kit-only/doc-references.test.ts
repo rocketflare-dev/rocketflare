@@ -98,6 +98,10 @@ const APP_CREATED: { prefix: string; why: string }[] = [
   { prefix: 'apps/web/scripts/own/', why: '`kit:own … copy-out` default home (kit-tools)' },
   { prefix: 'apps/cli/src/own/', why: '`kit:own … copy-out` default home (kit-cli)' },
   { prefix: 'apps/evals/own/', why: '`kit:own … copy-out` default home (kit-evals)' },
+  {
+    prefix: 'apps/web/tests/plugins/',
+    why: "a plugin package's scaffold tests land here in an app",
+  },
   { prefix: 'LICENSES/kit-MIT.txt', why: "/rf-adapt moves the kit's licence there in an app" },
   { prefix: 'docs/features/', why: '/rf-how-do-i writes a feature note there in an app' },
   { prefix: 'apps/web/src/host/', why: "`plugin add` writes a plugin's host files there" },

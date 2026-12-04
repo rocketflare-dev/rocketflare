@@ -7,6 +7,9 @@ export const WORKSPACE_RANGE: string
 export const UNDO: string
 export const NOT_UNDONE: string
 export const UNSIGNED: string
+export const TRUST: string
+export const PLUGIN_MANIFEST_FORMAT: number
+export function packageNameProblem(name: unknown, id: string): string | null
 
 export function packageDirOf(id: string): string
 export function isPackageSource(has: (rel: string) => boolean): boolean
@@ -54,7 +57,7 @@ export function readPackageRelease(
   source: PackageSource,
   options: { id: string; version?: string | null }
 ): PackageRelease
-export function unsupportedManifestProblems(pluginJson: unknown): string[]
+export function unsupportedManifestProblems(pluginJson: unknown, files?: string[] | null): string[]
 export function packageBarrelView(pluginJson: any, packageJson: any): any
 export function packageBarrelKinds(view: any): string[]
 export function scaffoldSources(packageFiles: readonly string[], pluginJson: any): Map<string, string>
@@ -194,3 +197,33 @@ export function packageFindings(
   id: string,
   options?: { appOwned?: boolean }
 ): PackageFinding[]
+
+export function treeFolders(id: string): string[]
+export interface PackageHome {
+  kind: 'scaffold' | 'engine' | 'none'
+  path: string | null
+  guessed: boolean
+}
+export function packageHomeOf(id: string, rel: string, targetFiles: string[]): PackageHome
+export interface TreeToPackageReport {
+  files: {
+    path: string
+    change: 'changed' | 'added' | 'deleted'
+    home: PackageHome
+    diff: string
+  }[]
+  tables: { same: string[]; added: string[]; dropped: string[] }
+}
+export function treeToPackageReport(input: {
+  id: string
+  appFiles: string[]
+  appBytes: (rel: string) => Buffer
+  pinned: { files: string[]; bytes: (rel: string) => Buffer }
+  same: (rel: string, disk: Buffer, pinned: Buffer) => boolean
+  targetFiles: string[]
+  tables: { before?: string[]; after?: string[] }
+}): TreeToPackageReport
+export function renderTreeToPackage(
+  report: TreeToPackageReport,
+  options: { id: string; diffsAt: string }
+): string[]

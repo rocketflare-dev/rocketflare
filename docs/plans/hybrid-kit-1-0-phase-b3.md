@@ -1649,3 +1649,154 @@ Two bugs found by the proof were fixed with tests:
   - `plugins.test.ts`, `test-tiers.test.ts`, `plugin-lib.test.ts` and `verify.test.ts` on a
     converted tree.
 - Done here: `shared-imports.test.ts`.
+
+## As built: review of the plugin tooling (`kit/b3-review`, 2026-12-04)
+
+An attacking review of `pnpm plugin add|upgrade|remove` for plugin packages (P6), the plugin
+halves of the release manifest, `kit:verify`, `kit:own` and the guard (P3), and the API
+comparison (P4), on `kit/b3-review` from `58c296cb`. Material: forged plugin repositories under
+`/tmp` (each release hashing as its own `release.json` says, so only the rules could refuse it), a
+copy renamed as `kit.yml` makes one from this branch's base and one from `5fd437ba`, a SIGKILL
+driver over `applyPackagePlan`, a guard probe sending real `PreToolUse` payloads, and the public
+plugins at CI's pins (read only). Every fix has a test that fails before it:
+`packages/kit-tools/tests/config/plugin-package-attacks.test.ts` (42 tests; 32 s for the file at
+load 9.4, each test 0.45 to 0.9 s, every one building its own repository and app) and two cases in
+`api-table.test.ts`.
+
+**Verdict.** The P6 design holds where it was tested (plan first, the package byte for byte, git
+as the undo, the upgrader's patch carrier), but a release could write outside the plugin. Before
+this review a hostile or careless release could lay a GitHub workflow, a `.claude` hook, a script
+or a file in a domain's folder; adopt and later delete an app file it shipped byte for byte; name
+its package `react` or `@rocketflare/kit-core` and so take the place of a real dependency in every
+consumer; and break out of a barrel import with a quote. All refused now. Trust stays where the
+design put it: a release is its author's code (it runs in the Worker; its scaffold tests and its
+`package.json` install scripts run on the developer's machine at the next `pnpm test` and at the
+install `--apply` runs — pnpm runs a workspace package's `postinstall`, proved on the scratch copy),
+and releases are unsigned.
+
+**Findings.** "Fixed" names the commit.
+
+| # | Severity | Attack | Finding | Disposition |
+|---|---|---|---|---|
+| 1 | damages a tree | 1 | the scaffold could land anywhere outside `packages/` the app had no file at: `.github/workflows/`, `.claude/hooks/`, `scripts/`, `apps/web/src/example-hr/`, another plugin's folder | fixed `3d73f92a`: `pluginScaffoldPathProblem`, three roots, in the manifest reader (add, upgrade, verify) and the builder |
+| 2 | damages a tree | 1, 4 | a scaffold file byte-identical to an app file (`.gitignore`, `worker.ts`) was "already there" and recorded as born: `remove` deleted it, a later release could replace it | fixed `3d73f92a` (same rule) |
+| 3 | damages a tree | 1 | `package.json` `name` unchecked: `react` or `@rocketflare/kit-core` became a `workspace:*` dependency shadowing the real one; a quote broke out of the barrel import | fixed `3d73f92a`: `@<scope>/plugin-<id>`, equal to `release.json`'s, not a workspace name or app dependency |
+| 4 | damages a tree | 1 | `scaffold.assembly` unchecked: a path outside the folders, with a quote, with `..`, or not shipped went into a barrel line | fixed `3d73f92a` |
+| 5 | wrong answer | 1 | a newline in a path or any manifest string forged plan lines | fixed `3d73f92a`: `repoPathProblem` refuses control characters (kit upgrade too: stricter only), manifest strings refused, scripts and dependency names quoted |
+| 6 | wrong answer | 6 | a sealed plugin with `release.json` and its lock row both deleted read as the app's own, unchecked, and could then be edited unseen | fixed `3d73f92a`: a surface recording it installed from a release seals it (`classifyPluginFolders`); verify says what is gone. Asked without kit ids (guard, tiers), the kit's own plugin folder is now the kit's, not the app's |
+| 7 | wrong answer | 7 | a kit subpath a plugin uses that the API table lacks was passed over; a release's `uses` was trusted though its code imported more | fixed `3d73f92a`: members of a missing subpath are `missing`; another kit package is `outside-api` (warn); add, upgrade and check compare what the code imports |
+| 8 | wrong answer | 3 | a patch was carried from whatever the recorded commit fetched, unchecked against the installed release | fixed `3d73f92a`: the base must hash as the lock row records |
+| 9 | frozen-format risk | 9 | `plugin.json` had no format: a later manifest needing new semantics would be misread | fixed `3d73f92a`: `format` optional, 1, a newer one refused |
+| 10 | frozen-format risk | 9 | a later release adding a signature file inside the plugin folder would be refused by 1.0.0 (an unlisted file is "extra"); a new export subpath failed `plugin check` | fixed (this entry's commit): `signatures/` beside the package is excused and never installed; an unknown subpath warns |
+| 11 | usability | 1 | the plan did not say a release is code that runs, showed no script and no third-party dependency | fixed `3d73f92a` |
+| 12 | usability | 5 | `remove` deleted git-ignored files in the package folder without listing them | fixed `3d73f92a`: listed |
+| 13 | usability | 1 | a release refused for a rule was said not to match its own `release.json` | fixed `9947f4eb` |
+| 14 | usability | tree → package | the refusal's first step was wrong, and the person was told nothing of what they had changed | fixed `9947f4eb` (below) |
+| 15 | wrong answer | 7 | two derivations of `uses` disagree: `plugin export <dir>` counts `@<scope>/kit-*` specifiers only (not the aliases a converted package may still import); `plugin convert` (`usesOfSources`) counts declared entries and leaves out `@rocketflare/kit-testkit/*` | left, for the owner: pick one; the checks here use convert's |
+| 16 | usability | 7 | `--accept-changed` accepts every changed member, not the ones a person read about | left: a CLI change for the owner (recommend `--accept-changed=<member,…>`) |
+| 17 | usability | 2 | two plugin commands at once on one checkout are not locked against each other (each checks a clean tree just before its first write) | left, said in CONCEPTS |
+| 18 | usability | 1 | toml binding names are validated by `provision declarations`, which runs after the files are written (git undoes them; the run stops) | left |
+| 19 | usability | 4 | a skill directory of plugin `orders` may be `orders-x`, plugin `orders-x`'s own name: path-taken refuses an overwrite, `remove` deletes only as-born files, so no damage | left |
+
+**Held, with the command and the result.**
+
+- *Writes and undo* (item 2). In every plan function the last refusal (`finishWrites`' path,
+  writability and ignored checks) precedes the first write; `applyPackagePlan` re-checks a clean
+  tree, then writes deletes first, records last. SIGKILL after write N on the renamed copy
+  (`node killer.mjs <app> add|upgrade|remove N`, the library with the real Biome formatter): add
+  after writes 0, 1, 3, 6, 9, 12 of 15; upgrade 1.0.0 → 1.0.1 after 0, 1, 2, 4, 6, 8 of 10; remove
+  after 0, 1, 2, 4, 6, 8 of 15; each followed by `git checkout -- . && git clean -fd`:
+  `git status` empty and `kit:verify` exit 0 every time. Not undone by git, and said by the undo
+  line: `node_modules`, the mirror, a migrated database; also a workspace package's `postinstall`
+  side effects.
+- *Patches across a plugin release* (item 3): a hunk whose context the release repeats above it
+  lands on its own lines; a patch to a file the release deleted refuses naming it; a hand-edited
+  patch adding `packages/plugin-orders/../../apps/web/src/evil.ts` refuses with nothing written; a
+  copied-out module whose original changed is named with its diff.
+- *Remove* keeps every other plugin's lock row, other `ownership` records and `defaultPlugins`
+  (tested). On the renamed copy, add then remove of a real package left the tree equal to the copy
+  as born (`git diff HEAD~1 --stat` empty, `biome.json`'s skip list restored by the tiers step).
+- *`kit:verify`* on the scratch copy: an ignored `server.js` beside `server.ts` → `extra`; a
+  symlink in place of a file → `changed`; a second `packages/plugin-evil` with a copied
+  `release.json` and no lock row → `bad`; a lock row with the manifest deleted → fails (new test);
+  the manifest with the lock row deleted → fails (new test). A mode change is clean (known: no
+  `modes` in `release.json`).
+- *Guard* (`guard-probe.mjs`, real payloads): Edit, Write, MultiEdit and NotebookEdit on the
+  plugin package are denied through `apps/../`, `Packages/Plugin-Orders`, a symlink from the app,
+  a new file, `release.json` and the package's `scaffold/`; the laid-out scaffold is silent; the
+  lock is denied.
+- *Tree plugins unharmed* (item 8): analytics `analytics-v3.18.0` and web-knowledge
+  `web-knowledge-v3.17.0` from the plugins checkout on a renamed copy of `5fd437ba` and one of this
+  branch: add (plan and apply), check, upgrade web-knowledge to 3.18.0 (plan and apply, with
+  `--rehearse`, since the mirror's recorded repo is the GitHub URL), and remove (plan and apply)
+  printed the same output once paths and timings were normalised (0 differing lines in 13 of 13
+  captures; `tools/tree-run.sh`, `tree-up.sh`), and the working trees after the upgrade were equal.
+  `check` exits 1 on both for the migrations the scratch never generated.
+
+**Tree → package major.** Designed: `plugin upgrade <id> --to <package major>` as one plan that
+removes the tree exactly as `plugin remove` would, installs the package, reports the app's
+changes and asserts `db:generate`. Not built as one plan, for a reason that is structural: the tree
+`remove` checks and writes as it goes (it is not a plan), and `planPackageAdd` decides path-taken,
+barrels and dependencies from the disk as it is, so the add cannot be planned until the tree is
+gone without simulating the removal. Making both halves one plan whose every check precedes its
+first write means turning the tree `remove` into a planner first. Built instead (`9947f4eb`), read
+only, inside the refusal: every file of the tree's three folders the app changed, added or
+deleted since the recorded commit (compared with that release in the app's names, through the
+same `materialise` and Biome pass `add` used), each diff written under
+`.upgrade/plugins/<id>/to-package/`, each file's home (`packageHomeOf`: the same scaffold path, the
+engine file to patch under `packages/plugin-<id>/src/`, or by name), and the tables: the same names
+mean `db:generate` should emit nothing for them (by name only; it says so). Proved end to end: a
+package major of web-knowledge made with `plugin convert` and `plugin export` in a scratch clone of
+the plugins repository, tagged `web-knowledge-v4.0.0`; on a copy with web-knowledge 3.17.0 installed
+as a tree, one file edited and one added, the refusal listed exactly those two (the edited one with
+its engine home) and the table; following its steps, `remove --apply` then `add --apply` from the
+scratch tag ended with `plugin check` passing.
+
+**What 1.0.0's code requires of every later plugin release** (and what a 1.1 can add):
+
+1. Tags `<id>-vX.Y.Z` (or lockstep `X.Y.Z`) that never move; the plugin folder at the recorded
+   `subdir`, holding `package.json` and `plugin.json` and no `rocketflare-plugin.json`.
+2. `release.json`: `format` 1 (a newer one is refused), `hash` `sha256`, `plugin { id, name,
+   version }`, `packages` holding exactly `plugin-<id>` with `name`, `version`, `digest` (of its
+   `files`), `files` (plain paths, no case twins), and `scaffold` mapping each `scaffold/` file's
+   app path, under the three folders, to its hash. Nothing in the folder unlisted except
+   `docs/upgrades/` and `signatures/`. No symlink. Unknown top-level keys are ignored.
+3. `package.json`: `name` `@<scope>/plugin-<id>` equal to `release.json`'s, `version` equal,
+   `exports` from `./server`, `./public`, `./ui`, `./ui/public`, `./ui/public-light`, `./contracts`,
+   `./schema`, `./cli`, `./worker`, `./testing` (another subpath warns and is not wired).
+4. `plugin.json`: `id`, `version` equal to the release's when present, `format` absent or 1, no
+   `claudeHooks`, `hostFiles` or `coreEdits`, skills named `<id>` or `<id>-…`, assembly files plain
+   `.ts`/`.tsx` paths the release ships in its folders, no control character anywhere. Unknown keys
+   are ignored, so a 1.1 key that 1.0.0 may safely ignore is optional; one it may not ignore needs
+   `format: 2`.
+5. The barrel specifiers `<name>/<subpath>` and the export names `<camelId>Server|Ui|Shared|Cli`.
+6. The lock row's `version`, `source { repo, commit }`, `manifest`, `shipped`, `patched`,
+   `scaffold`; the surface's `package`, `appOwned`, `source.repo` (`.` for the app's own).
+7. Exit codes 1, 6 (API), 7 (a path there); the plan's JSON (`format` 1; this review added the key
+   `packageDependencies`).
+
+Signing in 1.1: a `signatures/` folder beside the package (excused now). A ledger of the plugin's
+own public API: a file listed in `release.json` like any other. Tree → package: the refusal above,
+until the tree `remove` is a planner.
+
+**Owner's decisions.**
+
+- Finding 15: one definition of `uses` for a plugin package (recommend `usesOfSources`, what
+  `convert` writes, extended to the package specifiers `plugin export` sees).
+- Finding 16: scope `--accept-changed` to named members.
+- Whether to build the one-step tree → package upgrade (needs the tree `remove` as a planner).
+- The scaffold's three folders are now a rule a release cannot pass: a plugin that wants to ship a
+  host file elsewhere (the guide's generated `@/host/guide/…`) cannot until the rule grows.
+
+**Files outside this slice.** `src/repository/repo-paths.mjs` (control characters, shared with the
+kit upgrade: stricter only); `src/upgrade/release-manifest.mjs` (`pluginScaffoldRoots`,
+`pluginScaffoldPathProblem`; `classifyPluginFolders` reads the surfaces and the kit's ids);
+`src/upgrade/verify-lib.mjs` (one message); `src/plugins/internal/api-table.mjs`; `docs/CONCEPTS.md`;
+the porting note `plugin-packages-hardened.md`. No file of the example plugin was touched; `kit/b3-p7`
+should know that the guard and the tiers now read the kit's release manifest for its ids.
+
+**Not attacked.** A real network fetch (local repositories only); the commercial plugins; Windows
+paths; a database: `db:generate` after a move was not run against one; a plugin with bindings
+through `provision declarations`; `kit:upgrade` with an incompatible plugin package installed
+(P3's tests cover the refusal before any write; not re-run here); `plugin list --available` and
+`export` beyond the refusal paths named above.
