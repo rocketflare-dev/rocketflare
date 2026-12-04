@@ -1,6 +1,8 @@
 /**
  * Header avatar dropdown: who you are, where to manage yourself, sign out (which links
  * show comes from the same `useNavGuard()` the SideNav uses). Theme lives in `ThemeToggle` beside it.
+ * The app's and the units' own links (`useKitUi().userMenu`) sit after Profile and Notifications,
+ * before Settings and Admin, inside an organisation only.
  */
 import {
   ArrowRightStartOnRectangleIcon,
@@ -15,11 +17,13 @@ import { initials } from '../../display/format'
 import { useAuth } from '../../hooks/useAuth'
 import { useNavGuard } from '../../hooks/useNavGuard'
 import { useRoleLabel } from '../../hooks/useRoleLabel'
+import { useKitUi } from '../../kit-ui'
 
 export function UserMenu() {
   const { user, tenant, logout } = useAuth()
   const canAccess = useNavGuard()
   const roleLabel = useRoleLabel()
+  const extra = useKitUi().userMenu.filter(link => canAccess(link.guard))
   const ref = useRef<HTMLDetailsElement>(null)
   if (!user) return null
 
@@ -73,6 +77,17 @@ export function UserMenu() {
                 <BellIcon className="w-4 h-4" /> Notifications
               </Link>
             </li>
+            {extra.map(link => (
+              <li key={link.to}>
+                <Link
+                  to={link.to}
+                  onClick={close}
+                  className="nav-item flex items-center gap-2 px-2.5 py-1.5 text-sm"
+                >
+                  <link.icon className="w-4 h-4" /> {link.label}
+                </Link>
+              </li>
+            ))}
           </>
         )}
         {canAccess('admin') && (

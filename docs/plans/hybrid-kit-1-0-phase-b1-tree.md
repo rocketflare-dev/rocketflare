@@ -9,7 +9,7 @@ Reading it: a path containing `/internal/` is kit-internal (another kit package 
 ## Contents
 
 - [kit-contracts](#kit-contracts) (85 files)
-- [kit-core](#kit-core) (181 files)
+- [kit-core](#kit-core) (182 files)
 - [kit-ai](#kit-ai) (112 files)
 - [kit-agents](#kit-agents) (57 files)
 - [kit-mcp](#kit-mcp) (20 files)
@@ -170,7 +170,7 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `files/tables/` | 1 | the tables of `files/`, one file each |
 | `home/` | 1 | the signed-in Home: the summary that gathers each unit’s sections *Size: Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home".* |
 | `http/` | 7 | the HTTP layer: router, route helpers, validation, pagination, typed errors, the Hono types |
-| `http/middleware/` | 18 | every middleware, one file each, mounted in the order api/index.ts gives |
+| `http/middleware/` | 19 | every middleware, one file each, mounted in the order api/index.ts gives *Size: one middleware per file, in the order api/index.ts mounts them (its README is that table): a reader looks for a middleware by its step, not by a sub-area.* |
 | `http/middleware/internal/` | 2 | kit-internal modules of `http/middleware/` |
 | `identity/` | 2 | who a person is and how they prove it: admission, profile, users |
 | `identity/api-keys/` | 1 | tenant API keys: verification and administration |
@@ -270,6 +270,7 @@ The multi-tenant server foundation every app runs: database, HTTP, identity, the
 | `http/middleware/public-sites.ts` | `apps/web/src/api/middleware/public-sites.ts` | public | `@rocketflare/kit-core/http/middleware/public-sites` |
 | `http/middleware/rate-limit.ts` | `apps/web/src/api/middleware/rate-limit.ts` | public | `@rocketflare/kit-core/http/middleware/rate-limit` |
 | `http/middleware/request-logger.ts` | `apps/web/src/api/middleware/request-logger.ts` | public | `@rocketflare/kit-core/http/middleware/request-logger` |
+| `http/middleware/response-headers.ts` | (added) | public | `@rocketflare/kit-core/http/middleware/response-headers` |
 | `http/middleware/security-headers.ts` | `apps/web/src/api/middleware/security-headers.ts` | public | `@rocketflare/kit-core/http/middleware/security-headers` |
 | `http/middleware/tracing.ts` | `apps/web/src/api/middleware/tracing.ts` | public | `@rocketflare/kit-core/http/middleware/tracing` |
 | `http/middleware/units.ts` | `apps/web/src/api/middleware/units.ts` | public | `@rocketflare/kit-core/http/middleware/units` |
@@ -428,6 +429,7 @@ Added after the move (no 0.x path):
 
 - `features/flags.ts`: the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy.
 - `db/supplements.ts`: the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema.
+- `http/middleware/response-headers.ts`: the app's and the units' own response headers, public: the app's `api/index.ts` mounts it, refusing a name the kit owns.
 
 ## kit-ai
 
@@ -1546,7 +1548,7 @@ The eval kit the app’s suites (`apps/evals/suites`) run on: targets over the a
 | Package | Public modules | Subpath changed | Unchanged |
 |---|---:|---:|---:|
 | kit-contracts | 77 | 19 | 58 |
-| kit-core | 75 | 67 | 6 (+2 new) |
+| kit-core | 76 | 67 | 6 (+3 new) |
 | kit-ai | 29 | 21 | 0 (+8 new) |
 | kit-agents | 20 | 20 | 0 |
 | kit-mcp | 6 | 6 | 0 |
@@ -1676,6 +1678,7 @@ The eval kit the app’s suites (`apps/evals/suites`) run on: targets over the a
 | `@rocketflare/kit-core/middleware/public-sites` | `@rocketflare/kit-core/http/middleware/public-sites` |
 | `@rocketflare/kit-core/middleware/rate-limit` | `@rocketflare/kit-core/http/middleware/rate-limit` |
 | `@rocketflare/kit-core/middleware/request-logger` | `@rocketflare/kit-core/http/middleware/request-logger` |
+| (added) | `@rocketflare/kit-core/http/middleware/response-headers` |
 | `@rocketflare/kit-core/middleware/security-headers` | `@rocketflare/kit-core/http/middleware/security-headers` |
 | `@rocketflare/kit-core/middleware/tracing` | `@rocketflare/kit-core/http/middleware/tracing` |
 | `@rocketflare/kit-core/middleware/units` | `@rocketflare/kit-core/http/middleware/units` |

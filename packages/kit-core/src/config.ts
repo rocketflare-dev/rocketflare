@@ -74,6 +74,11 @@ const coreShape = (defaults: CoreConfigDefaults) => ({
   /** The mark and the tab icon: `https://…` or a root-relative path; unset → the bundled one. */
   APP_LOGO_URL: blankAsUnset(brandAssetUrlSchema),
   APP_FAVICON_URL: blankAsUnset(brandAssetUrlSchema),
+  /**
+   * `true` asks search engines not to index the app: `X-Robots-Tag: noindex, nofollow` on every
+   * response the Worker answers (never a public site's). Unset or `false`: no header.
+   */
+  NO_INDEX: optionalBoolean(false),
   /** Overridden at deploy time by CI (`wrangler deploy --var RELEASE_VERSION:<tag>`). */
   RELEASE_VERSION: z.string().min(1).default('dev'),
   /**

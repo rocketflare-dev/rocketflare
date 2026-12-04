@@ -227,7 +227,9 @@ kit-ui's `streams/internal/websocketStore.ts` (written by `streams/internal/webs
 - **A live count in the nav is `NavItem.badgeKey` resolved in `SideNav`**, never a hook inside
   the nav (`KIT_NAV` items in `ui/nav.ts`, plain data for the pure, tested `filterNavConfig`); fed from a root the
   server already nudges — **never a poll** — with **a dot on the icon when the nav is
-  collapsed**
+  collapsed**. A unit's or the app's own count is a `navBadges` source (`{ queryKey, path,
+  count?, guard? }`, key `<id>:<name>`); data rows in a group are `rows` (`NavRowsSource`), the
+  same: data the kit fetches, refreshed by the nudge
 - **A notification's `data` is its deep link** (kit-ui's `navigation/notificationLink.ts`, unknown → `null`),
   shared by the bell AND the list
 - kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`

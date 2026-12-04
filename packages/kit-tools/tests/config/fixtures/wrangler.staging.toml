@@ -28,6 +28,7 @@ APP_TAGLINE = "Your team's work, its knowledge and its agents, in one place."   
 LOGIN_PANEL_ART = "rocket"             # rocket | type | none   (the drawing, the name and tagline set large, or no panel)
 #   APP_LOGO_URL = "/brand/logo.svg"        # https:// URL or a path under src/ui/public/; unset = the bundled mark
 #   APP_FAVICON_URL = "/brand/favicon.svg"  # same rule; unset = the bundled favicon.svg
+NO_INDEX = "true"                     # true = X-Robots-Tag: noindex, nofollow on every response the Worker answers
 # Overridden at deploy time by CI: `wrangler deploy --var RELEASE_VERSION:<tag>`
 RELEASE_VERSION = "dev"
 LOG_LEVEL = "info"

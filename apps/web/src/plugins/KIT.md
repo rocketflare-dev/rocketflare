@@ -300,6 +300,14 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   `unchanged` for the same text, so a cron can resync everything cheaply. Find it with
   `searchKnowledge(ctx, { platformSources })`, or declare `knowledgeSources(scope)` so the kit's
   `search_knowledge` tool covers it. **Never tenant data**: every organisation reads it.
+- **Search only your documents**: `searchKnowledge(ctx, { query, filters })` with a
+  `KnowledgeFilter` (`sources`, `sourcePrefixes: ['<id>:']`, `contentTypes`, dates), or give an
+  agent `knowledgeSearchTool(ctx, { name: '<id>_search_…', description, filters })` from your
+  `tools`: a narrowed `search_knowledge` the model cannot widen. Filters only narrow; tenant and
+  visibility still apply. `example-hr/server/tools.ts` is the example.
+- **Response headers**: `responseHeaders: { 'X-<Thing>': '…' }` on the plugin or domain, added to
+  Worker responses that lack the name. The kit's security headers, cookies, caching and CORS
+  names are refused at start; noindex is the app's `NO_INDEX`, not a plugin's job.
 - **`knowledgeEntityTypes`** — a FIELD, not a barrel (still six): `EntityTypeRegistration`s
   from `@/plugins/api`, `type` `<id>.<name>`, snake_case fact keys whose value schemas render as
   JSON schema (`z.iso.date()`, never `z.date()`), and optionally one of YOUR tables with

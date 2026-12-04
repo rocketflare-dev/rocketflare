@@ -7,6 +7,9 @@
  * (WebSocket upgrade from the `NotificationsHub` DO) is returned untouched: its headers are
  * immutable and re-wrapping a 101 `Response` drops the socket.
  *
+ * `NO_INDEX = "true"` adds `X-Robots-Tag: noindex, nofollow` to every app response (never a
+ * public site's). The app's and the units' own headers are `response-headers.ts`, inside this one.
+ *
  * A second kind of response has its own policy: one from a public site host, where
  * `middleware/public-sites.ts` has set `publicSiteCsp`. Its bytes may come from the cache, which
  * holds no security headers, so this is the one place both hits and misses get theirs.
@@ -92,6 +95,9 @@ export function publicSiteCsp(origin: string, declared: PublicSiteCsp = {}): str
   ].join('; ')
 }
 
+/** What `NO_INDEX = "true"` sends on every app response the Worker answers. */
+export const NO_INDEX_ROBOTS = 'noindex, nofollow'
+
 export const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
   await next()
   if (c.res.status === 101) return
@@ -110,6 +116,9 @@ export const securityHeaders = createMiddleware<AppEnv>(async (c, next) => {
   c.header('X-Frame-Options', embeddable ? 'SAMEORIGIN' : 'DENY')
   c.header('Referrer-Policy', 'strict-origin-when-cross-origin')
   c.header('Permissions-Policy', 'geolocation=(), microphone=(), camera=()')
+  // `NO_INDEX`: ask search engines to leave the app out. Never on a public site, which is not the
+  // app and usually wants to be found.
+  if (config?.NO_INDEX && !c.get('publicSiteCsp')) c.header('X-Robots-Tag', NO_INDEX_ROBOTS)
   c.header(
     'Content-Security-Policy',
     c.get('publicSiteCsp') ??

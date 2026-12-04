@@ -6,11 +6,13 @@
 import {
   EXAMPLE_HR_AVAILABILITY_TOOL,
   EXAMPLE_HR_FLAG,
+  EXAMPLE_HR_POLICY_SEARCH_TOOL,
+  EXAMPLE_HR_POLICY_SOURCE,
   EXAMPLE_LEAVE_SUBJECT,
 } from '@rocketflare/shared/example-hr/index'
 import { z } from 'zod'
-import type { Tool, ToolCtx } from '@/plugins/api'
-import { defineTool } from '@/plugins/api'
+import type { AgentToolContext, Tool, ToolCtx } from '@/plugins/api'
+import { defineTool, knowledgeSearchTool, toolCtx } from '@/plugins/api'
 import { today, usersOnLeave } from './leave'
 
 export const availabilityInputSchema = z.object({
@@ -23,11 +25,23 @@ export const availabilityInputSchema = z.object({
 })
 export type AvailabilityInput = z.infer<typeof availabilityInputSchema>
 
-/** The tool while the organisation has the flag and the requester may read leave; else nothing. */
-export async function exampleHrTools(ctx: ToolCtx): Promise<Tool[]> {
+/**
+ * The tools while the organisation has the flag and the requester may read leave; else nothing.
+ * The policy search is the kit's `search_knowledge` narrowed to HR's policy source: the model
+ * cannot widen it, and the documents stay readable only by people who may open HR.
+ */
+export async function exampleHrTools(raw: AgentToolContext): Promise<Tool[]> {
+  const ctx = toolCtx(raw)
   const features = await ctx.features()
   if (!features.includes(EXAMPLE_HR_FLAG) || !ctx.can('read', EXAMPLE_LEAVE_SUBJECT)) return []
-  return [availabilityTool(ctx) as Tool]
+  return [
+    availabilityTool(ctx) as Tool,
+    await knowledgeSearchTool(raw, {
+      name: EXAMPLE_HR_POLICY_SEARCH_TOOL,
+      description: "Search the organisation's HR policies (leave, expenses, conduct).",
+      filters: { sources: [EXAMPLE_HR_POLICY_SOURCE] },
+    }),
+  ]
 }
 
 export function availabilityTool(ctx: ToolCtx): Tool<AvailabilityInput> {

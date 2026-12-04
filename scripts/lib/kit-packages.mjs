@@ -1052,6 +1052,7 @@ const CORE_ENTRIES = Object.freeze([
   'http/middleware/public-sites',
   'http/middleware/rate-limit',
   'http/middleware/request-logger',
+  'http/middleware/response-headers',
   'http/middleware/security-headers',
   'http/middleware/tracing',
   'http/middleware/units',

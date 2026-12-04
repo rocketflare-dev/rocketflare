@@ -80,6 +80,19 @@ export interface QuickLink {
   guard?: NavGuard
 }
 
+/**
+ * A link in the header's account menu (`UiPlugin.userMenu`, `createKitUi({ userMenu })`): placed
+ * after the kit's own Profile and Notifications and before Settings and Admin, the app's first,
+ * then each unit's in unit order. Behind `guard` exactly as a nav item, and a unit's behind its
+ * domain too. Shown only inside an organisation, like Profile.
+ */
+export interface UserMenuLink {
+  to: string
+  label: string
+  icon: ComponentType<{ className?: string }>
+  guard?: NavGuard
+}
+
 /** One unit settings tab: a `TabConfig`, plus the guard the host checks before showing it. */
 export interface PluginSettingsTab extends TabConfig {
   /** The same guard semantics as a nav item or route (`useNavGuard`); hidden when it fails. */

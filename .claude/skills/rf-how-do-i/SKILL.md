@@ -68,6 +68,25 @@ events the server emits for a tool call are built in kit-ai's kit-internal `chat
 which cannot be copied out, so changing them is a patch on kit-ai (level 3). The plan (step 5)
 names the level, the module and the reason. Write no code here.
 
+**Not a feature, a small shell or search seam?** Each is data on the unit (`defineDomainUi` /
+`UiPlugin`, `defineDomain` / `ServerPlugin`) or the app's own file, never a kit edit
+(`docs/CONCEPTS.md` §3, §9 and §16):
+
+- **A count on my nav item:** `navBadges: { '<id>:<name>': { queryKey: ['<id>:…'], path, guard } }`
+  and `badgeKey` (+ `badgeTone`) on the item; the unit's nudge refreshes it, no poll.
+- **A link in the user menu:** `userMenu: [{ to, label, icon, guard }]` on the unit, or
+  `createKitUi({ userMenu })` in `src/ui/kit.ts` for the app's own.
+- **A section heading / data rows in the side nav:** a group's `section`, `action` and `rows`
+  (`NavRowsSource`: path, queryKey, `select`, `max`, `empty`, `more`); `activeOn` / `notActiveOn`
+  on an item. Model: `apps/web/src/example-sales/ui/index.ts`.
+- **A response header / noindex:** `NO_INDEX = "true"` in a toml; another header is
+  `responseHeaders` on the unit or `APP_RESPONSE_HEADERS` in `src/api/index.ts` (the kit's
+  security headers are refused); static files and the SPA shell take a `_headers` file in `apps/web/src/ui/public/`.
+- **Search only these documents:** `knowledgeSearchTool(ctx, { name, description, filters })` in
+  the unit's `tools`, or `searchKnowledge(ctx, { query, filters })` in its own code
+  (`filters: { sources, sourcePrefixes, contentTypes, createdFrom, createdTo }`). Model:
+  `apps/web/src/example-hr/server/tools.ts`.
+
 **Not a feature, a test question?**
 
 - **Run a package's tests:** they live in `packages/<id>/tests/<project>/` and run through the

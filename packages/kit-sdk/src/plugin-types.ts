@@ -53,9 +53,10 @@ import type {
   PluginHomeCard,
   PluginSettingsTab,
   QuickLink,
+  UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
-import type { PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
+import type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { AgentToolContext } from './ai'
@@ -80,8 +81,9 @@ export type {
   PluginHeaderPlacement,
   PluginHomeCard,
   PluginSettingsTab,
+  UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
-export type { PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
+export type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
 
 /** One entry of the mount table in `api/index.ts`: prefix, router, optional gate. */
 export type PluginMount = readonly [string, Hono<AppEnv>, MiddlewareHandler?]
@@ -120,6 +122,14 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
   requires?: PluginRequires
   /** Spread into the mount table of `api/index.ts`; the prefix is `/api/<id>` by convention. */
   mounts?: readonly PluginMount[]
+  /**
+   * Headers set on every app response the Worker answers (API, auth, the SPA shell it serves),
+   * when the response does not already carry one of that name — never on a public site host's,
+   * a WebSocket upgrade, or a static file the asset layer answers before the Worker runs. A name
+   * the kit owns (its security headers, cookies, CORS, caching, framing) is refused when the app
+   * is built, naming the header and the unit; so is a name two sources set.
+   */
+  responseHeaders?: Readonly<Record<string, string>>
   /**
    * Routes a third party calls with no session or key — an admin-consent callback, a webhook.
    * Mounted BEFORE the authed mounts and without `authMiddleware`, under
@@ -432,6 +442,18 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * `<id>:`, and a root another source declares stops the app at start. Its own hooks read these.
    */
   queryKeys?: Readonly<Record<string, unknown>>
+  /**
+   * Live counts for its own nav items (`NavBadgeSource`), keyed `<id>:<name>` — the `badgeKey`
+   * its item names. Data, not a hook: the kit fetches each with its API client, behind its
+   * guard and the unit's domain, refreshed by the nudge for its key's root (`<id>:…`), never
+   * on a timer. A key or root outside the namespace stops the app at start.
+   */
+  navBadges?: Readonly<Record<string, NavBadgeSource>>
+  /**
+   * Links in the header's account menu (`UserMenuLink`), after the kit's Profile and
+   * Notifications, behind each link's guard and the unit's domain.
+   */
+  userMenu?: readonly UserMenuLink[]
   /**
    * `AGENT_FORMS` entries for the agents this plugin registers. Optional per agent: `formFor`
    * falls back to a form generated from the agent's own JSON Schema, then to a JSON textarea.

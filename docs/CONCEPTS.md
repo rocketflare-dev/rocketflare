@@ -702,7 +702,18 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   Known gap: a package function still takes the whole `AppConfig`; narrowing each to its slice
   type (`CoreConfig`, `AiConfig`, `AgentsConfig`, `McpConfig`) is still to do. `APP_ENV` replaces `NODE_ENV`, and `process.env` is banned in `src/`.
 - **Middleware order is deliberate** (error envelope → logger → config → security headers → body
-  limit → CORS → CSRF → DB → tracing → mounts). Auth is per mount. The ASSETS catch-all 404s every
+  limit → CORS → CSRF → DB → tracing → mounts). Auth is per mount. **Response headers**:
+  `responseHeaders(units, APP_RESPONSE_HEADERS)` runs right after the security headers and adds
+  the app's (`APP_RESPONSE_HEADERS` in `api/index.ts`) and each unit's (`ServerPlugin` /
+  `defineDomain` `responseHeaders`) to every Worker response that lacks the name — never a
+  public site's, never a 101. A kit-owned name (CSP, HSTS, `X-Frame-Options`,
+  `X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`, `Set-Cookie`,
+  `Cache-Control`, body and framing headers, any `Access-Control-*`), a malformed name, a line
+  break or a name two sources set stops the app at start, naming the header. `NO_INDEX` (config,
+  `true` in staging) sends `X-Robots-Tag: noindex, nofollow` and wins over a unit's robots value.
+  Static assets and the SPA shell are answered by the asset layer before the Worker: their
+  headers go in a `_headers` file in `apps/web/src/ui/public/`, and `robots.txt` (`Disallow: /` by default) must allow
+  crawling for a noindex to be seen. The ASSETS catch-all 404s every
   API prefix, so a missing route never returns `index.html`. Order and exceptions:
   `.claude/rules/kit/api.md`.
 - **Body limits**: 1 MB on `/api/*`, `/auth/*` and a plugin's prefixes outside `/api`, before any
@@ -2030,7 +2041,12 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   for a chunk written before 0.37.0). **Filters**: `POST /search` takes `filters`
   (`searchFiltersSchema`: `sources`, `contentTypes`, `createdFrom` / `createdTo` as inclusive UTC
   days) — one predicate over `documents` (`documentFilterPredicate`) ANDed with the tenant and
-  visibility predicates, so a filter only ever removes hits. `GET /api/ai/documents/facets` lists the
+  visibility predicates, so a filter only ever removes hits. Server code may also pass
+  `sourcePrefixes` (`KnowledgeFilter`: `starts_with(source, prefix)` ORed, ANDed with the rest),
+  not in the HTTP contract; `searchKnowledge(ctx, { filters })` and `knowledgeSearchTool(ctx,
+  { name, description, filters })` (`@/plugins/api`) take it — the latter a narrowed
+  `search_knowledge` under the unit's own tool name, whose filter the model cannot widen and whose
+  empty answer lists no other document. The kit chat's tool is unchanged. `GET /api/ai/documents/facets` lists the
   sources and content types (with counts) and the date span of the indexed documents the reader
   may see, which is what the Search page's filter column offers; the page keeps every filter in the
   URL (`?source=&type=&from=&to=&documentId=`). The facets also carry `staleEmbeddings` — the
@@ -3748,6 +3764,29 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   "Shortcuts" panel in Home's side column; the core quick links are no longer on Home (the nav
   carries them) but stay data in `pages/home-links.ts` as destinations, so the plugin UI kit never
   imports the Home page (`plugin-ui-kit-graph.test.ts`).
+- **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**: a
+  `NavGroup` may carry a `section` heading (an `<h2>` over its run of groups, hidden in the
+  collapsed rail; its run is the unlabelled groups after it; a heading whose group is filtered
+  away moves to the next unlabelled survivor, never onto a labelled group), an
+  `action` (`{ label, icon, to }` a link, or `{ label, icon, event }` a window `CustomEvent` the
+  unit's own code listens for; full-width primary button, an icon button with a label in the
+  rail; closes the mobile drawer first) and `rows` (`NavRowsSource`: a GET `path`, a `queryKey`
+  rooted at the unit's id, a `select` turning the body into `{ to, label }[]`, an `icon`, `max`
+  (5), an `empty` line and a `more` link — one nav item per row, before the static items, active
+  like any item). A `NavItem` may carry `activeOn` (extra path prefixes it is active on) and
+  `notActiveOn` (sub-paths it is not), and `badgeTone` (`warning` | `accent`, else the quiet
+  count). Every group is a `role="group"` labelled by its label. **Badges from units**:
+  `navBadges: { '<id>:<name>': { queryKey, path, count?, guard? } }` declares a count the kit
+  fetches once its guard passes (`count` reads the body, default `pagination.total`; zero shows
+  nothing); an item names it in `badgeKey`. Neither badges nor rows poll: the unit's
+  `entity.changed` nudge invalidates the root. `createKitUi` refuses (`NavSourceError`) a badge
+  key or query-key root outside the unit's id, a duplicate key and the kit's own two keys. Known
+  gaps: one badge summing several queries, a unit word beside the count, footer cards, and moving
+  the user menu into the side nav are not seams (the app owns `ui/nav.ts` and its layout).
+- **User-menu links (`UiPlugin.userMenu`, `defineDomainUi`, `createKitUi({ userMenu })`)**:
+  `{ to, label, icon, guard? }[]`, inside an organisation, after Profile and Notifications and
+  before Settings and Admin; the app's links first, then each unit's, each behind its guard (a
+  unit's also behind its domain gate). The kit's own links cannot be hidden through it.
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a
@@ -3948,7 +3987,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `source` must be `<installed plugin id>:<kind>` (never `kit:`). Ingest embeds synchronously with
   the platform embedder, throws `PlatformEmbeddingsError` (503) with nothing written when there is
   none, and returns `unchanged` for the same title and text. `searchKnowledge(ctx, { query, limit,
-  sources?, platformSources?, signal? })` → `{ hits, semantic }` works from any context with a
+  sources?, filters?, platformSources?, signal? })` → `{ hits, semantic }` works from any context with a
   `scope` and falls back to keyword search. `ServerPlugin.knowledgeSources?(scope)` adds platform
   sources to the kit's `search_knowledge` tool (unioned; an unnamespaced source is dropped, a throw
   skipped). `fuseByRank` / `anyTermTsquery` / `candidatePoolSize` are exported for a plugin's own

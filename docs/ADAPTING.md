@@ -279,7 +279,9 @@ Each command prints its plan and writes nothing; add `--apply` to carry it out.
 | knowledge entity type (facts read from documents attach to its rows) | none in core: an app registers its types in a domain (`knowledgeEntityTypes` in `defineDomain`, type `<domain id>.<name>`) | `ServerPlugin.knowledgeEntityTypes` (type `<id>.<name>`) |
 | new-tenant / demo data | the kit units' `onTenantCreated` (run by `packages/kit-core/src/org/internal/tenant-creation.ts`), `apps/web/scripts/seed.ts` | `ServerPlugin.hooks.onTenantCreated` / `hooks.seed` (every `pnpm seed`) / `hooks.seedDemo` |
 | page + route | `App.tsx` (lazy) | `UiPlugin.routes` (always `lazy()`) |
-| nav item | the app's nav (`apps/web/src/ui/nav.ts`, items from `KIT_NAV`) | `UiPlugin.nav` (a group placed `before` a core one) |
+| nav item | the app's nav (`apps/web/src/ui/nav.ts`, items from `KIT_NAV`) | `UiPlugin.nav` (a group placed `before` a core one; `section`, `action`, `rows`, `activeOn`; a count is `navBadges` + `badgeKey`) |
+| account-menu link | `createKitUi({ userMenu })` in `apps/web/src/ui/kit.ts` | `UiPlugin.userMenu` |
+| response header | `APP_RESPONSE_HEADERS` in `apps/web/src/api/index.ts`; `NO_INDEX` in both tomls; a `_headers` file in `apps/web/src/ui/public/` for static files | `ServerPlugin.responseHeaders` |
 | settings tab | `SettingsLayout.tsx` | `UiPlugin.settingsTabs(ctx)` (a tab's `guard` gates it on a feature) |
 | query keys | the app's own: `createKitUi({ queryKeys })` in `ui/kit.ts` (the kit's are `packages/kit-ui/src/api/query-keys.ts`) | `UiPlugin.queryKeys` (roots `<id>:…`) |
 | agent form | `CORE_AGENT_FORMS` (`pages/agents/forms/index.ts`) | `UiPlugin.agentForms` |

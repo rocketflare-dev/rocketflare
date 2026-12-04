@@ -424,7 +424,10 @@ export const LAYOUT = Object.freeze({
       [`${W}/platform/`, 'platform/'],
       ['apps/web/tests/mocks/', 'testing/'],
     ],
-    large: {},
+    large: {
+      'http/middleware':
+        'one middleware per file, in the order api/index.ts mounts them (its README is that table): a reader looks for a middleware by its step, not by a sub-area',
+    },
     single: {
       home: 'Home is a page every package adds a section to; this is the summary that gathers them, where a reader looks for "home"',
     },
@@ -433,6 +436,8 @@ export const LAYOUT = Object.freeze({
         'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
       'db/supplements.ts':
         'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
+      'http/middleware/response-headers.ts':
+        "the app's and the units' own response headers, public: the app's `api/index.ts` mounts it, refusing a name the kit owns",
     },
     crossed: {
       'files/files.ts': 'kit-ai',

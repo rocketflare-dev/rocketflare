@@ -9,6 +9,7 @@ import {
 } from '@rocketflare/shared/example-sales/index'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useState } from 'react'
+import { useSearchParams } from 'react-router'
 import type { z } from 'zod'
 import { api, EmptyState, SectionPanel } from '@/plugins/api/ui'
 import { leadKeys } from '../query-keys'
@@ -16,6 +17,9 @@ import { leadKeys } from '../query-keys'
 type CreateLeadBody = z.input<typeof createLeadSchema>
 
 export default function LeadsPage() {
+  // The nav's rows open `?lead=<id>` (that lead is marked), its action `?new=1` (the form is focused).
+  const [params] = useSearchParams()
+  const selected = params.get('lead')
   const queryClient = useQueryClient()
   const leads = useQuery({
     queryKey: leadKeys.list(1),
@@ -53,6 +57,9 @@ export default function LeadsPage() {
           <input
             className="input input-bordered input-sm min-w-48 flex-1"
             placeholder="Name"
+            aria-label="Name"
+            // biome-ignore lint/a11y/noAutofocus: the reader pressed "New lead" to get here
+            autoFocus={params.has('new')}
             value={name}
             maxLength={200}
             onChange={e => setName(e.target.value)}
@@ -83,7 +90,13 @@ export default function LeadsPage() {
         ) : (
           <ul className="divide-y divide-[color:var(--border-subtle)]">
             {leads.data?.items.map(lead => (
-              <li key={lead.id} className="flex items-center justify-between gap-4 py-3 text-sm">
+              <li
+                key={lead.id}
+                aria-current={lead.id === selected ? 'true' : undefined}
+                className={`flex items-center justify-between gap-4 py-3 text-sm ${
+                  lead.id === selected ? 'bg-[color:var(--selection-surface)]' : ''
+                }`}
+              >
                 <div>
                   <p className="font-medium">{lead.name}</p>
                   <p className="text-muted">

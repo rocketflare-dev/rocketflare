@@ -34,7 +34,7 @@ import { AiNotConfiguredError } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
 import { FACTS_NOTE, factsForQuery } from '../facts/internal/lookup'
-import { searchKnowledgeChunks } from '../internal/retrieval'
+import { type KnowledgeFilter, searchKnowledgeChunks } from '../internal/retrieval'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 
 export const SEARCH_KNOWLEDGE_TOOL = KNOWLEDGE_TOOLS.search
@@ -143,6 +143,16 @@ interface SearchKnowledgeToolOptions {
   platformSources?: readonly string[]
   /** Add the `facts` block (the tenant has the `knowledge-facts` flag). */
   facts?: boolean
+  /**
+   * Search only the documents this matches, on every call — the model cannot lift it. For a
+   * unit's own narrowed search tool, which then has its own `name` and `description`; the kit's
+   * `search_knowledge` passes none.
+   */
+  filters?: KnowledgeFilter
+  /** The tool's name (default `search_knowledge`): a narrowed tool carries its unit's namespace. */
+  name?: string
+  /** What the model is told the tool searches; replaces the default description's first sentence. */
+  description?: string
 }
 
 export function searchKnowledgeTool(
@@ -151,9 +161,9 @@ export function searchKnowledgeTool(
 ): Tool<SearchKnowledgeInput> {
   const platformSources = options.platformSources?.length ? options.platformSources : undefined
   return {
-    name: SEARCH_KNOWLEDGE_TOOL,
-    mcp: { title: 'Search the knowledge base' },
-    description: `Search this workspace's knowledge base — everything people uploaded or pasted — and get back the matching PASSAGES in full, grouped by the document they came from and located within it (\`passage\` n of \`totalPassages\`, and a \`charOffset\` you can hand to get_document to read around the match). Results are the CLOSEST passages, not a relevance filter: read them and discard any that do not answer the question, then search again with different wording. Use it before answering any question about the organisation's own material. Narrow to one document with \`documentId\`, read a whole document with \`get_document\`, or see what exists with \`list_documents\`. When nothing matches, the answer lists the documents that do exist so you can re-aim.${options.facts ? ' When the query names a known entity, the answer also carries `facts` about it, each with a `state`: when two facts are `conflicting`, or passages give different values, the sources disagree — say so and give each value with its document, never pick one silently.' : ''}`,
+    name: options.name ?? SEARCH_KNOWLEDGE_TOOL,
+    mcp: { title: options.name ? options.name.replaceAll('_', ' ') : 'Search the knowledge base' },
+    description: `${options.description ? `${options.description} Get back` : "Search this workspace's knowledge base — everything people uploaded or pasted — and get back"} the matching PASSAGES in full, grouped by the document they came from and located within it (\`passage\` n of \`totalPassages\`, and a \`charOffset\` you can hand to get_document to read around the match). Results are the CLOSEST passages, not a relevance filter: read them and discard any that do not answer the question, then search again with different wording. Use it before answering any question about the organisation's own material. Narrow to one document with \`documentId\`, read a whole document with \`get_document\`, or see what exists with \`list_documents\`. When nothing matches, the answer lists the documents that do exist so you can re-aim.${options.facts ? ' When the query names a known entity, the answer also carries `facts` about it, each with a `state`: when two facts are `conflicting`, or passages give different values, the sources disagree — say so and give each value with its document, never pick one silently.' : ''}`,
     schema: searchKnowledgeInputSchema,
     // The query goes to the app's own embeddings model and reranker, which are part of the app,
     // not outside it: nothing leaves the organisation.
@@ -167,6 +177,7 @@ export function searchKnowledgeTool(
           limit: input.limit ?? SEARCH_KNOWLEDGE_DEFAULT_LIMIT,
           documentId: input.documentId,
           ...(platformSources ? { platformSources } : {}),
+          ...(options.filters ? { filters: options.filters } : {}),
         }))
       } catch (err) {
         if (err instanceof AiNotConfiguredError) {
@@ -244,7 +255,11 @@ export function searchKnowledgeTool(
           result.factsNote = FACTS_NOTE
         }
       }
-      if (passagesReturned === 0 && !result.facts) {
+      if (passagesReturned === 0 && !result.facts && options.filters) {
+        // A narrowed tool never lists documents outside what it searches.
+        result.hint =
+          'Nothing matched in the documents this tool searches. Try other wording, or say they do not cover it.'
+      } else if (passagesReturned === 0 && !result.facts) {
         const knowledgeBase = await listKnowledgeDocuments(ctx, { limit: EMPTY_RESULT_DOCUMENTS })
         result.knowledgeBase = knowledgeBase.documents
         result.hint =
