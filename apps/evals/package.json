@@ -17,7 +17,10 @@
     "@rocketflare/kit-ai": "workspace:*",
     "@rocketflare/kit-contracts": "workspace:*",
     "@rocketflare/kit-core": "workspace:*",
+    "@rocketflare/kit-evals": "workspace:*",
     "@rocketflare/kit-platform-cloudflare": "workspace:*",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@rocketflare/kit-tools": "workspace:*",
     "@rocketflare/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "zod": "^4.6.7"
