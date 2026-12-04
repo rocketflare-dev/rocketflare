@@ -1141,8 +1141,9 @@ from upgrading"), and the refusal and the 1.0.0 note point here through `REPLANT
    deploy setup stay.
 2. The copy's `migrations/` folder carries over whole. `db:generate` emits one migration for the
    difference from the 1.0 schema. No production data moves.
-3. A shipped `/rf-replant` skill inventories the old copy with the drift normaliser
-   (`scripts/upgrade-drift.mjs`):
+3. A shipped `/rf-replant` skill inventories the old copy with the drift normaliser (the logic of
+   `scripts/upgrade-drift.mjs`, which left the 1.0 tree with the 0.x upgrader and is read from
+   the `v0.52.3` tag when the replant is built):
    - identical to the kit: dropped;
    - the app's own: carried over, imports rewritten;
    - a kit file the app edited: listed with its diff, to re-apply against the new shell or turn
@@ -2122,6 +2123,16 @@ shown, file by file, before the move (S2) runs.
   sealed, the 0.x upgrader's suite deleted with the cut, package tests in a copy run only for a
   patched or ejected package. Started the same day: the 0.x upgrader cut (S2), the manifest,
   lock and `kit:verify` (S4), the copy's gate tiers (rest of S5).
+- **B2 S2 merged (2026-12-04, `kit/b2-cut`):** `scripts/upgrade.mjs` is a 30-line refuser over a
+  self-contained `scripts/lib/replant.mjs`; whatever the flags it exits 1 and writes nothing.
+  Proved from scratch copies at 0.52.2 and 0.52.3. The 38 duplicated `scripts/lib` files, the
+  old upgrader and `upgrade-drift` are gone (`scripts/`: 99 tracked files to 61). Kept, because
+  they test live code: `release-notes.test.ts` (195 tests) and 41 `upgrade-lib` cases, now in
+  kit-tools. Gate: 9,240 tests. Left for the new upgrader (S8): retarget `kit:upgrade`, then
+  make the refuser's three files kitOnly (until then they ship to copies); re-cover the four
+  release-path containment cases; reuse or delete about a dozen dead 0.x exports in kit-tools'
+  `upgrade-lib.mjs`. Left for the replant (B4): the drift normaliser's logic comes back from
+  the `v0.52.3` tag. Not run: hand-over from copies older than 0.52.2.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
