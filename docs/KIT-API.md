@@ -120,7 +120,7 @@ as in the kit:
 | What the comparison finds | `plugin add` / `upgrade` | `plugin check` |
 |---|---|---|
 | A member the kit removed, or one it does not have | refused, naming the member, the plugin file that imports it, and the way on (a newer plugin, or a newer kit when the plugin was exported against one). No flag installs it | fails |
-| A member whose own signature hash differs | refused unless you re-run with `--accept-changed` because the release notes call the change compatible | warns |
+| A member whose own signature hash differs | refused unless you re-run with the `--accept-changed=<entry>#<name>` the refusal prints, because the release notes call the change compatible | warns |
 | A member whose hash matches, while a type it reaches changed | warns, naming the type | warns |
 | A deprecated member | warns, with its replacement | warns |
 | A hash the plugin did not record, or a reached type the table no longer has | warns | warns |
@@ -254,7 +254,8 @@ longer match it either.
   report's "Export changes" lists what the release added, removed or changed per package; read it,
   and the release's exports table, against your imports.
 - **A changed hash is not read against the release notes.** `plugin add` refuses a member whose
-  own signature changed and leaves the call to you (`--accept-changed`); it cannot read whether
+  own signature changed and leaves the call to you (`--accept-changed=<entry>#<name>`, naming each
+  member you accept); it cannot read whether
   the notes called the change compatible. A change only in a type the member reaches warns:
   refusing those would refuse almost every plugin at every release.
 - **Some members are compared by name only.** A member the app composes in its own files (such as

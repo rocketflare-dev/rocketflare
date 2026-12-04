@@ -1181,6 +1181,9 @@ export const LAYOUT = Object.freeze({
       'repository/specifiers.mjs':
         'module specifiers in source text, found with the parser and rewritten in place: one rewriter for every move of code between places (`pnpm plugin convert`, the maintainer codemods)',
       'repository/specifiers.d.mts': 'with its module',
+      'upgrade/tree-lock.mjs':
+        'the one lock every command that writes the tree takes (`plugin add|upgrade|remove|convert`, `kit:upgrade` and `kit:own` with `--apply`, the rename): a second refuses naming the first, a stale one is taken over',
+      'upgrade/tree-lock.d.mts': 'with its module',
       'plugins/convert/places.mjs':
         'where a plugin’s files are as a tree and as a package, with no parser, so `bin/plugin.mjs` reads it wherever it runs',
       'plugins/convert/places.d.mts': 'with its module',

@@ -151,6 +151,7 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'kit-only',
   'mocks',
   'setup',
+  'shared-setup',
   'test-app',
 ])
 

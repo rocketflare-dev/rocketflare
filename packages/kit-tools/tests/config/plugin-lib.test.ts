@@ -28,6 +28,7 @@ import {
   addedByPlugins,
   addPlanJson,
   applyCoreEdits,
+  appOwnedTreeReason,
   archiveSql,
   BARREL_KINDS,
   BARRELS,
@@ -1048,6 +1049,36 @@ describe('the surface an install records', () => {
       /orders.*1\.1\.0.*\(local\)/
     )
     expect(renderList([])).toEqual(['No plugins installed.'])
+    expect(renderList([surface], { appOwned: new Set(['orders']) })[0]).toMatch(
+      /^orders\s+1\.1\.0\s+this app's own\s/
+    )
+  })
+})
+
+describe("the app's own tree plugin", () => {
+  const KIT_REPO = 'https://github.com/rocketflare-dev/rocketflare.git'
+  const at = (source: Record<string, unknown> | undefined, extra: Record<string, unknown> = {}) =>
+    ({ id: 'notes', kind: 'plugin', anchor: 'a', paths: [], source, ...extra }) as never
+
+  it('is one by its record, by an absent or local repo, or by one of the checkout’s own remotes', () => {
+    const remotes = ['git@github.com:acme/ops.git']
+    const reason = (s: never) => appOwnedTreeReason(s, { kitRepo: KIT_REPO, remotes })
+    expect(reason(at({ repo: 'x' }, { appOwned: true }))).toBe('its surface is recorded appOwned')
+    expect(reason(at(undefined))).toBe('its surface records no source repository')
+    expect(reason(at({ repo: '.' }))).toBe('its recorded repo is `.`, this app')
+    expect(reason(at({ repo: 'local' }))).toBe('its recorded repo is `local`, this app')
+    expect(reason(at({ repo: 'git@github.com:Acme/ops' }))).toBe(
+      "its recorded repo, git@github.com:Acme/ops, is this app's own remote"
+    )
+  })
+
+  it('is not one from a published repository, nor from the kit’s even when it is a remote', () => {
+    const remotes = [KIT_REPO]
+    const reason = (s: never) => appOwnedTreeReason(s, { kitRepo: KIT_REPO, remotes })
+    expect(reason(at({ repo: 'https://github.com/rocketflare-dev/rocketflare-plugins.git' }))).toBe(
+      null
+    )
+    expect(reason(at({ repo: `${KIT_REPO}/` }))).toBe(null)
   })
 })
 

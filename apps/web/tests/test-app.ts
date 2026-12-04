@@ -10,29 +10,40 @@
  */
 import { provideTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 
-provideTestApp(async () => {
-  // One at a time, the app first, as its entry imports it: a concurrent import of a barrel the app
-  // also imports can meet a test file's `vi.mock` factory half-way and get the real module.
-  const { kit } = await import('@/kit')
-  const { registeredSchema: schema } = await import('@/db/registered-schema')
-  const { serverPlugins } = await import('@/plugins/server')
-  const { APP_DOMAINS } = await import('@/app')
-  return {
-    kit,
-    schema,
-    // Imported on the first request only: a file that sends none does not load every route.
-    app: async () => (await import('@/api/index')).app,
-    buildApp: async () => {
-      ;(await import('@/api/index')).theApp()
+provideTestApp(
+  async () => {
+    // One at a time, the app first, as its entry imports it: a concurrent import of a barrel the
+    // app also imports can meet a test file's `vi.mock` factory half-way and get the real module.
+    const { kit } = await import('@/kit')
+    const { registeredSchema: schema } = await import('@/db/registered-schema')
+    const { serverPlugins } = await import('@/plugins/server')
+    const { APP_DOMAINS } = await import('@/app')
+    return {
+      kit,
+      schema,
+      // Imported on the first request only: a file that sends none does not load every route.
+      app: async () => (await import('@/api/index')).app,
+      buildApp: async () => {
+        ;(await import('@/api/index')).theApp()
+      },
+      plugins: serverPlugins as unknown[],
+      domains: APP_DOMAINS as unknown as unknown[],
+      // The browser half, imported on the first call: only a file rendering through it loads it.
+      kitUi: async () => (await import('@/ui/kit')).kitUi,
+      // The UI test harness: the render over that assembly, and the sessions packed from the units.
+      ui: async () => await import('./ui/helpers/renderWithProviders'),
+    }
+  },
+  {
+    // The plugin API reads the assembled app when called, and a plugin's own test imports it with
+    // no test kit module: loaded then too, after the file's imports (`units/app-units.ts`). A file
+    // that mocks the module whole has no such reader.
+    wanted: async () => {
+      const units: Partial<typeof import('@/units/app-units')> = await import('@/units/app-units')
+      return units.assembledAppWanted?.() ?? false
     },
-    plugins: serverPlugins as unknown[],
-    domains: APP_DOMAINS as unknown as unknown[],
-    // The browser half, imported on the first call: only a file rendering through it loads it.
-    kitUi: async () => (await import('@/ui/kit')).kitUi,
-    // The UI test harness: the render over that assembly, and the sessions packed from the units.
-    ui: async () => await import('./ui/helpers/renderWithProviders'),
   }
-})
+)
 
 /**
  * Also a global setup, before `packages/kit-testkit/src/setup/setup.ts` (which seeds through the harness): vitest wants a

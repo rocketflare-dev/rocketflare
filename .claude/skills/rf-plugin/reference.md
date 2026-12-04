@@ -213,9 +213,9 @@ Field notes, in the order they bite:
   API table (`packages/kit-tools/api.json`, shipped in every app); **`hashesFrom`** is the kit
   release that table belongs to. `plugin add`, `upgrade`, `check` and `list` compare them with the
   installing kit's table: a removed or missing member refuses `add`/`upgrade` (no flag overrides)
-  and fails `check`; a member whose own signature changed refuses `add`/`upgrade` unless
-  `--accept-changed` (whether a change is compatible is the kit release's to declare) and warns at
-  `check`; a changed type it only reaches, a deprecated member and an unrecorded hash warn. A
+  and fails `check`; a member whose own signature changed refuses `add`/`upgrade` unless named in
+  `--accept-changed=<entry>#<name>[,…]` (the refusal prints the exact flag; a bare flag is refused;
+  whether a change is compatible is the kit release's to declare) and warns at `check`; a changed type it only reaches, a deprecated member and an unrecorded hash warn. A
   manifest without `hashes` (every release exported before them) is checked by name, with one line
   telling its author to run `pnpm plugin export`. An older kit ignores both keys.
 - **`requires.kit` and `requires.pluginApi` are gone**, and a manifest still carrying either fails
@@ -331,6 +331,9 @@ A manifest may list `"appOwned"` paths inside `paths`: `upgrade` leaves them alo
 ## What `check` verifies
 
 One `✖` line per failure and exit 1 on any; silence plus `✔ n plugin(s) check out` otherwise.
+`check <id>` shows that plugin's lines and exits on them alone (`✔ <id> checks out`): every plugin
+is still read, so a collision is in scope for both sides, and a closing `(scoped to <id>; …)` line
+counts the failures and warnings of the other plugins. `--json` adds `scope: { plugin, otherFindings }`.
 **Every finding is `<file>:<line> <what is wrong> — <the exact change>`** — the line number only
 where the complaint is AT a place in a file, never fabricated. Per installed plugin:
 

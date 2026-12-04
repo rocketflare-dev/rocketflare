@@ -1886,3 +1886,98 @@ branch switches.
 published or private plugin may import them; they go with the other stubs (P13). `plugin check
 <id>` ignores the id and reports every installed plugin; it is not wrong (collisions need them
 all) but the output and exit code could be scoped to the named plugin.
+
+## As built: 1.0 polish (`kit/polish`, 2026-12-04)
+
+Seven defects found by carrying a real app to 1.0, each fixed at its cause with a test that fails
+before and passes after. Commits: `49a83e59` (items 1, 2), `d8b40e67` (item 3), `b6a49561`
+(items 4 to 7).
+
+**1. A tree plugin's tests on 1.0's test kit.** The cycle: `analytics/index.ts` →
+`extensions.ts` → `@/plugins/api/peers` → `units/server.ts` → `plugins/server.ts` (the barrel) →
+`./analytics`, still evaluating, so the barrel captured `undefined` and `checkedUnits` threw
+`UnitListError`. Only a test that imports the plugin's entry before anything has loaded the app
+enters there: analytics' `tests/api/scheduled-facts.test.ts` (`import { analyticsServer } from
+'../..'`), which fails alone every time (0.x loaded the app before a file's imports). **Why
+kit.yml's plugins job passes:** a fresh runner has no vitest results cache, so the sequencer sorts
+by size, largest first, and every worker's first file is a larger one that loads the app through
+the test kit; the barrel is whole before scheduled-facts runs (`isolate: false` shares the module
+registry). **Why the carried app failed:** once scheduled-facts has failed once (run alone, say),
+the cache puts it first in a worker, and with the shared registry it breaks every later file
+there (measured on a renamed copy with both plugins: 18 files and 71 tests failed; on the kit with
+the plugins: 23 files, 208 tests). **Fix:** `peers.ts` no longer imports the unit list at all; it
+reads the assembled app (`units/app-units.ts`, filled by `src/kit.ts`), and
+`plugin-api-load-order.test.ts` now proves neither server-side plugin entry reaches the barrel.
+Collection-time readers still need an app: the shared projects (`api`, `api-fixtures`, `config`)
+load it in `tests/shared-setup.ts` (none of their files mocks a module, so no `vi.mock` test is
+affected), and an isolated file gets it through `provideTestApp(loader, { wanted })`, which loads
+the app in `beforeAll` when a plugin-API reader was imported. The old
+`tests/config/shared-setup.ts` workaround is deleted. **The replant can drop** the step that
+inserts `BARREL_FIRST` (`import '@/plugins/api/peers'`) into a carried plugin's tests:
+`withBarrelFirst` and `BARREL_FIRST`/`BARREL_FIRST_NOTE` in `scripts/replant/plugins-lib.mjs`
+(and its `.d.mts`), and the call in `scripts/replant/plugins.mjs`.
+
+**2. Files that pass in the suite and fail alone.** Every config and api file run isolated (a
+scratch clone with `isolate: true` forced on every project), at the base: three failed, all three
+confirmed failing alone, all the same cause as item 1 (a collection-time read of the app):
+`apps/web/tests/config/plugin-list-agents.test.ts`,
+`packages/kit-ai/tests/api/ai-prompt-models-rules.test.ts`,
+`packages/kit-ai/tests/api/conversations-rules.test.ts`. After item 1: 477 files, all green
+isolated.
+
+**3. Brand pins.** Tests that check the brand reaches the right place read `BRAND` from `@/brand`
+(`brand-pins`, `brand-assembly`, `login`, `runtime-names`, `health`; `oauth-consent` uses its own
+fixture name); the kit's own values stay pinned in kit-only `brand-values.test.ts`. The renamed-copy
+CI job passed because the rename rewrites the literal 'Rocketflare' in tests and writes `brand.ts`
+from the same names, so the two agreed by construction; an app that later edits `brand.ts` (a new
+name, or the tagline the rename never rewrites in tests) went red.
+
+**4. `plugin upgrade` on the app's own tree plugin** (recorded `appOwned`, no `source.repo`, `.`/
+`local`, or one of the checkout's remotes, never the kit's: `appOwnedTreeReason`): exit 0, says it
+is the app's own and names the ways on (edit in place, `pnpm plugin convert <id>`). It used to exit
+3 "no reachable source", or with repo `.` clone the app itself into `.upgrade/plugins/`. `list`
+shows "this app's own"; `remove`'s plan says only git history keeps it; `check` already treated it
+like any plugin.
+
+**5. `plugin check <id>`** filters failures, warnings and notes to the plugin (a finding is the
+plugin's by its key's prefix or the other party of a collision), exits on them alone, and ends
+with `(scoped to <id>; every plugin was read for collisions. Not shown: N failures and M warnings
+of K other units (ids); …)`. `--json` adds `scope`. `add`/`upgrade --apply` still audit the whole
+tree. `plugin-convert.test.ts` no longer filters lines by id.
+
+**6. `--accept-changed=<entry>#<name>[,…]`.** The refusal prints the exact flag (the changed
+members only); a bare flag is refused with it (exit 6); a named member that did not change is
+warned about and accepts nothing; a malformed value is a usage error (exit 2).
+
+**7. One tree lock**, `packages/kit-tools/src/upgrade/tree-lock.mjs`: `.upgrade/tree.lock` (pid,
+command, start) created with `wx` by `plugin add|upgrade|remove` (`--apply`/`--continue`),
+`plugin convert --apply`, `kit:upgrade --apply`, `kit:own --apply` and the rename (not
+`--dry-run`). A second refuses with exit 1 naming the first; a dead pid's lock is taken over with
+a `note:` line; released on exit, SIGINT, SIGTERM, SIGHUP; a holder's children inherit it
+(`RF_TREE_LOCK_PID`: the handed-over upgrader, a command a rename runs). Under 1 ms a take and
+release. It lives in `upgrade/` (the `repository/` folder is at its size limit, and the upgrader
+runs from a fetched release by relative imports).
+
+**8. Already fixed:** none of the seven.
+
+**Freezes at 1.0.0:** `check <id>`'s scope, exit code, closing line and JSON `scope`;
+`--accept-changed=<entry>#<name>[,…]` and the bare flag's refusal; `upgrade`'s exit 0 for the app's
+own plugin and `list`'s "this app's own"; `.upgrade/tree.lock`, its refusal (exit 1) and take-over
+line, `RF_TREE_LOCK_PID`; `provideTestApp(loader, { wanted })`.
+
+**Proof** (a renamed scratch copy cloned from this branch, both CI plugins at their pinned tags,
+`analytics-v3.18.0` and `web-knowledge-v3.18.0`, added with no added line in any test):
+scheduled-facts alone green; the cache edited to put it first (`failed: true`, longest), the full
+api run 42 files, 674 tests green; `brand.ts` changed to "Harbour Ledger" and another tagline,
+`pnpm gate` green (it first caught two type errors the kit's own gate also had, fixed in
+`f75b6cdf`). The outputs of items 4, 5 and 7 were captured on that copy, item 6's in the kit-only
+fixture host (the CI plugins record no hashes, so no `changed` finding can arise from them). A
+scratch copy's test database must be dropped when its migrations are renamed: the per-checkout
+database kept the first name and the next run failed on `CREATE TABLE`.
+
+**Numbers.** Kit gate at `f75b6cdf`: web 502 files, 7363 passed, 5 skipped; driver 2240, 2 skipped;
+cli 283; evals 50.
+
+**Not verified.** kit.yml's plugins job and renamed-copy job on this branch (run locally only);
+`kit:upgrade --apply` and `kit:own --apply` holding the lock across a real hand-over (the
+inheritance is tested with a child process); the lock on Windows (pid probing by signal 0).

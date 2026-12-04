@@ -5,12 +5,14 @@
  * `GET /api/health` is slow or failing (the bundled fallback). The tab title is not runtime: the
  * build writes it from `APP_NAME` (`packages/kit-tools/tests/config/page-identity.test.ts`). The dev quick-login
  * buttons are the seeded accounts, shown only when the server offers dev login (development).
+ * The bundled brand is this app's own (`src/brand.ts`), so the test reads it from there.
  */
 
 import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import { screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BRAND } from '@/brand'
 import Login from '@/ui/pages/Login'
 import {
   type FetchLike,
@@ -19,10 +21,9 @@ import {
   stubFetch,
 } from './helpers/renderWithProviders'
 
-const KIT_TAGLINE = "Your team's work, its knowledge and its agents, in one place."
 const HEALTH = { status: 'ok', version: '1.2.3', env: 'production' }
 /** What a deployment that sets no branding var answers: the server's `APP_NAME` default only. */
-const DEFAULTS = { name: 'Rocketflare' }
+const DEFAULTS = { name: BRAND.name }
 const NO_DEV = { magicLink: true, providers: [], devLogin: false }
 
 type Health = Record<string, unknown> | Response | (() => Promise<Response>)
@@ -60,7 +61,7 @@ function renderNav(health: Health) {
 }
 
 /** The brand row of the sign-in card: the name and the mark beside it. */
-const cardBrand = (name = 'Rocketflare') => {
+const cardBrand = (name: string = BRAND.name) => {
   const row = screen.getAllByText(name)[0]?.parentElement
   if (!row) throw new Error(`no brand row naming ${name}`)
   return row
@@ -87,7 +88,7 @@ afterEach(() => vi.unstubAllGlobals())
 describe('the sign-in card', () => {
   it('a deployment that sets nothing: the name, the bundled mark, the rocket drawing', async () => {
     renderSignIn(DEFAULTS)
-    await screen.findByText('Rocketflare')
+    await screen.findByText(BRAND.name)
     expect(markOf(cardBrand())).toBe('svg')
     expect(panelOf()).toBe('rocket drawing')
   })
@@ -95,7 +96,7 @@ describe('the sign-in card', () => {
   it('APP_NAME: the configured name', async () => {
     renderSignIn({ name: 'Front Desk' })
     await waitFor(() => expect(markOf(cardBrand('Front Desk'))).toBe('svg'))
-    expect(screen.queryByText('Rocketflare')).toBeNull()
+    expect(screen.queryByText(BRAND.name)).toBeNull()
   })
 
   it('APP_TAGLINE on the type panel: the configured line; without one, the bundled line', async () => {
@@ -103,7 +104,7 @@ describe('the sign-in card', () => {
     await waitFor(() => expect(panelOf()).toBe('type: Front DeskRooms.'))
     first.unmount()
     renderSignIn({ name: 'Front Desk', loginPanelArt: 'type' })
-    await waitFor(() => expect(panelOf()).toBe(`type: Front Desk${KIT_TAGLINE}`))
+    await waitFor(() => expect(panelOf()).toBe(`type: Front Desk${BRAND.tagline}`))
   })
 
   it('APP_LOGO_URL: the configured logo in place of the bundled mark', async () => {
@@ -113,14 +114,14 @@ describe('the sign-in card', () => {
 
   it('LOGIN_PANEL_ART: none drops the panel, type sets the name, rocket draws', async () => {
     const none = renderSignIn({ ...DEFAULTS, loginPanelArt: 'none' })
-    await screen.findByText('Rocketflare')
+    await screen.findByText(BRAND.name)
     await waitFor(() => expect(panelOf()).toBe('none'))
     none.unmount()
     const type = renderSignIn({ ...DEFAULTS, loginPanelArt: 'type' })
-    await waitFor(() => expect(panelOf()).toBe(`type: Rocketflare${KIT_TAGLINE}`))
+    await waitFor(() => expect(panelOf()).toBe(`type: ${BRAND.name}${BRAND.tagline}`))
     type.unmount()
     renderSignIn({ ...DEFAULTS, loginPanelArt: 'rocket' })
-    await screen.findByText('Rocketflare')
+    await screen.findByText(BRAND.name)
     expect(panelOf()).toBe('rocket drawing')
   })
 
@@ -135,7 +136,7 @@ describe('the sign-in card', () => {
     await waitFor(() =>
       expect(fetch.mock.calls.some(([u]) => String(u).includes('/api/health'))).toBe(true)
     )
-    await screen.findByText('Rocketflare')
+    await screen.findByText(BRAND.name)
     expect(markOf(cardBrand())).toBe('svg')
     expect(panelOf()).toBe('rocket drawing')
   })
@@ -146,7 +147,7 @@ describe('the sign-in card', () => {
       answer = resolve
     })
     renderSignIn(() => pending)
-    await screen.findByText('Rocketflare')
+    await screen.findByText(BRAND.name)
     expect(markOf(cardBrand())).toBe('svg')
     expect(panelOf()).toBe('rocket drawing')
     answer(
@@ -164,7 +165,7 @@ describe('the sign-in card', () => {
 describe('the side nav', () => {
   it('a deployment that sets nothing: the name and the bundled mark', async () => {
     renderNav(DEFAULTS)
-    const link = await screen.findByRole('link', { name: 'Rocketflare' })
+    const link = await screen.findByRole('link', { name: BRAND.name })
     expect(markOf(link)).toBe('svg')
   })
 
@@ -176,7 +177,7 @@ describe('the side nav', () => {
 
   it('health failing: the bundled name and mark', async () => {
     renderNav(new Response('{}', { status: 503 }))
-    const link = await screen.findByRole('link', { name: 'Rocketflare' })
+    const link = await screen.findByRole('link', { name: BRAND.name })
     expect(markOf(link)).toBe('svg')
   })
 })
@@ -193,7 +194,7 @@ describe('the dev quick-login buttons', () => {
       ['Owner', 'owner@example.test'],
       ['Admin', 'admin@example.test'],
       ['Member', 'member@example.test'],
-      ['Global admin', 'admin@rocketflare.local'],
+      ['Global admin', `admin@${BRAND.devAccountDomain}`],
     ])
   })
 

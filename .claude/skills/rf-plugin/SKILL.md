@@ -91,9 +91,10 @@ blocks and **"Nothing written. Read the plan, then re-run with --apply to instal
   API table (`packages/kit-tools/api.json`); then `surfaces` and `plugins`. An API `✖` is a
   member the kit removed or does not have, or one whose own signature changed since the plugin's
   export: it names the member, the plugin file that imports it, and the way on (`pnpm plugin
-  upgrade <id>`; a newer kit; for a changed signature only, re-run with `--accept-changed` once the
-  person has read that the release notes call it compatible: **never pass it on your own**, and no
-  flag installs a removed member). A `⚠` line is a warning (a deprecated member and its
+  upgrade <id>`; a newer kit; for a changed signature only, re-run with the exact
+  `--accept-changed=<entry>#<name>[,…]` the refusal prints, once the person has read that the
+  release notes call each named member compatible: **never pass it on your own**, a bare
+  `--accept-changed` is refused, and no flag installs a removed member). A `⚠` line is a warning (a deprecated member and its
   replacement, a changed type the member only reaches): report it, it does not stop the install.
   The `·` lines say how the plugin was compared (by its recorded hashes, or by name only, with the
   command its author runs to record them). **Any `✖` is exit 6 and nothing is written** — report it
@@ -185,6 +186,14 @@ Three other kinds of line, none of which changes the exit code:
   floor describes the kit it shipped inside rather than a compatibility claim.
 - `✔ n plugin(s) check out` — nothing to do.
 
+`pnpm plugin check <id>` scopes the lines and the exit code to one plugin (collisions with the
+others stay in scope) and ends with a line counting the other plugins' findings: use it to judge
+the plugin you just touched, and plain `check` for the whole tree.
+
+A `--apply` refused with *"another command is writing this checkout: `…` (pid n, …)"* means a
+plugin, `kit:upgrade`, `kit:own` or rename run is still going: wait for it, never delete
+`.upgrade/tree.lock` while that pid is alive.
+
 Use `pnpm plugin check --json` when you are driving rather than reading: `{ ok, plugins, failures,
 warnings, notes }`, and every failure carries `file`, `line`, `problem`, `fix` and `assert` as
 fields rather than as a sentence you have to parse.
@@ -250,9 +259,10 @@ not stamp the new version until the `*.rej` files are gone: resolve each by hand
 tomls, dependencies — and stamps; it never re-patches). An upgrade also formats every file it wrote,
 and warns when a core edit's lines were partly in the file already — check that block by eye. A
 core-edit line the release dropped but the kit (or another plugin) owns is `kept`, never deleted.
-A plugin whose `repo` cannot be reached stops at once with **exit 3, "no reachable source"**: if it
-is the app's own plugin it lives only in this tree — tell the person to edit it in place, there is
-nothing to upgrade from. A
+A plugin whose `repo` cannot be reached stops at once with **exit 3, "no reachable source"**. The
+app's own plugin (recorded `appOwned`, no `repo`, `.` or the app's own remote) is answered, exit 0:
+*"<id> is this app's own plugin … nothing to upgrade it from"* with its two ways on, edit it in
+place or `pnpm plugin convert <id>`; relay them, there is nothing to upgrade. A
 **vendored** plugin (its `source.repo`
 is this kit's own repository with no subdirectory — `example-feature` is one) answers *"upgrade it
 with `pnpm kit:upgrade`"* and does nothing: the kit release that moves it forward is the one that

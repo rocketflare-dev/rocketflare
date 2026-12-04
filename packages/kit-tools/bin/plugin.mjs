@@ -63,6 +63,7 @@ import {
   addedByPlugins,
   addPlanJson,
   applyWorkerFirstAll,
+  appOwnedTreeReason,
   archiveSql,
   awaitsReprovision,
   BARREL_KINDS,
@@ -242,6 +243,7 @@ import {
   translateBlock,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
 import { kitPackageIds } from '../src/upgrade/release-manifest.mjs'
+import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 import { biomeFormatter } from '../src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../src/upgrade/verify-lib.mjs'
 
@@ -325,7 +327,7 @@ function importSites(files, keys) {
  * - A removed member (or one this kit does not have) the plugin records a hash for: refused, with
  *   the file that imports it and what to do. Nothing overrides it: the plugin's code calls it.
  * - A member whose own signature differs from the recorded hash: refused, unless
- *   `--accept-changed` (the person read the release notes), then a warning. A member whose own hash
+ *   named in `--accept-changed=<entry>#<name>` (the person read the release notes), then a warning. A member whose own hash
  *   matches while a type it reaches changed: a warning naming the type.
  * - A deprecated member: a warning naming its replacement, by name, hashes or not.
  * - A plugin with no recorded hashes: compared by name only (the requirements check above it), with
@@ -337,8 +339,19 @@ function importSites(files, keys) {
 function apiCompatibility(m, files, args) {
   const verdict = { refuse: [], warn: [], note: [] }
   const { table, reason } = apiTable()
+  const bare = args.acceptChanged === 'bare'
+  const named = args.acceptChanged instanceof Set ? args.acceptChanged : new Set()
+  /** A bare `--accept-changed` with nothing to compare: refused, it accepts nothing it names. */
+  const bareWithNothing = why => {
+    if (bare) {
+      verdict.refuse.push(
+        `\`--accept-changed\` names the members it accepts (\`--accept-changed=<entry>#<name>[,…]\`), and ${why}: drop the flag`
+      )
+    }
+  }
   if (!table) {
     verdict.note.push(`api: compared by name only — ${reason}`)
+    bareWithNothing('this kit has no API table to compare with')
     return verdict
   }
   const hashed = recordsHashes(m)
@@ -356,9 +369,11 @@ function apiCompatibility(m, files, args) {
     verdict.note.push(
       `api: ${m.id} records no hashes, so its uses are compared by name only — its author records them with \`pnpm plugin export ${m.id}\``
     )
+    bareWithNothing(`${m.id} records no hashes, so no member can have changed`)
     return verdict
   }
-  const blocking = [...result.removed, ...(args.acceptChanged ? [] : result.changed)]
+  const accepted = result.changed.filter(f => named.has(f.key))
+  const blocking = [...result.removed, ...result.changed.filter(f => !named.has(f.key))]
   const sites =
     blocking.length > 0
       ? importSites(
@@ -375,10 +390,23 @@ function apiCompatibility(m, files, args) {
       `${describeApiFinding(f, table, plugin)}; ${where(f)}. To go on: ${apiFindingAdvice(f, plugin, table)}`
     )
   }
-  if (args.acceptChanged) {
-    for (const f of result.changed) {
-      verdict.warn.push(`${describeApiFinding(f, table, plugin)} — accepted (--accept-changed)`)
-    }
+  const unaccepted = blocking.filter(f => f.kind === 'changed').map(f => f.key)
+  if (unaccepted.length > 0) {
+    // The exact flag, to copy once the release notes are read: the members found, and only them.
+    verdict.refuse.push(
+      `${bare ? '`--accept-changed` names the members it accepts. ' : ''}To accept the changed member(s) above once the kit's release notes call the change compatible: ${acceptChangedFlag([...accepted.map(f => f.key), ...unaccepted])}`
+    )
+  } else {
+    bareWithNothing(`no member ${m.id} uses has changed`)
+  }
+  for (const f of accepted) {
+    verdict.warn.push(`${describeApiFinding(f, table, plugin)} — accepted (--accept-changed)`)
+  }
+  const changedKeys = new Set(result.changed.map(f => f.key))
+  for (const key of [...named].filter(k => !changedKeys.has(k)).sort()) {
+    verdict.warn.push(
+      `--accept-changed names ${key}, which ${m.id} uses unchanged or not at all: nothing accepted for it`
+    )
   }
   for (const f of result.warnings) {
     if (
@@ -431,9 +459,11 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           in .rocketflare.json (implied in the kit itself)
     --no-fetch            use the cached mirror as-is (offline)
     --allow-dirty         install onto a tree with uncommitted changes
-    --accept-changed      install although a kit member the plugin uses has a different signature
-                          from the hash it recorded (read the kit's release notes first). Never
-                          past a member this kit removed
+    --accept-changed=<entry>#<name>[,…]
+                          install although these kit members the plugin uses have a different
+                          signature from the hash it recorded (read the kit's release notes
+                          first); the refusal prints the flag for the members it found. Never past
+                          a member this kit removed
 
                           A PLUGIN PACKAGE (plugin.json beside package.json) is fetched, checked
                           against its own release.json and installed at packages/plugin-<id>/, its
@@ -443,7 +473,7 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
 
   upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
                           and move the host's dependencies to what the new release declares
-    --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty / --accept-changed
+    --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty / --accept-changed=<…>
     --rehearse <path|url> REHEARSAL: read the releases from this repository (a local checkout, an
                           unpushed branch's fork) instead of the recorded repo. Never inferred; the
                           record keeps its repo, and the stamp's history entry names the source
@@ -471,8 +501,11 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           tag (id, version, installed here or not, description) — read live,
                           never cached; exit 3 when they cannot be reached. A commercial
                           repository is listed only when your git credentials can read it
-  check                   audit every installed plugin; one line per failure, exit 1 on any.
-                          add --apply and upgrade --apply run it last, over the tree they wrote
+  check [<id>]            audit every installed plugin; one line per failure, exit 1 on any.
+                          With an id: the findings and the exit code are that plugin's, its
+                          collisions with others and the host's own; every plugin is still read,
+                          and the last line counts the other plugins with findings.
+                          add --apply and upgrade --apply run it last, over the whole tree
     --source              also as the plugin's SOURCE (its repository's host, or authored here):
                           warn when scaffold.hashes no longer match the scaffold files (re-export
                           before a release). Never in an app, where a differing file is its edit
@@ -504,6 +537,25 @@ Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror · 4 appl
 5 no ${PLUGIN_MANIFEST_FILE} at the source · 6 a requirement is unmet · 7 the target path exists ·
 8 applied, but the tree fails \`plugin check\`.`
 
+/** A member as `--accept-changed` names it, and as the API table keys it: `<entry>#<name>`. */
+const ACCEPTED_MEMBER_RE = /^[^\s#,]+#[^\s#,]+$/
+
+/**
+ * The members `--accept-changed=<entry>#<name>[,…]` names, as a Set, or the usage error. Named,
+ * not all at once: the person accepts the changes they read about in the kit's release notes.
+ */
+export function acceptedMembers(value) {
+  const names = value.split(',').map(n => n.trim())
+  const bad = names.filter(n => !ACCEPTED_MEMBER_RE.test(n))
+  if (names.length === 0 || bad.length > 0) {
+    return `--accept-changed names members as <entry>#<name>[,…] (\`--accept-changed=@/plugins/api#requestCtx\`); not: ${bad.map(n => `'${n}'`).join(', ') || "''"}`
+  }
+  return new Set(names)
+}
+
+/** The flag that accepts exactly `keys`, to copy. */
+export const acceptChangedFlag = keys => `--accept-changed=${[...keys].sort().join(',')}`
+
 export function parseArgs(argv) {
   const args = {
     command: null,
@@ -525,7 +577,8 @@ export function parseArgs(argv) {
     inPlace: false,
     check: false,
     hashes: null,
-    acceptChanged: false,
+    /** null, 'bare' (refused once the changed members are known), or the Set of members named. */
+    acceptChanged: null,
   }
   const takesValue = {
     '--subdir': 'subdir',
@@ -556,8 +609,12 @@ export function parseArgs(argv) {
     else if (a === '--source') args.source = true
     else if (a === '--hashes') args.hashes = true
     else if (a === '--no-hashes') args.hashes = false
-    else if (a === '--accept-changed') args.acceptChanged = true
-    else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
+    else if (a === '--accept-changed') args.acceptChanged = 'bare'
+    else if (a.startsWith('--accept-changed=')) {
+      const members = acceptedMembers(a.slice('--accept-changed='.length))
+      if (typeof members === 'string') return { error: members }
+      args.acceptChanged = members
+    } else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
     else if (!args.command) args.command = a
     else args.positional.push(a)
   }
@@ -1476,7 +1533,7 @@ function auditAfterApply(args) {
   muted = Boolean(args.json)
   let code
   try {
-    code = cmdCheck({ ...args, json: false, pendingMigrations: true }, loadHost())
+    code = cmdCheck({ ...args, positional: [], json: false, pendingMigrations: true }, loadHost())
   } finally {
     muted = false
   }
@@ -1578,6 +1635,22 @@ const PLUGIN_NOTE_FIELDS = [
   'touches_registries',
 ]
 
+/** This checkout's own remotes' URLs, read once: an app's own plugin may record one as its repo. */
+let ownRemotes = null
+function appRemotes() {
+  ownRemotes ??= gitQuiet(['remote', '-v'])
+    .out.split('\n')
+    .map(line => line.split(/\s+/)[1])
+    .filter(Boolean)
+  return ownRemotes
+}
+
+/** Why `surface` is a tree plugin this app wrote itself (no release to read), or null. */
+function appOwnedReason(host, surface) {
+  if (isPackageSurface(surface) || isVendored(surface.source ?? {}, host.kitRepo)) return null
+  return appOwnedTreeReason(surface, { kitRepo: host.kitRepo, remotes: appRemotes() })
+}
+
 function cmdUpgrade(args, host) {
   const id = args.positional[0]
   if (!id) stop(2, 'error: upgrade needs a plugin id', '', USAGE)
@@ -1595,6 +1668,19 @@ function cmdUpgrade(args, host) {
     return 0
   }
   if (isPackageSurface(surface)) return cmdUpgradePackage(args, host, surface)
+  // The app's own plugin has no release anywhere: nothing to upgrade from, and its recorded repo
+  // (often absent, `.`, or the app's own remote) is no place to look for one. Unless a rehearsal
+  // names where to read releases from.
+  const ownReason = args.rehearse ? null : appOwnedReason(host, surface)
+  if (ownReason) {
+    const dirs = surfaceDirectories(surface).filter(d => existsSync(abs(d)))
+    out(
+      `${id} is this app's own plugin (${ownReason}): no release of it exists anywhere else, so there is nothing to upgrade it from.`,
+      `  To change it, edit it in place: ${dirs.length > 0 ? dirs.map(d => `${d}/`).join(', ') : path.dirname(surface.anchor)}.`,
+      `  To make it a plugin package (packages/plugin-${id}/, sealed by its own release.json): \`pnpm plugin convert ${id}\` (a plan; --apply writes it).`
+    )
+    return 0
+  }
   // `--continue` finishes an apply that left rejects, so the tree is dirty by definition. The plan
   // is recomputed from the same recorded `from` (an unfinished apply never stamps), which is what
   // makes it the same plan.
@@ -2505,7 +2591,9 @@ function formattedLikeAdd(rel, bytes) {
  */
 function changedAppOwnedFiles(manifest, surface, host, args) {
   const owned = pluginAppOwned(manifest)
-  if (owned.length === 0) return []
+  // The app's own plugin: every file is the app's, and there is no release to compare with (its
+  // recorded repo may be the app itself). The plan says so instead.
+  if (owned.length === 0 || appOwnedReason(host, surface)) return []
   const onDisk = owned.flatMap(filesUnder)
   const source = surface.source ?? {}
   const subdir = (source.subdir ?? '').replace(/^\/|\/$/g, '')
@@ -2574,6 +2662,7 @@ function cmdRemove(args, host) {
   }
 
   const directories = surfaceDirectories(surface).filter(d => existsSync(abs(d)))
+  const ownReason = appOwnedReason(host, surface)
   const anchorManifest = existsSync(abs(surface.anchor))
     ? JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
     : {}
@@ -2627,6 +2716,12 @@ function cmdRemove(args, host) {
     'Deletes',
     ...directories.map(d => `  ${d}`),
     ...(directories.length === 0 ? ['  (no directories — already gone)'] : []),
+    ...(ownReason
+      ? [
+          '',
+          `${id} is this app's own plugin (${ownReason}): no release holds a copy, so once it is removed only git history has it.`,
+        ]
+      : []),
     ...(appOwnedEdits.length > 0
       ? [
           '',
@@ -2671,7 +2766,11 @@ function cmdRemove(args, host) {
     out(
       JSON.stringify(
         {
-          plugin: { id, version: surface.source?.version ?? null },
+          plugin: {
+            id,
+            version: surface.source?.version ?? null,
+            appsOwnPlugin: Boolean(ownReason),
+          },
           deletes: { directories, barrels: barrels.map(k => BARRELS[k].file), tables },
           claudeHooks: { file: CLAUDE_SETTINGS_FILE, removed: settings.removed },
           cronsRemoved: [...cronsRemoved],
@@ -2802,7 +2901,8 @@ function cmdList(args, host) {
       return state ? [[s.id, state]] : []
     })
   )
-  out(...renderList(host.plugins, { sidecarIds: host.sidecarIds, api, kinds }))
+  const appOwned = new Set(host.plugins.filter(s => appOwnedReason(host, s)).map(s => s.id))
+  out(...renderList(host.plugins, { sidecarIds: host.sidecarIds, api, kinds, appOwned }))
   return 0
 }
 
@@ -3282,6 +3382,10 @@ function currentScaffoldHashes(surface, manifest) {
 
 function cmdCheck(args, host) {
   const findings = []
+  // `check <id>`: every plugin is still read (a collision needs them all), but the findings shown
+  // and the exit code are the named plugin's, its collisions with others, and the host's own.
+  const only = args.positional[0] ?? null
+  if (only) findSurface(host, only)
   const ledger = requireLedger()
   // The binding names the kit declares, read once and only when a plugin is checked.
   let bindings = null
@@ -3322,6 +3426,11 @@ function cmdCheck(args, host) {
       problem: d.problem,
       fix: d.fix,
       message: renderDiagnostic(d),
+      // The units a finding is about: the key's own (`<id>:…`) and, for a collision, the others
+      // in it. None: the host's own (its settings file), in scope for any `check <id>`.
+      parties: [
+        ...new Set([...(key.includes(':') ? [key.split(':')[0]] : []), ...(d.others ?? [])]),
+      ],
     })
   }
   // Things worth SAYING that are not faults — a state the kit itself is legitimately in, or a
@@ -3833,6 +3942,7 @@ function cmdCheck(args, host) {
   }
   for (const p of toolProblems(toolDeclarations)) {
     add(p.severity, `${p.pluginId}:tool-${p.kind}:${p.tool}`, {
+      others: p.others,
       file: p.file,
       problem: p.problem,
       fix: p.fix,
@@ -3880,6 +3990,7 @@ function cmdCheck(args, host) {
     if (!entry) continue
     const others = clash.others.map(o => `'${o}'`).join(', ')
     add('fail', `${clash.id}:table:${clash.table}`, {
+      others: clash.others,
       file: entry.surface.anchor,
       line: jsonKeyLine(entry.source, 'schema.tables'),
       problem: `declares the table ${clash.table}, which ${others} also declares`,
@@ -3909,6 +4020,7 @@ function cmdCheck(args, host) {
     const entry = anchors.find(a => a.manifest.id === clash.id)
     if (!entry) continue
     add('fail', `${clash.id}:event:${clash.event}`, {
+      others: clash.others,
       file: entry.surface.anchor,
       line: jsonKeyLine(entry.source, 'events'),
       problem: `declares the event ${clash.event}, which ${clash.others.map(o => `'${o}'`).join(', ')} also declares`,
@@ -3948,8 +4060,25 @@ function cmdCheck(args, host) {
       })
     }
   }
-  const failures = findings.filter(f => f.severity === 'fail')
-  const warnings = findings.filter(f => f.severity === 'warn')
+  // Scoped to the named plugin: what is about another plugin alone is counted, not shown.
+  const inScope = f => !only || f.parties.length === 0 || f.parties.includes(only)
+  const elsewhere = findings.filter(f => !inScope(f))
+  const otherPlugins = [...new Set(elsewhere.flatMap(f => f.parties))].sort()
+  const failures = findings.filter(f => f.severity === 'fail' && inScope(f))
+  const warnings = findings.filter(f => f.severity === 'warn' && inScope(f))
+  const count = (n, what) => `${n} ${what}${n === 1 ? '' : 's'}`
+  const scopeLine = only
+    ? `  (scoped to ${only}; every plugin was read for collisions. ${
+        otherPlugins.length === 0
+          ? 'No other plugin has findings'
+          : `Not shown: ${count(elsewhere.filter(f => f.severity === 'fail').length, 'failure')} and ${count(elsewhere.filter(f => f.severity === 'warn').length, 'warning')} of ${count(otherPlugins.length, 'other unit')} (${otherPlugins.join(', ')}); \`pnpm plugin check\` shows them`
+      })`
+    : null
+  // A note about another plugin (`<id>: …`) is that plugin's, like its findings.
+  const shownNotes = notes.filter(n => {
+    const about = /^([a-z][a-z0-9-]*): /.exec(n)?.[1]
+    return !only || !about || about === only || !host.plugins.some(p => p.id === about)
+  })
 
   // The audit as DATA. Every failure `check` can report is agent-fixable — it is a statement about
   // this tree, not a decision about somebody's data — so each carries `kind: 'agent'` and the one
@@ -3972,7 +4101,19 @@ function cmdCheck(args, host) {
           })),
           failures,
           warnings,
-          notes,
+          notes: shownNotes,
+          ...(only
+            ? {
+                scope: {
+                  plugin: only,
+                  otherFindings: {
+                    failures: elsewhere.filter(f => f.severity === 'fail').length,
+                    warnings: elsewhere.filter(f => f.severity === 'warn').length,
+                    units: otherPlugins,
+                  },
+                },
+              }
+            : {}),
         },
         null,
         2
@@ -3980,11 +4121,16 @@ function cmdCheck(args, host) {
     )
     return failures.length === 0 ? 0 : 1
   }
-  for (const n of notes) out(`note: ${n}`)
+  for (const n of shownNotes) out(`note: ${n}`)
   for (const w of warnings) out(`warn: ${w.message}`)
 
   if (host.plugins.length === 0 && failures.length === 0) {
     out('No plugins installed — nothing to check.')
+    return 0
+  }
+  if (only && failures.length === 0) {
+    out(`✔ ${only} checks out`)
+    if (scopeLine) out(scopeLine)
     return 0
   }
   if (failures.length === 0) {
@@ -4014,6 +4160,7 @@ function cmdCheck(args, host) {
     return 0
   }
   warn(...failures.map(f => `✖ ${f.message}`))
+  if (scopeLine) warn(scopeLine)
   return 1
 }
 
@@ -4765,6 +4912,16 @@ function main(argv) {
   if (args.source && args.command !== 'check') {
     warn('error: --source is an option of check only', '', USAGE)
     return 2
+  }
+  // Two commands writing one checkout at once are refused; a plan writes nothing and takes none.
+  if (['add', 'upgrade', 'remove'].includes(args.command) && (args.apply || args.continue)) {
+    try {
+      takeTreeLock(REPO_ROOT, `pnpm plugin ${argv.join(' ')}`, { say: line => warn(line) })
+    } catch (err) {
+      if (!(err instanceof TreeLockBusy)) throw err
+      warn(err.message)
+      return 1
+    }
   }
   return command(args, loadHost())
 }

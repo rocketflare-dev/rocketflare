@@ -58,9 +58,9 @@ describe('config defaults', () => {
     const env = createTestEnv()
     const { APP_NAME: _name, EMAIL_FROM: _from, ...rest } = env as Record<string, unknown>
     const defaults = loadConfig({ ...rest })
-    expect(defaults.APP_SLUG).toBe('rocketflare')
-    expect(defaults.APP_NAME).toBe('Rocketflare')
-    expect(defaults.EMAIL_FROM).toBe('Rocketflare <noreply@example.com>')
+    expect(defaults.APP_SLUG).toBe(BRAND.slug)
+    expect(defaults.APP_NAME).toBe(BRAND.name)
+    expect(defaults.EMAIL_FROM).toBe(`${BRAND.name} <noreply@example.com>`)
   })
 
   it('come from the app’s brand file, so the names it shows and runs under are one decision', () => {

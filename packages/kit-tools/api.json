@@ -2552,12 +2552,13 @@
       "streamResponse": "9c7b45bf3b1d"
     },
     "@rocketflare/kit-testkit/fixtures/test-app": {
+      "TestAppOptions": "b0a570d70eae",
       "UiHarness": { "hash": "ef9c2fdd88ca", "refs": ["@rocketflare/kit-contracts/identity/auth#SessionResponse","@rocketflare/kit-contracts/registry/registry#RegisteredRole","@rocketflare/kit-testkit/fixtures/ui#ProviderOptions"] },
       "loadTestApp": { "hash": "00c4c2fe4989", "refs": ["UiHarness","kit-core/./db/client#RegisteredSchema","kit-core/./http/types#AppEnv","kit-core/./platform/host#CoreHost","kit-core/./platform/host#EnvHost","kit-ui/./kit-ui#KitUi"] },
       "needTestApp": "89aacd29a2c4",
       "needTestKitUi": "89aacd29a2c4",
       "preloadTestApp": "ec3093fa5250",
-      "provideTestApp": { "hash": "2eb061e2a457", "refs": ["UiHarness","kit-core/./db/client#RegisteredSchema","kit-core/./http/types#AppEnv","kit-core/./platform/host#CoreHost","kit-core/./platform/host#EnvHost","kit-ui/./kit-ui#KitUi"] },
+      "provideTestApp": { "hash": "243340cd30bd", "refs": ["TestAppOptions","UiHarness","kit-core/./db/client#RegisteredSchema","kit-core/./http/types#AppEnv","kit-core/./platform/host#CoreHost","kit-core/./platform/host#EnvHost","kit-ui/./kit-ui#KitUi"] },
       "testApp": { "hash": "d7fe15e7cc15", "refs": ["UiHarness","kit-core/./db/client#RegisteredSchema","kit-core/./http/types#AppEnv","kit-core/./platform/host#CoreHost","kit-core/./platform/host#EnvHost","kit-ui/./kit-ui#KitUi"] },
       "testAppKitUi": { "hash": "08f21c9a0eec", "refs": ["kit-ui/./kit-ui#KitUi"] },
       "testAppUi": { "hash": "67fdc0b4b929", "refs": ["UiHarness"] }

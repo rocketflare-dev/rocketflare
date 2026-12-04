@@ -34,7 +34,7 @@ const org = (id: string, name: string, tools: { name: string; title: string | nu
 
 const details = (overrides: Record<string, unknown> = {}) => ({
   requestId: REQUEST,
-  appName: 'Rocketflare',
+  appName: 'Front Desk',
   client: {
     claimedName: 'Desk Assistant',
     claimedLogoUri: null,
@@ -86,7 +86,7 @@ describe('OAuthConsent', () => {
   it('shows the claim, the verified host and the loopback warning, and the tools', async () => {
     mount({ [`/oauth/consent/${REQUEST}`]: details() })
     expect(
-      await screen.findByText('Desk Assistant wants to use Rocketflare as you')
+      await screen.findByText('Desk Assistant wants to use Front Desk as you')
     ).toBeInTheDocument()
     expect(screen.getByText('desk.example')).toBeInTheDocument()
     expect(screen.getByText(/runs on your computer/)).toBeInTheDocument()

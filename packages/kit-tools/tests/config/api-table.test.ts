@@ -196,7 +196,7 @@ describe('compareWithApiTable', () => {
       'orders uses `@/plugins/api#createRouter`, whose signature changed since the plugin was exported against kit 1.1.0: its own signature'
     )
     expect(apiFindingAdvice(r.changed[0], { id: 'orders', hashesFrom: '1.1.0' }, own)).toMatch(
-      /re-run with `--accept-changed`$/
+      /re-run with `--accept-changed=@\/plugins\/api#createRouter`$/
     )
   })
 

@@ -29,6 +29,7 @@ import {
 } from '../src/plugins/convert/plan.mjs'
 import { DEFAULT_SCOPE } from '../src/plugins/convert/rules.mjs'
 import { dirtyTree } from '../src/repository/git-lib.mjs'
+import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 
 const USAGE = `usage: pnpm plugin convert <id> [--apply] [--scope <@scope>] [--allow-dirty] [--json] [--root <dir>]
 
@@ -78,6 +79,16 @@ function main(argv) {
     return 2
   }
   const root = args.root ?? path.resolve(HERE, '../../..')
+  // Two commands writing one checkout at once are refused; a plan takes no lock.
+  if (args.apply) {
+    try {
+      takeTreeLock(root, `pnpm plugin convert ${argv.join(' ')}`)
+    } catch (error) {
+      if (!(error instanceof TreeLockBusy)) throw error
+      console.error(error.message)
+      return 1
+    }
+  }
   let plan
   try {
     plan = planConvert(root, args.id, { scope: args.scope })

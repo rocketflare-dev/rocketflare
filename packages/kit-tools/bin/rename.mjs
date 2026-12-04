@@ -82,6 +82,7 @@ import {
   stripKitOnlyWiring,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
 import { bornLock, formatLock, LOCK_FILE } from '../src/upgrade/release-manifest.mjs'
+import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const THEME_CSS = 'apps/web/src/ui/theme.css'
@@ -213,6 +214,16 @@ function main(argv) {
   if ('error' in args) {
     warn(`error: ${args.error}`, '', USAGE)
     return 2
+  }
+  // Two commands writing one checkout at once are refused; a dry run takes no lock.
+  if (!args.dryRun) {
+    try {
+      takeTreeLock(REPO_ROOT, `rename ${argv.join(' ')}`, { say: line => warn(line) })
+    } catch (err) {
+      if (!(err instanceof TreeLockBusy)) throw err
+      warn(err.message)
+      return 1
+    }
   }
   if ('lock' in args) return writeLockOnly()
   let names

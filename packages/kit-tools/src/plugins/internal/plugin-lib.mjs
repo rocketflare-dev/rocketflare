@@ -2417,18 +2417,53 @@ const indent = text =>
     .map(l => `  ${l}`)
 
 /** `pnpm plugin list` — one line per installed plugin. */
-export function renderList(surfaces, { sidecarIds = [], api = new Map(), kinds = new Map() } = {}) {
+export function renderList(
+  surfaces,
+  { sidecarIds = [], api = new Map(), kinds = new Map(), appOwned = new Set() } = {}
+) {
   if (surfaces.length === 0) return ['No plugins installed.']
   return surfaces.map(s => {
     const src = s.source ?? {}
+    const from = appOwned.has(s.id)
+      ? "this app's own"
+      : `${src.repo ?? '?'}${src.subdir ? `#${src.subdir}` : ''}`
     return (
       `${pad(s.id, 24)}${pad(src.version ?? '?', 10)}` +
       `${kinds.size > 0 ? pad(kinds.get(s.id) ?? 'tree', 20) : ''}` +
-      `${pad(`${src.repo ?? '?'}${src.subdir ? `#${src.subdir}` : ''}`, 56)}` +
+      `${pad(from, 56)}` +
       `${pad(s.installedAt ?? '?', 12)}${api.has(s.id) ? pad(api.get(s.id), 22) : ''}` +
       `${sidecarIds.includes(s.id) ? '  (local)' : ''}`
     ).trimEnd()
   })
+}
+
+/** A repository URL as two spellings of one remote compare: no trailing `/` or `.git`, lower case. */
+const sameRepo = (a, b) => {
+  const norm = u =>
+    u
+      .trim()
+      .replace(/\/+$/, '')
+      .replace(/\.git$/, '')
+      .toLowerCase()
+  return norm(a) === norm(b)
+}
+
+/**
+ * Why an installed TREE plugin is the app's own (written in this app, so no release of it exists
+ * to upgrade from), or null when it came from somewhere else: its surface is recorded `appOwned`
+ * (the replant records the app's own plugin so), or its source is the app itself (no repository,
+ * `.` or `local`, or one of this checkout's own remotes, `remotes`; never the kit's repository,
+ * which a copy cloned without detaching may still have as a remote).
+ */
+export function appOwnedTreeReason(surface, { kitRepo = null, remotes = [] } = {}) {
+  if (surface.appOwned === true) return 'its surface is recorded appOwned'
+  const repo = surface.source?.repo
+  if (!repo) return 'its surface records no source repository'
+  if (repo === '.' || repo === 'local') return `its recorded repo is \`${repo}\`, this app`
+  if (!(kitRepo && sameRepo(repo, kitRepo)) && remotes.some(r => sameRepo(r, repo))) {
+    return `its recorded repo, ${repo}, is this app's own remote`
+  }
+  return null
 }
 
 // ---------------------------------------------------------------- the catalogue
@@ -4539,6 +4574,7 @@ export function toolProblems(declarations) {
           file,
           tool: t.name,
           kind: 'clash',
+          others: owner === 'core' ? [] : [owner],
           problem: `declares the tool "${t.name}", which ${owner === 'core' ? 'is a core tool' : `'${owner}' also declares`}`,
           fix: `rename it with the plugin's namespace ("${pluginId.split('-')[0]}_…") — the tool builder keeps the first and leaves this one out`,
         })

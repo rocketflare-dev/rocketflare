@@ -3463,8 +3463,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `packages/kit-tools/src/plugins/internal/api-table.mjs`, so `plugin check|add|upgrade|list`
   work the same in an app as in the kit. A removed or missing member refuses `add`/`upgrade`
   before anything is written (naming the member, the importing file and the way on) and fails
-  `check`. A member whose own hash changed refuses `add`/`upgrade` unless `--accept-changed` and
-  warns at `check`. A changed type it only reaches, a deprecated member (by name, hashes recorded
+  `check`. A member whose own hash changed refuses `add`/`upgrade` unless the person names it,
+  `--accept-changed=<entry>#<name>[,…]` (the refusal prints the exact flag, a bare flag is refused,
+  and a named member that did not change is warned about and accepts nothing), and warns at `check`. A changed type it only reaches, a deprecated member (by name, hashes recorded
   or not) and an unrecorded hash warn. A plugin with no hashes is compared by name, with one line
   telling its author to run `pnpm plugin export`. The kit's plugin matrix reads the tables at the
   release tags for the oldest and newest release a plugin fits (`CONTRIBUTING.md`).
@@ -4177,6 +4178,19 @@ app changed or added in the plugin's folders, or a patched or ejected package, n
 `--force-app-owned` (a plugin folder with no surface fails the app's checks). An app's own package (`pnpm plugin add packages/plugin-<id>`)
 has nothing to fetch or verify (`source.repo` `.`, no lock row); `remove` deletes it only with `--force-app-owned`.
 `plugin export <dir> [--check]` writes a package's `uses`/`hashes` and `release.json`.
+**The app's own tree plugin** (its surface recorded `appOwned`, or with no `source.repo`, or `.`, or
+one of the checkout's own remotes): `upgrade` says it is the app's own, that there is nothing to
+upgrade it from, and the two ways on (edit it in place; `pnpm plugin convert <id>`), exit 0;
+`list` shows its source as "this app's own"; `remove` says only git history keeps it after.
+**`plugin check <id>`** shows that plugin's findings and exits on them alone: every plugin is still
+read, so a collision with another (a table, an event, a tool) is in scope for both, and a closing
+line counts what the other plugins have (`pnpm plugin check` shows it). With no id, every finding.
+**One command writes a checkout at a time.** `plugin add|upgrade|remove|convert` with `--apply`,
+`kit:upgrade --apply`, `kit:own --apply` and the rename take `.upgrade/tree.lock` (pid, command,
+start; `packages/kit-tools/src/upgrade/tree-lock.mjs`): a second refuses, naming the first; a lock
+whose pid is gone is taken over with a line saying so; it is released on exit and on SIGINT,
+SIGTERM or SIGHUP (a SIGKILL leaves it, stale). A plan takes none, and a command the holder runs
+inherits it (`RF_TREE_LOCK_PID`).
 **The kit's example plugin is a package the kit ships.** `example-feature` is
 `packages/plugin-example-feature/` (`@rocketflare/plugin-example-feature`, at the kit's version,
 stamped by the kit's release) with its scaffold at its app paths: `apps/web/src/plugins/example-feature/`
@@ -4194,8 +4208,7 @@ it as installed from a release remains. **Package known gaps:** a plugin copied 
 upgraded to its package major in one step (refused: the refusal lists the tree's files the app
 changed since its release, each diff under `.upgrade/plugins/<id>/to-package/` and its home in the
 package, and whether the package's tables are the tree's, then the steps: remove, add,
-`db:generate`); `--accept-changed` accepts every changed member, not named ones; two plugin commands
-at once on one checkout are not locked against each other; `--local`, `--rehearse`,
+`db:generate`); `--local`, `--rehearse`,
 `--continue`, `hostFiles`, `claudeHooks` and `coreEdits` are refused for a package; a lockstep tag is
 read only when it holds `rocketflare-plugin.json` (a package plugin is tagged `<id>-vX.Y.Z`); the
 scaffold is never merged (a changed file gets the release's diff); releases are not signed; the
@@ -4690,12 +4703,16 @@ read for shape (a module-state export is caught only in review), and `definePubl
 its call, not by the id it is handed (the config test compares that at runtime); the table-use warning sees table
 OBJECTS imported across units, not raw SQL naming another unit's table; a domain's own migration
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
-write by hand. Four shell readers still take `serverUnits` from the barrel rather than a list
+write by hand. Three shell readers still take `serverUnits` from the barrel rather than a list
 they are handed: the agent registry (`AGENTS`, read once and memoised — the agent-key enum is
-frozen at import, so a fixture spliced in later is not seen there), the peer extension points'
-deprecated zero-context forms (`plugins/api/peers.ts`; `extensions(ctx, key)` reads `ctx.units`),
-and the plugin-only login methods and SSO policy (`/auth/methods`,
-`units/sso.ts` — slots a kit unit cannot declare).
+frozen at import, so a fixture spliced in later is not seen there), and the plugin-only login
+methods and SSO policy (`/auth/methods`, `units/sso.ts` — slots a kit unit cannot declare). The
+peer extension points' deprecated zero-context forms (`plugins/api/peers.ts`; their forms,
+`extensions(ctx, key)`, read `ctx.units`) read the assembled app (`units/app-units.ts`), as
+`@/plugins/api` does: neither server-side plugin entry loads the barrel, so a plugin's test may
+import the plugin's own entry first. A test has the app loaded for it: before each file's imports
+in the shared-registry projects (`tests/shared-setup.ts`), after them in an isolated project when
+the file imported the plugin API (`tests/test-app.ts`).
 
 ## 21. The kit's API: what is public, who acts, what conformance proves
 
