@@ -59,7 +59,8 @@ const SLICE_PACKAGE: Record<keyof typeof SLICES, string> = {
 }
 /**
  * Every kit table file: each package's `tables/` folders (an area's, and its `internal/`'s), and
- * kit-core's column helpers and row-level security builder, which its slice re-exports.
+ * kit-core's column helpers and row-level security builder, which its slice re-exports, and
+ * kit-agents' SQL supplements, which its slice re-exports for the migrator.
  */
 const tableFiles = () =>
   [
@@ -68,6 +69,7 @@ const tableFiles = () =>
     ),
     kitFile('kit-core/db/internal/columns'),
     kitFile('kit-core/db/internal/rls'),
+    kitFile('kit-agents/supplements'),
   ].sort()
 
 interface Before {
@@ -75,6 +77,12 @@ interface Before {
   kit: string[]
   relations: Record<string, Record<string, unknown>>
 }
+
+/**
+ * Names the barrel gained after the split, on purpose: kit-agents' SQL supplements, which the
+ * migrator reads from the composed schema.
+ */
+const ADDED_SINCE = new Set(['AGENTS_SQL_SUPPLEMENTS const', 'AI_USAGE_AGENT_RUN_FK const'])
 
 const before: Before = JSON.parse(
   readFileSync(path.join(import.meta.dirname, 'fixtures/schema-barrel-before.json'), 'utf8')
@@ -124,7 +132,9 @@ function relationsNow(): Before['relations'] {
 
 describe('the schema barrel across its split into package slices', () => {
   it('exports the same names, of the same kinds', () => {
-    expect(exportsOf(BARREL).filter(e => !added.has(e))).toEqual(before.barrel)
+    expect(exportsOf(BARREL).filter(e => !added.has(e) && !ADDED_SINCE.has(e))).toEqual(
+      before.barrel
+    )
   })
 
   it('leaves the declared plugin entry `@/db/schema/kit` unchanged', () => {

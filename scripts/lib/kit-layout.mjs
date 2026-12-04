@@ -175,7 +175,7 @@ export const LAYOUT = Object.freeze({
       config:
         'the config builder every package declares its slice with, the config type registry, the var readers',
       crypto: 'ids, random tokens, one-way hashes and the canonical JSON they hash',
-      db: 'the database client, tenant scoping, row-level security, the column helpers every table uses',
+      db: 'the database client, tenant scoping, row-level security, the column helpers every table uses, the SQL supplements',
       email: 'outbound transactional email, the inbound email dispatcher, recipient addresses',
       events: 'plugin events: the registry, emit, subscribers and delivery',
       features:
@@ -431,6 +431,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'features/flags.ts':
         'the one definition of `hasFeature`, public: kit-sdk re-exports it, where it had its own copy',
+      'db/supplements.ts':
+        'the SQL supplement declaration, public: every unit declares its own with it and the migrator reads them from the composed schema',
     },
     crossed: {
       'files/files.ts': 'kit-ai',

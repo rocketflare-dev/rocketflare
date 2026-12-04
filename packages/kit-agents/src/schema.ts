@@ -16,3 +16,5 @@ export * from './runs/tables/agent-runs'
 export * from './runtime/tables/agent-run-decisions'
 export * from './runtime/tables/agent-run-effects'
 export * from './runtime/tables/agent-run-turns'
+// SQL the table files cannot declare; `pnpm db:migrate` applies it after the migrations.
+export * from './supplements'

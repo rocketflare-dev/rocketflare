@@ -367,7 +367,8 @@ t(tenant_id, id)` BEFORE the `UNIQUE (tenant_id, id)` on `t` it depends on ("the
 constraint matching given keys"); move the foreign key statement after the UNIQUE by hand, before
 the file is applied (the scratch check is what catches it).
 
-`db:migrate` = `db-roles --phase=role` → `migrate.ts` → `db-roles --phase=grants`. Role first
+`db:migrate` = `db-roles --phase=role` → `migrate.ts` (the migrations, then the SQL supplements,
+below) → `db-roles --phase=grants`. Role first
 because a policy's `TO rocketflare_app` needs the role to exist; grants after because `REVOKE` can
 only name tables that exist. Both halves are idempotent. `db:migrate:ci` is the same without dotenv
 (env from the GitHub Environment). `packages/kit-tools/src/database/migrate.ts` rewrites a Neon `-pooler` host to
@@ -376,13 +377,40 @@ the direct host so DDL never hits a pooled backend.
 Never hand-edit an applied migration or `apps/web/migrations/meta/`. Custom SQL (an extension, a
 fact table) is a generated file edited before it is applied, journal intact.
 
-**SQL supplements**: a constraint a table file cannot declare, because naming its target would
-import a higher kit package's table, is kept as SQL in that higher package
-(`packages/kit-agents/src/supplements.ts`: the `ai_usage.agent_run_id` foreign key). drizzle-kit
-never sees it, so it never generates it nor drops it again; the migration that removed it from the
-snapshot runs the supplement instead of the `DROP`, and
-`apps/web/tests/api/schema-supplements.test.ts` proves each one is in the history and in the
-migrated database.
+**SQL supplements** (`@rocketflare/kit-core/db/supplements`): a database object a table file
+cannot declare, kept as SQL by the unit that owns it and applied by `migrate.ts` after the
+migrations, **on every run**, in one transaction: the kit's units in their composed order, then
+any other unit by id, each unit's in declaration order. Today there is one,
+`packages/kit-agents/src/supplements.ts`: the `ai_usage.agent_run_id` foreign key, which kit-ai's
+table cannot name because `agent_runs` is a higher package's. The migrator finds them in the app's
+schema barrel (`apps/web/src/db/schema/index.ts`, beside the migrations folder): a unit's schema
+slice exports `sqlSupplements(unitId, [...])` beside its tables, so a copy that removes the unit's
+schema line drops its supplements with its tables. A failing one fails `db:migrate`, naming the
+unit and the supplement, and none of them is applied. `runMigrations({ schema: false })` skips them
+(a test applying a history only part of the way).
+
+- **Supplement or migration?** The app's own objects (its domains', any one-off backfill or data
+  fix) are a custom migration in the app's journal: `pnpm db:generate --custom`, edited before it
+  is applied. A kit package (and, later, a sealed plugin engine) ships no migration, so an object it
+  needs that `db:generate` cannot write is a supplement: an extension, a function, a trigger, a
+  view, a grant, a cross-package constraint.
+- **Idempotent, in both senses:** running it again on a database that has its object changes
+  nothing, and a changed statement in a later release changes the object. `CREATE OR REPLACE`
+  (function, view, trigger), `IF NOT EXISTS` (extension, index), or a `DO` block that checks the
+  catalogue (a constraint). A kind with no `OR REPLACE` that must change takes a new name, and the
+  supplement drops the old one `IF EXISTS`. One statement each; nothing Postgres refuses inside a
+  transaction (`CONCURRENTLY`, `VACUUM`).
+- **Roles:** it runs as the migration owner, like the migrations, so the owner owns what it makes;
+  the grants phase after it gives the app role its tables, views and sequences. A function is
+  executable by every role unless the supplement revokes it; never `SECURITY DEFINER` over a
+  tenant table (the owner bypasses row-level security). A policy names the role through `APP_ROLE`.
+- **Retiring one** leaves its object in every database that ran it: the release that retires it
+  replaces it with a supplement that drops the object `IF EXISTS`.
+- `apps/web/tests/api/schema-supplements.test.ts` proves the composed list, that the migrated
+  database holds each object, that migrating again changes nothing in the catalogue, and that a
+  failure is named and rolled back. The migration that took the foreign key out of drizzle's
+  snapshot (`0046`) runs the same statement in place of the `DROP` drizzle-kit wrote; a copy that
+  had applied that `DROP` gets the key back on its next `db:migrate`.
 
 Tests migrate a throwaway database on 5433 (this checkout's own, `<.env.test db>_<hash>`, created on
 first use) from `packages/kit-testkit/src/setup/setup.ts`, never Neon (the conformance pass under `neon` goes
