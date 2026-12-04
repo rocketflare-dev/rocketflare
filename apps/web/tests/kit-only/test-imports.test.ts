@@ -72,7 +72,7 @@ function tierOf(repoRoot: string, file: string, cache: Map<string, Record<string
 }
 
 /** Every import of every scanned file in `files`, judged; `checked` counts the kit imports read. */
-export function testImportProblems(
+function testImportProblems(
   repoRoot: string,
   files: readonly string[],
   exceptions: Record<string, string> = {}
