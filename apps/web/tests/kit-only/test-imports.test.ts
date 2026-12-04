@@ -40,10 +40,7 @@ const isScanned = (f: string) =>
  * An import the rule allows by name, with the reason. Shrink this list; never grow it to make a
  * red check green.
  */
-const EXCEPTIONS: Record<string, string> = {
-  'apps/web/tests/api/schema-supplements.test.ts -> packages/kit-agents/src/supplements.ts':
-    'the SQL supplements move to kit-tools in their own slice, which owns this test and the module',
-}
+const EXCEPTIONS: Record<string, string> = {}
 
 const MOCKS = /vi\.(?:mock|doMock|unmock|importActual|importMock)\(\s*['"]([^'"]+)['"]/g
 

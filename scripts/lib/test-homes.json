@@ -1581,7 +1581,7 @@
     "home": "app",
     "kind": "left",
     "rule": "named",
-    "reason": "moved to kit-core with the SQL supplements runner"
+    "reason": "left for the SQL supplements slice, which owns this test and its module"
   },
   {
     "from": "apps/web/tests/api/security/agent-run-budget-accounting.test.ts",
