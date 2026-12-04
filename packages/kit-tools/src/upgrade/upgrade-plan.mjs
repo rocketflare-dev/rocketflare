@@ -127,6 +127,7 @@ const APP_KEYS = Object.freeze([
   'localEdits',
   'guard',
   'surfaces',
+  'replanted',
 ])
 
 const latin1 = buf => Buffer.from(buf).toString('latin1')

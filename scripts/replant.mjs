@@ -29,6 +29,10 @@ export const COMMANDS = Object.freeze({
   plant: 'phase 2: a new branch and worktree with the 1.0 tree in the copy’s names',
   status: 'where a replant stands: its phases and its items by state',
   refresh: "the copy's main moved on: its new commits as items",
+  'carry-migrations':
+    "the database, before generating: the carried migrations take the kit's role name",
+  'db-check': 'the database, after generating: refuses destructive SQL without a recorded reason',
+  parity: 'the database, after migrating: two databases compared, row counts to policies',
 })
 
 export const USAGE = `usage: node scripts/replant.mjs <command> [args] [--help]

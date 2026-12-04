@@ -361,7 +361,8 @@ These hold for every table: a kit package's, a domain's and a plugin's.
 `pnpm db:generate` (`packages/kit-tools/bin/db-generate.ts`) runs `drizzle-kit generate` and, when that
 wrote a migration, applies EVERY migration to a scratch database it creates beside the local dev
 one and drops (never the dev data, never the test database, never a non-local URL: skipped with a
-note), and names, in plain words, the statement Postgres refused. Not part of the gate. After a
+note), and names, in plain words, the statement Postgres refused. A `rocketflare_app` it had to
+create for that check is dropped again after it. Not part of the gate. After a
 hand fix, `pnpm db:generate --check` runs the check alone.
 
 **drizzle-kit gotcha:** in one migration it can emit a composite `FOREIGN KEY … REFERENCES
@@ -373,8 +374,13 @@ the file is applied (the scratch check is what catches it).
 below) → `db-roles --phase=grants`. Role first
 because a policy's `TO rocketflare_app` needs the role to exist; grants after because `REVOKE` can
 only name tables that exist. Both halves are idempotent. `db:migrate:ci` is the same without dotenv
-(env from the GitHub Environment). `packages/kit-tools/src/database/migrate.ts` rewrites a Neon `-pooler` host to
-the direct host so DDL never hits a pooled backend.
+(env from the GitHub Environment). `packages/kit-tools/src/database/migrate.ts` rewrites a Neon
+`-pooler` host to the direct host so DDL never hits a pooled backend.
+
+In an app replanted from 0.x, `.rocketflare.json` `replanted.legacyRole` names its old
+`<snake>_app`, and the role phase renames it to `rocketflare_app` first, only when the old role
+alone exists. It never drops a role, and refuses a live or logged-in old role (`docs/RLS.md`
+"After a replant"). Never write a migration or supplement that renames or drops the app role.
 
 Never hand-edit an applied migration or `apps/web/migrations/meta/`. Custom SQL (an extension, a
 fact table) is a generated file edited before it is applied, journal intact.

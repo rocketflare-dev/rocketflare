@@ -1196,3 +1196,91 @@ files in 13 packages), `pnpm typecheck` green (13.9 s), `pnpm lint` green (482 f
 failed two 5 s timeouts at a load average of 43 (each test 210 ms alone), then `pnpm gate test`
 passed (34 s: 1,450 web tests, 236 api, 20 driver) and `pnpm gate build` passed. The copy's
 refs, HEAD, index and every tracked file were byte-identical before and after.
+
+---
+
+## As built: R5, the database
+
+Built on `kit/b4-r5`. What ships in 1.0.0 (kit-tools, reaches every app): the role phase's legacy
+rename in `packages/kit-tools/src/database/db-roles.ts` (`legacyRole`, `legacyRoleFromManifest`;
+`bin/db-roles.ts` passes it from `.rocketflare.json`), the `replanted` key's schema in
+`packages/kit-tools/src/upgrade/release-manifest.mjs` (`KIT_APP_ROLE`, `legacyRoleProblem`,
+`replantedProblems`, `readReplanted`; format stays 1; `upgrade-plan.mjs` keeps the key), and a fix
+to `bin/db-generate.ts` (below). Kit-only: `scripts/replant/` (lexer, destructive check, carry,
+parity), `docs/replant/database.md` (the runbook) and `apps/web/tests/kit-only/replant-database.test.ts`.
+An app with no `replanted` key runs byte-for-byte the statements it ran before
+(`packages/kit-tools/tests/api/fixtures/db-roles-statements.json`, recorded before the change).
+
+**The assumptions, on Postgres 17** (each a test that stays in the suite:
+`packages/kit-tools/tests/api/db-roles-legacy.test.ts`, under `postgres` and `neon` through the
+local proxy):
+
+| Assumption | Result |
+|---|---|
+| Grants, default privileges, sequence grants, schema usage, memberships and policies follow `ALTER ROLE … RENAME` | **Proved.** Same OID; every catalog row names the OID, so all of them follow, in every database on the server |
+| MD5 vs SCRAM | **Proved.** Postgres clears an MD5 password on rename (a notice says so); a SCRAM one survives. The login step sets it again from `APP_DATABASE_URL` |
+| Who may rename | **Proved.** Postgres 16+: `CREATEROLE` plus admin option on the role. The creator holds it (granted by the bootstrap superuser); anyone else gets 42501, which the role phase turns into the superuser's statement |
+| Active sessions | **Proved, and refused.** The rename succeeds with a session connected as the role; that session carries on under the new name, and new logins with the old name fail. The role phase refuses while `pg_stat_activity` shows one |
+| In a transaction with the migrations | **Disproved as framed.** `ALTER ROLE … RENAME` is transactional (rolled back with its transaction, shown), and runs inside the role phase's own transaction, before `create role`. The migrations are a separate process and transaction (drizzle runs all pending files in one, the supplements in another). A failed migration leaves the rename in place, which the next 1.0 migrate reads as "already" |
+| Neon | **Not verifiable locally.** The proxy proves the `neon` driver path, not Neon's control plane. On Neon the owner is a `neon_superuser` member with `CREATEROLE`, not a superuser; that it may rename a role it created by SQL is expected from Postgres's rule, unmeasured. Roles are per branch |
+| `enforce` | **Refusal built.** The kit never connects as the role (the app-role connection is "not wired yet"), so only an app that wired its own is exposed. The role phase refuses an old role that can log in until `APP_DATABASE_URL` names `rocketflare_app`, and gives the five-step order (off → credential → migrate → Worker credential → enforce) |
+| drizzle-kit on a role-only policy change | **`ALTER POLICY … TO`, never drop-and-create**, measured: 51 statements on a 0.51.4 folder |
+
+**Where the settled design was wrong or unsafe, and what was built instead.**
+
+1. **"Migrations carry over, never rewritten" breaks every fresh database.** A carried folder's
+   `CREATE POLICY … TO "<snake>_app"` fails with "role does not exist" wherever the database is
+   made from nothing and only `rocketflare_app` exists: CI, a new environment, the test
+   databases, `db:generate`'s scratch check (shown: the uncarried folder fails, the carried one
+   builds). Built: `carryMigrations` rewrites the role identifier in the SQL files and in the
+   snapshots' policy roles, refusing any other mention; the journal is untouched. Applied bytes
+   change, but drizzle's migrator never compares stored hashes, so no database re-runs anything.
+   Because the snapshots move too, `db:generate` emits no policy statement at all (instead of 51
+   `ALTER POLICY`s, each an ACCESS EXCLUSIVE lock inside one migration transaction).
+2. **`db:generate`'s scratch check left `rocketflare_app` behind** on a server that lacked it. In
+   a replanted app that made every later migrate the "both exist" case: nothing renamed, policies
+   on the old role. Found by the end-to-end run; fixed in kit-tools (it drops the role only if it
+   made it, and only while nothing uses it). This ships in 1.0.0.
+3. **"Both exist" no longer converges by itself.** With the carry, no migration moves the
+   policies, so a database where both roles exist keeps them on the old one. In `off` that is
+   invisible; in `enforce` the app role reads nothing (fail-closed). The role phase prints the
+   counts and what to check. Not built: a statement moving them, which would be a second, silent
+   path to the same state the rename reaches.
+4. **The replant preflight's "acknowledge the runbook" for `enforce`** is replaced by catalog
+   evidence in the role phase itself (LOGIN, live sessions, `APP_DATABASE_URL`), which also
+   covers every later environment, not only the one the replant ran in.
+5. **Tests** are a new file, `db-roles-legacy.test.ts` (33 tests), not five cases in
+   `db-roles.test.ts`: they need a non-superuser owner and their own scratch database.
+
+**The end-to-end, measured** (2026-12-04, two containers of my own: `pgvector/pgvector:pg17` and
+the pinned local Neon proxy, because `rocketflare_app` already exists on the shared test server).
+A clone of 0.51.4 renamed to a fixture app (`fixture_r5x_app`, 54 policy references in 46
+migrations); the replant tree is this branch renamed the same way, its migrations replaced by the
+0.51.4 folder and `replanted` added. Owner: a non-superuser with `CREATEROLE`.
+
+| Step | `postgres` | `neon` (proxy) |
+|---|---|---|
+| (a) 0.51.4 `db:migrate` / `seed --demo` | 4.3 s / 3.0 s | 5.8 s / 3.9 s |
+| `db:generate` without the carry | 51 `ALTER POLICY` + FK drop + 9 additive (4.3 s) | — |
+| `carry-migrations --apply` | 1 624 references in 72 files, 0.3 s | (same tree) |
+| `db:generate` after it | FK drop + 9 additive (= kit 0047 + 0048); scratch check passes, 6.4 s | — |
+| `db-check` | exit 1 naming the FK drop; with `--remove-superseded` exit 0, 0.06 s | — |
+| (b) 1.0 `db:migrate` | "renamed", 2.0 s; OID kept; FK recreated by the supplement | refused first (below), then "renamed", 2.4 s |
+| (c) parity, `--role-map` | equal: 58 tables, 445 rows, 47 tenant tables, 51 policies, 672 grants, 6 default privileges | equal, same counts |
+| (d) policies / isolation as `rocketflare_app` | all 51 on it; 73 checks, 0 failures, cross-tenant insert 42501 | the same |
+| (e) reverse rename, 0.51.4 `db:migrate` | works (8.8 s); parity equal but for LOGIN set by the 1.0 run's password | works (2.5 s); parity equal |
+
+The `neon` run met two real cases on its own: the role is server-wide, so the `postgres` run's
+rename and undo had already acted on the second database's policies; and that run had given the
+role a password, so the `neon` migrate refused ("it can log in…") until `APP_DATABASE_URL` named
+`rocketflare_app`. The 1.0 tree's `rls-coverage.test.ts` also passed on a fresh database built
+from the carried folder on that server.
+
+**Not verified:** Neon's control plane (rename rights on a real branch, branch inheritance), a
+real copy's database (no private data was used), a copy with more than 0.51's migrations or with
+plugin tables beyond the examples, an app in `enforce` end to end, and Hyperdrive.
+
+**For R3/R4:** R4 calls `carryMigrations(dir, legacyRole, { write: true })` after it copies
+`migrations/`, and `removeSupersededDrops` plus the `db-check` after `db:generate`. R3 dispatches
+`db-check`, `parity` and `carry-migrations` (`docs/replant/database.md`). R5 owns the `replanted`
+schema; R3/R4 write it in that shape.

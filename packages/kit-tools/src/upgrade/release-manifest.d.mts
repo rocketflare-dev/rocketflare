@@ -195,3 +195,22 @@ export function readKitManifest(root: string): Record<string, unknown> | null
 export function isKitRepository(kitManifest: unknown): boolean
 export const KIT_MANIFEST_FORMAT: number
 export function kitManifestProblem(kitManifest: unknown): string | null
+export const KIT_APP_ROLE: 'rocketflare_app'
+export const LEGACY_ROLE_RE: RegExp
+export const REPLANTED_NOTE: string
+/** `.rocketflare.json` `replanted`: the record a replant from 0.x leaves. */
+export interface Replanted {
+  /** The 0.x release the app was replanted from. */
+  from: string
+  /** The date of the replant, YYYY-MM-DD. */
+  at: string
+  /** The app's 0.x database role, `<snake>_app`, which the role phase renames to `rocketflare_app`. */
+  legacyRole: string
+  [field: string]: unknown
+}
+export function legacyRoleProblem(role: unknown): string | null
+export function replantedProblems(replanted: unknown): string[]
+export function readReplanted(kitManifest: unknown): {
+  replanted: Replanted | null
+  problems: string[]
+}
