@@ -962,8 +962,11 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
       continue
     }
     const written = withCarried(rel, after)
-    write(plan, rel, written, 'scaffold')
     scaffold[rel] = hashOf(rel, nextNormalised(rel, written))
+    // The release changed the kit's file, and rendered into this app it is still the same bytes
+    // (a root `package.json` whose only change was the kit's version): nothing to write.
+    if (sameBytes(written.bytes, app.bytes) && written.kind === app.kind) continue
+    write(plan, rel, written, 'scaffold')
     plan.scaffold.replaced.push({ path: rel })
   }
   const wasUntouched = rel => {
@@ -1017,16 +1020,18 @@ function planTiersForm(plan, { root, target, kitManifest }) {
 }
 
 /**
- * The examples and features the app removed: a surface the base release shipped whose anchor the
- * app no longer has. `[{ id, matches(rel) }]`, from the target's surface list (its paths are the
- * ones a new file is checked against).
+ * The parts whose new files an upgrade does not add: an example or feature the base release
+ * shipped whose anchor the app no longer has (the app removed it), and an example new in the
+ * target (examples reach a fresh copy only; an app takes one by hand). `[{ id, matches(rel) }]`,
+ * from the target's surface list (its paths are the ones a new file is checked against).
  */
 function removedSurfaces(root, base, target) {
   const baseIds = new Set((base.treeManifest?.surfaces ?? []).map(s => s.id))
   const out = []
   for (const s of target.treeManifest?.surfaces ?? []) {
-    if (!baseIds.has(s.id) || typeof s.anchor !== 'string') continue
-    if (existsSync(path.join(root, s.anchor))) continue
+    if (typeof s.anchor !== 'string') continue
+    const arriving = !baseIds.has(s.id)
+    if (arriving ? s.kind !== 'example' : existsSync(path.join(root, s.anchor))) continue
     const globs = Array.isArray(s.paths) ? s.paths : []
     out.push({ id: s.id, matches: rel => matchesAny(rel, globs) })
   }
@@ -1125,7 +1130,7 @@ function planReport(plan, { root, base, target, ownership }) {
       return Object.fromEntries(
         ['dependencies', 'devDependencies']
           .flatMap(s => Object.entries(pkg?.[s] ?? {}))
-          .filter(([n]) => /^@rocketflare\/(kit-|plugin-)/.test(n))
+          .filter(([n]) => ['@rocketflare/kit-', '@rocketflare/plugin-'].some(p => n.startsWith(p)))
       )
     }
     const before = deps(base.dir)

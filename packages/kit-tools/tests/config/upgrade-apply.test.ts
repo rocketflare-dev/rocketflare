@@ -9,6 +9,7 @@ import { readFileSync, rmSync } from 'node:fs'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
 import { readLock } from '../../src/upgrade/release-manifest.mjs'
+import { overrideLines, withOverrides, withoutOverrides } from '../../src/upgrade/upgrade-plan.mjs'
 import { EXIT, verifyTree } from '../../src/upgrade/verify-lib.mjs'
 import {
   type Copy,
@@ -99,8 +100,18 @@ beforeAll(() => {
     'docs/upgrades/1.0.1.md': NOTE,
     'docs/ledger/kit-alpha.json': `${JSON.stringify({ rows: { 'kit-alpha/./alpha#alpha1': { kind: 'const', tier: 'public', hash: 'h2', refs: [] }, 'kit-alpha/./alpha#alpha21': { kind: 'const', tier: 'public', hash: 'h3', refs: [] } } }, null, 2)}\n`,
   })
+  // 1.0.2 also brings a new example, which an app never receives.
+  const manifest = JSON.parse(kit.read('.rocketflare.json'))
+  manifest.surfaces.push({
+    id: 'example-gadget',
+    kind: 'example',
+    anchor: 'apps/web/src/gadget/index.ts',
+    paths: ['apps/web/src/gadget/**'],
+  })
   kit.release('1.0.2', {
     'apps/web/src/home.ts': "export const title = 'Rocketflare'\nexport const home = '/'\n",
+    'apps/web/src/gadget/index.ts': 'export const gadget = 1\n',
+    '.rocketflare.json': `${JSON.stringify(manifest, null, 2)}\n`,
   })
   // Fetch once into the template's mirror; each test then works offline on its own clone.
   const first = upgrade(copy, ['--to', '1.0.1'])
@@ -243,6 +254,10 @@ describe('the central case: a release taken with no merge', () => {
     expect(r.plan.packages.patched[0].drift).toEqual([])
     expect(r.commands.at(-1)).toBe('node packages/kit-tools/bin/test-tiers.mjs --write')
     expect(copy.read('apps/web/src/home.ts')).toContain("home = '/'")
+    expect(r.plan.scaffold.skippedSurface).toEqual([
+      { path: 'apps/web/src/gadget/index.ts', surface: 'example-gadget' },
+    ])
+    expect(copy.exists('apps/web/src/gadget/index.ts')).toBe(false)
   })
 
   it('a failing command stops the run; the report names what is left and how to undo', () => {
@@ -286,5 +301,32 @@ describe('the central case: a release taken with no merge', () => {
     copy.git('clean', '-fd')
     expect(gitStatus(copy.root)).toBe('')
     expect(snapshot(copy.root)).toEqual(before)
+  })
+})
+
+describe("the app's dependency overrides, carried through pnpm-workspace.yaml", () => {
+  const WORKSPACE =
+    "packages:\n  - apps/*\noverrides:\n  zod: 4.1.0\n  'vite>esbuild': 0.25.1\nonlyBuiltDependencies:\n  - esbuild\n"
+
+  it('reads the entry lines that pin a name, a parent>child selector by its child', () => {
+    expect(overrideLines(WORKSPACE, ['zod'])).toEqual(['  zod: 4.1.0\n'])
+    expect(overrideLines(WORKSPACE, ['esbuild'])).toEqual(["  'vite>esbuild': 0.25.1\n"])
+    expect(overrideLines(WORKSPACE, [])).toEqual([])
+    expect(overrideLines('packages:\n  - apps/*\n', ['zod'])).toEqual([])
+  })
+
+  it('takes them out (dropping an emptied block) and puts them back in a release that has none', () => {
+    const without = withoutOverrides(WORKSPACE, ['zod', 'esbuild'])
+    expect(without).toBe('packages:\n  - apps/*\nonlyBuiltDependencies:\n  - esbuild\n')
+    expect(withoutOverrides(WORKSPACE, ['zod'])).not.toContain('zod')
+    const back = withOverrides(without, overrideLines(WORKSPACE, ['zod']))
+    expect(back).toBe(`${without}overrides:\n  zod: 4.1.0\n`)
+  })
+
+  it("replaces the release's own entry for the same selector, keeping the others", () => {
+    const release = 'overrides:\n  zod: 4.2.0\n  undici: 7.0.0\n'
+    expect(withOverrides(release, ['  zod: 4.1.0\n'])).toBe(
+      'overrides:\n  undici: 7.0.0\n  zod: 4.1.0\n'
+    )
   })
 })

@@ -825,6 +825,8 @@ async function staleLedgerFiles(repoRoot) {
 
 /** Files git would track under `packages/kit-*` that are not committed: none may be at a release. */
 export function untrackedPackageFiles(repoRoot) {
+  // Not a git checkout (a test's scratch tree): nothing can be tagged, so nothing to hold back.
+  if (!existsSync(path.join(repoRoot, '.git'))) return []
   const out = execFileSync(
     'git',
     ['ls-files', '--others', '--exclude-standard', '-z', '--', 'packages/kit-*'],

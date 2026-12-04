@@ -1114,7 +1114,10 @@ export const LAYOUT = Object.freeze({
         'wrangler-dev.mjs',
       ]),
     },
-    large: {},
+    large: {
+      upgrade:
+        'one family over one record: verify, own and upgrade all read the release manifest, the lock, the ownership record and the patch format, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
+    },
     single: {
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
     },

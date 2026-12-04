@@ -1161,7 +1161,7 @@ The tooling a copy keeps: one command per pnpm script (`bin/`, beside `src/`) an
 | `seed/` | 3 | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | 7 | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
 | `setup/internal/` | 2 | kit-internal modules of `setup/` |
-| `upgrade/` | 22 | the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
+| `upgrade/` | 22 | the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split *Size: one family over one record: verify, own and upgrade all read the release manifest, the lock, the ownership record and the patch format, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it.* |
 | `upgrade/internal/` | 2 | kit-internal modules of `upgrade/` |
 
 <details><summary>Every file</summary>

@@ -162,8 +162,9 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     list(s.appFileThere, f => `${code(f.path)}: the release's file is ${at(f.kit)}`)
   )
   section(
-    'New files skipped: they belong to a part the app removed',
-    list(s.skippedSurface, f => `${code(f.path)} (${f.surface})`)
+    'New files skipped: they belong to a part the app removed, or to an example',
+    list(s.skippedSurface, f => `${code(f.path)} (${f.surface})`),
+    'An example reaches a fresh copy only: take one by hand from the release tree, `.upgrade/<version>/tree/`.'
   )
   section('.rocketflare.json', [
     ...list(plan.manifestKeys.updated, k => `${code(k)}: the release's value`),

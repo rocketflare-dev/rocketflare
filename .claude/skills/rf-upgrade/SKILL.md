@@ -1,6 +1,6 @@
 ---
 name: rf-upgrade
-description: Port later Rocketflare kit releases into this app — fetches the kit, translates its diff into your names, skips everything belonging to parts you deleted, and walks the manual decisions. Use when someone asks to upgrade Rocketflare, pull in kit improvements, or check what is new in the kit.
+description: Port later Rocketflare kit releases into this app — on 1.x, plans and applies a release (sealed packages replaced, patches re-applied, untouched scaffold replaced) and walks the report; on 0.x, translates the kit's diff into your names, skips parts you deleted, and walks the manual decisions. Use when someone asks to upgrade Rocketflare, pull in kit improvements, or check what is new in the kit.
 argument-hint: "[--to <version>]"
 ---
 
@@ -69,10 +69,46 @@ ships, §18 "Replant: how an existing copy crosses" of the kit's `docs/plans/hyb
 and with no `--to` it plans the newest 0.x release instead. Do not try to port 1.0 note by note;
 take the 0.x fixes, and tell the person a replant is a separate piece of work they start.
 
-**A copy on 1.0 or later has no upgrader yet.** Its `pnpm kit:upgrade` runs `scripts/upgrade.mjs`,
-which from 1.0 is only the refuser a 0.x copy's upgrader reaches: it says the 0.x upgrader is
-retired, exits 1 and writes nothing. The rest of this skill describes the 0.x upgrader. In such a
-copy, stop here and tell the person the 1.x upgrader has not shipped.
+**A copy on 1.0 or later** (`kit.version` 1.x, a `.rocketflare.lock.json` at the root): follow
+"On 1.x" below and skip steps 2–5, which describe the 0.x upgrader. Steps 6 and 7 apply to both.
+
+## On 1.x: plan, apply, read the report
+
+The 1.x upgrader never merges. It replaces each sealed package with the release's, re-applies
+the app's patches, replaces a scaffold file only when the app has not changed it since birth (or
+the last upgrade), and leaves everything else alone with the kit's diff for you to read.
+
+```
+pnpm kit:upgrade [--to X.Y.Z]                  # the plan: writes only .upgrade/
+```
+
+Read `.upgrade/<version>/report.md` with the person: one section per class, each naming files.
+A refusal exits 1, says why and names the ways out; nothing in the app was written. The common
+ones: a dirty tree (commit first), `kit:verify` not clean (record the difference with
+`pnpm kit:own`, or undo it), and **a patch that does not apply** to the new release: the report
+names the patch and its hunks. Do not edit `patches/*.patch` by hand: release the package
+(`pnpm kit:own <package> release --apply`), upgrade, then re-make the change and
+`pnpm kit:own <package> patch --save --apply`; or eject it. Ask the person which.
+
+```
+pnpm kit:upgrade --to X.Y.Z --apply            # writes, then install, generators, migration, verify, gate
+```
+
+Then, from the report:
+
+1. **Scaffold files the app changed**, **the app deleted**, **the app's own since birth**,
+   **copied-out files whose original changed**, **ejected packages**: each has a diff under
+   `.upgrade/<version>/diffs/`. Read each with the person and carry over what applies, by hand.
+   Never copy the kit's whole file over the app's.
+2. **What a person must do**: each porting note's steps, in order.
+3. **Database**: read the generated `apps/web/migrations/*_kit-<version>.sql`, then
+   `pnpm db:generate --check` and `pnpm db:migrate`. Never edit a migration the kit did not write.
+4. **Where it got to**: when a command failed, fix the cause and run the "To finish" line. To
+   abandon it: `git checkout -- . && git clean -fd && pnpm install`.
+5. Commit the upgrade as one commit, `Upgrade Rocketflare to X.Y.Z`. The upgrader never commits.
+
+`.upgrade/` is a cache; `rm -rf .upgrade` is safe between runs. Release tags are not signed: the
+report names the release's commit, which the person can compare with the published one.
 
 ## 2. Plan
 
