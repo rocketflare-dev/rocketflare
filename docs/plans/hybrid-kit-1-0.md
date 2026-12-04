@@ -2509,6 +2509,22 @@ shown, file by file, before the move (S2) runs.
   the importing domain (the unit boundary failed the final gate once); the inventory's item
   estimate undercounts; a 0.52.3 copy prints its own older refusal. Not run: a Claude session
   following the skill; a real app.
+- **B4 R8 merged (2026-12-04, `kit/b4-r8`):** `node scripts/replant.mjs plugins <replant
+  worktree> [--check] [--plugin-source <dir>]`. The kit's reference plugin is 1.0's package;
+  a published plugin keeps its tree shape, each unedited file written as 1.0's `plugin add`
+  writes the release, each edited one kept with the 0.x names given back and a deferred
+  `plugin-edit` item; the app's own plugin goes through the import rewriter and is recorded
+  `appOwned`. One rule for "the app's own" (`pluginOrigin`): its `source.repo` is absent,
+  `local`, `.` or one of the copy's own remotes (0.51 recorded an app's plugin with its
+  repository like any other). The first 0.x app with real plugins on the 1.0 tree: a scratch
+  0.51.4 copy with analytics 3.18.0, web-knowledge 3.18.0 (one file edited) and an own
+  plugin replants to a tree where `kit:verify` is clean, `plugin check` has no failures,
+  `db:generate` emits nothing on a plugin's table, and the gate is green. **Found in 1.0's
+  test kit:** a tree plugin's server test whose first import enters the plugin reads the
+  server barrel half-loaded (`UnitListError`, 27 to 91 failures) until
+  `import '@/plugins/api/peers'` comes first; the step adds that line. Also found:
+  `plugin upgrade` on an `appOwned` tree surface says "no reachable source";
+  `plugin-list-agents.test.ts` fails when run alone.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
