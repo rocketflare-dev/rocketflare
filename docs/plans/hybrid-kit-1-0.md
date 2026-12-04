@@ -2382,6 +2382,21 @@ shown, file by file, before the move (S2) runs.
   with others. Open for the owner: `--accept-changed` per member; one-step tree-to-package
   upgrade (needs tree `remove` as a planner); a lock against two commands at once; the
   three-folder rule excludes a plugin that ships a host file elsewhere.
+- **B3 P7 merged (2026-12-04, `kit/b3-p7`): the kit side of B3 is complete.** The example
+  plugin is `packages/plugin-example-feature/` (`@rocketflare/plugin-example-feature`, at the
+  kit's version), sealed by the kit's own `release.json`: no `release.json` of its own, no
+  `plugins` row; verified, owned and upgraded as a kit package; its scaffold at its app paths
+  and, byte for byte, under the package's `scaffold/`. `pluginRootsOf` and thirteen tree-only
+  assumptions widened to both shapes. Convert and add write one surface record
+  (`packageSurfacePaths`); one definition of `uses` (`usesOfSources({ packages: true })`) for
+  export, convert and the declared-against-actual check. Found by the copy proof and fixed:
+  removing the example in a copy; `kit:verify` and `kit:upgrade` over a removed example;
+  `kit:release` now stamps every package's version (it never had). Proved on a renamed copy:
+  as born, a patch round trip, every example removed, every package ejected. 13 packages.
+  Left: P8 (kit 1.0.0, the owner's call), P9 to P12 (plugin majors, after 1.0.0), P13 (remove
+  the deprecated stubs and tree-plugin support). Small follow-ups: `plugin check <id>`
+  scoped to the named plugin; `--accept-changed=<member,…>`; a lock against two plugin
+  commands at once; the one-step tree-to-package upgrade before the first plugin major.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
