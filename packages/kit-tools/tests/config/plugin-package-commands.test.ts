@@ -315,6 +315,31 @@ describe('plugin add (a package)', () => {
     expect(plan.refusals[0].code).toBe('installed')
   })
 
+  it('checks release notes the release lists, and excuses only unlisted ones', () => {
+    const listed = pluginRepo()
+    made.push(listed.root)
+    listed.publish('1.0.0', V100, { listNotes: true })
+    const t = app()
+    const got = fetchPackageRelease({
+      root: t.root,
+      gitDir: listed.root,
+      ref: 'orders-v1.0.0',
+      subdir: SUBDIR,
+      id: ID,
+    })
+    if ('problems' in got) throw new Error(got.problems.join('\n'))
+    const r = readPackageRelease(got, { id: ID, version: '1.0.0' })
+    expect(r.problems).toEqual([])
+    expect(Object.keys(r.manifest.packages['plugin-orders'].files)).toContain(
+      'docs/upgrades/1.0.0.md'
+    )
+    // A listed note that changed is a changed file, not an excused one.
+    writeFileSync(path.join(got.dir, PKG, 'docs/upgrades/1.0.0.md'), 'changed\n')
+    expect(readPackageRelease(got, { id: ID, version: '1.0.0' }).problems).toEqual([
+      `changed ${PKG}/docs/upgrades/1.0.0.md`,
+    ])
+  })
+
   it('refuses a scaffold path the app ignores, so git could neither show nor undo it', () => {
     const t = app()
     t.write('.gitignore', `${read(t, '.gitignore')}apps/web/src/plugins/orders/\n`)

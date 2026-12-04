@@ -278,8 +278,8 @@ export function extractTree(gitDir, ref, dest, { fetch = true, prefix = '', into
  *
  * A plugin release is checked by the same rules: `read` reads its manifest
  * (`readPluginReleaseManifest(dir, 'plugin-<id>')`), `label` names it, its version is
- * `plugin.version`, and `ignore` leaves out the tree paths that are not installed (the release
- * notes beside the package).
+ * `plugin.version`, and `ignore` excuses a tree path the manifest does not list (the release
+ * notes beside the package); a listed file is checked whatever `ignore` says.
  * @param {string} dir
  * @param {string[]} files
  * @param {{ version?: string | null, read?: () => any, label?: string,
@@ -310,7 +310,6 @@ export function verifyReleaseTree(
   }
   const inTree = {}
   for (const rel of files) {
-    if (ignore?.(rel)) continue
     const placed = sealedPackageOf(rel)
     if (!placed || placed.file === ownManifestOf(placed.id)) continue
     inTree[placed.id] ??= {}
@@ -326,7 +325,8 @@ export function verifyReleaseTree(
       else if (tree[file] !== hash) problems.push(`changed ${PACKAGES_DIR}/${id}/${file}`)
     }
     for (const file of Object.keys(tree)) {
-      if (!(file in pkg.files)) problems.push(`extra ${PACKAGES_DIR}/${id}/${file}`)
+      if (file in pkg.files || ignore?.(`${PACKAGES_DIR}/${id}/${file}`)) continue
+      problems.push(`extra ${PACKAGES_DIR}/${id}/${file}`)
     }
     if (packageDigest(pkg.files) !== pkg.digest) {
       problems.push(`${PACKAGES_DIR}/${id}: the manifest's digest does not match its own files`)

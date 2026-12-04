@@ -122,7 +122,7 @@ export interface PluginRepo {
   publish(
     version: string,
     files: Record<string, string | null>,
-    options?: { tamper?: (dir: string) => void }
+    options?: { tamper?: (dir: string) => void; listNotes?: boolean }
   ): void
 }
 
@@ -139,13 +139,18 @@ export function pluginRepo(): PluginRepo {
       mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
       writeFileSync(path.join(dir, rel), text)
     }
+    const notes = () => {
+      mkdirSync(path.join(dir, 'docs/upgrades'), { recursive: true })
+      writeFileSync(
+        path.join(dir, `docs/upgrades/${version}.md`),
+        `# ${version}\n\n## Verify\n\nok\n`
+      )
+    }
+    // The notes listed in the release (built after them), or beside it, unlisted.
+    if (options.listNotes) notes()
     const manifest = buildPluginRelease(dir, { lister: 'walk' })
     writeFileSync(path.join(dir, 'release.json'), formatReleaseManifest(manifest))
-    mkdirSync(path.join(dir, 'docs/upgrades'), { recursive: true })
-    writeFileSync(
-      path.join(dir, `docs/upgrades/${version}.md`),
-      `# ${version}\n\n## Verify\n\nok\n`
-    )
+    if (!options.listNotes) notes()
     options.tamper?.(dir)
     git('add', '-A')
     git('commit', '-q', '-m', `orders ${version}`)
