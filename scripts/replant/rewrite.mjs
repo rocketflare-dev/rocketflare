@@ -232,9 +232,16 @@ export async function planRewrite(options) {
 
   // ---- the copy's files: which are its own, and where each goes
   // `own` (a measuring harness's, never the command's): paths to treat as the copy's own.
-  const forcedOwn = new Set(options.own ?? [])
-  const isKitFile = p => kitPin.has(p) && !isKitOnly(p) && !forcedOwn.has(p)
+  // `plugins` (the plugin step's, never the command's): the ids of app-owned plugins whose files,
+  // and only those, are rewritten in place; nothing is written and the texts come back as `texts`.
   const plugins = (prov.manifest.surfaces ?? []).filter(s => s.kind === 'plugin')
+  const onlyPlugins = options.plugins ? new Set(options.plugins) : null
+  const forcedOwn = new Set(options.own ?? [])
+  if (onlyPlugins) {
+    for (const p of copyTree.keys())
+      if (onlyPlugins.has(pluginOf(p, plugins)?.id) && CODE_FILE.test(p)) forcedOwn.add(p)
+  }
+  const isKitFile = p => kitPin.has(p) && !isKitOnly(p) && !forcedOwn.has(p)
   const pinDirs = foldersOf([...kitPin.keys()].filter(p => !isKitOnly(p)))
   const targetDirs = foldersOf(kitTarget.keys())
   const placeOf = p =>
@@ -243,6 +250,7 @@ export async function planRewrite(options) {
   const skipped = { plugin: 0, migrations: 0 }
   for (const p of [...copyTree.keys()].sort()) {
     if (isKitFile(p) || !CODE_FILE.test(p)) continue
+    if (onlyPlugins && !forcedOwn.has(p)) continue
     if (p.startsWith('apps/web/migrations/')) {
       skipped.migrations += 1
       continue
@@ -403,6 +411,7 @@ export async function planRewrite(options) {
       rmSync(stage, { recursive: true, force: true })
     }
   }
+  const texts = onlyPlugins ? new Map([...writes].map(([p, w]) => [p, w.text])) : null
   // A carried file already in the worktree: the same text is unchanged; the copy's own bytes,
   // untouched since the own-files carry put them there, are rewritten; any other text was edited
   // after an earlier run (an item fixed by hand) and is never overwritten.
@@ -426,7 +435,7 @@ export async function planRewrite(options) {
     }
   }
   const written = []
-  if (options.apply) {
+  if (options.apply && !onlyPlugins) {
     for (const [p, w] of writes) {
       const abs = path.join(worktree, p)
       if (!inside(worktree, abs))
@@ -464,8 +473,9 @@ export async function planRewrite(options) {
     summary: summarise(files, sortedItems),
     removed: removals,
     written,
+    ...(texts ? { texts } : {}),
   }
-  if (options.apply) {
+  if (options.apply && !onlyPlugins) {
     const report = path.join(worktree, ITEMS_FILE)
     mkdirSync(path.dirname(report), { recursive: true })
     writeFileSync(report, `${JSON.stringify(planJson(plan), null, 2)}\n`)

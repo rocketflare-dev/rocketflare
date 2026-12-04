@@ -61,6 +61,8 @@ export interface RewritePlan {
   /** Old paths of moved own files, the copy's bytes the own-files carry left there. */
   removed: string[]
   written: string[]
+  /** With `plugins`: each rewritten file's text, by path (nothing is written). */
+  texts?: Map<string, string>
 }
 export function planRewrite(options: {
   worktree: string
@@ -77,6 +79,8 @@ export function planRewrite(options: {
   maps?: Maps
   /** Measuring only: these copy paths as the own files, in place of the computed list. */
   own?: string[]
+  /** The plugin step's: these app-owned plugins' files alone, rewritten in place, never written. */
+  plugins?: string[]
 }): Promise<RewritePlan>
 export function summarise(files: RewriteFile[], items: RewriteItem[]): RewriteSummary
 export function planJson(plan: RewritePlan): RewritePlan

@@ -75,3 +75,10 @@ export function surfaceOf(
 export function pluginUpstreamPath(p: string, id: string, subdir: string): string
 export function pluginOf<S extends { paths?: readonly string[] }>(p: string, plugins: readonly S[]): S | null
 export function repoKey(url: string | null | undefined): string | null
+/** Where an installed plugin came from: the kit, the app itself, or elsewhere. */
+export function pluginOrigin(
+  surface: { id?: string; source?: { repo?: string | null } | null } | null | undefined,
+  opts: { kitRepo?: string | null; pinPluginIds?: ReadonlySet<string>; copyRepos?: readonly string[] }
+): 'kit' | 'app' | 'external'
+/** The `repoKey` of each remote in `git remote -v` output. */
+export function remoteKeysOf(gitOut: string | null | undefined): string[]

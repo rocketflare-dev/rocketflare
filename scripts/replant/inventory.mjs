@@ -39,9 +39,11 @@ import {
   itemId,
   ownKind,
   pluginOf,
+  pluginOrigin,
   pluginUpstreamPath,
   REPLANT_FROM,
   regeneratedKind,
+  remoteKeysOf,
   repoKey,
   resolveHome,
   seamTagsOf,
@@ -515,17 +517,11 @@ export async function takeInventory(options) {
     const pinPluginIds = new Set(
       (pinManifest.surfaces ?? []).filter(s => s.kind === 'plugin').map(s => s.id)
     )
+    const remotes = tryGit(copy, ['remote', '-v'])
+    const copyRepos = remoteKeysOf(remotes.ok ? remotes.out : '')
     const plugins = (prov.manifest.surfaces ?? [])
       .filter(s => s.kind === 'plugin')
-      .map(s => ({
-        ...s,
-        origin:
-          pinPluginIds.has(s.id) || repoKey(s.source?.repo) === kitRepo
-            ? 'kit'
-            : !s.source?.repo || s.source.repo === 'local'
-              ? 'app'
-              : 'external',
-      }))
+      .map(s => ({ ...s, origin: pluginOrigin(s, { kitRepo, pinPluginIds, copyRepos }) }))
     const sources = pluginSourcesOf(options.pluginSources ?? [])
 
     // ---- every copy file: the rule that decides, or a comparison to make

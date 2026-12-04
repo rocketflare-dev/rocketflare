@@ -44,6 +44,7 @@ export const COMMANDS = Object.freeze({
   guidance:
     "the copy's own text in CLAUDE.md, rules, kit documents and rf-* skills, to its 1.0 homes",
   tests: "the copy's tests: unchanged kit tests dropped, changed ones by home, its own carried",
+  plugins: "the copy's installed plugins: published ones in their tree shape, its own rewritten",
   next: 'the item loop: the one item to work on now, with what it needs (marks it doing)',
   done: 'the item loop: close an item (a commit with its trailer), or set it aside',
   finish: 'the end of the loop: acceptance, the report, the temporary skill removed',
