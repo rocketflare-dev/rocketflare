@@ -2164,30 +2164,32 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
   const usageRowsWritten = usageRows
     .map((u, i) => ({ ...u, i }))
     .filter(u => present[u.feature] ?? true)
-  await db
-    .insert(aiUsage)
-    .values(
-      usageRowsWritten.map(({ i, ...u }) => {
-        // The same expression `recordUsage` uses; it takes no id, so the row is written here directly.
-        const cost = estimateCostMicrocents(u.provider, u.model, u.usage)
-        costTotal += cost ?? 0
-        return {
-          id: demoId(`usage:${i}`),
-          tenantId,
-          userId: owner.id,
-          feature: u.feature,
-          provider: u.provider,
-          model: u.model,
-          inputTokens: u.usage.inputTokens,
-          outputTokens: u.usage.outputTokens,
-          cacheReadTokens: u.usage.cacheReadTokens ?? 0,
-          cacheWriteTokens: u.usage.cacheWriteTokens ?? 0,
-          costMicrocents: cost,
-          at: ago(u.daysAgo, u.hour, i),
-        }
-      })
-    )
-    .onConflictDoNothing()
+  // An app with neither chat nor the example agents has no row to write (`values()` refuses none).
+  if (usageRowsWritten.length > 0)
+    await db
+      .insert(aiUsage)
+      .values(
+        usageRowsWritten.map(({ i, ...u }) => {
+          // The same expression `recordUsage` uses; it takes no id, so the row is written here directly.
+          const cost = estimateCostMicrocents(u.provider, u.model, u.usage)
+          costTotal += cost ?? 0
+          return {
+            id: demoId(`usage:${i}`),
+            tenantId,
+            userId: owner.id,
+            feature: u.feature,
+            provider: u.provider,
+            model: u.model,
+            inputTokens: u.usage.inputTokens,
+            outputTokens: u.usage.outputTokens,
+            cacheReadTokens: u.usage.cacheReadTokens ?? 0,
+            cacheWriteTokens: u.usage.cacheWriteTokens ?? 0,
+            costMicrocents: cost,
+            at: ago(u.daysAgo, u.hour, i),
+          }
+        })
+      )
+      .onConflictDoNothing()
   log(
     `  usage   ${usageRowsWritten.length} ai_usage rows (≈ $${(costTotal / 100_000_000).toFixed(4)} estimated)`
   )
