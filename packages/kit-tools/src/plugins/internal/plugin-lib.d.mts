@@ -27,6 +27,8 @@ export interface BarrelDefinition {
 }
 export const BARRELS: Readonly<Record<BarrelKind, BarrelDefinition>>
 export const BARREL_KINDS: readonly BarrelKind[]
+/** The package subpath each barrel imports for a plugin package with no assembly file for it. */
+export const PACKAGE_BARREL_SUBPATHS: Readonly<Record<BarrelKind, string>>
 export function barrelExportName(kind: BarrelKind, id: string): string | null
 /**
  * Where a barrel line points for a plugin: the fixed layout, or the plugin's scaffold assembly file
@@ -425,7 +427,12 @@ export function renderSteps(steps: readonly PlanStep[], heading?: string): strin
 export function addPlanJson(plan: AddPlan): Record<string, unknown>
 export function renderList(
   surfaces: readonly Surface[],
-  options?: { sidecarIds?: readonly string[]; api?: ReadonlyMap<string, string> }
+  options?: {
+    sidecarIds?: readonly string[]
+    api?: ReadonlyMap<string, string>
+    /** A shape column (`package, sealed` …, else `tree`), shown when any entry is given. */
+    kinds?: ReadonlyMap<string, string>
+  }
 ): string[]
 
 // ---------------------------------------------------------------- the catalogue
@@ -441,6 +448,8 @@ export interface CatalogueEntry {
   version: string | null
   subdir: string
   description: string
+  /** `package` for a plugin package (`plugin.json` beside `package.json`); absent for one copied in. */
+  shape?: 'package'
   /** The release tag this entry was read at (the catalogue's own, or the plugin's `<id>-vX.Y.Z`). */
   tag?: string
 }

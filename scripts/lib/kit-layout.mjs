@@ -969,6 +969,8 @@ export const LAYOUT = Object.freeze({
         'reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers',
       plugins:
         'installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples',
+      'plugins/package':
+        'a plugin that is a sealed package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
         'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives',
@@ -1136,6 +1138,9 @@ export const LAYOUT = Object.freeze({
       'plugins/internal/api-table.mjs':
         'the API table every app carries (each kit member a plugin may import, with its signature hash) and the one comparison of a plugin’s recorded hashes with it, which `plugin check|add|upgrade` and `kit:upgrade` make',
       'plugins/internal/api-table.d.mts': 'with its module',
+      'plugins/package/plugin-package.mjs':
+        '`plugin add|upgrade|remove|export|check` for a plugin that is a sealed package: the release fetched and checked against its own release.json, every write planned before the first, the scaffold by the kit’s rule',
+      'plugins/package/plugin-package.d.mts': 'with its module',
       'gate/test-tiers.mjs':
         'which kit packages’ tests a checkout collects (every one in the kit, the patched and ejected ones in an app), public: the app’s vitest configs ask it',
       'gate/test-tiers.d.mts': 'with its module',

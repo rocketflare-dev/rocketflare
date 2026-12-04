@@ -173,6 +173,19 @@ export const BARRELS = Object.freeze({
 export const BARREL_KINDS = Object.freeze(Object.keys(BARRELS))
 
 /**
+ * The subpath of a plugin package each barrel imports when the plugin declares no assembly file
+ * for it: the package's public entries (`exports`), one per barrel.
+ */
+export const PACKAGE_BARREL_SUBPATHS = Object.freeze({
+  shared: './contracts',
+  server: './server',
+  ui: './ui',
+  schema: './schema',
+  worker: './worker',
+  cli: './cli',
+})
+
+/**
  * Where a barrel line points for a plugin, given its manifest: `{ specifier, half }`. A plugin that
  * declares a scaffold assembly (`scaffold.assembly.server|ui|cli`) is wired through those files —
  * the scaffold puts the engine together and the barrel imports the result — so the line imports
@@ -182,6 +195,19 @@ export const BARREL_KINDS = Object.freeze(Object.keys(BARRELS))
 export function barrelTarget(kind, id, manifest = null) {
   const b = BARRELS[kind]
   const assembled = assemblyOf(manifest).find(([key]) => key === kind)?.[1]
+  // A plugin that is a package (`packages/plugin-<id>/`): a barrel with no assembly file imports
+  // the package's own subpath, by the name it is installed under (`@rocketflare/plugin-<id>/schema`).
+  // `packageName` and `packageExports` are the package.json's, carried on the manifest view
+  // `plugin add` builds (`packageBarrelView`).
+  if (!assembled && typeof manifest?.packageName === 'string') {
+    const subpath = PACKAGE_BARREL_SUBPATHS[kind]
+    const target = manifest.packageExports?.[subpath]
+    const file = typeof target === 'string' ? target : (target?.default ?? target?.types ?? '')
+    return {
+      specifier: `${manifest.packageName}/${subpath.slice(2)}`,
+      half: `packages/plugin-${id}/${String(file).replace(/^\.\//, '')}`,
+    }
+  }
   if (!assembled) return { specifier: b.specifier(id), half: b.half(id) }
   const from = path.posix.dirname(b.file)
   const relative = path.posix
@@ -269,7 +295,9 @@ function pluginImports(text) {
   const lines = text.split('\n')
   const found = []
   for (const [index, line] of lines.entries()) {
-    const m = line.match(/^(?:import \{ (\w+) \}|export \*) from '(\.\/[^']+)'$/)
+    const m = line.match(
+      /^(?:import \{ (\w+) \}|export \*) from '(\.\/[^']+|@[^/']+\/plugin-[^']+)'$/
+    )
     if (m && m[2] !== './types') found.push({ index, line, name: m[1] ?? null, specifier: m[2] })
   }
   return found
@@ -2375,12 +2403,13 @@ const indent = text =>
     .map(l => `  ${l}`)
 
 /** `pnpm plugin list` — one line per installed plugin. */
-export function renderList(surfaces, { sidecarIds = [], api = new Map() } = {}) {
+export function renderList(surfaces, { sidecarIds = [], api = new Map(), kinds = new Map() } = {}) {
   if (surfaces.length === 0) return ['No plugins installed.']
   return surfaces.map(s => {
     const src = s.source ?? {}
     return (
       `${pad(s.id, 24)}${pad(src.version ?? '?', 10)}` +
+      `${kinds.size > 0 ? pad(kinds.get(s.id) ?? 'tree', 20) : ''}` +
       `${pad(`${src.repo ?? '?'}${src.subdir ? `#${src.subdir}` : ''}`, 56)}` +
       `${pad(s.installedAt ?? '?', 12)}${api.has(s.id) ? pad(api.get(s.id), 22) : ''}` +
       `${sidecarIds.includes(s.id) ? '  (local)' : ''}`
@@ -2459,11 +2488,11 @@ export function readmeLede(text) {
  * text or null; a manifest that does not parse, or names no valid id, is left out.
  */
 export function catalogueEntries(files, read) {
-  const dirs = files
-    .filter(f => f === PLUGIN_MANIFEST_FILE || f.endsWith(`/${PLUGIN_MANIFEST_FILE}`))
-    .map(f => (f === PLUGIN_MANIFEST_FILE ? '' : f.slice(0, -PLUGIN_MANIFEST_FILE.length - 1)))
+  const dirs = pluginManifestDirs(files)
+    .map(({ dir }) => dir)
     .filter(d => d === '' || d.split('/').length <= 3)
     .sort((a, b) => a.length - b.length)
+  const shapes = new Map(pluginManifestDirs(files).map(({ dir, file }) => [dir, file]))
   const kept = []
   for (const d of dirs) {
     if (kept.some(k => k === '' || d.startsWith(`${k}/`))) continue
@@ -2472,9 +2501,10 @@ export function catalogueEntries(files, read) {
   const entries = []
   for (const subdir of kept) {
     const at = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
+    const file = shapes.get(subdir)
     let m
     try {
-      m = JSON.parse(read(at(PLUGIN_MANIFEST_FILE)) ?? '')
+      m = JSON.parse(read(at(file)) ?? '')
     } catch {
       continue
     }
@@ -2482,6 +2512,7 @@ export function catalogueEntries(files, read) {
     const own = typeof m.description === 'string' && m.description.trim() !== ''
     entries.push({
       id: m.id,
+      ...(file === PLUGIN_MANIFEST_FILE ? {} : { shape: 'package' }),
       label: typeof m.label === 'string' ? m.label : m.id,
       version: typeof m.version === 'string' ? m.version : null,
       subdir,
@@ -2495,18 +2526,40 @@ export function catalogueEntries(files, read) {
 
 /** The files `catalogueEntries` and `licenceTerms` may read, so a mirror can fetch them at once. */
 export function catalogueReads(files) {
-  const plugins = files
-    .filter(f => f === PLUGIN_MANIFEST_FILE || f.endsWith(`/${PLUGIN_MANIFEST_FILE}`))
-    .map(f => f.slice(0, -PLUGIN_MANIFEST_FILE.length))
   const wanted = new Set([
     ...LICENCE_FILES,
     'README.md',
-    ...plugins.flatMap(dir => [`${dir}${PLUGIN_MANIFEST_FILE}`, `${dir}README.md`]),
+    ...pluginManifestDirs(files).flatMap(({ dir, file }) => {
+      const at = dir === '' ? '' : `${dir}/`
+      return [`${at}${file}`, `${at}README.md`]
+    }),
   ])
   return files.filter(f => wanted.has(f))
 }
 
 const LICENCE_FILES = ['LICENSE', 'LICENSE.md', 'LICENCE', 'LICENCE.md']
+
+/**
+ * Every folder of a plugin repository that holds a plugin, with the manifest that makes it one:
+ * `rocketflare-plugin.json` (a plugin copied into the app), or a `plugin.json` beside a
+ * `package.json` (a plugin package). A folder with both is the first kind.
+ */
+function pluginManifestDirs(files) {
+  const has = new Set(files)
+  const dirOf = (f, name) => (f === name ? '' : f.slice(0, -name.length - 1))
+  const out = new Map()
+  for (const f of files) {
+    if (f === PLUGIN_MANIFEST_FILE || f.endsWith(`/${PLUGIN_MANIFEST_FILE}`))
+      out.set(dirOf(f, PLUGIN_MANIFEST_FILE), PLUGIN_MANIFEST_FILE)
+  }
+  for (const f of files) {
+    if (!(f === 'plugin.json' || f.endsWith('/plugin.json'))) continue
+    const dir = dirOf(f, 'plugin.json')
+    if (out.has(dir) || !has.has(dir === '' ? 'package.json' : `${dir}/package.json`)) continue
+    out.set(dir, 'plugin.json')
+  }
+  return [...out].map(([dir, file]) => ({ dir, file }))
+}
 
 /**
  * Where a commercial repository states its terms: its LICENSE file, else a "Licence"/"License"
@@ -2551,8 +2604,9 @@ export function renderCatalogue(catalogues, installed = []) {
       const surface = installed.find(s => s.id === p.id)
       const have = surface?.source?.version
       const mark = surface ? (have && have !== p.version ? `installed ${have}` : 'installed') : ''
+      const shape = p.shape === 'package' ? ' (package)' : ''
       lines.push(
-        `  ${pad(p.id, 16)}${pad(p.version ?? '?', 10)}${pad(mark, 18)}${p.description}`.trimEnd()
+        `  ${pad(p.id, 16)}${pad(p.version ?? '?', 10)}${pad(mark, 18)}${p.description}${shape}`.trimEnd()
       )
     }
   }

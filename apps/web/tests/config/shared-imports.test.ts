@@ -79,6 +79,17 @@ const allowedFor = (root: string): Allowed =>
   path.basename(root) === 'shared' ? SHARED_ALLOWED : CONTRACTS_ALLOWED
 
 /**
+ * An installed plugin package (`@rocketflare/plugin-<id>`), which `packages/shared` names in its
+ * plugin barrel alone: `plugin add` writes the import there and the dependency in its manifest.
+ */
+const PLUGIN_PACKAGE = /^@[^/]+\/plugin-[a-z][a-z0-9-]*$/
+const PLUGIN_BARREL = 'src/plugins/index.ts'
+const pluginPackageAllowed = (root: string, module: string, file: string | null) =>
+  path.basename(root) === 'shared' &&
+  PLUGIN_PACKAGE.test(module) &&
+  (file === null || file === PLUGIN_BARREL)
+
+/**
  * The modules that read the plugin barrel. Each one owns a set a plugin extends — agent keys, job
  * variants, CASL subjects, feature keys, the `access.changed` query-key roots — so each one is
  * already downstream of `plugins/index.ts`.
@@ -179,7 +190,9 @@ const specifiers = (repoRoot: string = REPO_ROOT) => contractRoots(repoRoot).fla
 /** The specifiers the allow-list refuses, `<file> imports <module>`. */
 const unlisted = (repoRoot: string = REPO_ROOT) =>
   specifiers(repoRoot)
-    .filter(s => !(s.module in allowedFor(s.root)))
+    .filter(
+      s => !(s.module in allowedFor(s.root)) && !pluginPackageAllowed(s.root, s.module, s.file)
+    )
     .map(s => `${s.file} imports ${s.module}`)
 
 describe('packages/shared imports', () => {
@@ -206,9 +219,16 @@ describe('packages/shared imports', () => {
         'packages/kit-contracts/src/self.ts',
         "export * from '@rocketflare/kit-contracts/errors'\n"
       )
+      // A plugin package: in the shared plugin barrel only, never elsewhere or in kit-contracts.
+      const plugin = "import { ordersShared } from '@rocketflare/plugin-orders/contracts'\n"
+      write('packages/shared/src/plugins/index.ts', plugin)
+      write('packages/shared/src/elsewhere.ts', plugin)
+      write('packages/kit-contracts/src/plugin.ts', plugin)
       expect(unlisted(root)).toEqual([
+        'src/elsewhere.ts imports @rocketflare/plugin-orders',
         'src/core.ts imports @rocketflare/kit-core',
         'src/members.ts imports postgres',
+        'src/plugin.ts imports @rocketflare/plugin-orders',
         'src/self.ts imports @rocketflare/kit-contracts',
       ])
     } finally {
@@ -261,7 +281,7 @@ describe('packages/shared imports', () => {
       const declared = Object.keys({ ...manifest.dependencies, ...manifest.peerDependencies })
       const allowed = allowedFor(root)
       expect(
-        declared.filter(d => !(d in allowed)),
+        declared.filter(d => !(d in allowed) && !pluginPackageAllowed(root, d, null)),
         path.relative(REPO_ROOT, root)
       ).toEqual([])
     }

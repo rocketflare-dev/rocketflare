@@ -1,7 +1,7 @@
 # The plugin seam
 
-A plugin is a **git repository copied into an app**, never an npm package; this is the contract for
-writing one. Design: `docs/CONCEPTS.md` §16 · importable symbols: `docs/plugin-surface.json`, by
+A plugin is a **git repository copied into an app** (as files, or as a sealed workspace package),
+never from a registry; this is the contract for writing one. Design: `docs/CONCEPTS.md` §16 · importable symbols: `docs/plugin-surface.json`, by
 job in the `/rf-plugin` reference ("What you want to do") · example: `example-feature/` ·
 **`/rf-plugin`** for anything procedural (add, upgrade, remove, `check`).
 
@@ -47,6 +47,12 @@ an outside specification, e.g. analytics' Cube API) stays in the engine's own `m
 UI half is `ui/engine.ts` while both share the folder (`./ui` names the assembly). With an assembly,
 an engine file importing the scaffold FAILS `plugin check`; a plugin still on `scaffold.mounts`
 loads as before with one `no-assembly` warning. `example-feature/` is the pattern.
+
+**A plugin package** (`packages/plugin-<id>/`: `plugin.json` beside `package.json`): `plugin add`
+checks the release against its own `release.json`, installs the package byte for byte and its
+`scaffold/` in the app's names, and wires each barrel to the assembly file or the package subpath
+(`@rocketflare/plugin-<id>/server`). `kit:verify` holds it to its lock row: change it only through
+`kit:own plugin-<id> patch|eject`. Upgrade replaces it and treats the scaffold as `kit:upgrade` does.
 
 ## Plugin or app domain?
 

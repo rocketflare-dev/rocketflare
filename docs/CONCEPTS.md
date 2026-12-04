@@ -3296,8 +3296,9 @@ the Bearer path; flags cannot gate pre-tenant surfaces.
 **A plugin is a reusable capability that works across domains and across apps; this app's own
 concepts and logic are a domain (§20).** Both are units, read by every registry through one list.
 
-**A plugin is a git repository COPIED into an app, never an npm package (D31)**, translated through
-`applyReplacements()` like kit code. Only first-party plugins for now: installing one is as trusting
+**A plugin is a git repository COPIED into an app, never from a registry (D31)**, translated through
+`applyReplacements()` like kit code — or, from its package major, installed as a sealed workspace
+package (below, "Plugin packages"). Only first-party plugins for now: installing one is as trusting
 as merging a PR. A plugin repo mirrors the host tree and ships **no migration, no toml and no
 `package.json`**. Working guide: `apps/web/src/plugins/CLAUDE.md`, `/rf-plugin` (its reference
 opens with "What you want to do", the name to import for each job), `docs/plugin-api.md`.
@@ -4122,6 +4123,34 @@ events — make that code a domain (§20), whose
 emit is not transactional with the caller's write (emit after the row is stored, with a key naming
 it); a binding has no `where`; there is no event log UI and no replay of a pruned event;
 subscribers run in queue order, with no ordering guarantee between events.
+
+**Plugin packages.** A release whose plugin folder holds `plugin.json` beside `package.json` (and
+no `rocketflare-plugin.json`) is a sealed package, handled by
+`packages/kit-tools/src/plugins/package/plugin-package.mjs` through the same `pnpm plugin` commands.
+`add` fetches the folder into the mirror (`.upgrade/plugins/`), checks it against its own
+`release.json` (every file hashes; nothing extra but `docs/upgrades/`; no path that escapes, is a
+case twin, a symlink or ignored), checks the API table, and plans every write before the first: the
+package byte for byte at `packages/plugin-<id>/`, its `scaffold/` translated and formatted into the
+app (a path the app holds with other bytes refuses, exit 7), one barrel line per subpath it exports
+or file `scaffold.assembly` names (`@rocketflare/plugin-<id>/server`, `…/contracts`, `…/schema`,
+`…/worker`, `…/cli`), `"@rocketflare/plugin-<id>": "workspace:*"` in each consumer's
+`package.json`, the surface (`anchor` the package's `plugin.json`, `package: "plugin-<id>"`) and the
+lock row (`.rocketflare.lock` `plugins.<id>`, its `scaffold` the hashes of the files as written in
+this app). `--apply` writes them deletes-first and records last, so a run killed between two is
+undone by `git checkout -- . && git clean -fd`; then `pnpm install`, the test tiers, the toml
+declarations, the generated docs and `plugin check`. `upgrade` replaces the package whole, carries
+a `kit:own plugin-<id> patch` with `patchTarget` (refusing, naming hunks), refuses an ejected one,
+and treats the scaffold as `kit:upgrade` does. `remove` deletes the package and the scaffold files
+still as born, unwires, drops the surface and lock row, leaves tables and toml blocks; patched or
+ejected needs `--force-app-owned`. An app's own package (`pnpm plugin add packages/plugin-<id>`)
+has nothing to fetch or verify (`source.repo` `.`, no lock row); `remove` keeps its folder.
+`plugin export <dir> [--check]` writes a package's `uses`/`hashes` and `release.json`.
+**Package known gaps:** a plugin copied as files is not upgraded to its package major (refused, with
+the manual steps: remove, add, `db:generate` expecting nothing); `--local`, `--rehearse`,
+`--continue`, `hostFiles`, `claudeHooks` and `coreEdits` are refused for a package; a lockstep tag is
+read only when it holds `rocketflare-plugin.json` (a package plugin is tagged `<id>-vX.Y.Z`); the
+scaffold is never merged (a changed file gets the release's diff); releases are not signed; the
+kit repository has no lock, so a package added there gets no lock row.
 
 **Known gaps:** no sandbox, review or signing; no rename migrations (expand/contract only); no
 cross-plugin FK tooling or `many()` onto core tables; `grants` is additive by convention only;

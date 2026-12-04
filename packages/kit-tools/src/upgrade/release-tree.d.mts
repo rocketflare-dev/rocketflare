@@ -19,19 +19,25 @@ export function mirrorVersions(m: Mirror): string[]
 export function tagCommit(m: Mirror, version: string): string | null
 export function listTree(
   gitDir: string,
-  ref: string
+  ref: string,
+  options?: { prefix?: string }
 ): { entries: { path: string; kind: EntryKind; oid: string }[] } | { problems: string[] }
 export function prefetchReleases(gitDir: string, refs: string[]): void
 export function extractTree(
   gitDir: string,
   ref: string,
   dest: string,
-  options?: { fetch?: boolean }
+  options?: { fetch?: boolean; prefix?: string; into?: string }
 ): { commit: string; files: string[]; modes: Record<string, EntryKind> } | { problems: string[] }
 export function verifyReleaseTree(
   dir: string,
   files: string[],
-  options?: { version?: string | null }
+  options?: {
+    version?: string | null
+    read?: () => { manifest: any; text: string } | { error: string; message: string }
+    label?: string
+    ignore?: (rel: string) => boolean
+  }
 ): { manifest: ReleaseManifest | null; text: string | null; problems: string[] }
 export function manifestHash(text: string): string
 export function upgradeDirIgnored(root: string): boolean

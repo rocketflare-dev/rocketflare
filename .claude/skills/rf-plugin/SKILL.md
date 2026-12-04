@@ -284,6 +284,38 @@ the domain re-exports the same tables, so `pnpm db:generate` must print "No sche
 the person that plan like any other. An app-owned plugin may also stay a plugin; it is already a
 unit.
 
+### A plugin package (`packages/plugin-<id>/`)
+
+A release with a `plugin.json` beside a `package.json` (and no `rocketflare-plugin.json`) is a
+**plugin package**. The same commands take it; the plan reads differently, and its sections are
+what to show the person:
+
+- **add**: `verified: every file hashes as its release.json lists` (say plugin releases are not
+  signed — the check proves the release is whole, not who made it); **Package** (sealed, byte for
+  byte); **Scaffold added** (the app's files from now on, in its names); **Barrel lines**;
+  **Workspace dependency**; **Records** (`.rocketflare.json` surface, `.rocketflare.lock`
+  `plugins.<id>`); **Files that run code** — read each with the person before `--apply`; the undo
+  line. After `--apply`: `pnpm install`, the test tiers, `plugin check`, then `pnpm db:generate
+  --name plugin-<id>` when it names tables (read the SQL first).
+- **Refusals write nothing** and name the way out: a release that does not match its
+  `release.json` (exit 1, report it to the plugin), an app file where the scaffold lands (exit 7:
+  move it, commit, re-run), the API table (exit 6), an ignored path.
+- **upgrade**: the package is replaced whole. An app edit to it must be a saved
+  `pnpm kit:own plugin-<id> patch` — the upgrade carries it across or refuses naming the hunk (the
+  three ways out are printed; never edit the patch to force it). An ejected package is refused,
+  its release diff written under `.upgrade/plugins/<id>/`. The scaffold: untouched files replaced,
+  changed ones left with the release's diff beside them (offer to apply it by hand), deleted ones
+  stay deleted. A copied-out file whose original changed is listed with its diff.
+- **remove**: deletes the package and the scaffold files still as born; lists the changed ones it
+  keeps; leaves the tables (say so) and the toml blocks. Patched or ejected: refused unless
+  `--force-app-owned` — ask first, it deletes the patch too.
+- **A plugin copied as files whose next release is a package** is refused with the manual steps
+  (remove, add the new major, `db:generate` expecting nothing). Walk them one commit at a time.
+- **The app's own plugin package**: `pnpm plugin add packages/plugin-<id>` wires it (nothing to
+  fetch or verify); `remove` unwires it and keeps the folder. `pnpm plugin export <dir> [--check]`
+  writes a package's `plugin.json` `uses`/`hashes` and its `release.json` (the plugin repository's
+  CI runs `--check`).
+
 ## 6. Authoring a plugin
 
 The loop is a local path plus the sidecar:
