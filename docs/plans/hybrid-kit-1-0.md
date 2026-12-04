@@ -2409,6 +2409,37 @@ shown, file by file, before the move (S2) runs.
   `agents/tools` files, which are in kit-ai). A pin below 0.51.0 is inventoried and told the
   replant will refuse it. Not run: a real copy; a copy that reached 0.51 through several
   upgrade hops.
+- **B4 R3 merged (2026-12-04, `kit/b4-r3`):** `node scripts/replant.mjs check|inventory|plant|
+  status|refresh` (kit-only; one file per command in `scripts/replant/`). `plant` makes a
+  branch `replant/<version>` in a new worktree beside the copy, in three commits (plant: the
+  release tree verified, renamed with the copy's names, the lock as born, `replanted`
+  stamped; install; examples), each with `Replant-*` trailers. The copy's HEAD, index,
+  working tree and refs are never written; nothing is pushed. State at
+  `<worktree>/.upgrade/replant-<version>/state.json`, rebuilt from the trailers when lost;
+  killed at any step, the next run resumes or restarts. A real run from tag 0.51.4: check
+  2.5 s, plant 6.8 s, `kit:verify` clean over 13 packages, typecheck and lint green; the
+  planted app's gate green only step by step (two timeouts at load 43). Not built yet:
+  `next`, `db`, `finish`, placing the skill.
+- **B4 R5 merged (2026-12-04, `kit/b4-r5`), the database step.** Proved on Postgres 17, tests
+  kept: grants, default privileges, memberships and policies follow `ALTER ROLE … RENAME`
+  (the OID is unchanged; the rename is server-wide); an MD5 password is cleared, SCRAM
+  survives; it needs CREATEROLE and ADMIN OPTION on the role. The role phase renames
+  `<snake>_app` to `rocketflare_app` when only the old one exists and `.rocketflare.json`
+  `replanted.legacyRole` names it; refuses while a session is connected as the old role,
+  when the old role can log in until `APP_DATABASE_URL` names the new one, and for a
+  privileged or owner role; "both exist" changes nothing and says what to check. **The
+  settled design was wrong on one point:** carried migrations cannot stay unrewritten, since
+  `CREATE POLICY … TO "<snake>_app"` fails on every fresh database; `carry-migrations`
+  rewrites the role name in the SQL and the snapshots' policy roles (the journal untouched),
+  after which `db:generate` emits no policy statements instead of 51 `ALTER POLICY`. Also
+  `db-check` (refuses destructive SQL without a recorded reason) and `parity`. Fixed in
+  kit-tools: `db:generate`'s scratch check left `rocketflare_app` behind. Ships in 1.0.0:
+  the role phase's change, the `replanted` key, that fix; the rest is kit-only. Proved end to
+  end under both drivers from a 0.51.4 database with demo data: renamed, parity equal,
+  isolation holds as the new role, the reverse rename restores 0.51.4. Not verifiable
+  locally: Neon's control plane (rename rights, branch inheritance). Open for the owner:
+  rewriting carried migrations; whether "both exist" gets an explicit move step; a database
+  rolled back to 0.x is frozen on its 0.x line.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
