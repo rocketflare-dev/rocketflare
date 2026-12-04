@@ -264,6 +264,13 @@ database (`pnpm test` starts it).
 and hook pins with their helpers in `tests/ui/helpers/`) and `tests/config/` (2). The app's
 pages, theme and bundle guards stay in the app.
 
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
+package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
+until then its tests are not collected: they ran when the kit released it. To run them over an
+app anyway: `TEST_SEALED_PACKAGES=kit-ui pnpm test ui config packages/kit-ui/tests` (`all` names every
+package); a host test of a unit the app removed can then fail. Which packages run is
+`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+
 - All of them: `pnpm test ui config packages/kit-ui/tests`.
 - One file: `pnpm test ui packages/kit-ui/tests/ui/sse.test.ts` (no database needed).
 - A guard: `pnpm test config apps/web/tests/config/ui-single-copy.test.ts`.

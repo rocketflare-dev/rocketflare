@@ -796,7 +796,7 @@ path); no per-PR previews.
   stopping at the first failure (`--keep-going` runs all; `pnpm gate <step…>` and `--skip` are for
   iterating locally — no workflow passes `--skip`). It is the pre-commit gate and a copy's one CI
   job. `pnpm gate --list --json` is the contract a step-by-step runner reads:
-  `{ schema: 1, steps: [{ id, command, database }] }` in run order, validated by
+  `{ schema: 1, steps: [{ id, command, database }], packageTests }` in run order, validated by
   `packages/kit-contracts/src/internal/gate.ts`; `schema` rises only when an existing field changes meaning, so a
   reader tolerates a new step or field. There is no generated-files step: `typecheck` regenerates
   `worker-configuration.d.ts` and compiles against it (commit what changes); the
@@ -808,7 +808,9 @@ path); no per-PR previews.
   (or `<ref>`), committed, staged, modified or untracked. Lint checks those files; typecheck,
   test and build run only in the packages they reach, following workspace dependencies; the web
   tests are vitest's own import-graph answer, plus any changed test file and every test that
-  reads the repository through `fs` or a child process (its inputs are invisible to the graph).
+  reads the repository (its inputs are invisible to the graph): one that imports `fs` or a child
+  process, a test-kit module or test helper that does, or a tooling module (kit-tools' `src/` and
+  `bin/`, the root `scripts/`) that reads files itself or through another tooling module.
   The rule is "when in doubt, run more": a change to a dependency manifest, the lockfile, a
   compiler, lint or vitest config, a toml, a migration, the test harness or the gate itself makes
   it the full gate. It is for local commits only: run the full `pnpm gate` before a push, and no
@@ -823,6 +825,17 @@ path); no per-PR previews.
   names both fixes, never a skip), then every package, the web suite under `postgres`, and the
   `driver` project under `neon`. `pnpm test <suite…> [file…]` (`api|ui|config|driver`, the
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
+- **Package tests** (`packages/kit-tools/src/gate/test-tiers.mjs`). A kit package's tests live in
+  `packages/<id>/tests/<kind>/` and run in the app's projects, over the app. Which ones run: in
+  the kit repository every package's; in an app only a package `.rocketflare.json` `ownership`
+  records as patched or ejected, since a sealed package's tests ran in the kit's release (a
+  copy-out does not count). The vitest configs ask it while they run; the tsconfig `include`s
+  and, in an app, Biome's skip list of sealed packages hold a written form of it that
+  `tests/config/test-tiers.test.ts` keeps equal and `node packages/kit-tools/bin/test-tiers.mjs
+  --write` rewrites. `pnpm test`, `pnpm gate` and `--list` print one line saying which ran.
+  `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed packages to one run. Known gap: a patched
+  package's host tests run over the app, so one testing a unit the app removed fails; a
+  `requires` skip is for 1.1.
 - **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
   the main one, each worktree, each copy — reaches the same test Postgres on :5433, and global
   setup truncates every table, so a shared database meant one checkout's truncate landing in

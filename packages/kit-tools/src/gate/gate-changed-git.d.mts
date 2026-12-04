@@ -10,3 +10,4 @@ export function resolveBase(
 ): { base: string; label: string } | { error: string }
 export function changedFiles(root: string, base: string): { changed: string[]; existing: string[] }
 export function workspacePackages(root: string): WorkspacePackage[]
+export function fsHelpers(root: string): string[]

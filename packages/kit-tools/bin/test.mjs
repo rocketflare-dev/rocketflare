@@ -16,12 +16,12 @@
  * filesystem (`lib/gate-changed.mjs`).
  */
 import { spawn, spawnSync } from 'node:child_process'
-import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { planChanged, readsFiles, selectTests } from '../src/gate/gate-changed.mjs'
-import { changedFiles, workspacePackages } from '../src/gate/gate-changed-git.mjs'
+import { planChanged, selectTests } from '../src/gate/gate-changed.mjs'
+import { changedFiles, fsHelpers, workspacePackages } from '../src/gate/gate-changed-git.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
@@ -36,6 +36,7 @@ import {
   WEB_DIR,
 } from '../src/gate/internal/test-plan.mjs'
 import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
+import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))
@@ -140,41 +141,6 @@ function vitestList(extra) {
   })
 }
 
-/**
- * Test helpers that read the filesystem: a test importing one reads the repository too. Each is
- * named by the tail of its path that an import of it contains (`fixtures/source-files`,
- * `helpers/route-pins`): the test kit's modules, and every helper beside the tests (a file under
- * a `tests/` folder that is not itself a test) in the app and in each package.
- */
-function fsHelpers() {
-  const out = new Set()
-  const walk = (rel, name) => {
-    const abs = path.join(ROOT, rel)
-    if (!existsSync(abs)) return
-    for (const e of readdirSync(abs, { withFileTypes: true })) {
-      const child = `${rel}/${e.name}`
-      if (e.isDirectory()) {
-        if (e.name !== 'node_modules') walk(child, name)
-      } else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) {
-        if (readsFiles(readFileSync(path.join(ROOT, child), 'utf8'))) out.add(name(child))
-      }
-    }
-  }
-  const tail = f =>
-    f
-      .split('/')
-      .slice(-2)
-      .join('/')
-      .replace(/\.tsx?$/, '')
-  walk('packages/kit-testkit/src', f =>
-    f.slice('packages/kit-testkit/src/'.length).replace(/\.tsx?$/, '')
-  )
-  walk(path.posix.join(WEB_DIR, 'tests'), tail)
-  if (existsSync(path.join(ROOT, 'packages')))
-    for (const pkg of readdirSync(path.join(ROOT, 'packages'))) walk(`packages/${pkg}/tests`, tail)
-  return [...out].sort()
-}
-
 async function changedPlan(base) {
   const { changed, existing } = changedFiles(ROOT, base)
   const decided = planChanged({ changed, existing, packages: workspacePackages(ROOT) })
@@ -188,7 +154,7 @@ async function changedPlan(base) {
     const sources = Object.fromEntries(
       [...new Set(all.map(t => t.file))].map(f => [f, readFileSync(path.join(ROOT, f), 'utf8')])
     )
-    const chosen = selectTests({ all, related, sources, changed, fsHelpers: fsHelpers() })
+    const chosen = selectTests({ all, related, sources, changed, fsHelpers: fsHelpers(ROOT) })
     // vitest runs in apps/web: hand it absolute paths, which match exactly one file each.
     projects = Object.fromEntries(
       Object.entries(chosen).map(([p, files]) => [p, files.map(f => path.join(ROOT, f))])
@@ -223,6 +189,13 @@ const plan =
 if ('error' in plan) fail(plan.error)
 
 console.log(plan.banner)
+// Which kit packages' tests the projects collect (every one in the kit; in an app, the patched and
+// ejected ones): said once, so a run never looks like more than it was.
+try {
+  console.log(`· ${tiersLine(testTiers(ROOT))}`)
+} catch (err) {
+  fail(err.message)
+}
 if (plan.target === 'local') {
   // What apps/web/vitest.config.ts will choose: shown, not set — vitest sets it for itself.
   const chosen = applyCheckoutDatabase(

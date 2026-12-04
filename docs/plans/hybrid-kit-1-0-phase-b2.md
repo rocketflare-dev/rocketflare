@@ -1523,3 +1523,141 @@ touch; alone they pass in 0.3–1.1 s.
   path (`upgraderHandoff`), not exercised here.
 - The 0.x maintenance line (cut from 0.52.2 before 1.0 reaches `main`) still needs the deleted
   upgrader; nothing here touches the tags.
+
+---
+
+## As built: the copy's gate tiers
+
+Slice S5's second half, on `kit/b2-tiers` from `kit/1.0-phase-b` at `6ea57cbf`. A copy collects,
+typechecks and lints a kit package's tests only once it patches or ejects that package; the kit
+repository runs every package's tests as before.
+
+**The answer, once.** `packages/kit-tools/src/gate/test-tiers.mjs`, public
+(`@rocketflare/kit-tools/gate/test-tiers`, in `TOOLS_ENTRIES` and `LAYOUT['kit-tools'].added`):
+
+- `testTiers(root)`: in the kit repository (`app` null) every `packages/kit-*`; in an app, the
+  packages whose `ownership` record has mode `patch` or `eject`. A `copy-out` record (a file key)
+  does not count. A missing `ownership` key is no ownership; a missing manifest reads as an app
+  that owns nothing.
+- `ownershipProblems` validates the record's shape (keys a package id or a file in one, the
+  package exists, `mode` one of the three, copy-out only on a file and with `to`, patch and eject
+  only on a whole package, `kind` fix or change, string fields). A malformed record throws with
+  every problem named: a run never guesses which tests to collect.
+- The override is an environment variable, `TEST_SEALED_PACKAGES=<id>[,<id>…]|all`, because
+  every collector is a vitest config in a child process; an unknown id throws. It changes one run
+  only, never a file in git.
+- `tiersLine` is the one line `pnpm test` (every form: full, `<suite> [file…]`, `--changed`),
+  `pnpm gate` (after its timings, when the test step ran) and `pnpm gate --list` print.
+  `--list --json` gains `packageTests: { collected, notCollected, override, line }` (optional in
+  `gateListSchema`, so schema 1 still parses).
+
+**Where it is asked.** `testDirs` (kit-testkit `setup/isolation`, so the web projects and the
+isolation contract) through `kitPackageIds`; `apps/cli/vitest.config.ts` and
+`apps/evals/vitest.unit.config.ts` through `packageTestDirs(root, 'cli'|'evals')` (apps/cli gains
+the kit-tools devDependency). Nothing an app's or a plugin's test needs lives in a package's
+`tests/`: no file under `apps/` or a plugin imports one (`test-imports` holds it); the `@testkit`
+alias and the setup files point into `packages/kit-testkit/src`.
+
+**Static JSON: a written form, checked.** tsc and Biome read static files, and `include` cannot be
+merged across `extends`, so a generated tsconfig or per-tier projects would mean either a file a
+person does not read or the whole app typechecked twice (package host tests import the app). The
+simplest form that stays readable: the files say exactly what they check, and one test keeps them
+honest.
+
+- `TYPECHECK_PROGRAMS`: `apps/web/tsconfig.json` (kinds api, ui, config), `apps/cli` (cli),
+  `apps/evals` (evals). In the kit, one `../../packages/kit-*/tests/<kind>/**/*` glob per kind
+  (the cli and evals entries were rewritten to that form: the same files); in an app, one entry
+  per owned package and kind it has, none by default.
+- Biome: in an app, `files.includes` ends with `!packages/<id>` for every sealed package, so a
+  copy lints no sealed package; an owned one leaves the list. None in the kit.
+- `writtenFormEdits` rewrites only the entries it owns (package-test includes, `!packages/kit-…`
+  skips), printed as Biome prints an array. `apps/web/tests/config/test-tiers.test.ts` (app,
+  ships) fails when they disagree with the record, naming
+  `node packages/kit-tools/bin/test-tiers.mjs --write` (a new command: prints the answer, exits 1
+  on drift, `--write` rewrites). The rename writes the app's form when a copy is born: one block
+  in `bin/rename.mjs` (the verify slice owns that file).
+- Unit tests: `packages/kit-tools/tests/config/test-tiers.test.ts` (12, fixture checkouts,
+  including Biome run over a fixture with the app's form: the sealed package skipped, the ejected
+  one linted).
+
+**`gate --changed` and the tree readers.** The missed tests read the tree through a library, not
+their own `fs` import. The rule (`fsHelpers(root)`, moved from `bin/test.mjs` to
+`src/gate/gate-changed-git.mjs`, fixture-tested): as before, the test kit's modules and the
+helpers beside the tests that import `fs` or `child_process`; now also every tooling module —
+kit-tools' `src/` and `bin/`, the root `scripts/` — that reads files itself or through another
+tooling module by relative import (the test kit stays one level deep: its harness migrates from
+the migration files, and following that would select every database test). 116 helper names
+today. It adds 22 test files to every `--changed` run in the kit (among them the kit-only
+`example-recipes`, `kit-host-pairs`, `kit-wide-params`, `ledger-hash`, `release-root`,
+`tool-egress`, `ai-units-removal`; `health`, `dev-accounts`, `tool-governance`; the plugin-check
+and provision tests): 285 tests, **10.1 s** run alone (`pnpm test api config ui kit-only <the 22>`,
+load 5). Every kit-only test on every change was rejected: the kit-only suite alone takes 161 s.
+
+**The gate file.** `GATE_STEPS` is untouched (the verify slice adds a step there). Hunks:
+`gate-lib.mjs` gains an import of `test-tiers.mjs` above `GATE_LIST_SCHEMA_VERSION` and a
+`tiers` parameter to `gateList`; `bin/gate.mjs` gains the import, a `packageTests()` helper and the
+`--list` block's extra line, and one line after the timings.
+
+**Proofs.** Renamed scratch copies under `/private/tmp`, made as `kit.yml` makes them (rename,
+`pnpm install`, `plugin-api-doc`, `lint:fix`, version 1.2.3, committed; removals with
+`pnpm examples remove … --apply` and `pnpm db:generate`), gated one at a time with `pnpm gate`
+while other agents gated (load 15–25). Each copy's test database was dropped by name after.
+
+| Copy | Gate | Test step | Files · tests (cli · evals · api · rest · neon) | Result |
+| --- | --- | --- | --- | --- |
+| renamed, before (`6ea57cbf`) | 190 s | 172 s | 17·283 · 8·48 · 190·2,232 · 355·5,217 · 3·20 | green on the second run; the first timed out `agent-run-settled` "the loop guard" at load 25 (the case S3 recorded) |
+| renamed, after | **75 s** | **57 s** | 1·1 · 2·12 · 29·264 · 109·1,544 · 3·20 | green |
+| chat removed | 90 s | 71 s | 1·1 · 2·12 · 28·263 · 107·1,515 · 3·20 | **0 failures** |
+| knowledge removed (and the examples needing it) | 74 s | 44 s | 1·1 · 2·9 · 19·207 · 95·1,413 · 3·20 | **0 failures** |
+| both removed | 61 s | 42 s | 1·1 · 2·9 · 18·206 · 93·1,384 · 3·20 | **0 failures** |
+
+Against §2.3's "after" column (test ≈ 21 s, gate ≈ 36 s, measured idle in the kit): 57 s and 75 s
+at load ~20, against 172 s and 190 s for the same copy before, back to back. The web typecheck of
+the renamed copy reads 3,484 files instead of 3,942 (`tsc --noEmit --extendedDiagnostics`,
+2.3 s against 3.4 s).
+
+On the both-removed copy, with a hand-written record and `test-tiers.mjs --write`:
+
+- `kit-mcp` patched: its tsconfig entries (`tests/api`, `tests/config`) and Biome's list follow;
+  lint and typecheck green; its 11 files run (`pnpm test api ui config driver`: 122 files,
+  1,731 tests). 6 files, 19 tests fail, every one in `packages/kit-mcp/tests/api`, every one on a
+  knowledge tool or the documents route the copy removed (`search_knowledge`,
+  `list_documents`, `/api/ai/documents/ingest`).
+- `kit-ai` patched: lint, typecheck and build green; 189 files, 2,541 tests run; **50 files, 235
+  tests fail, all in `packages/kit-ai/tests/api`** (chat, documents, knowledge, retrieval, the
+  prompts and models of the chat surface); kit-ai's config tests and every app test pass. That is
+  the accepted 1.0 limit (Q6); a `requires` skip is 1.1.
+
+The kit repository runs the same tests (`/tmp/b2t/json-run.sh`: each `pnpm test` step with a JSON
+reporter, the base in a clone at `6ea57cbf`, after in this worktree; per-file counts diffed):
+cli 17 files · 283 tests, evals 8 · 50, api 190 · 2,232, the rest 454 → 456 files and
+6,752 → 6,769 tests, neon 3 · 20. The only differences are this slice's tests:
+`kit-tools/tests/config/test-tiers` (new, 12), `apps/web/tests/config/test-tiers` (new, 2),
+`gate-changed` 28 → 30, `gate` 22 → 23. (The base run had 3 timeouts in the api project at load
+30; the counts are unaffected.)
+
+**The kit's own gate** on the final tree passed with `TEST_LATENCY_FACTOR=2` (lint 1 s, typecheck
+17 s, test 370 s, build 5 s; load 20–27 from other agents' gates). Three runs without the factor at
+the same load each timed out a different one to six api tests at 5 s (`roles-surfaces`,
+`owner-of-record-pins`, `ai-routes-guards`, an invitations case, …), none touched by this slice;
+`roles-surfaces` "owner" takes 2.2 s alone at load 20. The JSON run above (no factor) passed every
+test. Also green: `kit:ledger --check` and `--registries`, `kit:boundaries`, `kit:thin-pages`,
+`plugin-api-doc --check`, `release-check --unreleased --base kit/1.0-phase-a`,
+`pnpm plugin check example-feature`, `gitleaks git`.
+
+**Not verified.**
+
+- The kit gate green without a raised latency factor, on an idle machine.
+- `kit:own` (S6) writes the record and must call `writtenFormEdits` after; this slice only reads
+  the record. An owned package's files were never linted in the copy, and the rename translated
+  them, so the first `pnpm lint` after owning one asks for `pnpm lint:fix` (4 files for kit-mcp,
+  33 for kit-ai). Once the rename skips packages (the verify slice) that goes away; S6 should run
+  Biome over the package it unseals.
+- `TEST_SEALED_PACKAGES` was tested by fixtures and by `--list`, not by a full gate over a copy.
+- The plugin CI job (analytics, web-knowledge) was not re-run; plugins' tests are collected by
+  `testDirs` as before.
+- The package sources' own typecheck (`pnpm -r typecheck` over `packages/kit-*`) still runs in a
+  copy (12 small programs); §2.3 counted it only for owned packages. Left as it is: it is the check
+  that the copy's resolved dependencies still compile the packages. The owner may decide otherwise.
+- `scripts/lib/test-homes.json` was not regenerated for the two new test files (it is the move's
+  record).

@@ -52,6 +52,22 @@ baseline, `tests/kit-only/fixtures/app-internal-imports-baseline.json`, lists th
 reaches a package through its public entries, the bindings' fakes through
 `@rocketflare/kit-testkit/fixtures/bindings`.
 
+**Which packages' tests run.** In the kit repository, every package's. In an app, only the
+packages `.rocketflare.json` `ownership` records as patched or ejected (a copied-out file does
+not count): a sealed package's tests ran when the kit released it, and its host tests may test a
+unit the app removed. One answer, `@rocketflare/kit-tools/gate/test-tiers` (`testTiers`), decides
+for everything that collects tests or their types: `testDirs` (so the web projects and the
+isolation contract), the cli's and eval app's vitest configs, and the line `pnpm test`,
+`pnpm gate` and `pnpm gate --list` print (`packageTests` in `--json`). Static JSON holds a written
+form of it: the tsconfig `include`s of `apps/{web,cli,evals}` name only the collected packages'
+tests (the kit's, one `kit-*` glob per kind), and in an app Biome's `files.includes` skips every
+sealed package whole. `tests/config/test-tiers.test.ts` holds both equal to the record;
+`node packages/kit-tools/bin/test-tiers.mjs --write` rewrites them, and the rename writes the
+app's form when a copy is born. `TEST_SEALED_PACKAGES=<id>[,<id>…]|all` adds sealed packages to
+one run (`TEST_SEALED_PACKAGES=kit-mcp pnpm test api config packages/kit-mcp/tests`): never
+written to a file, and a host test of a removed unit can then fail. Nothing an app's or a
+plugin's test needs lives in a package's `tests/`: shared helpers are the test kit's.
+
 **An app test asserts over what the app composes, never over what the kit ships.** A copy may
 remove chat or knowledge (`pnpm examples remove feature-chat|feature-knowledge`), so an app test
 reads the units from the app: `composedUnits()` / `composes('kit:knowledge')`
@@ -67,8 +83,8 @@ test, keep the kit's exact default pinned there (`tests/kit-only/app-tests-compo
 **`pnpm test` is the one full test run** (`packages/kit-tools/bin/test.mjs`, the plan in
 `packages/kit-tools/src/gate/internal/test-plan.mjs`, unit-tested in `packages/kit-tools/tests/config/gate.test.ts`), and the `test` step of
 `pnpm gate`. It prints its target first. On a **local** target (the default) it starts the compose
-test Postgres and Neon proxy itself, runs every package's tests with the web suite under
-`postgres`, then the `driver` project again under `neon` through the proxy. On a **remote** target
+test Postgres and Neon proxy itself, runs the other packages' suites and the web suite (with the
+collected kit packages' tests) under `postgres`, then the `driver` project again under `neon` through the proxy. On a **remote** target
 (`TEST_DATABASE_BRANCH` set — see below) it runs the whole web suite under `neon` on that branch,
 with no Docker, and says the postgres conformance half was skipped. `GATE_SUITE_DRIVER=neon` runs
 the local suite under `neon` instead (kit.yml's backstop; a way to chase a seam hole).

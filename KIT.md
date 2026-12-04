@@ -72,8 +72,10 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 - **Tests**: vitest projects `api` · `api-isolated` · `api-fixtures` · `driver` · `ui` · `ui-isolated` · `config` · `config-isolated` · `kit-only` + `kit-only-ui` (the kit's own
   tests, `apps/web/tests/kit-only/`, deleted by the rename — never in a copy) (Postgres :5433, a database per
   checkout — `pnpm test:db:prune` drops stale ones; the suite under `postgres`, then `driver` — the seam's conformance suite — under `neon` through the
-  local proxy); each project also runs the kit packages' own tests, `packages/<id>/tests/<project>`
-  (the app keeps its conformance, scaffold and example tests); cli (with `packages/kit-cli/tests`);
+  local proxy); each project also runs the kit packages' own tests, `packages/<id>/tests/<project>`:
+  every package's in the kit, in an app only the patched or ejected ones (`gate/test-tiers`;
+  `TEST_SEALED_PACKAGES=<id>|all` adds a sealed one for a run) (the app keeps its conformance, scaffold
+  and example tests); cli (with `packages/kit-cli/tests`, on the same rule);
   the eval kit's unit tests (`packages/kit-evals/tests`, run by `apps/evals`). Evals themselves are
   `pnpm eval`, outside the gate
 - **Lint**: Biome 2 at the root (single quotes, `asNeeded` semicolons, 100 cols)

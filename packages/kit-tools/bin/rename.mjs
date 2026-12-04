@@ -51,6 +51,7 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { testTiers, writtenFormEdits } from '../src/gate/test-tiers.mjs'
 import { formatJson } from '../src/repository/json-format.mjs'
 import {
   applyBrand,
@@ -300,6 +301,14 @@ function main(argv) {
       edits.set(CLAUDE_SETTINGS, text)
       unwired.push(`${CLAUDE_SETTINGS}: ${removed.length} maintainer hook(s) removed`)
     }
+  }
+
+  // ------------------------------------------------------------- the copy's test tiers
+  // A copy owns no kit package yet: its tsconfigs name none of their tests and Biome skips every
+  // package whole, the app's form of `gate/test-tiers` (its vitest configs ask the same answer).
+  const asApp = testTiers(REPO_ROOT, { manifest: { app: {}, ownership: {} } })
+  for (const edit of writtenFormEdits(REPO_ROOT, asApp, { read: current })) {
+    edits.set(edit.file, edit.text)
   }
 
   // ------------------------------------------------------------- the app's own security policy

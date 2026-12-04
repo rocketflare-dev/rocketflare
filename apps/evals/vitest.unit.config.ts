@@ -3,8 +3,11 @@
  * transcripts, corpora) and the app's (`tests/`: its datasets, its compare script) — which need no
  * model and no database, so they run in `pnpm test` and the gate like any other package's. The
  * suites themselves (`suites/**`) never do; that is `vitest.config.ts`, behind `pnpm eval`.
+ * kit-evals' are collected when kit-tools' `gate/test-tiers` says so: always in the kit, in an app
+ * only when it patched or ejected kit-evals (or names it in `TEST_SEALED_PACKAGES`).
  */
 import path from 'node:path'
+import { packageTestDirs } from '@rocketflare/kit-tools/gate/test-tiers'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { defineConfig } from 'vitest/config'
 
@@ -24,6 +27,11 @@ export default defineConfig({
   test: {
     name: 'evals-unit',
     environment: 'node',
-    include: ['tests/**/*.test.ts', '../../packages/kit-evals/tests/evals/**/*.test.ts'],
+    include: [
+      'tests/**/*.test.ts',
+      ...packageTestDirs(path.resolve(import.meta.dirname, '../..'), 'evals').map(
+        dir => `${path.relative(import.meta.dirname, dir)}/**/*.test.ts`
+      ),
+    ],
   },
 })

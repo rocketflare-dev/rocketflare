@@ -359,6 +359,13 @@ flows, jobs, cron, uploads, row-level security, the role pins in `tests/api/__pi
 in the app (`apps/web/tests/driver/`, under both drivers). Neutral fakes for other packages'
 tests are in `src/testing/`.
 
+In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
+package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
+until then its tests are not collected: they ran when the kit released it. To run them over an
+app anyway: `TEST_SEALED_PACKAGES=kit-core pnpm test api config packages/kit-core/tests` (`all` names every
+package); a host test of a unit the app removed can then fail. Which packages run is
+`@rocketflare/kit-tools/gate/test-tiers`'s answer.
+
 - All of them: `pnpm test api config packages/kit-core/tests`.
 - One file: `pnpm test api packages/kit-core/tests/api/members.test.ts`.
 - A pure test: `pnpm test config packages/kit-core/tests/config/features.test.ts`.

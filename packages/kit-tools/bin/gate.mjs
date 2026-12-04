@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url'
 import { planChanged } from '../src/gate/gate-changed.mjs'
 import { changedFiles, resolveBase, workspacePackages } from '../src/gate/gate-changed-git.mjs'
 import { GATE_STEPS, GATE_USAGE, gateList, parseGateArgs } from '../src/gate/gate-lib.mjs'
+import { testTiers, tiersLine } from '../src/gate/test-tiers.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
@@ -26,10 +27,23 @@ if ('error' in args) {
   process.exit(2)
 }
 
+/** Which kit packages' tests the test step collects (`../src/gate/test-tiers.mjs`). */
+function packageTests() {
+  try {
+    return testTiers(ROOT)
+  } catch (err) {
+    console.error(`pnpm gate: ${err.message}`)
+    process.exit(2)
+  }
+}
+
 if (args.list) {
-  const list = gateList()
+  const list = gateList(packageTests())
   if (args.json) console.log(JSON.stringify(list, null, 2))
-  else for (const s of list.steps) console.log(`${s.id.padEnd(10)} ${s.command}`)
+  else {
+    for (const s of list.steps) console.log(`${s.id.padEnd(10)} ${s.command}`)
+    console.log(`\n${list.packageTests.line}`)
+  }
   process.exit(0)
 }
 
@@ -136,6 +150,7 @@ for (const id of args.steps) {
 }
 
 console.log(`\ngate: ${timings.join(' · ')}`)
+if (args.steps.includes('test')) console.log(`· ${tiersLine(packageTests())}`)
 if (failed.length) {
   console.error(`✖ pnpm gate failed: ${failed.join(', ')}`)
   process.exit(1)
