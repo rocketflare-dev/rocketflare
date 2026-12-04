@@ -22,6 +22,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { listTree, verifyReleaseTree } from '../src/upgrade/release-tree.mjs'
+import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 import { EXIT, runUpgrade, UPGRADE_ROOT_ENV } from '../src/upgrade/upgrade-run.mjs'
 
 const TOOLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -72,6 +73,17 @@ function main(argv) {
   const root = handedOver
     ? path.resolve(process.env[UPGRADE_ROOT_ENV])
     : path.resolve(TOOLS_DIR, '..', '..')
+  // Two commands writing one checkout at once are refused; a plan takes no lock. The release this
+  // run hands over to is the same run: it inherits the lock.
+  if (argv.includes('--apply')) {
+    try {
+      takeTreeLock(root, `pnpm kit:upgrade ${argv.join(' ')}`)
+    } catch (err) {
+      if (!(err instanceof TreeLockBusy)) throw err
+      console.error(err.message)
+      return EXIT.refused
+    }
+  }
   return runUpgrade({
     root,
     argv,

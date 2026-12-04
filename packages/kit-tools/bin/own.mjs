@@ -18,6 +18,7 @@
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { applyPlan, OWN_MODES, planJson, planOwn, renderPlan } from '../src/upgrade/own-lib.mjs'
+import { TreeLockBusy, takeTreeLock } from '../src/upgrade/tree-lock.mjs'
 
 const USAGE = `usage: pnpm kit:own [<piece> <mode>] [options] [--apply] [--json]
 
@@ -107,6 +108,16 @@ function main(argv) {
   const root = args.root
     ? path.resolve(args.root)
     : path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+  // Two commands writing one checkout at once are refused; a plan takes no lock.
+  if (args.apply) {
+    try {
+      takeTreeLock(root, `pnpm kit:own ${argv.join(' ')}`)
+    } catch (err) {
+      if (!(err instanceof TreeLockBusy)) throw err
+      console.error(err.message)
+      return 1
+    }
+  }
   const plan = planOwn(root, args)
   if (plan.status === 'refused' || plan.status === 'unchanged' || !args.apply) {
     if (args.json) console.log(JSON.stringify(planJson(plan), null, 2))

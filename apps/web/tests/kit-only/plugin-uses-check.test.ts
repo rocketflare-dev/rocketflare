@@ -9,7 +9,7 @@
  * an import past the declared entries added in the plugin's repository after publishing passed
  * every check the host ran at install.
  */
-import { execFileSync } from 'node:child_process'
+import { execFileSync, spawnSync } from 'node:child_process'
 import {
   chmodSync,
   cpSync,
@@ -292,6 +292,174 @@ describe('pnpm plugin check re-derives uses from the plugin source', () => {
   })
 })
 
+describe('pnpm plugin check <id>, scoped to the plugin named', () => {
+  /** A host with `orders` failing (a deep import) and `billing` clean. */
+  function twoPlugins() {
+    const host = makeHost()
+    installThenEdit(
+      host,
+      makePlugin(),
+      `${SOURCE}import { createRouter } from '@/plugins/api/http'\nexport const r = createRouter\n`
+    )
+    const billing = makePlugin(
+      { id: 'billing' },
+      "import { requestCtx } from '@/plugins/api'\nexport const billingServer = { requestCtx }\n"
+    )
+    const added = run(host, ['add', billing, '--local', '--apply', '--allow-dirty'])
+    expect(added.out).toContain('billing')
+    return host
+  }
+
+  it("shows the named plugin's findings and exits on them alone, counting the others", () => {
+    const host = twoPlugins()
+    const all = run(host, ['check'])
+    expect(all.status, all.out).toBe(1)
+    expect(all.out).toContain("imports '@/plugins/api/http', past the declared entries")
+
+    const billing = run(host, ['check', 'billing'])
+    expect(billing.status, billing.out).toBe(0)
+    expect(billing.out).toContain('✔ billing checks out')
+    expect(billing.out).not.toContain('past the declared entries')
+    expect(billing.out).toMatch(
+      /\(scoped to billing; every plugin was read for collisions\. Not shown: 1 failure and \d+ warnings? of 1 other unit \(orders\); `pnpm plugin check` shows them\)/
+    )
+
+    const orders = run(host, ['check', 'orders'])
+    expect(orders.status, orders.out).toBe(1)
+    expect(orders.out).toContain("imports '@/plugins/api/http', past the declared entries")
+    expect(orders.out).toContain('(scoped to orders;')
+    const json = JSON.parse(run(host, ['check', 'billing', '--json']).out)
+    expect(json).toMatchObject({ ok: true, scope: { plugin: 'billing' } })
+    expect(json.scope.otherFindings).toMatchObject({ failures: 1, units: ['orders'] })
+  })
+
+  it('keeps a collision in scope for either plugin in it', () => {
+    const host = twoPlugins()
+    // Both anchors then declare one table: a collision neither plugin is wrong about alone (and
+    // tables want a journal to look for their migration in).
+    write(host, 'apps/web/migrations/meta/_journal.json', '{"version":"7","entries":[]}\n')
+    for (const id of ['orders', 'billing']) {
+      const file = path.join(host, `apps/web/src/plugins/${id}/plugin.json`)
+      const manifest = JSON.parse(readFileSync(file, 'utf8'))
+      writeFileSync(file, JSON.stringify({ ...manifest, schema: { tables: ['orders_items'] } }))
+    }
+    for (const id of ['orders', 'billing']) {
+      const checked = run(host, ['check', id])
+      expect(checked.status, checked.out).toBe(1)
+      expect(checked.out).toContain(
+        `declares the table orders_items, which '${id === 'orders' ? 'billing' : 'orders'}' also declares`
+      )
+    }
+  })
+
+  it('refuses an id that is not installed', () => {
+    const checked = run(makeHost(), ['check', 'nothing-here'])
+    expect(checked.status).toBe(1)
+    expect(checked.out).toContain("error: no plugin 'nothing-here' is installed.")
+  })
+})
+
+describe("the app's own tree plugin", () => {
+  /** `orders` installed, then recorded as the app's own, as the replant records one. */
+  function ownPlugin(source: Record<string, unknown> | null) {
+    const host = makeHost()
+    installThenEdit(host, makePlugin())
+    const file = path.join(host, '.rocketflare.local.json')
+    const sidecar = JSON.parse(readFileSync(file, 'utf8'))
+    const surface = sidecar.surfaces.find((s: { id: string }) => s.id === 'orders')
+    if (source === null) surface.appOwned = true
+    else surface.source = source
+    writeFileSync(file, `${JSON.stringify(sidecar, null, 2)}\n`)
+    return host
+  }
+
+  it.each([
+    ['recorded appOwned', null, 'its surface is recorded appOwned'],
+    ['with no repository', {}, 'its surface records no source repository'],
+    ['with the app as its repo', { repo: '.' }, 'its recorded repo is `.`, this app'],
+  ])('upgrade says there is nothing to upgrade from (%s), and what to do', (_, source, why) => {
+    const host = ownPlugin(source)
+    const upgraded = run(host, ['upgrade', 'orders'])
+    expect(upgraded.status, upgraded.out).toBe(0)
+    expect(upgraded.out).toContain(
+      `orders is this app's own plugin (${why}): no release of it exists anywhere else, so there is nothing to upgrade it from.`
+    )
+    expect(upgraded.out).toContain('To change it, edit it in place: apps/web/src/plugins/orders/')
+    expect(upgraded.out).toContain('`pnpm plugin convert orders` (a plan; --apply writes it)')
+    expect(existsSync(path.join(host, '.upgrade/plugins'))).toBe(false)
+  })
+
+  it("lists as the app's own, checks, and plans its removal saying git alone keeps it", () => {
+    const host = ownPlugin({ repo: '.' })
+    expect(run(host, ['list']).out).toMatch(/^orders\s+\S+\s+this app's own\s/m)
+    expect(run(host, ['check', 'orders']).status).toBe(0)
+    const removal = run(host, ['remove', 'orders'])
+    expect(removal.status, removal.out).toBe(0)
+    expect(removal.out).toContain(
+      "orders is this app's own plugin (its recorded repo is `.`, this app): no release holds a copy, so once it is removed only git history has it."
+    )
+  })
+})
+
+describe('one command writes a checkout at a time', () => {
+  /** Every command that writes the tree, with `--apply` (or as the rename runs), from the host. */
+  const WRITERS: [string, string[]][] = [
+    ['plugin.mjs', ['add', '<plugin>', '--local', '--apply', '--allow-dirty']],
+    ['plugin.mjs', ['upgrade', 'orders', '--apply']],
+    ['plugin.mjs', ['remove', 'orders', '--apply']],
+    ['plugin.mjs', ['convert', 'orders', '--apply']],
+    ['own.mjs', ['kit-tools', 'eject', '--reason', 'x', '--apply']],
+    ['upgrade.mjs', ['--apply', '--no-fetch']],
+    ['rename.mjs', ['acme-two', 'Acme Two', '--force', '--skip-install']],
+  ]
+  const bin = (host: string, file: string, args: string[]) =>
+    spawnSync('node', [path.join(host, 'packages/kit-tools/bin', file), ...args], {
+      cwd: host,
+      encoding: 'utf8',
+      env: { ...process.env, RF_TREE_LOCK_PID: '' },
+    })
+
+  it('refuses each while another holds the lock, naming it; plans go on; a dead holder is taken over', () => {
+    const host = makeHost()
+    const plugin = makePlugin()
+    const lock = path.join(host, '.upgrade/tree.lock')
+    // A holder that is alive (this test process) and is not any of the commands below.
+    mkdirSync(path.dirname(lock), { recursive: true })
+    const held = {
+      pid: process.pid,
+      command: 'pnpm plugin add analytics --apply',
+      startedAt: 'now',
+    }
+    writeFileSync(lock, JSON.stringify(held))
+    const busy = `error: another command is writing this checkout: \`pnpm plugin add analytics --apply\` (pid ${process.pid}, started now). Wait for it to finish and run this again. If no such process is running, delete .upgrade/tree.lock.`
+    for (const [file, args] of WRITERS) {
+      const r = bin(
+        host,
+        file,
+        args.map(a => (a === '<plugin>' ? plugin : a))
+      )
+      expect(r.status, `${file} ${args.join(' ')}: ${r.stdout}${r.stderr}`).toBe(1)
+      expect(r.stderr.trim(), file).toBe(busy)
+    }
+    expect(JSON.parse(readFileSync(lock, 'utf8'))).toEqual(held)
+
+    // A plan takes no lock.
+    expect(bin(host, 'plugin.mjs', ['add', plugin, '--local']).status).toBe(0)
+
+    // The holder gone: the next command takes it over, says so, and leaves no lock behind.
+    const gone = spawnSync('node', ['-e', 'process.stdout.write(String(process.pid))'], {
+      encoding: 'utf8',
+    })
+    writeFileSync(lock, JSON.stringify({ ...held, pid: Number(gone.stdout) }))
+    const added = bin(host, 'plugin.mjs', ['add', plugin, '--local', '--apply', '--allow-dirty'])
+    expect(added.status, added.stdout + added.stderr).toBe(0)
+    expect(added.stderr).toContain(
+      `note: took over the lock \`pnpm plugin add analytics --apply\` (pid ${gone.stdout}, started now) left in .upgrade/tree.lock: that process is gone.`
+    )
+    expect(existsSync(lock)).toBe(false)
+  })
+})
+
 describe('recorded hashes against the API table, in an app with no docs/ledger', () => {
   const hashes = (over: Record<string, string> = {}) => ({
     '@/plugins/api#Database': 'dddddddddddd',
@@ -341,19 +509,31 @@ describe('recorded hashes against the API table, in an app with no docs/ledger',
     const plan = run(host, ['add', plugin, '--local'])
     expect(plan.status, plan.out).toBe(6)
     expect(plan.out).toContain(
-      "✖ orders 1.0.0 uses `@/plugins/api#requestCtx`, whose signature changed since the plugin was exported: its own signature; used in apps/web/src/plugins/orders/index.ts:1. To go on: upgrade the plugin to a release built for this kit (`pnpm plugin upgrade orders`). If the kit's release notes call the change compatible, re-run with `--accept-changed`"
+      "✖ orders 1.0.0 uses `@/plugins/api#requestCtx`, whose signature changed since the plugin was exported: its own signature; used in apps/web/src/plugins/orders/index.ts:1. To go on: upgrade the plugin to a release built for this kit (`pnpm plugin upgrade orders`). If the kit's release notes call the change compatible, re-run with `--accept-changed=@/plugins/api#requestCtx`"
     )
-    const accepted = run(host, ['add', plugin, '--local', '--accept-changed'])
+    const FLAG = '--accept-changed=@/plugins/api#requestCtx'
+    expect(plan.out).toContain(
+      `✖ To accept the changed member(s) above once the kit's release notes call the change compatible: ${FLAG}`
+    )
+    // Bare, it accepts nothing: refused with the exact flag for the members found.
+    const bare = run(host, ['add', plugin, '--local', '--accept-changed'])
+    expect(bare.status, bare.out).toBe(6)
+    expect(bare.out).toContain(
+      `✖ \`--accept-changed\` names the members it accepts. To accept the changed member(s) above once the kit's release notes call the change compatible: ${FLAG}`
+    )
+    // Naming another member accepts nothing, and says so.
+    const other = run(host, ['add', plugin, '--local', '--accept-changed=@/plugins/api#toolCtx'])
+    expect(other.status, other.out).toBe(6)
+    expect(other.out).toContain(
+      '--accept-changed names @/plugins/api#toolCtx, which orders uses unchanged or not at all: nothing accepted for it'
+    )
+    expect(other.out).toContain(
+      `✖ To accept the changed member(s) above once the kit's release notes call the change compatible: ${FLAG}\n`
+    )
+    const accepted = run(host, ['add', plugin, '--local', FLAG])
     expect(accepted.status, accepted.out).toBe(0)
     expect(accepted.out).toContain('— accepted (--accept-changed)')
-    const added = run(host, [
-      'add',
-      plugin,
-      '--local',
-      '--apply',
-      '--allow-dirty',
-      '--accept-changed',
-    ])
+    const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty', FLAG])
     expect(added.status, added.out).toBe(0)
     const checked = run(host, ['check'])
     expect(checked.status, checked.out).toBe(0)
@@ -401,7 +581,7 @@ describe('recorded hashes against the API table, in an app with no docs/ledger',
     const fresh = makeHost()
     writeTable(fresh, members, removed)
     git(fresh, ['commit', '-qam', 'the next kit'])
-    for (const extra of [[], ['--accept-changed']]) {
+    for (const extra of [[], ['--accept-changed=@/plugins/api#createRouter']]) {
       const plan = run(fresh, ['add', plugin, '--local', ...extra])
       expect(plan.status, plan.out).toBe(6)
       expect(plan.out).toContain(

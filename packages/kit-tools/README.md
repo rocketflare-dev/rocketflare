@@ -420,6 +420,19 @@ the hash of the bytes written in this app (translated and formatted); the barrel
 subpath it exports is `@rocketflare/plugin-<id>/<subpath>` (`server`, `ui`, `contracts`, `schema`,
 `worker`, `cli`); and a source is a package by the manifest rule above.
 
+### The tree lock
+
+`src/upgrade/tree-lock.mjs` is the one lock every command that writes the checkout takes:
+`bin/plugin.mjs` (`add|upgrade|remove` with `--apply` or `--continue`), `bin/plugin-convert.mjs`,
+`bin/upgrade.mjs` and `bin/own.mjs` with `--apply`, and `bin/rename.mjs` (not `--dry-run`).
+`takeTreeLock(root, command)` creates `.upgrade/tree.lock` exclusively with the pid, the command
+and the start time, or throws `TreeLockBusy` naming the holder; a lock whose pid is gone is taken
+over with a `note:` line. It is released on exit and on SIGINT, SIGTERM and SIGHUP, and its
+children (the handed-over upgrader, a plugin command a rename runs) inherit it through
+`RF_TREE_LOCK_PID`. Fixed at 1.0.0: the file's place, the refusal naming the holder (exit 1) and
+the take-over line. Tests: `tests/config/tree-lock.test.ts` (real processes: two at once, a stale
+pid, SIGTERM and SIGKILL).
+
 ## Where a new thing goes
 
 - **A new command:** `bin/<name>.mjs` (or `.ts`, run with `tsx`), a few lines over a library in

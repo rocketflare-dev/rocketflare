@@ -425,8 +425,8 @@ export function apiFindingAdvice(f, plugin = {}, table = null) {
         : `${upgradeKit} if the plugin needs a newer one, or ${upgradePlugin}`
     case 'changed':
       return newer
-        ? `${upgradeKit}, or ${upgradePlugin}. If the release notes call the change compatible, re-run with \`--accept-changed\``
-        : `${upgradePlugin}. If the kit's release notes call the change compatible, re-run with \`--accept-changed\``
+        ? `${upgradeKit}, or ${upgradePlugin}. If the release notes call the change compatible, re-run with \`--accept-changed=${f.key}\``
+        : `${upgradePlugin}. If the kit's release notes call the change compatible, re-run with \`--accept-changed=${f.key}\``
     case 'reaches-changed':
       return `run the plugin's tests against this kit; its next release re-exports (\`pnpm plugin export ${id}\`)`
     case 'deprecated':

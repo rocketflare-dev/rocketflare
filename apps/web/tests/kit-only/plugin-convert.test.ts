@@ -74,16 +74,16 @@ describe('the example plugin, converted to a package', () => {
   })
 
   /**
-   * `plugin check <id>` reports every installed plugin's findings, so a host with other plugins
-   * (the CI job that installs them) prints theirs too: count only the lines that name this one.
+   * `plugin check <id>` shows only that plugin's findings (and its collisions), and its exit code
+   * is that plugin's, so it holds in a host with other plugins too (the CI job that installs them).
    */
   it('checks clean', () => {
     const check = run(['check', ID])
-    const ours = (check.stdout + check.stderr)
-      .split('\n')
-      .filter(l => /✖|^\s*warn/.test(l) && (l.includes(ID) || l.includes(PKG)))
-    expect(ours).toEqual([])
-    expect(check.status, check.stdout + check.stderr).toBe(0)
+    const all = check.stdout + check.stderr
+    expect(all.split('\n').filter(l => /✖|^\s*warn/.test(l))).toEqual([])
+    expect(check.status, all).toBe(0)
+    expect(all).toContain(`✔ ${ID} checks out`)
+    expect(all).toContain(`(scoped to ${ID}; every plugin was read for collisions.`)
   })
 
   /**

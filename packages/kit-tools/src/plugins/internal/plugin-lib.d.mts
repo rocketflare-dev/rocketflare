@@ -434,8 +434,16 @@ export function renderList(
     api?: ReadonlyMap<string, string>
     /** A shape column (`package, sealed` …, else `tree`), shown when any entry is given. */
     kinds?: ReadonlyMap<string, string>
+    /** The app's own tree plugins: their source column reads `this app's own`. */
+    appOwned?: ReadonlySet<string>
   }
 ): string[]
+
+/** Why an installed tree plugin is the app's own, or null (see the module). */
+export function appOwnedTreeReason(
+  surface: Surface,
+  options?: { kitRepo?: string | null; remotes?: readonly string[] }
+): string | null
 
 // ---------------------------------------------------------------- the catalogue
 

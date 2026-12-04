@@ -55,6 +55,7 @@ const RENAME_FILES = [
   'packages/kit-tools/src/design/brand.mjs',
   'packages/kit-tools/src/design/internal/contrast.mjs',
   'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs',
+  'packages/kit-tools/src/upgrade/tree-lock.mjs',
 ]
 
 /** `examples remove <ids> --apply`: deletes each surface's paths (a `dir/**` glob is the folder). */
