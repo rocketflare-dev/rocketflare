@@ -6,9 +6,6 @@
  * for it. Now the loop's tools are judged whether or not it has a journal.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, listEvents } from '../../src/runs/internal/runs'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import {
@@ -36,6 +33,9 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { auditEvents } from '@/db/schema'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun, listEvents } from '../../src/runs/internal/runs'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 const state: { client: ChatClient | null } = { client: null }
 

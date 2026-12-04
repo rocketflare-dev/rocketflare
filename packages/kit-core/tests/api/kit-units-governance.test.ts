@@ -17,15 +17,6 @@ import { pluginToolUnits } from '@rocketflare/kit-ai/knowledge/tools/internal/to
 import { promptDomain, promptOwner } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import { domainGrantListResponseSchema } from '@rocketflare/kit-contracts/org/domain-grants'
-import {
-  assertGrantableUnit,
-  setDomainGrant,
-} from '../../src/org/internal/domain-grants'
-import {
-  openDomainsFor,
-  unitSettingsView,
-} from '../../src/org/internal/domain-settings'
-import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '../../src/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -43,6 +34,9 @@ import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { ingestDocument } from '@/plugins/api'
+import { assertGrantableUnit, setDomainGrant } from '../../src/org/internal/domain-grants'
+import { openDomainsFor, unitSettingsView } from '../../src/org/internal/domain-settings'
+import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 const KIT_IDS: string[] = Object.values(KIT_UNIT_IDS)

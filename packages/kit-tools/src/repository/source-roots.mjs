@@ -156,7 +156,9 @@ export function isAppAlias(specifier) {
  */
 export function isPackageTest(rel) {
   const pkg = packageOfPath(rel)
-  return Boolean(pkg) && rel.replaceAll('\\', '/').replace(/^\.\//, '').startsWith(`${pkg.dir}/tests/`)
+  return (
+    Boolean(pkg) && rel.replaceAll('\\', '/').replace(/^\.\//, '').startsWith(`${pkg.dir}/tests/`)
+  )
 }
 
 /**

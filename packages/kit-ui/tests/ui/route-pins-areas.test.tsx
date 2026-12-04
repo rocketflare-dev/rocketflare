@@ -6,6 +6,14 @@
  * the tables, or in the page test that already covers it.
  */
 
+import {
+  UPLOAD_ID,
+  UPLOAD_PUT_URL,
+  uploadRoutes,
+} from '@rocketflare/kit-testkit/fixtures/upload-routes'
+import { IDS, jsonResponse, makeSession } from '@rocketflare/kit-testkit/integration'
+import { act } from '@testing-library/react'
+import { describe, expect, it } from 'vitest'
 import { useCreateAccessRequest } from '../../src/hooks/useAccessRequests'
 import { activityQueryOptions } from '../../src/hooks/useActivity'
 import {
@@ -27,11 +35,8 @@ import {
   useBlockUser,
   useSetGlobalAdmin,
 } from '../../src/hooks/useAdminUsers'
-import {
-  apiKeysQueryOptions,
-  useCreateApiKey,
-  useRevokeApiKey,
-} from '../../src/hooks/useApiKeys'
+import { apiKeysQueryOptions, useCreateApiKey, useRevokeApiKey } from '../../src/hooks/useApiKeys'
+import { appInfoQueryOptions } from '../../src/hooks/useAppInfo'
 import {
   useBudgetOverview,
   useRemoveBudgetOverride,
@@ -113,12 +118,7 @@ import {
   useUpdateTenantSettings,
 } from '../../src/hooks/useTenant'
 import { useContracts } from '../../src/kit-ui'
-import { act } from '@testing-library/react'
-import { describe, expect, it } from 'vitest'
-import { appInfoQueryOptions } from '../../src/hooks/useAppInfo'
 import { itPins, mutate, pinHook, recordRequests, runQueryFn, sentPins } from './helpers/hook-pins'
-import { IDS, jsonResponse, makeSession } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
-import { UPLOAD_ID, UPLOAD_PUT_URL, uploadRoutes } from '../../../../apps/web/tests/ui/helpers/uploads'
 
 const NOW = '2026-01-01T00:00:00.000Z'
 const ID = '33333333-3333-4333-8333-333333333333'

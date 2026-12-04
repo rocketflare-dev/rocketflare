@@ -8,10 +8,10 @@ import type {
   ConversationCompactionStats,
   ConversationContextStats,
 } from '@rocketflare/kit-contracts/ai/chat'
-import { ChatStatsPanel, compactionState } from '../../src/components/chat/ChatStatsPanel'
+import { makeSession, renderWithProviders, stubFetch } from '@rocketflare/kit-testkit/integration'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { makeSession, renderWithProviders, stubFetch } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { ChatStatsPanel, compactionState } from '../../src/components/chat/ChatStatsPanel'
 
 const CONVERSATION_ID = '11111111-1111-4111-8111-111111111111'
 

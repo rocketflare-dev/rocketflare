@@ -8,11 +8,6 @@
  * member, 401, tenant isolation). The pure halves are `tests/config/knowledge-context.test.ts`.
  */
 
-import { indexDocument, ingestText } from '../../src/knowledge/documents/ingest'
-import { contextualizeDocument } from '../../src/knowledge/documents/internal/contextualize'
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import { chunks, documents } from '../../src/schema'
 import {
   type ContextualizeBackfillResponse,
   contextualizeBackfillResponseSchema,
@@ -46,6 +41,11 @@ import { loadConfig } from '@/config'
 import { aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleDocumentContextualize } from '../../src/knowledge/documents/document-contextualize'
+import { indexDocument, ingestText } from '../../src/knowledge/documents/ingest'
+import { contextualizeDocument } from '../../src/knowledge/documents/internal/contextualize'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import { chunks, documents } from '../../src/schema'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

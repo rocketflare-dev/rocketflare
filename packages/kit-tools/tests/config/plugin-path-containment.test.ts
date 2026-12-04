@@ -20,11 +20,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import {
-  awaitsReprovision,
-  classifyPluginFile,
-} from '../../src/plugins/internal/plugin-lib.mjs'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { awaitsReprovision, classifyPluginFile } from '../../src/plugins/internal/plugin-lib.mjs'
 import { patchTomlFile } from '../../src/provision/patch-toml'
 
 const KIT_ROOT = path.resolve(__dirname, '../../../..')

@@ -5,6 +5,7 @@
  * toasts and a read's does not.
  */
 
+import { afterEach, describe, expect, vi } from 'vitest'
 import {
   useAgentModels,
   useDeleteAgentModel,
@@ -21,7 +22,6 @@ import {
 } from '../../src/hooks/useAiConfig'
 import { useAiUsageSummary } from '../../src/hooks/useAiUsage'
 import { useClearPrompt, usePrompts, useUpdatePrompt } from '../../src/hooks/usePrompts'
-import { afterEach, describe, expect, vi } from 'vitest'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const mutate =

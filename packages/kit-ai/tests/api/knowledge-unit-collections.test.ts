@@ -9,11 +9,6 @@
  * member in a group granted `member` of it, and a member of a group granted in ANOTHER unit only.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { toolsFor } from '../../src/knowledge/tools'
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import { documents } from '../../src/schema'
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import {
   createTestEnv,
@@ -38,6 +33,11 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
 import { ingestDocument } from '@/plugins/api'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { toolsFor } from '../../src/knowledge/tools'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import { documents } from '../../src/schema'
 
 const state: { client: FakeChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => {

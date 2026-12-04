@@ -10,9 +10,6 @@
  *   - `GET /api/agents/inventory` answers admin+ with every unit, core first, and 403 below.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, listEvents } from '../../src/runs/internal/runs'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -38,6 +35,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun, listEvents } from '../../src/runs/internal/runs'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 const state: { client: ChatClient | null } = { client: null }
 

@@ -6,13 +6,6 @@
  * never the features of another organisation the creator happens to have selected.
  */
 
-import { decideAccessRequest } from '../../../src/admin/internal/admin'
-import { tenantFeatures } from '../../../src/features/internal/features'
-import { onNoTenant } from '../../../src/identity/admission'
-import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
-import { createLogger } from '../../../src/observability/logger'
-import { createTenantAs } from '../../../src/org/tenant-admin'
-import type { CoreUnit } from '../../../src/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestGlobalAdmin,
@@ -29,6 +22,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { accessRequests, tenants } from '@/db/schema'
 import { kit } from '@/kit'
+import { decideAccessRequest } from '../../../src/admin/internal/admin'
+import { tenantFeatures } from '../../../src/features/internal/features'
+import { onNoTenant } from '../../../src/identity/admission'
+import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
+import { createLogger } from '../../../src/observability/logger'
+import { createTenantAs } from '../../../src/org/tenant-admin'
+import type { CoreUnit } from '../../../src/units/units'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

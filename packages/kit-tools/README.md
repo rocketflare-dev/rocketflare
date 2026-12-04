@@ -135,5 +135,5 @@ The package has no tests of its own. The kit's tests of its tooling run in the w
 already tested), and the config tests that read the app's own files run in `config`.
 
 - The tooling's tests: `pnpm test kit-only`.
-- One file: `pnpm test kit-only apps/web/tests/kit-only/gate-changed.test.ts`.
+- One file: `pnpm test kit-only packages/kit-tools/tests/config/gate-changed.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-tools typecheck`.

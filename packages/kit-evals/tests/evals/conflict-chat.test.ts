@@ -4,8 +4,8 @@
  * every planted value with its document.
  */
 
-import { conflictChatCases, conflictSides } from '../../src/conflict-chat'
 import { describe, expect, it } from 'vitest'
+import { conflictChatCases, conflictSides } from '../../src/conflict-chat'
 import { listCorpora, loadCorpus } from '../../src/corpus'
 
 const corpora = listCorpora()

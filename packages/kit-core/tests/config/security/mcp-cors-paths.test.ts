@@ -3,8 +3,8 @@
  * without one trailing slash, so the credentialed app-wide CORS never answers for one of them.
  */
 
-import { isMcpPath } from '../../../src/http/middleware/cors'
 import { describe, expect, it } from 'vitest'
+import { isMcpPath } from '../../../src/http/middleware/cors'
 
 describe('the paths with their own CORS', () => {
   it('are the same path with one trailing slash', () => {

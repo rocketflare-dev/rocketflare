@@ -8,6 +8,12 @@
 
 import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
 import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { loadConfig } from '@/config'
 import { traceStep } from '../../src/observability/internal/context'
 import {
   GENAI_SEMCONV_SCHEMA_URL,
@@ -27,22 +33,9 @@ import {
   tracerFor,
   withAgentTrace,
 } from '../../src/observability/internal/tracing'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { loadConfig } from '@/config'
-import {
-  SCOPE_NAME,
-  toOtlpRequest,
-  tracesUrl,
-} from '../../src/observability/otlp-fetch'
+import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '../../src/observability/otlp-fetch'
 import { encodeOtlpProtobuf } from '../../src/observability/otlp-protobuf'
-import {
-  createTracer,
-  type RecordedSpan,
-} from '../../src/observability/recorder'
+import { createTracer, type RecordedSpan } from '../../src/observability/recorder'
 
 function recordingFetch(status = 200) {
   const posts: { url: string; headers: Headers; body: unknown }[] = []

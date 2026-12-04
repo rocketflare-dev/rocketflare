@@ -7,13 +7,7 @@
  * checked by `pnpm typecheck`.
  */
 
-import type { AgentKey, AgentKeyFrom, AgentRun } from '../../src/registry/agents'
-import type { KitContracts, KitContractsFrom } from '../../src/registry/contracts'
-import type { FeatureName, FeatureNameFrom } from '../../src/registry/features'
-import type { JobEnvelope, JobInput, JobType } from '../../src/registry/jobs'
-import type { Subjects, SubjectsFrom } from '../../src/registry/permissions'
-import type { RealtimeEventType } from '../../src/registry/realtime'
-import type { RegisteredUnits } from '../../src/registry/registry'
+import type { ClosedAgentKey } from '@rocketflare/kit-testkit/internal/agent-keys'
 import type { AgentKey as ComposedAgentKey } from '@rocketflare/shared/ai/agents'
 import * as agents from '@rocketflare/shared/ai/agents'
 import { contracts } from '@rocketflare/shared/contracts'
@@ -33,7 +27,13 @@ import * as realtime from '@rocketflare/shared/realtime'
 import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { z } from 'zod'
-import type { ClosedAgentKey } from '../../../../apps/web/tests/config/agent-keys'
+import type { AgentKey, AgentKeyFrom, AgentRun } from '../../src/registry/agents'
+import type { KitContracts, KitContractsFrom } from '../../src/registry/contracts'
+import type { FeatureName, FeatureNameFrom } from '../../src/registry/features'
+import type { JobEnvelope, JobInput, JobType } from '../../src/registry/jobs'
+import type { Subjects, SubjectsFrom } from '../../src/registry/permissions'
+import type { RealtimeEventType } from '../../src/registry/realtime'
+import type { RegisteredUnits } from '../../src/registry/registry'
 
 describe('the contracts object, as types', () => {
   it('is the registered app’s contracts, built from the registered tuple', () => {

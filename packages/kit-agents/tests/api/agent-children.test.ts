@@ -8,9 +8,6 @@
  *   - a cancel of the parent cascades; children stay out of the runs list unless asked for.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, getRun, requestCancel } from '../../src/runs/internal/runs'
-import { claimStep, executeRun, finishStep } from '../../src/runtime/internal/runtime'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
@@ -39,8 +36,11 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { listInterrupts } from '../../src/interrupts/interrupts'
+import { enqueueRun, getRun, requestCancel } from '../../src/runs/internal/runs'
 import { ChildRunFailedError } from '../../src/runtime/children'
+import { claimStep, executeRun, finishStep } from '../../src/runtime/internal/runtime'
 
 const state: { client: ChatClient | null } = {
   client: new FakeChatClient([{ text: 'x' }], 'anthropic'),

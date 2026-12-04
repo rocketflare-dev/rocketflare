@@ -18,13 +18,13 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { readKitFile } from '../../src/repository/kit-files.mjs'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyBrand } from '../../src/design/brand.mjs'
 import { themeTokens } from '../../src/design/contrast.mjs'
 import { orderPages } from '../../src/design/design-docs-lib.mjs'
 import { renderMarkdown } from '../../src/design/markdown-lite.mjs'
 import { sanitizeSvg } from '../../src/design/svg-sanitize.mjs'
+import { readKitFile } from '../../src/repository/kit-files.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')

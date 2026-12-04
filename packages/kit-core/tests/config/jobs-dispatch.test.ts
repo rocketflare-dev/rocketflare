@@ -6,6 +6,8 @@
  * `tests/api/jobs-consumer.test.ts`.
  */
 import { buildJobSchemas } from '@rocketflare/kit-contracts/registry/jobs'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import {
   backoffSeconds,
   dispatchJobMessage,
@@ -14,8 +16,6 @@ import {
   type QueueMessage,
 } from '../../src/jobs/internal/consumer'
 import type { Logger } from '../../src/observability/logger'
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
 
 function fakeLogger(): Logger & { lines: string[] } {
   const lines: string[] = []

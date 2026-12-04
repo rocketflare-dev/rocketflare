@@ -258,7 +258,7 @@ Emit after the transaction commits (`acceptInvitation` defers its two nudges pas
   (`listFeatureFlagRows` returns every row and the registry ignores a key it does not declare); no
   create endpoint by design.
 - **`featureBucket` is a wire format**: changing the hash, separator or modulus reshuffles every
-  live rollout (golden vectors in `apps/web/tests/config/features.test.ts`). Never hash the
+  live rollout (golden vectors in `packages/kit-core/tests/config/features.test.ts`). Never hash the
   percentage in: that is what keeps a rollout monotonic.
 - The admin console's flag entry points sit behind `globalAdminMiddleware` in the app's
   `apps/web/src/api/routes/admin.ts`, over `admin/admin-console.ts` (which asserts again); the
@@ -329,10 +329,10 @@ never here.
   statusCode, code?, details? }`.
 - **A security check never lives only in a route.** A service asserts its own ability and checks a
   raw id after it (403 before 404), so a rewritten route cannot drop it. Owner-only checks are
-  `isOwnerLevel`, never `manage Tenant` (`apps/web/tests/api/role-rules-backstops.test.ts`).
+  `isOwnerLevel`, never `manage Tenant` (`packages/kit-core/tests/api/role-rules-backstops.test.ts`).
 - **No platform in the neutral code.** Nothing here reads `process.env`, imports `node:*` or names a
   Cloudflare type; a binding reaches a service only as a platform member
-  (`apps/web/tests/config/platform-jobs.test.ts` and the other `platform-*` tests).
+  (`packages/kit-platform-cloudflare/tests/config/platform-jobs.test.ts` and the other `platform-*` tests).
 - **Nothing reads the unit list at import.** Every reader takes the list as a required argument
   (`unitsOf(c)`, `ctx.units`); an `undefined` entry fails at the read as `UnitListError`
   (`apps/web/tests/config/units-import-order.test.ts`).
@@ -351,8 +351,8 @@ features, units, the platform guards) and `driver/` (the database conformance su
 drivers). They reach private modules by a relative path into `packages/kit-core/src/`, a known
 interim state. Neutral fakes for other packages' tests are in `testing/`.
 
-- One file: `pnpm test api apps/web/tests/api/members.test.ts` (the API tests need the test
+- One file: `pnpm test api packages/kit-core/tests/api/members.test.ts` (the API tests need the test
   database: `pnpm test:db:up`).
-- A pure test: `pnpm test config apps/web/tests/config/features.test.ts`.
+- A pure test: `pnpm test config packages/kit-core/tests/config/features.test.ts`.
 - The driver conformance suite: `pnpm test driver`.
 - The package alone: `pnpm --filter @rocketflare/kit-core typecheck`.

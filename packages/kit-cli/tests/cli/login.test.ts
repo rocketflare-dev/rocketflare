@@ -1,6 +1,5 @@
 /** Login handoff tests: real loopback server, simulated browser redirect, stubbed `open`, redaction. */
 
-import { createMemoryLogger } from '../../src/logger'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
   buildAuthUrl,
@@ -10,6 +9,7 @@ import {
   logoutFlow,
   startCallbackServer,
 } from '../../src/auth'
+import { createMemoryLogger } from '../../src/logger'
 import {
   jsonResponse,
   mockFetch,

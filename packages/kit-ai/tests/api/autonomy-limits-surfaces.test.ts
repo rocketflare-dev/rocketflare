@@ -7,8 +7,6 @@
  * changes nothing here. The tools arrive the way a real one would, from a plugin.
  */
 
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import type { Tool } from '../../src/tool-loop/agent-loop'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import type { MaxAutonomy } from '@rocketflare/kit-contracts/ai/governance'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -27,6 +25,8 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { autonomyLimits, mcpToolCalls } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import type { Tool } from '../../src/tool-loop/agent-loop'
 
 const LIMITED = 'limited-fixture'
 const OTHER = 'other-fixture'

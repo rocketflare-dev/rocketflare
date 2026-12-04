@@ -5,6 +5,14 @@
  */
 import { CubeIcon } from '@heroicons/react/24/outline'
 import { CORE_FEATURES } from '@rocketflare/kit-contracts/registry/features'
+import {
+  makeSession,
+  renderWithProviders,
+  stubFetch,
+  testKitUi,
+} from '@rocketflare/kit-testkit/integration'
+import { render, screen, within } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { useUiExtensions } from '../../src/components/plugins/plugin-extensions'
 import SideNav from '../../src/components/shell/SideNav'
 import type { NavGuard } from '../../src/hooks/useNavGuard'
@@ -18,10 +26,6 @@ import {
   useKitUi,
 } from '../../src/kit-ui'
 import { KIT_NAV } from '../../src/navigation/kit-nav'
-import { render, screen, within } from '@testing-library/react'
-import { testKitUi } from '@rocketflare/kit-testkit/integration'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { makeSession, renderWithProviders, stubFetch } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
 
 const OWN: NavGuard = { action: 'read', subject: 'Thing' }
 const Page = () => null

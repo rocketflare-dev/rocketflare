@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `plugin-lib.mjs` (the workspace has no `allowJs`). Keep in step with the
- * exports there; `apps/web/tests/kit-only/plugin-lib.test.ts` is what typechecks against this.
+ * exports there; `packages/kit-tools/tests/config/plugin-lib.test.ts` is what typechecks against this.
  */
 import type { Ledger, PluginUses, PublishedCrossing } from './surface.d.mts'
 import type { Surface } from '../../upgrade/upgrade-lib.d.mts'

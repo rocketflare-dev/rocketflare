@@ -18,6 +18,8 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import ts from 'typescript6'
+import { afterAll, describe, expect, it } from 'vitest'
 import type { Ledger } from '../../src/plugins/internal/surface.mjs'
 import {
   LEDGER_ENTRIES,
@@ -27,8 +29,6 @@ import {
   resolveSpecifier,
   SURFACE_ALIASES,
 } from '../../src/plugins/internal/surface.mjs'
-import ts from 'typescript6'
-import { afterAll, describe, expect, it } from 'vitest'
 import {
   expands,
   readDeclaredSurface,

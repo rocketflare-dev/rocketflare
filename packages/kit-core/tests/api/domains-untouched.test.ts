@@ -21,22 +21,6 @@ import { chainRunBudget, resolveBudgetChain } from '@rocketflare/kit-agents/budg
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import {
-  authMiddleware,
-  unitDoorMiddleware,
-  unitMiddleware,
-} from '../../src/http/middleware/auth'
-import { configMiddleware } from '../../src/http/middleware/config'
-import { errorHandler } from '../../src/http/middleware/error-handler'
-import { mountPublicRoutes } from '../../src/http/middleware/public-mounts'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import type { AppEnv } from '../../src/http/types'
-import { jobDispatchOf, unitMayRun } from '../../src/jobs/internal/consumer'
-import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
-import { runRequester } from '../../src/permissions/internal/member-ability'
-import {
   createExecutionContext,
   createTestEnv,
   waitOnExecutionContext,
@@ -85,6 +69,15 @@ import {
 import type { AnyServerPlugin } from '@/plugins/server'
 import { serverUnits } from '@/units/server'
 import { budgetFor } from '../../../kit-agents/src/budgets/meter'
+import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { errorHandler } from '../../src/http/middleware/error-handler'
+import { mountPublicRoutes } from '../../src/http/middleware/public-mounts'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import type { AppEnv } from '../../src/http/types'
+import { jobDispatchOf, unitMayRun } from '../../src/jobs/internal/consumer'
+import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
+import { runRequester } from '../../src/permissions/internal/member-ability'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

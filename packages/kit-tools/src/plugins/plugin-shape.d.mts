@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `plugin-shape.mjs` (the workspace has no `allowJs`). Keep in step with
- * the exports there; `apps/web/tests/kit-only/plugin-check-shape.test.ts` typechecks against this.
+ * the exports there; `packages/kit-tools/tests/config/plugin-check-shape.test.ts` typechecks against this.
  */
 
 export type ShapeRule =

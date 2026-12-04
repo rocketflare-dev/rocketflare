@@ -82,7 +82,7 @@ sweeps. How a run executes is `src/runtime/README.md`. How it works: `docs/CONCE
   is scaffold an app may rewrite). Visibility, who may start, cancel, steer or answer, answer
   validation, list queries and the stream cursor are applied by `run-reads.ts`, `run-actions.ts`,
   kit-agents' `interrupts/` and `run-stream.ts`, and tested there
-  (`apps/web/tests/api/agent-run-rules.test.ts`). **The ability check too:** a service a route calls
+  (`packages/kit-agents/tests/api/agent-run-rules.test.ts`). **The ability check too:** a service a route calls
   asserts its own action from the `ability` it is passed; the route passes it and guards nothing.
   Every entry point takes `auth: RunCaller` (`visibility.ts`: the viewer and `ability`; an
   `AuthContext` satisfies it) and opens with `assertCan(auth.ability, …)`
@@ -117,7 +117,7 @@ sweeps. How a run executes is `src/runtime/README.md`. How it works: `docs/CONCE
 
 ## Tests
 
-`apps/web/tests/api/agent-run-rules.test.ts`, `agent-runs.test.ts`,
+`packages/kit-agents/tests/api/agent-run-rules.test.ts`, `agent-runs.test.ts`,
 `agent-runs-non-exclusive.test.ts`, `agent-run-access.test.ts`, `agent-run-routes.test.ts`,
 `agent-run-stream.test.ts`, `agent-run-subject.test.ts`, `agent-run-settled.test.ts`,
 `agent-run-settled-off-step.test.ts`, `agent-run-domains.test.ts`, `agent-sweeper.test.ts` and

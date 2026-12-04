@@ -3,7 +3,6 @@
  * whichever way it clears, ends every support row and what the row gave.
  */
 
-import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
 import {
   createTestEnv,
   stubs,
@@ -21,6 +20,7 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
+import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
 
 const db = setupTestDatabase()
 const logger = { info: () => {}, warn: () => {} }

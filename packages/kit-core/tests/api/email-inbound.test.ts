@@ -4,13 +4,6 @@
  * rethrown (a temporary failure the sender retries) rather than turned into a bounce.
  */
 
-import {
-  EMAIL_CATCH_ALL,
-  type EmailHandler,
-  emailLocalPart,
-  emailSubaddress,
-  resolveEmailHandler,
-} from '../../src/email/internal/inbound'
 import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
 import {
   createExecutionContext,
@@ -21,6 +14,13 @@ import { receiveEmail } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describe, expect, it, vi } from 'vitest'
 import { kit } from '@/kit'
 import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
+import {
+  EMAIL_CATCH_ALL,
+  type EmailHandler,
+  emailLocalPart,
+  emailSubaddress,
+  resolveEmailHandler,
+} from '../../src/email/internal/inbound'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
 function fakeMessage(to: string, from = 'sender@example.com') {

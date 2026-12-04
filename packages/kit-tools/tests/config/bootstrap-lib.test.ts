@@ -44,7 +44,7 @@ import {
   withDatabaseUrlPort,
 } from '../../src/setup/bootstrap-lib.mjs'
 
-const WEB_DIR = path.resolve(__dirname, '../..')
+const WEB_DIR = path.resolve(__dirname, '../../../../apps/web')
 const readWeb = (file: string) => fs.readFileSync(path.join(WEB_DIR, file), 'utf8')
 
 describe('parseNvmrc / versionAtLeast', () => {

@@ -13,10 +13,6 @@
 
 import { exportAudit, recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
-import { processJobsBatch } from '../../src/jobs/internal/consumer'
-import { buildJobEnvelope } from '../../src/jobs/internal/producer'
-import type { Logger } from '../../src/observability/logger'
-import type { CoreUnit } from '../../src/units/units'
 import {
   createExecutionContext,
   createTestEnv,
@@ -40,6 +36,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
+import { processJobsBatch } from '../../src/jobs/internal/consumer'
+import { buildJobEnvelope } from '../../src/jobs/internal/producer'
+import type { Logger } from '../../src/observability/logger'
+import type { CoreUnit } from '../../src/units/units'
 
 const db = setupTestDatabase()
 

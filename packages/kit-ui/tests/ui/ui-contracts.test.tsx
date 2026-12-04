@@ -20,16 +20,6 @@
  */
 
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
-import { RunsTable } from '../../src/components/agents/RunsTable'
-import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'
-import { useAgentList, useAgentRun } from '../../src/hooks/useAgents'
-import { useFeatureFlags, useFlagOverrides } from '../../src/hooks/useFeatureFlags'
-import { contracts } from '@rocketflare/shared/contracts'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { useToastStore } from '../../src/components/shared/Toast'
-import { websocketClient } from '../../src/streams/websocketClient'
-import { useWebSocketStore } from '../../src/streams/websocketStore'
 import {
   IDS,
   makeSession,
@@ -37,7 +27,17 @@ import {
   paged,
   renderWithProviders,
   stubFetch,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+} from '@rocketflare/kit-testkit/integration'
+import { contracts } from '@rocketflare/shared/contracts'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { RunsTable } from '../../src/components/agents/RunsTable'
+import { useToastStore } from '../../src/components/shared/Toast'
+import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'
+import { useAgentList, useAgentRun } from '../../src/hooks/useAgents'
+import { useFeatureFlags, useFlagOverrides } from '../../src/hooks/useFeatureFlags'
+import { websocketClient } from '../../src/streams/websocketClient'
+import { useWebSocketStore } from '../../src/streams/websocketStore'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal => {
   const actual = await importOriginal<{ sharedPlugins: readonly unknown[] }>()

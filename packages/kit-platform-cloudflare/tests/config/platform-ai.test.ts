@@ -31,12 +31,6 @@ import {
   RecordingConverter,
   RecordingModelRuntime,
 } from '@rocketflare/kit-core/testing/internal/models'
-import { cloudflarePlatform } from '../../src/platform'
-import {
-  createTestEnv,
-  RecordingAi,
-  stubs,
-} from '../../src/testing/internal/bindings'
 import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
@@ -47,11 +41,9 @@ import {
   canConvert,
   convertToText,
 } from '../../../kit-ai/src/knowledge/documents/convert'
-import {
-  cloudflareAi,
-  cloudflareConverter,
-  WORKERS_AI_CONVERTER_TYPES,
-} from '../../src/ai'
+import { cloudflareAi, cloudflareConverter, WORKERS_AI_CONVERTER_TYPES } from '../../src/ai'
+import { cloudflarePlatform } from '../../src/platform'
+import { createTestEnv, RecordingAi, stubs } from '../../src/testing/internal/bindings'
 
 describe('Cloudflare: the platform builder, ai and converter', () => {
   it('yields both from the AI binding, and ai is the binding itself', async () => {

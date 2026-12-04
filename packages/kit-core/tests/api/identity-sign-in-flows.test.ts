@@ -13,6 +13,17 @@
  * - the session cookie's attributes, and select-tenant's membership check.
  */
 
+import {
+  createTestEnv,
+  testHub,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
+import { kit } from '@/kit'
 import { assertSameOrigin } from '../../src/http/middleware/csrf'
 import type { AuthContext } from '../../src/http/types'
 import {
@@ -28,6 +39,7 @@ import {
 } from '../../src/identity/sign-in/cli-login'
 import { safeRedirectPath } from '../../src/identity/sign-in/internal/login-redirects'
 import { establishSession } from '../../src/identity/sign-in/login'
+import { issueMagicLinkToken } from '../../src/identity/sign-in/magic-link'
 import { verifyMagicLinkSignIn } from '../../src/identity/sign-in/magic-link-sign-in'
 import {
   decodeOAuthFlow,
@@ -38,18 +50,6 @@ import {
 } from '../../src/identity/sign-in/oauth-sign-in'
 import { NOT_REQUIRED } from '../../src/identity/sign-in/sso-policy'
 import { createLogger } from '../../src/observability/logger'
-import {
-  createTestEnv,
-  testHub,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
-import { kit } from '@/kit'
-import { issueMagicLinkToken } from '../../src/identity/sign-in/magic-link'
 
 const db = setupTestDatabase()
 const logger = createLogger({ level: 'silent' })

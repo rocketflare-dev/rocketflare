@@ -3,10 +3,10 @@
  * is shown as a link the reader can choose to follow.
  */
 
-import { Markdown } from '../../src/components/chat/Markdown'
+import { renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { renderWithProviders } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { Markdown } from '../../src/components/chat/Markdown'
 
 describe('Markdown images', () => {
   it.each([

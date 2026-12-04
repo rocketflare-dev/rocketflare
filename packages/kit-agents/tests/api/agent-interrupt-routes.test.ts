@@ -19,8 +19,6 @@
  *   re-checked against the tool's stored schema.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, getRun, listEvents, parkRun } from '../../src/runs/internal/runs'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
@@ -58,11 +56,10 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunInterrupts, agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
-import {
-  listInterrupts,
-  requestInterrupt,
-} from '../../src/interrupts/interrupts'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { listInterrupts, requestInterrupt } from '../../src/interrupts/interrupts'
 import { upsertArtifact } from '../../src/runs/artifacts'
+import { enqueueRun, getRun, listEvents, parkRun } from '../../src/runs/internal/runs'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

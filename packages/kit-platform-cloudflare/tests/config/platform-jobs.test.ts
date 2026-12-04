@@ -30,11 +30,6 @@ import {
   type Platform,
   type ValidatedJobs,
 } from '@rocketflare/kit-core/platform/types'
-import { cloudflarePlatform } from '../../src/platform'
-import {
-  createTestEnv,
-  stubs,
-} from '../../src/testing/internal/bindings'
 import { jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
@@ -45,6 +40,8 @@ import { ZodError } from 'zod'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { cloudflareJobs } from '../../src/jobs'
+import { cloudflarePlatform } from '../../src/platform'
+import { createTestEnv, stubs } from '../../src/testing/internal/bindings'
 
 const ping = (n: number) => ({
   type: 'email.send' as const,

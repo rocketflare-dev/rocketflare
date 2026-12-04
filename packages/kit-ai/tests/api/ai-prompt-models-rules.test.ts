@@ -12,17 +12,6 @@
  * - each write records its activity row through the caller's `defer`, never inline.
  */
 
-import {
-  assignAgentModelAs,
-  listAgentModelsAs,
-  revertAgentModelAs,
-} from '../../src/models/agent-models'
-import {
-  getPromptAs,
-  listPromptsAs,
-  overridePromptAs,
-  revertPromptAs,
-} from '../../src/prompts/prompt-admin'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -41,6 +30,17 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, agentModels, aiConfigs } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  assignAgentModelAs,
+  listAgentModelsAs,
+  revertAgentModelAs,
+} from '../../src/models/agent-models'
+import {
+  getPromptAs,
+  listPromptsAs,
+  overridePromptAs,
+  revertPromptAs,
+} from '../../src/prompts/prompt-admin'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

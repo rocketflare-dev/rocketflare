@@ -7,12 +7,6 @@
  */
 import { buildJobSchemas } from '@rocketflare/kit-contracts/registry/jobs'
 import {
-  enqueueJob,
-  enqueueJobs,
-  JobsQueueNotConfiguredError,
-} from '../../src/jobs/internal/producer'
-import type { JobContracts } from '../../src/platform/types'
-import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -21,6 +15,12 @@ import { testApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
+import {
+  enqueueJob,
+  enqueueJobs,
+  JobsQueueNotConfiguredError,
+} from '../../src/jobs/internal/producer'
+import type { JobContracts } from '../../src/platform/types'
 
 const TENANT = '7d8f8a1e-4a8b-4c7e-9d3f-0a1b2c3d4e5f'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

@@ -10,10 +10,6 @@
  * The decisions example agent built on it is tested in its own file, beside the example.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, getRun, listEvents } from '../../src/runs/internal/runs'
-import { listDecisions } from '../../src/runtime/internal/decisions'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   overrideResolveChatForTests,
@@ -50,6 +46,10 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, aiUsage } from '@/db/schema'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun, getRun, listEvents } from '../../src/runs/internal/runs'
+import { listDecisions } from '../../src/runtime/internal/decisions'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 

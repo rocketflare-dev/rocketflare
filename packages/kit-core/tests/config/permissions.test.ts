@@ -5,6 +5,14 @@
  */
 
 import {
+  type Actions,
+  CORE_SUBJECTS,
+  packedRulesSchema,
+  type Role,
+} from '@rocketflare/shared/permissions'
+import { describe, expect, it } from 'vitest'
+import { kit } from '@/kit'
+import {
   abilityFromPackedRules,
   applyFeatureFlags,
   buildAbility,
@@ -15,14 +23,6 @@ import {
   roleProperties,
   unpackRules,
 } from '../../src/permissions/internal'
-import {
-  type Actions,
-  CORE_SUBJECTS,
-  packedRulesSchema,
-  type Role,
-} from '@rocketflare/shared/permissions'
-import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
 
 /** Every role the app registers: the kit's four and any its `APP_ROLES` adds. */
 const ROLES = kit.contracts.roles.keys

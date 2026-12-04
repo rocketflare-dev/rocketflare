@@ -4,12 +4,12 @@
  * refusal is proved here because the suites themselves only ever run the accepting path.
  */
 
+import { describe, expect, it } from 'vitest'
 import {
   checkTestDatabaseEnv,
   isLocalDatabaseUrl,
   neonEndpointId,
 } from '../../src/internal/db-safety'
-import { describe, expect, it } from 'vitest'
 
 const LOCAL = 'postgresql://test:test@localhost:5433/rocketflare_test'
 const POOLED =

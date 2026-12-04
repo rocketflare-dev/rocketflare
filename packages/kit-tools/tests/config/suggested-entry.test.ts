@@ -7,12 +7,12 @@
  */
 import { existsSync } from 'node:fs'
 import path from 'node:path'
+import { describe, expect, it } from 'vitest'
 import {
   FORMER_SUGGESTED_ENTRY,
   SUGGESTED_ENTRY,
   suggestionFor,
 } from '../../src/plugins/internal/surface.mjs'
-import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']

@@ -21,15 +21,12 @@ import {
   realtimeEvent,
 } from '@rocketflare/kit-core/realtime/internal/realtime'
 import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
-import { cloudflarePlatform } from '../../src/platform'
-import {
-  createTestEnv,
-  stubs,
-} from '../../src/testing/internal/bindings'
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { HUB_HEADERS } from '../../src/hub-headers'
+import { cloudflarePlatform } from '../../src/platform'
+import { createTestEnv, stubs } from '../../src/testing/internal/bindings'
 
 const member = { tenantId: 't1', userId: 'u1', sessionId: 's1' }
 

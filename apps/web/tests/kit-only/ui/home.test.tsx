@@ -15,8 +15,21 @@ import { HomeSpend, spendDirection } from '@/ui/pages/home/HomeSpend'
 import { HomeTeam, roleCounts, teamDescription } from '@/ui/pages/home/HomeTeam'
 import { HOME_SECTIONS, type HomeSection, sectionsFor } from '@/ui/pages/home-sections'
 import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
-import { at, DOC, INVITED, member, renderSection, summary, TEAM } from '../../ui/helpers/home-summary'
-import { IDS, makeSession, renderWithProviders, stubFetch } from '../../ui/helpers/renderWithProviders'
+import {
+  at,
+  DOC,
+  INVITED,
+  member,
+  renderSection,
+  summary,
+  TEAM,
+} from '../../ui/helpers/home-summary'
+import {
+  IDS,
+  makeSession,
+  renderWithProviders,
+  stubFetch,
+} from '../../ui/helpers/renderWithProviders'
 
 describe('home-sections registry', () => {
   const Stub = () => null

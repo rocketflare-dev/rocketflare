@@ -14,8 +14,6 @@
  * - the audit export answers only its own organisation's rows, actor fields included.
  */
 
-import { recordAudit } from '../../src/governance/audit'
-import { enqueueRun, failRun, getRun } from '../../src/runs/internal/runs'
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
@@ -48,11 +46,13 @@ import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { activityEvents, auditEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import { recordAudit } from '../../src/governance/audit'
 import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
 } from '../../src/interrupts/interrupts'
+import { enqueueRun, failRun, getRun } from '../../src/runs/internal/runs'
 
 const db = setupTestDatabase()
 

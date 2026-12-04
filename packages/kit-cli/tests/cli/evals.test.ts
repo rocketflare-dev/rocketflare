@@ -7,12 +7,12 @@
 import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { evalCaseSchema } from '@rocketflare/kit-contracts/ai/evals'
+import { afterEach, describe, expect, it } from 'vitest'
 import { findDatasetsDir, runEvalsPromote } from '../../src/commands/evals'
 import { runFeedbackList } from '../../src/commands/feedback'
 import { runTracesShow } from '../../src/commands/traces'
 import { EXIT_FORBIDDEN, exitCodeFor } from '../../src/errors'
-import { evalCaseSchema } from '@rocketflare/kit-contracts/ai/evals'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   captureError,
   jsonResponse,

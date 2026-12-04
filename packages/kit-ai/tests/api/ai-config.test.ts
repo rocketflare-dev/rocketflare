@@ -5,7 +5,6 @@
  * unauthenticated; tenant isolation; readiness tenant / platform / none; provider validation 400s.
  */
 
-import { resolveDecisions } from '../../src/models/internal/resolve'
 import {
   aiConfigSchema,
   aiReadinessSchema,
@@ -29,6 +28,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiConfigs } from '@/db/schema'
+import { resolveDecisions } from '../../src/models/internal/resolve'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

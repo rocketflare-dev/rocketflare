@@ -3,6 +3,8 @@
  * told about it — the scope a call needs and the annotations it lists, defaulted from the tool.
  */
 
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import type { Tool } from '../../src/tool-loop/agent-loop'
 import {
   mcpToolProfile,
@@ -10,8 +12,6 @@ import {
   offeredOn,
   toolSurfaces,
 } from '../../src/tool-loop/internal/surfaces'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 
 const tool = (extra: Partial<Tool> = {}): Tool => ({
   name: 'a_tool',

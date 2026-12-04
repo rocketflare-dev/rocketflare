@@ -9,9 +9,6 @@
  * per turn, and that a tenant with no provider degrades to "forgets" rather than a failing job.
  */
 
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import { conversations, messages } from '../../src/schema'
 import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import { CHAT_COMPACTION_MIN_CHARS } from '@rocketflare/kit-contracts/ai/chat'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -34,6 +31,9 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { handleChatCompact } from '../../src/chat/chat-compact'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import { conversations, messages } from '../../src/schema'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

@@ -4,8 +4,8 @@
  * machine and never lowered by it.
  */
 
-import { latencyFactor } from '../../src/setup/latency'
 import { describe, expect, it } from 'vitest'
+import { latencyFactor } from '../../src/setup/latency'
 
 describe('latencyFactor: the one scale on every vitest time limit', () => {
   it('follows the target: 1 under postgres, 4 under neon, 12 on a gate branch', () => {

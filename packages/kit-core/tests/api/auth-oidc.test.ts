@@ -6,11 +6,6 @@
  * signs real id_tokens with a jose key pair, so every check `jwtVerify` makes is exercised for real.
  */
 import { logoutResponseSchema } from '@rocketflare/kit-contracts/identity/auth'
-import { setTenantExternalOrg } from '../../src/admin/internal/admin'
-import {
-  OAUTH_STATE_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
-} from '../../src/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -34,7 +29,9 @@ import {
   userSessions,
   users,
 } from '@/db/schema'
+import { setTenantExternalOrg } from '../../src/admin/internal/admin'
 import { resetOidcCaches } from '../../src/identity/providers/oidc'
+import { OAUTH_STATE_COOKIE_NAME, SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -45,9 +42,7 @@ vi.stubEnv('TENANCY_MODE', 'multi')
  * exactly as without it.
  */
 vi.mock('@/units/sso', async () => {
-  const { evaluateSsoPolicyForAll } = await import(
-    '../../src/identity/sign-in/sso-policy'
-  )
+  const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
   const fixtures = [
     {
       shared: { id: 'acme' },

@@ -14,7 +14,7 @@ const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/release-check.mjs')
 const TOMLS = ['wrangler.toml', 'wrangler.staging.toml']
 const shipped = (file: string) =>
-  readFileSync(path.join(REPO, 'apps/web/tests/kit-only/fixtures', file), 'utf8')
+  readFileSync(path.join(REPO, 'packages/kit-tools/tests/config/fixtures', file), 'utf8')
 
 let root: string
 const writeToml = (file: string, text: string) =>

@@ -9,8 +9,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { sourceFiles } from '../../src/fixtures/source-files'
 import { afterAll, describe, expect, it } from 'vitest'
+import { sourceFiles } from '../../src/fixtures/source-files'
 
 const root = mkdtempSync(path.join(tmpdir(), 'source-files-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))

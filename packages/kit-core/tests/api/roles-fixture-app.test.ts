@@ -11,15 +11,6 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import {
-  abilityFromPackedRules,
-  kitRoles,
-  type RoleCells,
-  type RoleMatrix,
-  withCells,
-} from '../../src/permissions/internal'
-import { createKitCoreUnit } from '../../src/unit'
-import { KIT_UNIT_IDS } from '../../src/units/units'
-import {
   createTestSession,
   createTestTenant,
   createTestUser,
@@ -32,6 +23,15 @@ import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
 import { kit } from '@/kit'
+import {
+  abilityFromPackedRules,
+  kitRoles,
+  type RoleCells,
+  type RoleMatrix,
+  withCells,
+} from '../../src/permissions/internal'
+import { createKitCoreUnit } from '../../src/unit'
+import { KIT_UNIT_IDS } from '../../src/units/units'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

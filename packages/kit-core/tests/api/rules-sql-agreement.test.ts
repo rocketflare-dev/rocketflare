@@ -16,6 +16,13 @@ import type { Actions } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import type { ShapedSubjectType } from '@rocketflare/kit-contracts/registry/subjects'
+import { createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { and, eq, type SQL } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { agentRuns, files } from '@/db/schema'
+import { kit } from '@/kit'
+import { AGENT_RUN_COLUMNS } from '../../../kit-agents/src/runs/visibility'
 import {
   type Actor,
   actorRef,
@@ -40,13 +47,6 @@ import {
 import { systemActor } from '../../src/permissions/internal/system-actor'
 import { createKitCoreUnit } from '../../src/unit'
 import { KIT_UNIT_IDS } from '../../src/units/units'
-import { createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { and, eq, type SQL } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { agentRuns, files } from '@/db/schema'
-import { kit } from '@/kit'
-import { AGENT_RUN_COLUMNS } from '../../../kit-agents/src/runs/visibility'
 
 const db = setupTestDatabase()
 

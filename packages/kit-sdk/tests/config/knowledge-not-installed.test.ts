@@ -4,6 +4,9 @@
  * so a plugin or a domain that ingests fails with a reason instead of a missing relation. A context
  * with no database proves nothing was touched.
  */
+
+import { describe, expect, it } from 'vitest'
+import { kit } from '@/kit'
 import {
   deleteIngestedDocument,
   ingestDocument,
@@ -11,8 +14,6 @@ import {
   ingestPlatformDocument,
   prunePlatformDocuments,
 } from '../../src/knowledge'
-import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
 
 const units = kit.units.filter(unit => unit.id !== 'kit:knowledge')
 const ctx = { units, kind: 'job' } as never

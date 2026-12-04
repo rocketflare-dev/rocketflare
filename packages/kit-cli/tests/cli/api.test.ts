@@ -1,14 +1,9 @@
 /** API client tests: mocked fetch → envelope → CliApiError exit codes; zod validation of bodies. */
 
-import {
-  EXIT_ERROR,
-  EXIT_FORBIDDEN,
-  EXIT_NOT_LOGGED_IN,
-  exitCodeFor,
-} from '../../src/errors'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { buildUrl, CliApiError, createApiClient } from '../../src/api'
+import { EXIT_ERROR, EXIT_FORBIDDEN, EXIT_NOT_LOGGED_IN, exitCodeFor } from '../../src/errors'
 import { captureError, headersOf, jsonResponse, mockFetch, TEST_KEY, TEST_NAMES } from './helpers'
 
 const SERVER = 'http://server.test'

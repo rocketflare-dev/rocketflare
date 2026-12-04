@@ -12,7 +12,6 @@
  * - hidden is left out of the list and is the unknown-key 404, never a 403.
  */
 
-import { getPromptAs, listPromptsAs } from '../../src/prompts/prompt-admin'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { DomainRoles } from '@rocketflare/kit-core/permissions/internal/domains'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
@@ -23,10 +22,8 @@ import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { promptOverrides } from '@/db/schema'
 import { kit } from '@/kit'
-import {
-  canSeePrompt,
-  type PromptViewer,
-} from '../../src/prompts/prompt-visibility'
+import { getPromptAs, listPromptsAs } from '../../src/prompts/prompt-admin'
+import { canSeePrompt, type PromptViewer } from '../../src/prompts/prompt-visibility'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

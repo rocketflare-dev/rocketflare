@@ -5,6 +5,7 @@
  * there yet, which the query does not retry.
  */
 import { DOCUMENT_WINDOW_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
+import { describe, expect } from 'vitest'
 import {
   useContextualizeDocuments,
   useDeleteDocument,
@@ -19,7 +20,6 @@ import {
   useRetryDocument,
   useSearch,
 } from '../../src/hooks/useDocuments'
-import { describe, expect } from 'vitest'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const ID = 'doc/1 ?'

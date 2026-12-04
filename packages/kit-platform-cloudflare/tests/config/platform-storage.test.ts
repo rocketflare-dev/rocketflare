@@ -21,21 +21,13 @@ import { readFileSync } from 'node:fs'
 import { fileURLToPath } from 'node:url'
 import { StorageObjectExistsError } from '@rocketflare/kit-core/platform/types'
 import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
-import { cloudflarePlatform } from '../../src/platform'
-import {
-  cloudflareBucket,
-  cloudflareStorage,
-  createR2Storage,
-} from '../../src/storage'
-import {
-  createTestEnv,
-  MemoryR2Bucket,
-  stubs,
-} from '../../src/testing/internal/bindings'
 import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import { cloudflarePlatform } from '../../src/platform'
+import { cloudflareBucket, cloudflareStorage, createR2Storage } from '../../src/storage'
+import { createTestEnv, MemoryR2Bucket, stubs } from '../../src/testing/internal/bindings'
 
 const SIGNING = {
   R2_ACCOUNT_ID: 'acct123',

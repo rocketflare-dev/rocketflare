@@ -11,11 +11,6 @@
  * sends no tools at all, and the Workers AI notice.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { SEARCH_KNOWLEDGE_TOOL } from '../../src/knowledge/tools/search-knowledge'
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import { messages } from '../../src/schema'
 import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import { CHAT_MAX_TOOL_TURNS, conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import {
@@ -43,6 +38,11 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiSpans } from '@/db/schema'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { SEARCH_KNOWLEDGE_TOOL } from '../../src/knowledge/tools/search-knowledge'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import { messages } from '../../src/schema'
 
 const state: {
   client: FakeChatClient | null

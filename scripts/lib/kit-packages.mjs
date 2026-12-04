@@ -87,6 +87,9 @@ export const IGNORED = Object.freeze([
   '**/dist/**',
   '**/.wrangler/**',
   '**/.DS_Store',
+  // A package's tests: compiled and run by the app that hosts them, never shipped in the package's
+  // build. What they may import is held by their own rule (tests/kit-only/test-imports.test.ts).
+  'packages/*/tests/**',
   ...MAINTAINER,
 ])
 
@@ -1369,8 +1372,10 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/roles',
   'fixtures/server-plugins',
   'fixtures/source-files',
+  'fixtures/sse',
   'fixtures/test-app',
   'fixtures/ui',
+  'fixtures/upload-routes',
   // What the app's vitest config runs around the tests, and reads to split its projects.
   'setup/api-setup',
   'setup/isolation',
@@ -1574,6 +1579,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // The helpers the kit's own tests use and an app's do not (docs/plans/hybrid-kit-1-0-phase-b2.md,
     // Q15): kit-internal, so a package's tests may import them and an app's may not.
     'internal/agent-directory',
+    'internal/agent-keys',
     'internal/agent-runs',
     'internal/db-safety',
     'internal/events',

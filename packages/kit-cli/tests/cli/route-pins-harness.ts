@@ -5,9 +5,9 @@
  * (`route-pins.test.ts`) and the example commands' (`route-pins-examples.test.ts`).
  */
 
-import type { CommandContext } from '../../src/context'
 import { expect, it } from 'vitest'
 import type { FetchLike } from '../../src/api'
+import type { CommandContext } from '../../src/context'
 import { captureError, jsonResponse, TEST_KEY, tempStore, testContext } from './helpers'
 
 /** One wire request, as the server sees it: method, path with its query, JSON body. */

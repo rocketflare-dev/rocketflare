@@ -2,7 +2,6 @@
  * `/api/keys`: admin+ list/create/revoke; plaintext once; soft revoke; tenant isolation.
  */
 
-import { API_KEY_HANDLE_CHARS } from '../../src/crypto/internal/hash'
 import {
   bearerHeader,
   createTestSession,
@@ -16,6 +15,7 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { apiKeys } from '@/db/schema'
+import { API_KEY_HANDLE_CHARS } from '../../src/crypto/internal/hash'
 
 /** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
 const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS

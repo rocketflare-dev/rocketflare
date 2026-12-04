@@ -2,13 +2,10 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { manifestPathProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import { afterAll, describe, expect, it } from 'vitest'
+import { manifestPathProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import { makeWriter } from '../../src/repository/git-lib.mjs'
-import {
-  pluginSurfaces,
-  readManifest,
-} from '../../src/repository/manifest.mjs'
+import { pluginSurfaces, readManifest } from '../../src/repository/manifest.mjs'
 import {
   containedPath,
   repoPathProblem,

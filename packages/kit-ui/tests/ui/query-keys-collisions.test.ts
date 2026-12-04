@@ -7,15 +7,12 @@
  * assembly is built (the app's start). A distinct root from each source merges, in source order.
  */
 
-import { createKitUi, type KitUiUnit } from '../../src/kit-ui'
-import { KIT_NAV, SETTINGS_GUARD } from '../../src/navigation/kit-nav'
 import { testKitUi } from '@rocketflare/kit-testkit/integration'
 import { describe, expect, it } from 'vitest'
-import {
-  type QueryFamilies,
-  QueryKeyRootCollisionError,
-} from '../../src/api/query-key-merge'
+import { type QueryFamilies, QueryKeyRootCollisionError } from '../../src/api/query-key-merge'
 import { queryKeys } from '../../src/api/query-keys'
+import { createKitUi, type KitUiUnit } from '../../src/kit-ui'
+import { KIT_NAV, SETTINGS_GUARD } from '../../src/navigation/kit-nav'
 
 const unit = (id: string, families: QueryFamilies): KitUiUnit => ({
   id,

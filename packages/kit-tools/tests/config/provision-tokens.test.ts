@@ -14,11 +14,7 @@ import {
   secretValuesOf,
   upsertEnvFile,
 } from '../../src/provision/env-file'
-import {
-  clearRegisteredSecrets,
-  redact,
-  registerSecrets,
-} from '../../src/provision/redact'
+import { clearRegisteredSecrets, redact, registerSecrets } from '../../src/provision/redact'
 
 const FILE = `# header comment — never a credential
 # another line

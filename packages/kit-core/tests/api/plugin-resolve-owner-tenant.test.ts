@@ -4,7 +4,6 @@
  * other test files share this database, and a committed row would become their single tenant.
  */
 
-import type { Database } from '../../src/db/client'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
@@ -12,6 +11,7 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import type { Tenant } from '@/db/schema'
 import { resolveOwnerTenant } from '@/plugins/api'
+import type { Database } from '../../src/db/client'
 
 const db = setupTestDatabase()
 const single = loadConfig(createTestEnv({ TENANCY_MODE: 'single' }))

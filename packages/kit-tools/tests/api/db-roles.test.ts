@@ -9,9 +9,9 @@
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
 import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
-import { applyDbRoles } from '../../src/database/db-roles'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { applyDbRoles } from '../../src/database/db-roles'
 
 /**
  * Skipped on a remote target (`pnpm test` on a Neon gate branch from a coding sandbox): this file drives

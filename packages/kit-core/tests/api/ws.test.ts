@@ -4,7 +4,6 @@
  * DO stub with the identity headers (the stub's `fetch` answers 501, which passes straight through).
  */
 
-import { UPGRADE_REQUIRED_CODE } from '../../src/realtime/ws-router'
 import {
   createTestEnv,
   stubs,
@@ -19,6 +18,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it, vi } from 'vitest'
 import { HUB_HEADERS } from '../../../kit-platform-cloudflare/src/hub-headers'
+import { UPGRADE_REQUIRED_CODE } from '../../src/realtime/ws-router'
 
 const db = setupTestDatabase()
 const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }

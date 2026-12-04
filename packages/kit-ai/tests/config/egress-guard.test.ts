@@ -9,6 +9,10 @@
  * link per letter), the model's own output, and any other tool's results (the knowledge tools).
  */
 
+import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '@rocketflare/kit-testkit/fixtures/ai'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import {
   InterruptRequested,
   type RunToolLoopOptions,
@@ -16,14 +20,7 @@ import {
   runToolLoop,
   type Tool,
 } from '../../src/tool-loop/agent-loop'
-import {
-  resultUrls,
-  urlCredentialProblem,
-} from '../../src/tool-loop/internal/egress-guard'
-import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
-import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '@rocketflare/kit-testkit/fixtures/ai'
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
+import { resultUrls, urlCredentialProblem } from '../../src/tool-loop/internal/egress-guard'
 import { guardMcpEgress } from '../../src/tool-loop/surface-limits'
 
 const SEARCHED = 'https://news.example/story'

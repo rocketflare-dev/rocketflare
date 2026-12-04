@@ -18,9 +18,6 @@ import {
   setDocumentVisibility,
 } from '@rocketflare/kit-ai/knowledge/documents/documents'
 import { documents } from '@rocketflare/kit-ai/schema'
-import { deleteFile } from '../../src/files/files'
-import type { StorageService } from '../../src/files/internal/storage'
-import type { AuthContext } from '../../src/http/types'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -40,6 +37,9 @@ import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { files } from '@/db/schema'
 import { resolveMcpMember } from '../../../kit-mcp/src/caller'
+import { deleteFile } from '../../src/files/files'
+import type { StorageService } from '../../src/files/internal/storage'
+import type { AuthContext } from '../../src/http/types'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

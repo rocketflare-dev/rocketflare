@@ -17,12 +17,12 @@ import {
   KNOWLEDGE_TOOLS,
   windowStart,
 } from '@rocketflare/kit-contracts/ai/embeddings'
+import { describe, expect, it } from 'vitest'
 import {
   highlightMatches,
   looksLikeMarkdown,
   stripMarkdown,
 } from '../../src/components/documents/highlight'
-import { describe, expect, it } from 'vitest'
 
 const DOC = '55555555-5555-4555-8555-555555555555'
 
@@ -258,9 +258,7 @@ describe('documentCardsFromToolResult', () => {
 
 describe('facetsPollInterval', () => {
   it('polls only while a re-index this page started still has stale documents', async () => {
-    const { facetsPollInterval, REEMBED_POLL_MS } = await import(
-      '../../src/hooks/useDocuments'
-    )
+    const { facetsPollInterval, REEMBED_POLL_MS } = await import('../../src/hooks/useDocuments')
     expect(facetsPollInterval(true, 3)).toBe(REEMBED_POLL_MS)
     expect(facetsPollInterval(true, 0)).toBe(false)
     expect(facetsPollInterval(true, undefined)).toBe(false)
@@ -268,9 +266,7 @@ describe('facetsPollInterval', () => {
   })
 
   it('polls while a context backfill this page started still has documents without one', async () => {
-    const { facetsPollInterval, REEMBED_POLL_MS } = await import(
-      '../../src/hooks/useDocuments'
-    )
+    const { facetsPollInterval, REEMBED_POLL_MS } = await import('../../src/hooks/useDocuments')
     expect(facetsPollInterval(false, 0, true, 4)).toBe(REEMBED_POLL_MS)
     expect(facetsPollInterval(false, 0, true, 0)).toBe(false)
     expect(facetsPollInterval(false, 0, false, 4)).toBe(false)

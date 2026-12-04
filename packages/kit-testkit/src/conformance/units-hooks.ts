@@ -27,7 +27,7 @@
  *   a kit unit's or another's; a throw is logged and swallowed.
  * - NOT COVERED HERE (rules stated, checked elsewhere or left): `onJobDropped(db, job)` — the
  *   dropped job's own unit only, when its tenant is not active or its enqueuer lost access, before
- *   the ack (`apps/web/tests/api/jobs-consumer.test.ts` and its siblings); the seed hooks (`seed`, `seedDemo`) — every
+ *   the ack (`packages/kit-core/tests/api/jobs-consumer.test.ts` and its siblings); the seed hooks (`seed`, `seedDemo`) — every
  *   `pnpm seed`, in unit order, re-runnable (`packages/kit-tools/src/seed/seed.ts`). No hook is handed an actor:
  *   a hook acts as its unit, and `onMembershipEnded` names who acted (`actorUserId`).
  *

@@ -9,11 +9,6 @@
  */
 
 import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
-import { cloudflarePlatform } from '../../src/platform'
-import {
-  createTestEnv,
-  MemoryKV,
-} from '../../src/testing/internal/bindings'
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
@@ -22,6 +17,8 @@ import {
   bumpPublicSiteSwitch,
   readPublicSiteSwitch,
 } from '../../../kit-core/src/org/public-site-switch'
+import { cloudflarePlatform } from '../../src/platform'
+import { createTestEnv, MemoryKV } from '../../src/testing/internal/bindings'
 
 describe('Cloudflare: the platform builder', () => {
   it('yields the switches whenever RATE_LIMIT_KV is bound, and none without it', () => {

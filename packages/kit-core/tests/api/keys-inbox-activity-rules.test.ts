@@ -15,6 +15,17 @@
  * Each tenant case uses one person who belongs to TWO tenants.
  */
 
+import {
+  createTestApiKey,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { activityEvents, apiKeys, notifications } from '@/db/schema'
+import { kit } from '@/kit'
 import { listActivity } from '../../src/activity/activity'
 import {
   type ApiKeyAdminScope,
@@ -29,17 +40,6 @@ import {
 } from '../../src/notifications/notifications'
 import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
-import {
-  createTestApiKey,
-  createTestTenant,
-  createTestUser,
-  linkUserToTenant,
-} from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { activityEvents, apiKeys, notifications } from '@/db/schema'
-import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 

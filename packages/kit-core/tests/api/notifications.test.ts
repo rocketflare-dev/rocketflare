@@ -2,7 +2,6 @@
  * `/api/notifications`: list / unread-count / read, scoped to (tenant, user).
  */
 
-import { notify } from '../../src/notifications/notifications'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -13,6 +12,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
+import { notify } from '../../src/notifications/notifications'
 
 const db = setupTestDatabase()
 

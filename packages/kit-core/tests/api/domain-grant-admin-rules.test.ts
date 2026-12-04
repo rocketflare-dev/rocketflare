@@ -17,18 +17,6 @@
 
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import {
-  type DomainGrantAdminScope,
-  type GovernanceAuditWriter,
-  listDomainGrantsAs,
-  removeDomainGrantAs,
-  setDomainGrantAs,
-  updateDomainSettingsAs,
-} from '../../src/org/domain-grant-admin'
-import { listDomainSettings } from '../../src/org/internal/domain-settings'
-import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
-import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
-import type { Realtime } from '../../src/realtime/internal/realtime'
-import {
   createTestEnv,
   stubs,
   testHub,
@@ -54,6 +42,18 @@ import {
 } from '@/db/schema'
 import { kit } from '@/kit'
 import type { AnyServerPlugin } from '@/plugins/server'
+import {
+  type DomainGrantAdminScope,
+  type GovernanceAuditWriter,
+  listDomainGrantsAs,
+  removeDomainGrantAs,
+  setDomainGrantAs,
+  updateDomainSettingsAs,
+} from '../../src/org/domain-grant-admin'
+import { listDomainSettings } from '../../src/org/internal/domain-settings'
+import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
+import type { Realtime } from '../../src/realtime/internal/realtime'
 
 const A = 'grant-admin-fixture-a'
 const A_SUBJECT = 'GrantAdminFixtureA'

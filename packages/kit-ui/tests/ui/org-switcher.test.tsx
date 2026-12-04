@@ -1,7 +1,3 @@
-import { OrgSwitcher } from '../../src/components/shell/OrgSwitcher'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { Route, Routes, useLocation } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   IDS,
   makeSession,
@@ -9,7 +5,11 @@ import {
   renderWithProviders,
   requestBody,
   stubFetch,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+} from '@rocketflare/kit-testkit/integration'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { OrgSwitcher } from '../../src/components/shell/OrgSwitcher'
 
 const beta = makeTenant({ id: IDS.otherTenant, name: 'Beta', slug: 'beta', role: 'member' })
 

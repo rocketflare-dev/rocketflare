@@ -533,7 +533,7 @@ keeps `tenant_id` — so flipping back to `multi` later needs no migration. Effe
 - Hidden/404: `OrgSwitcher`, `/select-tenant`, org create/delete, `/admin/tenants` list (collapses to
   the tenant's detail). Kept: members/roles/invitations, "Workspace settings", `/admin` users and
   access requests, analytics, AI settings
-- `apps/web/tests/api/tenancy-single.test.ts` proves the disabled routes 404 and auto-join works
+- `packages/kit-core/tests/api/tenancy-single.test.ts` proves the disabled routes 404 and auto-join works
 - The CLI's `login` skips tenant selection (the one tenant is implied)
 
 Pair it with `SIGNUP_MODE = "approval"` plus a domain allow-list for "anyone at the company can

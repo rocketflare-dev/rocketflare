@@ -5,11 +5,6 @@
  */
 
 import {
-  CORE_PROMPT_REGISTRY,
-  promptRegistry,
-  resolvePrompt,
-} from '../../src/prompts/internal/registry'
-import {
   promptListResponseSchema,
   promptWithResolvedSchema,
 } from '@rocketflare/kit-contracts/ai/prompts'
@@ -24,6 +19,11 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
+import {
+  CORE_PROMPT_REGISTRY,
+  promptRegistry,
+  resolvePrompt,
+} from '../../src/prompts/internal/registry'
 
 const db = setupTestDatabase()
 

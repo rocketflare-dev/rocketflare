@@ -8,13 +8,10 @@
 
 import { backoffSeconds } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
-import { jobBatchOf, queueHandler } from '../../src/queue'
-import {
-  createExecutionContext,
-  createTestEnv,
-} from '../../src/testing/internal/bindings'
 import { describe, expect, it, vi } from 'vitest'
 import { kit } from '@/kit'
+import { jobBatchOf, queueHandler } from '../../src/queue'
+import { createExecutionContext, createTestEnv } from '../../src/testing/internal/bindings'
 
 const TENANT = '11111111-1111-4111-8111-111111111111'
 

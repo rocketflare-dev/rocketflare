@@ -5,8 +5,8 @@
  * test that sent it. Pure: no database.
  */
 import { SLUG_RE, slugify } from '@rocketflare/kit-contracts/org/tenants'
-import { testTenantSlug, uniqueId } from '../../src/fixtures/auth'
 import { describe, expect, it } from 'vitest'
+import { testTenantSlug, uniqueId } from '../../src/fixtures/auth'
 
 describe('test factory ids', () => {
   it('a factory tenant slug passes SLUG_RE and is slug-stable, every time', () => {

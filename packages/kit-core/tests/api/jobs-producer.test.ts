@@ -7,14 +7,6 @@
  */
 
 import {
-  buildJobEnvelope,
-  enqueueJob,
-  enqueueJobs,
-  isJobsQueue,
-  JobsQueueNotConfiguredError,
-  jobsQueuePrefix,
-} from '../../src/jobs/internal/producer'
-import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -31,6 +23,14 @@ import { jobEnvelopeSchema } from '@rocketflare/shared/jobs'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { teamInvitations } from '@/db/schema'
+import {
+  buildJobEnvelope,
+  enqueueJob,
+  enqueueJobs,
+  isJobsQueue,
+  JobsQueueNotConfiguredError,
+  jobsQueuePrefix,
+} from '../../src/jobs/internal/producer'
 
 const db = setupTestDatabase()
 const TENANT = '11111111-1111-4111-8111-111111111111'

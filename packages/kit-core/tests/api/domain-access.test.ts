@@ -21,31 +21,6 @@
 
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import {
-  authMiddleware,
-  unitDoorMiddleware,
-  unitMiddleware,
-} from '../../src/http/middleware/auth'
-import { configMiddleware } from '../../src/http/middleware/config'
-import { errorHandler } from '../../src/http/middleware/error-handler'
-import { mountPublicRoutes } from '../../src/http/middleware/public-mounts'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import type { AppEnv } from '../../src/http/types'
-import { jobDispatchOf, unitMayRun } from '../../src/jobs/internal/consumer'
-import {
-  type ScheduledTask,
-  UnitTaskUndeclaredError,
-} from '../../src/jobs/internal/scheduled'
-import { loggerFor } from '../../src/observability/logger'
-import { runUnitToggledHooks } from '../../src/org/internal/domain-settings'
-import { kitRoles, resolveOpenDomains } from '../../src/permissions/internal'
-import {
-  authRequester,
-  runRequester,
-} from '../../src/permissions/internal/member-ability'
-import {
   createExecutionContext,
   createTestEnv,
   stubs,
@@ -94,7 +69,19 @@ import {
 import type { AnyServerPlugin } from '@/plugins/server'
 import type { ServerUnit } from '@/units/server'
 import { recipientsFor } from '../../../kit-agents/src/interrupts/hitl'
+import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { errorHandler } from '../../src/http/middleware/error-handler'
+import { mountPublicRoutes } from '../../src/http/middleware/public-mounts'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import type { AppEnv } from '../../src/http/types'
+import { jobDispatchOf, unitMayRun } from '../../src/jobs/internal/consumer'
+import { type ScheduledTask, UnitTaskUndeclaredError } from '../../src/jobs/internal/scheduled'
+import { loggerFor } from '../../src/observability/logger'
+import { runUnitToggledHooks } from '../../src/org/internal/domain-settings'
 import { readPublicSiteSwitch } from '../../src/org/public-site-switch'
+import { kitRoles, resolveOpenDomains } from '../../src/permissions/internal'
+import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

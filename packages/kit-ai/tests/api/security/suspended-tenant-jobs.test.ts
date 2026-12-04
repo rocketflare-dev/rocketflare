@@ -7,9 +7,6 @@
  * longer exists, `activity.record` for a suspended one.
  */
 
-import { ingestText } from '../../../src/knowledge/documents/ingest'
-import { resolveEmbeddingsModel } from '../../../src/models/internal/resolve'
-import { chunks, documents } from '../../../src/schema'
 import { setTenantSuspended } from '@rocketflare/kit-core/admin/internal/admin'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
@@ -27,6 +24,9 @@ import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import { ingestText } from '../../../src/knowledge/documents/ingest'
+import { resolveEmbeddingsModel } from '../../../src/models/internal/resolve'
+import { chunks, documents } from '../../../src/schema'
 
 const db = setupTestDatabase()
 const STALE = 'an-earlier-embeddings-model'

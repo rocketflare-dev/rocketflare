@@ -568,13 +568,9 @@
       "paths": [
         "apps/web/src/ui/pages/chat/**",
         "apps/web/src/api/routes/chat.ts",
-        "apps/web/tests/api/agui-run.test.ts",
-        "apps/web/tests/api/chat.test.ts",
-        "apps/web/tests/api/chat-tools.test.ts",
         "apps/web/tests/ui/chat-page.test.tsx",
         "apps/web/tests/ui/home-chat.test.tsx",
-        "apps/web/tests/api/schema-relations-chat.test.ts",
-        "apps/web/tests/api/chat-without-knowledge.test.ts"
+        "apps/web/tests/api/schema-relations-chat.test.ts"
       ],
       "registries": [
         "apps/web/src/kit.ts#kitUnits",
@@ -652,8 +648,6 @@
         "apps/web/src/api/routes/agents.ts",
         "apps/web/src/api/routes/agents-audit.ts",
         "apps/web/src/api/routes/agents-autonomy.ts",
-        "apps/web/tests/api/agent-volume.test.ts",
-        "apps/web/tests/api/agent-run-routes.test.ts",
         "apps/web/tests/ui/home-runs.test.tsx",
         "apps/web/tests/ui/agents-page.test.tsx",
         "apps/web/tests/ui/run-page.test.tsx",

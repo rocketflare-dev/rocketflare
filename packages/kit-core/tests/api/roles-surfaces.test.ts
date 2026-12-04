@@ -8,21 +8,6 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
-import { authMiddleware } from '../../src/http/middleware/auth'
-import { configMiddleware } from '../../src/http/middleware/config'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import type { AppEnv } from '../../src/http/types'
-import {
-  type AppAbility,
-  abilityFromPackedRules,
-  buildAbility,
-  emptyAbility,
-  packRules,
-} from '../../src/permissions/internal'
-import { runRequester } from '../../src/permissions/internal/member-ability'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -46,6 +31,18 @@ import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { memberCan } from '@/plugins/api'
 import { resolveMcpMember } from '../../../kit-mcp/src/caller'
+import { authMiddleware } from '../../src/http/middleware/auth'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import type { AppEnv } from '../../src/http/types'
+import {
+  type AppAbility,
+  abilityFromPackedRules,
+  buildAbility,
+  emptyAbility,
+  packRules,
+} from '../../src/permissions/internal'
+import { runRequester } from '../../src/permissions/internal/member-ability'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

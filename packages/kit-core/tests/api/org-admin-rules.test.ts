@@ -16,36 +16,6 @@
  *   `realtime`.
  */
 
-import type { AuthContext } from '../../src/http/types'
-import { requestAccessAs } from '../../src/identity/admission'
-import {
-  getMyPreferences,
-  getMyProfile,
-  updateMyPreferences,
-  updateMyProfile,
-} from '../../src/identity/profile'
-import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
-import {
-  bulkInviteAs,
-  inviteMemberAs,
-  listInvitationsAs,
-  listMyPendingInvitations,
-  resendInvitationAs,
-  revokeInvitationAs,
-} from '../../src/org/invitation-admin'
-import { createInvitation } from '../../src/org/invitations'
-import { changeMemberRole, listMembers, removeMember } from '../../src/org/members'
-import {
-  createTenantAs,
-  deleteCurrentTenant,
-  getCurrentTenant,
-  getCurrentTenantSettings,
-  listMyTenants,
-  updateCurrentTenant,
-  updateCurrentTenantSettings,
-} from '../../src/org/tenant-admin'
-import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
-import type { Realtime } from '../../src/realtime/internal/realtime'
 import {
   createTestEnv,
   MemoryKV,
@@ -77,6 +47,36 @@ import {
   users,
 } from '@/db/schema'
 import { kit } from '@/kit'
+import type { AuthContext } from '../../src/http/types'
+import { requestAccessAs } from '../../src/identity/admission'
+import {
+  getMyPreferences,
+  getMyProfile,
+  updateMyPreferences,
+  updateMyProfile,
+} from '../../src/identity/profile'
+import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
+import {
+  bulkInviteAs,
+  inviteMemberAs,
+  listInvitationsAs,
+  listMyPendingInvitations,
+  resendInvitationAs,
+  revokeInvitationAs,
+} from '../../src/org/invitation-admin'
+import { createInvitation } from '../../src/org/invitations'
+import { changeMemberRole, listMembers, removeMember } from '../../src/org/members'
+import {
+  createTenantAs,
+  deleteCurrentTenant,
+  getCurrentTenant,
+  getCurrentTenantSettings,
+  listMyTenants,
+  updateCurrentTenant,
+  updateCurrentTenantSettings,
+} from '../../src/org/tenant-admin'
+import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
+import type { Realtime } from '../../src/realtime/internal/realtime'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

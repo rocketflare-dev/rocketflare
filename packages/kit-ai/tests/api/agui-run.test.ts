@@ -11,9 +11,6 @@
  */
 
 import { decode as decodeProto } from '@ag-ui/proto'
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import { conversations, messages } from '../../src/schema'
 import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import {
   aguiFrames,
@@ -33,6 +30,9 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import { conversations, messages } from '../../src/schema'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

@@ -6,7 +6,6 @@
  */
 import { readFileSync } from 'node:fs'
 import { rows } from '@rocketflare/kit-core/db/client'
-import { setupTestDatabase } from '../../src/fixtures/db'
 import {
   checkoutComment,
   checkoutDatabaseName,
@@ -16,6 +15,7 @@ import {
 } from '@rocketflare/kit-tools/gate/test-db'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { setupTestDatabase } from '../../src/fixtures/db'
 
 const db = setupTestDatabase()
 const remote = process.env.TEST_DATABASE_EPHEMERAL === '1'

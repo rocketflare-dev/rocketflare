@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `kit-with.mjs` (the workspace has no `allowJs`). Keep in step with the
- * exports there; `apps/web/tests/config/kit-with.test.ts` typechecks against this.
+ * exports there; `packages/kit-tools/tests/config/kit-with.test.ts` typechecks against this.
  */
 
 export interface DeclaredRelation {

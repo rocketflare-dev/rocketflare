@@ -80,6 +80,10 @@ function testImports(): Set<string> {
     }
   }
   walk(path.join(REPO_ROOT, 'apps/web/tests'))
+  for (const pkg of readdirSync(path.join(REPO_ROOT, 'packages'))) {
+    const tests = path.join(REPO_ROOT, 'packages', pkg, 'tests')
+    if (existsSync(tests)) walk(tests)
+  }
   testImportNames = names
   return names
 }
@@ -233,8 +237,9 @@ describe('the entry lists', () => {
     )
     for (const id of ids) {
       // The test kit's kit-internal helpers are the ones the kit's own tests import (Q15 of the
-      // Phase B2 design). Those tests live in apps/web/tests, outside every package, so for the
-      // test kit a test importing the module (by its package name) is the reach.
+      // Phase B2 design). Those tests live in the packages' tests/ (and the kit-only ones in
+      // apps/web/tests), which the scan does not read, so for the test kit a test importing the
+      // module (by its package name) is the reach.
       const reachedBy =
         id === 'kit-testkit'
           ? (file: string) => testImports().has(path.posix.basename(file).replace(/\.tsx?$/, ''))

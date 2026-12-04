@@ -7,16 +7,6 @@
  */
 
 import {
-  purgeTenantObjects,
-  tenantStoragePrefix,
-} from '../../src/files/internal/storage'
-import { processJobsBatch } from '../../src/jobs/internal/consumer'
-import { buildJobEnvelope } from '../../src/jobs/internal/producer'
-import type { Logger } from '../../src/observability/logger'
-import { runTenantDeletedHooks } from '../../src/org/internal/tenant-creation'
-import { MemoryStorage } from '../../src/testing/internal/storage'
-import type { CoreUnit } from '../../src/units/units'
-import {
   createTestEnv,
   stubs,
   type TestEnv,
@@ -34,6 +24,13 @@ import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
 import { kit } from '@/kit'
+import { purgeTenantObjects, tenantStoragePrefix } from '../../src/files/internal/storage'
+import { processJobsBatch } from '../../src/jobs/internal/consumer'
+import { buildJobEnvelope } from '../../src/jobs/internal/producer'
+import type { Logger } from '../../src/observability/logger'
+import { runTenantDeletedHooks } from '../../src/org/internal/tenant-creation'
+import { MemoryStorage } from '../../src/testing/internal/storage'
+import type { CoreUnit } from '../../src/units/units'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

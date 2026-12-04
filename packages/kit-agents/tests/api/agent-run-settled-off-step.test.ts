@@ -11,10 +11,6 @@
  * - never the read's failure: with no queue to deliver on, the read still answers 200 and settles.
  */
 
-import type { AnyAgentDefinition } from '../../src/definition'
-import { claimRun, enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'
-import { settleOnRead } from '../../src/runs/run-reads'
-import { sweepLostRunsTask } from '../../src/unit'
 import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/registry/agents'
 import type { AgentEventTrigger } from '@rocketflare/kit-core/events/internal/types'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -45,8 +41,12 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, pluginEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import type { AnyAgentDefinition } from '../../src/definition'
 import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { claimRun, enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'
+import { settleOnRead } from '../../src/runs/run-reads'
 import { runSweepLostRuns, SWEEP_STALE_MS } from '../../src/runs/sweeps'
+import { sweepLostRunsTask } from '../../src/unit'
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 

@@ -16,17 +16,6 @@
  * Fixture plugins, not installed ones: `acme` claims `@acme-sso.test`, `scim` claims nothing.
  */
 
-import { configMiddleware } from '../../src/http/middleware/config'
-import { errorHandler } from '../../src/http/middleware/error-handler'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import { createRouter } from '../../src/http/router'
-import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
-import { requestMagicLink } from '../../src/identity/sign-in/magic-link-sign-in'
-import { createLogger } from '../../src/observability/logger'
-import { getSingleTenant } from '../../src/org/internal/tenant-creation'
 import {
   createTestEnv,
   type TestEnv,
@@ -51,11 +40,17 @@ import { beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { type Tenant, tenantUsers, userSessions, users } from '@/db/schema'
 import { identityFor, provisionFor } from '@/plugins/api'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { errorHandler } from '../../src/http/middleware/error-handler'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import { createRouter } from '../../src/http/router'
+import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
+import { requestMagicLink } from '../../src/identity/sign-in/magic-link-sign-in'
+import { createLogger } from '../../src/observability/logger'
+import { getSingleTenant } from '../../src/org/internal/tenant-creation'
 
 vi.mock('@/units/sso', async () => {
-  const { evaluateSsoPolicyForAll } = await import(
-    '../../src/identity/sign-in/sso-policy'
-  )
+  const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
   const fixtures = [
     {
       shared: { id: 'acme' },

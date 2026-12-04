@@ -8,7 +8,6 @@
  * after it commits; a refused one sends nothing.
  */
 
-import { knowledgeEntities, knowledgeFacts } from '../../src/schema'
 import type {
   EntityActionResponse,
   EntityCard,
@@ -44,6 +43,7 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
+import { knowledgeEntities, knowledgeFacts } from '../../src/schema'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

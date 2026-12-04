@@ -14,9 +14,9 @@
 import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
 import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
 import { type PgRelay, relay } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
-import { applyDbRoles } from '../../src/database/db-roles'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { applyDbRoles } from '../../src/database/db-roles'
 
 /** Skipped on a Neon gate branch: making roles and databases needs a superuser, as db-roles.test. */
 const EPHEMERAL = isEphemeralTestRun(process.env)

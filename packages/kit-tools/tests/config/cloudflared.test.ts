@@ -150,7 +150,9 @@ describe('workspace wiring', () => {
   })
 
   it('dev:tunnel goes through the wrapper', () => {
-    const pkg = JSON.parse(readFileSync(path.join(__dirname, '../../package.json'), 'utf8'))
+    const pkg = JSON.parse(
+      readFileSync(path.join(__dirname, '../../../../apps/web/package.json'), 'utf8')
+    )
     expect(pkg.scripts['dev:tunnel']).toMatch(
       /^node \.\.\/\.\.\/packages\/kit-tools\/bin\/cfld\.mjs /
     )

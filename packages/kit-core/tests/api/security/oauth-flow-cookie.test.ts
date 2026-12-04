@@ -4,10 +4,6 @@
  * same-origin path never reaches `Location`.
  */
 
-import {
-  OAUTH_STATE_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
-} from '../../../src/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -19,6 +15,10 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { oauthProviders } from '@/db/schema'
+import {
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '../../../src/identity/sessions/cookies'
 
 const db = setupTestDatabase()
 const realFetch = globalThis.fetch

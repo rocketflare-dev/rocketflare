@@ -7,8 +7,6 @@
  * the `can` it is handed.
  */
 
-import { buildAgentTools } from '../../../src/knowledge/tools'
-import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   createTestEnv,
@@ -34,6 +32,8 @@ import { loadConfig } from '@/config'
 import { tenants, tenantUsers, users } from '@/db/schema'
 import { memberCan, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { buildAgentTools } from '../../../src/knowledge/tools'
+import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
 
 const FIXTURE_SUBJECT = 'MemberChecksFixtureNote'
 const SUBJECT = FIXTURE_SUBJECT as never

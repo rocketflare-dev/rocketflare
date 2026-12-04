@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `units.mjs` (the workspace has no `allowJs`). Keep in step with the
- * exports there; `apps/web/tests/kit-only/units-lib.test.ts` typechecks against this.
+ * exports there; `packages/kit-tools/tests/config/units-lib.test.ts` typechecks against this.
  */
 
 export type UnitKind = 'plugin' | 'domain'

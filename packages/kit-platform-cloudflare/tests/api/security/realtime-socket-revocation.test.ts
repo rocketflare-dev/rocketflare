@@ -7,11 +7,6 @@
 
 import { applyIdentityEvent } from '@rocketflare/kit-core/identity/idp/internal/idp-tenancy'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
-import { createNotificationsHub } from '../../../src/notifications-hub'
-import {
-  createTestEnv,
-  testHub,
-} from '../../../src/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -25,6 +20,8 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import { createNotificationsHub } from '../../../src/notifications-hub'
+import { createTestEnv, testHub } from '../../../src/testing/internal/bindings'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

@@ -5,6 +5,10 @@
  * registry-dependent body — written as contracts here and checked by type and at run time. The
  * `expectTypeOf` lines are checked by `pnpm typecheck`.
  */
+
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { z } from 'zod'
 import { kitAguiEventSchema } from '../../src/ai/agui'
 import { resolveInterruptRequestSchema } from '../../src/ai/interrupts'
 import type { KitContractsSlice } from '../../src/registry/contracts'
@@ -26,9 +30,6 @@ import {
 } from '../../src/routes/contract'
 import { listMembersRoute } from '../../src/routes/members'
 import { getTraceRoute } from '../../src/routes/traces'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { z } from 'zod'
 
 /** Two holes: answering one ask of one run (a kit-ui caller). */
 const answerAskRoute = defineRoute({

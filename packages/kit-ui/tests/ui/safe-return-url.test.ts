@@ -1,7 +1,7 @@
 /** `safeReturnUrl` applies the server's same-origin path rule. */
 
-import { safeReturnUrl } from '../../src/navigation/navigation'
 import { describe, expect, it } from 'vitest'
+import { safeReturnUrl } from '../../src/navigation/navigation'
 
 describe('safeReturnUrl', () => {
   it.each([

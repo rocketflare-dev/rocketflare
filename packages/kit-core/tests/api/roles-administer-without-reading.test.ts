@@ -13,15 +13,6 @@
  */
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
-import {
-  kitRoles,
-  type RoleMatrix,
-  roleMatrixOf,
-  withCells,
-  withProperties,
-} from '../../src/permissions/internal'
-import { createKitCoreUnit } from '../../src/unit'
-import { KIT_UNIT_IDS } from '../../src/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -39,6 +30,15 @@ import { agentRuns, domainSettings, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
 import { recipientsFor } from '../../../kit-agents/src/interrupts/hitl'
 import { requestInterrupt } from '../../../kit-agents/src/interrupts/interrupts'
+import {
+  kitRoles,
+  type RoleMatrix,
+  roleMatrixOf,
+  withCells,
+  withProperties,
+} from '../../src/permissions/internal'
+import { createKitCoreUnit } from '../../src/unit'
+import { KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

@@ -21,6 +21,7 @@ import {
 } from '@rocketflare/kit-core/permissions/internal'
 import { instanceOf } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { describe, expect, it } from 'vitest'
 import {
   createTestEnv,
   setupTestDatabase,
@@ -36,7 +37,6 @@ import {
   makeToolCtx,
   makeWorkflowCtx,
 } from '../../src/unit'
-import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.

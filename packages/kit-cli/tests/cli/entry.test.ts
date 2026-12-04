@@ -11,14 +11,14 @@ import { spawn } from 'node:child_process'
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { envNames } from '../../src/cli-names'
-import { EXIT_ERROR, EXIT_OK } from '../../src/errors'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { contracts } from '@rocketflare/shared/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { envNames } from '../../src/cli-names'
+import { EXIT_ERROR, EXIT_OK } from '../../src/errors'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
-const CLI_DIR = join(import.meta.dirname, '..')
+const CLI_DIR = join(import.meta.dirname, '../../../../apps/cli')
 const kitOnly = buildKitContracts([])
 
 /** The flags and agents this app's units add to the kit's. */

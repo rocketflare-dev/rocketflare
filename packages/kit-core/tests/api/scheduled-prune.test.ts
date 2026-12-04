@@ -3,9 +3,6 @@
  * than 30 days are removed; live rows stay.
  */
 
-import { hashToken } from '../../src/crypto/internal/hash'
-import { randomToken } from '../../src/crypto/internal/ids'
-import { runPruneAiSpans, runPruneExpired } from '../../src/jobs/internal/scheduled'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -15,6 +12,9 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq, inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { aiSpans, magicLinkTokens, teamInvitations, userSessions } from '@/db/schema'
+import { hashToken } from '../../src/crypto/internal/hash'
+import { randomToken } from '../../src/crypto/internal/ids'
+import { runPruneAiSpans, runPruneExpired } from '../../src/jobs/internal/scheduled'
 
 const db = setupTestDatabase()
 const DAY = 86_400_000

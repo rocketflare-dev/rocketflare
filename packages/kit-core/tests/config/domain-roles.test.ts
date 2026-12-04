@@ -3,8 +3,8 @@
  * member → admin, and nothing at all without a membership.
  */
 
-import { resolveDomainRoles, unitRoleOf } from '../../src/permissions/internal'
 import { describe, expect, it } from 'vitest'
+import { resolveDomainRoles, unitRoleOf } from '../../src/permissions/internal'
 
 describe('resolveDomainRoles', () => {
   it('is empty with no grants, so every unit runs on the tenant role', () => {

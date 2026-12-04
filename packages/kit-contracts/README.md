@@ -305,8 +305,8 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
   re-checked under each app's registry. No guard can see this one yet.
 - **`ai/interrupts.ts` imports neither `@ag-ui/core` nor `registry/agents.ts`**, which imports it:
   two zod modules in a cycle crash at module evaluation, not at compile time.
-- **The route contracts are pinned.** Tests: `apps/web/tests/config/route-contracts.test.ts`, the
-  UI's `apps/web/tests/ui/route-pins-*.test.tsx` and the CLI's `apps/cli/tests/route-pins.test.ts`.
+- **The route contracts are pinned.** Tests: `packages/kit-contracts/tests/config/route-contracts.test.ts`, the
+  UI's `apps/web/tests/ui/route-pins-*.test.tsx` and the CLI's `packages/kit-cli/tests/cli/route-pins.test.ts`.
 - **No product name** in a contract a client sees (codes, messages, token prefixes).
 
 ## Testing it
@@ -316,6 +316,6 @@ The package has no tests of its own yet: its pure parts are tested from the app,
 `shared-imports.test.ts`, `pricing.test.ts`, `model-traits.test.ts`, `agui-contract.test.ts`), until
 the tests move into their packages.
 
-- One file: `pnpm test config apps/web/tests/config/route-contracts.test.ts`.
+- One file: `pnpm test config packages/kit-contracts/tests/config/route-contracts.test.ts`.
 - The package alone, with its two type-test programs: `pnpm --filter @rocketflare/kit-contracts
   typecheck`.

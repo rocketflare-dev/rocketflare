@@ -12,10 +12,7 @@ import {
   importsKit,
   separate,
 } from '../../src/upgrade/guidance-split.mjs'
-import {
-  classifyPath,
-  type Manifest,
-} from '../../src/upgrade/upgrade-lib.mjs'
+import { classifyPath, type Manifest } from '../../src/upgrade/upgrade-lib.mjs'
 
 const GUIDANCE = {
   kit: [

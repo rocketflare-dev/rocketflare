@@ -12,15 +12,15 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { agentVersionOf } from '../../src/runs/internal/runs'
+import { agentVersionOf } from '@rocketflare/kit-agents/runs/internal/runs'
 import {
   parseRunRecording,
   type ReplayResult,
   recordingRunRow,
   replayRun,
   versionBumpNeeded,
-} from '../../src/runtime/internal/replay'
-import type { RuntimeEnv } from '../../src/runtime/internal/runtime'
+} from '@rocketflare/kit-agents/runtime/internal/replay'
+import type { RuntimeEnv } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'

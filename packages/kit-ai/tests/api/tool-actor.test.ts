@@ -7,9 +7,6 @@
 
 import type { AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import type { AgentToolContext } from '../../src/knowledge/tools'
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -39,6 +36,9 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
+import type { AgentToolContext } from '../../src/knowledge/tools'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

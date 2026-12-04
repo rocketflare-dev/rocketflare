@@ -110,7 +110,7 @@ TenantMember` over named `TENANT_MEMBER_FIELDS`, `userId`/`name`/`role` always a
   columns)` (`internal/rules-sql.ts`, over the pure `abilityToQuery` in `conditions.ts`):
   `undefined` means every row, `false` none, else the translated conditions, null-safe the way CASL
   is (`$ne` becomes `IS DISTINCT FROM`, `$nin` keeps NULL). kit-agents' `visibleRunsSql` uses it;
-  `apps/web/tests/api/rules-sql-agreement.test.ts` proves the instance check and the SQL agree for
+  `packages/kit-core/tests/api/rules-sql-agreement.test.ts` proves the instance check and the SQL agree for
   generated runs, documents and files and every role.
 - **What `checkMatrix` adds**: a condition only on a declared field (never `tenantId`), only in the
   forms above, and translated at start with a probe actor, so an untranslatable one is refused
@@ -158,7 +158,7 @@ unit's `grants` against a recorder and lists each subject outside the unit's dec
   `src/http/middleware/internal/permissions.ts`): delete the tenant, change the slug, assign, remove
   or invite `owner`, keep the last owner. `manage Tenant` alone is not proof of ownership: `support`
   and global admins hold it too. These backstops hold under a matrix granting the rest away
-  (`apps/web/tests/api/role-rules-backstops.test.ts`).
+  (`packages/kit-core/tests/api/role-rules-backstops.test.ts`).
 - `features: string[]` comes from `src/features/internal/resolve.ts` and only ever adds `access` rules.
 - **Never gate a surface on `access Feature:<name>`.** `globalAdmin` is `manage all` and `support`
   is granted `access all`; in CASL both are wildcards covering `access` on every `Feature:`

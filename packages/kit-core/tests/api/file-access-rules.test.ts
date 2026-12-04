@@ -14,12 +14,6 @@
 
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import { filePath } from '@rocketflare/kit-contracts/files'
-import { deleteFile, openFile } from '../../src/files/files'
-import type { StorageService } from '../../src/files/internal/storage'
-import type { AuthContext } from '../../src/http/types'
-import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
-import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
-import { KIT_UNIT_IDS } from '../../src/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -33,6 +27,12 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { activityEvents, files, groupMembers, groups, groupTypes, users } from '@/db/schema'
 import { kit } from '@/kit'
+import { deleteFile, openFile } from '../../src/files/files'
+import type { StorageService } from '../../src/files/internal/storage'
+import type { AuthContext } from '../../src/http/types'
+import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
+import { buildAbility, emptyAbility } from '../../src/permissions/internal/abilities'
+import { KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

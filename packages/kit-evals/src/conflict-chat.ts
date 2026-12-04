@@ -7,7 +7,7 @@
  * conflict is used, labelled, and both sides cited.
  *
  * Pure: the cases come from the answer keys alone (`facts.jsonl` for each side's value and
- * document, the docs' titles and dates), so they are unit-tested in `tests/conflict-chat.test.ts`
+ * document, the docs' titles and dates), so they are unit-tested in `packages/kit-evals/tests/evals/conflict-chat.test.ts`
  * and stay in step with the fixture by construction.
  */
 import { type EvalCase, evalCaseSchema } from '@rocketflare/kit-contracts/ai/evals'

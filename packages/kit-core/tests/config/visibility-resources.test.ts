@@ -5,13 +5,13 @@
  */
 
 import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
+import { describe, expect, it } from 'vitest'
 import {
   type VisibilityResource,
   type VisibilityUnit,
   visibilityResourceFor,
   visibilityResources,
 } from '../../src/permissions/internal/access'
-import { describe, expect, it } from 'vitest'
 
 const resource = (key: string) =>
   ({ key, noun: key, usageKey: key }) as unknown as VisibilityResource

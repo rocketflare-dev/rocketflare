@@ -12,22 +12,17 @@
 
 import { kitChatUnit } from '@rocketflare/kit-ai/chat/unit'
 import { kitKnowledgeUnit } from '@rocketflare/kit-ai/knowledge/unit'
-import { jobDispatchOf } from '../../src/jobs/internal/consumer'
-import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
-import { declaresTenancy, scheduledTasksOf } from '../../src/jobs/internal/scheduled'
-import { grantableUnits } from '../../src/org/internal/domain-grants'
-import { unitAccessDefaults } from '../../src/org/internal/domain-settings'
-import {
-  type CoreUnit,
-  isGovernedUnit,
-  KIT_UNIT_IDS,
-  ownerUnitId,
-} from '../../src/units/units'
 import type { AnyServerPlugin, DomainDefinition } from '@rocketflare/kit-sdk/plugin-types'
 import { JOB_TYPES } from '@rocketflare/shared/jobs'
 import { describe, expect, it } from 'vitest'
 import { kit } from '@/kit'
 import { serverUnits } from '@/units/server'
+import { jobDispatchOf } from '../../src/jobs/internal/consumer'
+import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
+import { declaresTenancy, scheduledTasksOf } from '../../src/jobs/internal/scheduled'
+import { grantableUnits } from '../../src/org/internal/domain-grants'
+import { unitAccessDefaults } from '../../src/org/internal/domain-settings'
+import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS, ownerUnitId } from '../../src/units/units'
 
 const KIT_IDS: readonly string[] = Object.values(KIT_UNIT_IDS)
 

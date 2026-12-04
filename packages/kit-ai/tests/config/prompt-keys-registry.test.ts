@@ -5,13 +5,10 @@
  * checked by `pnpm typecheck`.
  */
 
-import type {
-  CORE_PROMPT_REGISTRY,
-  RegistryPromptKey,
-} from '../../src/prompts/internal/registry'
 import type { DeclaredBy } from '@rocketflare/kit-contracts/registry/units'
 import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expectTypeOf, it } from 'vitest'
+import type { CORE_PROMPT_REGISTRY, RegistryPromptKey } from '../../src/prompts/internal/registry'
 
 type Before =
   | keyof typeof CORE_PROMPT_REGISTRY

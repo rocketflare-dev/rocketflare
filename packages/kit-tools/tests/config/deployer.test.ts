@@ -15,10 +15,7 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import {
-  collectEntries,
-  makeManifest,
-} from '../../src/deploy/bundle-lib.mjs'
+import { collectEntries, makeManifest } from '../../src/deploy/bundle-lib.mjs'
 
 const SCRIPT = path.resolve(__dirname, '../../../../packages/kit-tools/bin/deployer.mjs')
 const REQUEST_TOKEN = 'actions-request-token'

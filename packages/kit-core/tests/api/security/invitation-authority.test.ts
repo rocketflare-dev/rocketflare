@@ -4,7 +4,6 @@
  * invitation never changes a membership the issuer manages.
  */
 
-import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
 import {
   createTestEnv,
   stubs,
@@ -25,6 +24,7 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { teamInvitations, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
+import { reconcileIdpClaims } from '../../../src/identity/idp/internal/idp-tenancy'
 
 const db = setupTestDatabase()
 const newEmail = () => `invitee_${uniqueId().toLowerCase()}@example.test`

@@ -3,10 +3,10 @@
  * no rows is a plain line — no button, no `aria-expanded`, no chevron that turns and opens nothing.
  */
 
-import type { TimelineGroup as Group } from '../../src/components/agents/timeline/timelineModel'
 import { render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import { TimelineGroup } from '../../src/components/agents/timeline/TimelineGroup'
+import type { TimelineGroup as Group } from '../../src/components/agents/timeline/timelineModel'
 
 const at = new Date('2026-01-01T00:00:00Z')
 

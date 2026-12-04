@@ -21,7 +21,7 @@ looking things up mid-run.
 One line per thing a plugin actually does, and the single name that does it. Hand-written (no
 extraction can know that "restrict a row to groups" means `sharedWithMyGroups`) and checked: every
 `Use` must be a member of its `From` entry in `docs/plugin-surface.json`
-(`apps/web/tests/kit-only/plugin-surface.test.ts`), so a name here is a name you can import today.
+(`packages/kit-tools/tests/config/plugin-surface.test.ts`), so a name here is a name you can import today.
 A dotted name is a member of a context type (`RequestCtx.guard` is `ctx.guard(…)`). For a
 signature, read the entry file (`docs/plugin-api.md` lists them).
 

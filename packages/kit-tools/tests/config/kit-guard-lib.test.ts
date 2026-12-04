@@ -8,7 +8,6 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { kitFile } from '../../src/repository/kit-files.mjs'
 import { describe, expect, it } from 'vitest'
 import type { UiFinding } from '../../src/design/ui-lint.d.mts'
 import {
@@ -26,6 +25,7 @@ import {
   toRepoPath,
 } from '../../src/guard/kit-guard-lib.mjs'
 import { GUARD_RULES } from '../../src/guard/kit-guard-rules.mjs'
+import { kitFile } from '../../src/repository/kit-files.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const COPY = {

@@ -6,7 +6,7 @@
  * `retry({ delaySeconds })`; converted text over the cap → `failed` + ack; a vanished row → warn +
  * ack; a vanished object → `failed` + ack.
  */
-import { chunks, documents } from '../../src/schema'
+
 import { INGEST_TEXT_MAX_CHARS } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   type StorageService,
@@ -27,6 +27,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import { chunks, documents } from '../../src/schema'
 
 const db = setupTestDatabase()
 

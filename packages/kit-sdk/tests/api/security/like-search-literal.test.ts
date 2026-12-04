@@ -11,12 +11,12 @@ import {
   listAdminUsers,
 } from '@rocketflare/kit-core/admin/internal/admin'
 import { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
-import * as sdkDb from '../../../src/db'
 import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { describe, expect, it } from 'vitest'
 import { accessRequests } from '@/db/schema'
 import * as pluginApi from '@/plugins/api'
+import * as sdkDb from '../../../src/db'
 
 const db = setupTestDatabase()
 const page = { page: 1, pageSize: 50 } as const

@@ -11,11 +11,6 @@
  * - a change and its audit row commit together; the activity row goes through the caller's `defer`.
  */
 
-import {
-  budgetOverviewAs,
-  removeBudgetOverrideAs,
-  setBudgetOverrideAs,
-} from '../../src/budgets/budgets'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -33,6 +28,11 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, auditEvents, budgetOverrides } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  budgetOverviewAs,
+  removeBudgetOverrideAs,
+  setBudgetOverrideAs,
+} from '../../src/budgets/budgets'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

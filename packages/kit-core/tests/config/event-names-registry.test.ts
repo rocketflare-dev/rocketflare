@@ -5,6 +5,10 @@
  * half checks the table is built from the unit list it is handed.
  */
 import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
+import type { EventNameOf, EventPayloadOf } from '@rocketflare/shared/plugins'
+import type { SHARED_UNITS } from '@rocketflare/shared/units'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { z } from 'zod'
 import {
   type EventName,
   type EventPayload,
@@ -14,10 +18,6 @@ import {
   KIT_EVENT_SOURCE_ID,
   type PluginEventName,
 } from '../../src/events/registry'
-import type { EventNameOf, EventPayloadOf } from '@rocketflare/shared/plugins'
-import type { SHARED_UNITS } from '@rocketflare/shared/units'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { z } from 'zod'
 
 type KitSource = { id: 'kit'; label: string; events: typeof KIT_EVENTS }
 type Before = EventNameOf<(typeof SHARED_UNITS)[number] | KitSource>

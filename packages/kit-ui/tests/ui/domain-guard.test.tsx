@@ -5,16 +5,16 @@
  * older server's session without `domains` opens every unit.
  */
 
-import { type NavGuard, useNavGuard } from '../../src/hooks/useNavGuard'
-import { screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { kitUi } from '@/ui/kit'
 import {
   makeSession,
   makeTenant,
   makeUser,
   renderWithProviders,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+} from '@rocketflare/kit-testkit/integration'
+import { screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { kitUi } from '@/ui/kit'
+import { type NavGuard, useNavGuard } from '../../src/hooks/useNavGuard'
 
 const GUARDS: Record<string, NavGuard> = {
   hr: { domain: 'example-hr' },

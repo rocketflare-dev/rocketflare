@@ -4,7 +4,6 @@
  * and nobody past the ceiling of organisations one person may own.
  */
 
-import { createTenantForUser } from '../../../src/org/internal/tenant-creation'
 import {
   createTestEnv,
   stubs,
@@ -25,6 +24,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { accessRequests, tenants, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
+import { createTenantForUser } from '../../../src/org/internal/tenant-creation'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

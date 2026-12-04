@@ -26,7 +26,6 @@ import {
   stubs,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { agentCtx as sdkAgentCtx } from '../../src/ai'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
@@ -40,6 +39,7 @@ import { loadConfig } from '@/config'
 import { auditEvents, autonomyLimits } from '@/db/schema'
 import { agentCtx, memberCan, type PluginContext, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { agentCtx as sdkAgentCtx } from '../../src/ai'
 
 const db = setupTestDatabase()
 const originalAgent = AGENTS[FIXTURE_AGENT]

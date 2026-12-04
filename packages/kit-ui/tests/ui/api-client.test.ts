@@ -1,8 +1,8 @@
-import { ApiError, api, setUnauthorizedHandler } from '../../src/api/api-client'
-import { queryClient } from '../../src/api/queryClient'
+import { jsonResponse } from '@rocketflare/kit-testkit/integration'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { jsonResponse } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { ApiError, api, setUnauthorizedHandler } from '../../src/api/api-client'
+import { queryClient } from '../../src/api/queryClient'
 
 function stubFetch(response: Response | (() => Response)) {
   const fn = vi.fn(() => Promise.resolve(typeof response === 'function' ? response() : response))

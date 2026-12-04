@@ -13,6 +13,11 @@ import type { AgentRunDeps } from '@rocketflare/kit-agents/runtime/internal/agen
 import type { AiConfig } from '@rocketflare/kit-ai/config'
 import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import type { PluginContext } from '@rocketflare/kit-sdk/types'
+import { Hono } from 'hono'
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { kit } from '@/kit'
+import { enqueueKnowledgeExtraction } from '../../../kit-ai/src/knowledge/facts/enqueue'
 import type { CoreConfig } from '../../src/config'
 import type { KitDatabase } from '../../src/db/client'
 import { tenantFeatures } from '../../src/features/internal/features'
@@ -25,11 +30,6 @@ import type { JobContext } from '../../src/jobs/internal/consumer'
 import type { TaskContext } from '../../src/jobs/internal/scheduled'
 import type { CreateTenantForUserInput } from '../../src/org/internal/tenant-creation'
 import type { CoreHost, HostSlice } from '../../src/platform/host'
-import type { PluginContext } from '@rocketflare/kit-sdk/types'
-import { Hono } from 'hono'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { kit } from '@/kit'
-import { enqueueKnowledgeExtraction } from '../../../kit-ai/src/knowledge/facts/enqueue'
 
 declare const db: KitDatabase
 declare const cfg: CoreConfig

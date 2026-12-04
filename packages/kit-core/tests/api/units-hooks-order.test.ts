@@ -15,15 +15,6 @@
  */
 
 import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { setTenantSuspended, setUserBlocked } from '../../src/admin/internal/admin'
-import type { Database } from '../../src/db/client'
-import type { AuthContext } from '../../src/http/types'
-import {
-  blockDeprovisioned,
-  removeIdpMembership,
-} from '../../src/identity/idp/internal/idp-tenancy'
-import { removeMember } from '../../src/org/members'
-import { buildAbility } from '../../src/permissions/internal/abilities'
 import {
   createTestEnv,
   testRuns,
@@ -45,6 +36,15 @@ import { loadConfig } from '@/config'
 import { activityEvents, mcpGrants, tenants, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { setTenantSuspended, setUserBlocked } from '../../src/admin/internal/admin'
+import type { Database } from '../../src/db/client'
+import type { AuthContext } from '../../src/http/types'
+import {
+  blockDeprovisioned,
+  removeIdpMembership,
+} from '../../src/identity/idp/internal/idp-tenancy'
+import { removeMember } from '../../src/org/members'
+import { buildAbility } from '../../src/permissions/internal/abilities'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

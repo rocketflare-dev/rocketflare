@@ -4,6 +4,7 @@
  * on the key the stream is appending to.
  */
 import { AguiEventType, type KitAguiEvent } from '@rocketflare/kit-contracts/ai/agui'
+import { createTestQueryClient } from '@rocketflare/kit-testkit/integration'
 import { invalidationsFor, REALTIME_INVALIDATIONS } from '@rocketflare/shared/realtime'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { renderHook, waitFor } from '@testing-library/react'
@@ -12,7 +13,6 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { queryKeys } from '../../src/api/query-keys'
 import { streamEnabled, useRunStream } from '../../src/hooks/useRunStream'
 import { streamRunAgui } from '../../src/streams/runAguiStream'
-import { createTestQueryClient } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
 
 const RUN_ID = '11111111-1111-4111-8111-111111111111'
 

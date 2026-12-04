@@ -4,8 +4,8 @@
  * migration behind "No test files found". `plainStartupError` is what `packages/kit-testkit/src/setup/setup.ts` runs on one.
  */
 
-import { plainStartupError } from '../../src/internal/startup-error'
 import { describe, expect, it } from 'vitest'
+import { plainStartupError } from '../../src/internal/startup-error'
 
 function caught(error: unknown) {
   const written: string[] = []

@@ -10,8 +10,6 @@
  *   exclusive slot free for the next run — and nothing after its first model use runs.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, getRun, listEvents, runOnce } from '../../src/runs/internal/runs'
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
@@ -34,6 +32,8 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunEffects, aiSpans, aiUsage, auditEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun, getRun, listEvents, runOnce } from '../../src/runs/internal/runs'
 import { runTimeline } from '../../src/runs/timeline'
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

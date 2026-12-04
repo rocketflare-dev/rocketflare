@@ -2,8 +2,9 @@
  * `@testkit/unit`'s contribution helpers: a cross-plugin test asserts only its own plugin's entries
  * in a shared registry, so it holds in a host with any other plugins installed (#180).
  */
-import { expectOwnContributions, isOwnContribution, ownContributions } from '../../src/unit'
+
 import { describe, expect, it } from 'vitest'
+import { expectOwnContributions, isOwnContribution, ownContributions } from '../../src/unit'
 
 const PROVIDERS = [
   { id: 'global-search:people' },

@@ -4,7 +4,7 @@
  * target's (a `files` row, a document). `uploadCalls(fetchMock)` reads back what was sent.
  */
 import type { vi } from 'vitest'
-import { type FetchLike, jsonResponse, type RouteTable } from './renderWithProviders'
+import { type FetchLike, jsonResponse, type RouteTable } from './ui'
 
 export const UPLOAD_ID = '00000000-0000-4000-8000-0000000000aa'
 export const UPLOAD_PUT_URL = 'https://acct.r2.cloudflarestorage.com/bucket/tenants/t/key'

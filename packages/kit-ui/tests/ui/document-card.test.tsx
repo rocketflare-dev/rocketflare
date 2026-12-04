@@ -5,10 +5,10 @@
  * `Markdown` may not — no markdown import — is asserted in `tests/config/ui-bundle.test.ts`.
  */
 import type { DocumentCard as DocumentCardData } from '@rocketflare/kit-contracts/ai/embeddings'
-import { DocumentCard } from '../../src/components/shared'
+import { renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { renderWithProviders } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { DocumentCard } from '../../src/components/shared'
 
 const DOC = '55555555-5555-4555-8555-555555555555'
 

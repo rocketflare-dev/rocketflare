@@ -5,7 +5,6 @@
  * linking, `new`) is `tests/api/knowledge-extract.test.ts`.
  */
 
-import type { ResolvedDecisions } from '../../src/models/internal/resolve'
 import type { DecisionRequest } from '@rocketflare/kit-contracts/ai/internal/decisions'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { describe, expect, it } from 'vitest'
@@ -15,10 +14,8 @@ import {
   JUDGE_MIN_PROBABILITY,
   type ValueQuestion,
 } from '../../src/knowledge/facts/judge'
-import {
-  decideFactState,
-  type HeldFact,
-} from '../../src/knowledge/facts/state'
+import { decideFactState, type HeldFact } from '../../src/knowledge/facts/state'
+import type { ResolvedDecisions } from '../../src/models/internal/resolve'
 
 type Answers = Record<string, { choice: string; p: number }>
 

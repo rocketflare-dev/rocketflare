@@ -1,17 +1,17 @@
-import { api } from '../../src/api/api-client'
-import { noTenantRoute, useAuth } from '../../src/hooks/useAuth'
-import { overrideHardNavigateForTests } from '../../src/navigation/navigation'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { useLocation } from 'react-router'
-import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
-import { queryKeys } from '../../src/api/query-keys'
 import {
   makeSession,
   makeTenant,
   renderWithProviders,
   stubFetch,
   unauthorizedResponse,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+} from '@rocketflare/kit-testkit/integration'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { useLocation } from 'react-router'
+import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest'
+import { api } from '../../src/api/api-client'
+import { queryKeys } from '../../src/api/query-keys'
+import { noTenantRoute, useAuth } from '../../src/hooks/useAuth'
+import { overrideHardNavigateForTests } from '../../src/navigation/navigation'
 
 // Full-page navigations are recorded here, not made (jsdom cannot navigate).
 const hardNavigate = vi.fn()

@@ -14,8 +14,6 @@
  */
 
 import { createHash } from 'node:crypto'
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { chunks, documents } from '../../src/schema'
 import { documentSchema, searchResponseSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   createTestEnv,
@@ -37,6 +35,8 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { files } from '@/db/schema'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { chunks, documents } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

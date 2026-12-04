@@ -17,17 +17,6 @@
  * delete with the example; nothing here depends on it.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import {
-  enqueueRun,
-  getRun,
-  listEvents,
-  parkRun,
-  resumeRun,
-  runOnce,
-} from '../../src/runs/internal/runs'
-import { withStepDatabase } from '../../src/runtime/internal/agent-run-body'
-import { finishStep } from '../../src/runtime/internal/runtime'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient, ChatParams } from '@rocketflare/kit-ai/models/types'
@@ -66,10 +55,18 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, aiSpans, aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { listInterrupts, resolveInterrupt } from '../../src/interrupts/interrupts'
 import {
-  listInterrupts,
-  resolveInterrupt,
-} from '../../src/interrupts/interrupts'
+  enqueueRun,
+  getRun,
+  listEvents,
+  parkRun,
+  resumeRun,
+  runOnce,
+} from '../../src/runs/internal/runs'
+import { withStepDatabase } from '../../src/runtime/internal/agent-run-body'
+import { finishStep } from '../../src/runtime/internal/runtime'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

@@ -13,10 +13,6 @@
  */
 
 import { decode as decodeProto } from '@ag-ui/proto'
-import { AiError, AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import type { ChatParams } from '../../src/models/types'
-import { conversations, messages } from '../../src/schema'
 import { chatRunResultSchema, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import {
   conversationSchema,
@@ -42,6 +38,10 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { aiUsage } from '@/db/schema'
+import { AiError, AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import type { ChatParams } from '../../src/models/types'
+import { conversations, messages } from '../../src/schema'
 
 /** What the mocked `resolveChat` hands out; tests reassign per case. */
 const state: { client: FakeChatClient | null; error: Error | null } = { client: null, error: null }

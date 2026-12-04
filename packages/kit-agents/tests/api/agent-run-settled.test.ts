@@ -17,12 +17,6 @@
  *   kit's own subscribers hear one.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, getRun, requestCancel } from '../../src/runs/internal/runs'
-import {
-  announceRunSettled,
-  runSettledAudience,
-} from '../../src/runs/internal/settled'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import {
   KIT_RUN_SETTLED_EVENT,
@@ -62,6 +56,9 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, domainSettings, pluginEvents, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun, getRun, requestCancel } from '../../src/runs/internal/runs'
+import { announceRunSettled, runSettledAudience } from '../../src/runs/internal/settled'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -14,7 +14,7 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
 
 ## Testing background work — plain functions, no platform
 
-- Queue consumer (`apps/web/tests/api/jobs-consumer.test.ts` is the template): build messages with
+- Queue consumer (`packages/kit-core/tests/api/jobs-consumer.test.ts` is the template): build messages with
   `buildJobEnvelope(input)` from kit-core's `jobs/internal/producer.ts` (or a deliberately invalid body for the poison
   path) and call the plain function directly —
 

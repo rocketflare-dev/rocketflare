@@ -16,15 +16,6 @@
  * - `ctx.nudge` sends the agent's own unit's entities, tenant-wide, and refuses another unit's.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import {
-  enqueueRun,
-  expireParkedRun,
-  getRun,
-  parkRun,
-  requestCancel,
-} from '../../src/runs/internal/runs'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -66,7 +57,16 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { requestInterrupt } from '../../src/interrupts/interrupts'
+import {
+  enqueueRun,
+  expireParkedRun,
+  getRun,
+  parkRun,
+  requestCancel,
+} from '../../src/runs/internal/runs'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

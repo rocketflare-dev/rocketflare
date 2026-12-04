@@ -4,15 +4,15 @@
  * (the parent's one `/api/feedback/mine` query), and `aria-pressed` says which one is set.
  */
 
-import { FeedbackThumbs } from '../../src/components/chat/FeedbackThumbs'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   jsonResponse,
   renderWithProviders,
   requestBody,
   stubFetch,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+} from '@rocketflare/kit-testkit/integration'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { FeedbackThumbs } from '../../src/components/chat/FeedbackThumbs'
 
 const MESSAGE = '6b1d9a52-3c4e-4f70-8a91-0b2c3d4e5f60'
 

@@ -8,6 +8,8 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { afterEach, describe, expect, it } from 'vitest'
+import { tunnelChildren } from '../../src/dev/tunnel-dev.mjs'
 import {
   applyCoreEdits,
   coreLineOwner,
@@ -23,8 +25,6 @@ import {
   siteHostBypass,
   viteDevProxy,
 } from '../../src/plugins/plugin-dev.mjs'
-import { afterEach, describe, expect, it } from 'vitest'
-import { tunnelChildren } from '../../src/dev/tunnel-dev.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 /**

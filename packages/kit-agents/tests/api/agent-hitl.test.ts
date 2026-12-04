@@ -10,8 +10,6 @@
  *     woken — not cancelled.
  */
 
-import type { AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/internal'
@@ -49,19 +47,11 @@ import {
   groupTypes,
   notifications,
 } from '@/db/schema'
-import {
-  askTiming,
-  TIMEOUT_REJECTION_NOTE,
-} from '../../src/interrupts/hitl'
-import {
-  listInterrupts,
-  requestInterrupt,
-} from '../../src/interrupts/interrupts'
-import {
-  runSendReminders,
-  runSweepLostRuns,
-  SWEEP_STALE_MS,
-} from '../../src/runs/sweeps'
+import type { AnyAgentDefinition } from '../../src/definition'
+import { askTiming, TIMEOUT_REJECTION_NOTE } from '../../src/interrupts/hitl'
+import { listInterrupts, requestInterrupt } from '../../src/interrupts/interrupts'
+import { enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'
+import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '../../src/runs/sweeps'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

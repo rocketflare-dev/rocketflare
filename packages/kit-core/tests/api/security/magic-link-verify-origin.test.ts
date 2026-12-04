@@ -4,7 +4,6 @@
  * a client that sends no fetch metadata at all still sign in.
  */
 
-import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenantWithUser,
@@ -16,6 +15,7 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { magicLinkTokens } from '@/db/schema'
+import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'

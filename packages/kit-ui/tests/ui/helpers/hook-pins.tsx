@@ -11,17 +11,21 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
-import { AbilityProvider } from '../../../src/components/permissions/AbilityContext'
-import { AuthProvider } from '../../../src/hooks/useAuth'
-import { KitUiProvider } from '../../../src/kit-ui'
-import { NavigationBridge } from '../../../src/navigation/navigation'
+import {
+  createTestQueryClient,
+  jsonResponse,
+  makeSession,
+} from '@rocketflare/kit-testkit/integration'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { queryKeys } from '../../../src/api/query-keys'
-import { createTestQueryClient, jsonResponse, makeSession } from '../../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { AbilityProvider } from '../../../src/components/permissions/AbilityContext'
+import { AuthProvider } from '../../../src/hooks/useAuth'
+import { KitUiProvider } from '../../../src/kit-ui'
+import { NavigationBridge } from '../../../src/navigation/navigation'
 
 /** One request as the client sent it. */
 export interface SentRequest {

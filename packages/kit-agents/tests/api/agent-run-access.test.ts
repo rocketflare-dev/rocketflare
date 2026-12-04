@@ -11,8 +11,6 @@
  *   its next step.
  */
 
-import { enqueueRun } from '../../src/runs/internal/runs'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
@@ -47,6 +45,8 @@ import {
   groupTypes,
 } from '@/db/schema'
 import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { enqueueRun } from '../../src/runs/internal/runs'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

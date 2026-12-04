@@ -5,9 +5,6 @@
  * person no longer able to act (blocked), holds nothing.
  */
 
-import { unitAccessDefaults } from '../../src/org/internal/domain-settings'
-import { accessScopeForUser } from '../../src/permissions/internal/access'
-import { runRequester } from '../../src/permissions/internal/member-ability'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -22,6 +19,9 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes, users } from '@/db/schema'
 import { kit } from '@/kit'
+import { unitAccessDefaults } from '../../src/org/internal/domain-settings'
+import { accessScopeForUser } from '../../src/permissions/internal/access'
+import { runRequester } from '../../src/permissions/internal/member-ability'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

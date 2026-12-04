@@ -7,11 +7,11 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
-import { SEARCH_TEXT_CONFIG } from '../../src/knowledge/internal/retrieval'
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
+import { SEARCH_TEXT_CONFIG } from '../../src/knowledge/internal/retrieval'
 
-const WEB = path.resolve(import.meta.dirname, '../..')
+const WEB = path.resolve(import.meta.dirname, '../../../../apps/web')
 const configsIn = (source: string) =>
   [...source.matchAll(/to_tsvector\('([a-z_]+)'/g)].map(m => m[1])
 

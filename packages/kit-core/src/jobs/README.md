@@ -42,7 +42,7 @@ registers. The Worker's
 entry is `queueHandler(kit)` (kit-platform-cloudflare's `queue.ts`): it routes `batch.queue` by
 prefix (`isJobsQueue(name, cfg)`: `<APP_SLUG>-jobs`, because the name differs per environment), wraps the `MessageBatch`, and
 builds the batch's platform once. Nothing here names a Cloudflare type
-(`apps/web/tests/config/platform-jobs.test.ts`). `validated-jobs.ts` (`jobsWithContracts`,
+(`packages/kit-platform-cloudflare/tests/config/platform-jobs.test.ts`). `validated-jobs.ts` (`jobsWithContracts`,
 `platformWithContracts`) is what makes every `platform.jobs` a caller holds validate against the
 app's contracts on send: the app applies it where it builds its platform (`kit.platform`), and so
 does the test kit. Work over ~30 s or with multiple steps is a Workflow, not a
@@ -55,7 +55,7 @@ job.
   module in the area that owns the job, named after its type (`email.send` →
   `src/email/email-send.ts`), and its entry in its package's unit (`unit.ts` at the package root:
   kit-core's, kit-ai's). **There is no `runHandler` switch**: each unit's mapped
-  type is checked against its own types, and `apps/web/tests/config/units-dispatch.test.ts` checks every
+  type is checked against its own types, and `packages/kit-core/tests/config/units-dispatch.test.ts` checks every
   `JOB_TYPES` entry has exactly one handler across `kit.units`. A plugin's variants are
   `SharedPlugin.jobs`, its handlers `ServerPlugin.jobHandlers`, checked against the types IT
   declared

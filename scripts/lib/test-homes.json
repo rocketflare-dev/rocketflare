@@ -353,11 +353,11 @@
   },
   {
     "from": "apps/web/tests/api/agent-recordings.test.ts",
-    "to": "packages/kit-agents/tests/api/agent-recordings.test.ts",
-    "home": "kit-agents",
-    "kind": "host",
-    "rule": "subject",
-    "reason": "its highest kit import, kit-agents"
+    "to": "apps/web/tests/api/agent-recordings.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's recorded runs replay under its agents"
   },
   {
     "from": "apps/web/tests/api/agent-replay.test.ts",

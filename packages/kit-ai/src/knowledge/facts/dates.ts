@@ -5,7 +5,7 @@
  * however late the memo is ingested, and a model cannot get the calendar wrong.
  *
  * Pure and UTC throughout. What it reads (each a test in
- * `apps/web/tests/config/knowledge-extraction.test.ts`):
+ * `packages/kit-ai/tests/config/knowledge-extraction.test.ts`):
  *
  * - ISO `2027-01-31` (a datetime is cut to its date); UK numeric `31/01/2027`, `31.1.27`,
  *   `31-01-2027` — day first, always;

@@ -16,10 +16,6 @@
  * must answer the SAME 404 as one that does not exist.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { searchChunks } from '../../src/knowledge/internal/retrieval'
-import { buildAgentTools } from '../../src/knowledge/tools'
-import { documentGroups, documents } from '../../src/schema'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   createTestEnv,
@@ -42,6 +38,10 @@ import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { files, groupMembers, groups, groupTypes } from '@/db/schema'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { searchChunks } from '../../src/knowledge/internal/retrieval'
+import { buildAgentTools } from '../../src/knowledge/tools'
+import { documentGroups, documents } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

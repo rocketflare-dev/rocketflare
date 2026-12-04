@@ -5,8 +5,8 @@
  * file above 1 MB is a 413 whatever the route's own `bodyLimit` says. Kit tooling, so kit-only.
  */
 
-import { uploadBodyProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import { describe, expect, it } from 'vitest'
+import { uploadBodyProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 
 const route = `
   router.post('/upload', async c => {

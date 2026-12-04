@@ -5,9 +5,6 @@
  * every tenant, in the block's transaction.
  */
 
-import { setUserBlocked } from '../../../src/admin/internal/admin'
-import { admitUser } from '../../../src/identity/admission'
-import { createInvitation } from '../../../src/org/invitations'
 import {
   createTestEnv,
   RecordingQueue,
@@ -26,6 +23,9 @@ import { loadConfig } from '@/config'
 import type { InvitationRole, User } from '@/db/schema'
 import { teamInvitations, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
+import { setUserBlocked } from '../../../src/admin/internal/admin'
+import { admitUser } from '../../../src/identity/admission'
+import { createInvitation } from '../../../src/org/invitations'
 
 const db = setupTestDatabase()
 const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never

@@ -8,8 +8,6 @@
  * get / delete (cascade, owner-or-admin); 401 anon; member 403 deleting another's.
  */
 
-import { INLINE_CHUNK_LIMIT, ingestText } from '../../src/knowledge/documents/ingest'
-import { chunks, documents } from '../../src/schema'
 import { documentSchema, searchResponseSchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import { JobsQueueNotConfiguredError } from '@rocketflare/kit-core/jobs/internal/producer'
 import {
@@ -32,6 +30,8 @@ import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
+import { INLINE_CHUNK_LIMIT, ingestText } from '../../src/knowledge/documents/ingest'
+import { chunks, documents } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

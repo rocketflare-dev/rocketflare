@@ -3,6 +3,8 @@
  * what "off" becomes, whether it accepts a temperature or a forced tool. Checked against the
  * vendors' docs on `MODEL_TRAITS_CHECKED`; an unrecognised id gets the NEWEST generation's rules.
  */
+
+import { describe, expect, it } from 'vitest'
 import {
   anthropicModelTraits,
   modelTraits,
@@ -10,7 +12,6 @@ import {
   openAiModelTraits,
   parseClaudeModel,
 } from '../../src/ai/internal/models'
-import { describe, expect, it } from 'vitest'
 
 describe('parseClaudeModel', () => {
   it('reads family and version, ignoring a snapshot date and a Bedrock prefix', () => {

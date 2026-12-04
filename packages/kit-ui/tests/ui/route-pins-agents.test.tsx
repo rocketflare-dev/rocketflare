@@ -7,6 +7,7 @@
  * of a write toasts; a stream refused before its first frame rejects with the envelope.
  */
 
+import { describe, expect, it } from 'vitest'
 import { ApiError, setUnauthorizedHandler } from '../../src/api/api-client'
 import {
   isAgentRunsNotConfigured,
@@ -23,9 +24,8 @@ import {
   useResolveInterrupt,
   useSendSteering,
 } from '../../src/hooks/useAgents'
-import { useSetAutonomyLimit, useUnitInventory } from '../../src/hooks/useUnitInventory'
-import { describe, expect, it } from 'vitest'
 import { useRunStream } from '../../src/hooks/useRunStream'
+import { useSetAutonomyLimit, useUnitInventory } from '../../src/hooks/useUnitInventory'
 import { streamRunAgui } from '../../src/streams/runAguiStream'
 import { envelope, type PinCase, pinRequests, recordFetch } from './helpers/route-pins'
 

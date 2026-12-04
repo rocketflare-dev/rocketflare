@@ -20,6 +20,8 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { EVENT_NAME_RE, eventNameProblem } from '@rocketflare/shared/plugins'
+import { describe, expect, it } from 'vitest'
 import {
   addBarrelLine,
   addedByPlugins,
@@ -92,8 +94,6 @@ import {
   withoutDependencies,
   workerExportNames,
 } from '../../src/plugins/internal/plugin-lib.mjs'
-import { EVENT_NAME_RE, eventNameProblem } from '@rocketflare/shared/plugins'
-import { describe, expect, it } from 'vitest'
 import { SUPPORTED_PLUGIN_BINDING_TYPES as PROVISION_TYPES } from '../../src/provision/plugin-resources'
 import {
   MANIFEST_FILE,
@@ -101,11 +101,7 @@ import {
   readManifest,
   SIDECAR_FILE,
 } from '../../src/repository/manifest.mjs'
-import {
-  applyReplacements,
-  deriveNames,
-  KIT,
-} from '../../src/setup/rename-lib.mjs'
+import { applyReplacements, deriveNames, KIT } from '../../src/setup/rename-lib.mjs'
 import type { Surface } from '../../src/upgrade/upgrade-lib.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')

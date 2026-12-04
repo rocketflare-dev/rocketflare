@@ -138,8 +138,8 @@ The smaller areas:
 
 - **A new model provider:** an enum value in `@rocketflare/kit-contracts/ai/config` (appended
   last), a `PROVIDERS` entry in `models/providers.ts`, an adapter branch in
-  `models/internal/client.ts`, a case in `apps/web/tests/config/ai-client.test.ts`.
-- **A new model:** a row in `apps/web/tests/config/model-traits.test.ts` and its traits in
+  `models/internal/client.ts`, a case in `packages/kit-ai/tests/config/ai-client.test.ts`.
+- **A new model:** a row in `packages/kit-contracts/tests/config/model-traits.test.ts` and its traits in
   `@rocketflare/kit-contracts/ai/internal/models`; never branch on a model id anywhere else.
 - **A new tool:** not here. A tool lives with what it serves: a domain's or a plugin's `tools`
   (`.claude/rules/kit/tools.md`). Only the kit's own knowledge tools are in `knowledge/tools/`.
@@ -209,9 +209,9 @@ the app: the API tests in `apps/web/tests/api/` (`chat*.test.ts`, `knowledge-*.t
 `knowledge-*.test.ts`, `tool-*.test.ts`). They reach private modules by a relative path into
 `packages/kit-ai/src/`, a known interim state. Each area guide lists its own.
 
-- One file: `pnpm test api apps/web/tests/api/ingest-retrieval.test.ts` (the API tests need the test
+- One file: `pnpm test api packages/kit-ai/tests/api/ingest-retrieval.test.ts` (the API tests need the test
   database: `pnpm test:db:up`).
-- The unit tests: `pnpm test config apps/web/tests/config/ai-client.test.ts`.
+- The unit tests: `pnpm test config packages/kit-ai/tests/config/ai-client.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-ai typecheck`.
 - A model's real behaviour is measured by the evals (`pnpm eval`, `docs/EVALS.md`), never in the
   gate.

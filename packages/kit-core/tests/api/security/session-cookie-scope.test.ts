@@ -8,16 +8,16 @@
  * WebSocket upgrade (the middleware's own helper) — agrees on the name.
  */
 
-import {
-  cookieNameFor,
-  OAUTH_STATE_COOKIE_NAME,
-  SESSION_COOKIE_NAME,
-} from '../../../src/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestSession, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
+import {
+  cookieNameFor,
+  OAUTH_STATE_COOKIE_NAME,
+  SESSION_COOKIE_NAME,
+} from '../../../src/identity/sessions/cookies'
 
 const db = setupTestDatabase()
 

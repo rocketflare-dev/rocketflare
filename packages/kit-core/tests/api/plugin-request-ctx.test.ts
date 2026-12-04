@@ -6,19 +6,6 @@
  * the values are what a plugin route would read and send.
  */
 
-import { authMiddleware } from '../../src/http/middleware/auth'
-import { configMiddleware } from '../../src/http/middleware/config'
-import { errorHandler } from '../../src/http/middleware/error-handler'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import {
-  CONTENT_SECURITY_POLICY,
-  EMBEDDABLE_CONTENT_SECURITY_POLICY,
-  securityHeaders,
-} from '../../src/http/middleware/security-headers'
-import type { AppEnv } from '../../src/http/types'
 import {
   bearerHeader,
   createTestApiKey,
@@ -37,6 +24,16 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { requestCtx } from '@/plugins/api'
+import { authMiddleware } from '../../src/http/middleware/auth'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { errorHandler } from '../../src/http/middleware/error-handler'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import {
+  CONTENT_SECURITY_POLICY,
+  EMBEDDABLE_CONTENT_SECURITY_POLICY,
+  securityHeaders,
+} from '../../src/http/middleware/security-headers'
+import type { AppEnv } from '../../src/http/types'
 
 const db = setupTestDatabase()
 

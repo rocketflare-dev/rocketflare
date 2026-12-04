@@ -6,15 +6,6 @@
  */
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import {
-  BACKOFF_BASE_SECONDS,
-  BACKOFF_MAX_SECONDS,
-  backoffSeconds,
-  processJobsBatch,
-} from '../../src/jobs/internal/consumer'
-import { buildJobEnvelope } from '../../src/jobs/internal/producer'
-import type { Logger } from '../../src/observability/logger'
-import type { CoreUnit } from '../../src/units/units'
-import {
   createTestEnv,
   RecordingSendEmail,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -27,6 +18,15 @@ import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  BACKOFF_BASE_SECONDS,
+  BACKOFF_MAX_SECONDS,
+  backoffSeconds,
+  processJobsBatch,
+} from '../../src/jobs/internal/consumer'
+import { buildJobEnvelope } from '../../src/jobs/internal/producer'
+import type { Logger } from '../../src/observability/logger'
+import type { CoreUnit } from '../../src/units/units'
 
 const db = setupTestDatabase()
 

@@ -1,12 +1,12 @@
 /** Human output shows text from the server as inert text; `--json` stays the server's exact data. */
 
+import chalk from 'chalk'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { runFeedbackList } from '../../src/commands/feedback'
 import { renderTraceTree } from '../../src/commands/traces'
 import { runWhoami } from '../../src/commands/whoami'
 import { createMemoryLogger } from '../../src/logger'
 import { formatCell, neutralise, renderTable } from '../../src/output'
-import chalk from 'chalk'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import {
   jsonResponse,
   mockFetch,

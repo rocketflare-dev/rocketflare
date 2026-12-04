@@ -14,6 +14,7 @@
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import type { Ledger } from '../../src/plugins/internal/surface.mjs'
 import {
   canonicalSpecifier,
@@ -35,7 +36,6 @@ import {
   usesHashes,
   usesOf,
 } from '../../src/plugins/internal/surface.mjs'
-import { afterAll, describe, expect, it } from 'vitest'
 import { scaffoldHashes } from '../../src/plugins/plugin-sort.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')

@@ -5,14 +5,6 @@
  */
 
 import {
-  composeEntityTypes,
-  type EntityTypeSource,
-  entityTypeIssues,
-  knowledgeEntityTypes,
-} from '../../src/knowledge/facts/internal/registry'
-import { registrationTableIssues, resolverFor } from '../../src/knowledge/facts/resolve'
-import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
-import {
   ENTITY_TYPE_RE,
   entityCardParamSchema,
   entityFactsJsonSchema,
@@ -29,6 +21,14 @@ import { pgTable, text, uuid } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { serverUnits } from '@/units/server'
+import {
+  composeEntityTypes,
+  type EntityTypeSource,
+  entityTypeIssues,
+  knowledgeEntityTypes,
+} from '../../src/knowledge/facts/internal/registry'
+import { registrationTableIssues, resolverFor } from '../../src/knowledge/facts/resolve'
+import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
 import { valueRefOf } from '../../src/knowledge/facts/values'
 
 const widgets = pgTable('fixture_widgets', {

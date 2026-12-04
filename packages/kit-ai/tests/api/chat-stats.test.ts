@@ -5,7 +5,7 @@
  * arithmetic (the panel must agree with the window the next turn will actually send), and the
  * honesty rules (an unpriced model is null and counted, never guessed at today's rate).
  */
-import { conversations, messages } from '../../src/schema'
+
 import { conversationStatsSchema } from '@rocketflare/kit-contracts/ai/chat'
 import {
   createTestEnv,
@@ -21,6 +21,7 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { summariseByModel } from '../../src/chat/chat-stats'
+import { conversations, messages } from '../../src/schema'
 
 const db = setupTestDatabase()
 

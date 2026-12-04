@@ -9,14 +9,14 @@
 
 import type { EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
 import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
+import { describe, expect, it } from 'vitest'
+import { kit } from '@/kit'
 import { emailHandler } from '../../src/email'
 import {
   createExecutionContext,
   createTestEnv,
   MemoryForwardableEmail,
 } from '../../src/testing/internal/bindings'
-import { describe, expect, it } from 'vitest'
-import { kit } from '@/kit'
 
 describe('Cloudflare: the email entry', () => {
   it('hands the handler the runtime’s own message, its own members reachable', async () => {

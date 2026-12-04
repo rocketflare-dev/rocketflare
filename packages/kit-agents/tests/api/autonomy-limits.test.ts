@@ -9,9 +9,6 @@
  *     a unit's limit holds its agents, and another organisation's limit changes nothing here.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun, listEvents } from '../../src/runs/internal/runs'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -38,6 +35,9 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory, unitOfAgent } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { auditEvents, autonomyLimits } from '@/db/schema'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun, listEvents } from '../../src/runs/internal/runs'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 const state: { client: ChatClient | null } = { client: null }
 

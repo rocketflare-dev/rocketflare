@@ -1,7 +1,7 @@
 /**
  * The pure half of `packages/kit-tools/bin/plugin.mjs` (D31, Phase B): the plugin id rules, the six barrel
  * lines, the file-root classification, the requirement check, the surface builder and the plan
- * text. No I/O and nothing runs at import time, so `apps/web/tests/kit-only/plugin-lib.test.ts` can
+ * text. No I/O and nothing runs at import time, so `packages/kit-tools/tests/config/plugin-lib.test.ts` can
  * drive every rule against a FIXTURE — which matters because most of them are rules about a plugin
  * this checkout does not have installed.
  *

@@ -101,10 +101,10 @@ writes the config file. The key is never printed in full.
 - **Everything is injected**: `open`, `fetch`, the config store and the environment
   (`ContextOptions`; the config directory also through the `*_CONFIG_DIR` variable), so tests never touch the real home directory or a server.
 - **No path literal in a command.** Every request comes from a route contract. Tests:
-  `apps/cli/tests/route-pins.test.ts`, `apps/cli/tests/route-pins-examples.test.ts`.
+  `packages/kit-cli/tests/cli/route-pins.test.ts`, `packages/kit-cli/tests/cli/route-pins-examples.test.ts`.
 - **The app's names come from `ctx.names`**, never a literal: the bin, the env variables, the
   config directory, the `User-Agent` and the key prefix are state on someone's machine. Test:
-  `apps/cli/tests/names.test.ts`.
+  `packages/kit-cli/tests/cli/names.test.ts`.
 - **Contracts by subpath only** (`@rocketflare/kit-contracts/<module>`): a barrel would drag every
   contract into the bundle.
 

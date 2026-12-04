@@ -17,19 +17,6 @@ import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
-import {
-  getMcpSettingsAs,
-  listMcpToolCallsAs,
-  listMcpToolsAs,
-  listMyMcpConnectionsAs,
-  listTenantMcpConnectionsAs,
-  mcpSettingsEvents,
-  revokeAllTenantMcpConnectionsAs,
-  revokeMyMcpConnectionAs,
-  revokeTenantMcpConnectionAs,
-  updateMcpSettingsAs,
-} from '../../src/admin'
-import { DEFAULT_MCP_SETTINGS } from '../../src/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -45,6 +32,19 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  getMcpSettingsAs,
+  listMcpToolCallsAs,
+  listMcpToolsAs,
+  listMyMcpConnectionsAs,
+  listTenantMcpConnectionsAs,
+  mcpSettingsEvents,
+  revokeAllTenantMcpConnectionsAs,
+  revokeMyMcpConnectionAs,
+  revokeTenantMcpConnectionAs,
+  updateMcpSettingsAs,
+} from '../../src/admin'
+import { DEFAULT_MCP_SETTINGS } from '../../src/internal/settings'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

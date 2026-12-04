@@ -3,8 +3,6 @@
  * `POST /auth/cli/confirm`: key minting and the hand-off URL.
  */
 
-import { API_KEY_HANDLE_CHARS } from '../../src/crypto/internal/hash'
-import { validateCliRedirectUri } from '../../src/identity/sign-in/cli-login'
 import {
   bearerHeader,
   createTestSession,
@@ -16,6 +14,8 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
 import { apiKeys } from '@/db/schema'
+import { API_KEY_HANDLE_CHARS } from '../../src/crypto/internal/hash'
+import { validateCliRedirectUri } from '../../src/identity/sign-in/cli-login'
 
 /** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
 const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS

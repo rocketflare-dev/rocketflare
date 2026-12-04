@@ -14,14 +14,6 @@
  *   the UTC day against `KNOWLEDGE_TENANT_DAILY_COST_USD`.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { searchKnowledgeChunks } from '../../src/knowledge/internal/retrieval'
-import {
-  knowledgeExtractionAllowed,
-  knowledgeSpendToday,
-  recordKnowledgeUsage,
-  recordUsage,
-} from '../../src/spend/usage'
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import {
@@ -44,7 +36,15 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiConfigs, aiUsage } from '@/db/schema'
 import { searchKnowledge } from '@/plugins/api'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { searchKnowledgeChunks } from '../../src/knowledge/internal/retrieval'
 import { testConfig } from '../../src/models/connection-test'
+import {
+  knowledgeExtractionAllowed,
+  knowledgeSpendToday,
+  recordKnowledgeUsage,
+  recordUsage,
+} from '../../src/spend/usage'
 
 const db = setupTestDatabase()
 

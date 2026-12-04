@@ -7,9 +7,7 @@
  * before any rule moved; every case is its own test.
  */
 
-import { hashToken } from '../../src/crypto/internal/hash'
-import { randomToken } from '../../src/crypto/internal/ids'
-import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
+import path from 'node:path'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -25,13 +23,16 @@ import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
 import { and, eq, isNull } from 'drizzle-orm'
 import { afterAll, describe, it } from 'vitest'
 import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
+import { hashToken } from '../../src/crypto/internal/hash'
+import { randomToken } from '../../src/crypto/internal/ids'
+import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()
-const pins = pinFile('role-rules-authority')
+const pins = pinFile(path.join(import.meta.dirname, '__pins__'), 'role-rules-authority')
 afterAll(() => pins.save())
 
 type ActorKind = 'owner' | 'admin' | 'member' | 'support' | 'gaMember'

@@ -1,8 +1,8 @@
+import { testKitUi } from '@rocketflare/kit-testkit/integration'
+import { render, screen } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { ErrorBoundary } from '../../src/components/shell/ErrorBoundary'
 import { KitUiProvider } from '../../src/kit-ui'
-import { render, screen } from '@testing-library/react'
-import { testKitUi } from '@rocketflare/kit-testkit/integration'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 function Bomb({ explode }: { explode: boolean }) {
   if (explode) throw new Error('kaboom')

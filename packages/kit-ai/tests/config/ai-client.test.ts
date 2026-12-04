@@ -10,6 +10,14 @@
 
 import { isRetryableRunError } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import {
+  ADAPTIVE_THINKING_MIN_MAX_TOKENS,
+  defaultModelFor,
+} from '@rocketflare/kit-contracts/ai/config'
+import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
+import { RecordingAi } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { sseResponse } from '@rocketflare/kit-testkit/fixtures/ai'
+import { describe, expect, it } from 'vitest'
+import {
   createChatClient,
   createEmbeddingsClient,
   extractJsonObject,
@@ -29,19 +37,8 @@ import {
   normalizeAiError,
   redactSecrets,
 } from '../../src/models/internal/errors'
+import { providerInfo, WORKERS_AI_TOOL_CHOICE_MODELS } from '../../src/models/providers'
 import { type ChatDelta, textOf } from '../../src/models/types'
-import {
-  ADAPTIVE_THINKING_MIN_MAX_TOKENS,
-  defaultModelFor,
-} from '@rocketflare/kit-contracts/ai/config'
-import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
-import { RecordingAi } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { sseResponse } from '@rocketflare/kit-testkit/fixtures/ai'
-import { describe, expect, it } from 'vitest'
-import {
-  providerInfo,
-  WORKERS_AI_TOOL_CHOICE_MODELS,
-} from '../../src/models/providers'
 
 interface Captured {
   url: string

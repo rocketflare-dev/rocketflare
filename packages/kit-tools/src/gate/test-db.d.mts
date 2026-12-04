@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `test-db.mjs` (the workspace has no `allowJs`). Keep in step with the
- * exports there; `apps/web/tests/kit-only/test-db.test.ts` typechecks against this.
+ * exports there; `packages/kit-tools/tests/config/test-db.test.ts` typechecks against this.
  */
 type Env = Record<string, string | undefined>
 

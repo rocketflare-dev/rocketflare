@@ -10,14 +10,6 @@
  *   - `pinned` with any other policy is refused by `assertVersionMeta`.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import {
-  enqueueRun,
-  getRun,
-  idempotentRunId,
-  listEvents,
-} from '../../src/runs/internal/runs'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -40,6 +32,9 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunEffects } from '@/db/schema'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun, getRun, idempotentRunId, listEvents } from '../../src/runs/internal/runs'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { assertVersionMeta } from '../../src/runtime/versions'
 
 const state: { client: ChatClient } = { client: new FakeChatClient([], 'anthropic') }

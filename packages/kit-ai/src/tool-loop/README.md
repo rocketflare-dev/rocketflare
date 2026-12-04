@@ -74,7 +74,7 @@ unit for the rest; `.claude/rules/kit/tools.md`).
 
 ## Tests
 
-`apps/web/tests/config/agent-loop.test.ts`, `agent-loop-journal.test.ts`,
+`packages/kit-ai/tests/config/agent-loop.test.ts`, `agent-loop-journal.test.ts`,
 `agent-tool-loop-interrupt.test.ts`, `agent-concurrent-tools.test.ts`, `agent-policy.test.ts`,
 `egress-guard.test.ts`, `tool-egress.test.ts`, `tool-governance.test.ts` and
 `tool-surfaces.test.ts` under `apps/web/tests/config/`.

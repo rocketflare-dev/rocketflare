@@ -9,8 +9,6 @@
  *   documents answers exactly like a name nobody knows.
  */
 
-import { buildAgentTools } from '../../../src/knowledge/tools'
-import { knowledgeFacts } from '../../../src/schema'
 import {
   documentFactsResponseSchema,
   entityCardSchema,
@@ -46,6 +44,8 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
+import { buildAgentTools } from '../../../src/knowledge/tools'
+import { knowledgeFacts } from '../../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

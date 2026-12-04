@@ -3,10 +3,10 @@
  * `keys list` and `activity list`: an app that deletes them deletes this file with them.
  */
 
+import { describe } from 'vitest'
 import { runActivityList } from '../../src/commands/activity'
 import { runKeysList } from '../../src/commands/keys'
 import { runMembersList } from '../../src/commands/members'
-import { describe } from 'vitest'
 import { type Case, pinCases } from './route-pins-harness'
 
 const CASES: Case[] = [

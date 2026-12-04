@@ -9,13 +9,6 @@
  * put back after.
  */
 
-import { answerInterrupt } from '../../src/interrupts/asks'
-import {
-  cancelRunAs,
-  type RunActor,
-  startRun,
-  startRunBatch,
-} from '../../src/runs/run-actions'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
@@ -35,7 +28,9 @@ import { AGENTS } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
+import { answerInterrupt } from '../../src/interrupts/asks'
 import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { cancelRunAs, type RunActor, startRun, startRunBatch } from '../../src/runs/run-actions'
 import type { AgentDirectory } from '../../src/runs/visibility'
 
 const original = AGENTS[FIXTURE_AGENT]

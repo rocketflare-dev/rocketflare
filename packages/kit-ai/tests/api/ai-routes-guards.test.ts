@@ -16,7 +16,6 @@
  * not-found and changes nothing; the few writes that do succeed are idempotent per role.
  */
 
-import { conversations } from '../../src/schema'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -34,6 +33,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { aiConfigs, users } from '@/db/schema'
+import { conversations } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -11,19 +11,6 @@
  * The OAuth/OIDC callback's case lives in `auth-oidc.test.ts`, beside the fake issuer.
  */
 
-import type { Database } from '../../src/db/client'
-import { configMiddleware } from '../../src/http/middleware/config'
-import { errorHandler } from '../../src/http/middleware/error-handler'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import { createRouter } from '../../src/http/router'
-import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
-import {
-  requestMagicLink,
-  requestSignInEmail as sendSignInEmail,
-} from '../../src/identity/sign-in/magic-link-sign-in'
 import {
   createTestEnv,
   type TestEnv,
@@ -39,11 +26,19 @@ import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import { ssoDecisionFor } from '@/units/sso'
+import type { Database } from '../../src/db/client'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { errorHandler } from '../../src/http/middleware/error-handler'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import { createRouter } from '../../src/http/router'
+import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
+import {
+  requestMagicLink,
+  requestSignInEmail as sendSignInEmail,
+} from '../../src/identity/sign-in/magic-link-sign-in'
 
 vi.mock('@/units/sso', async () => {
-  const { evaluateSsoPolicyForAll } = await import(
-    '../../src/identity/sign-in/sso-policy'
-  )
+  const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
   const fixtures = [
     {
       shared: { id: 'acme' },

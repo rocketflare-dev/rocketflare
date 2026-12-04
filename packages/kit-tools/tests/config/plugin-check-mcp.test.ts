@@ -5,6 +5,7 @@
  * `tests/config/mcp-plugin-seam.test.ts`.
  */
 
+import { describe, expect, it } from 'vitest'
 import {
   declaredTools,
   pluginManifestProblems,
@@ -12,7 +13,6 @@ import {
   stringConstants,
   toolProblems,
 } from '../../src/plugins/internal/plugin-lib.mjs'
-import { describe, expect, it } from 'vitest'
 
 describe('plugin check — tools', () => {
   const src = `

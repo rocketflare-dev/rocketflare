@@ -12,19 +12,6 @@
  * The visibility and tenant rules beneath are pinned by the knowledge-* api tests.
  */
 
-import {
-  documentFactsAs,
-  entityCardAs,
-  keepEntitySeparateAs,
-  listKnowledgeEntitiesAs,
-  listReviewItemsAs,
-  mentionedFactsAs,
-  mergeEntityAs,
-  promoteCandidatesAs,
-  promoteEntityAs,
-  reviewFactAs,
-  reviewReaderOf,
-} from '../../src/knowledge/facts/facts-admin'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
@@ -45,6 +32,19 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  documentFactsAs,
+  entityCardAs,
+  keepEntitySeparateAs,
+  listKnowledgeEntitiesAs,
+  listReviewItemsAs,
+  mentionedFactsAs,
+  mergeEntityAs,
+  promoteCandidatesAs,
+  promoteEntityAs,
+  reviewFactAs,
+  reviewReaderOf,
+} from '../../src/knowledge/facts/facts-admin'
 
 const db = setupTestDatabase()
 

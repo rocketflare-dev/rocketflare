@@ -3,6 +3,9 @@
  * only a person satisfies a condition on the asking person.
  */
 
+import { describe, expect, expectTypeOf, it } from 'vitest'
+import { kit } from '@/kit'
+import { resolveCondition } from '../../src/permissions/conditions'
 import {
   type Actor,
   actorColumns,
@@ -19,13 +22,7 @@ import {
   buildAbility as buildAbilityDirect,
 } from '../../src/permissions/internal/abilities'
 import { instanceOf } from '../../src/permissions/internal/subjects'
-import {
-  SystemActorUnitError,
-  systemActor,
-} from '../../src/permissions/internal/system-actor'
-import { describe, expect, expectTypeOf, it } from 'vitest'
-import { kit } from '@/kit'
-import { resolveCondition } from '../../src/permissions/conditions'
+import { SystemActorUnitError, systemActor } from '../../src/permissions/internal/system-actor'
 
 const ME = '00000000-0000-4000-8000-0000000000aa'
 const person = personActor('session', { userId: ME, tenantId: 't', role: 'member', groupIds: [] })

@@ -3,6 +3,7 @@
  * normalised so a tool can compare its own parsed URL against the set.
  */
 
+import { describe, expect, it } from 'vitest'
 import {
   normaliseRequesterUrl,
   REQUESTER_URLS_MAX,
@@ -10,7 +11,6 @@ import {
   requesterUrlsFromInput,
   requesterUrlsFromTexts,
 } from '../../src/tool-loop/internal/requester-urls'
-import { describe, expect, it } from 'vitest'
 
 describe('requester URLs', () => {
   it('finds http(s) URLs in prose, drops sentence punctuation and the fragment', () => {

@@ -10,8 +10,6 @@
  * Postgres stopword, and the facets' reader-scoped `staleEmbeddings`.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { chunks, documents } from '../../src/schema'
 import {
   documentFacetsSchema,
   searchResponseSchema,
@@ -39,6 +37,8 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { chunks, documents } from '../../src/schema'
 
 const db = setupTestDatabase()
 

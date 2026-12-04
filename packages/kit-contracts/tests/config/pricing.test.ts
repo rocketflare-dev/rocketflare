@@ -3,13 +3,14 @@
  * (provider model ids carry dates), cache rates falling back to the input rate, and — the property
  * that matters — an unknown model priced `null` rather than guessed at.
  */
+
+import { describe, expect, it } from 'vitest'
 import {
   estimateCostMicrocents,
   MODEL_PRICES,
   PRICES_UPDATED,
   priceFor,
 } from '../../src/ai/pricing'
-import { describe, expect, it } from 'vitest'
 
 describe('priceFor', () => {
   it('keeps each Claude and GPT generation on its own rate (the longest prefix wins)', () => {

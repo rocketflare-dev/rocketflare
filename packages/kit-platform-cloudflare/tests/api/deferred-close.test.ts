@@ -19,13 +19,6 @@ import {
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { dispatchScheduled } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import type { CoreHost, EnvHost } from '@rocketflare/kit-core/platform/host'
-import { cloudflareDatabase } from '../../src/database'
-import { invocationOf } from '../../src/internal/invocation'
-import {
-  createExecutionContext,
-  createTestEnv,
-  type TestEnv,
-} from '../../src/testing/internal/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
@@ -35,6 +28,13 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { registeredSchema as appSchema } from '@/db/registered-schema'
+import { cloudflareDatabase } from '../../src/database'
+import { invocationOf } from '../../src/internal/invocation'
+import {
+  createExecutionContext,
+  createTestEnv,
+  type TestEnv,
+} from '../../src/testing/internal/bindings'
 
 setupTestDatabase()
 

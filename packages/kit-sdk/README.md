@@ -133,7 +133,7 @@ same slots through `defineDomain`.
   `apps/web/tests/config/plugins.test.ts`, `apps/web/tests/config/plugin-api-load-order.test.ts`.
 - **The SDK imports nothing of the platform.** Its files take the neutral `Platform` from the
   context; the app's `@/plugins/api` is where the Cloudflare objects are accepted. Test:
-  `apps/web/tests/config/plugin-context-platform.test.ts`.
+  `packages/kit-sdk/tests/config/plugin-context-platform.test.ts`.
 - **`ui-wiring.ts` stays light.** It ships in the main bundle for every reader; it carries the nav
   and guard vocabulary and nothing that renders. The plugin UI kit never reaches the Home page
   through any import, type-only included. Test: `apps/web/tests/config/plugin-ui-kit-graph.test.ts`.
@@ -150,7 +150,7 @@ the app: `apps/web/tests/api/plugin-*.test.ts` (the contexts end to end, against
 database) and `apps/web/tests/config/plugin*.test.ts` (the seam's shape and import rules). A
 plugin's own tests use `@testkit/integration` and `@testkit/unit`.
 
-- One file: `pnpm test api apps/web/tests/api/plugin-request-ctx.test.ts` (needs the test
+- One file: `pnpm test api packages/kit-core/tests/api/plugin-request-ctx.test.ts` (needs the test
   database: `pnpm test:db:up`).
 - A guard: `pnpm test config apps/web/tests/config/plugins.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-sdk typecheck`.

@@ -6,11 +6,6 @@
  * has the knowledge base; part of the chat feature, it leaves with chat.
  */
 
-import { CORE_TOOL_NAMES } from '../../src/knowledge/tools'
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-import { promptKeys } from '../../src/prompts/internal/registry'
-import { messages } from '../../src/schema'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
@@ -26,6 +21,11 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
 import { kit } from '@/kit'
+import { CORE_TOOL_NAMES } from '../../src/knowledge/tools'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
+import { promptKeys } from '../../src/prompts/internal/registry'
+import { messages } from '../../src/schema'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

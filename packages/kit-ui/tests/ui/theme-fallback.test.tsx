@@ -2,10 +2,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it } from 'vitest'
-import ThemeToggle, {
-  getInitialTheme,
-  THEMES,
-} from '../../src/components/shell/ThemeToggle'
+import ThemeToggle, { getInitialTheme, THEMES } from '../../src/components/shell/ThemeToggle'
 
 /**
  * A saved theme the app no longer ships (an app renamed before the theme names were fixed saved
@@ -16,7 +13,7 @@ import ThemeToggle, {
  */
 const [LIGHT, DARK] = THEMES
 const THEME_INIT = readFileSync(
-  path.resolve(__dirname, '../../src/ui/public/assets/theme-init.js'),
+  path.resolve(__dirname, '../../../../apps/web/src/ui/public/assets/theme-init.js'),
   'utf8'
 )
 

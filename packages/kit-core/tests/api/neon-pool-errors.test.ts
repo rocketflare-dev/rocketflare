@@ -14,11 +14,11 @@
  *   packages/kit-testkit/src/setup/setup.ts makes, now waits on it too.
  */
 
-import { createNeonPool, routeNeonThroughProxy } from '../../src/db/client'
 import { type PgRelay, relay } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
 import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
 import { waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
 import { afterEach, describe, expect, it } from 'vitest'
+import { createNeonPool, routeNeonThroughProxy } from '../../src/db/client'
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const relays: PgRelay[] = []

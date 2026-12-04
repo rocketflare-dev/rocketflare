@@ -9,19 +9,6 @@
  * what the runtime puts on `ctx.tools`.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { buildAgentTools } from '../../src/knowledge/tools'
-import {
-  EVENT_PREVIEW_CHARS,
-  summariseToolResult,
-} from '../../src/knowledge/tools/internal/event-summary'
-import {
-  PASSAGE_MAX_CHARS,
-  SEARCH_KNOWLEDGE_TOOL,
-  type SearchKnowledgeResult,
-  searchKnowledgeTool,
-} from '../../src/knowledge/tools/search-knowledge'
-import { documents } from '../../src/schema'
 import {
   createTestEnv,
   stubs,
@@ -35,6 +22,8 @@ import { makeAgentToolContext } from '@rocketflare/kit-testkit/unit'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { buildAgentTools } from '../../src/knowledge/tools'
 import {
   GET_DOCUMENT_DEFAULT_CHARS,
   GET_DOCUMENT_MAX_CHARS,
@@ -43,10 +32,21 @@ import {
   getDocumentTool,
 } from '../../src/knowledge/tools/get-document'
 import {
+  EVENT_PREVIEW_CHARS,
+  summariseToolResult,
+} from '../../src/knowledge/tools/internal/event-summary'
+import {
   LIST_DOCUMENTS_TOOL,
   type ListDocumentsResult,
   listDocumentsTool,
 } from '../../src/knowledge/tools/list-documents'
+import {
+  PASSAGE_MAX_CHARS,
+  SEARCH_KNOWLEDGE_TOOL,
+  type SearchKnowledgeResult,
+  searchKnowledgeTool,
+} from '../../src/knowledge/tools/search-knowledge'
+import { documents } from '../../src/schema'
 
 const db = setupTestDatabase()
 

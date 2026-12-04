@@ -15,24 +15,6 @@
  *   forgot, or wrote inline instead of deferring, fails here whatever a route does around it.
  */
 
-import {
-  deleteDocument,
-  documentFacets,
-  documentsHealthFor,
-  getDocument,
-  getDocumentCard,
-  ingestDocumentText,
-  listDocuments,
-  listPassages,
-  readDocumentContent,
-  requestContextualizeBackfill,
-  requestReembed,
-  retryDocument,
-  searchDocuments,
-  setDocumentVisibility,
-} from '../../src/knowledge/documents/documents'
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { chunks, documentGroups, documents } from '../../src/schema'
 import { documentContentQuerySchema } from '@rocketflare/kit-contracts/ai/embeddings'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
@@ -59,6 +41,24 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, files, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  deleteDocument,
+  documentFacets,
+  documentsHealthFor,
+  getDocument,
+  getDocumentCard,
+  ingestDocumentText,
+  listDocuments,
+  listPassages,
+  readDocumentContent,
+  requestContextualizeBackfill,
+  requestReembed,
+  retryDocument,
+  searchDocuments,
+  setDocumentVisibility,
+} from '../../src/knowledge/documents/documents'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { chunks, documentGroups, documents } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

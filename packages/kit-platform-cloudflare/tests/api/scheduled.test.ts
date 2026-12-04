@@ -1,11 +1,5 @@
 import type { ScheduledTask } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { scheduledHandler } from '../../src/scheduled'
-import {
-  createExecutionContext,
-  createTestEnv,
-  waitOnExecutionContext,
-} from '../../src/testing/internal/bindings'
 import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { runCron, SCHEDULED_TASKS } from '@rocketflare/kit-testkit/fixtures/entry-points'
@@ -16,6 +10,12 @@ import { domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
 import { perTenantTask } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { scheduledHandler } from '../../src/scheduled'
+import {
+  createExecutionContext,
+  createTestEnv,
+  waitOnExecutionContext,
+} from '../../src/testing/internal/bindings'
 
 /**
  * A fixture unit with tasks on an expression nothing else registers, so a tick of it runs only

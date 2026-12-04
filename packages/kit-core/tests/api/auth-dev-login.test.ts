@@ -3,7 +3,6 @@
  * gating, sets the cookie, answers with the session response.
  */
 
-import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenantWithUser,
@@ -16,6 +15,7 @@ import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { users } from '@/db/schema'
+import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

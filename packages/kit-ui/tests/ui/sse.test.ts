@@ -14,25 +14,16 @@ import {
   kitAguiEventSchema,
 } from '@rocketflare/kit-contracts/ai/agui'
 import {
-  AiNotConfiguredError,
-  isAiNotConfigured,
-  runChatTurn,
-} from '../../src/streams/aguiStream'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  parseSseFrame,
-  readSse,
-  SseFrameBuffer,
-  type SseFrameParser,
-} from '../../src/streams/sse'
-import { errorResponse } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
-import {
   aguiRun,
   encodeSseFrame,
   hangingSseResponse,
   sseResponse,
   streamResponse,
-} from '../../../../apps/web/tests/ui/helpers/sse'
+} from '@rocketflare/kit-testkit/fixtures/sse'
+import { errorResponse } from '@rocketflare/kit-testkit/integration'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { AiNotConfiguredError, isAiNotConfigured, runChatTurn } from '../../src/streams/aguiStream'
+import { parseSseFrame, readSse, SseFrameBuffer, type SseFrameParser } from '../../src/streams/sse'
 
 const IDS = {
   conversation: '12121212-1212-4121-8121-121212121212',

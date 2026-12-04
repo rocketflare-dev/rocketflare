@@ -4,8 +4,8 @@
  * pooler/proxy host, and the sanitiser strips every credential field from a Neon payload.
  */
 
-import { toDirectNeonHost } from '../../src/database/migrate'
 import { describe, expect, it } from 'vitest'
+import { toDirectNeonHost } from '../../src/database/migrate'
 import {
   buildConnectionUrl,
   NeonClient,

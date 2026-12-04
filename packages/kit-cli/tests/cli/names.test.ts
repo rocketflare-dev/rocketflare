@@ -9,22 +9,17 @@ import { readFileSync } from 'node:fs'
 import { createServer, type IncomingHttpHeaders, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { join } from 'node:path'
-import { runStatus } from '../../src/commands/status'
-import { resolveConfigDir } from '../../src/config'
-import {
-  type CommandContext,
-  createContext,
-  publicClient,
-  requireClient,
-} from '../../src/context'
-import { EXIT_NOT_LOGGED_IN, EXIT_OK, NotLoggedInError } from '../../src/errors'
-import { createMemoryOutput } from '../../src/output'
 import { contracts } from '@rocketflare/shared/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FetchLike } from '../../src/api'
+import { runStatus } from '../../src/commands/status'
+import { resolveConfigDir } from '../../src/config'
+import { type CommandContext, createContext, publicClient, requireClient } from '../../src/context'
+import { EXIT_NOT_LOGGED_IN, EXIT_OK, NotLoggedInError } from '../../src/errors'
+import { createMemoryOutput } from '../../src/output'
 import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
-const CLI_DIR = join(import.meta.dirname, '..')
+const CLI_DIR = join(import.meta.dirname, '../../../../apps/cli')
 
 let server: Server
 let url = ''

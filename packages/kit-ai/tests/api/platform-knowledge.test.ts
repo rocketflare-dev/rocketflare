@@ -16,10 +16,6 @@
  *   never shows a platform document; `search_knowledge` shows it only with `platformSources`.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { searchChunks } from '../../src/knowledge/internal/retrieval'
-import { searchKnowledgeTool } from '../../src/knowledge/tools/search-knowledge'
-import { chunks, documents } from '../../src/schema'
 import { affected, rows } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
@@ -51,8 +47,12 @@ import {
   prunePlatformDocuments,
   searchKnowledge,
 } from '@/plugins/api'
+import { ingestText } from '../../src/knowledge/documents/ingest'
+import { searchChunks } from '../../src/knowledge/internal/retrieval'
 import { getDocumentTool } from '../../src/knowledge/tools/get-document'
 import { listDocumentsTool } from '../../src/knowledge/tools/list-documents'
+import { searchKnowledgeTool } from '../../src/knowledge/tools/search-knowledge'
+import { chunks, documents } from '../../src/schema'
 
 const db = setupTestDatabase()
 

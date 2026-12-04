@@ -19,20 +19,14 @@ import type { AgentRunParams } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentRunDeps } from '@rocketflare/kit-agents/runtime/internal/agent-run-body'
 import { EMPTY_PLATFORM, type RunEngine } from '@rocketflare/kit-core/platform/types'
 import type { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
-import { cloudflarePlatform } from '../../src/platform'
-import {
-  createTestEnv,
-  stubs,
-} from '../../src/testing/internal/bindings'
 import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import {
-  cloudflareRuns,
-  cloudflareVersionId,
-} from '../../src/runs'
+import { cloudflarePlatform } from '../../src/platform'
+import { cloudflareRuns, cloudflareVersionId } from '../../src/runs'
+import { createTestEnv, stubs } from '../../src/testing/internal/bindings'
 
 describe('Cloudflare: the platform builder, runs and versionId', () => {
   it('yields runs from the Workflow binding, and runs is the binding itself', async () => {

@@ -4,11 +4,6 @@
  * otherwise — and a stored role the matrix no longer holds still counts, as it always did.
  */
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
-import { getAdminTenantAs } from '../../src/admin/admin-console'
-import { getAdminTenant } from '../../src/admin/internal/admin'
-import { buildAbility, kitRoles, withAppRoles } from '../../src/permissions/internal'
-import { createKitCoreUnit } from '../../src/unit'
-import { KIT_UNIT_IDS } from '../../src/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -19,6 +14,11 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { tenantUsers } from '@/db/schema'
+import { getAdminTenantAs } from '../../src/admin/admin-console'
+import { getAdminTenant } from '../../src/admin/internal/admin'
+import { buildAbility, kitRoles, withAppRoles } from '../../src/permissions/internal'
+import { createKitCoreUnit } from '../../src/unit'
+import { KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 

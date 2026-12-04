@@ -3,7 +3,6 @@
  * is 429 with Retry-After; no binding → no limit; the lock refuses a concurrent second caller.
  */
 
-import { operationLock } from '../../src/http/middleware/rate-limit'
 import {
   createTestEnv,
   MemoryKV,
@@ -12,6 +11,7 @@ import {
 import { uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
+import { operationLock } from '../../src/http/middleware/rate-limit'
 
 describe('authRateLimit on /auth/magic-link/request', () => {
   it('allows 10 per minute per IP, then 429 rate_limited with Retry-After', async () => {

@@ -1,14 +1,14 @@
-import { ProtectedRoute } from '../../src/components/guards/ProtectedRoute'
-import { RequireGuard } from '../../src/components/guards/RequireGuard'
-import { screen, waitFor } from '@testing-library/react'
-import { Route, Routes, useLocation } from 'react-router'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
   makeSession,
   makeTenant,
   makeUser,
   renderWithProviders,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+} from '@rocketflare/kit-testkit/integration'
+import { screen, waitFor } from '@testing-library/react'
+import { Route, Routes, useLocation } from 'react-router'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { ProtectedRoute } from '../../src/components/guards/ProtectedRoute'
+import { RequireGuard } from '../../src/components/guards/RequireGuard'
 
 function Where({ label }: { label: string }) {
   const location = useLocation()

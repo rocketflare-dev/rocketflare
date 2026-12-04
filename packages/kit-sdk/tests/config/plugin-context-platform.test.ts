@@ -22,14 +22,14 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { emailCtx } from '../../src/email'
-import { eventCtx } from '../../src/emit'
-import { cronCtx, jobCtx } from '../../src/jobs'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
 import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
+import { emailCtx } from '../../src/email'
+import { eventCtx } from '../../src/emit'
+import { cronCtx, jobCtx } from '../../src/jobs'
 
 const ping = {
   type: 'email.send' as const,

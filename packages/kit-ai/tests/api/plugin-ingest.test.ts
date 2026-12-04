@@ -7,7 +7,6 @@
  * anything is written; an unreadable type is a 415.
  */
 
-import { chunks, documentGroups, documents } from '../../src/schema'
 import {
   createTestEnv,
   stubs,
@@ -19,6 +18,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { files, groups, groupTypes } from '@/db/schema'
 import { deleteIngestedDocument, ingestDocument, ingestDocumentFile } from '@/plugins/api'
+import { chunks, documentGroups, documents } from '../../src/schema'
 
 const db = setupTestDatabase()
 

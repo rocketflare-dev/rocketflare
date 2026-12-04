@@ -1,11 +1,11 @@
 /** The api suites' network guard: what counts as this machine, and that anything else fails at once. */
 
+import { describe, expect, it } from 'vitest'
 import {
   installNetworkGuard,
   isLocalUrl,
   OutboundNetworkError,
 } from '../../src/setup/network-guard'
-import { describe, expect, it } from 'vitest'
 
 describe('network guard', () => {
   it('treats loopback, localhost and the Neon proxy host as local', () => {

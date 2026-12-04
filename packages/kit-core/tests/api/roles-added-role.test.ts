@@ -14,30 +14,6 @@ import { requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
 import { cancelRunAs } from '@rocketflare/kit-agents/runs/run-actions'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
-import { coreConfig } from '../../src/config'
-import {
-  readIdpClaims,
-  reconcileIdpClaims,
-} from '../../src/identity/idp/internal/idp-tenancy'
-import {
-  actorRef,
-  buildAbility,
-  checkMatrix,
-  kitRoles,
-  personActor,
-  type RoleMatrix,
-  roleContractsOf,
-  unknownRoleOf,
-  withAppRoles,
-  withCells,
-} from '../../src/permissions/internal'
-import {
-  memberAbility,
-  runRequester,
-} from '../../src/permissions/internal/member-ability'
-import { instanceOf } from '../../src/permissions/internal/subjects'
-import { createKitCoreUnit } from '../../src/unit'
-import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import {
   createTestEnv,
@@ -63,6 +39,24 @@ import { activityEvents, agentRuns, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
 import { runAudience } from '../../../kit-agents/src/runs/subject'
 import { resolveMcpMember } from '../../../kit-mcp/src/caller'
+import { coreConfig } from '../../src/config'
+import { readIdpClaims, reconcileIdpClaims } from '../../src/identity/idp/internal/idp-tenancy'
+import {
+  actorRef,
+  buildAbility,
+  checkMatrix,
+  kitRoles,
+  personActor,
+  type RoleMatrix,
+  roleContractsOf,
+  unknownRoleOf,
+  withAppRoles,
+  withCells,
+} from '../../src/permissions/internal'
+import { memberAbility, runRequester } from '../../src/permissions/internal/member-ability'
+import { instanceOf } from '../../src/permissions/internal/subjects'
+import { createKitCoreUnit } from '../../src/unit'
+import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

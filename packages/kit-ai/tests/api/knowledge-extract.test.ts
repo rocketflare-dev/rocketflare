@@ -9,24 +9,6 @@
  * `tests/config/knowledge-extraction.test.ts`.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import {
-  extractDocumentFacts,
-  type FactCandidate,
-} from '../../src/knowledge/facts/internal/extract'
-import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
-import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
-import { AiNotConfiguredError } from '../../src/models/internal/errors'
-import {
-  overrideResolveChatForTests,
-  overrideResolveDecisionsForTests,
-} from '../../src/models/internal/resolve'
-import {
-  documents,
-  knowledgeEntities,
-  knowledgeFacts,
-  knowledgeValueJudgements,
-} from '../../src/schema'
 import { preferredFact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
@@ -53,7 +35,13 @@ import { loadConfig } from '@/config'
 import { aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleDocumentIndex } from '../../src/knowledge/documents/document-index'
+import { ingestText } from '../../src/knowledge/documents/ingest'
 import type { ReviewReader } from '../../src/knowledge/facts/facts-read'
+import {
+  extractDocumentFacts,
+  type FactCandidate,
+} from '../../src/knowledge/facts/internal/extract'
+import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
 import type {
   EntityQuestion,
   JudgeAnswer,
@@ -62,7 +50,19 @@ import type {
 } from '../../src/knowledge/facts/judge'
 import { handleKnowledgeExtract } from '../../src/knowledge/facts/knowledge-extract'
 import { reviewFact } from '../../src/knowledge/facts/review'
+import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
 import { valueKey } from '../../src/knowledge/facts/values'
+import { AiNotConfiguredError } from '../../src/models/internal/errors'
+import {
+  overrideResolveChatForTests,
+  overrideResolveDecisionsForTests,
+} from '../../src/models/internal/resolve'
+import {
+  documents,
+  knowledgeEntities,
+  knowledgeFacts,
+  knowledgeValueJudgements,
+} from '../../src/schema'
 
 const state: {
   client: FakeChatClient | null
@@ -1141,9 +1141,7 @@ describe('a key that names an entity (refs)', () => {
   })
 
   it('a ref to an unregistered type, or on a non-string key, does not compose', async () => {
-    const { entityTypeIssues } = await import(
-      '../../src/knowledge/facts/internal/registry'
-    )
+    const { entityTypeIssues } = await import('../../src/knowledge/facts/internal/registry')
     expect(entityTypeIssues([{ owner: 'crm', types: [client] }]).join('\n')).toMatch(
       /names crm\.person, which is not registered/
     )

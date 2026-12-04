@@ -13,16 +13,6 @@
  *     call is still hanging, without waiting for it — and never as a retryable failure.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import {
-  AgentCancelledError,
-  enqueueRun,
-  getRun,
-  listEvents,
-  requestCancel,
-} from '../../src/runs/internal/runs'
-import { replayRun } from '../../src/runtime/internal/replay'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
@@ -47,11 +37,18 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, agentRunTurns, aiUsage } from '@/db/schema'
-import { runPruneAgentTurns } from '../../src/runs/sweeps'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import {
-  abortableChatClient,
-  watchCancel,
-} from '../../src/runtime/cancel'
+  AgentCancelledError,
+  enqueueRun,
+  getRun,
+  listEvents,
+  requestCancel,
+} from '../../src/runs/internal/runs'
+import { runPruneAgentTurns } from '../../src/runs/sweeps'
+import { abortableChatClient, watchCancel } from '../../src/runtime/cancel'
+import { replayRun } from '../../src/runtime/internal/replay'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 const state: { client: ChatClient | null } = { client: null }
 

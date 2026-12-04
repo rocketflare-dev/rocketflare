@@ -12,7 +12,6 @@
 
 import { documents } from '@rocketflare/kit-ai/schema'
 import type { AuditEventType } from '@rocketflare/kit-contracts/ai/audit'
-import { createInvitation } from '../../src/org/invitations'
 import {
   createTestEnv,
   type TestEnv,
@@ -34,6 +33,7 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, auditEvents, teamInvitations } from '@/db/schema'
+import { createInvitation } from '../../src/org/invitations'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

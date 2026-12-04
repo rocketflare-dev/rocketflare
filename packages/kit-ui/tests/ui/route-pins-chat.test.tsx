@@ -6,6 +6,8 @@
  * typed error), a 401 before the stream reaches the 401 handler, anything else toasts.
  */
 
+import { aguiRun, sseResponse } from '@rocketflare/kit-testkit/fixtures/sse'
+import { describe, expect, it } from 'vitest'
 import { ApiError, setUnauthorizedHandler } from '../../src/api/api-client'
 import {
   useCompactConversation,
@@ -16,14 +18,8 @@ import {
   useDeleteConversation,
   useSendMessage,
 } from '../../src/hooks/useChat'
-import {
-  AiNotConfiguredError,
-  isAiNotConfigured,
-  runChatTurn,
-} from '../../src/streams/aguiStream'
-import { describe, expect, it } from 'vitest'
+import { AiNotConfiguredError, isAiNotConfigured, runChatTurn } from '../../src/streams/aguiStream'
 import { envelope, type PinCase, pinRequests, recordFetch } from './helpers/route-pins'
-import { aguiRun, sseResponse } from '../../../../apps/web/tests/ui/helpers/sse'
 
 const ID = 'conv/1 ?'
 const ID_ENC = encodeURIComponent(ID)

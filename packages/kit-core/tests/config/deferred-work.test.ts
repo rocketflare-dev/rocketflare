@@ -5,9 +5,9 @@
  * drives them against Postgres).
  */
 
+import { describe, expect, it, vi } from 'vitest'
 import { trackDeferred } from '../../src/platform/internal/deferred'
 import type { WaitUntil } from '../../src/platform/types'
-import { describe, expect, it, vi } from 'vitest'
 
 /** A promise the test settles by hand. */
 function gate<T = void>() {

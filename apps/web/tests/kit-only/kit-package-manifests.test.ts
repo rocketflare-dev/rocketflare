@@ -4,7 +4,12 @@
  * `import()` and a `declare module` augmentation included) and no other. An undeclared one fails
  * the package's own typecheck and resolution today, but only because pnpm links nothing it was
  * not told to; an unused one is caught by nothing else, and an installed copy would pull a
- * package it never loads. Kit packages are always `dependencies`, never a peer or dev entry.
+ * package it never loads. Kit packages are never a peer entry.
+ *
+ * Its `devDependencies` name exactly the kit packages its tests (`tests/`) import beyond those:
+ * the test kit, and the packages a host test drives. Those edges may go up the map, since the
+ * test kit depends on every package it drives; they are for the tests alone, which the app that
+ * collects them runs, and never reach an installed copy's runtime graph.
  *
  * Every edge also goes DOWN the map's order (`KIT_PACKAGES`, lowest first), so the graph of the
  * manifests is the map's and has no cycle. `pnpm kit:boundaries` holds the same order over each
@@ -14,7 +19,7 @@
  *
  * Kit-only: it pins the kit's own makeup.
  */
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { testFiles } from '@rocketflare/kit-testkit/setup/isolation'
 import { importSpecifiers, PACKAGE_SCOPE } from '@rocketflare/kit-tools/repository/source-roots'
@@ -29,6 +34,7 @@ const AUGMENTS = /^declare module ['"]([^'"]+)['"]/gm
 /** The kit packages the sources under `src` (absolute) import, but `self`. */
 function importedKitPackages(src: string, self: string): Set<string> {
   const out = new Set<string>()
+  if (!existsSync(src)) return out
   for (const rel of testFiles(src, /\.(ts|tsx|mts)$/)) {
     const code = readFileSync(path.join(src, rel), 'utf8')
     const specifiers = [
@@ -72,12 +78,17 @@ describe('each kit package declares the kit packages it imports, and only those'
   })
 
   for (const id of MOVED) {
-    it(`${id}: dependencies equal its imports, and no kit package is a peer or dev entry`, () => {
+    it(`${id}: dependencies equal its imports, devDependencies its tests' others, no peer`, () => {
       const manifest = manifestOf(id)
       const imported = [...importedKitPackages(path.join(REPO_ROOT, 'packages', id, 'src'), id)]
+      const tested = importedKitPackages(path.join(REPO_ROOT, 'packages', id, 'tests'), id)
+      for (const dep of imported) tested.delete(dep)
       expect(kitNames(manifest.dependencies), 'dependencies').toEqual(imported.sort())
       expect(kitNames(manifest.peerDependencies), 'peerDependencies').toEqual([])
-      expect(kitNames(manifest.devDependencies), 'devDependencies').toEqual([])
+      expect(kitNames(manifest.devDependencies), 'devDependencies').toEqual([...tested].sort())
+      for (const name of kitNames(manifest.devDependencies)) {
+        expect(manifest.devDependencies?.[`${PACKAGE_SCOPE}${name}`], name).toBe('workspace:*')
+      }
       for (const name of kitNames(manifest.dependencies)) {
         expect(manifest.dependencies?.[`${PACKAGE_SCOPE}${name}`], name).toBe('workspace:*')
       }

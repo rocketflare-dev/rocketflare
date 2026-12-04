@@ -111,7 +111,7 @@ export function testDirs(
   ]
 }
 
-/** The kit packages beside the app (`packages/kit-*`), sorted: whose `tests/` the projects collect. */
+/** The kit packages beside the app, sorted by folder: whose `tests/` the projects collect. */
 export function kitPackageIds(webRoot: string): string[] {
   const dir = path.join(webRoot, '../../packages')
   if (!fs.existsSync(dir)) return []

@@ -5,11 +5,7 @@
 import { describe, expect, it } from 'vitest'
 import { loadDataset } from '../../src/dataset'
 import { PLACEMENTS, parsePlacement, placementScore } from '../../src/scoring'
-import {
-  markdownSection,
-  skillPrompt,
-  stripFrontMatter,
-} from '../../src/skill-target'
+import { markdownSection, skillPrompt, stripFrontMatter } from '../../src/skill-target'
 
 describe('parsePlacement', () => {
   it('reads the last Placement line, in plain, bold or code form', () => {

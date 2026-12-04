@@ -6,15 +6,13 @@
  * one file on purpose and the diff of the JSON is the change, reviewed like code. The JSON is
  * Biome's to lay out: run `pnpm lint:fix` after a write, or the diff is mostly whitespace.
  *
- *     const pins = pinFile('role-rules-reads')
+ *     const pins = pinFile(path.join(import.meta.dirname, '__pins__'), 'role-rules-reads')
  *     it('owner GET /api/activity', async () => pins.check('owner GET /api/activity', await observe()))
  *     afterAll(pins.save)
  */
 import fs from 'node:fs'
 import path from 'node:path'
 import { expect } from 'vitest'
-
-const DIR = path.resolve(import.meta.dirname, '../../../../apps/web/tests/api/__pins__')
 
 export interface PinFile {
   /** Compare `observed` with the recorded answer for `name` (or record it, in write mode). */
@@ -23,8 +21,9 @@ export interface PinFile {
   save(): void
 }
 
-export function pinFile(name: string): PinFile {
-  const file = path.join(DIR, `${name}.json`)
+/** The pins named `name`, kept in `dir` (the test's own `__pins__` folder, beside it). */
+export function pinFile(dir: string, name: string): PinFile {
+  const file = path.join(dir, `${name}.json`)
   const write = process.env.ROLE_PINS_WRITE === '1'
   const recorded: Record<string, unknown> = fs.existsSync(file)
     ? JSON.parse(fs.readFileSync(file, 'utf8'))
@@ -42,7 +41,7 @@ export function pinFile(name: string): PinFile {
     },
     save() {
       if (!write) return
-      fs.mkdirSync(DIR, { recursive: true })
+      fs.mkdirSync(dir, { recursive: true })
       const merged = { ...recorded, ...seen }
       const sorted = Object.fromEntries(
         Object.keys(merged)

@@ -7,21 +7,6 @@
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import { runActor } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import type { CoreJobType, JobEnvelope } from '@rocketflare/kit-contracts/registry/jobs'
-import { writeActivity } from '../../src/activity/internal/activity-writer'
-import type { JobContext } from '../../src/jobs/internal/consumer'
-import { processJobsBatch } from '../../src/jobs/internal/consumer'
-import {
-  jobsActingAs,
-  LOST_ACCESS_POLICY,
-  platformActingAs,
-} from '../../src/jobs/internal/job-actor'
-import { buildJobEnvelope } from '../../src/jobs/internal/producer'
-import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
-import type { Logger } from '../../src/observability/logger'
-import { PUBLIC_ACTOR, personActor } from '../../src/permissions/internal'
-import { systemActor } from '../../src/permissions/internal/system-actor'
-import type { Platform } from '../../src/platform/types'
-import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
 import {
   createExecutionContext,
   createTestEnv,
@@ -47,6 +32,21 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, auditEvents, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
+import { writeActivity } from '../../src/activity/internal/activity-writer'
+import type { JobContext } from '../../src/jobs/internal/consumer'
+import { processJobsBatch } from '../../src/jobs/internal/consumer'
+import {
+  jobsActingAs,
+  LOST_ACCESS_POLICY,
+  platformActingAs,
+} from '../../src/jobs/internal/job-actor'
+import { buildJobEnvelope } from '../../src/jobs/internal/producer'
+import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
+import type { Logger } from '../../src/observability/logger'
+import { PUBLIC_ACTOR, personActor } from '../../src/permissions/internal'
+import { systemActor } from '../../src/permissions/internal/system-actor'
+import type { Platform } from '../../src/platform/types'
+import { type CoreUnit, KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 

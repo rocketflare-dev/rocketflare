@@ -13,21 +13,9 @@
  * one changes no answer here.
  */
 
+import path from 'node:path'
 import { parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
-import { setTenantOverride } from '../../src/features/internal/features'
-import { authMiddleware } from '../../src/http/middleware/auth'
-import { configMiddleware } from '../../src/http/middleware/config'
-import { errorHandler } from '../../src/http/middleware/error-handler'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import type { AppEnv } from '../../src/http/types'
-import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
-import { kitRoles } from '../../src/permissions/internal'
-import { accessScopeOf } from '../../src/permissions/internal/access'
-import { runRequester } from '../../src/permissions/internal/member-ability'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -63,6 +51,16 @@ import { requestCtx, toolCtx } from '@/plugins/api'
 import { recipientsFor } from '../../../kit-agents/src/interrupts/hitl'
 import { requestInterrupt } from '../../../kit-agents/src/interrupts/interrupts'
 import { resolveMcpMember } from '../../../kit-mcp/src/caller'
+import { setTenantOverride } from '../../src/features/internal/features'
+import { authMiddleware } from '../../src/http/middleware/auth'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { errorHandler } from '../../src/http/middleware/error-handler'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import type { AppEnv } from '../../src/http/types'
+import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
+import { kitRoles } from '../../src/permissions/internal'
+import { accessScopeOf } from '../../src/permissions/internal/access'
+import { runRequester } from '../../src/permissions/internal/member-ability'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()
@@ -70,7 +68,7 @@ withKitDefaultRoles()
 const db = setupTestDatabase()
 const env = createTestEnv()
 const cfg = loadConfig(env)
-const pins = pinFile('role-rules-principals')
+const pins = pinFile(path.join(import.meta.dirname, '__pins__'), 'role-rules-principals')
 afterAll(() => pins.save())
 
 const ACCOUNTS = ['owner', 'admin', 'm1', 'm2', 'm3', 'support', 'gaMember'] as const

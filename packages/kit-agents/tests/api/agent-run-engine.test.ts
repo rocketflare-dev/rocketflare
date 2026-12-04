@@ -18,17 +18,6 @@
  *   host once per `run()` and hands them to the body.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import {
-  type AgentRunParams,
-  enqueueRun,
-  getRun,
-  nudgeOrRestartInstance,
-  requestCancel,
-  resumeRun,
-} from '../../src/runs/internal/runs'
-import { runAgentRun } from '../../src/runtime/internal/agent-run-body'
-import { claimStep } from '../../src/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
@@ -60,10 +49,18 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { type AppConfig, loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import { listInterrupts, resolveInterrupt } from '../../src/interrupts/interrupts'
 import {
-  listInterrupts,
-  resolveInterrupt,
-} from '../../src/interrupts/interrupts'
+  type AgentRunParams,
+  enqueueRun,
+  getRun,
+  nudgeOrRestartInstance,
+  requestCancel,
+  resumeRun,
+} from '../../src/runs/internal/runs'
+import { runAgentRun } from '../../src/runtime/internal/agent-run-body'
+import { claimStep } from '../../src/runtime/internal/runtime'
 
 const db = setupTestDatabase()
 

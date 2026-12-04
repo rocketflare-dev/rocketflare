@@ -6,6 +6,7 @@
 import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { describe, expect, it } from 'vitest'
 import {
   applyCheckoutDatabase,
   CHECKOUT_ROOT,
@@ -18,7 +19,6 @@ import {
   planPrune,
   rewriteDatabaseUrl,
 } from '../../src/gate/test-db.mjs'
-import { describe, expect, it } from 'vitest'
 
 const ENV_TEST = [
   'DATABASE_URL=postgresql://test:test@localhost:5433/myapp_test',
@@ -36,7 +36,9 @@ describe('the per-checkout test database', () => {
   })
 
   it("names the checkout from this file's location, never the cwd, through symlinks", () => {
-    expect(path.join(CHECKOUT_ROOT, 'apps/web/tests/kit-only')).toBe(realpathSync(__dirname))
+    expect(path.join(CHECKOUT_ROOT, 'packages/kit-tools/tests/config')).toBe(
+      realpathSync(__dirname)
+    )
     const dir = mkdtempSync(path.join(tmpdir(), 'rf-test-db-'))
     try {
       symlinkSync(CHECKOUT_ROOT, path.join(dir, 'link'))

@@ -6,8 +6,8 @@
  */
 
 import { resolveDatabaseUrl } from '@rocketflare/kit-core/db/client'
-import { cloudflareDatabaseEnv } from '../../src/database'
 import { describe, expect, it } from 'vitest'
+import { cloudflareDatabaseEnv } from '../../src/database'
 
 type Case = {
   driver?: string

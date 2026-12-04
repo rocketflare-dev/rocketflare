@@ -9,18 +9,14 @@ import {
   isReservedPath,
 } from '@rocketflare/kit-core/http/api-prefixes'
 import { kitRoles, withCells } from '@rocketflare/kit-core/permissions/internal'
-import { exposedOverMcp, mayConnect } from '../../src/internal/settings'
-import { mcpResourceMetadataUrl, mcpResourceUrl } from '../../src/internal/tokens'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
-import {
-  capResult,
-  mcpInstructions,
-  untrustedNotice,
-} from '../../src/server'
+import { exposedOverMcp, mayConnect } from '../../src/internal/settings'
+import { mcpResourceMetadataUrl, mcpResourceUrl } from '../../src/internal/tokens'
+import { capResult, mcpInstructions, untrustedNotice } from '../../src/server'
 
 const cfg = loadConfig(createTestEnv({ APP_NAME: 'Acme Tools' } as never))
 

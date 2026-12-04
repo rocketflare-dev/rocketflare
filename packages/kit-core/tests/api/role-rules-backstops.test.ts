@@ -15,12 +15,6 @@
  * the owner (`tests/config/role-matrix.test.ts`); these are the ones a matrix cannot express.
  */
 
-import { hashToken } from '../../src/crypto/internal/hash'
-import { randomToken } from '../../src/crypto/internal/ids'
-import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
-import { kitRoles, withCells } from '../../src/permissions/internal'
-import { createKitCoreUnit } from '../../src/unit'
-import { KIT_UNIT_IDS } from '../../src/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
@@ -35,6 +29,12 @@ import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
 import { teamInvitations } from '@/db/schema'
 import { kit } from '@/kit'
+import { hashToken } from '../../src/crypto/internal/hash'
+import { randomToken } from '../../src/crypto/internal/ids'
+import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
+import { kitRoles, withCells } from '../../src/permissions/internal'
+import { createKitCoreUnit } from '../../src/unit'
+import { KIT_UNIT_IDS } from '../../src/units/units'
 
 const db = setupTestDatabase()
 

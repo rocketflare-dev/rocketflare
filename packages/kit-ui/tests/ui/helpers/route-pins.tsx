@@ -9,14 +9,21 @@
  * checks `after` once the hook has settled: the toast it showed, the error it holds.
  */
 
-import { testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
-import { KitUiProvider } from '../../../src/kit-ui'
+import { needTestKitUi, testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
+import {
+  createTestQueryClient,
+  type FetchLike,
+  jsonResponse,
+} from '@rocketflare/kit-testkit/fixtures/ui'
 import { QueryClientProvider } from '@tanstack/react-query'
 import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 import { useToastStore } from '../../../src/components/shared/Toast'
-import { createTestQueryClient, type FetchLike, jsonResponse } from '../../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { KitUiProvider } from '../../../src/kit-ui'
+
+// Every pinned hook renders inside the app's UI assembly: load it before the file's tests run.
+needTestKitUi()
 
 /** One request as `fetch` received it. */
 export interface SentRequest {

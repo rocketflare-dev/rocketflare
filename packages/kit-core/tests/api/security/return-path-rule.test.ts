@@ -3,14 +3,14 @@
  * a control character or a backslash anywhere, and must resolve on the same origin.
  */
 import { isSameOriginPath, redirectToSchema } from '@rocketflare/kit-contracts/identity/auth'
-import { safeRedirectPath } from '../../../src/identity/sign-in/internal/login-redirects'
-import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
+import { safeRedirectPath } from '../../../src/identity/sign-in/internal/login-redirects'
+import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 
 const db = setupTestDatabase()
 const OFF_ORIGIN_PATHS = [

@@ -13,23 +13,6 @@
  */
 
 import { pluginTools } from '@rocketflare/kit-ai/knowledge/tools'
-import { authMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
-import { configMiddleware } from '../../src/http/middleware/config'
-import { isAdminLevel } from '../../src/http/middleware/internal/permissions'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import type { AppEnv } from '../../src/http/types'
-import {
-  abilityFromPackedRules,
-  buildAbility,
-  packRules,
-} from '../../src/permissions/internal'
-import {
-  authRequester,
-  runRequester,
-} from '../../src/permissions/internal/member-ability'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -57,6 +40,13 @@ import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
 import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { authMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { isAdminLevel } from '../../src/http/middleware/internal/permissions'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import type { AppEnv } from '../../src/http/types'
+import { abilityFromPackedRules, buildAbility, packRules } from '../../src/permissions/internal'
+import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -2,10 +2,7 @@
 import type { KitAguiEvent } from '@rocketflare/kit-contracts/ai/agui'
 import { describe, expect, it } from 'vitest'
 import { parseJudgeJson } from '../../src/judge-harness'
-import {
-  transcriptFromAgui,
-  transcriptFromRunEvents,
-} from '../../src/transcript'
+import { transcriptFromAgui, transcriptFromRunEvents } from '../../src/transcript'
 
 const SEARCH = JSON.stringify({
   documents: [{ title: 'Refund policy', passages: [{ text: 'Refunds within 30 days.' }] }],

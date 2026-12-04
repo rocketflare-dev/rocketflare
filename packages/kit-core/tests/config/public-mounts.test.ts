@@ -12,6 +12,11 @@
  *   - a plugin's deprecated `uploadPaths` / `uploadLimits` keep their caps.
  */
 
+import { MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import type { PluginPublicMount } from '@rocketflare/kit-sdk/plugin-types'
+import type { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { cloudflareRateLimiter } from '../../../kit-platform-cloudflare/src/rate-limits'
 import {
   apiBodyLimit,
   MAX_JSON_BODY_BYTES,
@@ -30,11 +35,6 @@ import {
 import { createRouter } from '../../src/http/router'
 import type { AppEnv } from '../../src/http/types'
 import { EMPTY_PLATFORM } from '../../src/platform/types'
-import { MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import type { PluginPublicMount } from '@rocketflare/kit-sdk/plugin-types'
-import type { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { cloudflareRateLimiter } from '../../../kit-platform-cloudflare/src/rate-limits'
 
 /** What a non-JSON body beneath a deprecated `uploadPaths` prefix may carry (the module's own). */
 const MAX_UPLOAD_PATH_BODY_BYTES = MAX_PUBLIC_MOUNT_BODY_BYTES + MULTIPART_OVERHEAD_BYTES

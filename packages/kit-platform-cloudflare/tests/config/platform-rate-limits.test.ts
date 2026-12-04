@@ -31,19 +31,13 @@ import {
 } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { EMPTY_PLATFORM, type Locks, type RateLimiter } from '@rocketflare/kit-core/platform/types'
 import { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
-import { cloudflarePlatform } from '../../src/platform'
-import {
-  createTestEnv,
-  MemoryKV,
-} from '../../src/testing/internal/bindings'
 import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import {
-  kvLocks,
-  kvRateLimiter,
-} from '../../src/rate-limits'
+import { cloudflarePlatform } from '../../src/platform'
+import { kvLocks, kvRateLimiter } from '../../src/rate-limits'
+import { createTestEnv, MemoryKV } from '../../src/testing/internal/bindings'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 

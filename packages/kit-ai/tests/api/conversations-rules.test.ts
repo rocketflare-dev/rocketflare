@@ -13,16 +13,6 @@
  */
 
 import { createMongoAbility } from '@casl/ability'
-import {
-  compactConversationAs,
-  conversationForTurnAs,
-  conversationStatsAs,
-  createConversationAs,
-  deleteConversationAs,
-  getConversationAs,
-  listConversationsAs,
-} from '../../src/chat/conversations'
-import { conversations, messages } from '../../src/schema'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -44,6 +34,16 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  compactConversationAs,
+  conversationForTurnAs,
+  conversationStatsAs,
+  createConversationAs,
+  deleteConversationAs,
+  getConversationAs,
+  listConversationsAs,
+} from '../../src/chat/conversations'
+import { conversations, messages } from '../../src/schema'
 
 const db = setupTestDatabase()
 const env = createTestEnv({ CHAT_HISTORY_MAX_CHARS: '1000' })

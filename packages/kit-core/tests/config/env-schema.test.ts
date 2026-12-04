@@ -1,4 +1,3 @@
-import { RecordingMailer } from '../../src/testing/internal/email'
 import { describe, expect, it } from 'vitest'
 import {
   ConfigError,
@@ -10,6 +9,7 @@ import {
   loadConfig,
   oauthRedirectUri,
 } from '@/config'
+import { RecordingMailer } from '../../src/testing/internal/email'
 
 const base = {
   APP_ENV: 'development',

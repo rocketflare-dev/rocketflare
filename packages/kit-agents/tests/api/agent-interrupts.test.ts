@@ -17,23 +17,6 @@
  *   with no row hangs with nothing for anybody to answer.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import {
-  appendEventAtomic,
-  claimEffect,
-  claimRun,
-  enqueueRun,
-  expireParkedRun,
-  getRun,
-  listEvents,
-  nextInstanceId,
-  nudgeOrRestartInstance,
-  parkRun,
-  reconcileRun,
-  requestCancel,
-  resumeRun,
-} from '../../src/runs/internal/runs'
-import { executeRun, isRetryableRunError } from '../../src/runtime/internal/runtime'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
@@ -63,6 +46,7 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, notifications } from '@/db/schema'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import {
   approvalsForRun,
   expireInterrupts,
@@ -73,6 +57,22 @@ import {
   resolveInterrupt,
 } from '../../src/interrupts/interrupts'
 import { listArtifacts } from '../../src/runs/artifacts'
+import {
+  appendEventAtomic,
+  claimEffect,
+  claimRun,
+  enqueueRun,
+  expireParkedRun,
+  getRun,
+  listEvents,
+  nextInstanceId,
+  nudgeOrRestartInstance,
+  parkRun,
+  reconcileRun,
+  requestCancel,
+  resumeRun,
+} from '../../src/runs/internal/runs'
+import { executeRun, isRetryableRunError } from '../../src/runtime/internal/runtime'
 
 const state: { client: ChatClient | null } = { client: null }
 

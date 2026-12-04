@@ -16,7 +16,6 @@
  * (`tests/example-sales/api/example-sales.test.ts`).
  */
 
-import type { AnyAgentDefinition } from '../../src/definition'
 import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
@@ -39,14 +38,15 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { runAgent } from '@rocketflare/kit-testkit/internal/agent-runs'
 import { deliverEvents } from '@rocketflare/kit-testkit/internal/events'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { AGENTS } from '@/api/services/agents/registry'
 import { agentRuns } from '@/db/schema'
 import { listAgents, listBindableAgents } from '@/plugins/api'
+import type { AnyAgentDefinition } from '../../src/definition'
 
 const db = setupTestDatabase()
 

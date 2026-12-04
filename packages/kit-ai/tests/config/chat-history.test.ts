@@ -4,14 +4,11 @@
  * either overflowing the model or losing its beginning without saying so, and the route and the
  * `chat.compact` job both call them, which is what keeps their idea of "the window" identical.
  */
-import type { MessageRow } from '../../src/schema'
+
 import { CHAT_HISTORY_MAX_MESSAGES } from '@rocketflare/kit-contracts/ai/chat'
 import { describe, expect, it } from 'vitest'
-import {
-  pendingCompaction,
-  selectHistoryWindow,
-  withSummary,
-} from '../../src/chat/chat-history'
+import { pendingCompaction, selectHistoryWindow, withSummary } from '../../src/chat/chat-history'
+import type { MessageRow } from '../../src/schema'
 
 const row = (id: string, content: string, role: MessageRow['role'] = 'user'): MessageRow =>
   ({ id, role, content }) as MessageRow

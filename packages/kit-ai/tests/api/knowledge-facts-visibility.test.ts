@@ -12,9 +12,6 @@
  * Readers: somebody in the group, somebody who is not, and an admin (who sees everything).
  */
 
-import { buildAgentTools } from '../../src/knowledge/tools'
-import type { SearchKnowledgeResult } from '../../src/knowledge/tools/search-knowledge'
-import { knowledgeFacts } from '../../src/schema'
 import {
   entityCardSchema,
   knowledgeReviewListSchema,
@@ -49,6 +46,9 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
+import { buildAgentTools } from '../../src/knowledge/tools'
+import type { SearchKnowledgeResult } from '../../src/knowledge/tools/search-knowledge'
+import { knowledgeFacts } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

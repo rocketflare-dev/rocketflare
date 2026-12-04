@@ -5,10 +5,10 @@
  * reported and skipped, an unnamespaced or `kit:` source reported and dropped.
  */
 
-import { pluginKnowledgeSources } from '../../src/knowledge/tools'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import { describe, expect, it } from 'vitest'
+import { pluginKnowledgeSources } from '../../src/knowledge/tools'
 
 type Fixture = Pick<AnyServerPlugin, 'shared' | 'knowledgeSources'> & { id: string }
 const plugin = (id: string, knowledgeSources?: Fixture['knowledgeSources']): Fixture =>

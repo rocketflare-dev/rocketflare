@@ -5,6 +5,7 @@
  * toast).
  */
 
+import { describe, expect } from 'vitest'
 import {
   isStaleItem,
   useDocumentFacts,
@@ -19,7 +20,6 @@ import {
   useReviewFact,
   useReviewItems,
 } from '../../src/hooks/useKnowledge'
-import { describe, expect } from 'vitest'
 import { envelope, type PinCase, pinRequests } from './helpers/route-pins'
 
 const ID = 'ent/1 ?'

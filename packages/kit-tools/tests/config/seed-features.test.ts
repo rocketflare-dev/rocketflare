@@ -4,10 +4,7 @@
  */
 import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
-import {
-  featureKey,
-  parseSeedFeatureArgs,
-} from '../../src/seed/seed-features'
+import { featureKey, parseSeedFeatureArgs } from '../../src/seed/seed-features'
 
 describe('parseSeedFeatureArgs', () => {
   it('reads both spellings, the on/off suffix and a tenant slug, repeatably', () => {

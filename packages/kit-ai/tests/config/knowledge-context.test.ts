@@ -1,5 +1,6 @@
 /** The pure halves of contextual chunk prefixes (#148): the window, the answer cleaner, the embedding input. */
 
+import { describe, expect, it } from 'vitest'
 import {
   embeddingInput,
   SITUATING_CONTEXT_MAX_CHARS,
@@ -10,7 +11,6 @@ import {
   cleanContext,
   contextWindow,
 } from '../../src/knowledge/documents/internal/contextualize'
-import { describe, expect, it } from 'vitest'
 
 describe('contextWindow', () => {
   it('is the whole document when it fits', () => {

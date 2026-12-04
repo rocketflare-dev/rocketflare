@@ -5,14 +5,14 @@
  * invalidated, sorted. Call `resetRealtime()` after each test.
  */
 
-import { WebSocketProvider } from '../../../src/components/shell/WebSocketProvider'
+import { IDS, makeSession, renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { expect } from 'vitest'
+import { WebSocketProvider } from '../../../src/components/shell/WebSocketProvider'
 import { websocketClient } from '../../../src/streams/websocketClient'
 import { useWebSocketStore } from '../../../src/streams/websocketStore'
-import { IDS, makeSession, renderWithProviders } from '../../../../../apps/web/tests/ui/helpers/renderWithProviders'
 
 class FakeSocket {
   static latest: FakeSocket | null = null

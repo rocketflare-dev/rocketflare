@@ -9,6 +9,8 @@
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { FetchLike } from '../../src/api'
 import {
   runAgentRunsList,
   runAgentsInspect,
@@ -17,27 +19,16 @@ import {
   runAgentsRun,
 } from '../../src/commands/agents'
 import { runAuditExport, runAuditList } from '../../src/commands/agents-audit'
-import {
-  runDocsIngest,
-  runDocsList,
-  runDocsRetry,
-  runDocsSearch,
-} from '../../src/commands/docs'
+import { runDocsIngest, runDocsList, runDocsRetry, runDocsSearch } from '../../src/commands/docs'
 import { runEvalsPromote } from '../../src/commands/evals'
 import { runFactsReview, runFactsSettle } from '../../src/commands/facts'
 import { runFeaturesList } from '../../src/commands/features'
 import { runFeedbackList } from '../../src/commands/feedback'
-import {
-  runGroupGrants,
-  runGroupMembers,
-  runGroupsList,
-} from '../../src/commands/groups'
+import { runGroupGrants, runGroupMembers, runGroupsList } from '../../src/commands/groups'
 import { runStatus } from '../../src/commands/status'
 import { runTracesList, runTracesShow } from '../../src/commands/traces'
 import { runWhoami } from '../../src/commands/whoami'
 import type { CommandContext } from '../../src/context'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { FetchLike } from '../../src/api'
 import { captureError, jsonResponse } from './helpers'
 import { type Case, contextFor, pinCases } from './route-pins-harness'
 

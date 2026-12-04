@@ -5,10 +5,6 @@
  * users, BOOTSTRAP_ADMIN_EMAILS promotes on verified login.
  */
 
-import { hashToken } from '../../src/crypto/internal/hash'
-import { randomToken } from '../../src/crypto/internal/ids'
-import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
-import { requestMagicLink } from '../../src/identity/sign-in/magic-link-sign-in'
 import {
   createTestEnv,
   RecordingSendEmail,
@@ -33,6 +29,10 @@ import {
   tenantUsers,
   users,
 } from '@/db/schema'
+import { hashToken } from '../../src/crypto/internal/hash'
+import { randomToken } from '../../src/crypto/internal/ids'
+import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
+import { requestMagicLink } from '../../src/identity/sign-in/magic-link-sign-in'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

@@ -73,11 +73,13 @@ const T = 'apps/web/tests'
 export const CONFORMANCE = Object.freeze({
   [`${T}/api/route-conformance.test.ts`]: 'runs the route suites over the composed routes',
   [`${T}/api/roles-conformance.test.ts`]: 'runs the roles suite over the composed matrix',
-  [`${T}/api/roles-conformance-matrices.test.ts`]: 'runs the roles suite over matrices an app may compose',
+  [`${T}/api/roles-conformance-matrices.test.ts`]:
+    'runs the roles suite over matrices an app may compose',
   [`${T}/api/units-hooks-conformance.test.ts`]: 'runs the hooks suite over the composed units',
   [`${T}/api/rls-coverage.test.ts`]: 'every tenant table of the composed schema has its policy',
   [`${T}/api/schema-invariants.test.ts`]: "the composed schema's migrations keep the invariants",
-  [`${T}/config/driver-results.test.ts`]: 'raw results only through rows()/affected(), over every source root',
+  [`${T}/config/driver-results.test.ts`]:
+    'raw results only through rows()/affected(), over every source root',
   [`${T}/config/driver-conformance.test.ts`]: 'the driver suite stays a conformance suite',
   [`${T}/config/unscoped-allowlist.test.ts`]: 'every unscoped tenant-table query is on the list',
   [`${T}/config/shared-imports.test.ts`]: "the contracts packages' import rule",
@@ -101,22 +103,37 @@ export const CONFORMANCE = Object.freeze({
   [`${T}/config/guidance-split.test.ts`]: "the app's guidance files are split as the guard expects",
   [`${T}/config/kit-manifest.test.ts`]: "the app's `.rocketflare.json` is well formed",
   [`${T}/config/tool-egress.test.ts`]: "every composed unit's tools answer `egress`",
-  [`${T}/config/tool-governance.test.ts`]: "every composed unit's tool set passes the trifecta rule",
+  [`${T}/config/tool-governance.test.ts`]:
+    "every composed unit's tool set passes the trifecta rule",
   [`${T}/ui/contrast.test.ts`]: "the app's theme keeps the contrast floors",
   [`${T}/ui/kit-tokens.test.ts`]: "the app's theme declares every token the kit's UI reads",
   ...Object.fromEntries(
-    ['ai', 'converter', 'email', 'jobs', 'limits', 'mailer', 'realtime', 'runs', 'storage', 'switches'].map(
-      p => [`${T}/config/platform-${p}-conformance.test.ts`, `runs the ${p} platform suite over the platforms`]
-    )
+    [
+      'ai',
+      'converter',
+      'email',
+      'jobs',
+      'limits',
+      'mailer',
+      'realtime',
+      'runs',
+      'storage',
+      'switches',
+    ].map(p => [
+      `${T}/config/platform-${p}-conformance.test.ts`,
+      `runs the ${p} platform suite over the platforms`,
+    ])
   ),
 })
 
 /** App scaffold: tests of the app's own files, which an app changes as its own. */
 export const SCAFFOLD = Object.freeze({
-  [`${T}/api/health.test.ts`]: "the app's assembly: health, CORS and cookies as the app mounts them",
+  [`${T}/api/health.test.ts`]:
+    "the app's assembly: health, CORS and cookies as the app mounts them",
   [`${T}/api/spa-catch-all.test.ts`]: "the app's asset catch-all",
   [`${T}/api/schema-relations.test.ts`]: "the shell's `relations.ts` spreading the packages' parts",
-  [`${T}/api/schema-relations-chat.test.ts`]: "the shell's relations for chat; leaves with feature-chat",
+  [`${T}/api/schema-relations-chat.test.ts`]:
+    "the shell's relations for chat; leaves with feature-chat",
   [`${T}/api/schema-relations-knowledge.test.ts`]:
     "the shell's relations for knowledge; leaves with feature-knowledge",
   [`${T}/api/inventory-public-functions.test.ts`]: "the app's `units/public-functions.json`",
@@ -182,7 +199,10 @@ export const SUBJECT = Object.freeze({
       'agent-run-settled',
       'agent-run-subject',
       'security/agent-run-tenant-suspension',
-    ].map(n => [`${T}/api/${n}.test.ts`, ['kit-agents', 'a run, driven through the Workflow class']])
+    ].map(n => [
+      `${T}/api/${n}.test.ts`,
+      ['kit-agents', 'a run, driven through the Workflow class'],
+    ])
   ),
   [`${T}/api/agent-run-routes.test.ts`]: ['kit-agents', 'the run routes'],
   // Imports only the contracts it parses responses with: the package whose routes it drives.
@@ -197,7 +217,10 @@ export const SUBJECT = Object.freeze({
   [`${T}/api/job-actor.test.ts`]: ['kit-core', 'the actor a job runs as'],
   // Its highest import is a carrier (the SDK, a higher package's view); the code it tests is lower.
   [`${T}/config/units-dispatch.test.ts`]: ['kit-core', 'job and cron dispatch over the units'],
-  [`${T}/config/units-grants.test.ts`]: ['kit-core', 'grants, features and Home parts over the units'],
+  [`${T}/config/units-grants.test.ts`]: [
+    'kit-core',
+    'grants, features and Home parts over the units',
+  ],
   [`${T}/config/host-slice.test.ts`]: ['kit-core', 'the host carrier (`platform/host`)'],
   [`${T}/config/kit-database.test.ts`]: ['kit-core', 'the database seam (`db/client`)'],
   [`${T}/config/public-mounts.test.ts`]: ['kit-core', "the host's guards on public mounts"],
@@ -205,7 +228,10 @@ export const SUBJECT = Object.freeze({
   [`${T}/config/contracts-carrier.test.ts`]: ['kit-core', 'the contracts carrier'],
   [`${T}/config/observability.test.ts`]: ['kit-core', 'tracing'],
   [`${T}/config/visibility-resources.test.ts`]: ['kit-core', 'the restrictable resources'],
-  [`${T}/config/platform-jobs.test.ts`]: ['kit-platform-cloudflare', 'the jobs member of the platform'],
+  [`${T}/config/platform-jobs.test.ts`]: [
+    'kit-platform-cloudflare',
+    'the jobs member of the platform',
+  ],
   [`${T}/config/knowledge-sources.test.ts`]: ['kit-ai', "the knowledge tool's platform sources"],
   [`${T}/config/ai-client.test.ts`]: ['kit-ai', 'the model client'],
   [`${T}/config/decisions.test.ts`]: ['kit-ai', 'decisions'],
@@ -262,7 +288,10 @@ export const SUBJECT = Object.freeze({
   [`${T}/api/db-roles.test.ts`]: ['kit-tools', 'the database roles step'],
   [`${T}/api/db-roles-concurrency.test.ts`]: ['kit-tools', 'the database roles step'],
   [`${T}/api/seed-features.test.ts`]: ['kit-tools', 'the seed'],
-  [`${T}/config/package-boundary.test.ts`]: ['kit-tools', "the package rule (`repository/source-roots`)"],
+  [`${T}/config/package-boundary.test.ts`]: [
+    'kit-tools',
+    'the package rule (`repository/source-roots`)',
+  ],
   [`${T}/config/package-typecheck.test.ts`]: ['kit-tools', "each package's own typecheck"],
 })
 
@@ -379,9 +408,12 @@ export function homeOf(file, facts, surfaces) {
     return { home: 'kit-only', kind: 'kit-only', rule: 'kit-only', reason: 'the kit repository' }
   }
   if (LEFT[file]) return { home: 'app', kind: 'left', rule: 'named', reason: LEFT[file] }
-  if (CONFORMANCE[file]) return { home: 'app', kind: 'conformance', rule: 'named', reason: CONFORMANCE[file] }
-  if (SCAFFOLD[file]) return { home: 'app', kind: 'scaffold', rule: 'named', reason: SCAFFOLD[file] }
-  if (KIT_ONLY[file]) return { home: 'kit-only', kind: 'kit-only', rule: 'named', reason: KIT_ONLY[file] }
+  if (CONFORMANCE[file])
+    return { home: 'app', kind: 'conformance', rule: 'named', reason: CONFORMANCE[file] }
+  if (SCAFFOLD[file])
+    return { home: 'app', kind: 'scaffold', rule: 'named', reason: SCAFFOLD[file] }
+  if (KIT_ONLY[file])
+    return { home: 'kit-only', kind: 'kit-only', rule: 'named', reason: KIT_ONLY[file] }
   if (file.startsWith('apps/cli/tests/')) {
     return { home: 'kit-cli', kind: 'unit', rule: 'cli', reason: 'the CLI' }
   }
@@ -395,14 +427,20 @@ export function homeOf(file, facts, surfaces) {
   const kind = origin === 'api' ? 'host' : 'unit'
   if (SUBJECT[file]) {
     const [home, reason] = SUBJECT[file]
-    return { home, kind: home === 'kit-tools' || home === 'kit-testkit' ? 'unit' : kind, rule: 'named', reason }
+    return {
+      home,
+      kind: home === 'kit-tools' || home === 'kit-testkit' ? 'unit' : kind,
+      rule: 'named',
+      reason,
+    }
   }
   if (origin === 'ui') {
     if (namedBy('optional-feature') || facts.targets.some(t => UI_APP.test(t))) {
       return { home: 'app', kind: 'scaffold', rule: 'ui-app', reason: "the app's pages or shell" }
     }
   }
-  if (!['api', 'config', 'ui'].includes(origin)) throw new Error(`test-homes: no rule places ${file}`)
+  if (!['api', 'config', 'ui'].includes(origin))
+    throw new Error(`test-homes: no rule places ${file}`)
   const imported = new Set(
     facts.targets
       .filter(t => !isHarnessImport(t))
@@ -424,7 +462,8 @@ export function destinationOf(file, home) {
   }
   let rest
   if (file.startsWith('apps/cli/tests/')) rest = `cli/${file.slice('apps/cli/tests/'.length)}`
-  else if (file.startsWith('apps/evals/tests/')) rest = `evals/${file.slice('apps/evals/tests/'.length)}`
+  else if (file.startsWith('apps/evals/tests/'))
+    rest = `evals/${file.slice('apps/evals/tests/'.length)}`
   else if (file.startsWith(`${T}/kit-only/`)) rest = `config/${file.slice(`${T}/kit-only/`.length)}`
   else rest = file.slice(T.length + 1)
   return `packages/${home.home}/tests/${rest}`
@@ -436,13 +475,16 @@ const PROBES = ['', '.ts', '.tsx', '.mts', '.mjs', '.js', '/index.ts', '/index.t
 export function importTargets(repoRoot, file) {
   const text = fs.readFileSync(path.join(repoRoot, file), 'utf8')
   const specs = importSpecifiers(text, file).map(s => s.specifier)
-  for (const m of text.matchAll(/vi\.(?:mock|doMock|importActual)\(\s*['"]([^'"]+)['"]/g)) specs.push(m[1])
-  const isFile = p => fs.existsSync(path.join(repoRoot, p)) && fs.statSync(path.join(repoRoot, p)).isFile()
+  for (const m of text.matchAll(/vi\.(?:mock|doMock|importActual)\(\s*['"]([^'"]+)['"]/g))
+    specs.push(m[1])
+  const isFile = p =>
+    fs.existsSync(path.join(repoRoot, p)) && fs.statSync(path.join(repoRoot, p)).isFile()
   const probe = base => PROBES.map(p => base + p).find(isFile) ?? null
   const out = []
   for (const s of specs) {
     let t = null
-    if (s.startsWith('.')) t = probe(path.posix.normalize(path.posix.join(path.posix.dirname(file), s)))
+    if (s.startsWith('.'))
+      t = probe(path.posix.normalize(path.posix.join(path.posix.dirname(file), s)))
     else if (s.startsWith('@/')) t = probe(`apps/web/src/${s.slice(2)}`)
     else if (s.startsWith('@testkit/')) t = probe(`packages/kit-testkit/src/${s.slice(9)}`)
     else {
@@ -478,7 +520,9 @@ export function testFilesOf(repoRoot) {
 
 /** The whole classification of a checkout before the move: one row per test file. */
 export function classifyTests(repoRoot) {
-  const surfaces = JSON.parse(fs.readFileSync(path.join(repoRoot, '.rocketflare.json'), 'utf8')).surfaces
+  const surfaces = JSON.parse(
+    fs.readFileSync(path.join(repoRoot, '.rocketflare.json'), 'utf8')
+  ).surfaces
   return testFilesOf(repoRoot).map(file => {
     const home = homeOf(file, { targets: importTargets(repoRoot, file) }, surfaces)
     return { from: file, to: destinationOf(file, home), ...home }

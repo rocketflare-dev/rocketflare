@@ -236,7 +236,7 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
 - **The start-up bundle stays small.** Nothing in the eager set (the `components/shared` barrel,
   the shell, the assembly, the wiring hooks) imports markdown, chat or `@ag-ui/core` at runtime;
   `sse.ts` takes its parser from the caller for that reason. Tests:
-  `apps/web/tests/config/ui-bundle.test.ts`, `apps/web/tests/config/ui-bundle-check.test.ts`.
+  `apps/web/tests/config/ui-bundle.test.ts`, `packages/kit-tools/tests/config/ui-bundle-check.test.ts`.
 - **Every UI folder is scanned by Tailwind.** `kit.css` carries this package's `@source` lines, or
   a class used only here is never generated. Test: `apps/web/tests/config/ui-sources.test.ts`.
 - **The two theme names are fixed** (`THEMES` in `components/shell/ThemeToggle.tsx`). Test:
@@ -246,7 +246,7 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
   `apps/web/tests/ui/contrast.test.ts`.
 - **A hook never writes a path.** Requests are built from route contracts (`callRoute`). Tests:
   `apps/web/tests/ui/route-pins-*.test.tsx`.
-- **A query-key root is declared once.** Test: `apps/web/tests/ui/query-keys-collisions.test.ts`.
+- **A query-key root is declared once.** Test: `packages/kit-ui/tests/ui/query-keys-collisions.test.ts`.
 - **No product name in what a user sees.** Names come from the app's brand and `APP_NAME`.
 
 ## Testing it
@@ -256,6 +256,6 @@ the app, under `apps/web/tests/ui/` (components, hooks and clients, in a browser
 environment) and `apps/web/tests/config/` (the bundle and stylesheet guards). Some reach private
 modules by a relative path into `packages/kit-ui/src/`, a known interim state.
 
-- One file: `pnpm test ui apps/web/tests/ui/sse.test.ts` (no database needed).
+- One file: `pnpm test ui packages/kit-ui/tests/ui/sse.test.ts` (no database needed).
 - A guard: `pnpm test config apps/web/tests/config/ui-single-copy.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-ui typecheck`.

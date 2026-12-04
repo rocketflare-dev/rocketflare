@@ -11,7 +11,6 @@ import {
   questionsHash,
   siftRequest,
 } from '@rocketflare/kit-agents/runtime/internal/decisions'
-import { AiError } from '../../src/models/internal/errors'
 import {
   choiceConfidence,
   decisionAnswerLabel,
@@ -27,10 +26,8 @@ import {
   renderDecisionPrompt,
   toAnswer,
 } from '../../src/decisions/llm'
-import {
-  createTypesafeClient,
-  TYPESAFE_BASE_URL,
-} from '../../src/decisions/typesafe'
+import { createTypesafeClient, TYPESAFE_BASE_URL } from '../../src/decisions/typesafe'
+import { AiError } from '../../src/models/internal/errors'
 
 const noul = { type: 'noul' as const, instructions: 'Is it a greeting?' }
 const choice = {

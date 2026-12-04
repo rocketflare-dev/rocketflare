@@ -9,6 +9,8 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { CliApiError } from '../../src/api'
 import {
   runAgentsInspect,
   runAgentsInventory,
@@ -17,8 +19,6 @@ import {
 } from '../../src/commands/agents'
 import { runFeaturesList } from '../../src/commands/features'
 import { EXIT_ERROR, exitCodeFor } from '../../src/errors'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { CliApiError } from '../../src/api'
 import {
   captureError,
   jsonResponse,

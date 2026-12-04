@@ -5,12 +5,6 @@
  * sections, trust and the preference rule. The database half is `tests/api/knowledge-extract.test.ts`.
  */
 
-import {
-  buildSections,
-  documentReviewer,
-  documentSourceKind,
-} from '../../src/knowledge/facts/internal/extract'
-import { secondsUntilNextUtcDay } from '../../src/spend/usage'
 import { isPreferredOver, preferredFact } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -20,17 +14,15 @@ import {
   LINK_THRESHOLD,
   REVIEW_THRESHOLD,
 } from '../../src/knowledge/facts/entities'
+import {
+  buildSections,
+  documentReviewer,
+  documentSourceKind,
+} from '../../src/knowledge/facts/internal/extract'
 import { cleanQuote, locateQuote } from '../../src/knowledge/facts/quotes'
-import {
-  decideFactState,
-  type HeldFact,
-  windowOrder,
-} from '../../src/knowledge/facts/state'
-import {
-  coerceFactValue,
-  valueKey,
-  valueText,
-} from '../../src/knowledge/facts/values'
+import { decideFactState, type HeldFact, windowOrder } from '../../src/knowledge/facts/state'
+import { coerceFactValue, valueKey, valueText } from '../../src/knowledge/facts/values'
+import { secondsUntilNextUtcDay } from '../../src/spend/usage'
 
 const day = (iso: string) => new Date(`${iso}T09:00:00Z`)
 

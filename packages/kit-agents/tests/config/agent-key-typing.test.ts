@@ -5,13 +5,13 @@
  * `string` (there is nothing to narrow to; the runtime refuses every key). The `expectTypeOf` lines are checked by `pnpm typecheck`.
  */
 
-import { type AgentDirectory, isInstalledAgent } from '../../src/definition'
 import type { AgentKeyFrom } from '@rocketflare/kit-contracts/registry/agents'
+import type { ClosedAgentKey, DeclaresAgents } from '@rocketflare/kit-testkit/internal/agent-keys'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import type { CONTRACT_UNITS } from '@rocketflare/shared/units'
 import { describe, expectTypeOf, it } from 'vitest'
 import type { StartAgentRunInput } from '@/plugins/api'
-import type { ClosedAgentKey, DeclaresAgents } from '../../../../apps/web/tests/config/agent-keys'
+import { type AgentDirectory, isInstalledAgent } from '../../src/definition'
 
 /** What `isInstalledAgent(agents, key)` narrows `key` to: checked by the compiler, never called. */
 function narrowed(agents: AgentDirectory, key: string): void {

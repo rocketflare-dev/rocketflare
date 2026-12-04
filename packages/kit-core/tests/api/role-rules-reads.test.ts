@@ -20,13 +20,13 @@
  * and the prompts the fixture's and the kit's by name, with every other prompt checked as listed.
  */
 
+import path from 'node:path'
 import { promptKeys } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
 import { BUILT_IN_ROLE_KEYS } from '@rocketflare/kit-contracts/registry/roles'
-import { abilityFromPackedRules } from '../../src/permissions/internal/abilities'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -54,13 +54,14 @@ import {
 } from '@/db/schema'
 import { kit } from '@/kit'
 import { requestInterrupt } from '../../../kit-agents/src/interrupts/interrupts'
+import { abilityFromPackedRules } from '../../src/permissions/internal/abilities'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()
-const pins = pinFile('role-rules-reads')
+const pins = pinFile(path.join(import.meta.dirname, '__pins__'), 'role-rules-reads')
 afterAll(() => pins.save())
 
 const SESSION_ACCOUNTS = ['owner', 'admin', 'm1', 'm2', 'm3', 'support', 'gaMember', 'gaNone']

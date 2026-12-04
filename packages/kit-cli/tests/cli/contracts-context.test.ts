@@ -6,6 +6,11 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { buildKitContracts, type KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { contracts } from '@rocketflare/shared/contracts'
+import { CONTRACT_UNITS } from '@rocketflare/shared/units'
+import { afterEach, describe, expect, it } from 'vitest'
+import type { FetchLike } from '../../src/api'
 import {
   runAgentRunsList,
   runAgentsInspect,
@@ -15,11 +20,6 @@ import {
 import { runFeaturesList } from '../../src/commands/features'
 import { type CommandContext, createContext } from '../../src/context'
 import { EXIT_ERROR, exitCodeFor } from '../../src/errors'
-import { buildKitContracts, type KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import { contracts } from '@rocketflare/shared/contracts'
-import { CONTRACT_UNITS } from '@rocketflare/shared/units'
-import { afterEach, describe, expect, it } from 'vitest'
-import type { FetchLike } from '../../src/api'
 import {
   captureError,
   jsonResponse,

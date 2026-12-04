@@ -8,15 +8,6 @@
  *   - a park whose every ask has expired is settled `cancelled`.
  */
 
-import {
-  ATTEMPT_DEAD_MS,
-  claimRun,
-  enqueueRun,
-  getRun,
-  listEvents,
-  parkRun,
-  requestCancel,
-} from '../../src/runs/internal/runs'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import {
@@ -37,6 +28,15 @@ import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { requestInterrupt } from '../../src/interrupts/interrupts'
+import {
+  ATTEMPT_DEAD_MS,
+  claimRun,
+  enqueueRun,
+  getRun,
+  listEvents,
+  parkRun,
+  requestCancel,
+} from '../../src/runs/internal/runs'
 import { runSweepLostRuns, SWEEP_STALE_MS } from '../../src/runs/sweeps'
 
 const db = setupTestDatabase()

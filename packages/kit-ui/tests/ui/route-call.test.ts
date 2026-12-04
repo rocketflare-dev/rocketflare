@@ -5,11 +5,11 @@
  * when the contract is a function of them).
  */
 import { defineRoute } from '@rocketflare/kit-contracts/routes/contract'
-import { ApiError } from '../../src/api/api-client'
+import { errorResponse, jsonResponse } from '@rocketflare/kit-testkit/integration'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
+import { ApiError } from '../../src/api/api-client'
 import { callRoute, routeUrl } from '../../src/api/route-call'
-import { errorResponse, jsonResponse } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
 
 const thing = z.object({ id: z.string(), at: z.coerce.date() })
 

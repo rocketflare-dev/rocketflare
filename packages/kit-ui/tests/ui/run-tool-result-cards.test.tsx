@@ -4,10 +4,10 @@
  * page, read by the same shared mapper chat uses.
  */
 import { entityPath } from '@rocketflare/kit-contracts/ai/knowledge-facts'
-import { ToolResultCards } from '../../src/components/agents/timeline/toolResults'
+import { renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import { screen } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
-import { renderWithProviders } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { ToolResultCards } from '../../src/components/agents/timeline/toolResults'
 
 const entity = { kind: 'staging', type: 'crm.customer', id: 'e-1', name: 'Harbour View Dental' }
 const fact = (n: number) => ({

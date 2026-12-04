@@ -5,10 +5,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  AvatarStack,
-  avatarStackLabel,
-} from '../../src/components/shared/AvatarStack'
+import { AvatarStack, avatarStackLabel } from '../../src/components/shared/AvatarStack'
 import {
   type ChartSeries,
   chartDayDescription,

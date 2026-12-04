@@ -31,10 +31,7 @@ import {
   validatePluginBinding,
   validatePluginManifest,
 } from '../../src/provision/plugin-resources'
-import {
-  pluginSurfaces,
-  readManifest,
-} from '../../src/repository/manifest.mjs'
+import { pluginSurfaces, readManifest } from '../../src/repository/manifest.mjs'
 
 const manifest = () =>
   validatePluginManifest(

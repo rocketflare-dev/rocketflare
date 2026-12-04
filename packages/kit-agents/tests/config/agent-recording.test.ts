@@ -7,7 +7,6 @@
  *     skipped), and one WITH `onEvent` owns its rows — the sink is never called.
  */
 
-import type { AgentEvent } from '../../src/definition'
 import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
 import type { ChatParams } from '@rocketflare/kit-ai/models/types'
 import {
@@ -19,6 +18,7 @@ import {
 import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
+import type { AgentEvent } from '../../src/definition'
 import { attemptKeys } from '../../src/runtime/keys'
 import {
   answerShape,

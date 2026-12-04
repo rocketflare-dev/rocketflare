@@ -10,9 +10,6 @@
  * tenants and for a hidden document). Plus the inline ingest span the embed batches nest under.
  */
 
-import { ingestText } from '../../src/knowledge/documents/ingest'
-import { AiError } from '../../src/models/internal/errors'
-import { chunks, documents } from '../../src/schema'
 import {
   documentsHealthSchema,
   reembedResponseSchema,
@@ -44,12 +41,12 @@ import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiConfigs } from '@/db/schema'
 import { kit } from '@/kit'
+import { createTracer, type RecordedSpan } from '../../../kit-core/src/observability/recorder'
 import { handleDocumentReembed } from '../../src/knowledge/documents/document-reembed'
+import { ingestText } from '../../src/knowledge/documents/ingest'
 import { REEMBED_BATCH_CHUNKS } from '../../src/knowledge/documents/reindex'
-import {
-  createTracer,
-  type RecordedSpan,
-} from '../../../kit-core/src/observability/recorder'
+import { AiError } from '../../src/models/internal/errors'
+import { chunks, documents } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -5,15 +5,6 @@
  * still written.
  */
 
-import { ingestText } from '../../../src/knowledge/documents/ingest'
-import { extractDocumentFacts } from '../../../src/knowledge/facts/internal/extract'
-import { overrideKnowledgeEntityTypesForTests } from '../../../src/knowledge/facts/internal/registry'
-import type { EntityTypeRegistration } from '../../../src/knowledge/facts/types'
-import { AiNotConfiguredError } from '../../../src/models/internal/errors'
-import {
-  overrideResolveChatForTests,
-  overrideResolveDecisionsForTests,
-} from '../../../src/models/internal/resolve'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
@@ -25,6 +16,15 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
+import { ingestText } from '../../../src/knowledge/documents/ingest'
+import { extractDocumentFacts } from '../../../src/knowledge/facts/internal/extract'
+import { overrideKnowledgeEntityTypesForTests } from '../../../src/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '../../../src/knowledge/facts/types'
+import { AiNotConfiguredError } from '../../../src/models/internal/errors'
+import {
+  overrideResolveChatForTests,
+  overrideResolveDecisionsForTests,
+} from '../../../src/models/internal/resolve'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

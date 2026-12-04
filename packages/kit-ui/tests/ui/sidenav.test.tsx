@@ -1,4 +1,13 @@
 import { HomeIcon } from '@heroicons/react/24/outline'
+import {
+  makeSession,
+  makeUser,
+  renderWithProviders,
+  stubFetch,
+  stubHealthFetch,
+} from '@rocketflare/kit-testkit/integration'
+import { fireEvent, screen, waitFor } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import SideNav, { badgeValueFor } from '../../src/components/shell/SideNav'
 import {
   activeNavTarget,
@@ -8,15 +17,6 @@ import {
   isPathActive,
   type NavConfig,
 } from '../../src/navigation/nav-config'
-import { fireEvent, screen, waitFor } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import {
-  makeSession,
-  makeUser,
-  renderWithProviders,
-  stubFetch,
-  stubHealthFetch,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
 
 const config: NavConfig = [
   { items: [{ to: '/', label: 'Home', icon: HomeIcon }] },

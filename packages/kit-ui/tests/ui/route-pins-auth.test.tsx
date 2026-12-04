@@ -4,19 +4,16 @@
  * were built from their contracts; they must pass unchanged after.
  */
 
+import { errorResponse, IDS, jsonResponse, makeSession } from '@rocketflare/kit-testkit/integration'
+import { act } from '@testing-library/react'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { sessionQueryOptions, useAuth } from '../../src/hooks/useAuth'
 import { authMethodsQueryOptions } from '../../src/hooks/useAuthMethods'
 import { useCliSignIn } from '../../src/hooks/useCliSignIn'
-import {
-  linkedProvidersQueryOptions,
-  useUnlinkProvider,
-} from '../../src/hooks/useProfile'
+import { linkedProvidersQueryOptions, useUnlinkProvider } from '../../src/hooks/useProfile'
 import { useSignIn } from '../../src/hooks/useSignIn'
 import { overrideHardNavigateForTests } from '../../src/navigation/navigation'
-import { act } from '@testing-library/react'
-import { afterEach, describe, expect, it, vi } from 'vitest'
 import { mutate, pinHook, recordRequests, sentPins } from './helpers/hook-pins'
-import { errorResponse, IDS, jsonResponse, makeSession } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
 
 const navigations: string[] = []
 afterEach(() => {

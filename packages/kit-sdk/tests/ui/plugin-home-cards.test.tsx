@@ -5,7 +5,13 @@
  * card passes.
  */
 
-import type { PluginHomeCard } from '../../src/plugin-types'
+import {
+  makeSession,
+  makeTenant,
+  makeUser,
+  renderWithProviders,
+  rulesFor,
+} from '@rocketflare/kit-testkit/integration'
 import {
   PluginHomeCards,
   pluginHomeCards,
@@ -13,13 +19,7 @@ import {
 import { screen } from '@testing-library/react'
 import { lazy } from 'react'
 import { describe, expect, it, vi } from 'vitest'
-import {
-  makeSession,
-  makeTenant,
-  makeUser,
-  renderWithProviders,
-  rulesFor,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import type { PluginHomeCard } from '../../src/plugin-types'
 
 const card = (label: string) => lazy(async () => ({ default: () => <p>{label}</p> }))
 

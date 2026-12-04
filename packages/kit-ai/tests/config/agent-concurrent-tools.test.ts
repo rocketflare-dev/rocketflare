@@ -1,3 +1,6 @@
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import {
   InterruptRequested,
   runToolLoop,
@@ -5,9 +8,6 @@ import {
   type ToolLoopEvent,
   ToolLoopExhaustedError,
 } from '../../src/tool-loop/agent-loop'
-import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 
 const delay = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 

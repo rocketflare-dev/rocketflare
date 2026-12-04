@@ -139,7 +139,7 @@ overrides a tenant admin sets.
   (`createAgentDirectory`, `packages/kit-testkit/src/internal/agent-directory.ts`). Guarded by
   `apps/web/tests/config/agent-directory.test.ts`.
 - **An access rule and its ability check live in the service**, never in the app's route
-  (`src/runs/README.md`). Guarded by `apps/web/tests/api/agent-run-rules.test.ts`.
+  (`src/runs/README.md`). Guarded by `packages/kit-agents/tests/api/agent-run-rules.test.ts`.
 - **Claim is the row, not the queue; the three status lists diverge on purpose; exclusive is the
   partial unique index** (`src/runs/README.md`).
 - **A step retry or a resume re-enters `run()` from the top:** side effects go through

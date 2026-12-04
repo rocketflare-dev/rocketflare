@@ -1,7 +1,5 @@
 /** A mail subject is one line, for a new organisation name and for one stored before the rule. */
 
-import { processJobsBatch } from '../../../src/jobs/internal/consumer'
-import type { Logger } from '../../../src/observability/logger'
 import {
   createTestEnv,
   RecordingSendEmail,
@@ -21,6 +19,8 @@ import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { tenants } from '@/db/schema'
 import { kit } from '@/kit'
+import { processJobsBatch } from '../../../src/jobs/internal/consumer'
+import type { Logger } from '../../../src/observability/logger'
 
 const db = setupTestDatabase()
 const TWO_LINES = 'Acme\r\nSecond line'

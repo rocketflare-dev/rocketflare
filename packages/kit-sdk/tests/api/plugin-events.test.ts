@@ -31,7 +31,6 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { eventCtx } from '../../src/emit'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -58,6 +57,7 @@ import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
 import { kit } from '@/kit'
+import { eventCtx } from '../../src/emit'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

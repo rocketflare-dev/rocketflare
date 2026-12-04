@@ -5,11 +5,7 @@
  * imported here.
  */
 import { describe, expect, it } from 'vitest'
-import {
-  hostsNeedingZone,
-  missingZoneHint,
-  WORKERS_DEV,
-} from '../../src/provision/cloudflare-dns'
+import { hostsNeedingZone, missingZoneHint, WORKERS_DEV } from '../../src/provision/cloudflare-dns'
 
 describe('hostsNeedingZone', () => {
   it('needs nothing for workers.dev hosts with email skipped', () => {

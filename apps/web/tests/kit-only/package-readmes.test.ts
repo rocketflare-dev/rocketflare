@@ -43,9 +43,13 @@ type Manifest = {
   peerDependencies?: Record<string, string>
 }
 const manifestOf = (id: string): Manifest => JSON.parse(read(`packages/${id}/package.json`))
+/**
+ * The kit packages `id` runs on: its `dependencies` and peers. Its `devDependencies` are what its
+ * tests import (the test kit, the packages a host test drives), not where it sits.
+ */
 const kitDepsOf = (id: string) => {
   const m = manifestOf(id)
-  const all = { ...m.dependencies, ...m.devDependencies, ...m.peerDependencies }
+  const all = { ...m.dependencies, ...m.peerDependencies }
   return Object.keys(all)
     .filter(n => n.startsWith('@rocketflare/kit-'))
     .map(n => n.slice('@rocketflare/'.length))

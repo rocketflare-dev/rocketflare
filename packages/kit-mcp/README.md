@@ -106,14 +106,14 @@ Each has a test; keep it passing and never loosen it.
   mounted outside the session middleware and outside the global CORS (its own CORS: any origin,
   no credentials), registered before the mount table in `apps/web/src/api/index.ts`. `isMcpPath`
   (`kit-core`'s `http/middleware/cors.ts`) must cover every path with its own CORS, with or
-  without a trailing slash. Tests: `apps/web/tests/api/mcp-server.test.ts` ("the transport", "the
-  401 challenge"), `apps/web/tests/config/security/mcp-cors-paths.test.ts`.
+  without a trailing slash. Tests: `packages/kit-mcp/tests/api/mcp-server.test.ts` ("the transport", "the
+  401 challenge"), `packages/kit-core/tests/config/security/mcp-cors-paths.test.ts`.
 - **Admission is re-read on every call** in `resolveMcpMember`: the block, the membership, the
   tenant's status, the support role (refused), the `mcp` flag, the organisation's switch and the
   connect policy. `isGlobalAdmin` is always `false`. A token problem is a 401 with the challenge.
   A person problem is a 403 with a code (`blocked`, `tenant_suspended`, `mcp_disabled`,
   `mcp_not_allowed`), which must never send the client round the sign-in loop again. Tests:
-  `mcp-server.test.ts` ("the 403s"), `apps/web/tests/api/mcp-oauth-admission.test.ts`.
+  `mcp-server.test.ts` ("the 403s"), `packages/kit-mcp/tests/api/mcp-oauth-admission.test.ts`.
 - **Removing a member or blocking a person revokes their grants in the same transaction.** Any
   path that deletes a `tenant_users` row or sets `users.blocked_at` calls
   `runMembershipEndedHooks(tx, units, …)` (`kit-core`'s `units/unit-hooks.ts`) inside its
@@ -122,7 +122,7 @@ Each has a test; keep it passing and never loosen it.
   `mcp-oauth-admission.test.ts` ("what ends a connection").
 - **One call per request.** A JSON-RPC batch is refused (400, -32600) before the SDK sees it, in
   both protocol eras. `capabilities.tools.listChanged` stays false, so no request is held open.
-  Test: `apps/web/tests/api/security/mcp-call-limits.test.ts`.
+  Test: `packages/kit-mcp/tests/api/security/mcp-call-limits.test.ts`.
 - **Three limit buckets, in order: connection, person, organisation**
   (`MCP_CALLS_PER_GRANT_PER_MINUTE`, `MCP_CALLS_PER_USER_PER_MINUTE`,
   `MCP_CALLS_PER_TENANT_PER_MINUTE`). They answer as tool errors (`rate_limited`), never 429. A
@@ -135,8 +135,8 @@ Each has a test; keep it passing and never loosen it.
   redirects, ten seconds, 5 KB, a JSON type, and the document must name its own URL. Every refusal
   of a fetched document shows the same page (`CIMD_UNUSABLE`); only the server log has the cause.
   Never echo what the URL returned. Before `redirect_uri` is checked against the document, an
-  error is a page on our origin, never a redirect. Tests: `apps/web/tests/config/mcp-cimd.test.ts`,
-  `apps/web/tests/api/security/mcp-oauth-clients.test.ts`, `apps/web/tests/api/mcp-oauth.test.ts`.
+  error is a page on our origin, never a redirect. Tests: `packages/kit-mcp/tests/config/mcp-cimd.test.ts`,
+  `packages/kit-mcp/tests/api/security/mcp-oauth-clients.test.ts`, `packages/kit-mcp/tests/api/mcp-oauth.test.ts`.
 - **Tokens and codes are stored as SHA-256 hashes.** No plaintext token goes in a row or a log.
   The retry grace keeps the successor only sealed (`seal.ts`) and clears it after the grace.
   Tests: `mcp-cimd.test.ts` ("the refresh successor seal"), `mcp-oauth.test.ts` ("refresh", "the
@@ -147,10 +147,10 @@ Each has a test; keep it passing and never loosen it.
   `mcp-oauth-admission.test.ts` ("branding").
 - **Visibility is the HTTP routes'.** A group-only document, its facts and its entities do not
   exist for an outsider through any core tool. A new core tool needs a case in
-  `apps/web/tests/api/security/mcp-visibility.test.ts`, or that test fails.
+  `packages/kit-mcp/tests/api/security/mcp-visibility.test.ts`, or that test fails.
 - **The kit owns `/mcp`, `/oauth/*` and `/.well-known/oauth-*`.** A plugin that claims one stops
   the app at load (`RESERVED_PLUGIN_PATHS`, `kit-core`'s `http/api-prefixes.ts`). Tests:
-  `apps/web/tests/config/mcp.test.ts`, `apps/web/tests/config/mcp-plugin-seam.test.ts`.
+  `packages/kit-mcp/tests/config/mcp.test.ts`, `packages/kit-tools/tests/config/mcp-plugin-seam.test.ts`.
 - **Tenant isolation:** every query filters by the tenant from the caller's grant, and the four
   tenant tables in `tables/mcp.ts` call `tenantIsolation()`.
 
@@ -161,7 +161,7 @@ the app: `apps/web/tests/api/mcp-*.test.ts`, `apps/web/tests/api/security/mcp-*.
 `apps/web/tests/config/mcp*.test.ts`. They reach private modules by a relative path into
 `packages/kit-mcp/src/`, a known interim state.
 
-- One file: `pnpm test api apps/web/tests/api/mcp-server.test.ts` (the API tests need the test
+- One file: `pnpm test api packages/kit-mcp/tests/api/mcp-server.test.ts` (the API tests need the test
   database: `pnpm test:db:up`).
-- The config tests: `pnpm test config apps/web/tests/config/mcp-cimd.test.ts`.
+- The config tests: `pnpm test config packages/kit-mcp/tests/config/mcp-cimd.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-mcp typecheck`.

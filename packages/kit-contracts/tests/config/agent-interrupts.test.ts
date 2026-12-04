@@ -13,6 +13,17 @@
  */
 
 import {
+  ACTIVE_RUN_STATUSES,
+  AGENT_RESUME_EVENT,
+  AGENT_RUN_EVENT_DATA,
+  AGENT_RUN_EVENT_TYPES,
+  agentRunStatusSchema,
+  CLAIMABLE_RUN_STATUSES,
+  isRunActive,
+  WORKFLOW_EVENT_TYPE_PATTERN,
+} from '@rocketflare/shared/ai/agents'
+import { describe, expect, it } from 'vitest'
+import {
   ARTIFACT_JSON_MAX_CHARS,
   ARTIFACT_TABLE_MAX_ROWS,
   agentArtifactSchema,
@@ -26,17 +37,6 @@ import {
   interruptPayloadSchema,
   rejectionFor,
 } from '../../src/ai/interrupts'
-import {
-  ACTIVE_RUN_STATUSES,
-  AGENT_RESUME_EVENT,
-  AGENT_RUN_EVENT_DATA,
-  AGENT_RUN_EVENT_TYPES,
-  agentRunStatusSchema,
-  CLAIMABLE_RUN_STATUSES,
-  isRunActive,
-  WORKFLOW_EVENT_TYPE_PATTERN,
-} from '@rocketflare/shared/ai/agents'
-import { describe, expect, it } from 'vitest'
 
 const RUN = '11111111-1111-4111-8111-111111111111'
 const TENANT = '22222222-2222-4222-8222-222222222222'

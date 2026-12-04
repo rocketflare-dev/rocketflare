@@ -7,11 +7,11 @@
  * An agent's output is `agent-output-research-topic.test.tsx` (it belongs to that example).
  */
 import type { DocumentCard as DocumentCardData } from '@rocketflare/kit-contracts/ai/embeddings'
-import { ChatBubble } from '../../src/components/chat/ChatBubble'
-import { Provenance, sourceFromCard, sourceFromFact } from '../../src/components/shared'
+import { renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import { screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { renderWithProviders } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { ChatBubble } from '../../src/components/chat/ChatBubble'
+import { Provenance, sourceFromCard, sourceFromFact } from '../../src/components/shared'
 
 const DOC = '55555555-5555-4555-8555-555555555555'
 const DOC2 = '66666666-6666-4666-8666-666666666666'

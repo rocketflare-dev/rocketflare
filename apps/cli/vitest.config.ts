@@ -7,7 +7,11 @@ import { defineConfig } from 'vitest/config'
 export default defineConfig({
   test: {
     environment: 'node',
-    include: ['tests/**/*.test.ts', 'src/**/*.test.ts', '../../packages/kit-cli/tests/cli/**/*.test.ts'],
+    include: [
+      'tests/**/*.test.ts',
+      'src/**/*.test.ts',
+      '../../packages/kit-cli/tests/cli/**/*.test.ts',
+    ],
     watch: false,
   },
 })

@@ -33,6 +33,7 @@ describe('behaviourFiles', () => {
         'apps/web/src/api/index.ts',
         'packages/shared/src/jobs.ts',
         'apps/web/tests/api/chat.test.ts',
+        'packages/kit-ai/tests/api/chat.test.ts',
         'apps/web/src/api/thing.test.ts',
         'apps/web/src/ui/CLAUDE.md',
         'docs/CONCEPTS.md',

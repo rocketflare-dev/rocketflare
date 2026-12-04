@@ -4,8 +4,9 @@
  * the contract it proves, so a failure names its contract. Its ids start `probe:`: fixtures of the
  * marker, never contracts.
  */
-import { conformance, contractOf } from '../../src/conformance'
+
 import { describe, expect, it } from 'vitest'
+import { conformance, contractOf } from '../../src/conformance'
 
 interface Counter {
   readonly name: string

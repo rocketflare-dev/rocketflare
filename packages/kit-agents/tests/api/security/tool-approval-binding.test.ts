@@ -3,7 +3,6 @@
  * A second call in the turn that shares the approved id does not run on it.
  */
 
-import { runOnce } from '../../../src/runs/internal/runs'
 import {
   InterruptRequested,
   runToolLoop,
@@ -22,6 +21,7 @@ import {
   requestInterrupt,
   resolveInterrupt,
 } from '../../../src/interrupts/interrupts'
+import { runOnce } from '../../../src/runs/internal/runs'
 
 const db = setupTestDatabase()
 

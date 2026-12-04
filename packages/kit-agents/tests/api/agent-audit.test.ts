@@ -13,16 +13,6 @@
  *   is past `AGENT_AUDIT_RETENTION_DAYS`; deleting the tenant removes it.
  */
 
-import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import {
-  auditedTools,
-  recordAudit,
-  recordDecision,
-  type ToolAuditDeps,
-  UNRECORDED_TOOL_CALL,
-} from '../../src/governance/audit'
-import { enqueueRun } from '../../src/runs/internal/runs'
-import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
 import { runToolLoop, type Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -61,13 +51,23 @@ import {
   auditEvents,
   tenants,
 } from '@/db/schema'
+import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
+import {
+  auditedTools,
+  recordAudit,
+  recordDecision,
+  type ToolAuditDeps,
+  UNRECORDED_TOOL_CALL,
+} from '../../src/governance/audit'
 import { runPruneAuditEvents } from '../../src/governance/audit-retention'
 import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
 } from '../../src/interrupts/interrupts'
+import { enqueueRun } from '../../src/runs/internal/runs'
 import { runPruneAgentTurns } from '../../src/runs/sweeps'
+import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 
 const state: { client: ChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => ({

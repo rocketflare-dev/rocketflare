@@ -13,7 +13,6 @@
  * `AGENTS` entry for the file, and putting it back after.
  */
 
-import { enqueueRun } from '../../src/runs/internal/runs'
 import {
   createTestEnv,
   stubs,
@@ -35,6 +34,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
+import { enqueueRun } from '../../src/runs/internal/runs'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

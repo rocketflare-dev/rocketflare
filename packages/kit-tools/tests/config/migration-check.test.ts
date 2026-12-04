@@ -99,7 +99,7 @@ describe('generatedColumnOrderIssues', () => {
     ].join('\n--> statement-breakpoint\n')
     expect(generatedColumnOrderIssues(ordered)).toEqual([])
     // Every migration this checkout ships applies, so none reads a column before adding it.
-    const dir = path.resolve(import.meta.dirname, '../../migrations')
+    const dir = path.resolve(import.meta.dirname, '../../../../apps/web/migrations')
     for (const file of readdirSync(dir).filter(f => f.endsWith('.sql'))) {
       expect(generatedColumnOrderIssues(readFileSync(path.join(dir, file), 'utf8'))).toEqual([])
     }

@@ -9,10 +9,6 @@
  * query with no staging entity behind it (`GET /mentioned`).
  */
 
-import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
-import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
-import { buildAgentTools } from '../../src/knowledge/tools'
-import { knowledgeEntities, knowledgeFacts } from '../../src/schema'
 import {
   entityActionResponseSchema,
   entityCardSchema,
@@ -44,6 +40,10 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { groups, groupTypes } from '@/db/schema'
+import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
+import { buildAgentTools } from '../../src/knowledge/tools'
+import { knowledgeEntities, knowledgeFacts } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -4,7 +4,6 @@
  * reports the method as unavailable.
  */
 
-import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenantWithUser,
@@ -16,6 +15,7 @@ import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { magicLinkTokens } from '@/db/schema'
+import { requestMagicLink } from '../../../src/identity/sign-in/magic-link-sign-in'
 
 const db = setupTestDatabase()
 const logger = { info: vi.fn(), warn: vi.fn(), error: vi.fn() }

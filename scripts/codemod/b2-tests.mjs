@@ -54,7 +54,8 @@ export const HELPER_MOVES = Object.freeze({
     'packages/kit-core/tests/api/__pins__/role-rules-principals.json',
   [`${T}/api/__pins__/role-rules-reads.json`]:
     'packages/kit-core/tests/api/__pins__/role-rules-reads.json',
-  [`${T}/kit-only/fixtures/wrangler.toml`]: 'packages/kit-tools/tests/config/fixtures/wrangler.toml',
+  [`${T}/kit-only/fixtures/wrangler.toml`]:
+    'packages/kit-tools/tests/config/fixtures/wrangler.toml',
   [`${T}/kit-only/fixtures/wrangler.staging.toml`]:
     'packages/kit-tools/tests/config/fixtures/wrangler.staging.toml',
   'apps/cli/tests/helpers.ts': 'packages/kit-cli/tests/cli/helpers.ts',
@@ -78,16 +79,20 @@ const exportsOf = Object.fromEntries(
     .readdirSync(path.join(ROOT, 'packages'))
     .filter(d => d.startsWith('kit-') && isFile(`packages/${d}/package.json`))
     .map(d => {
-      const ex = JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', d, 'package.json'), 'utf8')).exports ?? {}
+      const ex =
+        JSON.parse(fs.readFileSync(path.join(ROOT, 'packages', d, 'package.json'), 'utf8'))
+          .exports ?? {}
       const byFile = {}
-      for (const [k, v] of Object.entries(ex)) if (typeof v === 'string') byFile[path.posix.join('packages', d, v)] = k
+      for (const [k, v] of Object.entries(ex))
+        if (typeof v === 'string') byFile[path.posix.join('packages', d, v)] = k
       return [d, { ex, byFile }]
     })
 )
 
 /** The repo file a specifier in `importer` names, before the move, or null (third party). */
 function targetOf(importer, spec) {
-  if (spec.startsWith('.')) return probe(path.posix.normalize(path.posix.join(path.posix.dirname(importer), spec)))
+  if (spec.startsWith('.'))
+    return probe(path.posix.normalize(path.posix.join(path.posix.dirname(importer), spec)))
   if (spec.startsWith('@/')) return probe(`apps/web/src/${spec.slice(2)}`)
   if (spec.startsWith('@testkit/')) return probe(`packages/kit-testkit/src/${spec.slice(9)}`)
   const m = /^@rocketflare\/(kit-[a-z-]+)(?:\/(.+))?$/.exec(spec)
@@ -139,7 +144,9 @@ function replaceSpecifier(text, from, to) {
 
 function specifiersOf(rel, text) {
   const out = importSpecifiers(text, rel).map(s => s.specifier)
-  for (const m of text.matchAll(/vi\.(?:mock|doMock|unmock|importActual|importMock)\(\s*['"]([^'"]+)['"]/g)) {
+  for (const m of text.matchAll(
+    /vi\.(?:mock|doMock|unmock|importActual|importMock)\(\s*['"]([^'"]+)['"]/g
+  )) {
     out.push(m[1])
   }
   return [...new Set(out)]
@@ -183,7 +190,13 @@ fs.writeFileSync(
 
 // Every importer to rewrite: the moved files, and every file under the test trees or the test kit
 // that names one of them.
-const candidates = git('ls-files', 'apps/web/tests', 'apps/cli/tests', 'apps/evals/tests', 'packages/kit-testkit/src')
+const candidates = git(
+  'ls-files',
+  'apps/web/tests',
+  'apps/cli/tests',
+  'apps/evals/tests',
+  'packages/kit-testkit/src'
+)
   .split('\n')
   .filter(f => /\.(m?[jt]sx?|mts)$/.test(f))
 const newPath = rel => moves.get(rel) ?? rel

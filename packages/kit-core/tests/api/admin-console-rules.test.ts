@@ -14,6 +14,28 @@
  */
 
 import {
+  createTestEnv,
+  MemoryKV,
+  stubs,
+  testHub,
+  testLocks,
+} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestGlobalAdmin,
+  createTestTenant,
+  createTestUser,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
+import { contracts } from '@rocketflare/shared/contracts'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
+import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import { eq } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
+import { kit } from '@/kit'
+import {
   clearTenantOverrideAs,
   decideAccessRequestAs,
   deleteTenantAsAdmin,
@@ -36,28 +58,6 @@ import {
 import type { AuthContext } from '../../src/http/types'
 import { EMPTY_PLATFORM } from '../../src/platform/types'
 import type { Realtime } from '../../src/realtime/internal/realtime'
-import {
-  createTestEnv,
-  MemoryKV,
-  stubs,
-  testHub,
-  testLocks,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import {
-  createTestGlobalAdmin,
-  createTestTenant,
-  createTestUser,
-} from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
-import { contracts } from '@rocketflare/shared/contracts'
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
-import { eq } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
-import { kit } from '@/kit'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

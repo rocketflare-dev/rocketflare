@@ -12,12 +12,12 @@
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
 import {
   allPackageTypecheckProblems,
   packageOfPath,
   packageTypecheckProblems,
 } from '../../src/repository/source-roots.mjs'
-import { afterAll, describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const roots: string[] = []

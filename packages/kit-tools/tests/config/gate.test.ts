@@ -8,11 +8,7 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { gateListSchema } from '../../../kit-contracts/src/gate'
-import {
-  GATE_STEPS,
-  gateList,
-  parseGateArgs,
-} from '../../src/gate/gate-lib.mjs'
+import { GATE_STEPS, gateList, parseGateArgs } from '../../src/gate/gate-lib.mjs'
 import type { TestPlan } from '../../src/gate/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
@@ -187,7 +183,7 @@ describe('pnpm test: the plan', () => {
 
   it('names the kit-only project only when the checkout carries it', () => {
     expect(webRuns(plan({}, true))[1]).toBe(
-      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated+kit-only @ postgres'
+      'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated+kit-only+kit-only-ui @ postgres'
     )
     expect(webRuns(plan({}, false)).join('\n')).not.toMatch(/kit-only/)
     expect(existsSync(path.join(REPO, 'packages/kit-tools/bin/test.mjs'))).toBe(true)

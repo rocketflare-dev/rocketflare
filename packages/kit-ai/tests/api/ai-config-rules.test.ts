@@ -14,15 +14,6 @@
  */
 
 import {
-  type AiConfigScope,
-  aiProviderCatalog,
-  aiReadinessFor,
-  deleteAiConfig,
-  listAiConfigs,
-  saveAiConfig,
-  testAiConfigAs,
-} from '../../src/models/configs'
-import {
   type UpsertAiConfigRequest,
   upsertAiConfigRequestSchema,
 } from '@rocketflare/kit-contracts/ai/config'
@@ -42,6 +33,15 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, aiConfigs } from '@/db/schema'
 import { kit } from '@/kit'
+import {
+  type AiConfigScope,
+  aiProviderCatalog,
+  aiReadinessFor,
+  deleteAiConfig,
+  listAiConfigs,
+  saveAiConfig,
+  testAiConfigAs,
+} from '../../src/models/configs'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

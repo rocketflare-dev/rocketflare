@@ -15,13 +15,6 @@
  * - every read names the tenant: one organisation's overrides and spend never reach another's.
  */
 
-import {
-  assertDomainSpend,
-  chainRunBudget,
-  resolveBudgetChain,
-} from '../../src/budgets/budgets'
-import type { AnyAgentDefinition } from '../../src/definition'
-import { enqueueRun } from '../../src/runs/internal/runs'
 import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { BudgetExceededError } from '@rocketflare/kit-ai/spend/internal/budgets'
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
@@ -49,11 +42,10 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, aiUsage, budgetOverrides } from '@/db/schema'
-import {
-  AgentBudgetExceededError,
-  budgetFor,
-  createRunMeter,
-} from '../../src/budgets/meter'
+import { assertDomainSpend, chainRunBudget, resolveBudgetChain } from '../../src/budgets/budgets'
+import { AgentBudgetExceededError, budgetFor, createRunMeter } from '../../src/budgets/meter'
+import type { AnyAgentDefinition } from '../../src/definition'
+import { enqueueRun } from '../../src/runs/internal/runs'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'

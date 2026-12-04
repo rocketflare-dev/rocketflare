@@ -133,25 +133,27 @@ function ownedBy(paths: ReadonlySet<string>, file: string): boolean {
  */
 const NAMES_AS_DATA: Record<string, readonly string[]> = {
   'example-hr': [
-    'apps/cli/tests/commands.test.ts',
-    'apps/web/tests/api/job-actor.test.ts',
-    'apps/web/tests/config/role-matrix.test.ts',
-    'apps/web/tests/config/units-grants.test.ts',
+    'packages/kit-cli/tests/cli/commands.test.ts',
+    'packages/kit-core/tests/api/job-actor.test.ts',
+    'packages/kit-core/tests/config/role-matrix.test.ts',
+    'packages/kit-core/tests/config/units-grants.test.ts',
     'apps/web/tests/ui/domain-access.test.tsx',
     'apps/web/tests/ui/domain-flows.test.tsx',
-    'apps/web/tests/ui/domain-guard.test.tsx',
-    'apps/web/tests/ui/route-pins-areas.test.tsx',
+    'packages/kit-ui/tests/ui/domain-guard.test.tsx',
+    'packages/kit-ui/tests/ui/route-pins-areas.test.tsx',
+    // A fixture checkout's files, written to a temporary directory: the name is the fixture's.
+    'packages/kit-tools/tests/config/units-lib.test.ts',
   ],
   'example-sales': [
     'packages/kit-evals/src/facts.ts',
-    'apps/evals/tests/facts.test.ts',
-    'apps/evals/tests/scoring.test.ts',
-    'apps/web/tests/api/agent-directory-paths.test.ts',
-    'apps/web/tests/api/agent-run-subject.test.ts',
+    'packages/kit-evals/tests/evals/facts.test.ts',
+    'packages/kit-evals/tests/evals/scoring.test.ts',
+    'packages/kit-agents/tests/api/agent-directory-paths.test.ts',
+    'packages/kit-agents/tests/api/agent-run-subject.test.ts',
     'apps/web/tests/example-hr/ui/leave-nav.test.tsx',
     'apps/web/tests/ui/domain-access.test.tsx',
     'apps/web/tests/ui/domain-flows.test.tsx',
-    'apps/web/tests/ui/domain-guard.test.tsx',
+    'packages/kit-ui/tests/ui/domain-guard.test.tsx',
   ],
 }
 

@@ -3,9 +3,6 @@
  * list/detail/suspend; support enter/leave; users; the last global admin guard; block kills sessions.
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
-import { setGlobalAdmin } from '../../src/admin/internal/admin'
-import type { Database } from '../../src/db/client'
-import { ensureAccessRequest } from '../../src/identity/admission'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestGlobalAdmin,
@@ -28,6 +25,9 @@ import {
   userSessions,
   users,
 } from '@/db/schema'
+import { setGlobalAdmin } from '../../src/admin/internal/admin'
+import type { Database } from '../../src/db/client'
+import { ensureAccessRequest } from '../../src/identity/admission'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

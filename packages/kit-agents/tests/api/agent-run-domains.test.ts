@@ -237,7 +237,7 @@ describe('the migration backfill', () => {
   it("maps a '<unit>.<name>' key to the unit and leaves every other row core", async () => {
     // Found by its text, not by file name: a copy never takes the kit's migration files, it
     // generates its own and hand-ports this statement into it (`docs/upgrades/`, run-domain).
-    const dir = fileURLToPath(new URL('../../migrations/', import.meta.url))
+    const dir = fileURLToPath(new URL('../../../../apps/web/migrations/', import.meta.url))
     const update = readdirSync(dir)
       .filter(name => name.endsWith('.sql'))
       .sort()

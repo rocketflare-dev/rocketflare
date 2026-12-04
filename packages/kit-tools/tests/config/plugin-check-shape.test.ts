@@ -5,8 +5,8 @@
  * rule sees and what it leaves alone. Kit tooling, so kit-only.
  */
 
-import { pluginManifestProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import { describe, expect, it } from 'vitest'
+import { pluginManifestProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import {
   SHAPE_RULES,
   shapeExceptionProblems,

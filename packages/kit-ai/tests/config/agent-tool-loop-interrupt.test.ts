@@ -13,6 +13,14 @@
  *   `isError` result `runHandler` makes of every other throw.
  */
 
+import {
+  ADMIT_ALL,
+  FakeChatClient,
+  type FakeScript,
+  type FakeTurn,
+} from '@rocketflare/kit-testkit/fixtures/ai'
+import { describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
 import type { ChatMessage } from '../../src/models/types'
 import {
   appendUserText,
@@ -24,14 +32,6 @@ import {
   type ToolApproval,
   type ToolLoopCheckpoint,
 } from '../../src/tool-loop/agent-loop'
-import {
-  ADMIT_ALL,
-  FakeChatClient,
-  type FakeScript,
-  type FakeTurn,
-} from '@rocketflare/kit-testkit/fixtures/ai'
-import { describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
 
 /**
  * `FakeChatClient` records `params` BY REFERENCE, and `runToolLoop` keeps pushing onto the same

@@ -12,7 +12,20 @@ import {
 } from '@rocketflare/kit-contracts/registry/contracts'
 import type { FeatureName } from '@rocketflare/kit-contracts/registry/features'
 import type { RealtimeEventType } from '@rocketflare/kit-contracts/registry/realtime'
+import {
+  IDS,
+  makeSession,
+  makeUser,
+  paged,
+  renderWithProviders,
+  stubFetch,
+  testKitUi,
+} from '@rocketflare/kit-testkit/integration'
+import type { ClosedAgentKey } from '@rocketflare/kit-testkit/internal/agent-keys'
+import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
+import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { RunsTable } from '../../src/components/agents/RunsTable'
+import { useToastStore } from '../../src/components/shared/Toast'
 import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'
 import {
   agentRunQueryOptions,
@@ -21,26 +34,10 @@ import {
   agentsQueryOptions,
   useAgentList,
 } from '../../src/hooks/useAgents'
-import {
-  featureFlagsQueryOptions,
-  useFeatureFlags,
-} from '../../src/hooks/useFeatureFlags'
+import { featureFlagsQueryOptions, useFeatureFlags } from '../../src/hooks/useFeatureFlags'
 import { type UiContracts, useContracts } from '../../src/kit-ui'
-import { act, cleanup, screen, waitFor, within } from '@testing-library/react'
-import { testKitUi } from '@rocketflare/kit-testkit/integration'
-import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
-import { useToastStore } from '../../src/components/shared/Toast'
 import { websocketClient } from '../../src/streams/websocketClient'
 import { useWebSocketStore } from '../../src/streams/websocketStore'
-import type { ClosedAgentKey } from '../../../../apps/web/tests/config/agent-keys'
-import {
-  IDS,
-  makeSession,
-  makeUser,
-  paged,
-  renderWithProviders,
-  stubFetch,
-} from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
 
 const LAB = {
   id: 'lab',

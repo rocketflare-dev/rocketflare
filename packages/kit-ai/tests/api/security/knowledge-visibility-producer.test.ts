@@ -8,20 +8,6 @@
  * documents every member can open.
  */
 
-import { ingestText } from '../../../src/knowledge/documents/ingest'
-import {
-  extractDocumentFacts,
-  type FactCandidate,
-} from '../../../src/knowledge/facts/internal/extract'
-import { overrideKnowledgeEntityTypesForTests } from '../../../src/knowledge/facts/internal/registry'
-import type { EntityTypeRegistration } from '../../../src/knowledge/facts/types'
-import { buildAgentTools } from '../../../src/knowledge/tools'
-import { AiNotConfiguredError } from '../../../src/models/internal/errors'
-import {
-  overrideResolveChatForTests,
-  overrideResolveDecisionsForTests,
-} from '../../../src/models/internal/resolve'
-import { knowledgeEntities } from '../../../src/schema'
 import { entityCardSchema } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import {
@@ -51,12 +37,26 @@ import { beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
+import { ingestText } from '../../../src/knowledge/documents/ingest'
+import {
+  extractDocumentFacts,
+  type FactCandidate,
+} from '../../../src/knowledge/facts/internal/extract'
+import { overrideKnowledgeEntityTypesForTests } from '../../../src/knowledge/facts/internal/registry'
 import type {
   EntityQuestion,
   JudgeAnswer,
   KnowledgeJudge,
   ValueQuestion,
 } from '../../../src/knowledge/facts/judge'
+import type { EntityTypeRegistration } from '../../../src/knowledge/facts/types'
+import { buildAgentTools } from '../../../src/knowledge/tools'
+import { AiNotConfiguredError } from '../../../src/models/internal/errors'
+import {
+  overrideResolveChatForTests,
+  overrideResolveDecisionsForTests,
+} from '../../../src/models/internal/resolve'
+import { knowledgeEntities } from '../../../src/schema'
 
 const state: { client: FakeChatClient | null; types: EntityTypeRegistration[] } = {
   client: null,

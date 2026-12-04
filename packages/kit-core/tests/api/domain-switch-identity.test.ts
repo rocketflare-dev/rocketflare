@@ -15,18 +15,6 @@
  * The plugin is a fixture (`withServerPlugins`), not an installed one.
  */
 
-import type { Database } from '../../src/db/client'
-import { configMiddleware } from '../../src/http/middleware/config'
-import { errorHandler } from '../../src/http/middleware/error-handler'
-import {
-  requestIdMiddleware,
-  requestLogger,
-} from '../../src/http/middleware/request-logger'
-import { createRouter } from '../../src/http/router'
-import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
-import { requestSignInEmail as sendSignInEmail } from '../../src/identity/sign-in/magic-link-sign-in'
-import { createLogger } from '../../src/observability/logger'
-import { getSingleTenant } from '../../src/org/internal/tenant-creation'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestTenant,
@@ -46,6 +34,15 @@ import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { ssoDecisionFor } from '@/units/sso'
+import type { Database } from '../../src/db/client'
+import { configMiddleware } from '../../src/http/middleware/config'
+import { errorHandler } from '../../src/http/middleware/error-handler'
+import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'
+import { createRouter } from '../../src/http/router'
+import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
+import { requestSignInEmail as sendSignInEmail } from '../../src/identity/sign-in/magic-link-sign-in'
+import { createLogger } from '../../src/observability/logger'
+import { getSingleTenant } from '../../src/org/internal/tenant-creation'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

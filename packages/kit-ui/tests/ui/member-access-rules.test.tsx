@@ -4,7 +4,7 @@
  * whole column, or because every built-in role holds both abilities.
  */
 
-import { useMemberAccess } from '../../src/hooks/useMemberAccess'
+import { makeSession, renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import { contracts } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
 import {
@@ -12,7 +12,7 @@ import {
   type MemberActor,
   memberRoleLocked,
 } from '../../src/components/permissions/member-access'
-import { makeSession, renderWithProviders } from '../../../../apps/web/tests/ui/helpers/renderWithProviders'
+import { useMemberAccess } from '../../src/hooks/useMemberAccess'
 
 const actor = (over: Partial<MemberActor> = {}): MemberActor => ({
   userId: 'me',

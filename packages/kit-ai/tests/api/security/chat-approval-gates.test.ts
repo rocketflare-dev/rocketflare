@@ -4,8 +4,6 @@
  * The gated tools arrive the way a real one would, from a plugin (`withServerPlugins`).
  */
 
-import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
-import type { Tool } from '../../../src/tool-loop/agent-loop'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
@@ -20,6 +18,8 @@ import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plug
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { AnyServerPlugin } from '@/plugins/server'
+import { overrideResolveChatForTests } from '../../../src/models/internal/resolve'
+import type { Tool } from '../../../src/tool-loop/agent-loop'
 
 const handlers = {
   always: vi.fn(async () => 'written'),

@@ -4,9 +4,6 @@
  * nothing, never the revision that was replaced.
  */
 
-import { ingestText } from '../../../src/knowledge/documents/ingest'
-import { searchChunks } from '../../../src/knowledge/internal/retrieval'
-import { chunks } from '../../../src/schema'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import {
   createTestEnv,
@@ -23,6 +20,9 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
+import { ingestText } from '../../../src/knowledge/documents/ingest'
+import { searchChunks } from '../../../src/knowledge/internal/retrieval'
+import { chunks } from '../../../src/schema'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

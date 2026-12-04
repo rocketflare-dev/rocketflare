@@ -14,7 +14,7 @@
  * visibility (a SQL predicate the rules do not reach yet), so `checkMatrix` refuses a condition on
  * `read Document` — asserted at the end.
  */
-import { documents } from '../../src/schema'
+
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { AgentKey } from '@rocketflare/kit-contracts/registry/agents'
 import {
@@ -44,6 +44,7 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
 import { agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
+import { documents } from '../../src/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

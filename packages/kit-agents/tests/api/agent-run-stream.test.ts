@@ -7,12 +7,6 @@
  * injected, because a stream that ticks for ten minutes is not something a test should wait for.
  */
 
-import {
-  type RunStreamSink,
-  runStreamBody,
-  runStreamTickMs,
-  tailRunEvents,
-} from '../../src/runs/run-stream'
 import { kitAguiEventSchema } from '@rocketflare/kit-contracts/ai/agui'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import {
@@ -42,6 +36,12 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { type AgentRunRow, agentRunEvents, agentRuns } from '@/db/schema'
 import { requestInterrupt } from '../../src/interrupts/interrupts'
+import {
+  type RunStreamSink,
+  runStreamBody,
+  runStreamTickMs,
+  tailRunEvents,
+} from '../../src/runs/run-stream'
 
 const db = setupTestDatabase()
 
