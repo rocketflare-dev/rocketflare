@@ -36,9 +36,9 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `guard/` | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives |
-| `plugins/` | installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
+| `plugins/` | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
-| `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
+| `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
 | `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
@@ -70,6 +70,7 @@ by name. Every command, and the scripts that run it:
 | `bin/plugin-api-doc.mjs` | after a change to the plugin surface; CI runs it with a diff check |
 | `bin/plugin-builds.mjs` | `build:ui`, after the UI bundle check |
 | `bin/plugin.mjs` | `pnpm plugin` |
+| `bin/plugin-convert.mjs` | `pnpm plugin convert <id>`, through `bin/plugin.mjs`: a tree plugin into a plugin package (packages/plugin-<id>) and its scaffold, planned first and written with `--apply` |
 | `bin/provision.ts` | `pnpm provision` |
 | `bin/release-check.mjs` | the deploy workflow (`--deployable`, `--gated`, `--tag`) and the kit's CI (`--unreleased`) |
 | `bin/rename.mjs` | `/rf-adapt`: a fresh copy renamed to the app |

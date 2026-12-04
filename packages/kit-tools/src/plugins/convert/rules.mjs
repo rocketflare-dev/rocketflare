@@ -30,46 +30,22 @@
  */
 
 import path from 'node:path'
-import { relativeSpecifier } from '../repository/specifiers.mjs'
-import { matchesAny } from '../upgrade/internal/upgrade-lib.mjs'
-import { assemblyFiles, assemblyOf, classify, isTestFile } from './plugin-sort.mjs'
+import { relativeSpecifier } from '../../repository/specifiers.mjs'
+import { matchesAny } from '../../upgrade/internal/upgrade-lib.mjs'
+import { assemblyFiles, assemblyOf, classify, isTestFile } from '../plugin-sort.mjs'
+import { pluginPackageDir, pluginTrees } from './places.mjs'
 
 const posix = path.posix
 
 // ---------------------------------------------------------------- names and places
 
-/** The folder a plugin package lives in. */
-export const pluginPackageDir = id => `packages/plugin-${id}`
-
-/** The package name: `<scope>/plugin-<id>`, the scope with or without its trailing slash. */
-export function pluginPackageName(id, scope = '@rocketflare') {
-  return `${scope.replace(/\/$/, '')}/plugin-${id}`
-}
-
-/** The three trees of a tree plugin, each ending in `/`. */
-export function pluginTrees(id) {
-  return {
-    web: `apps/web/src/plugins/${id}/`,
-    shared: `packages/shared/src/plugins/${id}/`,
-    cli: `apps/cli/src/plugins/${id}/`,
-  }
-}
-
-/**
- * Where an installed plugin's server code and contracts are, in either form: a package
- * (`manifest.package` set) has them under `packages/plugin-<id>/src/` (`.` and `contracts/`), a
- * tree plugin in its web and shared trees; `serverEntry` is the server entry file. No trailing
- * slash.
- */
-export function pluginSourceDirs(manifest) {
-  if (typeof manifest?.package === 'string') {
-    const dir = `${pluginPackageDir(manifest.id)}/src`
-    return { server: dir, serverEntry: `${dir}/server.ts`, contracts: `${dir}/contracts` }
-  }
-  const trees = pluginTrees(manifest.id)
-  const server = trees.web.slice(0, -1)
-  return { server, serverEntry: `${server}/index.ts`, contracts: trees.shared.slice(0, -1) }
-}
+export {
+  DEFAULT_SCOPE,
+  pluginPackageDir,
+  pluginPackageName,
+  pluginSourceDirs,
+  pluginTrees,
+} from './places.mjs'
 
 /**
  * The public subpaths a plugin package may have, each with the file it exports (under the
@@ -125,7 +101,8 @@ export function pluginExports(packageFiles) {
  *   `ui/index.ts`, `worker-exports.ts` → `worker.ts`, the shared tree → `contracts/`, the CLI tree
  *   → `cli/`);
  * - `engine-test`: a test or test support the scaffold does not claim, into `tests/<project>/`;
- * - `guidance`: the tree's own `CLAUDE.md` / `README.md`, folded into the README skeleton;
+ * - `guidance`: the tree's own `CLAUDE.md` / `README.md`, folded into the README skeleton (a
+ *   licence file at the tree's root goes to the package's root);
  * - `skill`: a declared skill's folder, copied to `skills/<dir>/` (`copy: true`: the installed
  *   copy stays where `plugin add` put it).
  *
@@ -151,6 +128,9 @@ export function placeFile(file, { id, manifest, scaffold = null }) {
     return { role: isTestFile(rest) ? 'scaffold-test' : 'scaffold', to: `${pkg}/scaffold/${file}` }
   }
   if (/^(CLAUDE|README)\.md$/.test(rest)) return { role: 'guidance', to: null }
+  // The licence travels with the package, at its root.
+  if (/^(LICEN[CS]E|COPYING|NOTICE)(\.\w+)?$/.test(rest))
+    return { role: 'engine', to: `${pkg}/${rest}` }
   if (isTestFile(rest)) return { role: 'engine-test', to: `${pkg}/${testPlace(kind, rest)}` }
   return { role: 'engine', to: `${pkg}/src/${enginePlace(kind, rest, manifest)}` }
 }

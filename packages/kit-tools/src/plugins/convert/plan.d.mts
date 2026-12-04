@@ -1,7 +1,7 @@
 /**
  * Hand-written types for `plugin-convert-plan.mjs` (no `allowJs`). Keep in step with its exports.
  */
-import type { DerivedDependencies, Placement } from './plugin-convert.mjs'
+import type { DerivedDependencies, Placement } from './rules.mjs'
 
 /** The plugin cannot be converted at all; nothing was written. */
 export class ConvertRefusal extends Error {}

@@ -4,14 +4,13 @@
 
 type Manifest = Record<string, unknown> & { id?: string }
 
-export const pluginPackageDir: (id: string) => string
-export function pluginPackageName(id: string, scope?: string): string
-export function pluginTrees(id: string): { web: string; shared: string; cli: string }
-export function pluginSourceDirs(manifest: Manifest): {
-  server: string
-  serverEntry: string
-  contracts: string
-}
+export {
+  DEFAULT_SCOPE,
+  pluginPackageDir,
+  pluginPackageName,
+  pluginSourceDirs,
+  pluginTrees,
+} from './places.mjs'
 
 export const PLUGIN_SUBPATHS: readonly (readonly [subpath: string, file: string])[]
 export function subpathOfPackageFile(file: string, present?: ReadonlySet<string> | null): string | null

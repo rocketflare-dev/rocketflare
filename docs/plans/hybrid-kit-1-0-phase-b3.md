@@ -1345,3 +1345,133 @@ under 600 ms. `kit:verify` took 45 ms over the fixture. The `config` project has
   manifest lists the plugin folder" was proved on the fixture only.
 - No copy was upgraded across a real kit release with a plugin installed; only the fixture's
   local kit releases were.
+
+## As built: P5, `pnpm plugin convert` (`kit/b3-p5`, 2026-12-04)
+
+**What was built.** `pnpm plugin convert <id> [--apply] [--scope @x] [--allow-dirty] [--json]
+[--root <dir>]`: `packages/kit-tools/bin/plugin-convert.mjs`, reached from `bin/plugin.mjs` by one
+dispatch line (`convert` runs the sibling as its own process). Rules in
+`src/plugins/convert/rules.mjs`, the plan and the writes in `src/plugins/convert/plan.mjs`, the
+parser-free names `bin/plugin.mjs` reads in `src/plugins/convert/places.mjs`, the specifier rewriter shared with the B1 codemod in `src/repository/specifiers.mjs`. The plan is
+the default and writes nothing; every check (clashes, a write through a symlink, the package folder
+already there, a dirty tree on `--apply`) runs before the first write; undo is git's. Exit 0 done ·
+1 refused · 2 usage · 3 done with items left.
+
+**Where files go.** The manifest → `plugin.json`; engine → `src/` (`index.ts` → `server.ts`,
+`db/schema/` → `schema/`, `worker-exports.ts` → `worker.ts`, `ui/engine.ts` → `ui/index.ts` when a
+UI assembly is declared, the shared tree → `contracts/`, the CLI tree → `cli/`, a root licence →
+the package root); engine tests → `tests/<project>/` (CLI tests → `tests/cli/`); scaffold files
+(the manifest's `scaffold.files|tests` and assembly) stay at their app paths and are copied to
+`scaffold/<app path>`; the tree's root `CLAUDE.md`/`README.md` are folded into the README skeleton
+as comments; declared skills are copied to `skills/<dir>/`. Written beside them: `package.json`
+(`private`, `type: module`, `exports` for the subpaths present of `./server ./public ./ui
+./ui/public ./ui/public-light ./contracts ./schema ./cli ./worker ./testing`, `typecheck`),
+`tsconfig.json` (the base, `types: []`, `src/**` only), `README.md` (the seven kit headings,
+`TODO(author)` lines), `CLAUDE.md` (`@README.md`), `src/registry.test-d.ts`, and `src/assets.d.ts`
+when the engine carries a stylesheet or image.
+
+**Imports.** Own files: engine↔engine and scaffold↔scaffold relative between the new places; a
+scaffold file reaching an exported engine module → `<package>/<subpath>`. Host entries
+(`@/plugins/api` and siblings, `@/db/schema/kit`, `@testkit/*`, `@rocketflare/shared/…`, the CLI's
+`../api`): followed member by member through re-export chains to the declared kit package module,
+one import line per target. App files outside the plugin that import a moved module are rewritten
+too (`contract-builders.test.ts` for the example). Left, by kind, with file and line:
+`app-written`, `engine-imports-scaffold`, `test-imports-scaffold`, `crossing`, `app-import`,
+`not-allowed`, `other-plugin`, `host-file`, `namespace`, `outside`, `self-path`, `parse`,
+`host-crossing` (`LEFT_KINDS` carries each one's fix).
+
+**The manifest (Q5).** Drops `paths`, `anchor`, `subdir`, `registries`, `entries`, `coreEdits`,
+`appOwned`, and `scaffold.hashes` / `scaffold.mounts`; adds `package` after `version`; `uses` is
+measured on the written texts (`usesOfSources`, the function `usesOf` now wraps) and `hashes` /
+`hashesFrom` come from the API table; `minKit` and the rest are kept; `dependencies` keeps its shape
+and holds only the scaffold's libraries, by host package.
+
+**Dependencies (Q11).** Host-shared libraries (`@heroicons/react`, `@tanstack/react-query`,
+`drizzle-orm`, `hono`, `react`, `react-dom`, `react-router`, `zod`) are peers and dev
+dependencies; other engine libraries ranged dependencies; test-only ones dev; kit packages
+`workspace:*`; `@types/react(-dom)` with react; `typescript`; the registry's packages
+(`kit-contracts`, `kit-core`, `kit-sdk`) as dev. Ranges from `apps/web`, `packages/shared`,
+`apps/cli`, the root and the plugin manifest, else a kit package; two ranges or none are listed as
+ambiguous (the plugin manifest's wins, then the web app's).
+
+**Barrel and surface lines (the shape P6's `add` should write).** For the example:
+
+```ts
+// packages/shared/src/plugins/index.ts
+import { exampleFeatureShared } from '@rocketflare/plugin-example-feature/contracts'
+// apps/web/src/plugins/schema.ts
+export * from '@rocketflare/plugin-example-feature/schema'
+// apps/web/src/plugins/worker-exports.ts (a plugin with Worker classes)
+export * from '@rocketflare/plugin-<id>/worker'
+// server.ts / ui.ts / cli barrels: unchanged when the line names a scaffold file (the assembly,
+// or a CLI tree that is all scaffold): import { exampleFeatureServer } from './example-feature/server'
+// without an assembly: import { <id>Server } from '@rocketflare/plugin-<id>/server' (./ui, ./cli)
+```
+
+```json
+{ "id": "example-feature", "kind": "plugin",
+  "anchor": "packages/plugin-example-feature/plugin.json",
+  "package": "@rocketflare/plugin-example-feature",
+  "paths": ["packages/plugin-example-feature/**", "apps/web/src/plugins/example-feature/**",
+            "apps/cli/src/plugins/example-feature/**", ".claude/skills/example-feature/**"],
+  "registries": ["…the barrels that have a line, in BARRELS order"], "…": "everything else kept" }
+```
+
+The host `package.json`s that now import the package gain `"<package>": "workspace:*"`; in the kit
+the three tsconfigs that include package tests gain the `plugin-*` globs (`test-tiers`).
+
+**Alone.** A package typechecks without the app against `src/registry.test-d.ts`, which registers
+`KitSchema & typeof tables` (`DatabaseRegistry`), `KitConfig` (`ConfigRegistry`) and its contract
+unit (`KitRegistry.units`). `KitSchema` / `KitConfig` are new public types in
+`@rocketflare/kit-sdk/types`. `@rocketflare/kit-sdk/knowledge` re-exports `defaultEntityResolver`,
+`DEFAULT_RESOLVE_MIN_SCORE` and the entity-type types, which the example reached in kit-ai.
+
+**`allTables`.** `composesTheApp(row, entryFiles)` (`scripts/lib/ledger-api-table.mjs`): a
+plugin-entry row that would be hashed but whose `refOrigins` reach a file outside the kit packages
+and the declared entry files is the app's composition, recorded with no hash
+(`counts.composed`). Exactly one row: `@/plugins/api/peers#allTables`. Tested in
+`apps/web/tests/kit-only/ledger-api-table.test.ts`.
+
+**`plugin check` on a package.** Three reads of `bin/plugin.mjs` take `pluginSourceDirs(manifest)`
+(`places.mjs`)
+(the tool declarations, the server entry, the events' contracts), and `plugin-sort` treats a
+manifest with `package` and no `paths` as having nothing outside its paths.
+
+**Measured.** The example: 40 files placed (engine 18, engine tests 6, scaffold 7, scaffold tests 6,
+manifest 1, guidance 1, skill 1), 103 imports rewritten, 18 already by package name, 25 unchanged,
+34 third-party, 1 app file rewritten, 0 left; the package typechecks alone with 0 errors (about
+1.5 s); `plugin check` clean; in a scratch clone the workspace typecheck and lint pass and its 77
+tests pass (56 api, 8 ui, 13 config). Real plugins, from `~/work/rocketflare-plugins` at `1b28031`,
+each in its own scratch clone and test database:
+
+| Plugin | Placed (engine / tests / scaffold / scaffold tests / skills) | Rewritten · unchanged · third-party | Left, by kind | Alone, errors | Own tests, no hand edits |
+|---|---|---|---|---|---|
+| analytics | 93 (51 / 16 / 14 / 5 / 5) | 149 · 90 · 116 | 11: app-written 4, engine-imports-scaffold 2, crossing 2, self-path 2, outside 1 | 5 TS2307 | no: the app does not load (`./api/mount`); before: 156 of 158 passed |
+| web-knowledge | 36 (24 / 2 / 5 / 3 / 0) | 52 · 41 · 17 | 3: engine-imports-scaffold 2, app-written 1 | 3 TS2307 | no, same cause |
+| guide | 50 (27 / 7 / 7 / 1 / 6) | 58 · 46 · 45 (+1 app file) | 14: app-written 6, host-file 2, engine-imports-scaffold 2, crossing 2, self-path 2 | 7 TS2307, 1 TS2741, 1 TS7053 | no (5 ui and 1 config file's tests pass) |
+| global-search | 47 (30 / 6 / 5 / 4 / 0) | 78 · 49 · 37 | 16: app-written 12, engine-imports-scaffold 2, app-import 2 | 7 TS2307, 4 TS7006, 1 TS7031 | no, same cause |
+
+Every typecheck error is a left item or follows from one. None of the four has a `scaffold.assembly`
+yet, so each engine still imports its routes and pages: that, and the app-written members, are what
+the author does before the tests run.
+
+**Decisions taken here (each one line to change).**
+
+- Scaffold tests stay at their app path (`apps/web/src/plugins/<id>/tests/…`), where the web
+  projects collect plugin tests, not the design's `apps/web/tests/plugins/<id>/`.
+- `plugin.json` `dependencies` keeps its shape and lists only the scaffold's libraries.
+- `convert` writes no `release.json`; `pnpm plugin export` does.
+- `docs/plugins/<id>/` stays where it is, kept in `paths`.
+- The scope defaults to `@rocketflare` (`--scope`).
+- The registry file is `src/registry.test-d.ts`, inside `src/` so the package's own `tsconfig`
+  includes it; the package's tests compile in the host, so `tsconfig.json` includes `src/**` only.
+- The render tells the author to release the converted plugin as its next major.
+- The default scope is the kit packages' own (`PACKAGE_SCOPE`), never a literal, so the rename's
+  name guard holds.
+
+**Not done, for P6/P7.** On the converted kit tree the config suite fails in eleven places that
+know only tree plugins: `pluginRoots` in `plugin-lib.mjs` (the surface's anchor and paths),
+`tests/config/plugins.test.ts` (three), `tests/config/shared-imports.test.ts` (a plugin package in
+`packages/shared`), `tests/config/test-tiers.test.ts`, `plugin-lib.test.ts` (three end-to-end and
+barrel cases) and `verify.test.ts` (`release.json` has no row for the package). `plugin
+add|upgrade|remove` do not install a package yet.

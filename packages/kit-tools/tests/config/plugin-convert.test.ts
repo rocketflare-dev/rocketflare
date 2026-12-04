@@ -1,5 +1,5 @@
 /**
- * `pnpm plugin convert`'s rules (`packages/kit-tools/src/plugins/plugin-convert.mjs`) and its plan
+ * `pnpm plugin convert`'s rules (`packages/kit-tools/src/plugins/convert/rules.mjs`) and its plan
  * (`plugin-convert-plan.mjs`) on small fixtures: where each file goes, what an import becomes, the
  * manifest a package carries, the dependencies it declares, its barrel lines and surface record,
  * and that the plan writes nothing. The run over the kit's own example is
@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { leftSummary, planConvert } from '../../src/plugins/convert/plan.mjs'
 import {
   DROPPED_MANIFEST_KEYS,
   deriveDependencies,
@@ -22,8 +23,7 @@ import {
   pluginSourceDirs,
   repointBarrelLine,
   sortFiles,
-} from '../../src/plugins/plugin-convert.mjs'
-import { leftSummary, planConvert } from '../../src/plugins/plugin-convert-plan.mjs'
+} from '../../src/plugins/convert/rules.mjs'
 
 const W = 'apps/web/src/plugins/gamma'
 const S = 'packages/shared/src/plugins/gamma'

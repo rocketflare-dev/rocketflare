@@ -11,14 +11,15 @@ import fs from 'node:fs'
 import { builtinModules } from 'node:module'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
-import { readManifest } from '../repository/internal/manifest.mjs'
-import { formatJson } from '../repository/json-format.mjs'
-import { createExportReader } from '../repository/module-exports.mjs'
-import { writePathProblem } from '../repository/repo-paths.mjs'
-import { PACKAGE_SCOPE, packageOfPath } from '../repository/source-roots.mjs'
-import { applyReplacements, requote, specifierLiterals } from '../repository/specifiers.mjs'
-import { apiTableHashes, readApiTableState } from './internal/api-table.mjs'
-import { BARRELS, barrelExportName, barrelTarget, hasBarrelLine } from './internal/plugin-lib.mjs'
+import { testTiers, writtenFormEdits } from '../../gate/test-tiers.mjs'
+import { readManifest } from '../../repository/internal/manifest.mjs'
+import { formatJson } from '../../repository/json-format.mjs'
+import { createExportReader } from '../../repository/module-exports.mjs'
+import { writePathProblem } from '../../repository/repo-paths.mjs'
+import { PACKAGE_SCOPE, packageOfPath } from '../../repository/source-roots.mjs'
+import { applyReplacements, requote, specifierLiterals } from '../../repository/specifiers.mjs'
+import { apiTableHashes, readApiTableState } from '../internal/api-table.mjs'
+import { BARRELS, barrelExportName, barrelTarget, hasBarrelLine } from '../internal/plugin-lib.mjs'
 import {
   APP_WRITTEN_MEMBERS,
   DECLARED_PACKAGE_ENTRIES,
@@ -26,8 +27,9 @@ import {
   pluginIdOfPath,
   resolveSpecifier,
   usesOfSources,
-} from './internal/surface.mjs'
+} from '../internal/surface.mjs'
 import {
+  DEFAULT_SCOPE,
   deriveDependencies,
   externalName,
   hostPackageOf,
@@ -49,7 +51,7 @@ import {
   scaffoldDirsOf,
   sortFiles,
   subpathOfPackageFile,
-} from './plugin-convert.mjs'
+} from './rules.mjs'
 
 const posix = path.posix
 const CODE = /\.(?:[cm]?[jt]sx?)$/
@@ -563,10 +565,10 @@ function readPlugin(root, id) {
 
 /**
  * The plan for converting tree plugin `id` in the checkout at `root`. Reads only. Options:
- * `scope` (the package's scope, default `@rocketflare`). Throws a `ConvertRefusal` when the plugin
+ * `scope` (the package's scope, default the kit packages' own). Throws a `ConvertRefusal` when the plugin
  * cannot be converted at all; everything a person must settle afterwards is in `left`.
  */
-export function planConvert(root, id, { scope = '@rocketflare' } = {}) {
+export function planConvert(root, id, { scope = DEFAULT_SCOPE } = {}) {
   const { host, surface, anchor, manifest, local } = readPlugin(root, id)
   const packageName = pluginPackageName(id, scope)
   const pkgDir = pluginPackageDir(id)
@@ -704,6 +706,8 @@ export function planConvert(root, id, { scope = '@rocketflare' } = {}) {
   writes.set(`${pkgDir}/package.json`, formatJson(pkgJson))
   writes.set(`${pkgDir}/tsconfig.json`, formatJson(pluginTsconfig({ jsx: hasTsx })))
   writes.set(`${pkgDir}/src/registry.test-d.ts`, registry)
+  const assets = assetDeclarations(packageFiles)
+  if (assets) writes.set(`${pkgDir}/src/assets.d.ts`, assets)
   writes.set(`${pkgDir}/README.md`, readme)
   writes.set(`${pkgDir}/CLAUDE.md`, '@README.md\n')
 
@@ -715,13 +719,21 @@ export function planConvert(root, id, { scope = '@rocketflare' } = {}) {
     const text = fs.readFileSync(abs, 'utf8')
     if (!hasBarrelLine(text, kind, id, manifest)) continue
     const from = barrelTarget(kind, id, manifest).specifier
-    const to = packageBarrelSpecifier(kind, {
-      id,
-      manifest,
-      packageName,
-      subpaths,
-      barrelFile: b.file,
-    })
+    // A line naming a scaffold file (a CLI tree that is all scaffold) keeps naming it: the file
+    // stays where it is.
+    const targetFile = from.startsWith('.')
+      ? probe(root, posix.join(posix.dirname(b.file), from))
+      : null
+    const keeps = targetFile !== null && byFrom.get(targetFile)?.role === 'scaffold'
+    const to = keeps
+      ? from
+      : packageBarrelSpecifier(kind, {
+          id,
+          manifest,
+          packageName,
+          subpaths,
+          barrelFile: b.file,
+        })
     if (to === null) {
       problems.push(`${b.file} imports ${from}, which the package has no half for`)
       continue
@@ -772,7 +784,19 @@ export function planConvert(root, id, { scope = '@rocketflare' } = {}) {
   const hostImporters = hostImportersOf(root, id, { byFrom, packageName, subpaths, writes })
   for (const h of hostImporters.left) left.push(h)
 
-  // 8. Every check before the first write.
+  // 8. In the kit, the tsconfigs that include every package's tests gain the plugin packages'
+  // (`test-tiers`); an app's own plugin package is not in the tiers.
+  const pkgId = `plugin-${id}`
+  const tiers = testTiers(root, { plugins: host.isKit ? [pkgId] : [] })
+  const tierEdits = writtenFormEdits(root, tiers, {
+    hasTests: (pkg, kind) =>
+      pkg === pkgId
+        ? packageFiles.some(f => f.startsWith(`tests/${kind}/`))
+        : fs.existsSync(path.join(root, 'packages', pkg, 'tests', kind)),
+  })
+  for (const edit of tierEdits) writes.set(edit.file, edit.text)
+
+  // 9. Every check before the first write.
   for (const rel of [...writes.keys(), ...deletes]) {
     const p = writePathProblem(root, rel)
     if (p) problems.push(`${rel} ${p}`)
@@ -868,6 +892,26 @@ function hostImportersOf(root, id, { byFrom, packageName, subpaths, writes }) {
     }
   }
   return { left, rewritten }
+}
+
+/** Stylesheets and images the engine carries, declared so the package compiles alone (the app's
+ * bundler types them there). Null when it carries none. */
+const ASSET_EXT = ['css', 'svg', 'png', 'jpg', 'jpeg', 'gif', 'webp']
+function assetDeclarations(packageFiles) {
+  const exts = ASSET_EXT.filter(ext =>
+    packageFiles.some(f => f.startsWith('src/') && f.toLowerCase().endsWith(`.${ext}`))
+  )
+  if (exts.length === 0) return null
+  const lines = [
+    '/** The assets this package imports, typed as the host bundler types them. */',
+    ...exts.map(ext =>
+      ext === 'css'
+        ? "declare module '*.css' {}"
+        : `declare module '*.${ext}' {\n  const url: string\n  export default url\n}`
+    ),
+    '',
+  ]
+  return lines.join('\n')
 }
 
 // ---------------------------------------------------------------- the left items, counted

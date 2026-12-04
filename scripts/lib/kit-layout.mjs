@@ -966,9 +966,11 @@ export const LAYOUT = Object.freeze({
       'The tooling a copy keeps: one command per pnpm script (`bin/`, beside `src/`) and the libraries they share: the gate and the test run, the bootstrap and the rename, the edit guard, plugins, the database, provisioning, the design tools.',
     folders: {
       repository:
-        'reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers',
+        'reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers',
       plugins:
-        'installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples',
+        'installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples',
+      'plugins/convert':
+        '`pnpm plugin convert`: where each file of a tree plugin goes in its package, what each import becomes, and the plan written before anything is',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard:
         'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives',
@@ -1174,12 +1176,15 @@ export const LAYOUT = Object.freeze({
       'repository/specifiers.mjs':
         'module specifiers in source text, found with the parser and rewritten in place: one rewriter for every move of code between places (`pnpm plugin convert`, the maintainer codemods)',
       'repository/specifiers.d.mts': 'with its module',
-      'plugins/plugin-convert.mjs':
+      'plugins/convert/places.mjs':
+        'where a plugin’s files are as a tree and as a package, with no parser, so `bin/plugin.mjs` reads it wherever it runs',
+      'plugins/convert/places.d.mts': 'with its module',
+      'plugins/convert/rules.mjs':
         '`pnpm plugin convert`’s rules: where each file of a tree plugin goes in its package, the package’s own files (`package.json`, `tsconfig.json`, README, the registry it typechecks against), its manifest, dependencies, barrel lines and surface record',
-      'plugins/plugin-convert.d.mts': 'with its module',
-      'plugins/plugin-convert-plan.mjs':
+      'plugins/convert/rules.d.mts': 'with its module',
+      'plugins/convert/plan.mjs':
         '`pnpm plugin convert`’s plan and its writes: every import resolved and rewritten or left for the author by kind, all checked before the first write',
-      'plugins/plugin-convert-plan.d.mts': 'with its module',
+      'plugins/convert/plan.d.mts': 'with its module',
     },
   },
 

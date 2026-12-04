@@ -49,6 +49,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { formatWritten as formatWrittenIn, runBiome as runBiomeIn } from '../src/gate/biome-run.mjs'
 import { bindingNames } from '../src/plugins/binding-reads.mjs'
+import { pluginSourceDirs } from '../src/plugins/convert/places.mjs'
 import {
   API_TABLE_FILE,
   apiFindingAdvice,
@@ -174,7 +175,6 @@ import {
   usesOf,
 } from '../src/plugins/internal/surface.mjs'
 import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
-import { pluginSourceDirs } from '../src/plugins/plugin-convert.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
 import {

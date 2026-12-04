@@ -8,11 +8,11 @@
  *                                              what is left for the author by kind; writes nothing
  *     pnpm plugin convert <id> --apply         write it (refused on a dirty tree)
  *
- * Options: `--scope <@scope>` the package's scope (default `@rocketflare`); `--allow-dirty`;
+ * Options: `--scope <@scope>` the package's scope (default the kit packages' own); `--allow-dirty`;
  * `--json` the plan as JSON; `--root <dir>` another checkout (tests and tools).
  *
  * Every check runs before the first write; undo is git's (`git checkout -- . && git clean -fd`).
- * The plan and the writes: `src/plugins/plugin-convert-plan.mjs`; the rules: `plugin-convert.mjs`.
+ * The plan and the writes: `src/plugins/convert/plan.mjs`; the rules: `plugin-convert.mjs`.
  *
  * Exit: 0 written, or the plan with nothing left for the author · 1 refused (nothing written) ·
  * 2 usage · 3 the plan (or the writes) leave items for the author, counted in the last line.
@@ -26,7 +26,8 @@ import {
   leftSummary,
   planConvert,
   renderConvertPlan,
-} from '../src/plugins/plugin-convert-plan.mjs'
+} from '../src/plugins/convert/plan.mjs'
+import { DEFAULT_SCOPE } from '../src/plugins/convert/rules.mjs'
 import { dirtyTree } from '../src/repository/git-lib.mjs'
 
 const USAGE = `usage: pnpm plugin convert <id> [--apply] [--scope <@scope>] [--allow-dirty] [--json] [--root <dir>]
@@ -36,11 +37,13 @@ const USAGE = `usage: pnpm plugin convert <id> [--apply] [--scope <@scope>] [--a
 
 exit: 0 done, nothing left · 1 refused, nothing written · 2 usage · 3 done, items left for the author`
 
+const HERE = path.dirname(fileURLToPath(import.meta.url))
+
 function parseArgs(argv) {
   const args = {
     id: null,
     apply: false,
-    scope: '@rocketflare',
+    scope: DEFAULT_SCOPE,
     allowDirty: false,
     json: false,
     root: null,
@@ -74,7 +77,7 @@ function main(argv) {
     console.error(`plugin convert: ${args.error}\n\n${USAGE}`)
     return 2
   }
-  const root = args.root ?? path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+  const root = args.root ?? path.resolve(HERE, '../../..')
   let plan
   try {
     plan = planConvert(root, args.id, { scope: args.scope })
