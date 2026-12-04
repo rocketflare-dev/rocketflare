@@ -8,8 +8,18 @@
  * blocked a production deploy), one connection, wait-for-database retry. The driver follows
  * `DATABASE_DRIVER` (`packages/kit-tools/src/database/internal/sql.ts`): postgres.js over TCP, or a Neon `Pool` over WebSocket
  * where there is no TCP out (a coding sandbox on a Neon branch).
+ *
+ * After the migrations it applies the SQL supplements the app's composed schema exports
+ * (`@rocketflare/kit-core/db/supplements`), on every run, in one transaction: so a supplement an
+ * upgraded package changed reaches the database with no migration written for it.
  */
+import { existsSync } from 'node:fs'
+import path from 'node:path'
 import { createNeonPool } from '@rocketflare/kit-core/db/client'
+import {
+  type ComposedSqlSupplement,
+  composedSqlSupplements,
+} from '@rocketflare/kit-core/db/supplements'
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless'
 import { migrate as migrateNeon } from 'drizzle-orm/neon-serverless/migrator'
 import { drizzle as drizzlePostgres } from 'drizzle-orm/postgres-js'
@@ -18,6 +28,7 @@ import postgres from 'postgres'
 import {
   isNeonUrl,
   openScriptSql,
+  type ScriptSql,
   scriptDriver,
   toDirectNeonHost,
   waitForDatabase,
@@ -34,6 +45,56 @@ export interface RunMigrationsOptions {
   maxAttempts?: number
   /** Where `DATABASE_DRIVER` / `NEON_LOCAL_PROXY` are read from. Default `process.env`. */
   env?: { readonly [key: string]: string | undefined }
+  /**
+   * The composed schema whose SQL supplements run after the migrations: its module path, or
+   * `false` for none (a history applied only part of the way, whose tables a supplement may not
+   * find yet). Default: the app's barrel beside the migrations folder, `src/db/schema/index.ts`
+   * in the folder holding `migrationsFolder` (drizzle.config.ts's layout). A missing file is an
+   * error, never a silent skip.
+   */
+  schema?: string | false
+}
+
+/** The app's schema barrel for a migrations folder: drizzle.config.ts's `schema`, beside `out`. */
+export function schemaBesideMigrations(migrationsFolder: string): string {
+  return path.join(path.dirname(path.resolve(migrationsFolder)), 'src', 'db', 'schema', 'index.ts')
+}
+
+/** The supplements `schema` declares, in run order; none for `false`. */
+export async function loadSqlSupplements(schema: string | false): Promise<ComposedSqlSupplement[]> {
+  if (schema === false) return []
+  if (!existsSync(schema)) {
+    throw new Error(
+      `No schema at ${schema} to read SQL supplements from: pass \`schema\` (its path, or false)`
+    )
+  }
+  const module = await import(/* @vite-ignore */ path.resolve(schema))
+  return composedSqlSupplements(module as Record<string, unknown>)
+}
+
+/**
+ * Run `supplements` in one transaction, in order. A failure rolls every one of them back and
+ * throws an error naming the unit and the supplement, with Postgres' message.
+ */
+export async function applySqlSupplements(
+  sql: Pick<ScriptSql, 'transaction'>,
+  supplements: readonly ComposedSqlSupplement[]
+): Promise<void> {
+  if (supplements.length === 0) return
+  await sql.transaction(async query => {
+    for (const supplement of supplements) {
+      try {
+        await query(supplement.sql)
+      } catch (error) {
+        const message = error instanceof Error ? error.message : String(error)
+        throw new Error(
+          `SQL supplement '${supplement.name}' of unit '${supplement.unit}' failed, so none ` +
+            `was applied: ${message}`,
+          { cause: error }
+        )
+      }
+    }
+  })
 }
 
 /**
@@ -47,6 +108,10 @@ export async function runMigrations(
   const log = options.quiet ? () => {} : (s: string) => console.log(s)
   const migrationsFolder = options.migrationsFolder ?? './migrations'
   const env = options.env ?? process.env
+  // Loaded before any connection: a schema that does not load fails the run before it migrates.
+  const supplements = await loadSqlSupplements(
+    options.schema ?? schemaBesideMigrations(migrationsFolder)
+  )
 
   let url = databaseUrl
   if (isNeonUrl(url)) {
@@ -77,6 +142,8 @@ export async function runMigrations(
       for (const statement of createExtensions) await sql.query(statement)
       await migrateNeon(drizzleNeon(pool), { migrationsFolder })
       log('Migrations applied')
+      await applySqlSupplements(sql, supplements)
+      if (supplements.length > 0) log(`SQL supplements applied (${supplements.length})`)
     } finally {
       await pool.end().catch(() => {})
       await sql.end()
@@ -91,6 +158,14 @@ export async function runMigrations(
     log('Migrations applied')
   } finally {
     await sql.end({ timeout: 5 })
+  }
+  if (supplements.length === 0) return
+  const script = openScriptSql(url, env)
+  try {
+    await applySqlSupplements(script, supplements)
+    log(`SQL supplements applied (${supplements.length})`)
+  } finally {
+    await script.end()
   }
 }
 

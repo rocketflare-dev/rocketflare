@@ -64,7 +64,7 @@ by name. Every command, and the scripts that run it:
 | `bin/examples.mjs` | `pnpm examples` |
 | `bin/gate.mjs` | `pnpm gate` |
 | `bin/guard.mjs` | the Claude Code hooks in `.claude/settings.json` |
-| `bin/migrate.ts` | the migration step of `db:migrate` and `db:migrate:ci` |
+| `bin/migrate.ts` | the migration step of `db:migrate` and `db:migrate:ci`: the app's migrations, then the SQL supplements its schema barrel exports, on every run |
 | `bin/plugin-api-doc.mjs` | after a change to the plugin surface; CI runs it with a diff check |
 | `bin/plugin-builds.mjs` | `build:ui`, after the UI bundle check |
 | `bin/plugin.mjs` | `pnpm plugin` |

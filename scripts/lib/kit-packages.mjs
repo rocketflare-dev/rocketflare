@@ -1029,6 +1029,8 @@ const CORE_ENTRIES = Object.freeze([
   'db/client',
   'schema',
   'relations',
+  // The SQL supplements a unit declares beside its tables and the migrator applies.
+  'db/supplements',
   'org/tables/tenants',
   'identity/tables/users',
   // Middleware: each one the app's `api/index.ts` mounts.
