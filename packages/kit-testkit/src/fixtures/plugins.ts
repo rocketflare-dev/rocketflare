@@ -92,8 +92,10 @@ const UI_ENTRY_ALLOWED = [
   '@heroicons/react/24/outline',
   '@rocketflare/shared/',
   '@/plugins/types',
-  // The WIRING half of the UI kit: the nav/route/guard vocabulary and nothing that renders. Its
-  // components half (`@/plugins/api/ui`) is deliberately absent — that is for a lazy PAGE.
+  // The WIRING half of the UI kit: the nav/route/guard vocabulary, `withPages`, and nothing that
+  // renders. Its components half (`@/plugins/api/ui`) is deliberately absent — that is for a lazy
+  // PAGE. `@/plugins/api/ui-wiring` is the old path of the same module.
+  '@rocketflare/kit-sdk/ui-wiring',
   '@/plugins/api/ui-wiring',
 ]
 

@@ -4,15 +4,15 @@
  * It is reachable only while `example-feature` is on for the session's organisation. Note what that
  * means: a global admin, who holds `manage all`, is ALSO kept out — because the guard reads
  * `session.features`, not the ability. That is the difference between a flag and a permission, and
- * it is why the route guard and the nav item share one const in `../index.ts`.
+ * it is why the route guard and the nav item share one const in the UI assembly, `../../ui.ts`.
  *
- * It is lazy (`lazy(() => import(...))` in the UI entry), so none of this — nor the plugin's hooks,
+ * It is lazy (`lazy(() => import(...))` in the UI assembly), so none of this — nor the plugin's hooks,
  * nor its contracts — reaches the main bundle for the readers who never open it.
  */
 import { useState } from 'react'
 // The COMPONENTS half of the UI kit. A page may import it because a page is lazy and ships in
-// its own chunk; the plugin's `ui/index.ts` may not, because that one is in everybody's first
-// download.
+// its own chunk; the plugin's `ui.ts` and `ui/engine.ts` may not, because those are in everybody's
+// first download.
 import { EmptyState, SectionPanel, useAuth, usePermissions } from '@/plugins/api/ui'
 import {
   useCreateExampleNote,

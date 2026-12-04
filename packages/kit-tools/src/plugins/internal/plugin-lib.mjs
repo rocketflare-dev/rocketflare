@@ -23,7 +23,7 @@ import { KIT } from '../../setup/internal/rename-lib.mjs'
 import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/internal/upgrade-lib.mjs'
 import { pluginDevProblems } from '../plugin-dev.mjs'
 import { shapeExceptionProblems } from '../plugin-shape.mjs'
-import { sortManifestProblems } from '../plugin-sort.mjs'
+import { assemblyOf, sortManifestProblems } from '../plugin-sort.mjs'
 import {
   importSpecifiers,
   isDeclaredForPlugins,
@@ -172,6 +172,25 @@ export const BARRELS = Object.freeze({
 
 export const BARREL_KINDS = Object.freeze(Object.keys(BARRELS))
 
+/**
+ * Where a barrel line points for a plugin, given its manifest: `{ specifier, half }`. A plugin that
+ * declares a scaffold assembly (`scaffold.assembly.server|ui|cli`) is wired through those files —
+ * the scaffold puts the engine together and the barrel imports the result — so the line imports
+ * the assembly file and the half that must exist is that file. Every other plugin, and every other
+ * barrel, keeps the fixed layout above.
+ */
+export function barrelTarget(kind, id, manifest = null) {
+  const b = BARRELS[kind]
+  const assembled = assemblyOf(manifest).find(([key]) => key === kind)?.[1]
+  if (!assembled) return { specifier: b.specifier(id), half: b.half(id) }
+  const from = path.posix.dirname(b.file)
+  const relative = path.posix
+    .relative(from, assembled)
+    .replace(/\.[cm]?[jt]sx?$/, '')
+    .replace(/\/index$/, '')
+  return { specifier: relative.startsWith('.') ? relative : `./${relative}`, half: assembled }
+}
+
 /** `exampleFeatureServer`, and so on. `null` for an `export *` barrel, which exports no name. */
 export function barrelExportName(kind, id) {
   const { suffix } = BARRELS[kind]
@@ -179,9 +198,9 @@ export function barrelExportName(kind, id) {
 }
 
 /** The one or two lines a barrel gains for `id`, as text — what the plan prints. */
-export function barrelLines(kind, id) {
+export function barrelLines(kind, id, manifest = null) {
   const b = BARRELS[kind]
-  const spec = b.specifier(id)
+  const spec = barrelTarget(kind, id, manifest).specifier
   if (!b.constName) return [`export * from '${spec}'`]
   const name = barrelExportName(kind, id)
   return [`import { ${name} } from '${spec}'`, `${b.constName} entry: ${name}`]
@@ -190,9 +209,9 @@ export function barrelLines(kind, id) {
 const escapeRe = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** True when this barrel's text already names `id`. Both halves must be there. */
-export function hasBarrelLine(text, kind, id) {
+export function hasBarrelLine(text, kind, id, manifest = null) {
   const b = BARRELS[kind]
-  const spec = escapeRe(b.specifier(id))
+  const spec = escapeRe(barrelTarget(kind, id, manifest).specifier)
   if (!b.constName) return new RegExp(`^export \\* from '${spec}'$`, 'm').test(text)
   const name = barrelExportName(kind, id)
   const imported = new RegExp(`^import \\{ ${name} \\} from '${spec}'$`, 'm').test(text)
@@ -278,12 +297,12 @@ const importOrder = (a, b) =>
  * result is byte-identical to what Biome's import sorting would produce — an install that leaves
  * `pnpm lint` unhappy is an install that cannot be committed.
  */
-export function addBarrelLine(text, kind, id) {
-  if (hasBarrelLine(text, kind, id)) return text
+export function addBarrelLine(text, kind, id, manifest = null) {
+  if (hasBarrelLine(text, kind, id, manifest)) return text
   const b = BARRELS[kind]
   // The first plugin displaces the "this is a module" marker the last one left behind.
   if (b.empty) text = dropLine(text, b.empty)
-  const spec = b.specifier(id)
+  const spec = barrelTarget(kind, id, manifest).specifier
   const name = barrelExportName(kind, id)
   const newLine = b.constName ? `import { ${name} } from '${spec}'` : `export * from '${spec}'`
 
@@ -310,9 +329,9 @@ export function addBarrelLine(text, kind, id) {
 }
 
 /** The exact inverse of `addBarrelLine`: a round trip returns the original bytes. */
-export function removeBarrelLine(text, kind, id) {
+export function removeBarrelLine(text, kind, id, manifest = null) {
   const b = BARRELS[kind]
-  const spec = b.specifier(id)
+  const spec = barrelTarget(kind, id, manifest).specifier
   const name = barrelExportName(kind, id)
   const drop = b.constName ? `import { ${name} } from '${spec}'` : `export * from '${spec}'`
   let next = dropLine(text, drop)
@@ -1967,7 +1986,7 @@ export function renderAddPlan(plan) {
 
   lines.push('', 'Barrel lines')
   for (const kind of plan.barrels) {
-    lines.push(`  ${pad(BARRELS[kind].file, 44)}${barrelLines(kind, m.id).join('  +  ')}`)
+    lines.push(`  ${pad(BARRELS[kind].file, 44)}${barrelLines(kind, m.id, m).join('  +  ')}`)
   }
   if (plan.barrels.length === 0) lines.push('  (none — this plugin ships no half the host wires)')
 
@@ -2333,7 +2352,7 @@ export function addPlanJson(plan) {
     barrels: plan.barrels.map(kind => ({
       kind,
       file: BARRELS[kind].file,
-      lines: barrelLines(kind, m.id),
+      lines: barrelLines(kind, m.id, m),
     })),
     dependencies: m.dependencies ?? {},
     dependencyClashes: (plan.clashes ?? []).map(c => ({ ...c, message: describeClash(c) })),

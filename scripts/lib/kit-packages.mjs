@@ -1217,6 +1217,9 @@ const SDK_ENTRIES = Object.freeze([
   'ui-wiring',
   'plugin-types',
   'schema-symbols',
+  // What a plugin's scaffold assembly calls to put its engine together with its routes and pages
+  // (`withRoutes`, `withPages`; the UI one is also re-exported by `ui-wiring`).
+  'assembly',
   // What the app's plugin API barrels (`@/plugins/api`, its `ui`) re-export, and the upload
   // targets the app's server units read. A plugin imports the barrel, never these. `ai` is also
   // a deprecated deep path one published plugin's tests still take a type from (a recorded

@@ -26,18 +26,19 @@ import {
 import { testContracts } from '@testkit/unit'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type { EventName, EventPayload } from '@/plugins/api'
-import { exampleFeatureServer } from '../..'
+import { exampleFeatureEngine } from '../..'
 import { EXAMPLE_NOTES_ENTITY } from '../../shared'
-import { exampleFeatureUi } from '../../ui'
+import { exampleFeatureUiEngine } from '../../ui/engine'
 
 describe('the plugin namespaces everything it keys', () => {
-  it('names its job type, its API prefix and its query-key root after its id', () => {
+  it('names its job type and its query-key root after its id', () => {
+    // Its API prefix is the scaffold's (`../../server.ts`), held to `/api/<id>` by `withRoutes`'s
+    // types and pinned by `tests/api/routes/assembly.test.ts`.
     expect(EXAMPLE_PING_JOB.startsWith(`${EXAMPLE_FEATURE_ID}.`)).toBe(true)
     expect(EXAMPLE_NOTES_ENTITY.startsWith(pluginNamespace(EXAMPLE_FEATURE_ID))).toBe(true)
-    expect(exampleFeatureServer.mounts[0][0]).toBe(`/api/${EXAMPLE_FEATURE_ID}`)
     // The nudge's `entity` and the query-key family root are the SAME string — the core convention,
     // and what makes the plugin's realtime wiring zero lines of socket code.
-    expect(Object.keys(exampleFeatureUi.queryKeys)).toEqual([EXAMPLE_NOTES_ENTITY])
+    expect(Object.keys(exampleFeatureUiEngine.queryKeys)).toEqual([EXAMPLE_NOTES_ENTITY])
   })
 
   it('declares exactly the subject its grants and routes use', () => {
@@ -69,7 +70,7 @@ describe('it reaches the core merged registries', () => {
   })
 
   it('covers every job type it declared with a handler', () => {
-    expect(Object.keys(exampleFeatureServer.jobHandlers)).toEqual([EXAMPLE_PING_JOB])
+    expect(Object.keys(exampleFeatureEngine.jobHandlers)).toEqual([EXAMPLE_PING_JOB])
   })
 })
 

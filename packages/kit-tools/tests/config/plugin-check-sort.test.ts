@@ -54,8 +54,15 @@ const tree = (): Record<string, string> => ({
 
 const sources = (files: Record<string, string>) =>
   Object.entries(files).map(([file, text]) => ({ file, text }))
-const check = (manifest: unknown, files = tree()) =>
+const checkAll = (manifest: unknown, files = tree()) =>
   sortProblems('gamma', manifest, sources(files), { anchor: ANCHOR })
+/**
+ * The fixture is the shape before the assembly (its engine imports `mounts`), which always carries
+ * one `no-assembly` warning; the cases below are about the other checks, so it is left out here
+ * and pinned on its own.
+ */
+const check = (manifest: unknown, files = tree()) =>
+  checkAll(manifest, files).filter(p => p.kind !== 'no-assembly')
 
 describe('plugin check — the engine / scaffold sort', () => {
   it('names its checks in report order', () => {
@@ -65,6 +72,8 @@ describe('plugin check — the engine / scaffold sort', () => {
       'scaffold-outside-paths',
       'scaffold-unmatched',
       'mount',
+      'assembly',
+      'no-assembly',
       'engine-imports-scaffold',
       'scaffold-imports-engine',
       'test-sort',
@@ -79,8 +88,18 @@ describe('plugin check — the engine / scaffold sort', () => {
     ])
   })
 
-  it('finds nothing in a plugin whose every edge crosses at a mount or an entry', () => {
+  it('warns once on a plugin whose engine imports its mounts, naming the assembly to create', () => {
+    // The shape every published plugin has at its current major: it loads as before, and this one
+    // warning is the only finding.
     expect(check(sorted())).toEqual([])
+    expect(checkAll(sorted())).toEqual([
+      expect.objectContaining({
+        kind: 'no-assembly',
+        file: ANCHOR,
+        problem: expect.stringContaining(`${P}/api/mount.ts, ${P}/ui/routes.ts`),
+        fix: expect.stringContaining(`create ${P}/server.ts and ${P}/ui.ts`),
+      }),
+    ])
   })
 
   it('sorts every file under paths as engine unless the scaffold claims it', () => {
@@ -97,12 +116,19 @@ describe('plugin check — the engine / scaffold sort', () => {
     expect(sortManifestProblems({ id: 'gamma' })).toEqual([])
     expect(sortManifestProblems(sorted())).toEqual([])
     const fields = sortManifestProblems({
-      scaffold: { files: 'api/**', tests: [1], mounts: { server: 2 }, hashes: { a: 'xyz' } },
+      scaffold: {
+        files: 'api/**',
+        tests: [1],
+        assembly: { server: 3 },
+        mounts: { server: 2 },
+        hashes: { a: 'xyz' },
+      },
       entries: ['public.ts'],
     }).map(p => p.field)
     expect(fields).toEqual([
       'scaffold.files',
       'scaffold.tests',
+      'scaffold.assembly',
       'scaffold.mounts',
       'scaffold.hashes',
       'entries',
@@ -614,5 +640,99 @@ describe('plugin check — a test-support file takes the class of the tests that
     expect(
       problems({ [`${P}/tests/api/routes/fixtures/page.ts`]: 'export default () => null\n' })
     ).toEqual([])
+  })
+})
+
+describe('plugin check — a plugin put together by a scaffold assembly', () => {
+  /** `sorted()`, turned around: the scaffold's `server.ts` and `ui.ts` import the engine. */
+  const assembled = () =>
+    sorted({
+      scaffold: {
+        files: [`${P}/api/**`, `${P}/ui/pages/**`],
+        tests: [`${P}/tests/api/routes/**`],
+        assembly: { server: `${P}/server.ts`, ui: `${P}/ui.ts` },
+      },
+    })
+  const assembledTree = (): Record<string, string> => {
+    const files = tree()
+    delete files[`${P}/api/mount.ts`]
+    delete files[`${P}/ui/routes.ts`]
+    delete files[`${P}/ui/index.ts`]
+    files[`${P}/index.ts`] = 'export const gammaEngine = { jobHandlers: {} }\n'
+    files[`${P}/server.ts`] = [
+      "import { withRoutes } from '@rocketflare/kit-sdk/assembly'",
+      "import { gammaRouter } from './api/routes'",
+      "import { gammaEngine } from './index'",
+      "export const gammaServer = withRoutes(gammaEngine, { mounts: [['/api/gamma', gammaRouter]] })",
+      '',
+    ].join('\n')
+    files[`${P}/ui/engine.ts`] = 'export const gammaUiEngine = { queryKeys: {} }\n'
+    files[`${P}/ui.ts`] = [
+      "import { withPages } from '@rocketflare/kit-sdk/ui-wiring'",
+      "import { lazy } from 'react'",
+      "import { gammaUiEngine } from './ui/engine'",
+      "const Page = lazy(() => import('./ui/pages/GammaPage'))",
+      "export const gammaUi = withPages(gammaUiEngine, { routes: [{ path: '/gamma', Component: Page }] })",
+      '',
+    ].join('\n')
+    return files
+  }
+
+  it('finds nothing: the assembly imports both halves, and the engine imports no scaffold', () => {
+    expect(check(assembled(), assembledTree())).toEqual([])
+  })
+
+  it('sorts the assembly files as scaffold without a glob, and hashes them', () => {
+    const files = assembledTree()
+    const sort = classify(assembled(), Object.keys(files))
+    expect(sort.get(`${P}/server.ts`)).toBe('scaffold')
+    expect(sort.get(`${P}/ui.ts`)).toBe('scaffold')
+    expect(sort.get(`${P}/index.ts`)).toBe('engine')
+    expect(sort.get(`${P}/ui/engine.ts`)).toBe('engine')
+    const hashes = scaffoldHashes(assembled(), Object.keys(files), f => files[f] ?? '')
+    expect(Object.keys(hashes ?? {})).toEqual(
+      expect.arrayContaining([`${P}/server.ts`, `${P}/ui.ts`])
+    )
+  })
+
+  it('reads the routes the assembly attaches, for the test sort', () => {
+    const files = assembledTree()
+    files[`${P}/tests/api/drive.test.ts`] =
+      "import { request } from '@testkit/integration'\nit('x', () => request('/api/gamma/notes'))\n"
+    expect(check(assembled(), files).map(p => [p.kind, p.file])).toEqual([
+      ['test-sort', `${P}/tests/api/drive.test.ts`],
+    ])
+  })
+
+  it('warns on an assembly file that is missing, and on mounts declared beside one', () => {
+    const m = assembled()
+    const withMounts = {
+      ...m,
+      scaffold: {
+        ...m.scaffold,
+        assembly: { server: `${P}/server-gone.ts` },
+        mounts: { ui: `${P}/ui.ts` },
+      },
+    }
+    expect(check(withMounts, assembledTree()).map(p => [p.kind, p.file])).toEqual([
+      ['assembly', `${P}/server-gone.ts`],
+      ['mount', `${P}/ui.ts`],
+    ])
+  })
+
+  it('leaves the engine importing the scaffold to the boundary check, which fails it', () => {
+    const files = assembledTree()
+    files[`${P}/index.ts`] =
+      "import { gammaRouter } from './api/routes'\nexport const gammaEngine = { gammaRouter }\n"
+    expect(check(assembled(), files)).toEqual([])
+  })
+
+  it('still warns on a scaffold file other than the assembly reaching past the entries', () => {
+    const files = assembledTree()
+    files[`${P}/api/routes.ts`] =
+      `import { listGammaNotesAs } from '../services/notes'\n${files[`${P}/api/routes.ts`]}`
+    expect(check(assembled(), files).map(p => [p.kind, p.file])).toEqual([
+      ['scaffold-imports-engine', `${P}/api/routes.ts`],
+    ])
   })
 })

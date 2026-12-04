@@ -59,6 +59,7 @@ import {
   BARREL_KINDS,
   BARRELS,
   barrelLines,
+  barrelTarget,
   buildPluginSurface,
   CLAUDE_SETTINGS_FILE,
   catalogueEntries,
@@ -1095,7 +1096,9 @@ function cmdAdd(args, host) {
     byRoot[root] = files.filter(f => f.role === 'copy' && f.root === root).length
   }
   const local = args.local || host.isKit
-  const barrels = BARREL_KINDS.filter(k => files.some(f => f.path === BARRELS[k].half(m.id)))
+  const barrels = BARREL_KINDS.filter(k =>
+    files.some(f => f.path === barrelTarget(k, m.id, m).half)
+  )
   const seeds = hostSeeds(files)
   const settings = plannedClaudeSettings(host, m.id, pluginClaudeHooks(m))
   const plan = {
@@ -1159,7 +1162,7 @@ function cmdAdd(args, host) {
   if (!targets.includes(anchorPath)) targets.push(anchorPath)
   for (const kind of barrels) {
     const file = abs(BARRELS[kind].file)
-    writeFileSync(file, addBarrelLine(readFileSync(file, 'utf8'), kind, m.id))
+    writeFileSync(file, addBarrelLine(readFileSync(file, 'utf8'), kind, m.id, m))
   }
   // A plugin's dev wiring is its manifest's `dev` block, read by the kit at start-up: no core file
   // is written. A manifest declaring `coreEdits` was refused above.
@@ -2328,12 +2331,14 @@ function cmdRemove(args, host) {
   }
 
   const directories = surfaceDirectories(surface).filter(d => existsSync(abs(d)))
-  const barrels = BARREL_KINDS.filter(k =>
-    hasBarrelLine(readFileSync(abs(BARRELS[k].file), 'utf8'), k, id)
-  )
   const anchorManifest = existsSync(abs(surface.anchor))
     ? JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
     : {}
+  // Either form of a line: the assembly file the manifest names, or the fixed layout.
+  const barrels = BARREL_KINDS.filter(k => {
+    const text = readFileSync(abs(BARRELS[k].file), 'utf8')
+    return hasBarrelLine(text, k, id, anchorManifest) || hasBarrelLine(text, k, id)
+  })
   // Exactly this plugin's hooks come out of the settings file, found by the skill directory their
   // command names, so a hook the developer or another plugin added is never touched.
   const settings = plannedClaudeSettings(host, id, [])
@@ -2388,7 +2393,9 @@ function cmdRemove(args, host) {
       : []),
     '',
     'Barrel lines removed',
-    ...barrels.map(k => `  ${BARRELS[k].file}  —  ${barrelLines(k, id).join('  +  ')}`),
+    ...barrels.map(
+      k => `  ${BARRELS[k].file}  —  ${barrelLines(k, id, anchorManifest).join('  +  ')}`
+    ),
     ...(barrels.length === 0 ? ['  (none)'] : []),
     ...renderClaudeSettingsChange(settings, 'Claude Code hooks removed'),
     ...(cronsRemoved.size > 0
@@ -2456,7 +2463,8 @@ function cmdRemove(args, host) {
   for (const d of directories) rmSync(abs(d), { recursive: true, force: true })
   for (const kind of barrels) {
     const file = abs(BARRELS[kind].file)
-    writeFileSync(file, removeBarrelLine(readFileSync(file, 'utf8'), kind, id))
+    const text = removeBarrelLine(readFileSync(file, 'utf8'), kind, id, anchorManifest)
+    writeFileSync(file, removeBarrelLine(text, kind, id))
   }
   // The exact inverse of what `add` wrote, so uninstalling does not strand an alias pointing at
   // a directory that has just been deleted.
@@ -3159,21 +3167,22 @@ function cmdCheck(args, host) {
     checkSort(s, anchor, { add })
     if (args.source) checkScaffoldHashes(s, anchor, anchorSource, { add })
     for (const kind of BARREL_KINDS) {
-      const half = BARRELS[kind].half(id)
+      // A plugin with a scaffold assembly is wired through it (`barrelTarget`).
+      const { half } = barrelTarget(kind, id, anchor)
       const ships = existsSync(abs(half))
-      const wired = hasBarrelLine(readFileSync(abs(BARRELS[kind].file), 'utf8'), kind, id)
+      const wired = hasBarrelLine(readFileSync(abs(BARRELS[kind].file), 'utf8'), kind, id, anchor)
       if (ships && !wired) {
         add('fail', `${id}:barrel:${kind}`, {
           file: BARRELS[kind].file,
           problem: `has no line for '${id}', and ${half} is on disk`,
-          fix: `add:  ${barrelLines(kind, id).join('  +  ')}`,
+          fix: `add:  ${barrelLines(kind, id, anchor).join('  +  ')}`,
         })
       }
       if (!ships && wired) {
         add('fail', `${id}:barrel:${kind}`, {
           file: BARRELS[kind].file,
           problem: `names '${id}', and ${half} is not on disk`,
-          fix: `remove:  ${barrelLines(kind, id).join('  +  ')}`,
+          fix: `remove:  ${barrelLines(kind, id, anchor).join('  +  ')}`,
         })
       }
     }

@@ -818,3 +818,172 @@ shared twin only `zod`. `pnpm plugin check example-feature`: ok, 0 warnings.
   the four files that failed after.
 - `workflowCtx`'s class-factory route is described, not built: no plugin ships a Workflow class
   today.
+
+## As built: P2, the assembly helpers (`kit/b3-p2`, 2026-12-04)
+
+**What was built.** A plugin's scaffold now puts the plugin together; the engine imports none of
+its routes or pages.
+
+- `@rocketflare/kit-sdk/assembly` (`packages/kit-sdk/src/assembly.ts`, type-only imports, so it is
+  light enough for the main bundle) exports four public names:
+  - `withRoutes(engine, { mounts?, publicMounts?, extensions? })`: the server assembly. It must
+    exist because the barrel needs one `ServerPlugin` and the engine may not import the routers.
+  - `withPages(engineUi, { routes?, nav?, settingsTabs?, homeLinks?, homeCards?, header? })`: the UI
+    assembly, for the same reason on the UI side. It is also re-exported from
+    `@rocketflare/kit-sdk/ui-wiring`, because a UI assembly ships in the main bundle and may import
+    only that module of the kit.
+  - `PluginRoutes<S>` and `PluginPages`: the argument types, so a scaffold can build its mount or
+    page lists in a separate constant and still have them checked.
+  - `withRoutes` and `PluginRoutes` are also re-exported from the app's `@/plugins/api`, so a
+    published plugin reaches them by its declared entry today (the plugin surface and
+    `kit-boundaries.test.ts` require each public SDK module to be declared or barrel-reached).
+- Both return the same `ServerPlugin` / `UiPlugin` the barrels list (the engine's own type, with
+  the assembled slots typed as the unit types them). Lists are joined engine first. Settings-tab
+  functions are joined into one, and `extensions` are joined key by key. A getter on either side
+  stays a lazy, memoised getter (guide's `get mounts()`), and the engine's own getters are kept as
+  getters.
+- **Compile errors:** a missing mount (an empty `{}`), an authed prefix outside `/api/<id>`, a
+  public prefix outside `/api/hooks/<id>`, a misspelt slot, and empty pages all fail to compile,
+  each proved by an `@ts-expect-error` in `packages/kit-sdk/tests/config/assembly.test.ts`.
+- **Errors when the unit is read:** the same namespace rules are checked again at load (for an id
+  typed only as `string`), along with a prefix that both halves mount and a page path declared
+  twice.
+- **The manifest** gains `scaffold.assembly { server, ui, cli }`. The assembly files count as
+  scaffold without a glob and are hashed. `plugin add`, `remove` and `check` derive the barrel
+  line from them (`barrelTarget` in `plugin-lib.mjs`), so the server line becomes
+  `import { xServer } from './x/server'`.
+- **The old shape** (`scaffold.mounts`) loads unchanged. `plugin check` gives it one new warning,
+  kind `no-assembly`, on the manifest, naming the mount files and the two assembly files to create.
+  The new kind `assembly` warns on a declared assembly file that is missing or outside `paths`, on
+  an unknown key, and on `mounts` declared beside an assembly.
+- **The guard:** once a plugin declares `scaffold.assembly`, `units.mjs` FAILS
+  (`engine-imports-scaffold`) any non-test engine file that imports a scaffold file of the same
+  plugin. That runs in `plugin check` and in `apps/web/tests/config/units.test.ts`. The assembly
+  is the one file allowed to import both halves. In that case the sort's own
+  `engine-imports-scaffold` warning steps aside.
+- **example-feature converted:**
+  - `index.ts` is the engine (`exampleFeatureEngine`; it names no router).
+  - `server.ts` is new and attaches the authed mount (with its `requireFeature` gate) and the
+    public mount.
+  - `ui/routes.ts` became `ui.ts` (`withPages`: the lazy page, the nav, the guard).
+  - `ui/index.ts` became `ui/engine.ts` (`exampleFeatureUiEngine`: shared and query keys).
+  - `api/mount.ts` was deleted.
+  - The server barrel line imports `./example-feature/server`. The UI line is textually
+    unchanged: `./example-feature/ui` now resolves to `ui.ts`.
+
+**The sort, by rule** (what an engine takes from its routes and pages today):
+
+| Kind | Side | Rule |
+|---|---|---|
+| authed router (`mounts` at `/api/<id>`) | scaffold | the app decides its product's routes |
+| public router (`publicMounts` at `/api/hooks/<id>`) | scaffold | the same |
+| a router whose paths an outside specification fixes (Cube API, SCIM, SAML) | engine | §8.12: a protocol, not a product choice; it stays in the engine's own `mounts` |
+| page routes, nav, Home links, settings tabs | scaffold | they open scaffold pages |
+| header items, Home cards | either | the component is often an engine block; joined engine first |
+| `extensions` holding scaffold data (analytics' example dashboards) | scaffold | joined key by key |
+| query keys, agent forms, jobs, tools, agents, grants, login methods, SSO policy | engine | not page wiring |
+| CLI commands | scaffold, wholly | the CLI `index.ts` is itself the assembly; no helper |
+| worker exports, schema, contracts | engine | imported by the barrels directly |
+
+**How each of the other eleven plugins would be put together.** All nine public plugins share one
+shape today: the engine `index.ts` imports `api/mount.ts` and `ui/index.ts` imports
+`ui/routes.ts`. Converting each one means:
+
+1. Move the mount tuples into `server.ts` (`withRoutes`), and `routes.ts`'s lists into `ui.ts`
+   (`withPages`).
+2. Rename `ui/index.ts` to `ui/engine.ts`.
+3. Replace `scaffold.mounts` with `scaffold.assembly`.
+4. Re-export.
+
+Plugin by plugin:
+
+- **analytics:** `withRoutes(engine, { mounts: [['/api/analytics', pagesRouter]], extensions:
+  { dashboardTemplates } })`. `/cubejs-api` stays in the engine's `mounts`, and the helper puts the
+  scaffold's mount after it. In `ui.ts`: routes, nav, homeLinks. `extensions` exists in
+  `withRoutes` for this plugin alone.
+- **connectors, freeagent:** one authed mount and one public mount; routes, nav and settingsTabs.
+- **global-search:** one authed mount; routes and settingsTabs. Its `header` trigger is an engine
+  component and stays in `ui/engine.ts`; the helper keeps it first.
+- **guide:** its mount is a getter (`get mounts()`) because of a load-order cycle (`@/plugins/api`
+  → app units → barrel). The getter moves into `server.ts` and the helper keeps it lazy. Its
+  `header` items stay in the engine; routes, nav and homeLinks go in `ui.ts`.
+- **inbox, issue-reports:** one authed mount; routes, nav and settingsTabs (inbox) or nav
+  (issue-reports). issue-reports' prefix is a shared constant typed as a literal, so it passes the
+  type.
+- **web-knowledge:** one authed mount; `ui.ts` has only `settingsTabs` (its `routes` is `[]`
+  today).
+- **m365:** no scaffold and no mounts. It needs no assembly and gets no `no-assembly` warning.
+- **The commercial identity plugin:** one authed mount (scaffold) and three public mounts. Two of
+  those are standards-defined protocol endpoints with options: they stay engine mounts. The third
+  goes in `server.ts`. Login methods and SSO policy are engine. Routes and settingsTabs go in
+  `ui.ts`. Fits.
+- **The commercial site builder:** one gated authed mount, routes and nav fit the helpers. Its
+  slot for whole websites on their own hostnames and its second UI bundle are outside
+  them, and its scaffold imports engine files past the entries about 155 times. It needs its own
+  design (Q17) before it can be sealed. **The misfit.**
+
+**Measured, with the commands.**
+
+- `pnpm test config packages/kit-sdk/tests/config/assembly.test.ts`: 11 passed.
+- `plugin-check-sort.test.ts`: 59 passed (6 new cases for the assembly shape, and the `no-assembly`
+  warning pinned on the old fixture).
+- `units-lib.test.ts`: 28 passed (4 new).
+- `plugin-lib.test.ts`: 113 passed (3 new for `barrelTarget`). The real-barrel round trip now
+  reads the subject's manifest.
+- The example's own tests: config 116, api 56, ui 8; all passed.
+- `pnpm gate`: green (verify, lint, typecheck, test, build). The web suite: 6912 passed, 5
+  skipped; packages: 2233 passed, 2 skipped. Every check the brief lists after it passed.
+- `pnpm plugin check example-feature`: 0 warnings.
+- `plugin export example-feature --in-place`: 102 `uses`, 278 hashes, 13 scaffold hashes.
+- The example's 18 engine source files import `@/…` 17 times: `@/plugins/api` 14,
+  `@/db/schema/kit` 1, `@/plugins/api/ui-wiring` 1, `@/plugins/api/ui` 1 (an engine block). No
+  engine file imports a scaffold file.
+- **Mutation proofs** (each reverted):
+  - An engine `index.ts` importing `./api/routes` makes `plugin check` fail with
+    `engine-imports-scaffold`, and `units.test.ts` fail.
+  - A runtime `hono` import in `ui/engine.ts` makes `plugins.test.ts` fail ("ships in the main
+    bundle"). The UI-entry check now follows `scaffold.assembly.ui` and its relative imports.
+- **Scratch clone** of this branch under `/tmp`, with analytics and web-knowledge installed from
+  CI's pins (`analytics-v3.18.0`, `web-knowledge-v3.18.0`) as kit.yml's plugins job does:
+  - Both adds exited 0, `db:generate` passed, `pnpm typecheck` passed.
+  - The tests of the three plugin trees passed: api 22 files / 176 tests, ui 7 / 37, config 7 / 97.
+    `units`, `plugins` and `plugin-ui-kit-graph` passed: 3 files, 106 tests.
+  - `plugin check`: 11 warnings and no failures. Two are the new `no-assembly`, one per plugin.
+    The rest are the existing `deprecated` and platform warnings.
+  - The warning reads: "has its engine import its routes and pages (…/api/mount.ts,
+    …/ui/routes.ts), so the engine cannot be sealed without them — turn the import around: create
+    …/server.ts and …/ui.ts (…withRoutes… / …withPages…), declare them as "scaffold.assembly",
+    take the routes and pages out of the engine and drop "scaffold.mounts"; the barrel lines then
+    import the assembly. A plugin whose engine still holds ui/index.ts renames it first".
+  - The scratch database (`rocketflare_test_1273feaf`) was dropped by name, and the clone was
+    deleted.
+
+**What was not verified.**
+
+- No published or commercial plugin was converted; the walk-through above is a reading.
+- The scratch clone ran the three plugin trees and the boundary tests, not the full gate with
+  plugins installed.
+- `plugin upgrade` across a change of shape (an installed old-shape plugin upgraded to an
+  assembled release) was not exercised. `remove` handles both line forms, but `upgrade`'s barrel
+  rewrite was not run against a real release.
+
+**What later slices must know.**
+
+- `ui.ts` and `ui/index.ts` normalise to the same module path in kit-tools, and TypeScript
+  resolves `./ui` to `ui.ts`. So a plugin's engine UI half must not stay at `ui/index.ts` once it
+  has an assembly. `ui/engine.ts` is the interim name until the engine moves into its package
+  (P7); the scaffold paths `server.ts` and `ui.ts` stay stable.
+- The barrel specifier now follows `scaffold.assembly`. P4 (packaging) and P3 (the upgrader and
+  the rename) must read it rather than assume `./<id>`.
+- **Edits made outside this slice's own files**, each kept small:
+  - `packages/kit-tools/src/plugins/plugin-sort.mjs` (+`.d.mts`): the `assembly` and
+    `no-assembly` kinds, `assemblyOf` / `assemblyFiles` / `hasAssembly`.
+  - `plugin-shape.mjs`: the page loaders include `ui.ts`.
+  - `internal/plugin-lib.mjs` (+`.d.mts`): `barrelTarget` and the optional manifest on the barrel
+    functions.
+  - `bin/plugin.mjs`: add, remove and check use `barrelTarget`.
+  - `internal/units.mjs` (+`.d.mts`): the guard.
+  - `packages/kit-testkit/src/fixtures/plugins.ts`: `@rocketflare/kit-sdk/ui-wiring` allowed in a
+    UI entry.
+  - `apps/web/tests/config/plugins.test.ts`: follows the UI assembly.
+  - `packages/kit-ui/src/navigation/feature-guards.ts`: a comment's path only.

@@ -25,7 +25,11 @@
  *   and pointing at the owner's public functions, so the owner's rules apply and the edge shows;
  * - public functions: every function a domain's `public.ts` or a plugin's server entry exports is
  *   `definePublic(...)`, so it refuses while the unit is off — a `fail` for both (a plugin's
- *   objects are not read: its `ServerPlugin` object is one).
+ *   objects are not read: its `ServerPlugin` object is one);
+ * - inside a plugin that declares a scaffold assembly (`scaffold.assembly` in its manifest): an
+ *   engine file importing a scaffold file of the same plugin — a `fail`. The assembly files are
+ *   the one place allowed to import both halves; the scaffold's other files reach the engine
+ *   through its entries (`pnpm plugin check`'s sort warnings say so).
  *
  * Job, event, route and query-key namespaces need the evaluated modules, so they are checked by
  * the config test, which has them; everything here works on files alone.
@@ -36,6 +40,7 @@ import { createRequire } from 'node:module'
 import path from 'node:path'
 import { formatJson } from '../../repository/json-format.mjs'
 import { listPackages, sourceRoots } from '../../repository/source-roots.mjs'
+import { assemblyFiles, classify, hasAssembly, isTestFile } from '../plugin-sort.mjs'
 import {
   isDeclaredEntry,
   moduleImports,
@@ -438,6 +443,7 @@ export function readUnits(repoRoot, { manifest = null } = {}) {
       id,
       trees,
       files,
+      assembly: pluginAssembly(repoRoot, id, files),
       dependsOn: [],
       tablePrefix: defaultTablePrefix(id),
       tables: null,
@@ -699,6 +705,56 @@ export function isDomainPublicEntry(target, id) {
   return p === `apps/web/src/${id}/public` || p === `packages/shared/src/${id}`
 }
 
+/** Where a plugin's manifest sits: its web tree's anchor, or its package's root. */
+const PLUGIN_MANIFESTS = id => [
+  `apps/web/src/plugins/${id}/plugin.json`,
+  `packages/plugin-${id}/plugin.json`,
+]
+
+/**
+ * A plugin's assembly, when its manifest declares one: `{ files, classOf }` (the assembly files,
+ * and every file of the plugin sorted engine or scaffold). `null` for a plugin of the older shape,
+ * whose engine still imports its mounts, and for one with no readable manifest.
+ */
+function pluginAssembly(repoRoot, id, files) {
+  const file = PLUGIN_MANIFESTS(id).find(f => exists(repoRoot, f))
+  if (!file) return null
+  let manifest
+  try {
+    manifest = JSON.parse(read(repoRoot, file))
+  } catch {
+    return null
+  }
+  if (!hasAssembly(manifest)) return null
+  return { files: new Set(assemblyFiles(manifest)), classOf: classify(manifest, files) }
+}
+
+/** A module path → the file of `files` it names, probed in the order TypeScript resolves. */
+function fileOfModule(target, files) {
+  for (const ext of ['', '.ts', '.tsx', '.mts', '.js', '/index.ts', '/index.tsx']) {
+    if (files.has(`${target}${ext}`)) return `${target}${ext}`
+  }
+  return null
+}
+
+/**
+ * The finding for one import inside a plugin with an assembly: an engine file (not a test, not an
+ * assembly file) importing one of the plugin's scaffold files. `null` when the import is allowed.
+ */
+function engineImportsScaffold(unit, file, imported, target, fileSet) {
+  const sorted = unit.assembly
+  if (!sorted || isTestFile(file) || sorted.files.has(file)) return null
+  if (sorted.classOf.get(file) !== 'engine') return null
+  const into = fileOfModule(target, fileSet)
+  if (!into || sorted.classOf.get(into) !== 'scaffold') return null
+  return finding('fail', unit.id, 'engine-imports-scaffold', {
+    file,
+    line: imported.line,
+    problem: `is the plugin's engine, and imports its scaffold file ${into} ('${imported.specifier}')`,
+    fix: `the engine imports no scaffold file: the assembly (${[...sorted.files].join(', ')}) attaches routes and pages to it. Move what this file needs into the engine, or attach it in the assembly`,
+  })
+}
+
 /** A plugin's published entries: server, UI, shared contracts, CLI commands. */
 export function isPluginPublishedEntry(target, id) {
   const p = normaliseModulePath(target)
@@ -750,6 +806,7 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
   }
   const where = (file, line) => ({ file, line })
   for (const unit of units) {
+    const fileSet = unit.assembly ? new Set(unit.files) : null
     for (const file of unit.files) {
       const source = read(repoRoot, file)
       for (const imported of moduleImports(source, file)) {
@@ -757,7 +814,11 @@ export function importFindings(repoRoot, units, { coreFiles = null } = {}) {
         if (!target) continue
         const normalised = normaliseModulePath(target)
         const owner = unitOfPath(normalised, units)
-        if (owner === unit) continue
+        if (owner === unit) {
+          const inside = fileSet && engineImportsScaffold(unit, file, imported, target, fileSet)
+          if (inside) out.push(inside)
+          continue
+        }
         if (owner) {
           if (unit.kind === 'plugin' && owner.kind === 'domain') {
             out.push(

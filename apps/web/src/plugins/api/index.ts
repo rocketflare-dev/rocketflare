@@ -103,6 +103,9 @@ export {
   recordUsage,
   toolInputSchema,
 } from '@rocketflare/kit-sdk/ai'
+// A plugin's server assembly (`<id>/server.ts`, scaffold) attaches its routes to its engine.
+export type { PluginRoutes } from '@rocketflare/kit-sdk/assembly'
+export { withRoutes } from '@rocketflare/kit-sdk/assembly'
 export type {
   AbilityCheck,
   Actions,

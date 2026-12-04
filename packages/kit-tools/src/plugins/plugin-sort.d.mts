@@ -9,6 +9,8 @@ export type SortKind =
   | 'scaffold-outside-paths'
   | 'scaffold-unmatched'
   | 'mount'
+  | 'assembly'
+  | 'no-assembly'
   | 'engine-imports-scaffold'
   | 'scaffold-imports-engine'
   | 'test-sort'
@@ -17,6 +19,7 @@ export type SortKind =
 export const SORT_KINDS: readonly SortKind[]
 export const SCAFFOLD_KEYS: readonly string[]
 export const MOUNT_KEYS: readonly string[]
+export const ASSEMBLY_KEYS: readonly string[]
 export const ENTRY_KEYS: readonly string[]
 
 export function isTestFile(file: string): boolean
@@ -50,6 +53,12 @@ export function classify(
   manifest: Record<string, unknown>,
   files: string[]
 ): Map<string, 'engine' | 'scaffold'>
+
+/** The declared assembly as `[key, file]`: `server`, `ui`, `cli`. Empty for the older shape. */
+export function assemblyOf(manifest: unknown): [string, string][]
+export function assemblyFiles(manifest: unknown): string[]
+/** Whether a plugin declares an assembly, so its engine may import no scaffold file. */
+export function hasAssembly(manifest: unknown): boolean
 
 export interface SortProblem {
   kind: SortKind

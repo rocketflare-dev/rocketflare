@@ -917,14 +917,28 @@ describe('installed plugins', () => {
       f => pluginIdOfPath(f) !== null && /\/(ui\.ts|ui\/index\.ts)$/.test(f)
     )
     // A plugin that sorts its files declares its UI MOUNT (`scaffold.mounts.ui`): the route table
-    // its entry imports statically, so it ships in the main bundle under the same rule.
+    // its entry imports statically, so it ships in the main bundle under the same rule. A plugin
+    // with a UI ASSEMBLY (`scaffold.assembly.ui`, its `ui.ts`) ships the assembly and the engine
+    // files it imports statically (`ui/engine.ts`) in the main bundle: the same rule for each.
     const manifests = [
       ...new Set(indexes.map(f => `apps/web/src/plugins/${pluginIdOfPath(f)}/plugin.json`)),
     ].filter(f => existsSync(path.join(REPO_ROOT, f)))
-    const mounts = manifests
-      .map(f => JSON.parse(readFileSync(path.join(REPO_ROOT, f), 'utf8'))?.scaffold?.mounts?.ui)
+    const scaffolds = manifests.map(
+      f => JSON.parse(readFileSync(path.join(REPO_ROOT, f), 'utf8'))?.scaffold
+    )
+    const mounts = scaffolds
+      .map(s => s?.mounts?.ui)
       .filter((f): f is string => typeof f === 'string' && tracked.includes(f))
-    const entries = [...indexes, ...mounts]
+    const assembled = scaffolds
+      .map(s => s?.assembly?.ui)
+      .filter((f): f is string => typeof f === 'string' && tracked.includes(f))
+      .flatMap(f =>
+        staticImports(readFileSync(path.join(REPO_ROOT, f), 'utf8'))
+          .filter(i => !i.typeOnly && i.specifier.startsWith('.'))
+          .map(i => importTarget(f, i.specifier))
+          .filter((t): t is string => typeof t === 'string' && tracked.includes(t))
+      )
+    const entries = [...new Set([...indexes, ...mounts, ...assembled])]
     const issues = entries.flatMap(f =>
       uiEntryIssues(f, readFileSync(path.join(REPO_ROOT, f), 'utf8'))
     )

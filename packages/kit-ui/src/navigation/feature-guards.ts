@@ -17,7 +17,7 @@ import type { NavGuard } from '../hooks/useNavGuard'
  *
  * Core ships one, `knowledge-facts` (default off) — below. The demonstration flag lives in
  * the `example-feature` PLUGIN, which declares its guard beside the route and the nav item it
- * gates, in `apps/web/src/plugins/example-feature/ui/index.ts`. A plugin never edits this file.
+ * gates, in `apps/web/src/plugins/example-feature/ui.ts`. A plugin never edits this file.
  */
 
 /** `featureGuard(MY_FEATURE, { action: 'read', subject: 'Thing' })` → the flag AND the permission. */

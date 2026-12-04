@@ -15,7 +15,7 @@
  */
 
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
-import { exampleFeatureServer } from './example-feature'
+import { exampleFeatureServer } from './example-feature/server'
 
 export const SERVER_PLUGINS = [exampleFeatureServer] as const satisfies readonly AnyServerPlugin[]
 

@@ -1,0 +1,44 @@
+/**
+ * `example-feature` — the reference plugin's UI ASSEMBLY (`plugin.json` `scaffold.assembly.ui`):
+ * the page's route and the nav item, attached to the engine's UI half (`./ui/engine.ts`) with
+ * `withPages`. The UI barrel imports this file, not the engine. It is scaffold — the example an
+ * app rewrites — and the engine never imports it back.
+ *
+ * **It ships in the MAIN bundle**, so the same rule holds here as for the engine's half: wiring
+ * only, the page arrives as `lazy(() => import(...))`, and the only host module it may import is
+ * `@rocketflare/kit-sdk/ui-wiring` (`@/plugins/api/ui-wiring` is its old path).
+ *
+ * The route's guard and the nav item's guard are the SAME object, so a link can never point at a
+ * page its reader cannot open. It is `{ feature }`, never `{ action: 'access', subject:
+ * 'Feature:example-feature' }`: a global admin's `manage all` satisfies the CASL form, which would
+ * show them a nav item whose routes the server 404s.
+ */
+import { SparklesIcon } from '@heroicons/react/24/outline'
+import { type NavGuard, withPages } from '@rocketflare/kit-sdk/ui-wiring'
+import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
+import { lazy } from 'react'
+import { exampleFeatureUiEngine } from './ui/engine'
+
+const ExampleFeaturePage = lazy(() => import('./ui/pages/ExampleFeaturePage'))
+
+/** One const for the nav item, the route and (in a real feature) any settings tab. */
+export const EXAMPLE_FEATURE_GUARD: NavGuard = { feature: EXAMPLE_FEATURE_FLAG }
+
+export const exampleFeatureUi = withPages(exampleFeatureUiEngine, {
+  routes: [
+    { path: '/example-feature', Component: ExampleFeaturePage, guard: EXAMPLE_FEATURE_GUARD },
+  ],
+  // No `before`, so it lands above the core "Organisation" group — where an app's own features go.
+  nav: [
+    {
+      items: [
+        {
+          to: '/example-feature',
+          label: 'Example feature',
+          icon: SparklesIcon,
+          guard: EXAMPLE_FEATURE_GUARD,
+        },
+      ],
+    },
+  ],
+})

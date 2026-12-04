@@ -6,6 +6,7 @@
  * Two optional keys in `rocketflare-plugin.json`, beside `paths`:
  *
  *   "scaffold": { "files": [glob…], "tests": [glob…],
+ *                 "assembly": { "server": file, "ui": file, "cli": file },
  *                 "mounts": { "server": file, "ui": file }, "hashes": { file: sha256 } },
  *   "entries":  { "server": file, "ui": file, "contracts": file, "cli": file }
  *
@@ -14,9 +15,17 @@
  * never loads the heavy one's module-init. A single string stays valid.
  *
  * - Everything under `paths` is ENGINE unless `scaffold.files` or `scaffold.tests` matches it.
- * - `mounts` are the only files through which the engine reaches the scaffold: the `ServerPlugin`
- *   index imports its routers from `mounts.server`, the `UiPlugin` index its lazy pages and nav
- *   from `mounts.ui`. Both are scaffold files.
+ * - `assembly` (the current shape) names the scaffold files that put the plugin together: the
+ *   scaffold's `server.ts` imports the engine's unit and attaches its routers (`withRoutes` from
+ *   `@rocketflare/kit-sdk/assembly`), `ui.ts` its pages and nav (`withPages`), and the plugin's
+ *   barrel lines import those files. An assembly file is scaffold whether or not a glob matches it,
+ *   and is the one file allowed to import both halves. The engine then imports NO scaffold file:
+ *   the boundary check fails one that does (`engine-imports-scaffold` in `./internal/units.mjs`,
+ *   which `plugin check` and the host's `units.test.ts` both run).
+ * - `mounts` (the shape before it, still read) are the files through which the engine reaches the
+ *   scaffold: the `ServerPlugin` index imports its routers from `mounts.server`, the `UiPlugin`
+ *   index its lazy pages and nav from `mounts.ui`. Both are scaffold files. A plugin of this shape
+ *   loads as before, with one `no-assembly` warning naming the assembly files to create.
  * - `entries` are what a scaffold file may import from the engine.
  * - `scaffold.hashes` is DERIVED (`pnpm plugin export`): the SHA-256 of each scaffold file as
  *   released, so moving the scaffold into an app later can tell an app's edit from the release.
@@ -33,8 +42,13 @@
  * - `manifest-key`            a key inside `scaffold` / `entries` this kit does not know;
  * - `scaffold-outside-paths`  a scaffold glob, mount or entry that lies outside `paths`;
  * - `scaffold-unmatched`      a scaffold glob that matches no file (a typo sorts it all engine);
- * - `mount`                   a mount file that is missing or is not a scaffold file;
- * - `engine-imports-scaffold` an engine file importing a scaffold file other than a mount;
+ * - `mount`                   a mount file that is missing or is not a scaffold file, or one
+ *                             declared beside an assembly;
+ * - `assembly`                an assembly file that is missing or outside `paths`;
+ * - `no-assembly`             one per plugin whose engine imports its routes and pages through
+ *                             `mounts`: names the assembly files that turn the import around;
+ * - `engine-imports-scaffold` an engine file importing a scaffold file other than a mount (a plugin
+ *                             with an assembly: the boundary check's failure, not reported here);
  * - `scaffold-imports-engine` a scaffold file importing an engine file other than an entry;
  * - `test-sort`               a scaffold test that neither imports a scaffold file nor REQUESTS one
  *                             of the plugin's scaffold routes — hands the path to a call that is
@@ -63,14 +77,18 @@ export const SORT_KINDS = Object.freeze([
   'scaffold-outside-paths',
   'scaffold-unmatched',
   'mount',
+  'assembly',
+  'no-assembly',
   'engine-imports-scaffold',
   'scaffold-imports-engine',
   'test-sort',
   'entry',
 ])
 
-export const SCAFFOLD_KEYS = Object.freeze(['files', 'tests', 'mounts', 'hashes'])
+export const SCAFFOLD_KEYS = Object.freeze(['files', 'tests', 'assembly', 'mounts', 'hashes'])
 export const MOUNT_KEYS = Object.freeze(['server', 'ui'])
+/** The halves an assembly file may put together, each the file one barrel line imports. */
+export const ASSEMBLY_KEYS = Object.freeze(['server', 'ui', 'cli'])
 export const ENTRY_KEYS = Object.freeze(['server', 'ui', 'contracts', 'cli'])
 
 const isObj = v => typeof v === 'object' && v !== null && !Array.isArray(v)
@@ -117,6 +135,18 @@ export function sortManifestProblems(m) {
           )
         }
       }
+      if (s.assembly !== undefined) {
+        if (
+          !isObj(s.assembly) ||
+          ASSEMBLY_KEYS.some(k => s.assembly[k] !== undefined && !isStr(s.assembly[k]))
+        ) {
+          bad(
+            'scaffold.assembly',
+            'declares scaffold.assembly as other than { "server"?: "<file>", "ui"?: "<file>", "cli"?: "<file>" }',
+            'name the scaffold file each barrel line imports: the one that calls withRoutes (server), the one that calls withPages (ui)'
+          )
+        }
+      }
       if (s.mounts !== undefined) {
         if (
           !isObj(s.mounts) ||
@@ -158,6 +188,21 @@ export function sortManifestProblems(m) {
   return out
 }
 
+/** What each assembly file does, for a fix line. */
+const ASSEMBLY_HOW = Object.freeze({
+  server:
+    "export the unit as withRoutes(<engine's ServerPlugin>, { mounts, publicMounts }) from '@rocketflare/kit-sdk/assembly'",
+  ui: "export the unit as withPages(<engine's UI half>, { routes, nav, … }) from '@rocketflare/kit-sdk/ui-wiring'",
+  cli: 'export the CliPlugin the CLI barrel lists',
+})
+
+/** The plugin's web directory, where its assembly files go: the anchor's, else the default. */
+function pluginWebDir(m, pluginId) {
+  const anchor = isStr(m.anchor) ? m.anchor : null
+  if (anchor?.startsWith('apps/web/src/plugins/')) return anchor.slice(0, anchor.lastIndexOf('/'))
+  return `apps/web/src/plugins/${pluginId}`
+}
+
 /** The scaffold globs, `files` then `tests` (none for an unsorted or malformed manifest). */
 function scaffoldGlobs(m) {
   const s = isObj(m.scaffold) ? m.scaffold : {}
@@ -177,13 +222,28 @@ export const isSorted = m => m?.scaffold !== undefined || m?.entries !== undefin
 
 /**
  * Each file's class under the default rule: `scaffold` when `scaffold.files` or `scaffold.tests`
- * matches it, else `engine`. `files` are repo-relative.
+ * matches it or it is a declared assembly file, else `engine`. `files` are repo-relative.
  */
 export function classify(manifest, files) {
   const { files: f, tests: t } = scaffoldGlobs(manifest)
   const isScaffold = matcher([...f, ...t])
-  return new Map(files.map(file => [file, isScaffold(file) ? 'scaffold' : 'engine']))
+  const assembly = new Set(assemblyFiles(manifest))
+  return new Map(
+    files.map(file => [file, isScaffold(file) || assembly.has(file) ? 'scaffold' : 'engine'])
+  )
 }
+
+/** The declared assembly as `[key, file]` (none for a plugin of the older shape). */
+export const assemblyOf = m =>
+  isObj(m?.scaffold) && isObj(m.scaffold.assembly)
+    ? ASSEMBLY_KEYS.filter(k => isStr(m.scaffold.assembly[k])).map(k => [k, m.scaffold.assembly[k]])
+    : []
+
+/** The declared assembly files. */
+export const assemblyFiles = m => assemblyOf(m).map(([, f]) => f)
+
+/** Whether a plugin declares an assembly: its engine imports no scaffold file. */
+export const hasAssembly = m => assemblyOf(m).length > 0
 
 /** The literal part of a glob before its first wildcard, as a path a `paths` glob can match. */
 function globProbe(glob) {
@@ -233,7 +293,7 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
       anchor ?? `apps/web/src/plugins/${pluginId}/plugin.json`,
       null,
       'does not sort its files into engine and scaffold (no "scaffold" or "entries")',
-      'declare "scaffold" (the routes, pages, nav, CLI commands and the tests that drive them, plus the two "mounts") and "entries" (what the scaffold imports the engine through); every other file under "paths" is engine'
+      'declare "scaffold" (the routes, pages, nav, CLI commands and the tests that drive them, plus the "assembly" files that attach them to the engine) and "entries" (what the scaffold imports the engine through); every other file under "paths" is engine'
     )
     return out
   }
@@ -254,6 +314,18 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
           `the keys are ${known.join(', ')}; check the spelling`
         )
       }
+    }
+  }
+  const assemblyKeys = isObj(m.scaffold?.assembly) ? m.scaffold.assembly : {}
+  for (const k of Object.keys(assemblyKeys)) {
+    if (!ASSEMBLY_KEYS.includes(k)) {
+      warn(
+        'manifest-key',
+        manifestFile,
+        null,
+        `declares scaffold.assembly.${k}, which this kit does not read`,
+        `the keys are ${ASSEMBLY_KEYS.join(', ')}`
+      )
     }
   }
   const mounts = isObj(m.scaffold?.mounts) ? m.scaffold.mounts : {}
@@ -301,6 +373,7 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
   }
   for (const [kind, list] of [
     ['mount', mountsOf(m)],
+    ['assembly', assemblyOf(m)],
     ['entry', entriesOf(m)],
   ]) {
     for (const [, file] of list) {
@@ -334,12 +407,38 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
     )
   }
 
+  const assembled = hasAssembly(m)
+  const assemblySet = new Set(assemblyFiles(m))
   const mountFiles = new Set(mountsOf(m).map(([, f]) => f))
   const entryFiles = new Set(entriesOf(m).map(([, f]) => f))
   const isScaffold = f => sortClass.get(f) === 'scaffold'
 
+  // The assembly: present. The one file allowed to import both halves (below).
+  for (const [key, file] of assemblyOf(m)) {
+    if (!fileSet.has(file)) {
+      warn(
+        'assembly',
+        file,
+        null,
+        `is scaffold.assembly.${key}, and does not exist`,
+        `create it (${ASSEMBLY_HOW[key]}), or correct the path`
+      )
+    }
+  }
+  if (assembled) {
+    for (const [key, file] of mountsOf(m)) {
+      warn(
+        'mount',
+        file,
+        null,
+        `is scaffold.mounts.${key}, and the plugin declares scaffold.assembly: its engine imports no scaffold file, so there is no mount`,
+        'delete "scaffold.mounts" from the manifest'
+      )
+    }
+  }
+
   // The mounts: present, and scaffold.
-  for (const [key, file] of mountsOf(m)) {
+  for (const [key, file] of assembled ? [] : mountsOf(m)) {
     if (!fileSet.has(file)) {
       warn(
         'mount',
@@ -393,9 +492,33 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
     }
   }
 
+  // The older shape: the engine reaches its routes and pages through `mounts`. It loads as before;
+  // one warning names the files that turn the import around.
+  if (!assembled) {
+    const reached = mountsOf(m).filter(([, mount]) =>
+      [...importsOf].some(
+        ([file, imports]) =>
+          !isTestFile(file) && !isScaffold(file) && imports.some(i => i.target === mount)
+      )
+    )
+    if (reached.length > 0) {
+      const dir = pluginWebDir(m, pluginId)
+      const create = reached.map(([key]) => `${dir}/${key === 'server' ? 'server' : 'ui'}.ts`)
+      warn(
+        'no-assembly',
+        manifestFile,
+        null,
+        `has its engine import its routes and pages (${reached.map(([, f]) => f).join(', ')}), so the engine cannot be sealed without them`,
+        `turn the import around: create ${create.join(' and ')} (${reached.map(([key]) => ASSEMBLY_HOW[key]).join('; ')}), declare them as "scaffold.assembly", take the routes and pages out of the engine and drop "scaffold.mounts"; the barrel lines then import the assembly. A plugin whose engine still holds ui/index.ts renames it first, so that ./ui names one file`
+      )
+    }
+  }
+
   // 2 and 3: the two directions of the boundary.
   for (const [file, imports] of importsOf) {
     if (isTestFile(file)) continue
+    // The assembly is the one file that imports both halves.
+    if (assemblySet.has(file)) continue
     if (isScaffold(file)) {
       const crossing = imports.filter(i => !isScaffold(i.target) && !entryFiles.has(i.target))
       if (crossing.length > 0) {
@@ -407,7 +530,8 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
           `import them through one of "entries" (${[...entryFiles].join(', ') || 'none declared'}) — the scaffold reaches the engine only there`
         )
       }
-    } else if (!mountFiles.has(file)) {
+    } else if (!mountFiles.has(file) && !assembled) {
+      // With an assembly this is the boundary check's failure (`./internal/units.mjs`).
       const crossing = imports.filter(i => isScaffold(i.target) && !mountFiles.has(i.target))
       if (crossing.length > 0) {
         warn(
