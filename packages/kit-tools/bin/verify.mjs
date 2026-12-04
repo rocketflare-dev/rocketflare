@@ -1,7 +1,10 @@
 #!/usr/bin/env node
 /**
- * `pnpm kit:verify`: is every sealed package (`packages/kit-*`) byte for byte what the release
- * shipped? Offline, from `packages/kit-tools/release.json`; no git needed (a folder walk stands in).
+ * `pnpm kit:verify`: is every sealed package byte for byte what its release shipped? The kit's
+ * (`packages/kit-*`) against `packages/kit-tools/release.json`, each installed plugin's
+ * (`packages/plugin-*`) against its own `release.json`, whose hash the lock records. A plugin
+ * package the app wrote itself is reported and not checked. Offline; no git needed (a folder walk
+ * stands in).
  *
  *     node packages/kit-tools/bin/verify.mjs            the report: each differing file, its
  *                                                        package, and the ways out

@@ -6,7 +6,13 @@
  * report's sections. It writes nothing outside `.upgrade/<version>/` (the formatter's scratch
  * space and the diffs the report points at). `./upgrade-run.mjs` carries a plan out.
  *
- * **Sealed packages** (`packages/kit-*`): a sealed one is replaced by the target's files; a
+ * **Plugin packages** (`packages/plugin-*` the app installed, each held to its own release
+ * manifest and its lock row under `plugins`): never written, and the lock's `plugins` half is
+ * carried as it is. Each one not ejected is checked against the target release first
+ * (`./plugin-compat.mjs`); one that uses a kit member the target removed or broke refuses the
+ * upgrade, naming the members, before anything else is planned.
+ *
+ * **Sealed packages** (the kit's, `packages/kit-*`): a sealed one is replaced by the target's files; a
  * patched one is replaced and its patch carried to the target's files (exact lines, each hunk
  * where the release's own edits moved its lines: `applyFilePatchAcross`), then saved again against them; one patch that does not apply
  * refuses the whole upgrade, naming the patch and its hunks. An ejected one is the app's: never
@@ -67,21 +73,28 @@ import {
   stripKitOnlyWiring,
 } from './internal/upgrade-lib.mjs'
 import { readOwnership } from './ownership.mjs'
+import { comparePluginWithKit } from './plugin-compat.mjs'
 import {
   buildLock,
   byteOrder,
+  classifyPluginFolders,
   formatLock,
   hashBytes,
   isScaffoldPath,
   KIT_MANIFEST,
   KIT_MANIFEST_FORMAT,
+  lockPluginRow,
   PACKAGES_DIR,
   PATCHES_DIR,
   packageDigest,
+  packageKindOf,
+  pluginIdOf,
+  pluginPackageId,
   RELEASE_MANIFEST,
   readKitManifest,
   readLock,
   scaffoldHash,
+  sealedPackageOf,
 } from './release-manifest.mjs'
 import { runsCodeEntry } from './runs-code.mjs'
 import { applyFilePatchAcross, createFilePatch, formatPatch, parsePatch } from './unified-diff.mjs'
@@ -157,11 +170,11 @@ function scaffoldOf(tree) {
 // ------------------------------------------------------------------ rendering
 
 /** The written form of one tiers file for `tiers` over `treeDir`, or the text when it has none. */
-function tiersForm(rel, text, treeDir, tiers) {
+function tiersForm(rel, text, treeDir, tiers, hasTests = undefined) {
   if (!TIERS_FILES.includes(rel)) return text
   let edits
   try {
-    edits = writtenFormEdits(treeDir, tiers, { read: r => (r === rel ? text : null) })
+    edits = writtenFormEdits(treeDir, tiers, { read: r => (r === rel ? text : null), hasTests })
   } catch {
     return text // not JSON the tool can read: left as it is, and compared as it is
   }
@@ -317,7 +330,8 @@ export function appState(root) {
  *   workDir: string,
  *   format?: (files: Map<string, string>, label: string) => Map<string, string>,
  *   today?: string,
- * }} input
+ *   comparePlugin?: typeof comparePluginWithKit,
+ * }} input `comparePlugin` judges an installed plugin against the target (a test injects one)
  */
 export function planUpgrade(input) {
   const { root, workDir } = input
@@ -335,6 +349,7 @@ export function planUpgrade(input) {
     writes: [],
     diffs: [],
     packages: { swapped: [], added: [], removed: [], patched: [], ejected: [] },
+    plugins: [],
     copyOuts: [],
     scaffold: {
       replaced: [],
@@ -369,7 +384,18 @@ export function planUpgrade(input) {
   if (!baseManifest || !targetManifest)
     return refuse(plan, 'release', 'a release manifest cannot be read')
 
-  const ownership = readOwnership(kitManifest, { packages: Object.keys(baseManifest.packages) })
+  // The app's installed plugin packages: a folder sealed by a lock row or its own manifest, and a
+  // row whose folder is gone (kit:verify, a precondition, has refused that already).
+  const kitIds = Object.keys(baseManifest.packages)
+  const pluginIds = [
+    ...new Set([
+      ...classifyPluginFolders(root, { kitIds, lock }).sealed,
+      ...Object.keys(lock.plugins ?? {}).map(pluginPackageId),
+    ]),
+  ]
+    .filter(id => !kitIds.includes(id) && packageKindOf(id) === 'plugin')
+    .sort(byteOrder)
+  const ownership = readOwnership(kitManifest, { packages: [...kitIds, ...pluginIds] })
   if (ownership.problems.length > 0) {
     return refuse(
       plan,
@@ -386,7 +412,11 @@ export function planUpgrade(input) {
   )
   let targetTiers
   try {
-    targetTiers = testTiers(input.target.dir, { manifest: kitManifest, env: {} })
+    targetTiers = testTiers(input.target.dir, {
+      manifest: kitManifest,
+      env: {},
+      plugins: pluginIds,
+    })
   } catch {
     targetTiers = testTiers(input.target.dir, { manifest: asApp, env: {} })
   }
@@ -404,6 +434,16 @@ export function planUpgrade(input) {
       ]
     )
   }
+  // Installed plugins, against the target, before anything else is planned.
+  planPlugins(plan, {
+    root,
+    target,
+    pluginIds,
+    lock,
+    ownership,
+    compare: input.comparePlugin ?? comparePluginWithKit,
+  })
+  if (plan.refusals.length > 0) return finish(plan, 'refused')
   const lockPackages = {}
   planPackages(plan, { root, base, target, ownership, lockPackages })
   if (plan.refusals.length > 0) return finish(plan, 'refused')
@@ -425,6 +465,7 @@ export function planUpgrade(input) {
     kitManifest,
     asApp,
     seen,
+    pluginIds,
   })
   planRunsCode(plan, seen)
   planManifest(plan, { base, target, kitManifest, today })
@@ -435,6 +476,7 @@ export function planUpgrade(input) {
     manifest: targetManifest,
     manifestText: targetManifestText,
     packages: lockPackages,
+    plugins: lock.plugins, // as it is: a kit upgrade never changes a plugin's row
     scaffold,
     extra: lock,
   })
@@ -630,6 +672,77 @@ export function ignoredWrites(root, rels) {
     encoding: 'utf8',
   })
   return (r.stdout ?? '').split('\0').filter(Boolean).sort(byteOrder)
+}
+
+// ------------------------------------------------------------------ plugin packages
+
+/**
+ * Each installed plugin package against the target release. Never a write: a kit upgrade leaves a
+ * plugin package's bytes and its lock row as they are. A plugin the app ejected is the app's to
+ * keep fitting (`ejected`, not compared). A plugin that uses a kit member the target removed or
+ * broke refuses the upgrade (`plugin-incompatible`); one that cannot be compared is a warning in
+ * the plan and the report. A target release that ships a kit package under an installed plugin's
+ * folder name refuses too: the two would be one folder.
+ */
+function planPlugins(plan, { root, target, pluginIds, lock, ownership, compare }) {
+  for (const id of pluginIds) {
+    const pluginId = pluginIdOf(id)
+    const row = lockPluginRow(lock, id)
+    const pluginJson = readJsonAt(root, `${PACKAGES_DIR}/${id}/plugin.json`) ?? {}
+    const version =
+      readJsonAt(root, `${PACKAGES_DIR}/${id}/release.json`)?.plugin?.version ??
+      row?.version ??
+      null
+    const entry = { id: pluginId, package: id, version, status: null, members: [], reason: null }
+    plan.plugins.push(entry)
+    if (target.manifest.packages[id]) {
+      entry.status = 'incompatible'
+      entry.reason = `release ${target.version} ships a kit package at ${PACKAGES_DIR}/${id}`
+      plan.refusals.push({
+        code: 'plugin-clash',
+        reason: `release ${target.version} ships ${PACKAGES_DIR}/${id}, the folder of the installed plugin ${pluginId}`,
+        details: [],
+        ways: [
+          `pnpm plugin remove ${pluginId}   (the release's own ${id} then arrives with the upgrade)`,
+        ],
+      })
+      continue
+    }
+    if (ownership.packages[id]?.mode === 'eject') {
+      entry.status = 'ejected'
+      entry.reason = "ejected: the app's own, so its fit with the release is the app's to keep"
+      continue
+    }
+    const fit = compare(
+      {
+        id: pluginId,
+        package: id,
+        version,
+        uses: pluginJson.uses && typeof pluginJson.uses === 'object' ? pluginJson.uses : null,
+        hashes:
+          pluginJson.hashes && typeof pluginJson.hashes === 'object' ? pluginJson.hashes : null,
+        hashesFrom: typeof pluginJson.hashesFrom === 'string' ? pluginJson.hashesFrom : null,
+      },
+      { version: target.version, dir: target.dir }
+    )
+    entry.status = fit.status
+    entry.members = fit.members ?? []
+    entry.reason = fit.reason ?? null
+    const broken = entry.members.filter(m => m.change === 'removed' || m.change === 'breaking')
+    if (fit.status === 'incompatible' || broken.length > 0) {
+      entry.status = 'incompatible'
+      plan.refusals.push({
+        code: 'plugin-incompatible',
+        reason: `plugin ${pluginId}${version ? ` ${version}` : ''} uses kit members release ${target.version} removed or changed incompatibly`,
+        details: broken.map(m => `${m.member} (${m.change})`),
+        ways: [
+          `pnpm plugin upgrade ${pluginId}   (to a release of it that fits ${target.version}; \`pnpm plugin list --available\` lists them)`,
+          `pnpm kit:own ${id} eject --reason "…"   (the package becomes the app's, and keeping it fitting the kit is the app's work)`,
+          `pnpm plugin remove ${pluginId}`,
+        ],
+      })
+    }
+  }
 }
 
 // ------------------------------------------------------------------ sealed packages
@@ -986,7 +1099,10 @@ export function withOverrides(text, entries) {
 /**
  * Decide every scaffold file and return the lock's scaffold half as the upgrade leaves it.
  */
-function planScaffold(plan, { root, base, target, lock, format, kitManifest, asApp, seen }) {
+function planScaffold(
+  plan,
+  { root, base, target, lock, format, kitManifest, asApp, seen, pluginIds = [] }
+) {
   const baseFiles = scaffoldOf(base)
   const targetFiles = scaffoldOf(target)
   const scaffold = { ...(lock.scaffold ?? {}) }
@@ -1172,7 +1288,7 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
     const appNorm = app && app.kind !== 'directory' ? normalised(rel, app) : null
     return appNorm != null && lock.scaffold?.[rel] === hashOf(rel, appNorm)
   }
-  for (const rel of planTiersForm(plan, { root, target, kitManifest })) {
+  for (const rel of planTiersForm(plan, { root, target, kitManifest, pluginIds })) {
     // The tool's entries are not the app's change: a file untouched before stays untouched.
     const planned = plan.writes.find(w => w.path === rel)
     if (plan.scaffold.replaced.some(r => r.path === rel) || wasUntouched(rel)) {
@@ -1221,13 +1337,18 @@ function planRunsCode(plan, seen) {
  * rest, the target's new packages included. A file the plan replaced was rendered that way; a file
  * the app kept gets only the tool's entries rewritten, as `test-tiers --write` would.
  */
-function planTiersForm(plan, { root, target, kitManifest }) {
+function planTiersForm(plan, { root, target, kitManifest, pluginIds = [] }) {
   let tiers
   try {
-    tiers = testTiers(target.dir, { manifest: kitManifest, env: {} })
+    tiers = testTiers(target.dir, { manifest: kitManifest, env: {}, plugins: pluginIds })
   } catch {
     return []
   }
+  // A kit package's tests are in the release; an installed plugin package's in the app.
+  const hasTests = (id, kind) =>
+    existsSync(
+      path.join(pluginIds.includes(id) ? root : target.dir, PACKAGES_DIR, id, 'tests', kind)
+    )
   const edited = []
   for (const rel of TIERS_FILES) {
     const planned = plan.writes.find(w => w.path === rel)
@@ -1238,7 +1359,7 @@ function planTiersForm(plan, { root, target, kitManifest }) {
         ? readFileSync(path.join(root, rel), 'utf8')
         : null
     if (text == null) continue
-    const next = tiersForm(rel, text, target.dir, tiers)
+    const next = tiersForm(rel, text, target.dir, tiers, hasTests)
     if (next === text) continue
     if (planned) planned.bytes = Buffer.from(next, 'utf8')
     else write(plan, rel, { kind: 'file', bytes: Buffer.from(next, 'utf8') }, 'tiers')
@@ -1355,7 +1476,7 @@ function planReport(plan, { root, base, target, ownership }) {
   // A workspace package.json the plan does not replace, whose dependencies on kit packages the
   // release changes.
   for (const rel of target.files.filter(
-    f => /(^|\/)package\.json$/.test(f) && !f.startsWith(`${PACKAGES_DIR}/kit-`)
+    f => /(^|\/)package\.json$/.test(f) && !sealedPackageOf(f)
   )) {
     if (plan.writes.some(w => w.path === rel)) continue
     const deps = dir => {

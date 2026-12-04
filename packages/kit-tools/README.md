@@ -175,6 +175,33 @@ the app's gate, unless its patch changes its `package.json`. A package opened fo
 `patches/<package>.patch` yet is checked as sealed, with a note, and an edit in it asks for
 `kit:own <package> patch --save`.
 
+**Plugin packages.** A sealed package is any folder under `packages/kit-*` or
+`packages/plugin-*` (one rule, `SEALED_PACKAGE_RE` in `src/upgrade/release-manifest.mjs`, built
+from the two prefixes in `src/repository/source-roots.mjs`). An installed plugin is sealed by its
+own release manifest, the `release.json` at the plugin package's root: the kit manifest's format with `plugin:
+{ id, name, version }` in place of `kit`, exactly one package (`plugin-<id>`), and `scaffold`, the
+app path → sha256 of each file under the package's `scaffold/` (those files are also in the
+package's `files`, so they are sealed where they ship; the map says where `plugin add` lays them).
+It leaves itself out of its own list, as the kit's does. `buildPluginRelease` writes it; a plugin
+release generates it, never a person. The lock gains `plugins`, by id: `{ version, source: { repo,
+commit }, manifest, shipped, patched?, scaffold }`, where `manifest` is the sha256 of the plugin's
+`release.json` bytes, `shipped` the package digest as released, and `scaffold` the hashes as born.
+A kit upgrade carries `plugins` through untouched; the lock stays `format: 1` (a reader keeps a key
+it does not know). A plugin folder the kit's own manifest lists (the vendored example) is the
+kit's. A folder with neither a `release.json` nor a lock row is the app's own plugin: not sealed,
+not checked, left to the app.
+
+`kit:verify` checks each installed plugin package against its own manifest (checks 1–3 and the
+dependency check, as for a kit package), and first that manifest against the lock: a lock row with
+no folder is `package-missing`, a manifest with no lock row `unknown-plugin`, a manifest that does
+not hash as the lock records (or whose digest is not the shipped one) `manifest-changed`, one that
+is gone `manifest-missing`, and one it cannot read (a path with `..`, absolute, a case twin, a
+scaffold path inside `packages/` or on a record the app keeps, a listed file or the manifest
+reached through a symlink, a digest that does not match its own files) `manifest-unreadable`. The
+report names each plugin package with its id and version (`plugin-orders (sealed, plugin orders
+1.2.0)`), lists the app's own plugins as unsealed and not checked, and `--json` carries `kind:
+'kit'|'plugin'` on every package and a `plugins` list (`{ id, package, version, state }`).
+
 ### The ownership record and `kit:own`
 
 `.rocketflare.json` `ownership` is what the app has taken from the sealed packages, and
@@ -210,6 +237,13 @@ nothing to do; 1 refused (the reason and what to run instead); 2 a usage error. 
 writes its files, the record, the lock's package half, the test tiers (`gate/test-tiers.mjs`,
 for patch and eject), formats what it wrote with Biome, and runs `kit:verify`.
 
+An installed plugin's package is owned the same way, by its folder name: `kit:own plugin-orders
+patch|eject|release`, `kit:own plugin-orders/src/server.ts copy-out` (home `apps/web/src/own/
+plugin-orders/`), the patch at `patches/plugin-orders.patch` and its digest in the lock's
+`plugins.orders.patched`. Its shipped bytes come from the tree, the patch, or git; a plugin has no
+upgrade mirror yet. A plugin package whose manifest does not hash as the lock says is refused
+until `kit:verify` is clean. The app's own plugin has nothing to own (`kit:own` says so).
+
 - **copy-out** copies a public `src/` module to `<home>/own/<package>/<file less src/>`, the
   home being `apps/web/src` for server and shared code, `apps/web/src/ui` for kit-ui,
   `apps/cli/src` for kit-cli, `apps/evals` for kit-evals, `apps/web/tests` for the test kit
@@ -226,7 +260,10 @@ for patch and eject), formats what it wrote with Biome, and runs `kit:verify`.
   the patch file.
 - **eject** records the package as the app's; a patch file it had is deleted (its edits stay in
   the tree). Ejecting `kit-tools` is allowed, but then `kit:upgrade` will refuse.
-- **eject every package** (`--all eject`) is leaving the kit. The gate runs every package's tests
+- **eject every package** (`--all eject`) ejects every *kit* package, and is leaving the kit.
+  Installed plugin packages stay sealed (the plan names them): a plugin is released on its own
+  clock by its own author, and ejecting it is a separate choice per plugin. `leftTheKit` asks about
+  kit packages only, so an app with plugins installed can still leave the kit. The gate runs every package's tests
   over the app, `kit:verify` says the app has left the kit and checks nothing, and two tools stand
   down by themselves (`leftTheKit` in `src/upgrade/ownership.mjs`, asked with the packages in
   the tree): the guard stops steering scaffold edits but still refuses generated files, and the
@@ -259,7 +296,9 @@ usage.
    `overrides` well formed; kit-tools not ejected (the app owns its upgrader: `pnpm kit:own
    kit-tools release --apply` gives it back); `kit:verify` clean (a difference in a sealed package
    the app does not own refuses, with the verify report); `kit.repo` set and readable; the target
-   a release tag not older than the app's (the same one prints `Already on …` and exits 0). Every
+   a release tag not older than the app's (the same one prints `Already on …` and exits 0). The
+   plan (step 4) adds two for installed plugins: the target ships a package in a plugin's folder
+   (`plugin-clash`), or a plugin does not fit the target (`plugin-incompatible`). Every
    refusal the code can print, with its way out, is tabled in `/rf-upgrade` step 2.
 2. **Fetch** `kit.repo` (the kit's repository, or a mirror carrying its release tags) into
    `.upgrade/kit.git` (a blobless bare mirror). A tag `kit.repo` now names at another commit than
@@ -304,6 +343,16 @@ usage.
    it cannot write as the disk will be once its deletions (which go first) are done: through a
    symlink, a file where a folder must be, a folder in the app, a read-only folder (`path`); and a
    write the app's `.gitignore` hides, which git would neither show nor undo (`ignored-path`).
+   **Installed plugins**, first of all: the upgrade never writes a plugin package or its lock row.
+   Each one the app has not ejected is put to `comparePluginWithKit(plugin, kit)`
+   (`src/upgrade/plugin-compat.mjs`; injected as `planUpgrade`'s `comparePlugin`, or
+   `runUpgrade`'s option of the same name): the plugin's id, package, version and, from its
+   `plugin.json`, the kit members it `uses`, their `hashes` and `hashesFrom`, against the target
+   release's tree. `incompatible`, or a member `removed` or `breaking`, refuses `--apply`
+   (`plugin-incompatible`, the members named, the ways out: `pnpm plugin upgrade`, `kit:own
+   plugin-<id> eject`, `pnpm plugin remove`). Until the release carries an API table the comparer
+   answers `cannot-compare`, printed as a `warning:` line by the plan and before an apply, never a
+   refusal.
 5. **Write**, then run: `pnpm install`, `plugin-api-doc`, `unit-doors`, `pnpm types`,
    `drizzle-kit generate --name kit-<version, dots as dashes>` (a migration file; no database is
    touched: run `pnpm db:migrate` yourself after),
@@ -336,12 +385,14 @@ rule, trigger, change: replaced|added|removed|leftAlone, scaffold, diff, scripts
 `packages`
 (`swapped`, `added`, `removed`, `patched`, `ejected`), `copyOuts`, `scaffold` (`replaced`,
 `added`, `removed`, `changedByApp`, `ownSinceBirth`, `deletedByApp`, `keptRemovedByKit`,
-`appFileThere`, `skippedSurface`), `manifestKeys`, `regenerated`, `dependencies`, `database`,
+`appFileThere`, `skippedSurface`), `plugins` (`[{id, package, version, status:
+compatible|incompatible|cannot-compare|ejected, members, reason}]`), `manifestKeys`, `regenerated`, `dependencies`, `database`,
 `exportChanges`, `notes`, `commands`, `writes`, `diffs`, `authentication`, `undo`, `run`.
 
 Fixed in 1.0.0, because an older release's upgrader runs a newer one: the bin path, the
-`KIT_UPGRADE_ROOT` hand-over with `--no-fetch`, the mirror layout, the lock's format, and the
-report JSON's fields (added to, never renamed).
+`KIT_UPGRADE_ROOT` hand-over with `--no-fetch`, the mirror layout, the lock's format (the
+`plugins` key and its row's fields included), the plugin release manifest's shape, and the report
+JSON's fields (added to, never renamed).
 
 ## Where a new thing goes
 

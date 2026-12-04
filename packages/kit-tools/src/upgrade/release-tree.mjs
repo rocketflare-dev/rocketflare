@@ -38,11 +38,12 @@ import {
   byteOrder,
   hashBytes,
   hashPath,
+  ownManifestOf,
   PACKAGES_DIR,
   packageDigest,
   RELEASE_MANIFEST,
   readReleaseManifest,
-  SEALED_PACKAGE_RE,
+  sealedPackageOf,
 } from './release-manifest.mjs'
 
 /** The folder every upgrade artifact lives under; the kit's `.gitignore` ignores it. */
@@ -280,11 +281,10 @@ export function verifyReleaseTree(dir, files, { version = null } = {}) {
   }
   const inTree = {}
   for (const rel of files) {
-    const parts = rel.split('/')
-    if (parts[0] !== PACKAGES_DIR || parts.length < 3 || !SEALED_PACKAGE_RE.test(parts[1])) continue
-    if (rel === RELEASE_MANIFEST) continue
-    inTree[parts[1]] ??= {}
-    inTree[parts[1]][parts.slice(2).join('/')] = hashPath(path.join(dir, rel))
+    const placed = sealedPackageOf(rel)
+    if (!placed || placed.file === ownManifestOf(placed.id)) continue
+    inTree[placed.id] ??= {}
+    inTree[placed.id][placed.file] = hashPath(path.join(dir, rel))
   }
   for (const id of Object.keys(inTree)) {
     if (!(id in manifest.packages)) problems.push(`${PACKAGES_DIR}/${id} is not in the manifest`)

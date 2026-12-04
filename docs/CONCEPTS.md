@@ -2823,8 +2823,14 @@ agent: `/rf-upgrade`.
   (13.7).
 - **Plugins.** A plugin is a unit with two parts: an engine (tables, services, tools, jobs,
   components) and a scaffold (routes, pages, nav, tests), recorded by its manifest's `scaffold` and
-  `entries` keys (§16). Its engine is not yet a sealed package: `packages/plugin-*` is sealed by the
-  guard by rule, but `kit:verify` and `kit:own` know `kit-*` packages only.
+  `entries` keys (§16). An installed plugin's engine is a sealed package, `packages/plugin-<id>/`,
+  sealed by its own release manifest (`packages/plugin-<id>/release.json`, keyed `plugin` where the
+  kit's is keyed `kit`) and the lock's `plugins.<id>` row (version, source, the manifest's hash,
+  the digest as shipped and as patched, the scaffold as born). `kit:verify`, `kit:own plugin-<id>`
+  and the guard treat it as they treat a kit package; a kit upgrade never writes it (13.7). A
+  `packages/plugin-*` folder with neither a release manifest nor a lock row is the app's own
+  plugin: not sealed, not checked. Known gap: `plugin add` does not yet write the manifest and the
+  row, and a kit upgrade cannot yet tell whether a plugin fits the target (13.7).
 
 ### 13.2 `kit:verify`: the seal
 
@@ -2861,7 +2867,9 @@ lock or `.rocketflare.json` of a format newer than it reads, line endings git re
 (`core.autocrlf`, with the command that checks the files out again), or an `ownership` or
 `overrides` record it cannot read. A patch with a part outside its package (`..`, another
 package) or a rename is reported as unreadable, a difference (exit 1). It needs no git: without one it walks the
-folders. `--save` records the packages in the lock once the tree is clean. In the kit repository
+folders. An installed plugin package is checked against its own release manifest, and that
+manifest against the lock's hash of it; the report names it `plugin-<id> (… plugin <id>
+<version>)` and lists the app's own plugins as not checked. `--save` records the packages in the lock once the tree is clean. In the kit repository
 it holds the tree to the committed manifest, so an edit under `packages/kit-*` is followed by
 regenerating it (CONTRIBUTING.md, "The release manifest").
 
@@ -2930,7 +2938,9 @@ rather than misread it. A 0.x
 
 ### 13.4 Leaving the kit
 
-`pnpm kit:own --all eject --reason "…" --apply` ejects every package, kit-tools included. The app
+`pnpm kit:own --all eject --reason "…" --apply` ejects every kit package, kit-tools included
+(an installed plugin's package stays sealed: it is ejected on its own, `kit:own plugin-<id>
+eject`). The app
 keeps working: nothing is sealed, `kit:verify` says the app has left the kit and checks nothing,
 and the gate runs every package's tests over the app (the kit's CI proves this on a renamed copy).
 Two things stand down by themselves, and `kit:own` says so: the guard stops steering scaffold
@@ -3020,7 +3030,12 @@ only (git on macOS or Windows records no change); a package the release removes 
 a piece of it; a patch that does not apply; a write through a symlink, onto a file where a folder
 must be, or into a folder that is read-only; and a write to a path the app's `.gitignore` ignores,
 which git would neither show nor undo. Every path is checked as the plan leaves the disk, its
-deletions done first.
+deletions done first. **Installed plugins**: the upgrade never writes a plugin package or its lock
+row; it asks of each plugin the app has not ejected whether it fits the target
+(`comparePluginWithKit`, `packages/kit-tools/src/upgrade/plugin-compat.mjs`), and one that does not
+refuses `--apply` (`plugin-incompatible`), as does a target that ships a package in a plugin's
+folder (`plugin-clash`). Known gap: until releases carry an API table the answer is
+`cannot-compare`, a warning in the plan and before an apply, never a refusal.
 
 **What happens to each kind of file:**
 

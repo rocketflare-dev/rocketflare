@@ -26,6 +26,7 @@
  * values from the names it was given (`applyBrand`).
  */
 import { applyHue, hueOf } from '../../design/brand.mjs'
+import { SEALED_PACKAGE_RE } from '../../upgrade/release-manifest.mjs'
 
 /** What the kit calls itself today — the left-hand side of every replacement. */
 export const KIT = Object.freeze({
@@ -375,11 +376,14 @@ export function isLicenceFile(relPath) {
 }
 
 /**
- * A sealed package's folder, `packages/kit-<name>/`: never translated. Its bytes are the release's
- * in every app (`kit:verify` checks them against `packages/kit-tools/release.json`), and it names
- * nothing of the app's: the app's names reach it at run time.
+ * A sealed package's folder, `packages/kit-<name>/` or `packages/plugin-<id>/` (the release
+ * manifest's one rule, `SEALED_PACKAGE_RE`): never translated. Its bytes are the release's in every
+ * app (`kit:verify` checks them against the kit's or the plugin's own release manifest), and it
+ * names nothing of the app's: the app's names reach it at run time.
  */
-export const SEALED_PACKAGE_PATH = /^packages\/kit-[a-z0-9]+(?:-[a-z0-9]+)*\//
+export const SEALED_PACKAGE_PATH = new RegExp(
+  `^packages/${SEALED_PACKAGE_RE.source.replace(/^\^/, '').replace(/\$$/, '')}/`
+)
 
 export function isExcluded(relPath) {
   const p = relPath.replaceAll('\\', '/')

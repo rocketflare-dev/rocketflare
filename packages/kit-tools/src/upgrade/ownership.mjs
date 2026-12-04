@@ -10,8 +10,9 @@
  *     "kit-ui":                         { "mode": "eject", "reason": "…", "since": "1.0.0" }
  *     "kit-ui/src/components/Card.tsx": { "mode": "copy-out", "to": "apps/web/src/ui/own/kit-ui/components/Card.tsx", "since": "1.0.0" }
  *
- * - The key is a sealed package id (`kit-<name>`) for `patch` and `eject`, which take a whole
- *   package, and a file inside one (`<id>/<path in the package>`) for `copy-out`.
+ * - The key is a sealed package id (`kit-<name>`, or `plugin-<id>` for an installed plugin's
+ *   package) for `patch` and `eject`, which take a whole package, and a file inside one
+ *   (`<id>/<path in the package>`) for `copy-out`. Both kinds share the one map.
  * - `mode` is `copy-out`, `patch` or `eject`.
  * - `reason` says what the app needed and why, required for `patch` and `eject`, optional for
  *   `copy-out` (the copy is the app's file, and says so itself).
@@ -34,7 +35,14 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
-import { byteOrder, KIT_MANIFEST, SEALED_PACKAGE_RE } from './release-manifest.mjs'
+import {
+  byteOrder,
+  KIT_MANIFEST,
+  PACKAGES_DIR,
+  packageKindOf,
+  SEALED_PACKAGE_RE,
+  sealedPackageOf,
+} from './release-manifest.mjs'
 
 /** The three ways an app owns a piece of a sealed package. */
 export const OWNERSHIP_MODES = Object.freeze(['copy-out', 'patch', 'eject'])
@@ -57,7 +65,7 @@ const FIELD_ORDER = ['mode', 'kind', 'reason', 'since', 'to']
 
 /** The `$ownership` / `$overrides` notes `.rocketflare.json` carries beside the two keys. */
 export const OWNERSHIP_NOTE =
-  'The pieces of the sealed kit packages (`packages/kit-*`) this app has taken as its own, written by `pnpm kit:own` (docs/CONCEPTS.md §13): `{ "<package>": { mode: "patch"|"eject", kind?, reason, since } }` for a whole package (a patch\'s diff is `patches/<package>.patch`), `{ "<package>/<file>": { mode: "copy-out", to, since } }` for one file copied into the app. `pnpm kit:verify` checks the rest is the release\'s; `kit:own <piece> release` gives a piece back.'
+  'The pieces of the sealed packages (the kit\'s `packages/kit-*`, and installed plugins\' `packages/plugin-*`) this app has taken as its own, written by `pnpm kit:own` (docs/CONCEPTS.md §13): `{ "<package>": { mode: "patch"|"eject", kind?, reason, since } }` for a whole package (a patch\'s diff is `patches/<package>.patch`), `{ "<package>/<file>": { mode: "copy-out", to, since } }` for one file copied into the app. `pnpm kit:verify` checks the rest is the release\'s; `kit:own <piece> release` gives a piece back.'
 export const OVERRIDES_NOTE =
   'Third-party versions this app resolves instead of the ones the kit release was tested with: `{ "<dependency>": { version, reason, since? } }`. `pnpm kit:verify` accepts exactly that version for that name, and an upgrade re-applies it.'
 
@@ -82,7 +90,10 @@ export function appPathProblem(rel) {
   if (rel.split('/').some(part => part === '' || part === '.' || part === '..')) {
     return 'must not climb out with `..`'
   }
-  if (/^packages\/kit-/.test(rel)) return 'must be in the app, not inside a sealed package'
+  const [top, folder] = rel.split('/')
+  if (top === PACKAGES_DIR && packageKindOf(folder) !== null) {
+    return 'must be in the app, not inside a sealed package'
+  }
   return null
 }
 
@@ -103,7 +114,9 @@ export function ownershipProblems(ownership, packages = null) {
     const at = `ownership["${key}"]`
     const parsed = parseOwnershipKey(key)
     if (!parsed) {
-      problems.push(`${at}: the key must be a package id (kit-ai) or a file in one (kit-ui/src/…)`)
+      problems.push(
+        `${at}: the key must be a package id (kit-ai, plugin-orders) or a file in one (kit-ui/src/…)`
+      )
       continue
     }
     if (packages && !packages.includes(parsed.id)) {
@@ -231,20 +244,26 @@ export function packageMode(kitManifest, id) {
 
 /**
  * Whether the app has left the kit: it has kit packages, and `ownership` records every one of them
- * as ejected. Nothing is then sealed and no release is taken, so the tools that exist for the seal
- * and for upgrades stand down by themselves: the guard stops steering scaffold edits and the
- * update check stops offering releases. `kit:own <package> release` on any one of them brings both
- * back. `packages` is the list of kit packages in the tree (`kitPackages` in the test tiers).
+ * as ejected. Nothing of the kit is then sealed and no kit release is taken, so the tools that
+ * exist for the kit's seal and its upgrades stand down by themselves: the guard stops steering
+ * scaffold edits and the update check stops offering releases. `kit:own <package> release` on any
+ * one of them brings both back. `packages` is the list of kit packages in the tree (`kitPackages`
+ * in the test tiers); a plugin package in it is not counted.
+ *
+ * Installed plugin packages do not change the answer: a plugin is released on its own clock and
+ * from its own repository, so an app that took every kit package keeps its plugins sealed (the
+ * guard still refuses edits to them, `kit:verify` still checks them) until it ejects each one.
  * @param {unknown} kitManifest
  * @param {readonly string[]} packages
  */
 export function leftTheKit(kitManifest, packages) {
-  return packages.length > 0 && packages.every(id => packageMode(kitManifest, id) === 'eject')
+  const kit = packages.filter(id => packageKindOf(id) === 'kit')
+  return kit.length > 0 && kit.every(id => packageMode(kitManifest, id) === 'eject')
 }
 
 /** The one line that says what leaving the kit changes, for `kit:own` and the guard. */
 export const LEFT_THE_KIT_LINE =
-  'Every kit package is ejected, so this app has left the kit: nothing is sealed and no kit release is taken. The guard stops steering scaffold edits (it still refuses hand edits to generated files) and the update check stops offering releases; `pnpm kit:own <package> release` on any package brings both back (docs/CONCEPTS.md §13).'
+  'Every kit package is ejected, so this app has left the kit: nothing of the kit is sealed and no kit release is taken. The guard stops steering scaffold edits (it still refuses hand edits to generated files, and edits to an installed plugin package it has not ejected) and the update check stops offering releases; `pnpm kit:own <package> release` on any package brings both back (docs/CONCEPTS.md §13).'
 
 // ------------------------------------------------------------------ the writer
 
@@ -322,7 +341,7 @@ export function writeKitManifestFile(root, manifest) {
  *   returned in `dropped` so the caller can show its reason before it goes.
  *
  * `packageOf(path)` places a path in a package (`{ id }` or null); the default reads the path as it
- * stands (`packages/kit-<id>/…`). A 0.x copy's paths are older (`apps/web/src/…`): the replant
+ * stands (`packages/kit-<id>/…`, `packages/plugin-<id>/…`). A 0.x copy's paths are older (`apps/web/src/…`): the replant
  * passes the map from the release it replants from.
  * @param {unknown} localEdits
  * @param {{ since: string, packageOf?: (p: string) => { id: string } | null,
@@ -332,8 +351,8 @@ export function convertLocalEdits(localEdits, options) {
   const packageOf =
     options.packageOf ??
     (p => {
-      const m = /^packages\/(kit-[a-z0-9]+(?:-[a-z0-9]+)*)\//.exec(p)
-      return m ? { id: m[1] } : null
+      const placed = sealedPackageOf(p)
+      return placed ? { id: placed.id } : null
     })
   const ownership = { ...(options.existing ?? {}) }
   const converted = []

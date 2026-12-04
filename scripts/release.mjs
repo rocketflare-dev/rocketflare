@@ -821,13 +821,24 @@ async function staleLedgerFiles(repoRoot) {
   ).map(([file]) => file)
 }
 
-/** Files git would track under `packages/kit-*` that are not committed: none may be at a release. */
+/**
+ * Files git would track under a sealed package folder (`packages/kit-*`, and a vendored
+ * `packages/plugin-*`) that are not committed: none may be at a release.
+ */
 export function untrackedPackageFiles(repoRoot) {
   // Not a git checkout (a test's scratch tree): nothing can be tagged, so nothing to hold back.
   if (!existsSync(path.join(repoRoot, '.git'))) return []
   const out = execFileSync(
     'git',
-    ['ls-files', '--others', '--exclude-standard', '-z', '--', 'packages/kit-*'],
+    [
+      'ls-files',
+      '--others',
+      '--exclude-standard',
+      '-z',
+      '--',
+      'packages/kit-*',
+      'packages/plugin-*',
+    ],
     { cwd: repoRoot, encoding: 'utf8' }
   )
   return out.split('\0').filter(Boolean).sort()
@@ -1202,7 +1213,7 @@ async function main(argv) {
   }
   if (untracked.length > 0) {
     warn(
-      'error: untracked files under packages/kit-*: release.json would list them and the tag would not hold them. Commit or delete them first:',
+      'error: untracked files under packages/kit-* or packages/plugin-*: release.json would list them and the tag would not hold them. Commit or delete them first:',
       ...untracked.map(f => `  ${f}`)
     )
     return 1

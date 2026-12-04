@@ -9,6 +9,10 @@ export const HASH_ALGORITHM: 'sha256'
 export const PACKAGES_DIR: string
 export const SEALED_PACKAGE_RE: RegExp
 export const RELEASE_MANIFEST: string
+/** `release.json`: a plugin package's own manifest, at its root. */
+export const PLUGIN_RELEASE_FILE: string
+/** `scaffold`: inside a plugin package, the files laid into the app at their path below it. */
+export const PLUGIN_SCAFFOLD_DIR: string
 export const LOCK_FILE: string
 export const KIT_MANIFEST: string
 export const PATCHES_DIR: string
@@ -48,6 +52,34 @@ export interface LockPackage {
   [key: string]: unknown
 }
 
+/** One installed plugin's row in the lock, keyed by its id (`orders`). */
+export interface LockPlugin {
+  version: string
+  source: { repo: string | null; commit: string | null; [key: string]: unknown }
+  /** sha256 of `packages/plugin-<id>/release.json`'s bytes. */
+  manifest: string
+  /** The package's digest as shipped. */
+  shipped: string
+  /** The package's digest as patched, once a patch is saved. */
+  patched?: string
+  /** The scaffold files as born: app path → sha256. */
+  scaffold: FileHashes
+  [key: string]: unknown
+}
+
+/** A plugin release's manifest: the kit manifest's format, `plugin` in place of `kit`. */
+export interface PluginReleaseManifest {
+  $purpose?: string
+  format: number
+  hash: 'sha256'
+  plugin: { id: string; name: string; version: string; [key: string]: unknown }
+  /** Exactly one package, `plugin-<id>`. */
+  packages: Record<string, ReleasePackage>
+  /** App path → sha256 of the package's `scaffold/<app path>`. */
+  scaffold: FileHashes
+  [key: string]: unknown
+}
+
 export interface Lock {
   $purpose?: string
   format: number
@@ -56,6 +88,8 @@ export interface Lock {
   /** sha256 of `packages/kit-tools/release.json`'s bytes. */
   manifest: string
   packages: Record<string, LockPackage>
+  /** Installed plugins, by id: absent until one is installed. A kit upgrade carries it as it is. */
+  plugins?: Record<string, LockPlugin>
   scaffold: FileHashes
   [key: string]: unknown
 }
@@ -73,6 +107,10 @@ export function byteOrder(a: string, b: string): number
 export function sortedHashes(hashes: FileHashes): FileHashes
 export function packageDigest(files: FileHashes): string
 export function sealedPackageOf(rel: string): { id: string; file: string } | null
+export function packageKindOf(id: string): 'kit' | 'plugin' | null
+export function pluginIdOf(id: string): string | null
+export function pluginPackageId(pluginId: string): string
+export function ownManifestOf(id: string): string | null
 export function isGitCheckout(root: string): boolean
 export function sealedPackageFolders(root: string): string[]
 export function listSealedFiles(root: string, options?: { lister?: 'git' | 'walk'; ignored?: boolean }): Listing
@@ -91,10 +129,28 @@ export function buildReleaseManifest(
   root: string,
   options?: { lister?: 'git' | 'walk'; listing?: Listing }
 ): ReleaseManifest
-export function formatReleaseManifest(manifest: ReleaseManifest): string
+export function formatReleaseManifest(manifest: ReleaseManifest | PluginReleaseManifest): string
 export function readReleaseManifest(
   root: string
 ): { manifest: ReleaseManifest; text: string } | RecordError
+export function scaffoldPathProblem(rel: string): string | null
+export function listPackageFiles(
+  dir: string,
+  options?: { lister?: 'git' | 'walk' }
+): { lister: 'git' | 'walk'; files: string[] }
+export function buildPluginRelease(
+  dir: string,
+  options?: { id?: string; dependencies?: Record<string, LockfileEntry>; lister?: 'git' | 'walk' }
+): PluginReleaseManifest
+export function pluginManifestProblem(value: unknown, id: string, root?: string | null): string | null
+export function readPluginReleaseManifest(
+  root: string,
+  id: string
+): { manifest: PluginReleaseManifest; text: string } | RecordError
+export function classifyPluginFolders(
+  root: string,
+  options?: { kitIds?: string[]; lock?: Lock | null }
+): { kit: string[]; sealed: string[]; appOwned: string[] }
 export function scaffoldFiles(root: string): string[]
 export function scaffoldHash(rel: string, bytes: Uint8Array): string
 export function hashScaffold(root: string, files?: string[]): FileHashes
@@ -102,6 +158,8 @@ export function buildLock(input: {
   manifest: ReleaseManifest
   manifestText: string
   packages: Record<string, LockPackage>
+  /** The plugins half, carried as given; absent: `extra.plugins`; null: none. */
+  plugins?: Record<string, LockPlugin> | null
   scaffold: FileHashes
   extra?: Record<string, unknown>
 }): Lock
@@ -111,6 +169,19 @@ export function readLock(root: string): { lock: Lock; text: string } | RecordErr
 export function setLockPackages(
   root: string,
   changes: Record<string, { patched: string | null }>
+): { written: string | null } | RecordError
+export function orderPluginRow(row: Record<string, unknown>): LockPlugin
+export function pluginLockRow(input: {
+  manifest: PluginReleaseManifest
+  text: string
+  source?: { repo: string | null; commit: string | null }
+}): LockPlugin
+export function lockPluginRow(lock: Lock | null | undefined, id: string): LockPlugin | null
+export function lockPatchedOf(lock: Lock | null | undefined, id: string): string | null
+export function setLockPlugin(
+  root: string,
+  pluginId: string,
+  row: LockPlugin | null
 ): { written: string | null } | RecordError
 export function bornLock(root: string): Lock
 export function readKitManifest(root: string): Record<string, unknown> | null

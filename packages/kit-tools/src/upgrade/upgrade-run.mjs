@@ -147,7 +147,8 @@ export function spawnRunner(root) {
  *   warn?: (line: string) => void,
  *   afterWrite?: (index: number, rel: string) => void,
  *   today?: string,
- * }} options
+ *   comparePlugin?: import('./plugin-compat.mjs').comparePluginWithKit,
+ * }} options `comparePlugin` judges each installed plugin against the target (tests inject one)
  * @returns {{ exitCode: number, plan?: any, report?: { md: string, json: string } }}
  */
 export function runUpgrade(options) {
@@ -345,6 +346,7 @@ export function runUpgrade(options) {
     workDir,
     format: options.format,
     today: options.today,
+    comparePlugin: options.comparePlugin,
   })
   const rootRel = `${UPGRADE_DIR}/${target}`
   if (plan.status === 'refused') {
@@ -368,6 +370,8 @@ export function runUpgrade(options) {
     )
     return { exitCode: EXIT.ok, plan, report }
   }
+  // An installed plugin this release could not be compared with: said before any write.
+  for (const line of pluginWarnings(plan)) warn(line)
   return applyPlan({
     root,
     plan,
@@ -390,6 +394,13 @@ export function runsCodeOutput(plan, rootRel) {
   return ['', `${RUNS_CODE_HEADING} (${plan.runsCode.length}):`, RUNS_CODE_INTRO, ...lines]
 }
 
+/** One `warning:` line per installed plugin the target could not be compared with. */
+function pluginWarnings(plan) {
+  return (plan.plugins ?? [])
+    .filter(x => x.status === 'cannot-compare')
+    .map(x => `  warning: ${x.id}: ${x.reason}`)
+}
+
 /** A few lines a person reads first. */
 export function summaryLines(plan) {
   const s = plan.scaffold
@@ -401,6 +412,12 @@ export function summaryLines(plan) {
     `  copied-out originals changed: ${plan.copyOuts.length}`,
     `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
     `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
+    ...((plan.plugins ?? []).length
+      ? [
+          `  plugins (never written): ${(plan.plugins ?? []).map(x => `${x.id} ${x.status}`).join(', ')}`,
+          ...pluginWarnings(plan),
+        ]
+      : []),
   ]
 }
 

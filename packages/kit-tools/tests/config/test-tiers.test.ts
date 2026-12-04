@@ -102,6 +102,25 @@ describe('which packages', () => {
     expect(() => sealedOverride('kit-aj', PACKAGES)).toThrow(/no package kit-aj/)
   })
 
+  it("an app's installed plugin package is sealed like a kit package; its own plugin is not tiered", () => {
+    write('packages/plugin-orders/release.json', '{}\n')
+    write('packages/plugin-orders/tests/config/o.test.ts', '')
+    write('packages/plugin-mine/tests/config/m.test.ts', '')
+    const sealed = testTiers(root, { env: {}, manifest: APP })
+    expect(sealed.packages).toEqual([...PACKAGES, 'plugin-orders'])
+    expect(sealed.skipped).toContain('plugin-orders')
+    expect(biomeSkips(sealed)).toContain('!packages/plugin-orders')
+    expect(biomeSkips(sealed)).not.toContain('!packages/plugin-mine')
+    const patched = testTiers(root, { env: {}, manifest: app({ 'plugin-orders': patch }) })
+    expect(patched.collected).toEqual(['plugin-orders'])
+    expect(packageTestDirs(root, 'config', patched)).toEqual([
+      path.join(root, 'packages/plugin-orders/tests/config'),
+    ])
+    // The kit repository collects every sealed folder of both kinds, one glob per prefix.
+    const kit = testTiers(root, { env: {}, manifest: KIT })
+    expect(kit.collected).toEqual([...PACKAGES, 'plugin-mine', 'plugin-orders'])
+  })
+
   it('a checkout with no manifest reads as an app that owns nothing', () => {
     expect(testTiers(root, { env: {} }).repository).toBe('app')
     expect(testTiers(root, { env: {} }).collected).toEqual([])

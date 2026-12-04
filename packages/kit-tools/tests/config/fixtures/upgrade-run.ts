@@ -5,6 +5,7 @@
 import { execFileSync } from 'node:child_process'
 import { readdirSync, readFileSync, readlinkSync, statSync } from 'node:fs'
 import path from 'node:path'
+import type { comparePluginWithKit } from '../../../src/upgrade/plugin-compat.mjs'
 import { identityFormatter } from '../../../src/upgrade/upgrade-plan.mjs'
 import { runUpgrade } from '../../../src/upgrade/upgrade-run.mjs'
 import type { Copy } from './upgrade-kit'
@@ -24,6 +25,7 @@ export function upgrade(
     fail?: string
     format?: (files: Map<string, string>, label: string) => Map<string, string>
     afterWrite?: (index: number, rel: string) => void
+    comparePlugin?: typeof comparePluginWithKit
   } = {}
 ): Ran {
   const lines: string[] = []
@@ -38,6 +40,7 @@ export function upgrade(
     log: l => lines.push(l),
     warn: l => lines.push(l),
     afterWrite: options.afterWrite,
+    comparePlugin: options.comparePlugin,
     run: (cmd, args) => {
       const line = [cmd, ...args].join(' ')
       commands.push(line)

@@ -1,6 +1,9 @@
 /**
  * `pnpm kit:own <piece> copy-out|patch|eject|release`: the app takes a piece of a sealed package
- * as its own, or gives it back. `packages/kit-tools/bin/own.mjs` parses the arguments and prints;
+ * as its own, or gives it back. A sealed package is a kit package (`kit-<name>`, held to the kit's
+ * release manifest) or an installed plugin's (`plugin-<id>`, held to its own,
+ * `packages/plugin-<id>/release.json`, whose hash the lock records); every mode treats both alike,
+ * with one record and one lock. A plugin package the app wrote itself is not sealed: nothing to own. `packages/kit-tools/bin/own.mjs` parses the arguments and prints;
  * every decision is here, as a plan built from the tree (`planOwn`) and carried out only when asked
  * (`applyPlan`), the convention of `pnpm plugin` and `pnpm examples`.
  *
@@ -19,7 +22,8 @@
  * hashes, not bytes): the file on disk when it still hashes as shipped; the saved patch applied in
  * reverse to the file on disk; any version of the file in the app's own git history (the index,
  * then commits from HEAD back), each also with the saved patch reversed; the kit's mirror of the
- * release (`.upgrade/<version>/tree/`) when an upgrade left one. A file none of these gives back is named,
+ * release (`.upgrade/<version>/tree/`) when an upgrade left one (a kit package's only: a plugin
+ * release has no mirror yet). A file none of these gives back is named,
  * with the commands that would recover it, and nothing is written.
  *
  * **Binary files**: a recorded patch holds text only (a NUL byte in the first 8,000 bytes is
@@ -46,6 +50,7 @@ import {
 } from './ownership.mjs'
 import {
   byteOrder,
+  classifyPluginFolders,
   hashBytes,
   hashPath,
   hashSealedFiles,
@@ -54,11 +59,17 @@ import {
   kitManifestProblem,
   LOCK_FILE,
   listSealedFiles,
+  lockPatchedOf,
+  lockPluginRow,
   PACKAGES_DIR,
   PATCHES_DIR,
   packageDigest,
+  packageKindOf,
+  pluginIdOf,
+  pluginPackageId,
   readKitManifest,
   readLock,
+  readPluginReleaseManifest,
   readReleaseManifest,
   setLockPackages,
 } from './release-manifest.mjs'
@@ -330,7 +341,51 @@ export function ownContext(root) {
   }
   const release = readReleaseManifest(root)
   if ('error' in release) return { error: `cannot read the release manifest: ${release.message}` }
-  const packages = Object.keys(release.manifest.packages).sort(byteOrder)
+  const kitPackages = Object.keys(release.manifest.packages).sort(byteOrder)
+  const lockRead = readLock(root)
+  const lock = 'error' in lockRead ? null : lockRead.lock
+  /** Every sealed package: its files as shipped, what to call its release, and its mirror. */
+  const sealed = {}
+  const kitVersion = release.manifest.kit?.version ?? null
+  for (const id of kitPackages) {
+    sealed[id] = {
+      kind: 'kit',
+      name: release.manifest.packages[id].name ?? null,
+      files: release.manifest.packages[id].files,
+      release: `release ${kitVersion ?? '?'}`,
+      mirror: kitVersion,
+      version: kitVersion,
+      problem: null,
+    }
+  }
+  const folders = classifyPluginFolders(root, { kitIds: kitPackages, lock })
+  const pluginPackages = [
+    ...new Set([...folders.sealed, ...Object.keys(lock?.plugins ?? {}).map(pluginPackageId)]),
+  ].filter(id => !kitPackages.includes(id) && packageKindOf(id) === 'plugin')
+  for (const id of pluginPackages) {
+    const pluginId = pluginIdOf(id)
+    const row = lockPluginRow(lock, id)
+    const own = readPluginReleaseManifest(root, id)
+    const ok = !('error' in own)
+    let problem = null
+    if (!row) problem = `${LOCK_FILE} has no row for plugin ${pluginId}: it is not installed`
+    else if (!ok) problem = own.message
+    else if (row.manifest !== hashBytes(Buffer.from(own.text, 'utf8')))
+      problem = `${PACKAGES_DIR}/${id}/release.json does not hash as ${LOCK_FILE} records: restore it (git checkout -- ${PACKAGES_DIR}/${id}/release.json)`
+    const version = ok ? own.manifest.plugin.version : (row?.version ?? null)
+    sealed[id] = {
+      kind: 'plugin',
+      plugin: pluginId,
+      name: ok ? own.manifest.packages[id].name : null,
+      files: ok ? own.manifest.packages[id].files : {},
+      release: `plugin ${pluginId} ${version ?? '?'}`,
+      mirror: null,
+      version,
+      repo: row?.source?.repo ?? null,
+      problem,
+    }
+  }
+  const packages = [...kitPackages, ...pluginPackages].sort(byteOrder)
   const since = String(kitManifest.kit?.version ?? release.manifest.kit?.version ?? '0.0.0')
   const conversion =
     'localEdits' in kitManifest
@@ -348,6 +403,9 @@ export function ownContext(root) {
     kitManifest,
     release: release.manifest,
     packages,
+    kitPackages,
+    sealed,
+    appOwnedPlugins: folders.appOwned,
     since,
     conversion,
     ownership: { ...read.records },
@@ -411,7 +469,8 @@ export function planOwn(root, request) {
   if (request.all) {
     if (mode !== 'eject')
       return refuse(plan, '--all takes eject only: `pnpm kit:own --all eject --reason "…"`')
-    return planEject(ctx, plan, ctx.packages, request)
+    // Every package of the kit's release; an installed plugin is its own decision, one at a time.
+    return planEject(ctx, plan, ctx.kitPackages, request)
   }
   const piece = request.piece
   if (!piece) return refuse(plan, `name the piece: pnpm kit:own <package> ${mode}`)
@@ -419,7 +478,7 @@ export function planOwn(root, request) {
   if (mode === 'release') return planRelease(ctx, plan, piece, request)
   const parsed = parseOwnershipKey(piece.replace(/^packages\//, ''))
   if (!parsed || parsed.file) {
-    const id = parsed?.id ?? piece.split('/').find(p => p.startsWith('kit-')) ?? '<package>'
+    const id = parsed?.id ?? piece.split('/').find(p => packageKindOf(p) !== null) ?? '<package>'
     return refuse(plan, `${mode} takes a whole package, not a path: name the package (${id}).`, [
       `pnpm kit:own ${id} ${mode === 'patch' ? 'patch --reason "…"' : 'eject --reason "…"'}`,
       ...(parsed?.file
@@ -427,10 +486,12 @@ export function planOwn(root, request) {
         : []),
     ])
   }
-  if (!ctx.packages.includes(parsed.id)) {
+  const missing = notSealed(ctx, parsed.id)
+  if (missing) return refuse(plan, missing)
+  if (mode === 'patch' && ctx.sealed[parsed.id].problem) {
     return refuse(
       plan,
-      `there is no sealed package ${parsed.id} in this release (${ctx.packages.join(', ')})`
+      `${parsed.id} cannot be checked against its release: ${ctx.sealed[parsed.id].problem}`
     )
   }
   if (mode === 'patch') {
@@ -439,6 +500,15 @@ export function planOwn(root, request) {
       : planPatchOpen(ctx, plan, parsed.id, request)
   }
   return planEject(ctx, plan, [parsed.id], request)
+}
+
+/** Why package `id` is not one `kit:own` can take, or null: unknown, or the app's own plugin. */
+function notSealed(ctx, id) {
+  if (ctx.packages.includes(id)) return null
+  if (ctx.appOwnedPlugins.includes(id)) {
+    return `${PACKAGES_DIR}/${id} is the app's own plugin (no release manifest, no lock row): it is not sealed, so there is nothing to own; edit it`
+  }
+  return `there is no sealed package ${id} in this app (${ctx.packages.join(', ')})`
 }
 
 function planStatus(ctx, plan) {
@@ -570,7 +640,7 @@ function packageDifferences(ctx, id) {
       lister: listing.lister,
       packages: { [id]: listing.packages[id] ?? [] },
     })[id] ?? {}
-  const shipped = ctx.release.packages[id].files
+  const shipped = ctx.sealed[id].files
   const out = []
   for (const file of Object.keys(shipped)) {
     if (!(file in tree)) out.push({ file, kind: 'missing' })
@@ -596,7 +666,14 @@ function savedPatch(ctx, id) {
   return { exists: true, text, parts: out }
 }
 
-function recoverAdvice(ctx, rels) {
+function recoverAdvice(ctx, rels, id) {
+  const sealed = ctx.sealed[id]
+  if (sealed?.kind === 'plugin') {
+    return [
+      `git log --oneline -- ${rels[0]}   (find a commit where the file is the release's, then: git checkout <commit> -- <file>)`,
+      `or copy the file from ${sealed.release}'s own release${sealed.repo ? ` in ${sealed.repo}` : ''}`,
+    ]
+  }
   const version = ctx.release.kit?.version ?? '<version>'
   return [
     `git log --oneline -- ${rels[0]}   (find a commit where the file is the release's, then: git checkout <commit> -- <file>)`,
@@ -623,12 +700,12 @@ function planPatchSave(ctx, plan, id) {
   const binary = []
   for (const d of differences) {
     const rel = `${PACKAGES_DIR}/${id}/${d.file}`
-    const expected = ctx.release.packages[id].files[d.file] ?? null
+    const expected = ctx.sealed[id].files[d.file] ?? null
     let oldBytes = null
     if (expected) {
       oldBytes = shippedBytes(ctx.root, rel, expected, {
         part: saved.parts.get(d.file) ?? null,
-        version: ctx.release.kit?.version,
+        version: ctx.sealed[id].mirror,
       })
       if (!oldBytes) {
         unknown.push(rel)
@@ -658,7 +735,7 @@ function planPatchSave(ctx, plan, id) {
     return refuse(
       plan,
       `the release's bytes of ${unknown.join(', ')} are not here: not on disk, not in the saved patch, not in this app's git history, not in a kit mirror`,
-      recoverAdvice(ctx, unknown)
+      recoverAdvice(ctx, unknown, id)
     )
   }
   const text = formatPatch(parts)
@@ -684,7 +761,7 @@ function planPatchSave(ctx, plan, id) {
   }
   const lock = readLock(ctx.root)
   const digest = text ? packageDigest(tree) : null
-  if (!('error' in lock) && (lock.lock.packages?.[id]?.patched ?? null) !== digest) {
+  if (!('error' in lock) && lockPatchedOf(lock.lock, id) !== digest) {
     plan.ops.lock = { [id]: { patched: digest } }
     plan.writes.push({
       path: LOCK_FILE,
@@ -751,7 +828,7 @@ function planEject(ctx, plan, ids, request) {
       ? { key: ids[0], before: ctx.ownership[ids[0]] ?? null, after: plan.ops.ownership[ids[0]] }
       : null
   plan.ejected = ejected
-  plan.summary = `eject ${ejected.length === ctx.packages.length ? 'every package' : ejected.join(', ')}`
+  plan.summary = `eject ${request.all && ejected.length === ids.length ? 'every kit package' : ejected.join(', ')}`
   planTiers(ctx, plan)
   plan.ops.biome = ejected
   if (plan.ops.lock)
@@ -773,6 +850,17 @@ function planEject(ctx, plan, ids, request) {
   if (changed && leftTheKit({ ownership: plan.ops.ownership }, ctx.packages)) {
     plan.notes.push(LEFT_THE_KIT_LINE)
   }
+  const sealedPlugins = ctx.packages.filter(
+    id =>
+      ctx.sealed[id].kind === 'plugin' &&
+      !ids.includes(id) &&
+      plan.ops.ownership[id]?.mode !== 'eject'
+  )
+  if (request.all && sealedPlugins.length > 0) {
+    plan.notes.push(
+      `--all takes the kit's packages. The installed plugin packages stay sealed (${sealedPlugins.join(', ')}): each is its own decision, \`pnpm kit:own <plugin package> eject --reason "…"\`.`
+    )
+  }
   return finish(ctx, plan, changed)
 }
 
@@ -789,11 +877,17 @@ function planCopyOut(ctx, plan, piece, request) {
   }
   const { id, file } = parsed
   const key = `${id}/${file}`
-  if (!ctx.packages.includes(id))
-    return refuse(plan, `there is no sealed package ${id} in this release`)
-  const shippedHash = ctx.release.packages[id].files[file]
+  const missing = notSealed(ctx, id)
+  if (missing) return refuse(plan, missing)
+  if (ctx.sealed[id].problem) {
+    return refuse(plan, `${id} cannot be checked against its release: ${ctx.sealed[id].problem}`)
+  }
+  const shippedHash = ctx.sealed[id].files[file]
   if (!shippedHash)
-    return refuse(plan, `${PACKAGES_DIR}/${key} is not a file of ${id} in this release`)
+    return refuse(
+      plan,
+      `${PACKAGES_DIR}/${key} is not a file of ${id} in ${ctx.sealed[id].release}`
+    )
   const patchInstead = [
     `pnpm kit:own ${id} patch --reason "…"   (then edit ${PACKAGES_DIR}/${key}, then --save)`,
   ]
@@ -840,14 +934,20 @@ function planCopyOut(ctx, plan, piece, request) {
     )
   }
   // The copy's own imports: a relative one becomes the package name of a public entry.
-  const files = new Set(Object.keys(ctx.release.packages[id].files))
+  const files = new Set(Object.keys(ctx.sealed[id].files))
+  const sealedNames = new Set(
+    Object.values(ctx.sealed)
+      .map(p => p.name)
+      .filter(Boolean)
+  )
   let text = source
   const problems = []
   const imported = new Set()
   for (const s of specifiers(source).reverse()) {
     if (!s.spec.startsWith('.')) {
-      const m = /^(@rocketflare\/kit-[a-z0-9-]+)/.exec(s.spec)
-      if (m) imported.add(m[1])
+      // A sealed package by name (`@scope/name` or `@scope/name/sub`): the copy's workspace needs it.
+      const m = /^(@[^/]+\/[^/]+)/.exec(s.spec)
+      if (m && sealedNames.has(m[1])) imported.add(m[1])
       continue
     }
     const target = resolveRelative(files, file, s.spec)
@@ -986,7 +1086,7 @@ function planCopyOut(ctx, plan, piece, request) {
     )
   }
   plan.notes.push(
-    `${id} stays sealed; other kit packages keep importing their own ${file}.`,
+    `${id} stays sealed; other packages keep importing their own ${file}.`,
     `An upgrade never touches ${to}; it reports when the release changes ${PACKAGES_DIR}/${key}, with the diff.`
   )
   return finish(ctx, plan, changed)
@@ -1013,6 +1113,9 @@ function planRelease(ctx, plan, piece, request) {
     )
     return finish(ctx, plan, changed)
   }
+  if (ctx.sealed[key]?.problem) {
+    return refuse(plan, `${key} cannot be checked against its release: ${ctx.sealed[key].problem}`)
+  }
   if (record.mode === 'eject') return planReleaseEject(ctx, plan, key, request)
   return planReleasePatch(ctx, plan, key, request)
 }
@@ -1023,9 +1126,9 @@ function diffFromRelease(ctx, id, differences, limit = 200) {
   const unknown = []
   for (const d of differences) {
     const rel = `${PACKAGES_DIR}/${id}/${d.file}`
-    const expected = ctx.release.packages[id].files[d.file] ?? null
+    const expected = ctx.sealed[id].files[d.file] ?? null
     const oldBytes = expected
-      ? shippedBytes(ctx.root, rel, expected, { version: ctx.release.kit?.version })
+      ? shippedBytes(ctx.root, rel, expected, { version: ctx.sealed[id].mirror })
       : null
     if (expected && !oldBytes) {
       unknown.push(rel)
@@ -1062,7 +1165,7 @@ function planReleaseEject(ctx, plan, id, request) {
       return refuse(
         plan,
         `the release's bytes of ${unknown.join(', ')} are not here: not in this app's git history, not in a kit mirror`,
-        recoverAdvice(ctx, unknown)
+        recoverAdvice(ctx, unknown, id)
       )
     }
   } else if (differences.length) {
@@ -1070,10 +1173,10 @@ function planReleaseEject(ctx, plan, id, request) {
     plan.diff = diff.text
     return refuse(
       plan,
-      `${id} differs from release ${ctx.release.kit?.version ?? '?'} in ${differences.length} file(s), so it cannot be sealed again:\n${differences.map(d => `  ${d.kind} ${PACKAGES_DIR}/${id}/${d.file}`).join('\n')}${diff.unknown.length ? `\n(no shipped bytes here to diff: ${diff.unknown.join(', ')})` : ''}`,
+      `${id} differs from ${ctx.sealed[id].release} in ${differences.length} file(s), so it cannot be sealed again:\n${differences.map(d => `  ${d.kind} ${PACKAGES_DIR}/${id}/${d.file}`).join('\n')}${diff.unknown.length ? `\n(no shipped bytes here to diff: ${diff.unknown.join(', ')})` : ''}`,
       [
         `keep the changes as a patch instead: pnpm kit:own ${id} patch --reason "…", then pnpm kit:own ${id} patch --save`,
-        `or drop them and seal it as release ${ctx.release.kit?.version ?? '?'} has it: pnpm kit:own ${id} release --discard`,
+        `or drop them and seal it as ${ctx.sealed[id].release} has it: pnpm kit:own ${id} release --discard`,
       ]
     )
   }
@@ -1118,7 +1221,7 @@ function planReleasePatch(ctx, plan, id, request) {
     return refuse(
       plan,
       `the release's bytes of ${unknown.join(', ')} are not here: not in the saved patch, not in this app's git history, not in a kit mirror`,
-      recoverAdvice(ctx, unknown)
+      recoverAdvice(ctx, unknown, id)
     )
   }
   if (saved.exists) {
@@ -1130,12 +1233,12 @@ function planReleasePatch(ctx, plan, id, request) {
     })
   }
   const lock = readLock(ctx.root)
-  if (!('error' in lock) && lock.lock.packages?.[id]?.patched) {
+  if (!('error' in lock) && lockPatchedOf(lock.lock, id)) {
     plan.ops.lock = { [id]: { patched: null } }
     plan.writes.push({ path: LOCK_FILE, action: 'write', why: `${id} as shipped` })
   }
   const changed = setRecord(ctx, plan, id, null)
-  plan.summary = `release the patch of ${id}: back to release ${ctx.release.kit?.version ?? '?'}`
+  plan.summary = `release the patch of ${id}: back to ${ctx.sealed[id].release}`
   planTiers(ctx, plan)
   plan.notes.push(
     `kit:verify checks ${id} as sealed again, the guard refuses edits to it, and its tests leave the gate.`
@@ -1152,7 +1255,7 @@ function restoreReleaseBytes(ctx, plan, id, differences, parts) {
   const unknown = []
   for (const d of differences) {
     const rel = `${PACKAGES_DIR}/${id}/${d.file}`
-    const expected = ctx.release.packages[id].files[d.file] ?? null
+    const expected = ctx.sealed[id].files[d.file] ?? null
     if (!expected) {
       plan.ops.deletes.push(rel)
       plan.writes.push({ path: rel, action: 'delete', why: 'not in the release' })
@@ -1160,7 +1263,7 @@ function restoreReleaseBytes(ctx, plan, id, differences, parts) {
     }
     const bytes = shippedBytes(ctx.root, rel, expected, {
       part: parts.get(d.file) ?? null,
-      version: ctx.release.kit?.version,
+      version: ctx.sealed[id].mirror,
     })
     if (!bytes) {
       unknown.push(rel)

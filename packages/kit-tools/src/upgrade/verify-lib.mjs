@@ -21,6 +21,14 @@
  * there is no lock: the same checks hold the committed manifest to the tree, so a stale manifest
  * fails here. A checkout whose line endings git rewrote cannot be verified and is refused.
  *
+ * **Plugin packages** (`packages/plugin-<id>/`) are checked the same way against their own
+ * manifest, `packages/plugin-<id>/release.json`, whose hash the lock's `plugins.<id>.manifest`
+ * records (`classifyPluginFolders` sorts the folders). A folder with neither a manifest nor a lock
+ * row is the app's own plugin: reported as such, never checked. A lock row with no folder, a
+ * folder with a manifest and no lock row, a row whose folder has no manifest, a manifest that does
+ * not hash as recorded, or one that cannot be read as this plugin's, is a difference. A plugin
+ * folder the kit's manifest lists (the vendored example) is the kit's, checked with the kit's.
+ *
  * Exit codes: 0 clean, 1 differences, 2 cannot verify (no readable manifest, a newer format, line
  * endings rewritten).
  */
@@ -32,6 +40,7 @@ import { OWNERSHIP_MODES, readOwnership } from './ownership.mjs'
 import {
   buildLock,
   byteOrder,
+  classifyPluginFolders,
   formatLock,
   hashBytes,
   hashSealedFiles,
@@ -40,12 +49,19 @@ import {
   LOCK_FILE,
   listSealedFiles,
   lockfileEntries,
+  lockPluginRow,
+  orderPluginRow,
   PACKAGES_DIR,
   PATCHES_DIR,
+  PLUGIN_RELEASE_FILE,
   packageDigest,
+  packageKindOf,
+  pluginIdOf,
+  pluginPackageId,
   RELEASE_MANIFEST,
   readKitManifest,
   readLock,
+  readPluginReleaseManifest,
   readReleaseManifest,
 } from './release-manifest.mjs'
 import { applyFilePatch, parsePatch } from './unified-diff.mjs'
@@ -241,8 +257,28 @@ export function verifyTree(root, options = {}) {
     }
   }
   const { manifest, text: manifestText } = read
+  // The lock, read once: the kit manifest's hash, and the installed plugins' rows.
+  const lockRead = mode === 'app' ? readLock(root) : null
+  if (lockRead && 'error' in lockRead && lockRead.error !== 'missing') {
+    return {
+      ...base,
+      status: 'cannot-verify',
+      exitCode: EXIT.cannotVerify,
+      error: lockRead.message,
+    }
+  }
+  const lock = lockRead && !('error' in lockRead) ? lockRead.lock : null
+  const kitIds = Object.keys(manifest.packages)
+  const plugins = mode === 'app' ? classifyPluginFolders(root, { kitIds, lock }) : null
+  // Installed plugins: a folder sealed by a row or a manifest, and a row whose folder is gone.
+  const pluginIds = [
+    ...new Set([
+      ...(plugins?.sealed ?? []),
+      ...Object.keys(lock?.plugins ?? {}).map(pluginPackageId),
+    ]),
+  ].filter(id => !kitIds.includes(id))
   const ownership = readOwnership(kitManifest, {
-    packages: mode === 'kit' ? null : Object.keys(manifest.packages),
+    packages: mode === 'kit' ? null : [...kitIds, ...pluginIds],
   })
   if (ownership.problems.length > 0) {
     return {
@@ -258,35 +294,39 @@ export function verifyTree(root, options = {}) {
   const hashes = hashSealedFiles(root, listing)
   const packages = []
   const patchedDigests = {}
+  /** Each checked package's release record, for check 4 and `--save`. */
+  const shippedOf = {}
   let files = 0
-  for (const id of Object.keys(manifest.packages).sort(byteOrder)) {
-    const shipped = manifest.packages[id].files
+  /** Checks 1 to 3 over one package `id` whose release record is `shipped`. */
+  const checkPackage = (id, shipped, extra) => {
     const record = ownership.packages[id]
     const state =
       record?.mode === 'eject' ? 'ejected' : record?.mode === 'patch' ? 'patched' : 'sealed'
     if (state === 'ejected') {
-      packages.push({ id, state, files: 0, differences: [] })
-      continue
+      packages.push({ id, ...extra, state, files: 0, differences: [] })
+      return
     }
     if (!(id in hashes)) {
       packages.push({
         id,
+        ...extra,
         state: state === 'patched' ? 'patched' : 'missing',
         files: 0,
         differences: [{ path: `${PACKAGES_DIR}/${id}`, kind: 'package-missing' }],
       })
-      continue
+      return
     }
+    shippedOf[id] = shipped
     const tree = hashes[id]
     files += Object.keys(tree).length
-    const entry = { id, state, files: Object.keys(tree).length }
+    const entry = { id, ...extra, state, files: Object.keys(tree).length }
     if (state === 'patched') {
       entry.patch = existsSync(path.join(root, PATCHES_DIR, `${id}.patch`)) ? 'saved' : 'none'
     }
     entry.differences =
       state === 'patched'
-        ? comparePatched(root, id, shipped, tree)
-        : compareSealed(root, id, shipped, tree)
+        ? comparePatched(root, id, shipped.files, tree)
+        : compareSealed(root, id, shipped.files, tree)
     if (state === 'patched' && entry.differences.length === 0) {
       patchedDigests[id] = entry.patch === 'saved' ? packageDigest(tree) : null
       if (entry.patch === 'none') {
@@ -297,17 +337,114 @@ export function verifyTree(root, options = {}) {
     }
     packages.push(entry)
   }
-  for (const id of Object.keys(hashes)) {
-    if (id in manifest.packages) continue
+  for (const id of kitIds.sort(byteOrder)) checkPackage(id, manifest.packages[id], { kind: 'kit' })
+  /** A plugin package that cannot be checked file by file: one difference, and its record. */
+  const pluginFault = (id, extra, kind, detail, at = `${PACKAGES_DIR}/${id}`) =>
     packages.push({
       id,
+      ...extra,
+      state: 'sealed',
+      files: 0,
+      differences: [{ path: at, kind, detail }],
+    })
+  for (const id of pluginIds.sort(byteOrder)) {
+    const pluginId = pluginIdOf(id)
+    const row = lockPluginRow(lock, id)
+    const extra = { kind: 'plugin', plugin: { id: pluginId, version: row?.version ?? null } }
+    const manifestRel = `${PACKAGES_DIR}/${id}/${PLUGIN_RELEASE_FILE}`
+    if (ownership.packages[id]?.mode === 'eject') {
+      packages.push({ id, ...extra, state: 'ejected', files: 0, differences: [] })
+      continue
+    }
+    if (!(id in hashes)) {
+      packages.push({
+        id,
+        ...extra,
+        state: 'missing',
+        files: 0,
+        differences: [
+          {
+            path: `${PACKAGES_DIR}/${id}`,
+            kind: 'package-missing',
+            detail: `the lock records plugin ${pluginId} ${row?.version ?? ''}`.trimEnd(),
+          },
+        ],
+      })
+      continue
+    }
+    const own = readPluginReleaseManifest(root, id)
+    if ('error' in own) {
+      pluginFault(
+        id,
+        extra,
+        own.error === 'missing' ? 'manifest-missing' : 'manifest-unreadable',
+        own.error === 'missing'
+          ? 'the lock records this plugin, and its release manifest is gone'
+          : own.message,
+        manifestRel
+      )
+      continue
+    }
+    extra.plugin.version = own.manifest.plugin.version
+    if (!row) {
+      if (lock) {
+        pluginFault(
+          id,
+          extra,
+          'unknown-plugin',
+          `it carries a release manifest (plugin ${pluginId} ${own.manifest.plugin.version}), and ${LOCK_FILE} has no row for it`
+        )
+        continue
+      }
+      base.notes.push(`${LOCK_FILE} is missing: ${manifestRel}'s own hash is not checked`)
+    } else if (row.manifest !== hashBytes(Buffer.from(own.text, 'utf8'))) {
+      pluginFault(
+        id,
+        extra,
+        'manifest-changed',
+        `it does not hash as ${LOCK_FILE} records for plugin ${pluginId} ${row.version}: the checks would read an edited manifest`,
+        manifestRel
+      )
+      continue
+    } else if (row.shipped !== own.manifest.packages[id].digest) {
+      pluginFault(
+        id,
+        extra,
+        'manifest-changed',
+        `its digest is not the one ${LOCK_FILE} records as shipped`,
+        manifestRel
+      )
+      continue
+    }
+    checkPackage(id, own.manifest.packages[id], extra)
+  }
+  for (const id of plugins?.appOwned ?? []) {
+    if (pluginIds.includes(id)) continue
+    packages.push({
+      id,
+      kind: 'plugin',
+      plugin: { id: pluginIdOf(id), version: null },
+      state: 'app-owned',
+      files: 0,
+      differences: [],
+    })
+  }
+  for (const id of Object.keys(hashes)) {
+    if (packages.some(p => p.id === id)) continue
+    const kind = packageKindOf(id)
+    packages.push({
+      id,
+      kind,
       state: 'unknown',
       files: Object.keys(hashes[id]).length,
       differences: [
         {
           path: `${PACKAGES_DIR}/${id}`,
           kind: 'unknown-package',
-          detail: `not in release ${manifest.kit?.version ?? '?'}: a packages/kit-* folder is the kit's`,
+          detail:
+            kind === 'kit'
+              ? `not in release ${manifest.kit?.version ?? '?'}: a packages/kit-* folder is the kit's`
+              : `not in release ${manifest.kit?.version ?? '?'}: in the kit repository every package folder is the kit's`,
         },
       ],
     })
@@ -320,33 +457,24 @@ export function verifyTree(root, options = {}) {
   }
 
   // Check 4: the resolved third-party versions.
-  const dependencies = checkDependencies(root, manifest, packages, ownership.overrides, base.notes)
+  const dependencies = checkDependencies(root, shippedOf, packages, ownership.overrides, base.notes)
 
   // The manifest's own integrity, in a copy: the lock recorded its hash. Once kit-tools is ejected
   // the manifest is the app's own file, so a new hash is a note, and `--save` records it.
   let manifestCheck = null
   if (mode === 'app') {
-    const lock = readLock(root)
-    if ('error' in lock) {
-      if (lock.error === 'missing') {
-        base.notes.push(`${LOCK_FILE} is missing: the release manifest's own hash is not checked`)
-      } else
-        return {
-          ...base,
-          status: 'cannot-verify',
-          exitCode: EXIT.cannotVerify,
-          error: lock.message,
-        }
+    if (!lock) {
+      base.notes.push(`${LOCK_FILE} is missing: the release manifest's own hash is not checked`)
     } else {
       const now = hashBytes(Buffer.from(manifestText, 'utf8'))
       const owned = ownership.packages['kit-tools']?.mode === 'eject'
       manifestCheck = {
         path: RELEASE_MANIFEST,
-        ok: lock.lock.manifest === now || owned,
-        expected: lock.lock.manifest ?? null,
+        ok: lock.manifest === now || owned,
+        expected: lock.manifest ?? null,
         actual: now,
       }
-      if (owned && lock.lock.manifest !== now) {
+      if (owned && lock.manifest !== now) {
         base.notes.push(
           `${RELEASE_MANIFEST} has changed since ${LOCK_FILE} was written, and kit-tools is ejected, so it is the app's: \`pnpm kit:verify --save\` records it.`
         )
@@ -364,8 +492,14 @@ export function verifyTree(root, options = {}) {
     exitCode: lineEndings > 0 ? EXIT.cannotVerify : differ ? EXIT.differences : EXIT.clean,
     release: { name: manifest.kit?.name ?? null, version: manifest.kit?.version ?? null },
     lister: listing.lister,
-    checked: { packages: packages.filter(p => p.state !== 'ejected').length, files },
+    checked: {
+      packages: packages.filter(p => p.state !== 'ejected' && p.state !== 'app-owned').length,
+      files,
+    },
     packages,
+    plugins: packages
+      .filter(p => p.kind === 'plugin')
+      .map(p => ({ id: p.plugin.id, package: p.id, version: p.plugin.version, state: p.state })),
     dependencies,
     manifest: manifestCheck,
     ms: Math.round(performance.now() - started),
@@ -376,11 +510,12 @@ export function verifyTree(root, options = {}) {
   Object.defineProperty(report, 'patchedDigests', { value: patchedDigests, enumerable: false })
   Object.defineProperty(report, 'manifestText', { value: manifestText, enumerable: false })
   Object.defineProperty(report, 'releaseManifest', { value: manifest, enumerable: false })
+  Object.defineProperty(report, 'lock', { value: lock, enumerable: false })
   return report
 }
 
 /**
- * Check 4. A sealed package's run-time dependencies (its `dependencies`, optional and peer ones,
+ * Check 4. A sealed package's run-time dependencies (a plugin package's from its own manifest) (its `dependencies`, optional and peer ones,
  * as the manifest's `dependencies` records them) must resolve to the release's versions: they are
  * what its code runs on in this app. Its `devDependencies` (test runner, compiler, types) are not
  * checked, since a sealed package's tests do not run here; a patched package's are, because they
@@ -388,7 +523,7 @@ export function verifyTree(root, options = {}) {
  * ejected package is the app's. A name `.rocketflare.json` `overrides` records passes at exactly
  * the version recorded; a name in pnpm's own `overrides` passes at whatever pnpm resolves.
  */
-function checkDependencies(root, manifest, packages, overrides, notes) {
+function checkDependencies(root, shippedOf, packages, overrides, notes) {
   const entries = lockfileEntries(root)
   if (entries === null) {
     return [{ package: null, name: null, expected: null, actual: null, kind: 'lockfile-missing' }]
@@ -397,7 +532,8 @@ function checkDependencies(root, manifest, packages, overrides, notes) {
   const out = []
   for (const pkg of packages) {
     if (pkg.state !== 'sealed' && pkg.state !== 'patched') continue
-    const shipped = manifest.packages[pkg.id]
+    const shipped = shippedOf[pkg.id]
+    if (!shipped) continue
     const resolved = entries[`${PACKAGES_DIR}/${pkg.id}`] ?? {}
     const groups = [['dependencies', shipped.dependencies ?? {}]]
     if (pkg.state === 'patched') {
@@ -456,6 +592,32 @@ function patchTouches(root, id, file) {
 export function waysOut(pkg) {
   const id = pkg.id
   const kinds = new Set(pkg.differences.map(d => d.kind))
+  const manifestRel = `${PACKAGES_DIR}/${id}/${PLUGIN_RELEASE_FILE}`
+  if (kinds.has('unknown-plugin')) {
+    return [
+      {
+        way: 'make it the app’s own plugin (unsealed, never verified)',
+        command: `git rm ${manifestRel}`,
+      },
+      {
+        way: 'or remove what was copied in',
+        command: `git checkout -- ${PACKAGES_DIR}/${id} && git clean -f -d -- ${PACKAGES_DIR}/${id}`,
+      },
+    ]
+  }
+  if (
+    kinds.has('manifest-missing') ||
+    kinds.has('manifest-changed') ||
+    kinds.has('manifest-unreadable')
+  ) {
+    return [
+      { way: 'restore the release manifest', command: `git checkout -- ${manifestRel}` },
+      {
+        way: 'or take the whole package as yours',
+        command: `pnpm kit:own ${id} eject --reason "…"`,
+      },
+    ]
+  }
   if (pkg.state === 'unknown') {
     return [
       {
@@ -529,6 +691,10 @@ const KIND_LABEL = {
   'package-missing': 'removed',
   'unknown-package': 'unknown',
   'patch-unreadable': 'bad patch',
+  'unknown-plugin': 'unknown',
+  'manifest-missing': 'missing',
+  'manifest-changed': 'changed',
+  'manifest-unreadable': 'bad',
 }
 
 const plural = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`
@@ -546,13 +712,25 @@ export function renderReport(report) {
   const release = `release ${report.release.version ?? '?'}`
   const scope = `${plural(report.checked.files, 'file')} in ${plural(report.checked.packages, 'sealed package')}, listed by ${report.lister}, ${report.ms} ms`
   const ejected = report.packages.filter(p => p.state === 'ejected')
+  const kitPackages = report.packages.filter(p => p.kind !== 'plugin')
+  const pluginsChecked = report.packages.filter(
+    p => p.kind === 'plugin' && (p.state === 'sealed' || p.state === 'patched')
+  )
+  const appOwned = report.packages.filter(p => p.state === 'app-owned')
+  const pluginLabel = p => `${p.id} ${p.plugin?.version ?? '?'}`
   if (
     report.status === 'clean' &&
-    ejected.length > 0 &&
-    ejected.length === report.packages.length
+    kitPackages.length > 0 &&
+    kitPackages.every(p => p.state === 'ejected')
   ) {
     lines.push(
-      `kit:verify: every kit package is ejected, so nothing is sealed and nothing is checked: this app has left the kit (${report.ms} ms).`
+      pluginsChecked.length === 0
+        ? `kit:verify: every kit package is ejected, so nothing is sealed and nothing is checked: this app has left the kit (${report.ms} ms).`
+        : `kit:verify: every kit package is ejected, so this app has left the kit; its plugin packages are still sealed, and each is its own release (${pluginsChecked.map(pluginLabel).join(', ')}) (${scope}).`
+    )
+  } else if (report.status === 'clean' && pluginsChecked.length > 0) {
+    lines.push(
+      `kit:verify: clean, every kit package is ${release} and every plugin package its own release (${pluginsChecked.map(pluginLabel).join(', ')}) (${scope}).`
     )
   } else if (report.status === 'clean') {
     lines.push(`kit:verify: clean, every sealed package is ${release} (${scope}).`)
@@ -568,8 +746,13 @@ export function renderReport(report) {
       `kit:verify: ${plural(n, 'difference')} in ${plural(counted.length, 'sealed package')} from ${release} (${scope}).`
     )
   }
-  if (ejected.length > 0) lines.push('')
+  if (ejected.length + appOwned.length > 0) lines.push('')
   for (const pkg of ejected) lines.push(`${pkg.id}: ejected, the app's own (not checked)`)
+  for (const pkg of appOwned) {
+    lines.push(
+      `${pkg.id}: the app's own plugin (no release manifest, no lock row), unsealed (not checked)`
+    )
+  }
   for (const pkg of counted) {
     const state = {
       sealed: 'sealed',
@@ -577,7 +760,11 @@ export function renderReport(report) {
       missing: 'sealed',
       unknown: 'not in the release',
     }[pkg.state]
-    lines.push('', `${pkg.id} (${state})`)
+    const of =
+      pkg.kind === 'plugin' && pkg.plugin
+        ? `, plugin ${pkg.plugin.id} ${pkg.plugin.version ?? '?'}`
+        : ''
+    lines.push('', `${pkg.id} (${state}${of})`)
     for (const d of pkg.differences) {
       lines.push(
         `  ${(KIND_LABEL[d.kind] ?? d.kind).padEnd(9)} ${d.path}${d.detail ? `: ${d.detail}` : ''}`
@@ -591,9 +778,19 @@ export function renderReport(report) {
       )
       continue
     }
-    if (pkg.state === 'sealed' || pkg.state === 'missing') {
+    const manifestFault = pkg.differences.some(d =>
+      ['unknown-plugin', 'manifest-missing', 'manifest-changed', 'manifest-unreadable'].includes(
+        d.kind
+      )
+    )
+    if (manifestFault) {
       lines.push(
-        `  ${pkg.id} is sealed: every app has the same bytes, and an upgrade replaces it whole.`,
+        `  ${pkg.id} cannot be checked: a plugin package is held to its own release manifest, whose hash ${LOCK_FILE} records. Choose one:`
+      )
+    } else if (pkg.state === 'sealed' || pkg.state === 'missing') {
+      const upgrade = pkg.kind === 'plugin' ? 'a plugin upgrade' : 'an upgrade'
+      lines.push(
+        `  ${pkg.id} is sealed: every app has the same bytes, and ${upgrade} replaces it whole.`,
         `  First check whether a seam fits (${SEAMS}). Then choose one:`
       )
     } else if (pkg.state === 'patched' && pkg.patch === 'none') {
@@ -669,7 +866,7 @@ export function pinCommand(d) {
 
 /**
  * Rewrite the lock's package half and manifest hash from a clean report, keeping its scaffold
- * half and any key a later kit-tools wrote. `{ written: path }` or `{ error }`.
+ * half, each plugin row (but its patched digest, the tree's) and any key a later kit-tools wrote. `{ written: path }` or `{ error }`.
  */
 export function saveLock(root, report) {
   if (report.mode === 'kit') return { error: 'the kit repository has no lock file' }
@@ -679,8 +876,21 @@ export function saveLock(root, report) {
   if ('error' in existing && existing.error !== 'missing') return { error: existing.message }
   const previous = 'error' in existing ? {} : existing.lock
   const packages = {}
+  let plugins = previous.plugins
   for (const pkg of report.packages) {
-    if (pkg.state === 'unknown') continue
+    if (pkg.state === 'unknown' || pkg.state === 'app-owned') continue
+    if (pkg.kind === 'plugin') {
+      // A plugin's row keeps everything `plugin add` wrote; only its patched digest is the tree's.
+      const row = lockPluginRow(previous, pkg.id)
+      if (!row || pkg.state === 'ejected') continue
+      const { patched: _was, ...rest } = row
+      const patched = report.patchedDigests[pkg.id]
+      plugins = {
+        ...plugins,
+        [pkg.plugin.id]: orderPluginRow({ ...rest, ...(patched ? { patched } : {}) }),
+      }
+      continue
+    }
     const shipped = report.releaseManifest.packages[pkg.id].digest
     packages[pkg.id] = {
       shipped,
@@ -691,6 +901,7 @@ export function saveLock(root, report) {
     manifest: report.releaseManifest,
     manifestText: report.manifestText,
     packages,
+    plugins,
     scaffold: previous.scaffold ?? {},
     extra: previous,
   })
