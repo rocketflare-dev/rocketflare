@@ -163,8 +163,8 @@ the refusal names them if you forget one. Chat without knowledge still answers, 
 tools; agents and MCP lose those tools too. The plan prints the `[vars]` nothing reads any more
 (`CHAT_*`, `KNOWLEDGE_TENANT_DAILY_COST_USD`, `RERANK_*`) for you to drop from both tomls. What
 stays: the kit packages themselves, the job types and permission subjects in the kit's contracts
-(no handler runs them), the `knowledge-facts` / `knowledge-context` flags in Settings → Features,
-and the `--demo` seed's conversations and documents (seed without `--demo` in such an app). A
+(no handler runs them) and the `knowledge-facts` / `knowledge-context` flags in Settings →
+Features; `pnpm seed --demo` skips the conversations and documents of a unit you removed. A
 plugin that ingests declares `requires.surfaces: ["feature-knowledge"]`, so it will not install
 into an app without the knowledge base.
 

@@ -72,8 +72,10 @@ kit table without one goes in `RLS_EXCLUDED_TABLES`
 until you do. `documents` and `chunks` also carry `platformReadable('<table>')`, a second
 permissive policy `FOR SELECT … USING (tenant_id IS NULL)` with no `WITH CHECK`. Policies OR, so a
 scoped read sees its tenant's rows plus the platform rows, and writes stay under `tenantIsolation`
-alone, whose `WITH CHECK` refuses a null tenant. `rls-coverage` pins the pair and the exact table
-list: a new platform-readable table is a design decision. The policies are `FOR ALL TO
+alone, whose `WITH CHECK` refuses a null tenant. `rls-coverage` pins the pair and holds the live
+platform-read tables to exactly those the composed units declare (`platformReadTables` on the unit,
+the knowledge unit's `documents` and `chunks`; the kit's own list is pinned in
+`tests/kit-only/app-tests-composition.test.ts`): a new platform-readable table is a design decision. The policies are `FOR ALL TO
 rocketflare_app` with `USING` and `WITH CHECK` on `tenant_id =
 nullif(current_setting('app.tenant_id', true), '')::uuid`. `packages/kit-tools/src/database/db-roles.ts` creates
 `rocketflare_app` `NOLOGIN` via SQL (never a `neon_superuser`), so policies resolve while nothing

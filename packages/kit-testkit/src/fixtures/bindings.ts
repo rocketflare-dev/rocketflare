@@ -16,7 +16,6 @@ export {
   type RecordedMessage,
   stubs,
   type TestEnv,
-  type TestExecutionContext,
   testRuns,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'

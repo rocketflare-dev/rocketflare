@@ -1474,10 +1474,13 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `knowledge_not_installed`; without `kit:chat`, feedback, eval export and traces answer a message
   id with a 404. A queued job whose unit is gone is acknowledged without running. The app types
   its database against every kit-ai table (`env.ts`) and hands openers `registeredSchema`, so the
-  kit compiles whichever units are listed. **Known gaps:** the closed contract sets stay whole
+  kit compiles whichever units are listed. The `--demo` seed writes conversations and documents
+  only when their units are composed, and the app's own tests read the composed units
+  (`@rocketflare/kit-testkit/fixtures/composition`), so a copy without either passes them.
+  **Known gaps:** the closed contract sets stay whole
   (the job types, the `Conversation`/`Document` subjects, the `knowledge-facts`/`knowledge-context`
   flags, the `documents` upload target id); `files` rows of scope `documents` outlive their table;
-  the `--demo` seed still writes conversations and documents; `kit-agents` is not removable
+  `kit-agents` is not removable
   (`docs/plans/hybrid-kit-1-0-phase-b1.md` lists what it would leave).
 - **One resolver (D17)**: `resolveChat` / `resolveEmbeddings` are the only readers of `ai_configs`
   / `agent_models` and the only place credentials are decrypted. Chat order: per-agent assignment →
@@ -2106,7 +2109,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   grants still follow the source. Plugins reach it through `ingestDocument` (§16).
   **Platform documents**: a `documents` / `chunks` row with `tenant_id` NULL is knowledge about the
   APP itself (a plugin's user guide), readable by EVERY tenant by design. RLS pairs
-  `tenantIsolation()` with a SELECT-only `platformReadable()` policy (`tenant_id IS NULL`), so a
+  `tenantIsolation()` with a SELECT-only `platformReadable()` policy (`tenant_id IS NULL`), declared
+  on the knowledge unit too (`platformReadTables`, which `rls-coverage` holds the live policies to), so a
   scoped connection reads platform rows and can never insert, update or delete one; they are
   written only on the owner connection by `ingestPlatformDocument` from a job or cron (§16). A CHECK
   requires `source` + `externalId`, unique among platform rows. They are always embedded, by

@@ -273,7 +273,7 @@
     "kit-ai/./knowledge/tools/search-knowledge#SEARCH_KNOWLEDGE_TOOL": { "kind": "const", "tier": "public", "hash": "1919fce30baa", "refs": [] },
     "kit-ai/./knowledge/tools/search-knowledge#SearchKnowledgeResult": { "kind": "interface", "tier": "public", "hash": "5c2de1a4aee1", "refs": ["FactHitGroup","KnowledgeBaseEntry"] },
     "kit-ai/./knowledge/tools/search-knowledge#searchKnowledgeTool": { "kind": "function", "tier": "public", "hash": "2756e77b016a", "refs": ["AgentToolContext","Tool"] },
-    "kit-ai/./knowledge/unit#kitKnowledgeUnit": { "kind": "const", "tier": "public", "hash": "fa352ca07b3c", "refs": ["AiKnowledgeDatabase","EmbeddingsModelChange","HomeContext","JobEnvelope","JobHandler","UploadTarget","VisibilityResource"] },
+    "kit-ai/./knowledge/unit#kitKnowledgeUnit": { "kind": "const", "tier": "public", "hash": "b73debf7ef80", "refs": ["AiKnowledgeDatabase","EmbeddingsModelChange","HomeContext","JobEnvelope","JobHandler","UploadTarget","VisibilityResource"] },
     "kit-ai/./models/agent-models#assignAgentModelAs": { "kind": "function", "tier": "public", "hash": "ba23c8b3b3df", "refs": ["AgentModelAssignment","AiInferenceDatabase","AuthContext","Defer","PromptUnit","UpsertAgentModelRequest"] },
     "kit-ai/./models/agent-models#listAgentModelsAs": { "kind": "function", "tier": "public", "hash": "23a012d90207", "refs": ["AgentModelEntry","AiConfig","AiInferenceDatabase","AuthContext","Platform","PromptUnit"] },
     "kit-ai/./models/agent-models#revertAgentModelAs": { "kind": "function", "tier": "public", "hash": "a9832c31dd40", "refs": ["AiInferenceDatabase","AuthContext","Defer","PromptUnit"] },
