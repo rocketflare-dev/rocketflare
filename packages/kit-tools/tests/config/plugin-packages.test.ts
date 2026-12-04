@@ -418,10 +418,10 @@ describe('kit:upgrade with an installed plugin', () => {
         version: PLUGIN_VERSION,
         status: 'cannot-compare',
         members: [],
-        reason: expect.stringContaining('carries no API table'),
+        reason: expect.stringContaining('ships no API table'),
       },
     ])
-    expect(r.out).toContain('warning: orders: release 1.0.1 carries no API table')
+    expect(r.out).toContain('warning: orders: release 1.0.1: this kit ships no API table')
     expect(r.plan.writes.some((w: any) => w.path.startsWith(`${PLUGIN_DIR}/`))).toBe(false)
     expect(plugin(snapshot(copy.root))).toEqual(plugin(before))
     const lockAfter = copy.read(LOCK_FILE)

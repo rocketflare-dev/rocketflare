@@ -3034,8 +3034,10 @@ deletions done first. **Installed plugins**: the upgrade never writes a plugin p
 row; it asks of each plugin the app has not ejected whether it fits the target
 (`comparePluginWithKit`, `packages/kit-tools/src/upgrade/plugin-compat.mjs`), and one that does not
 refuses `--apply` (`plugin-incompatible`), as does a target that ships a package in a plugin's
-folder (`plugin-clash`). Known gap: until releases carry an API table the answer is
-`cannot-compare`, a warning in the plan and before an apply, never a refusal.
+folder (`plugin-clash`). It reads the target release's API table (§16). Where it
+cannot compare (a release with no table, or a plugin that records no hashes and names nothing the
+release lacks) the answer is `cannot-compare`: a warning in the plan and before an apply, never a
+refusal.
 
 **What happens to each kind of file:**
 

@@ -1258,7 +1258,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "c7c5ea7ad3adce26ae9faf2dd7dc9a2bd2da998561f4b219cbae0155772d1668",
+      "digest": "b840161d6cd2a15e03373b2be8202114c66ead9b1bdd1c9f228082f4461b11d9",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1278,7 +1278,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "18251ef6e431fdaa8d0cf2171127055056aca73343c5e9075eda5986f209dd0b",
+        "README.md": "b1b173ccc68e9c4a3afae7648b86d7cea957ce1efa45caada0b530bc2a2e09ae",
         "api.json": "4877870fbd8077e67e560ebc827c60ddbf30fd74032444948e9574666caea2d1",
         "bin/bootstrap.mjs": "ddd1c9df938b438b8638d3655760843f81e16c29834d7e544de126ba92720fa8",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
@@ -1439,7 +1439,7 @@
         "src/upgrade/ownership.d.mts": "5c4621f206763545d2532be53c297a26f10433bd54f28dc722951d6292157455",
         "src/upgrade/ownership.mjs": "0329bc1f0eb2bc5f89d489eeef464dede550e225618aa60829c2d5973396a79e",
         "src/upgrade/plugin-compat.d.mts": "857551a4508d5e790bcea47c76579ce14c0d5861bcc42186f4971c83a40c77fd",
-        "src/upgrade/plugin-compat.mjs": "71718565a4e570f07337e12c957353c737484034011b64d55c93938932c37ab0",
+        "src/upgrade/plugin-compat.mjs": "e16b5e43b05f1cf163e82521f3c118c4132681f278a036b8dc87a46ba81ecfa9",
         "src/upgrade/release-manifest.d.mts": "a1f5a66934325633e33c80cf5c7c63ef514b8fdf5ed0e711e50cf5ca5b5eaf12",
         "src/upgrade/release-manifest.mjs": "2e1c4f9a60810674851601a2c3572385e65e2cff5c4c3cb1f519674b38c54d66",
         "src/upgrade/release-tree.d.mts": "5dd86d02662926efd326b057c9c14987c09efe66bc8c7ad91309d36abda9d2b7",
@@ -1504,9 +1504,10 @@
         "tests/config/plugin-check-shape.test.ts": "62b15be94b3ddfea388adab2bc6eeee67b699920c50b0e08cde962022f656b65",
         "tests/config/plugin-check-sort.test.ts": "08bf38ba90a0fdbd79bb9b26ee927d853a70b57515006267ba93f904de3422ea",
         "tests/config/plugin-check-uploads.test.ts": "9c249b4eb4d131762538316f901fa6d72bbdb0fc6e93641f46ccf2630534b8dd",
+        "tests/config/plugin-compat.test.ts": "78a10bfbc12b9c99894a71b53f269e929826294d9495defba48f4b3dec19ec89",
         "tests/config/plugin-dev.test.ts": "bc8866a4e36401c879d19f625b27bd7347b00cd1af2bbb64408de0bf45cb8211",
         "tests/config/plugin-lib.test.ts": "4d85ee24090e74a7af529ec7a7c7d9cab8dc18e4f2259ddc44b89218c02b27c6",
-        "tests/config/plugin-packages.test.ts": "0b29a645dfa8ac5b7aace1ad3184fbaaace9f367b64f426964ae3c52d5de59c9",
+        "tests/config/plugin-packages.test.ts": "23659ba2e225942def99547c2f5996e9ea8a8c06370be093da72724b464413b1",
         "tests/config/plugin-path-containment.test.ts": "a84797b7357adb5eb7d287f999aece4590ac147501e14c9824ed7dfc16b02b59",
         "tests/config/plugin-resources-parity.test.ts": "a67893d194db502e888ac24d39030ac1a1a8b684104acf53b85259db9c0e4913",
         "tests/config/plugin-resources.test.ts": "282f407ca2f21804f6b95b674460ad208ff88c1425336946ddf6ff74194da889",

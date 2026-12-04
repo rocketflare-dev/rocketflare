@@ -350,9 +350,11 @@ usage.
    `plugin.json`, the kit members it `uses`, their `hashes` and `hashesFrom`, against the target
    release's tree. `incompatible`, or a member `removed` or `breaking`, refuses `--apply`
    (`plugin-incompatible`, the members named, the ways out: `pnpm plugin upgrade`, `kit:own
-   plugin-<id> eject`, `pnpm plugin remove`). Until the release carries an API table the comparer
-   answers `cannot-compare`, printed as a `warning:` line by the plan and before an apply, never a
-   refusal.
+   plugin-<id> eject`, `pnpm plugin remove`). The comparison is the target release's API table
+   (`packages/kit-tools/api.json` in its tree) against those hashes. Where it cannot be made (a
+   release with no table, a plugin that records no hashes and names nothing the release lacks)
+   the comparer answers `cannot-compare`, printed as a `warning:` line by the plan and before an
+   apply, never a refusal.
 5. **Write**, then run: `pnpm install`, `plugin-api-doc`, `unit-doors`, `pnpm types`,
    `drizzle-kit generate --name kit-<version, dots as dashes>` (a migration file; no database is
    touched: run `pnpm db:migrate` yourself after),
