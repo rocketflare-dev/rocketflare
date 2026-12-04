@@ -56,3 +56,14 @@ take the kit's. Take the dependency changes the report lists, then `pnpm install
 `src/kit.ts`, `src/app.ts` and its twins, and the plugin barrels are the app's: the upgrade never
 writes them. When a release adds a kit unit, an agent, a job type or a CLI command that the app
 lists by hand, its porting note says so: add only that entry, not the kit's whole list.
+
+## Hooks, workflows and scripts
+
+The report's first section, "Files that run code", lists them. One the upgrade **replaced or
+added** is the release's file now, and runs on its own trigger: read it in
+`.upgrade/<version>/tree/` with the person before `--apply`, and say what it will run and when (a
+`.claude/settings.json` hook at the next session, a workflow at the next push, a `package.json`
+script the next time its name is run; the report shows each changed command, old and new). One
+**left alone** keeps the app's: carry the kit's change over like any diff, and check the commands
+it names exist in this app (a kit hook calls a kit-tools bin; a kit workflow may call a kit-only
+script the rename removed).

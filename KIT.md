@@ -34,7 +34,8 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > **The kit and the app** (`docs/CONCEPTS.md` §13): the `packages/kit-*` packages are sealed (the
 > same bytes in every app, checked by `pnpm kit:verify`, replaced whole on upgrade); everything else
 > is the app's scaffold. `/rf-upgrade` takes a later 1.x release (`pnpm kit:upgrade`: a plan, then
-> `--apply`; it never merges). A 0.x app does not upgrade to 1.0: it replants (not shipped yet,
+> `--apply`; it never merges; its plan lists first the hooks, workflows and scripts it replaces,
+> which run on their own: read them before `--apply`). A 0.x app does not upgrade to 1.0: it replants (not shipped yet,
 > §13.8). **In the kit repository only** (`.rocketflare.json`
 > `app` is null): a behaviour change adds a porting-note fragment, `docs/upgrades/unreleased/<slug>.md`,
 > in the same commit — `kit.yml` fails without one — and `pnpm kit:release <version>` cuts the release. **In an
@@ -233,12 +234,14 @@ works (CONCEPTS §13.3):
 2. **Copy one file out**: `pnpm kit:own <package>/<file> copy-out` (one public module, the package
    stays sealed).
 3. **Patch**: `pnpm kit:own <package> patch --reason "…" [--kind fix|change]`, edit, then
-   `pnpm kit:own <package> patch --save` (`patches/<package>.patch`, re-applied by every upgrade).
+   `pnpm kit:own <package> patch --save` (`patches/<package>.patch`, re-applied by every upgrade;
+   one whose lines the release changed refuses the upgrade).
 4. **Eject**: `pnpm kit:own <package> eject --reason "…"` (the package is the app's from then on).
 
 Each prints its plan; `--apply` writes it and the record in `.rocketflare.json` `ownership`. Show
 the user the reason in your final message (a kit bug is `--kind fix`, worth reporting upstream).
-`pnpm kit:own <piece> release` gives a piece back. The guard (CONCEPTS §13.5) refuses an edit to a
+`pnpm kit:own <piece> release` gives a piece back (`--discard` drops edits a patch or an eject
+holds). The guard (CONCEPTS §13.5) refuses an edit to a
 sealed file every time with these commands; pauses the first edit to kit scaffold it steers (the
 Worker entry, `api/index.ts`, the kit's routes and guidance…) once with the seam that fits, then
 lets it through; and refuses generated files: run the command it names. UI work passes

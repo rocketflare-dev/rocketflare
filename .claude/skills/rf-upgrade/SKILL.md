@@ -57,26 +57,95 @@ With no `--to` it plans the newest release. It writes only under `.upgrade/` (gi
 kit's mirror, both releases' trees, the diffs, and the report, `.upgrade/<version>/report.md` (and
 `report.json`, the same in a fixed shape). Exit 0 is a plan, 1 a refusal, 2 a usage error.
 
-**A refusal** prints the reason and the ways out, and writes nothing to the app:
+**The hand-over.** The app's `kit:upgrade` checks the ground, fetches the target and checks it
+whole, then prints `Handing over to release <version>'s own upgrader, commit <sha> of <kit.repo>`:
+from there the **target release's code** runs on this machine and makes the plan (and, with
+`--apply`, the writes). Releases are not signed (signing is planned with the long-term-support
+versions): the check proves the download whole against its own `release.json`, not who published
+it. Tell the person the commit, and that the plan they are about to read was made by that code.
+
+**A refusal** prints `kit:upgrade: refused: <reason>`, the ways out, and `Nothing was written.`
+Exit 1. These are every refusal the code can print, in the order it checks, each with its way out.
+Never work around one by editing a record, the lock, `release.json` or a `.patch` file by hand.
+
+*Before the fetch* (the app's own upgrader, `upgrade-run.mjs`):
 
 | Refusal | What to do |
 | --- | --- |
-| the git tree is not clean | commit or stash (`git stash -u`), run again |
-| `.upgrade/` is not ignored by git | add it to `.gitignore`, commit, run again |
-| `.rocketflare.lock.json` is missing, or the app is below 1.0.0 | not a 1.x app: step 1 |
-| `ownership` or `overrides` is malformed | fix the record it names (`docs/CONCEPTS.md` §13.3); never guess |
-| kit-tools is ejected | the app owns its upgrader. `pnpm kit:own kit-tools release --apply` gives it back if it is still the release's; otherwise upgrade by hand from the porting notes |
-| a sealed package differs from its release | undo it, or record it with `pnpm kit:own` |
-| `kit.repo` is not set; the target is not a release, or is older | fix `kit.repo`; pick a release from the list it prints |
-| a release does not match its own `release.json`, or holds a path it may not write | stop and tell the person: the download is not what the release says it is |
-| **the patch `patches/<package>.patch` does not apply** | the report names each hunk that matches nowhere. Three ways out; ask the person which: (1) `pnpm kit:own <package> release --apply` (the package is the release's again), upgrade, then make the edit again and `pnpm kit:own <package> patch --save --apply`; (2) `pnpm kit:own <package> eject --reason "…" --apply` (the package becomes the app's and the upgrade leaves it alone); (3) stay on this release. Never edit a `.patch` file by hand |
-| the release removes a package the app owns a piece of | release or move the piece first, as the reason says |
+| `.rocketflare.json is missing or unreadable` | restore it from git (`git checkout -- .rocketflare.json`) |
+| `.rocketflare.json is format N, newer than this kit-tools reads`, or `` `format` must be a whole number `` | the record was written by a later kit-tools than the app has: a half-undone upgrade. Restore `.rocketflare.json`, the lock and `packages/` from one commit (`git checkout <commit> -- …`); never edit the number |
+| `this is the kit repository (… app is null)` | nothing to upgrade: run it in an app |
+| `` `kit.version` is not a release `` | restore `.rocketflare.json` from git: the upgrade writes `kit` |
+| `this app is on 0.x; an app below 1.0.0 replants` | step 1: a 0.x app replants |
+| `.rocketflare.lock.json is missing` | the app was not born from 1.x: step 1. A copy renamed with `--skip-install` writes it once with `node packages/kit-tools/bin/rename.mjs --lock` |
+| `.rocketflare.lock.json` cannot be read, has no format, is a newer format, or names a hash other than sha256 | restore it from git; a newer format means a half-undone upgrade (as above) |
+| `<root> is not a git checkout` | upgrade inside the app's git checkout: git is the undo |
+| `the git tree is not clean` | commit or stash (`git stash -u`), run again |
+| `.upgrade/ is not ignored by git` | add `.upgrade/` to `.gitignore`, commit, run again |
+| `` `ownership` or `overrides` is malformed `` | fix the record it names (`docs/CONCEPTS.md` §13.3); never guess |
+| `kit-tools is ejected` | the app owns its upgrader. `pnpm kit:own kit-tools release --apply` gives it back if it is still the release's; otherwise upgrade by hand from the porting notes |
+| `` `pnpm kit:verify` cannot verify this tree `` | verify's report above it says why: line endings git rewrote (run the command it prints), no `release.json`, a newer format, or a malformed record |
+| `a sealed package differs from its release and the app does not own the difference` | verify's report above it names each file: undo it, or record it with `pnpm kit:own`. It counts an ignored file inside a package, an edited `release.json`, and a patch with a part outside its package or a rename (re-save it: `pnpm kit:own <package> patch --save`) |
+| `` `kit.repo` is not set `` | set it to the kit's repository, or a mirror of it that carries the release tags |
+| `cannot read the kit's repository …: cannot clone` / `cannot reach` | the network or credentials (`git ls-remote <kit.repo>` shows which); a cached mirror is used when a fetch fails |
+| `… .upgrade/kit.git points at <url>, not <kit.repo> — delete it and re-run` | `kit.repo` changed: `rm -rf .upgrade/kit.git`, run again |
+| `no cached mirror … and --no-fetch was given` | run without `--no-fetch` once |
+| `<repo> has no release tags` / `has no release X.Y.Z (newest: …)` | pick a release it names; check `kit.repo` (a mirror must carry the tags) |
+| `X.Y.Z is older than this app's …` | pick a later release |
+| `release X.Y.Z's tag moved` | a release tag never moves: ask the kit's maintainers which commit is the release. Only if the move is theirs and meant: `rm -rf .upgrade/kit.git`, run again |
+| `<repo> has neither the commit this app records nor the tag …` | `kit.repo` does not hold this app's own release (a mirror missing it): fix `kit.repo` or the mirror |
+| `release X.Y.Z's tree has paths that may not be written` (`..`, `.git`, absolute, a backslash or NUL, a submodule, an unknown git mode) | stop and tell the person: no kit release holds these; report it to the kit |
+| `release X.Y.Z does not match its own release.json` (a file missing, changed or extra, a digest, another version's manifest, two paths that differ only by case) | stop: the download is not what the release says it is |
+| `release X.Y.Z as fetched is not the release this app's lock records` | compare `git log` of `packages/kit-tools/release.json` and the lock; if the tag moved upstream, ask the kit's maintainers |
+
+*At the hand-over:*
+
+| Refusal | What to do |
+| --- | --- |
+| `the app's patch to kit-tools does not apply to the release's kit-tools` (a hunk, or a part outside `packages/kit-tools/`) | `pnpm kit:own kit-tools release --apply`, upgrade, then make the edit again and save the patch |
+| `release X.Y.Z has no packages/kit-tools/bin/upgrade.mjs` | not a 1.x release: stop |
+| `release X.Y.Z's upgrader did not run: …` | the reason follows (usually Node itself); fix it and run again |
+| `this upgrader is release A's, and was handed release B` | only when `KIT_UPGRADE_ROOT` is set by hand: unset it |
+
+*The plan* (the target's upgrader; also written to `.upgrade/<version>/report.md` with a code):
+
+| Refusal | What to do |
+| --- | --- |
+| `app`: the record or the lock again (as above), or `` `app` cannot be read `` | as above; `app` holds the names the rename used |
+| `release`: `a release manifest cannot be read` | stop: tell the person |
+| `ownership`: malformed | as above |
+| `case-rename`: `release X.Y.Z renames files by case only` | stay on this release and tell the kit: git on macOS or Windows records such a rename as no change |
+| `owned-package-removed`: `release X.Y.Z no longer ships <package>, and the app owns …` | `pnpm kit:own <piece> release --apply` for each piece it names (a copy-out keeps the app's copy), then upgrade |
+| **`patch-does-not-apply`**: `the patch patches/<package>.patch does not apply` | each line under it says why: a hunk whose lines the release changed or removed (`hunk n of m: the release changed or removed the lines it needs`, with its header and line), a part outside the package or a rename, a file the patch adds that the release now ships, a file it patches that the release no longer ships, or a patch that cannot be read. Three ways out; ask the person which: (1) `pnpm kit:own <package> release --apply` (the package is the release's again; with edits never saved, `--discard` drops them), upgrade, then make the edit again and `pnpm kit:own <package> patch --save --apply`; (2) `pnpm kit:own <package> eject --reason "…" --apply` (the package becomes the app's and the upgrade leaves it alone); (3) stay on this release |
+| `path`: `<path> passes through the symlink <dir>`, `needs <dir> to be a folder, and the app has a file there`, `is a folder in the app`, or a path rule (`..`, `.git`, absolute) | the app has a link, a file or a folder where the release writes: move or remove it in a commit of its own, then run again |
+| `path`: `<path> cannot be written: the folder <dir> is read-only` | make it writable (`chmod u+w <dir>`), run again |
+| `ignored-path`: `the release writes files this app's .gitignore ignores` | git would neither show nor undo them: add a `!<path>` line for each to `.gitignore`, commit, run again |
+| `the formatter is not installed (node_modules/.bin/biome)` (printed as `kit:upgrade: Error: …`) | `pnpm install`, run again |
+
+*With `--apply`, before the first write:* `the git tree changed while the upgrade was planning`:
+something wrote into the tree during the run. Read `git status`, settle it, run again.
+
+A usage error (an unknown flag, `--to` that is not `X.Y.Z`) exits 2. A failure *after* the first
+write is not a refusal: the run stops, the report's "Where it got to" says how far it got, and the
+undo is git (step 3).
 
 **Read the plan's report with the person.** Say in a few lines: which release, how many files it
 writes, and what is left for them. The sections that matter most:
 
-- **Sealed packages replaced** and **Patches re-applied** (a hunk that moved is fine: the patch
-  is saved again against the new release).
+- **Files that run code: read this section before you apply.** It comes first in the plan's
+  output and the report (and is `runsCode` in `report.json`); it is absent when the list is
+  empty. Each file there runs without the app importing it: `.claude/settings.json` hooks and the
+  scripts a hook or skill runs, `.mcp.json`, `.github/workflows/`, git hooks, the `scripts` of a
+  `package.json` (each changed command, old and new), pnpm's settings, tool configs, `scripts/`,
+  shell scripts, Dockerfiles and compose files, a wrangler toml's `[build]`. A file *replaced* or
+  *added* runs the release's content on its own trigger (an agent hook at the next session, a
+  workflow at the next push): open each with the person in `.upgrade/<version>/tree/` and say what
+  it will run. One *left alone* keeps the app's; its diff is the kit's change.
+
+- **Sealed packages replaced** and **Patches re-applied**. A hunk is never searched for: it
+  follows the release's own edits to the file, so lines the release added or removed above it move
+  it (the report gives the distance) and the patch is saved again against the new release. A hunk
+  whose lines the release itself changed or removed does not apply, and the upgrade refuses.
 - **Scaffold files replaced / added / removed**: files the app never changed. Nothing to do.
 - **Scaffold files the app changed (left alone)**, **the app's own since birth**, **the app
   deleted**, **Ejected packages** and **Copied-out files whose original changed**: each names a
@@ -104,7 +173,10 @@ stops before the gate. It never commits.
 **When a command fails**, the report's "Where it got to" names it, with a "To finish" line. Fix
 the cause (usually the app's own code against a changed public name), then run what it says.
 **To abandon the upgrade:** `git checkout -- . && git clean -fd && pnpm install`. Nothing outside
-the tree but the ignored `.upgrade/` was written.
+the tree but the ignored `.upgrade/` was written, with one exception the undo line names once the
+gate ran: the gate's tests migrated this checkout's test database to the release's schema, and git
+does not undo that. Drop that database (`pnpm test` names it on its first lines) before the next
+upgrade or test run.
 
 ## 4. Carry over what the app wants
 

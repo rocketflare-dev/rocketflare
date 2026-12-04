@@ -50,15 +50,18 @@ upgrade. Find the module first (each package's `README.md` maps it), then walk t
    change that, and no ownership is needed.
 2. **Copy one file out**, for one public module (often a UI component):
    `pnpm kit:own <package>/<file> copy-out`. The app imports its copy; code inside the kit still
-   uses the original, so this does not change what other kit modules do with it.
+   uses the original, so this does not change what other kit modules do with it, and nor does an
+   app file importing it through a package barrel (the plan names those).
 3. **Patch**, for a small change inside the package that kit code must see:
    `pnpm kit:own <package> patch --reason "…" --kind fix|change`, edit, then
-   `pnpm kit:own <package> patch --save`. Every upgrade re-applies it, and refuses if it no longer
-   applies. A `fix` is a kit bug: suggest reporting it upstream.
+   `pnpm kit:own <package> patch --save`. Every upgrade re-applies it where the release's own
+   edits moved its lines, and refuses if the release changed those lines. A `fix` is a kit bug:
+   suggest reporting it upstream.
 4. **Eject**, when the app reshapes the package: `pnpm kit:own <package> eject --reason "…"`.
    The package is the app's: no more upgrades for it, and its tests join the app's gate.
 
-Each command prints a plan; `--apply` carries it out. The chat stream example: the page is
+Each command prints a plan; `--apply` carries it out. `pnpm kit:own <piece> release` gives a piece
+back (`--discard` drops the edits it holds). The chat stream example: the page is
 scaffold (`apps/web/src/ui/pages/chat/ChatPage.tsx`, the app's: level 1); a bubble's rendering of a
 tool call is kit-ui's public `components/chat/ChatBubble.tsx` (level 2, a copy-out); the AG-UI
 events the server emits for a tool call are built in kit-ai's kit-internal `chat/internal/agui.ts`,

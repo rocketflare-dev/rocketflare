@@ -2395,6 +2395,8 @@ Built on `kit/b2-upgrader`, from `kit/1.0-phase-b` at `19ef361e`.
   bin path is `packages/kit-tools/bin/upgrade.mjs`.
 - **Report JSON** (`format: 1`). The top-level keys, from the proof:
   - `format`, `status` (`plan|refused|writing|applied|failed`), `from`, `to`, `commit`, `refusals`;
+  - `runsCode [{path, rule, trigger, change, scaffold, diff, scripts?, build?}]` (added by the
+    closing slice, "As built: B2 closed" below; empty when no such file is touched);
   - `packages {swapped, added, removed, patched, ejected}`, `copyOuts`;
   - `scaffold {replaced, added, removed, changedByApp, ownSinceBirth, deletedByApp,
     keptRemovedByKit, appFileThere, skippedSurface}`;
@@ -2650,3 +2652,115 @@ keeps the app's copy beside the new file.
 **Not attacked.** Windows paths beyond CRLF, two runs at once on one checkout, a network
 failure mid-fetch beyond the moved-tag case, a module with side effects copied out by
 `kit:own`, and `kit:own` on a package the app has patched across two upgrades.
+
+## As built: B2 closed (the docs after the review, files that run code, `app_steps` dropped)
+
+On `kit/b2-close`, from `kit/1.0-phase-b` at `f64241cd`.
+
+**1. Files that run code, in the plan and the report.** An upgrade replaces a hook or a workflow
+the app has not changed like any scaffold file, and its content then runs on its own trigger. The
+plan now says so before `--apply` is ever asked for.
+
+- The rules are one list, `RUNS_CODE_RULES` in `packages/kit-tools/src/upgrade/runs-code.mjs`
+  (new, private, `node:`-free: it imports only `./internal/upgrade-lib.mjs`, so the hand-over
+  closure holds). Twelve rules, each with globs, a `trigger` (printed) and a `why` (for whoever
+  extends it), first match wins: `claude-settings` (`.claude/settings.json`), `mcp-servers`
+  (`.mcp.json`), `claude-code` (scripts under `.claude/`), `github-workflows` (workflows and
+  actions), `git-hooks` (`.husky/`, `.githooks/`, lefthook, pre-commit), `package-scripts` (any
+  scaffold `package.json`, listed only when a script's command changed, each shown old and new),
+  `pnpm-settings` (`.npmrc`, `pnpm-workspace.yaml`: they decide which dependencies run install
+  scripts), `tool-configs` (`*.config.{ts,js,…}`), `scripts` (`scripts/**`, `apps/*/scripts/**`),
+  `shell` (`*.sh`, `.envrc`), `containers` (Dockerfiles, compose files, `.devcontainer/`) and
+  `wrangler-build` (a wrangler toml, listed only when its `[build]` tables changed). Over the
+  kit's own tree today they match 105 of 1,131 scaffold paths (69 of them `scripts/`, most of
+  which are kit-only and never reach an app); measured with a one-off `node -e` over `git
+  ls-files` and `isScaffoldPath`. The kit tree was checked for other kinds: `.mcp.json`,
+  `.husky/`, `.devcontainer/` and `.envrc` do not exist in it but are cheap to name; the vitest,
+  vite, drizzle and PostCSS configs and `packages/shared/package.json` are covered.
+- `planUpgrade` collects, per scaffold file the release changed, the kit's bytes before and after
+  rendered into the app (`seen`), and `planRunsCode` lists every file of the classes replaced,
+  added, removed, changed by the app, own since birth, kept although the release removed it, and
+  new where the app has its own (a file the app deleted runs nothing and is left out). Each entry:
+  `{path, rule, trigger, change: replaced|added|removed|leftAlone, scaffold, diff, scripts?,
+  build?}`, sorted by path. A refused plan has none.
+- The JSON key is `runsCode`, right after `refusals` (the frozen-shape example in the upgrader's
+  entry above is updated). The Markdown section "Files that run code" opens the classes (after
+  "Where it got to" in an applied report); the plan prints the same lines after its summary and
+  before the line that offers `--apply`, and an `--apply` run prints them before the first
+  write. Empty list: no heading anywhere, `runsCode: []` in the JSON. No prompt, no flag.
+- The hand-over line now says the release's code runs on the machine and that releases are not
+  signed (signing is planned with the long-term-support versions), as `UNSIGNED` in
+  `upgrade-run.mjs`; the report's authentication sentence says the same.
+- Tests: `packages/kit-tools/tests/config/upgrade-runs-code.test.ts`, 35 cases: one per class of
+  file over the rules (23 paths, and 6 that run nothing), the rule fields, the scripts old/new rule,
+  the `[build]` rule, then three over git: one release touching a file of each class (13 listed,
+  each with its change, the left-alone one with its diff, the order in the output and the report,
+  the JSON key's place), the scripts case (a replaced `apps/web/package.json` and a left-alone
+  root one, old and new shown), and the empty case. The git cases share one kit and one copy made
+  in `beforeAll` (planning writes nothing in the copy); measured with `pnpm exec vitest run
+  --project config … --reporter=verbose` at load 2.6: 432–586 ms each (a separate scene per case
+  took 0.86–1.19 s, so it was restructured). The eight `upgrade-*`/`own*` files: 146 tests green.
+
+**2. `app_steps` dropped (owner's decision, 2026-12-04).** `kit:release` no longer refuses a
+breaking part that names no `app_steps`. Removed: `APP_STEPS` (and its one entry,
+`decision:tool-egress`), `appStepsOf`, `breakingWithoutAppStep` and their types from
+`internal/upgrade-lib.{mjs,d.mts}` (three kit-internal ledger rows), the `app_steps` validation in
+`noteProblems`, `app_steps` in `FRAGMENT_KEYS`, the check and its error text in
+`scripts/release.mjs`, and the `app_steps:` line `mergeNotes` wrote. **Decision on the key:** no
+unreleased fragment carried it, so a fragment that names it is now refused as an unknown field;
+released notes (`0.49.0.md`, `0.51.0.md`) keep it, unvalidated, and still pass `noteProblems`
+(released history is never rewritten). Tests: `note-fragments.test.ts` loses the four app-step
+cases and gains "a fragment no longer takes app_steps; a released note that names it still reads"
+and "cuts a release with a breaking fragment"; the replant case no longer asserts the rule
+returning after 1.0.0; `ledger-diff.test.ts` drops the key from its breaking fragment. What still
+names `app_steps`: the two released notes, `docs/upgrades/README.md` (one sentence saying it is no
+longer written), the new test, the porting-note fragment of this slice and the plan documents.
+`replant: true` stays: it opens the 1.0.0 note with the replant notice, and is refused elsewhere.
+The 1.x replacement is what exists: the report embeds each note's "How to apply".
+
+**3. The docs caught up with the review.** `docs/CONCEPTS.md` §13.2–§13.3, §13.7, §13.9–§13.10 and
+"Known gaps"; `.claude/skills/rf-upgrade/SKILL.md` (the hand-over, the full refusal tables, hunk
+placement, "read this section before you apply", the test-database undo) and `porting.md` (hooks,
+workflows and scripts); `packages/kit-tools/README.md` (verify's pin command and ignored files,
+`format: 1`, copy-out's `--to` and barrel note, `release --discard`, the fetch and plan refusals,
+`applyFilePatchAcross` in place of the old `applyFilePatchMoved`, `runsCode`, the undo); the
+summaries in `KIT.md`, `docs/ADAPTING.md` §0 and §3, `rf-how-do-i`, `.claude/rules/kit-maintainer.md`,
+`README.md`, `CONTRIBUTING.md` (the release's two refusals, `--verify-release`, and "tags are
+signed" corrected: the tag is annotated so a maintainer's git can sign it, but nothing checks a
+signature). Known gaps: removed "`kit.repo` must be the GitHub URL" (closed by the review) and the
+app-step gap (the rule is gone); added what a release proves (unsigned, no `modes`), plan and
+apply re-deriving, the test database, what runs on its own, `copy-out` side effects, editor
+backups, and the review's "not attacked" list.
+
+**The refusal list and how it was derived.** From the code, not the prose: every `refuse(` call in
+`upgrade-run.mjs` (24), every `refuse(plan, …)`, `refusals.push` and `refuseWith` in
+`upgrade-plan.mjs` (codes `app`, `release`, `ownership`, `case-rename`, `owned-package-removed`,
+`patch-does-not-apply` with its five failure lines, `path`, `ignored-path`), the problem strings of
+`listTree`, `extractTree`, `verifyReleaseTree`, `repoPathProblem`, `writeProblem` and
+`notWritable`, the four throws of `ensureMirror`, the messages of `readLock`, `readKitManifest`
+and `kitManifestProblem`, `verifyTree`'s cannot-verify errors, the three `warn('kit:upgrade: …')`
+lines outside `refuse` (the plan's refusals, the upgrader that did not run, the tree that changed
+while planning) and the throws reachable before the first write (`biomeFormatter`). Each is a row
+in `rf-upgrade` step 2 with its way out (25 before the fetch, 4 at the hand-over, 10 in the plan, 1
+at apply), grouped as CONCEPTS §13.7 and the kit-tools README name them. Failures after the first
+write and usage errors (exit 2) are said to be neither.
+
+**Checks**, before the commit: `pnpm gate` green (verify 0 s, lint 0 s, typecheck 11 s, test 180 s,
+build 5 s; web 6,879 passed and 5 skipped, kit-tools and the other packages 2,225 passed and 2
+skipped, cli 283, evals 50, 20 more); `pnpm kit:ledger --check` and `--registries` exit 0;
+`pnpm kit:boundaries` and `pnpm kit:thin-pages` ok; `plugin-api-doc.mjs --check` up to date;
+`release-check.mjs --unreleased --base kit/1.0-phase-a` ok; `pnpm plugin check example-feature`
+ok; the doc guard (`doc-references.test.ts`) green after one fix (CONCEPTS named
+`.github/actions/`, which the kit does not have); the `rf-agent-docs` check ok with 44 warnings,
+the `docs/design/*` paths an app creates and `KIT.md` at 289 lines (it was 286). The first gate run
+failed `kit-only-mentions.test.ts`: CONCEPTS §13.10 named `kit:release` once more; the sentence now
+points at CONTRIBUTING instead, and `docs/upgrades/README.md`'s allowance shrank from 6 to 5.
+
+**Not verified.** No real copy was upgraded through a release carrying a changed hook or workflow:
+the section is proven on fixtures only. The wording of every refusal row was read against the
+code, not produced by triggering each refusal (the existing tests trigger most of them).
+`apps/web/_introspect.mjs`, a scratch script committed at the app root that nothing names, runs
+nothing and matches no rule; it is not this slice's.
+
+**For later slices.** A new kind of self-running scaffold file is one rule in `runs-code.mjs` and a
+case in its test. `runsCode` is part of the frozen report shape from 1.0.0.

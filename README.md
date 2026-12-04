@@ -91,8 +91,10 @@ throwaway Postgres on :5433 and the Neon proxy itself, runs the suite, then prov
 under the Neon driver. Before
 building your app, rename it: `/rf-adapt` or [`docs/ADAPTING.md`](docs/ADAPTING.md). Later,
 `/rf-upgrade` (or `pnpm kit:upgrade`) plans the next release, then applies it: the sealed packages
-replaced, untouched scaffold files replaced, every file you changed left alone with the kit's diff
-(`docs/CONCEPTS.md` §13). [`CHANGELOG.md`](CHANGELOG.md) is what you would be catching up on.
+replaced, untouched scaffold files replaced, every file you changed left alone with the kit's diff,
+and first in the plan the hooks, workflows and scripts it would replace, which run on their own
+(`docs/CONCEPTS.md` §13). Releases are checked whole but not signed yet: the plan names the
+commit whose code runs. [`CHANGELOG.md`](CHANGELOG.md) is what you would be catching up on.
 
 ## Stack
 
