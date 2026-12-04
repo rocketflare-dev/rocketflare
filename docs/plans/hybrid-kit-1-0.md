@@ -2106,6 +2106,15 @@ shown, file by file, before the move (S2) runs.
   knowledge, `roles-conformance` (2 files), `config/tool-egress` and `agent-run-workflow` fail
   beside the three the design named; app tests may still import kit-internal modules of
   packages other than the test kit.
+- **B2 S5, composition half, merged (2026-12-04, `kit/b2-compose`):** an app's tests follow the
+  units it composes: `@rocketflare/kit-testkit/fixtures/composition` (`composes`,
+  `composedUnits`), each conformance suite names its unit, units declare
+  `platformReadTables`, the demo seed writes only what the app has. A renamed copy without
+  chat, knowledge or both passes every test under `apps/` with 0 failures.
+  `example-agent-summarize-text` requires `feature-knowledge`. Left: 148 kit-internal imports in
+  41 app test files, held by a baseline that only shrinks; a copy's full `pnpm test` still runs
+  (and fails) the package tests of a removed unit until the gate tiers are built; the two CI
+  plugins' own tests were reported failing 9 cases locally where CI passes, to be reconciled.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
