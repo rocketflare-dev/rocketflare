@@ -40,14 +40,18 @@ import {
   stubs,
   testHub,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { activityEvents, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const db = setupTestDatabase()
 

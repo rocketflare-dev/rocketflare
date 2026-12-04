@@ -15,8 +15,6 @@ import {
   documentPassageSchema,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -25,6 +23,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 const passagesResponseSchema = paginatedResponse(documentPassageSchema)

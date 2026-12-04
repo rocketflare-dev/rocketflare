@@ -11,9 +11,6 @@ import {
   SESSION_COOKIE_NAME,
 } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { oauthProviders, users } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -23,6 +20,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { oauthProviders, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'

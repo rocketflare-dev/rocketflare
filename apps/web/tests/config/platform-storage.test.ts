@@ -32,10 +32,10 @@ import {
   MemoryR2Bucket,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 
 const SIGNING = {
   R2_ACCOUNT_ID: 'acct123',

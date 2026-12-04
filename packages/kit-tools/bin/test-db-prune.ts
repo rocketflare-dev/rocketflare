@@ -8,6 +8,7 @@
  * listed and never dropped.
  */
 import { existsSync, readFileSync } from 'node:fs'
+import { openScriptSql } from '../src/database/internal/sql'
 import {
   checkoutDatabaseName,
   checkoutPath,
@@ -15,7 +16,6 @@ import {
   envTestDatabaseName,
   planPrune,
 } from '../src/gate/test-db.mjs'
-import { openScriptSql } from '../src/database/internal/sql'
 
 const dryRun = process.argv.includes('--dry-run')
 const envTest = readFileSync(ENV_TEST_FILE, 'utf8')

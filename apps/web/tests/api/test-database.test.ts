@@ -6,8 +6,7 @@
  */
 import { readFileSync } from 'node:fs'
 import { rows } from '@rocketflare/kit-core/db/client'
-import { sql } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import {
   checkoutComment,
   checkoutDatabaseName,
@@ -15,7 +14,8 @@ import {
   ENV_TEST_FILE,
   envTestDatabaseName,
 } from '@rocketflare/kit-tools/gate/test-db'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { sql } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 const remote = process.env.TEST_DATABASE_EPHEMERAL === '1'

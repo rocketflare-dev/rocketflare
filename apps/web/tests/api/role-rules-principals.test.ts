@@ -30,16 +30,6 @@ import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import { Hono } from 'hono'
-import { afterAll, beforeAll, describe, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
-import { requestCtx, toolCtx } from '@/plugins/api'
-import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
-import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   createTestSession,
   createTestTenant,
@@ -55,10 +45,24 @@ import {
   testUnitsMiddleware,
 } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { seedDocument, seedEntity, seedFact } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
-import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
+import {
+  seedDocument,
+  seedEntity,
+  seedFact,
+} from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
+import { contracts } from '@rocketflare/shared/contracts'
+import { Hono } from 'hono'
+import { afterAll, beforeAll, describe, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
+import { kit } from '@/kit'
+import { requestCtx, toolCtx } from '@/plugins/api'
+import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -25,13 +25,13 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { serverPlugins } from '@/plugins/server'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
-import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 /** A repo-relative path as `sourceFiles` lists it: relative to `apps/web`. */
 const webRelative = (repoRelative: string) =>

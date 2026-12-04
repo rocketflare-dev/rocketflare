@@ -23,13 +23,13 @@ import {
   workerFirstPatterns,
   workerFirstPatternsOf,
 } from '@rocketflare/kit-core/http/api-prefixes'
-import { describe, expect, it } from 'vitest'
-import { pluginSurfaces, readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   imagesBindingProblems,
   publicSitesProblems,
   PUBLIC_SITES_WORKER_FIRST as WRITTEN_WORKER_FIRST,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
 import { patchToml } from '../../../../packages/kit-tools/src/provision/patch-toml'
 import {
   pluginBindingBlocks,
@@ -41,7 +41,10 @@ import {
   siteHostsFromToml,
   validatePluginManifest,
 } from '../../../../packages/kit-tools/src/provision/plugin-resources'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import {
+  pluginSurfaces,
+  readManifest,
+} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 
 type Toml = Record<string, unknown>
 type Row = Record<string, unknown>

@@ -8,8 +8,9 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
+import type { UiFinding } from '../../../../packages/kit-tools/src/design/ui-lint.d.mts'
 import {
   classifyGuardPath,
   guardSettings,
@@ -25,7 +26,6 @@ import {
   toRepoPath,
 } from '../../../../packages/kit-tools/src/guard/kit-guard-lib.mjs'
 import { GUARD_RULES } from '../../../../packages/kit-tools/src/guard/kit-guard-rules.mjs'
-import type { UiFinding } from '../../../../packages/kit-tools/src/design/ui-lint.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const COPY = {

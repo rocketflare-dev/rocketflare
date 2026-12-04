@@ -4,8 +4,8 @@
  */
 import '../web/tests/test-app'
 import { closeAllDatabases } from '@rocketflare/kit-core/db/client'
-import { afterAll, beforeAll } from 'vitest'
 import { loadTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
+import { afterAll, beforeAll } from 'vitest'
 
 beforeAll(async () => {
   await loadTestApp()

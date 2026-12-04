@@ -6,6 +6,7 @@
  * agent's own hand-written form is tested in that example's own file.
  */
 
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { STACK_HIDE, STACK_ROW, STACK_TABLE } from '@rocketflare/kit-ui/styles/stacked-table'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
@@ -15,7 +16,6 @@ import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import AllRunsPage from '@/ui/pages/agents/AllRunsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
 import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
-import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import {
   errorResponse,
   IDS,
@@ -28,7 +28,9 @@ import {
 } from './helpers/renderWithProviders'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
+    await importOriginal()
+  )
 )
 
 const now = '2025-06-01T00:00:00Z'

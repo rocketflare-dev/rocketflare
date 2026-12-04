@@ -11,8 +11,8 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
 import {
   applyBrand,
   applyReplacements,
@@ -61,7 +61,9 @@ describe('a renamed copy: the app’s names move', () => {
 
   it('the names stopped on, which a copy holds data under', () => {
     expect(renamed('kit-core/db/internal/rls')).toContain("APP_ROLE = 'my_app_app'")
-    expect(renamed('packages/kit-tools/src/gate/test-db.mjs')).toContain("COMMENT_PREFIX = 'my-app-test-checkout:'")
+    expect(renamed('packages/kit-tools/src/gate/test-db.mjs')).toContain(
+      "COMMENT_PREFIX = 'my-app-test-checkout:'"
+    )
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
     expect(renamed('packages/kit-tools/src/seed/seed.ts')).toContain('`my-app-demo:${key}`')
   })
@@ -88,10 +90,16 @@ describe('a renamed copy: the kit’s names stay', () => {
 
   it('the signed-state label, the eval targets, the tooling switches and the themes', () => {
     expect(renamed('kit-sdk/secrets')).toContain("STATE_KEY_INFO = 'rocketflare:signed-state:v1'")
-    expect(renamed('packages/kit-evals/src/judge-harness.ts')).toContain("name: 'rocketflare-judge'")
+    expect(renamed('packages/kit-evals/src/judge-harness.ts')).toContain(
+      "name: 'rocketflare-judge'"
+    )
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
-    expect(renamed('packages/kit-evals/src/agent-target.ts')).toContain('`rocketflare-agent:${agentKey}`')
-    expect(renamed('packages/kit-evals/src/skill-target.ts')).toContain('a copy of the Rocketflare kit')
+    expect(renamed('packages/kit-evals/src/agent-target.ts')).toContain(
+      '`rocketflare-agent:${agentKey}`'
+    )
+    expect(renamed('packages/kit-evals/src/skill-target.ts')).toContain(
+      'a copy of the Rocketflare kit'
+    )
     expect(renamed('packages/kit-tools/bin/guard.mjs')).toContain('ROCKETFLARE_GUARD=0')
     expect(renamed('kit-ui/components/shell/ThemeToggle')).toContain(
       "THEMES = ['rocketflare-light', 'rocketflare-dark']"

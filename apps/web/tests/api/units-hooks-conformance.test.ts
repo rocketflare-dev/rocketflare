@@ -3,9 +3,10 @@
  * dispatchers call every unit's hooks at the point, in the order and with the failure behaviour
  * the contract states, with recording fixture units listed after the app's own.
  */
+
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describeUnitHooks } from '@testkit/conformance/units-hooks'
 import { createTestEnv, createTestUser, setupTestDatabase } from '@testkit/integration'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

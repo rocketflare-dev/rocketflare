@@ -35,6 +35,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
+import { pluginSurfaces, readManifest } from '../src/repository/manifest.mjs'
 import {
   aiBindingWarnings,
   aiBlockState,
@@ -56,7 +57,6 @@ import {
 } from '../src/setup/bootstrap-lib.mjs'
 import { DEV_WORKERS_AI, devWorkersAiMode } from '../src/setup/dev-ai.mjs'
 import { devPorts } from '../src/setup/dev-ports.mjs'
-import { pluginSurfaces, readManifest } from '../src/repository/manifest.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../..')
 const WEB_DIR = path.join(REPO_ROOT, 'apps/web')
@@ -416,9 +416,13 @@ async function stepDatabase(opts, plan) {
   // something else holds, and moves only a fresh checkout's default (writing the new one back,
   // with the reason). A second checkout therefore starts its OWN database
   // instead of colliding on 5432 or silently attaching to the first checkout's container.
-  const up = await run('node', [path.join(WEB_DIR, 'packages/kit-tools/bin/dev-db.mjs'), 'up', '--json'], {
-    cwd: WEB_DIR,
-  })
+  const up = await run(
+    'node',
+    [path.join(WEB_DIR, 'packages/kit-tools/bin/dev-db.mjs'), 'up', '--json'],
+    {
+      cwd: WEB_DIR,
+    }
+  )
   if (up.code !== 0) {
     throw new StepError('could not start the dev Postgres container', {
       hint: 'pnpm dev:db:status shows every dev database on this machine and who owns it',
@@ -821,7 +825,10 @@ async function check() {
       `${dim('·')} ${'tracing'.padEnd(15)} ${describeTracing(readDevVars(readFileSync(DEV_VARS, 'utf8')))}`
     )
   }
-  const status = await run('node', [path.join(WEB_DIR, 'packages/kit-tools/bin/dev-server.mjs'), '--status'])
+  const status = await run('node', [
+    path.join(WEB_DIR, 'packages/kit-tools/bin/dev-server.mjs'),
+    '--status',
+  ])
   say(dim('— pnpm dev:status —'))
   process.stdout.write(status.output)
   if (failures.length > 0) {
@@ -869,7 +876,10 @@ async function bootstrap(opts) {
 
   // dev-server's preflight, piped, so a foreign port holder is a clear exit 4 rather than a
   // child dying on the terminal; `pnpm dev` runs the same sweep again (idempotent) in a moment.
-  const preflight = await run('node', [path.join(WEB_DIR, 'packages/kit-tools/bin/dev-server.mjs'), '--preflight'])
+  const preflight = await run('node', [
+    path.join(WEB_DIR, 'packages/kit-tools/bin/dev-server.mjs'),
+    '--preflight',
+  ])
   if (preflight.code !== 0) {
     printFail(
       10,

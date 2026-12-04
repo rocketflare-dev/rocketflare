@@ -13,9 +13,9 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { describeJobs, type JobsImplementation } from '@testkit/conformance/platform/jobs'
 import { loadConfig } from '@/config'
-import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const cloudflare: JobsImplementation = {
   name: 'Cloudflare Queues',

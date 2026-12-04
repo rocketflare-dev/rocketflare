@@ -13,9 +13,9 @@
  */
 
 import path from 'node:path'
-import { entryTier, movedPathOf } from '../lib/kit-packages.mjs'
-import { packageOfPath } from '../../packages/kit-tools/src/repository/source-roots.mjs'
 import { pluginIdOfPath } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
+import { packageOfPath } from '../../packages/kit-tools/src/repository/source-roots.mjs'
+import { entryTier, movedPathOf } from '../lib/kit-packages.mjs'
 
 const posix = path.posix
 

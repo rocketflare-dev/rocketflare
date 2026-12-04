@@ -27,16 +27,20 @@ import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, agentModels, aiConfigs } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

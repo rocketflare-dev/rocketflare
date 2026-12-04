@@ -1,14 +1,14 @@
 import { readFileSync } from 'node:fs'
 import type http from 'node:http'
 import path from 'node:path'
+import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/page-identity'
+import { uiBuildReport } from '@rocketflare/kit-tools/design/ui-build-report'
+import { devAliases, readPluginDevs, viteDevProxy } from '@rocketflare/kit-tools/plugins/plugin-dev'
+import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
+import { devAllowedHosts, devPorts } from '@rocketflare/kit-tools/setup/dev-ports'
 import react from '@vitejs/plugin-react'
 import type { HttpProxy, Plugin } from 'vite'
 import { defineConfig } from 'vite'
-import { devAllowedHosts, devPorts } from '@rocketflare/kit-tools/setup/dev-ports'
-import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/page-identity'
-import { devAliases, readPluginDevs, viteDevProxy } from '@rocketflare/kit-tools/plugins/plugin-dev'
-import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
-import { uiBuildReport } from '@rocketflare/kit-tools/design/ui-build-report'
 
 /** Fills `index.html`'s `<title>` and description from `[vars]` in `wrangler.toml` (CONCEPTS §7). */
 function pageIdentityPlugin(): Plugin {

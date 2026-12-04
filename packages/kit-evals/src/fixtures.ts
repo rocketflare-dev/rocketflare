@@ -14,7 +14,6 @@ import { agentModels, documents, messages } from '@rocketflare/kit-ai/schema'
 import type { EvalCase } from '@rocketflare/kit-contracts/ai/evals'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -23,6 +22,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { and, eq } from 'drizzle-orm'
 import type { Corpus } from './corpus'
 import {
   EVAL_CONTEXT,

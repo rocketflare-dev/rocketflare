@@ -1,12 +1,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import react from '@vitejs/plugin-react'
-import { defaultClientConditions } from 'vite'
-import { defineConfig } from 'vitest/config'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
-import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
-import { applyCheckoutDatabase } from '@rocketflare/kit-tools/gate/test-db'
 import {
   isMarkedFixtureAgents,
   isMarkedIsolated,
@@ -16,6 +10,12 @@ import {
   uiNeedsIsolation,
 } from '@rocketflare/kit-testkit/setup/isolation'
 import { latencyFactor } from '@rocketflare/kit-testkit/setup/latency'
+import { applyCheckoutDatabase } from '@rocketflare/kit-tools/gate/test-db'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
+import react from '@vitejs/plugin-react'
+import { defaultClientConditions } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 /**
  * This checkout's own test database (`packages/kit-tools/src/gate/test-db.mjs`, docs/CONCEPTS.md §4): `.env.test`

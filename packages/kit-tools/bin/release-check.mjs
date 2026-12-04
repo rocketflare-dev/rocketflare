@@ -37,9 +37,9 @@ import { execFileSync } from 'node:child_process'
 import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { aiBindingWarnings } from '../src/setup/bootstrap-lib.mjs'
-import { MANIFEST_FILE } from '../src/repository/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from '../src/plugins/internal/plugin-lib.mjs'
+import { MANIFEST_FILE } from '../src/repository/manifest.mjs'
+import { aiBindingWarnings } from '../src/setup/bootstrap-lib.mjs'
 import {
   behaviourFiles,
   compareVersions,

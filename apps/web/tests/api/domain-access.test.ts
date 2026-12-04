@@ -51,6 +51,27 @@ import {
   stubs,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  bearerHeader,
+  createTestApiKey,
+  createTestSession,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import {
+  runCron,
+  testContractsMiddleware,
+  testDatabaseMiddleware,
+  testHost,
+  testUnitsMiddleware,
+} from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq } from 'drizzle-orm'
 import { Hono } from 'hono'
 import { describe, expect, it, vi } from 'vitest'
@@ -74,27 +95,6 @@ import type { AnyServerPlugin } from '@/plugins/server'
 import type { ServerUnit } from '@/units/server'
 import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
 import { readPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
-import {
-  bearerHeader,
-  createTestApiKey,
-  createTestSession,
-  createTestTenant,
-  createTestUser,
-  linkUserToTenant,
-  sessionCookieHeader,
-} from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import {
-  runCron,
-  testContractsMiddleware,
-  testDatabaseMiddleware,
-  testHost,
-  testUnitsMiddleware,
-} from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
-import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -42,14 +42,14 @@ import {
   createTestEnv,
   testHub,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { issueMagicLinkToken } from '../../../../packages/kit-core/src/identity/sign-in/magic-link'
-import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const logger = createLogger({ level: 'silent' })

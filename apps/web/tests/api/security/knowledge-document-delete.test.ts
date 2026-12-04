@@ -9,9 +9,6 @@ import { deleteExternalDocument } from '@rocketflare/kit-ai/knowledge/documents/
 import { documents, knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
 import {
   createTestSession,
   createTestTenant,
@@ -20,8 +17,16 @@ import {
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { linkConflict, seedDocument, seedEntity, seedFact } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
+import {
+  linkConflict,
+  seedDocument,
+  seedEntity,
+  seedFact,
+} from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

@@ -28,6 +28,16 @@ import { requestSignInEmail as sendSignInEmail } from '@rocketflare/kit-core/ide
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  uniqueId,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { type AppConfig, loadConfig } from '@/config'
@@ -36,11 +46,6 @@ import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { ssoDecisionFor } from '@/units/sso'
-import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

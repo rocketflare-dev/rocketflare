@@ -14,12 +14,6 @@ import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { createTenantAs } from '@rocketflare/kit-core/org/tenant-admin'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { accessRequests, tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   createTestGlobalAdmin,
   createTestTenantWithUser,
@@ -29,6 +23,12 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
+import { contracts } from '@rocketflare/shared/contracts'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { accessRequests, tenants } from '@/db/schema'
+import { kit } from '@/kit'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

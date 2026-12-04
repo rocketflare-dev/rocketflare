@@ -22,9 +22,9 @@ import {
   type ToolLoopCheckpoint,
   ToolLoopExhaustedError,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 
 const search = (handler = vi.fn(async ({ q }: { q: string }) => `found ${q}`)) =>
   ({

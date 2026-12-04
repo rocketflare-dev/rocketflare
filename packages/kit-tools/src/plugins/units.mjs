@@ -155,7 +155,8 @@ const parseSync = (file, source, options) => {
   parser ??= require('oxc-parser')
   return parser.parseSync(file, source, options)
 }
-const createExportReader = options => require('../repository/module-exports.mjs').createExportReader(options)
+const createExportReader = options =>
+  require('../repository/module-exports.mjs').createExportReader(options)
 
 const SOURCE_FILE = /\.(tsx?|jsx?|mts|mjs)$/
 

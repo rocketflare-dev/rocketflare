@@ -2,10 +2,13 @@
 import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { manifestPathProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { afterAll, describe, expect, it } from 'vitest'
 import { makeWriter } from '../../../../packages/kit-tools/src/repository/git-lib.mjs'
-import { pluginSurfaces, readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
-import { manifestPathProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import {
+  pluginSurfaces,
+  readManifest,
+} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import {
   containedPath,
   repoPathProblem,

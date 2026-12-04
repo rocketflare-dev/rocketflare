@@ -34,7 +34,11 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { PACKAGE_SCOPE, PACKAGES_DIR, packageSpecifierTarget } from '../../repository/source-roots.mjs'
+import {
+  PACKAGE_SCOPE,
+  PACKAGES_DIR,
+  packageSpecifierTarget,
+} from '../../repository/source-roots.mjs'
 
 const require = createRequire(import.meta.url)
 

@@ -2,7 +2,7 @@
  * Activity log: writes append events via waitUntil; `GET /api/activity` is admin+, filterable,
  * resolves the actor and is tenant-scoped.
  */
-import { describe, expect, it } from 'vitest'
+
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -12,6 +12,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 

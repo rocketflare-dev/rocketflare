@@ -11,9 +11,14 @@
  * A measurement suite: `judgeThreshold: null`, so a low score is a number in the report and the
  * baseline, never a failed run. Needs a chat model and a real embedder (entity names are embedded).
  */
-import { describe, it } from 'vitest'
-import { describeEval } from 'vitest-evals'
-import { evalEmbeddings, judgeHarness, listCorpora, loadCorpus, skipEvals } from '@rocketflare/kit-evals'
+
+import {
+  evalEmbeddings,
+  judgeHarness,
+  listCorpora,
+  loadCorpus,
+  skipEvals,
+} from '@rocketflare/kit-evals'
 import {
   ConflictsCaught,
   type FactsCase,
@@ -23,6 +28,8 @@ import {
   Recall,
   WinnerAccuracy,
 } from '@rocketflare/kit-evals/facts'
+import { describe, it } from 'vitest'
+import { describeEval } from 'vitest-evals'
 
 const corpora = listCorpora()
   .map(name => loadCorpus(name))

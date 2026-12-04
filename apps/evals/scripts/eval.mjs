@@ -18,8 +18,8 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { parse as parseEnv } from 'dotenv'
 import { applyCheckoutDatabase } from '@rocketflare/kit-tools/gate/test-db'
+import { parse as parseEnv } from 'dotenv'
 import {
   baselinesFrom,
   compareScores,

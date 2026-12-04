@@ -14,14 +14,18 @@ import { messages } from '@rocketflare/kit-ai/schema'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
 import { kit } from '@/kit'
-import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

@@ -42,6 +42,12 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  canonicalSpecifier,
+  LEDGER_ENTRIES,
+  PLUGIN_LEDGER_FILE,
+  pluginIdOfPath,
+} from '../packages/kit-tools/src/plugins/internal/surface.mjs'
 import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
 import {
   deprecationHistory,
@@ -65,12 +71,6 @@ import {
   SHAPE_VERSION,
   staleOutputs,
 } from './lib/ledger-hash.mjs'
-import {
-  canonicalSpecifier,
-  LEDGER_ENTRIES,
-  PLUGIN_LEDGER_FILE,
-  pluginIdOfPath,
-} from '../packages/kit-tools/src/plugins/internal/surface.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 

@@ -8,7 +8,12 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  applyCoreEdits,
+  coreLineOwner,
+  pluginManifestProblems,
+  revertCoreEditsKeeping,
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import {
   devAliases,
   devProcesses,
@@ -18,12 +23,7 @@ import {
   siteHostBypass,
   viteDevProxy,
 } from '@rocketflare/kit-tools/plugins/plugin-dev'
-import {
-  applyCoreEdits,
-  coreLineOwner,
-  pluginManifestProblems,
-  revertCoreEditsKeeping,
-} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { afterEach, describe, expect, it } from 'vitest'
 import { tunnelChildren } from '../../../../packages/kit-tools/src/dev/tunnel-dev.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')

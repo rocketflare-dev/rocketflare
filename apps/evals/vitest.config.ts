@@ -5,8 +5,8 @@
  * test database on :5433 through the web package's own helpers.
  */
 import path from 'node:path'
-import { defineConfig } from 'vitest/config'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { defineConfig } from 'vitest/config'
 
 const web = path.resolve(import.meta.dirname, '../web')
 

@@ -27,12 +27,6 @@ import {
 } from '@rocketflare/kit-core/org/internal/domain-settings'
 import { type CoreUnit, isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import { describe, expect, it } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
-import { ingestDocument } from '@/plugins/api'
 import {
   bearerHeader,
   createTestApiKey,
@@ -43,6 +37,12 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
+import { describe, expect, it } from 'vitest'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
+import { ingestDocument } from '@/plugins/api'
 
 const db = setupTestDatabase()
 const KIT_IDS: string[] = Object.values(KIT_UNIT_IDS)

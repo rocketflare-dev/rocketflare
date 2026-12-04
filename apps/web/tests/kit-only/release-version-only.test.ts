@@ -13,7 +13,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { versionOnly, versionOnlyProblems } from '../../../../packages/kit-tools/bin/release-check.mjs'
+import {
+  versionOnly,
+  versionOnlyProblems,
+} from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const PARENT = 'b'.repeat(40)

@@ -9,8 +9,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { build } from 'vite'
-import { afterAll, describe, expect, it } from 'vitest'
 import {
   isAppAlias,
   listPackages,
@@ -20,6 +18,8 @@ import {
   packageSpecifierTarget,
   sourceRoots,
 } from '@rocketflare/kit-tools/repository/source-roots'
+import { build } from 'vite'
+import { afterAll, describe, expect, it } from 'vitest'
 
 const WEB = path.resolve(__dirname, '../..')
 const roots: string[] = []

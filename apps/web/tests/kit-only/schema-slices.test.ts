@@ -10,6 +10,13 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { resolveSpecifier } from '@rocketflare/kit-tools/plugins/internal/surface'
+import {
+  importTarget,
+  kitFile,
+  kitFiles,
+  kitKeyOf,
+} from '@rocketflare/kit-tools/repository/kit-files'
 import {
   createTableRelationsHelpers,
   extractTablesRelationalConfig,
@@ -19,10 +26,8 @@ import {
 } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
-import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { importTarget, kitFile, kitFiles, kitKeyOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { createExportReader } from '../../../../packages/kit-tools/src/repository/module-exports.mjs'
-import { resolveSpecifier } from '@rocketflare/kit-tools/plugins/internal/surface'
+import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
 import { addedPluginSchemaFiles } from './added-plugins'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')

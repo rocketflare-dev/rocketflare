@@ -13,7 +13,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { pluginSurfaces, readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import {
   BARE_PLUGIN_BINDING_TYPES,
   CLASS_PLUGIN_BINDING_TYPES,
@@ -32,6 +31,10 @@ import {
   validatePluginBinding,
   validatePluginManifest,
 } from '../../../../packages/kit-tools/src/provision/plugin-resources'
+import {
+  pluginSurfaces,
+  readManifest,
+} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 
 const manifest = () =>
   validatePluginManifest(

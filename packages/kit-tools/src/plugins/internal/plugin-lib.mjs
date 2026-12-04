@@ -18,11 +18,12 @@ import { createRequire, isBuiltin } from 'node:module'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { kitFile } from '../../repository/kit-files.mjs'
+import { repoPathProblem } from '../../repository/repo-paths.mjs'
+import { KIT } from '../../setup/rename-lib.mjs'
+import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/upgrade-lib.mjs'
 import { pluginDevProblems } from '../plugin-dev.mjs'
 import { shapeExceptionProblems } from '../plugin-shape.mjs'
 import { sortManifestProblems } from '../plugin-sort.mjs'
-import { KIT } from '../../setup/rename-lib.mjs'
-import { repoPathProblem } from '../../repository/repo-paths.mjs'
 import {
   importSpecifiers,
   isDeclaredForPlugins,
@@ -34,7 +35,6 @@ import {
   resolveSpecifier,
   suggestionFor,
 } from './surface.mjs'
-import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/upgrade-lib.mjs'
 
 const require = createRequire(import.meta.url)
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../..')

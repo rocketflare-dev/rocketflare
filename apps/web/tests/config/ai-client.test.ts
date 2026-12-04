@@ -36,12 +36,12 @@ import {
 } from '@rocketflare/kit-contracts/ai/config'
 import { priceFor } from '@rocketflare/kit-contracts/ai/pricing'
 import { RecordingAi } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { sseResponse } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import {
   providerInfo,
   WORKERS_AI_TOOL_CHOICE_MODELS,
 } from '../../../../packages/kit-ai/src/models/providers'
-import { sseResponse } from '@rocketflare/kit-testkit/fixtures/ai'
 
 interface Captured {
   url: string

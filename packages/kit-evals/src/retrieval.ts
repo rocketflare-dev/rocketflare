@@ -8,6 +8,7 @@
 import { searchKnowledgeChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import {
   createHarness,
   type Harness,
@@ -15,7 +16,6 @@ import {
   type Judge,
   type JudgeContext,
 } from 'vitest-evals'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import type { Corpus, RetrievalCase } from './corpus'
 import { EVAL_RERANK } from './env'
 import { corpusWorld } from './fixtures'

@@ -36,6 +36,19 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -55,19 +68,6 @@ import {
   resolveInterrupt,
 } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { runPruneAgentTurns } from '../../../../packages/kit-agents/src/runs/sweeps'
-import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
-import {
-  createTestSession,
-  createTestTenantWithUser,
-  createTestUser,
-  linkUserToTenant,
-  sessionCookieHeader,
-} from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state: { client: ChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => ({

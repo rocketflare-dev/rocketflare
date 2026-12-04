@@ -8,9 +8,9 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const DIR = path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/platform')

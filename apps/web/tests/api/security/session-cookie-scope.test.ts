@@ -14,10 +14,10 @@ import {
   SESSION_COOKIE_NAME,
 } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it } from 'vitest'
 import { createTestSession, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 

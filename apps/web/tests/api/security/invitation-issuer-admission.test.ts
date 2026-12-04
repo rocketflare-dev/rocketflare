@@ -12,12 +12,6 @@ import {
   createTestEnv,
   RecordingQueue,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq, isNull } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import type { InvitationRole, User } from '@/db/schema'
-import { teamInvitations, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   createTestGlobalAdmin,
   createTestTenantWithUser,
@@ -26,6 +20,12 @@ import {
   uniqueId,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { and, eq, isNull } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import type { InvitationRole, User } from '@/db/schema'
+import { teamInvitations, tenantUsers, users } from '@/db/schema'
+import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never

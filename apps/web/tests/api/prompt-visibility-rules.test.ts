@@ -15,6 +15,11 @@
 import { getPromptAs, listPromptsAs } from '@rocketflare/kit-ai/prompts/prompt-admin'
 import { buildAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { DomainRoles } from '@rocketflare/kit-core/permissions/internal/domains'
+import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { promptOverrides } from '@/db/schema'
 import { kit } from '@/kit'
@@ -22,11 +27,6 @@ import {
   canSeePrompt,
   type PromptViewer,
 } from '../../../../packages/kit-ai/src/prompts/prompt-visibility'
-import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

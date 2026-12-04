@@ -6,11 +6,11 @@ import { isSameOriginPath, redirectToSchema } from '@rocketflare/kit-contracts/i
 import { safeRedirectPath } from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
 import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
 
 const db = setupTestDatabase()
 const OFF_ORIGIN_PATHS = [

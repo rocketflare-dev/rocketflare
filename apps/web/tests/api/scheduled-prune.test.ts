@@ -6,11 +6,15 @@
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import { runPruneAiSpans, runPruneExpired } from '@rocketflare/kit-core/jobs/internal/scheduled'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  createTestUser,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { eq, inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { aiSpans, magicLinkTokens, teamInvitations, userSessions } from '@/db/schema'
-import { createTestSession, createTestTenantWithUser, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const DAY = 86_400_000

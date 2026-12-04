@@ -13,13 +13,13 @@ import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/kit-contracts/mcp'
 import { isReservedPath } from '@rocketflare/kit-core/http/api-prefixes'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import {
   isReservedPluginPath,
   CORE_TOOL_NAMES as LIB_CORE_TOOL_NAMES,
   TOOL_NAME_RE,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 const tool = (name: string): Tool => ({
   name,

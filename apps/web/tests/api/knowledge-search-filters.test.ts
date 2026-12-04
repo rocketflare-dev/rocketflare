@@ -22,11 +22,6 @@ import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,
@@ -39,6 +34,11 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { seedEntity, seedFact } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { groupMembers, groups, groupTypes } from '@/db/schema'
 
 const db = setupTestDatabase()
 

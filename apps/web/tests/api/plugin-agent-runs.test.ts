@@ -23,6 +23,10 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { agentCtx } from '@rocketflare/kit-sdk/ai'
 import type { JobCtx } from '@rocketflare/kit-sdk/jobs'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { makeCronCtx, makeEmailCtx, makeJobCtx, makeToolCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
@@ -30,10 +34,6 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { AGENTS } from '@/api/services/agents/registry'
 import { activityEvents, agentRuns } from '@/db/schema'
-import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const db = setupTestDatabase()
 

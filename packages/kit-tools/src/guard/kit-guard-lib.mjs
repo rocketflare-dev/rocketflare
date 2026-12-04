@@ -17,9 +17,10 @@
  *
  * `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
  */
-import { GUARD_RULES, TIER_ORDER } from './kit-guard-rules.mjs'
+
 import { formatFinding } from '../design/ui-lint.mjs'
 import { matchesAny } from '../upgrade/upgrade-lib.mjs'
+import { GUARD_RULES, TIER_ORDER } from './kit-guard-rules.mjs'
 
 /** Shortest `localEdits` reason accepted: long enough to say what and why. */
 export const REASON_MIN = 20

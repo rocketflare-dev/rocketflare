@@ -6,10 +6,7 @@
  * Registers a fixture flag (and restores the registry after), like `feature-flags.test.ts`, so
  * this file shares the `api` registry.
  */
-import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
-import type { FeatureName } from '@rocketflare/shared/permissions'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import type { AnyServerPlugin } from '@/plugins/server'
+
 import {
   bearerHeader,
   createTestApiKey,
@@ -22,6 +19,10 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
+import type { FeatureName } from '@rocketflare/shared/permissions'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import type { AnyServerPlugin } from '@/plugins/server'
 
 const KEY = 'unit-deployment-fixture' as unknown as FeatureName
 const FIXTURE: FeatureDefinition = {

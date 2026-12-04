@@ -7,7 +7,6 @@
 import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { beforeAll, describe, expect, it } from 'vitest'
 import {
   bearerHeader,
   createTestApiKey,
@@ -20,6 +19,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

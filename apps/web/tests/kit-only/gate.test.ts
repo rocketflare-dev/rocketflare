@@ -8,7 +8,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { gateListSchema } from '../../../../packages/kit-contracts/src/gate'
-import { GATE_STEPS, gateList, parseGateArgs } from '../../../../packages/kit-tools/src/gate/gate-lib.mjs'
+import {
+  GATE_STEPS,
+  gateList,
+  parseGateArgs,
+} from '../../../../packages/kit-tools/src/gate/gate-lib.mjs'
 import type { TestPlan } from '../../../../packages/kit-tools/src/gate/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,

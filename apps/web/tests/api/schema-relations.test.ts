@@ -8,6 +8,9 @@
  * knowledge units' parts are probed beside their features (`schema-relations-chat.test.ts`,
  * `schema-relations-knowledge.test.ts`), which leave with them.
  */
+
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
 import { describe, expect, expectTypeOf, it } from 'vitest'
@@ -23,8 +26,6 @@ import {
   type UserSession,
   users,
 } from '@/db/schema'
-import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const PROBE = 'schema-relations-probe' as AgentKey

@@ -9,10 +9,10 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
-import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
-import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 const REPO_ROOT = path.resolve(WEB_ROOT, '../..')
 

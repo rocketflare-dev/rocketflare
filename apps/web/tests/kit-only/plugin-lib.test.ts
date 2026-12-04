@@ -20,14 +20,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { EVENT_NAME_RE, eventNameProblem } from '@rocketflare/shared/plugins'
-import { describe, expect, it } from 'vitest'
-import {
-  MANIFEST_FILE,
-  pluginSurfaces,
-  readManifest,
-  SIDECAR_FILE,
-} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import {
   addBarrelLine,
   addedByPlugins,
@@ -100,9 +92,21 @@ import {
   withoutDependencies,
   workerExportNames,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
-import { applyReplacements, deriveNames, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
-import type { Surface } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+import { EVENT_NAME_RE, eventNameProblem } from '@rocketflare/shared/plugins'
+import { describe, expect, it } from 'vitest'
 import { SUPPORTED_PLUGIN_BINDING_TYPES as PROVISION_TYPES } from '../../../../packages/kit-tools/src/provision/plugin-resources'
+import {
+  MANIFEST_FILE,
+  pluginSurfaces,
+  readManifest,
+  SIDECAR_FILE,
+} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import {
+  applyReplacements,
+  deriveNames,
+  KIT,
+} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+import type { Surface } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
@@ -1070,11 +1074,15 @@ const plugin = (args: string[], cwd = REPO_ROOT) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(REPO_ROOT, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
-        cwd,
-        encoding: 'utf8',
-        stdio: ['ignore', 'pipe', 'pipe'],
-      }),
+      out: execFileSync(
+        'node',
+        [path.join(REPO_ROOT, 'packages/kit-tools/bin/plugin.mjs'), ...args],
+        {
+          cwd,
+          encoding: 'utf8',
+          stdio: ['ignore', 'pipe', 'pipe'],
+        }
+      ),
     }
   } catch (err) {
     const e = err as { status: number; stdout?: string; stderr?: string }

@@ -22,9 +22,6 @@ import { deleteFile } from '@rocketflare/kit-core/files/files'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { files } from '@/db/schema'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -40,6 +37,9 @@ import { enableMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { files } from '@/db/schema'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

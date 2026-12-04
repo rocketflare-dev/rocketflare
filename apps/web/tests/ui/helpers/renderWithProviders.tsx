@@ -13,17 +13,6 @@
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import { buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
-import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
-import { AuthProvider } from '@rocketflare/kit-ui/hooks/useAuth'
-import { KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
-import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
-import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { render } from '@testing-library/react'
-import type { ReactElement, ReactNode } from 'react'
-import { MemoryRouter } from 'react-router'
-import { vi } from 'vitest'
-import { kit } from '@/kit'
-import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
 import { needTestKitUi, testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
 import {
   createTestQueryClient,
@@ -35,6 +24,17 @@ import {
   type ProviderOptions,
   stubSessionFetch,
 } from '@rocketflare/kit-testkit/fixtures/ui'
+import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
+import { AuthProvider } from '@rocketflare/kit-ui/hooks/useAuth'
+import { KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
+import { NavigationBridge } from '@rocketflare/kit-ui/navigation/navigation'
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query'
+import { render } from '@testing-library/react'
+import type { ReactElement, ReactNode } from 'react'
+import { MemoryRouter } from 'react-router'
+import { vi } from 'vitest'
+import { kit } from '@/kit'
+import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
 
 // The fixtures that need no app are the test kit's; this file re-exports them, so a test imports
 // the whole harness from one place.

@@ -28,6 +28,7 @@ import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from
 import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { isUiPath, lintSource } from '../src/design/ui-lint.mjs'
 import {
   blockOutput,
   denyOutput,
@@ -44,7 +45,6 @@ import {
   toRepoPath,
 } from '../src/guard/kit-guard-lib.mjs'
 import { MANIFEST_FILE } from '../src/repository/manifest.mjs'
-import { isUiPath, lintSource } from '../src/design/ui-lint.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])

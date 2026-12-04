@@ -7,9 +7,12 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import {
+  declaredRelations,
+  withViolations,
+} from '../../../../packages/kit-tools/src/database/kit-with.mjs'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
 import { KIT_PACKAGES } from '../../../../scripts/lib/kit-packages.mjs'
-import { declaredRelations, withViolations } from '../../../../packages/kit-tools/src/database/kit-with.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const CODE = /\.tsx?$/

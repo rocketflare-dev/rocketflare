@@ -28,7 +28,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
   BARREL_KINDS,
@@ -47,6 +46,7 @@ import {
   renderAddPlan,
   setClaudeHooks,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { afterEach, describe, expect, it } from 'vitest'
 import { KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 import { ADDED_PLUGINS, withoutAddedCrons } from './added-plugins'
 

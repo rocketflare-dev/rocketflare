@@ -28,6 +28,10 @@ import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { type AppConfig, loadConfig } from '@/config'
@@ -35,10 +39,6 @@ import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import { ssoDecisionFor } from '@/units/sso'
-import { createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import(

@@ -7,13 +7,13 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   devAllowedHosts,
   devPorts,
   resolveDevAllowedHosts,
   resolveDevPorts,
 } from '@rocketflare/kit-tools/setup/dev-ports'
+import { afterEach, describe, expect, it } from 'vitest'
 
 describe('resolveDevPorts', () => {
   it('defaults to 3000 / 3001 when nothing is set', () => {

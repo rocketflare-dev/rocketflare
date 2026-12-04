@@ -26,14 +26,6 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import type { JobEnvelope } from '@rocketflare/shared/jobs'
-import { and, asc, eq, sql } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { aiUsage } from '@/db/schema'
-import { kit } from '@/kit'
-import { handleDocumentContextualize } from '../../../../packages/kit-ai/src/knowledge/documents/document-contextualize'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -46,6 +38,14 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
+import type { JobEnvelope } from '@rocketflare/shared/jobs'
+import { and, asc, eq, sql } from 'drizzle-orm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { aiUsage } from '@/db/schema'
+import { kit } from '@/kit'
+import { handleDocumentContextualize } from '../../../../packages/kit-ai/src/knowledge/documents/document-contextualize'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

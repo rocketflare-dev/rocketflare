@@ -18,6 +18,7 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import {
   checkPair,
@@ -26,7 +27,6 @@ import {
   resolveToken,
   themeTokens,
 } from '../../../../packages/kit-tools/src/design/contrast.mjs'
-import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const css = ['../../src/shared/theme-tokens.css', '../../src/ui/theme.css']
   .map(file => readFileSync(path.resolve(__dirname, file), 'utf8'))

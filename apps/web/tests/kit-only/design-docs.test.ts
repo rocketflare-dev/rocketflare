@@ -18,11 +18,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { applyBrand } from '../../../../packages/kit-tools/src/design/brand.mjs'
 import { themeTokens } from '../../../../packages/kit-tools/src/design/contrast.mjs'
 import { orderPages } from '../../../../packages/kit-tools/src/design/design-docs-lib.mjs'
-import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { renderMarkdown } from '../../../../packages/kit-tools/src/design/markdown-lite.mjs'
 import { sanitizeSvg } from '../../../../packages/kit-tools/src/design/svg-sanitize.mjs'
 

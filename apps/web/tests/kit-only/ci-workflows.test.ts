@@ -24,7 +24,10 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { gatedDecision, successfulCiRuns } from '../../../../packages/kit-tools/bin/release-check.mjs'
+import {
+  gatedDecision,
+  successfulCiRuns,
+} from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const read = (f: string) => readFileSync(path.join(REPO_ROOT, '.github/workflows', f), 'utf8')
@@ -132,7 +135,9 @@ describe('deploy.yml', () => {
 
   it('keeps the kit’s “Anything to deploy?” guard in front of both deploy jobs', () => {
     expect(key(job(DEPLOY, 'guard'), 'name')).toBe('Anything to deploy?')
-    expect(job(DEPLOY, 'guard').join('\n')).toContain('node packages/kit-tools/bin/release-check.mjs --deployable')
+    expect(job(DEPLOY, 'guard').join('\n')).toContain(
+      'node packages/kit-tools/bin/release-check.mjs --deployable'
+    )
     expect(key(job(DEPLOY, 'staging'), 'if')).toContain("needs.guard.outputs.deployable == 'true'")
     expect(key(job(DEPLOY, 'production'), 'if')).toContain(
       "needs.guard.outputs.deployable == 'true'"
@@ -148,7 +153,9 @@ describe('deploy.yml', () => {
     expect(gated.join('\n')).toMatch(
       /actions\/checkout@[^\n]+\n\s+with:\n(?:\s+[\w-]+: [^\n]*\n)*\s+fetch-depth: 2/
     )
-    expect(commands(gated)).toEqual(['node packages/kit-tools/bin/release-check.mjs --gated "$GITHUB_SHA"'])
+    expect(commands(gated)).toEqual([
+      'node packages/kit-tools/bin/release-check.mjs --gated "$GITHUB_SHA"',
+    ])
   })
 
   it('calls ci.yml only when there is something to deploy and the commit is not yet gated', () => {
@@ -371,7 +378,13 @@ describe('deploy.yml `gated` step, for real', () => {
     writeFileSync(output, '')
     const p = spawnSync(
       'node',
-      [path.join(REPO_ROOT, 'packages/kit-tools/bin/release-check.mjs'), '--gated', r.head, '--repo-root', r.dir],
+      [
+        path.join(REPO_ROOT, 'packages/kit-tools/bin/release-check.mjs'),
+        '--gated',
+        r.head,
+        '--repo-root',
+        r.dir,
+      ],
       {
         cwd: r.dir,
         env: {

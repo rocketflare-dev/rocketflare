@@ -6,7 +6,6 @@
 import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import {
   applyCheckoutDatabase,
   CHECKOUT_ROOT,
@@ -19,6 +18,7 @@ import {
   planPrune,
   rewriteDatabaseUrl,
 } from '@rocketflare/kit-tools/gate/test-db'
+import { describe, expect, it } from 'vitest'
 
 const ENV_TEST = [
   'DATABASE_URL=postgresql://test:test@localhost:5433/myapp_test',

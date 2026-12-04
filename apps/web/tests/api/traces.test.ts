@@ -17,14 +17,18 @@ import {
 } from '@rocketflare/kit-core/observability/internal/trace-ids'
 import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { agentRuns } from '@/db/schema'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv({ OBSERVABILITY_CAPTURE_CONTENT: 'true' }))

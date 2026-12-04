@@ -27,6 +27,21 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import {
+  makeCronCtx,
+  makeEmailCtx,
+  makeJobCtx,
+  makeRequestCtx,
+} from '@rocketflare/kit-testkit/unit'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
@@ -38,12 +53,6 @@ import {
 } from '@/plugins/api'
 import { getDocumentTool } from '../../../../packages/kit-ai/src/knowledge/tools/get-document'
 import { listDocumentsTool } from '../../../../packages/kit-ai/src/knowledge/tools/list-documents'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { makeCronCtx, makeEmailCtx, makeJobCtx, makeRequestCtx } from '@rocketflare/kit-testkit/unit'
 
 const db = setupTestDatabase()
 

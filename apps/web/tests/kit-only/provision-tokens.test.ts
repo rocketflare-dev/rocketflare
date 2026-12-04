@@ -14,7 +14,11 @@ import {
   secretValuesOf,
   upsertEnvFile,
 } from '../../../../packages/kit-tools/src/provision/env-file'
-import { clearRegisteredSecrets, redact, registerSecrets } from '../../../../packages/kit-tools/src/provision/redact'
+import {
+  clearRegisteredSecrets,
+  redact,
+  registerSecrets,
+} from '../../../../packages/kit-tools/src/provision/redact'
 
 const FILE = `# header comment — never a credential
 # another line

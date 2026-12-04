@@ -3,8 +3,9 @@
  * always targets the DIRECT host with `sslmode=require`, the endpoint picker never uses a
  * pooler/proxy host, and the sanitiser strips every credential field from a Neon payload.
  */
-import { describe, expect, it } from 'vitest'
+
 import { toDirectNeonHost } from '@rocketflare/kit-tools/database/migrate'
+import { describe, expect, it } from 'vitest'
 import {
   buildConnectionUrl,
   NeonClient,

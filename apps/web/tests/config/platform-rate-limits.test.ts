@@ -36,6 +36,7 @@ import {
   createTestEnv,
   MemoryKV,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
@@ -43,7 +44,6 @@ import {
   kvLocks,
   kvRateLimiter,
 } from '../../../../packages/kit-platform-cloudflare/src/rate-limits'
-import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 

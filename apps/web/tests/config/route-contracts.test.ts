@@ -26,9 +26,9 @@ import {
 } from '@rocketflare/kit-contracts/routes/contract'
 import { listMembersRoute } from '@rocketflare/kit-contracts/routes/members'
 import { getTraceRoute } from '@rocketflare/kit-contracts/routes/traces'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 /** Two holes: answering one ask of one run (a kit-ui caller). */
 const answerAskRoute = defineRoute({

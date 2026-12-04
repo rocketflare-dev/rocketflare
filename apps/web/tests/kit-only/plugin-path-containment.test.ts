@@ -20,8 +20,11 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  awaitsReprovision,
+  classifyPluginFile,
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { awaitsReprovision, classifyPluginFile } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { patchTomlFile } from '../../../../packages/kit-tools/src/provision/patch-toml'
 
 const KIT_ROOT = path.resolve(__dirname, '../../../..')

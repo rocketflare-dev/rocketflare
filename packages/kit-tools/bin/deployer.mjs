@@ -307,7 +307,9 @@ if (isMain) {
   const name = process.argv[2]
   const command = COMMANDS[name]
   if (!command) {
-    console.error(`usage: node packages/kit-tools/bin/deployer.mjs ${Object.keys(COMMANDS).join('|')}`)
+    console.error(
+      `usage: node packages/kit-tools/bin/deployer.mjs ${Object.keys(COMMANDS).join('|')}`
+    )
     process.exit(2)
   }
   try {

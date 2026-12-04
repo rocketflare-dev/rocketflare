@@ -23,12 +23,6 @@ import {
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { agentRuns, domainSettings, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
-import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
-import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import {
   createTestSession,
   createTestTenant,
@@ -39,6 +33,12 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { agentRuns, domainSettings, groups, groupTypes } from '@/db/schema'
+import { kit } from '@/kit'
+import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

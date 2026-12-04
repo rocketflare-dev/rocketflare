@@ -10,6 +10,10 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
+import {
+  fragmentCheckOptions,
+  listFragments,
+} from '../../../../packages/kit-tools/bin/release-check.mjs'
 import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
 import {
   compareVersions,
@@ -21,7 +25,6 @@ import {
   parseNote,
   VERSION_RE,
 } from '../../../../scripts/lib/upgrade-lib.mjs'
-import { fragmentCheckOptions, listFragments } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const manifest = rawManifest as unknown as Manifest

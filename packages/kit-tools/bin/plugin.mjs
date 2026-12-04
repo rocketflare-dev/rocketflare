@@ -47,24 +47,8 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { bindingNames } from '../src/plugins/binding-reads.mjs'
 import { formatWritten as formatWrittenIn, runBiome as runBiomeIn } from '../src/gate/biome-run.mjs'
-import {
-  collectChanges,
-  dirtyTree,
-  ensureMirror,
-  makeGit,
-  makeWriter,
-  mirror,
-  mirrorDirFor,
-  newestReleases,
-  notesBetween,
-  PLUGIN_MIRROR_ROOT,
-  parseReleaseTag,
-  pluginReleaseTag,
-  repoReachable,
-} from '../src/repository/git-lib.mjs'
-import { hostKitVersion, pluginSurfaces, readManifest } from '../src/repository/manifest.mjs'
+import { bindingNames } from '../src/plugins/binding-reads.mjs'
 import {
   addBarrelLine,
   addedByPlugins,
@@ -168,10 +152,6 @@ import {
   withoutDependencies,
   workerExportNames,
 } from '../src/plugins/internal/plugin-lib.mjs'
-import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
-import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
-import { applyReplacements, deriveNames, isBinary, isLicenceFile } from '../src/setup/rename-lib.mjs'
-import { containedPath, writePathProblem } from '../src/repository/repo-paths.mjs'
 import {
   deprecatedUses,
   hashDrift,
@@ -183,7 +163,32 @@ import {
   usesHashes,
   usesOf,
 } from '../src/plugins/internal/surface.mjs'
+import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
+import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
 import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/units.mjs'
+import {
+  collectChanges,
+  dirtyTree,
+  ensureMirror,
+  makeGit,
+  makeWriter,
+  mirror,
+  mirrorDirFor,
+  newestReleases,
+  notesBetween,
+  PLUGIN_MIRROR_ROOT,
+  parseReleaseTag,
+  pluginReleaseTag,
+  repoReachable,
+} from '../src/repository/git-lib.mjs'
+import { hostKitVersion, pluginSurfaces, readManifest } from '../src/repository/manifest.mjs'
+import { containedPath, writePathProblem } from '../src/repository/repo-paths.mjs'
+import {
+  applyReplacements,
+  deriveNames,
+  isBinary,
+  isLicenceFile,
+} from '../src/setup/rename-lib.mjs'
 import {
   compareVersions,
   countLines,

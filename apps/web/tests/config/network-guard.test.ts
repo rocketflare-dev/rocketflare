@@ -1,6 +1,11 @@
 /** The api suites' network guard: what counts as this machine, and that anything else fails at once. */
+
+import {
+  installNetworkGuard,
+  isLocalUrl,
+  OutboundNetworkError,
+} from '@rocketflare/kit-testkit/setup/network-guard'
 import { describe, expect, it } from 'vitest'
-import { installNetworkGuard, isLocalUrl, OutboundNetworkError } from '@rocketflare/kit-testkit/setup/network-guard'
 
 describe('network guard', () => {
   it('treats loopback, localhost and the Neon proxy host as local', () => {

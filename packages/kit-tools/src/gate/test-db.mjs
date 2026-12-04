@@ -23,7 +23,10 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 /** The repository root this file belongs to — never the caller's cwd. */
-export const CHECKOUT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../..')
+export const CHECKOUT_ROOT = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../..'
+)
 export const ENV_TEST_FILE = path.join(CHECKOUT_ROOT, 'apps/web/.env.test')
 
 const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])

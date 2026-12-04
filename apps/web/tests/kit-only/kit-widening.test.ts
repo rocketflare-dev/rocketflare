@@ -15,10 +15,10 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { KIT_PACKAGES } from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')

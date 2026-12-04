@@ -27,6 +27,17 @@ import {
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withSweepLock } from '@rocketflare/kit-testkit/internal/sweeps'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -36,13 +47,6 @@ import { agentRuns, pluginEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { runSweepLostRuns, SWEEP_STALE_MS } from '../../../../packages/kit-agents/src/runs/sweeps'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withSweepLock } from '@rocketflare/kit-testkit/internal/sweeps'
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 

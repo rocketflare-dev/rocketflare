@@ -6,9 +6,6 @@
 
 import { recordUsage, summarizeUsage } from '@rocketflare/kit-ai/spend/usage'
 import { aiUsageSummarySchema } from '@rocketflare/kit-contracts/ai/usage'
-import { describe, expect, it } from 'vitest'
-import { aiUsage } from '@/db/schema'
-import { tapUsage } from '../../../../packages/kit-ai/src/models/usage-tap'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -19,6 +16,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
+import { aiUsage } from '@/db/schema'
+import { tapUsage } from '../../../../packages/kit-ai/src/models/usage-tap'
 
 const db = setupTestDatabase()
 

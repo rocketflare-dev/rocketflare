@@ -20,8 +20,8 @@ import {
   withCells,
   withProperties,
 } from '@rocketflare/kit-core/permissions/internal'
-import { describeRoles } from '@testkit/conformance/roles'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { describeRoles } from '@testkit/conformance/roles'
 import { rolesImplementation } from './roles-host'
 
 const me = actorRef('userId')

@@ -3,9 +3,6 @@
  * remove; ownership invariants (owner-only owner changes, the last owner stays).
  */
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { tenantUsers } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,
@@ -16,6 +13,9 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { tenantUsers } from '@/db/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

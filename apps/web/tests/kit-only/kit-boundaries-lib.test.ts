@@ -1313,8 +1313,16 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
       ],
       ['kit-cli', 'apps/cli/src/commands/agents.ts', './commands/agents'],
       // kit-tools, kit-testkit and kit-evals: the layout too; a module's types share its subpath.
-      ['kit-tools', 'packages/kit-tools/src/plugins/internal/surface.mjs', './plugins/internal/surface'],
-      ['kit-tools', 'packages/kit-tools/src/plugins/internal/surface.d.mts', './plugins/internal/surface'],
+      [
+        'kit-tools',
+        'packages/kit-tools/src/plugins/internal/surface.mjs',
+        './plugins/internal/surface',
+      ],
+      [
+        'kit-tools',
+        'packages/kit-tools/src/plugins/internal/surface.d.mts',
+        './plugins/internal/surface',
+      ],
       ['kit-tools', 'packages/kit-tools/src/database/migrate.ts', './database/migrate'],
       ['kit-testkit', 'packages/kit-testkit/src/unit.ts', './unit'],
       ['kit-testkit', 'packages/kit-testkit/src/fixtures/db.ts', './fixtures/db'],

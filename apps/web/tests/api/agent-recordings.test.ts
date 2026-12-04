@@ -23,13 +23,13 @@ import {
 import type { RuntimeEnv } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it, vi } from 'vitest'
-import { agentDirectory, getAgent, isAgentKey } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { describe, expect, it, vi } from 'vitest'
+import { agentDirectory, getAgent, isAgentKey } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
 
 const db = setupTestDatabase()
 const DIR = join(__dirname, '..', 'agent-recordings')

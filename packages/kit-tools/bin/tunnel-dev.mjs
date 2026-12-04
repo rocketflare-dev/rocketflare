@@ -17,8 +17,8 @@
 import { spawn } from 'node:child_process'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { devProcesses, readPluginDevs } from '../src/plugins/plugin-dev.mjs'
 import { tunnelChildren } from '../src/dev/tunnel-dev.mjs'
+import { devProcesses, readPluginDevs } from '../src/plugins/plugin-dev.mjs'
 
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web')
 

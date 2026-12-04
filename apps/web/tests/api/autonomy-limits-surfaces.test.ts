@@ -12,17 +12,21 @@ import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import type { MaxAutonomy } from '@rocketflare/kit-contracts/ai/governance'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { callMcpTool } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { autonomyLimits, mcpToolCalls } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { callMcpTool } from '@rocketflare/kit-testkit/fixtures/mcp'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 const LIMITED = 'limited-fixture'
 const OTHER = 'other-fixture'

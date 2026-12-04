@@ -12,13 +12,6 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import {
-  checkoutScope,
-  classifyFile,
-  compileMap,
-  scopeFiles,
-} from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
   IN_PLACE_ROOTS,
   importTarget,
@@ -30,13 +23,20 @@ import {
   kitPackageMoved,
   parseKitKey,
 } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
+import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/units.mjs'
+import {
+  checkoutScope,
+  classifyFile,
+  compileMap,
+  scopeFiles,
+} from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
   KIT_PACKAGES,
   PACKAGE_ROOTS,
   placeInPackage,
   subpathOf,
 } from '../../../../scripts/lib/kit-packages.mjs'
-import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/units.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 // The map of this checkout: a moved package's old paths hold only stubs, placed as the shell's.
@@ -116,7 +116,11 @@ const callerFiles = () =>
     .split('\n')
     .filter(f => /\.(ts|tsx|mts|mjs)$/.test(f))
     .filter(
-      f => !['apps/web/tests/kit-only/kit-files.test.ts', 'packages/kit-tools/src/repository/kit-files.mjs'].includes(f)
+      f =>
+        ![
+          'apps/web/tests/kit-only/kit-files.test.ts',
+          'packages/kit-tools/src/repository/kit-files.mjs',
+        ].includes(f)
     )
     .filter(f => /kit-files/.test(readFileSync(path.join(REPO, f), 'utf8')))
 
@@ -238,7 +242,9 @@ describe('kit-files on a fixture', () => {
         expect(() => kitFile('kit-nothing/x', { repoRoot })).toThrow(/names no kit package/)
         // Folder roots: the longest that holds the folder wins.
         expect(kitDir('kit-testkit/helpers', { repoRoot })).toBe('apps/web/tests/kit/helpers')
-        expect(kitFile('kit-testkit/helpers/db', { repoRoot })).toBe('packages/kit-testkit/src/fixtures/db.ts')
+        expect(kitFile('kit-testkit/helpers/db', { repoRoot })).toBe(
+          'packages/kit-testkit/src/fixtures/db.ts'
+        )
         expect(kitKeyOf('packages/kit-testkit/src/fixtures/db.ts', { repoRoot })).toBe(
           'kit-testkit/helpers/db.ts'
         )

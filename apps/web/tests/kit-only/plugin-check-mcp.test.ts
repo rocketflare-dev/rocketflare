@@ -4,7 +4,7 @@
  * mounts it refuses on the paths the MCP server owns. Kit tooling, so kit-only; the host half is
  * `tests/config/mcp-plugin-seam.test.ts`.
  */
-import { describe, expect, it } from 'vitest'
+
 import {
   declaredTools,
   pluginManifestProblems,
@@ -12,6 +12,7 @@ import {
   stringConstants,
   toolProblems,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
 
 describe('plugin check — tools', () => {
   const src = `

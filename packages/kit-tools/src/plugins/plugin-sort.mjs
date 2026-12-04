@@ -49,13 +49,13 @@
  */
 
 import { createHash } from 'node:crypto'
+import { globToRegExp } from '../upgrade/upgrade-lib.mjs'
 import {
   importSpecifiers,
   normaliseModulePath,
   parseProgram,
   resolveSpecifier,
 } from './internal/surface.mjs'
-import { globToRegExp } from '../upgrade/upgrade-lib.mjs'
 
 export const SORT_KINDS = Object.freeze([
   'unsorted',

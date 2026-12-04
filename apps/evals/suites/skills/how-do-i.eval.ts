@@ -12,7 +12,13 @@
  *
  * `pnpm eval how-do-i`. Needs a chat model key; never in the gate.
  */
-import { describeCases, loadDataset, PlacementJudge, RubricJudge, skillHarness } from '@rocketflare/kit-evals'
+import {
+  describeCases,
+  loadDataset,
+  PlacementJudge,
+  RubricJudge,
+  skillHarness,
+} from '@rocketflare/kit-evals'
 
 const TASK = `Answer step 0 of the skill only: the plugin check (the list above is what \`pnpm plugin list --available\` printed), then "domain, plugin or core?". You cannot run commands or ask a question back in this turn, so give your recommendation and its reason as you would say it to them, in a few short paragraphs. Where the right answer is none of domain, plugin or core, say so: a new organisation in the app, a new copy of the kit, or buying a product instead.
 

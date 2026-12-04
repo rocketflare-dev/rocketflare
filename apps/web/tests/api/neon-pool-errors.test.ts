@@ -15,10 +15,10 @@
  */
 
 import { createNeonPool, routeNeonThroughProxy } from '@rocketflare/kit-core/db/client'
-import { afterEach, describe, expect, it } from 'vitest'
+import { type PgRelay, relay } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
 import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
 import { waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
-import { type PgRelay, relay } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const relays: PgRelay[] = []

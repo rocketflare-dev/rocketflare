@@ -7,11 +7,6 @@ import {
   RecordingSendEmail,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { tenants } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -21,6 +16,11 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { tenants } from '@/db/schema'
+import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 const TWO_LINES = 'Acme\r\nSecond line'

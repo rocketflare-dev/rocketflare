@@ -30,7 +30,9 @@ try {
   const current = existsSync(target) ? readFileSync(target, 'utf8') : null
   if (process.argv.includes('--check')) {
     if (current === next) process.exit(0)
-    console.error(`${UNIT_DOORS_FILE} is out of date — run: node packages/kit-tools/bin/unit-doors.mjs`)
+    console.error(
+      `${UNIT_DOORS_FILE} is out of date — run: node packages/kit-tools/bin/unit-doors.mjs`
+    )
     process.exit(2)
   }
   if (current !== next) writeFileSync(target, next)

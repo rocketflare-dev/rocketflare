@@ -22,7 +22,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   BARREL_KINDS,
   BARRELS,
@@ -30,6 +29,7 @@ import {
   removeBarrelLine,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { PLUGIN_LEDGER_FILE } from '@rocketflare/kit-tools/plugins/internal/surface'
+import { afterEach, describe, expect, it } from 'vitest'
 import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')

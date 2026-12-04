@@ -4,9 +4,6 @@
  * tenant, and a delete that quietly changes who can see what.
  */
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { groupMembers, groups, groupTypes, tenantUsers } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,
@@ -17,6 +14,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { groupMembers, groups, groupTypes, tenantUsers } from '@/db/schema'
 
 const db = setupTestDatabase()
 

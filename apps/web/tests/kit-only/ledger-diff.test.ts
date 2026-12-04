@@ -16,6 +16,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { checkUnreleasedExports } from '../../../../packages/kit-tools/bin/release-check.mjs'
+import {
+  exportDeclarations,
+  fragmentProblems,
+  noteProblems,
+  parseNote,
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import {
   checkExports,
   type Declaration,
@@ -40,14 +47,7 @@ import {
   loadTypeScript,
   renderLedger,
 } from '../../../../scripts/lib/ledger-hash.mjs'
-import {
-  exportDeclarations,
-  fragmentProblems,
-  noteProblems,
-  parseNote,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { releaseLedger } from '../../../../scripts/release.mjs'
-import { checkUnreleasedExports } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const FX = path.join(REPO_ROOT, 'apps/web/tests/kit-only/__ledger_diff_fixture__')

@@ -1,6 +1,5 @@
 import fs from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import {
   apiTestFiles,
   ISOLATE_MARKER,
@@ -8,6 +7,7 @@ import {
   looksLikeItNeedsIsolation,
   testDirs,
 } from '@rocketflare/kit-testkit/setup/isolation'
+import { describe, expect, it } from 'vitest'
 
 /**
  * A file that mocks a module would leak that fake into every later file sharing the `api`

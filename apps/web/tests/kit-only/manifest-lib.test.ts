@@ -21,7 +21,10 @@ import {
   SIDECAR_FILE,
 } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import { KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
-import type { Manifest, Surface } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+import type {
+  Manifest,
+  Surface,
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 
 const surface = (id: string, kind: Surface['kind'] = 'plugin'): Surface => ({
   id,

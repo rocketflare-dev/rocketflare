@@ -21,13 +21,6 @@ import { listRuns, requireRun } from '@rocketflare/kit-agents/runs/run-reads'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { and, eq, inArray } from 'drizzle-orm'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { AGENTS } from '@/api/services/agents/registry'
-import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -43,6 +36,13 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixture
 import { enableMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { and, eq, inArray } from 'drizzle-orm'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { AGENTS } from '@/api/services/agents/registry'
+import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -33,11 +33,15 @@ const write = (rel: string, text: string) => {
 function hook(payload: Record<string, unknown>) {
   const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: stateDir }
   delete env.ROCKETFLARE_GUARD
-  const result = spawnSync(process.execPath, [path.join(copy, 'packages/kit-tools/bin/guard.mjs')], {
-    input: JSON.stringify({ session_id: 'e2e', cwd: copy, ...payload }),
-    encoding: 'utf8',
-    env,
-  })
+  const result = spawnSync(
+    process.execPath,
+    [path.join(copy, 'packages/kit-tools/bin/guard.mjs')],
+    {
+      input: JSON.stringify({ session_id: 'e2e', cwd: copy, ...payload }),
+      encoding: 'utf8',
+      env,
+    }
+  )
   expect(result.status).toBe(0)
   return result.stdout.trim() === '' ? null : JSON.parse(result.stdout)
 }
@@ -52,7 +56,10 @@ const edit = (event: 'PreToolUse' | 'PostToolUse', rel: string) =>
 beforeAll(() => {
   copy = mkdtempSync(path.join(tmpdir(), 'kit-guard-copy-'))
   stateDir = mkdtempSync(path.join(tmpdir(), 'kit-guard-state-'))
-  cpSync(path.join(REPO_ROOT, 'packages/kit-tools/bin/guard.mjs'), path.join(copy, 'packages/kit-tools/bin/guard.mjs'))
+  cpSync(
+    path.join(REPO_ROOT, 'packages/kit-tools/bin/guard.mjs'),
+    path.join(copy, 'packages/kit-tools/bin/guard.mjs')
+  )
   cpSync(path.join(REPO_ROOT, 'scripts/lib'), path.join(copy, 'scripts/lib'), { recursive: true })
   write(
     '.rocketflare.json',
@@ -144,11 +151,15 @@ describe('the guard in a renamed copy', () => {
   })
 
   it('fails open on input it cannot read', () => {
-    const result = spawnSync(process.execPath, [path.join(copy, 'packages/kit-tools/bin/guard.mjs')], {
-      input: 'not json',
-      encoding: 'utf8',
-      env: { ...process.env, TMPDIR: stateDir },
-    })
+    const result = spawnSync(
+      process.execPath,
+      [path.join(copy, 'packages/kit-tools/bin/guard.mjs')],
+      {
+        input: 'not json',
+        encoding: 'utf8',
+        env: { ...process.env, TMPDIR: stateDir },
+      }
+    )
     expect(result.status).toBe(0)
     expect(result.stdout).toBe('')
   })

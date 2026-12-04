@@ -46,7 +46,12 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { addMissingTokens, adoptDefaultLook, applyBrand, fontLoading } from '../src/design/brand.mjs'
+import {
+  addMissingTokens,
+  adoptDefaultLook,
+  applyBrand,
+  fontLoading,
+} from '../src/design/brand.mjs'
 import { checkTheme } from '../src/design/contrast.mjs'
 import { designTokens, GENERATOR_META, planPages } from '../src/design/design-docs-lib.mjs'
 import { mirror } from '../src/repository/git-lib.mjs'

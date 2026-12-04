@@ -4,8 +4,8 @@
  * suites themselves (`suites/**`) never do; that is `vitest.config.ts`, behind `pnpm eval`.
  */
 import path from 'node:path'
-import { defineConfig } from 'vitest/config'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { defineConfig } from 'vitest/config'
 
 const web = path.resolve(import.meta.dirname, '../web')
 

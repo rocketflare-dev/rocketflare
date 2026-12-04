@@ -39,7 +39,6 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readToml } from './deployer.mjs'
 import {
   assetName,
   attachPlan,
@@ -53,6 +52,7 @@ import {
   unpackBundle,
   verifyBundle,
 } from '../src/deploy/bundle-lib.mjs'
+import { readToml } from './deployer.mjs'
 
 /** The largest asset `fetch` downloads; a real bundle is ~1 MB. */
 const MAX_BUNDLE_BYTES = 200 * 1024 * 1024
@@ -377,7 +377,9 @@ if (isMain) {
   const name = process.argv[2]
   const command = COMMANDS[name]
   if (!command) {
-    console.error(`usage: node packages/kit-tools/bin/bundle.mjs ${Object.keys(COMMANDS).join('|')}`)
+    console.error(
+      `usage: node packages/kit-tools/bin/bundle.mjs ${Object.keys(COMMANDS).join('|')}`
+    )
     process.exit(2)
   }
   try {

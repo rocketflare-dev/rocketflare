@@ -91,7 +91,12 @@ function changedSteps(plan, base) {
       display: 'pnpm test --changed (the tests the change reaches)',
       runs:
         plan.test.web || plan.test.packages.length
-          ? [{ cwd: '.', command: [process.execPath, 'packages/kit-tools/bin/test.mjs', `--changed=${base}`] }]
+          ? [
+              {
+                cwd: '.',
+                command: [process.execPath, 'packages/kit-tools/bin/test.mjs', `--changed=${base}`],
+              },
+            ]
           : [],
     },
     build: {

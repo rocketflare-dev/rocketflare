@@ -35,6 +35,12 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -46,12 +52,6 @@ import {
   abortableChatClient,
   watchCancel,
 } from '../../../../packages/kit-agents/src/runtime/cancel'
-import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
-import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const state: { client: ChatClient | null } = { client: null }
 

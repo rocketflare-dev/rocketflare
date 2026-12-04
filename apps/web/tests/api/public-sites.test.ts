@@ -19,12 +19,12 @@ import {
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '@rocketflare/kit-sdk/plugin-types'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { bumpPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,

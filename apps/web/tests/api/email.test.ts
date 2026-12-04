@@ -8,6 +8,7 @@ import {
   createTestEnv,
   RecordingSendEmail,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import {
@@ -16,7 +17,6 @@ import {
   magicLinkEmail,
   sendEmail,
 } from '../../../../packages/kit-core/src/email/outbound'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
 

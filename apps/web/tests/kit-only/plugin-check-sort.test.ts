@@ -5,8 +5,8 @@
  * leaves alone. Kit tooling, so kit-only.
  */
 import { createHash } from 'node:crypto'
-import { describe, expect, it } from 'vitest'
 import { pluginManifestProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
 import {
   classify,
   isTestSupport,

@@ -555,13 +555,18 @@ function main(argv) {
     }
     // Regenerated here so the copy's surface (docs/plugin-surface.json, docs/plugin-api.md) is
     // built from its own renamed source from the first commit.
-    out('', '$ node packages/kit-tools/bin/plugin-api-doc.mjs   (the plugin surface, from the renamed source)')
+    out(
+      '',
+      '$ node packages/kit-tools/bin/plugin-api-doc.mjs   (the plugin surface, from the renamed source)'
+    )
     const doc = spawnSync('node', ['packages/kit-tools/bin/plugin-api-doc.mjs'], {
       cwd: REPO_ROOT,
       stdio: 'inherit',
     })
     if (doc.status !== 0) {
-      warn('note: plugin-api-doc failed — run `node packages/kit-tools/bin/plugin-api-doc.mjs` before committing.')
+      warn(
+        'note: plugin-api-doc failed — run `node packages/kit-tools/bin/plugin-api-doc.mjs` before committing.'
+      )
     }
     out('', '$ pnpm lint:fix   (biome re-wraps the lines the new name changed)')
     const fix = spawnSync('pnpm', ['lint:fix'], { cwd: REPO_ROOT, stdio: 'inherit' })

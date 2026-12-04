@@ -36,10 +36,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  sourceFiles,
+  unscannedRoots,
+  WEB_ROOT,
+} from '@rocketflare/kit-testkit/fixtures/source-files'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
-import { sourceFiles, unscannedRoots, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 const SRC = path.resolve(__dirname, '../../src')
 /**

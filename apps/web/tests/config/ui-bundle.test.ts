@@ -10,8 +10,8 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { kitDir } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
 
 /**
  * The source-level half, which runs whether or not there is a build: `components/shared` is the

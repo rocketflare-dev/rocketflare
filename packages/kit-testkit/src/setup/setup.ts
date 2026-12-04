@@ -19,8 +19,8 @@ import {
   safetyCheck,
   setupTestDatabase,
 } from '../fixtures/db'
-import { plainStartupError } from '../internal/startup-error'
 import { loadTestApp } from '../fixtures/test-app'
+import { plainStartupError } from '../internal/startup-error'
 
 const MEMO = Symbol.for('rocketflare.tests.globalSetup')
 type MemoHost = typeof globalThis & { [MEMO]?: Promise<TestSeed> }

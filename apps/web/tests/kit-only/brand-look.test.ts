@@ -28,7 +28,10 @@ import {
   SHELL_PAIRS,
   themeTokens,
 } from '../../../../packages/kit-tools/src/design/contrast.mjs'
-import { applyReplacements, deriveNames } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+import {
+  applyReplacements,
+  deriveNames,
+} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')

@@ -26,10 +26,10 @@ import { execFileSync, spawn } from 'node:child_process'
 import { existsSync, mkdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import { devProcesses, readPluginDevs } from '../src/plugins/plugin-dev.mjs'
 import { readDevVars } from '../src/setup/bootstrap-lib.mjs'
 import { wranglerDevConfigArgs } from '../src/setup/dev-ai.mjs'
 import { devPorts } from '../src/setup/dev-ports.mjs'
-import { devProcesses, readPluginDevs } from '../src/plugins/plugin-dev.mjs'
 
 const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web')
 const REPO_ROOT = path.resolve(WEB_DIR, '../..')

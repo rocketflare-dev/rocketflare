@@ -28,8 +28,8 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { PACKAGE_SCOPE } from './source-roots.mjs'
 import { resolveSpecifier } from '../plugins/internal/surface.mjs'
+import { PACKAGE_SCOPE } from './source-roots.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 

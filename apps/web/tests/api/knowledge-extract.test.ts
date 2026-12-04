@@ -39,6 +39,11 @@ import {
   type TestEnv,
   testHub,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, eq } from 'drizzle-orm'
@@ -58,11 +63,6 @@ import type {
 import { handleKnowledgeExtract } from '../../../../packages/kit-ai/src/knowledge/facts/knowledge-extract'
 import { reviewFact } from '../../../../packages/kit-ai/src/knowledge/facts/review'
 import { valueKey } from '../../../../packages/kit-ai/src/knowledge/facts/values'
-import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const state: {
   client: FakeChatClient | null

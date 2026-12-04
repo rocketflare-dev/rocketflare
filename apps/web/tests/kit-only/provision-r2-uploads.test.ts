@@ -7,7 +7,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { r2BucketBlocks, uploadCorsPolicy, uploadVars } from '../../../../packages/kit-tools/src/provision/r2-uploads'
+import {
+  r2BucketBlocks,
+  uploadCorsPolicy,
+  uploadVars,
+} from '../../../../packages/kit-tools/src/provision/r2-uploads'
 
 const fixture = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
 

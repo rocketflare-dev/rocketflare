@@ -9,8 +9,6 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
 import {
   createTestSession,
   createTestTenant,
@@ -19,6 +17,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it, vi } from 'vitest'
+import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
 
 const db = setupTestDatabase()
 const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }

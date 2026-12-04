@@ -10,8 +10,8 @@
  * exist, and a mocked barrel (`packages/kit-testkit/src/fixtures/fixture-events.ts`) would never be read.
  */
 import { afterAll, beforeAll, vi } from 'vitest'
-import { installNetworkGuard } from './network-guard'
 import { preloadTestApp } from '../fixtures/test-app'
+import { installNetworkGuard } from './network-guard'
 
 // No api test reaches the internet: a non-local request fails at once, naming its URL.
 installNetworkGuard()

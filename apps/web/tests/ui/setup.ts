@@ -1,7 +1,7 @@
+import { preloadTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
-import { preloadTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 
 // Not `import '@testing-library/jest-dom/vitest'`: that entry extends whichever `vitest` pnpm's
 // hidden hoist resolves from jest-dom's directory — vitest 4 (apps/evals) as often as vitest 5

@@ -15,9 +15,12 @@ import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors
 import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import { conversations, messages } from '@rocketflare/kit-ai/schema'
 import { KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
-import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { aguiFrames, aguiTypes, customEvent, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  aguiFrames,
+  aguiTypes,
+  customEvent,
+  FakeChatClient,
+} from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestApiKey,
   createTestSession,
@@ -28,6 +31,8 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

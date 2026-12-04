@@ -12,9 +12,9 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { CONDITIONAL_ACTIONS } from '@rocketflare/kit-core/permissions/internal'
-import { describe, expect, it } from 'vitest'
 import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
+import { describe, expect, it } from 'vitest'
 
 const REPO = path.join(import.meta.dirname, '../../../..')
 const SRC = path.join(REPO, 'apps/web/src')

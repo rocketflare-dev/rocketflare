@@ -29,11 +29,6 @@ import {
   type TestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   createTestApiKey,
   createTestSession,
@@ -47,6 +42,11 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { receiveEmail, runCron } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { activityEvents, auditEvents, tenantUsers, users } from '@/db/schema'
+import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 

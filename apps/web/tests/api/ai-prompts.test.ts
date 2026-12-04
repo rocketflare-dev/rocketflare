@@ -13,7 +13,6 @@ import {
   promptListResponseSchema,
   promptWithResolvedSchema,
 } from '@rocketflare/kit-contracts/ai/prompts'
-import { describe, expect, it } from 'vitest'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -24,6 +23,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 

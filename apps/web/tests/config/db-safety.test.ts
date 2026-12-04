@@ -3,8 +3,13 @@
  * only as a Neon GATE branch under the ephemeral profile, named and bound to the URL. Every
  * refusal is proved here because the suites themselves only ever run the accepting path.
  */
+
+import {
+  checkTestDatabaseEnv,
+  isLocalDatabaseUrl,
+  neonEndpointId,
+} from '@rocketflare/kit-testkit/internal/db-safety'
 import { describe, expect, it } from 'vitest'
-import { checkTestDatabaseEnv, isLocalDatabaseUrl, neonEndpointId } from '@rocketflare/kit-testkit/internal/db-safety'
 
 const LOCAL = 'postgresql://test:test@localhost:5433/rocketflare_test'
 const POOLED =

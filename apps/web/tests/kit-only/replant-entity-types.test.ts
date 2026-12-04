@@ -10,15 +10,15 @@
 
 import path from 'node:path'
 import { ENTITY_TYPE_RE, parseValueRef } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
+import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
+import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
 import {
   PREFIXED_ENTITY_TYPE_RE,
   renameEntityTypesSql,
 } from '../../../../scripts/lib/replant-entity-types.mjs'
-import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
-import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
-import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
 
 /** Skipped on a remote target: it needs TCP to the server and the right to CREATE DATABASE. */
 const EPHEMERAL = isEphemeralTestRun(process.env)

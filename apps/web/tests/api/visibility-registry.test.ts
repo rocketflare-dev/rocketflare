@@ -12,12 +12,12 @@ import {
   visibilityResourceFor,
   visibilityResources,
 } from '@rocketflare/kit-core/permissions/internal/access'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { groups, groupTypes } from '@/db/schema'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { groups, groupTypes } from '@/db/schema'
 
 const db = setupTestDatabase()
 

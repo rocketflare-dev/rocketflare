@@ -22,10 +22,6 @@ import { kitRoles, withCells } from '@rocketflare/kit-core/permissions/internal'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it } from 'vitest'
-import { createApp } from '@/api/index'
-import { teamInvitations } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenant,
@@ -35,6 +31,10 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
+import { createApp } from '@/api/index'
+import { teamInvitations } from '@/db/schema'
+import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 

@@ -5,7 +5,11 @@
 import { describe, expect, it } from 'vitest'
 import { loadDataset } from '../../../packages/kit-evals/src/dataset'
 import { PLACEMENTS, parsePlacement, placementScore } from '../../../packages/kit-evals/src/scoring'
-import { markdownSection, skillPrompt, stripFrontMatter } from '../../../packages/kit-evals/src/skill-target'
+import {
+  markdownSection,
+  skillPrompt,
+  stripFrontMatter,
+} from '../../../packages/kit-evals/src/skill-target'
 
 describe('parsePlacement', () => {
   it('reads the last Placement line, in plain, bold or code form', () => {

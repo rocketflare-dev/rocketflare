@@ -14,7 +14,8 @@ import {
   type KitDatabase,
   rows,
 } from '@rocketflare/kit-core/db/client'
-import { sql } from 'drizzle-orm'
+import { openScriptSql, waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
+import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
 import {
   checkoutComment,
   checkoutDatabaseName,
@@ -22,10 +23,9 @@ import {
   ENV_TEST_FILE,
   envTestDatabaseName,
 } from '@rocketflare/kit-tools/gate/test-db'
-import { openScriptSql, waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
-import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
-import { rememberRealDatabase } from '../real-db'
+import { sql } from 'drizzle-orm'
 import { checkTestDatabaseEnv } from '../internal/db-safety'
+import { rememberRealDatabase } from '../real-db'
 import { needTestApp, testApp } from './test-app'
 
 // The harness opens the database the app runs over the app's whole schema, its domains' and

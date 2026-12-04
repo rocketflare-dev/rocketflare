@@ -14,12 +14,6 @@ import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { tenants, tenantUsers, users } from '@/db/schema'
-import { memberCan, toolCtx } from '@/plugins/api'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -34,6 +28,12 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { and, eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { tenants, tenantUsers, users } from '@/db/schema'
+import { memberCan, toolCtx } from '@/plugins/api'
+import type { AnyServerPlugin } from '@/plugins/server'
 
 const FIXTURE_SUBJECT = 'MemberChecksFixtureNote'
 const SUBJECT = FIXTURE_SUBJECT as never

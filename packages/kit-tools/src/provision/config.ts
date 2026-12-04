@@ -22,7 +22,10 @@ import {
 import { redact, registerSecrets } from './redact'
 
 /** apps/web — resolved from this file, never from `process.cwd()`. */
-export const WEB_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../../apps/web')
+export const WEB_DIR = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../../../apps/web'
+)
 export const ROOT_DIR = path.resolve(WEB_DIR, '../..')
 export const CACHE_FILE = path.join(WEB_DIR, '.provision.json')
 /** `PROVISION_ENV_FILE` relocates the token file (tests, a one-off run); default apps/web/.provision.env. */

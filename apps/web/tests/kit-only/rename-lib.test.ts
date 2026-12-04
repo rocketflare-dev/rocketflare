@@ -736,7 +736,9 @@ describe('rf-security after a rename', () => {
 
   it('keeps one sandbox image name across the runner, the sandbox script and compose', () => {
     expect(renamed(`${SKILL}/tools/audit.mjs`)).toContain("'my-app-security-sandbox'")
-    expect(renamed('packages/kit-tools/bin/security-sandbox.mjs')).toContain("'my-app-security-sandbox'")
+    expect(renamed('packages/kit-tools/bin/security-sandbox.mjs')).toContain(
+      "'my-app-security-sandbox'"
+    )
     expect(renamed('apps/web/docker-compose.security.yml')).toContain(
       'image: my-app-security-sandbox'
     )

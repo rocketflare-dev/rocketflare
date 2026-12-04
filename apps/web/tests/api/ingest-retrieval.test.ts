@@ -17,9 +17,6 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -32,6 +29,9 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

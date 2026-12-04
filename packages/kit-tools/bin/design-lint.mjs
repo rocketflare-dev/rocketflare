@@ -11,7 +11,13 @@
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { formatFinding, isUiPath, lintSource, splitFindings, UI_ROOTS } from '../src/design/ui-lint.mjs'
+import {
+  formatFinding,
+  isUiPath,
+  lintSource,
+  splitFindings,
+  UI_ROOTS,
+} from '../src/design/ui-lint.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 

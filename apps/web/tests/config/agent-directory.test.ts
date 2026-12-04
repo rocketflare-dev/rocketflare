@@ -30,12 +30,12 @@ import {
 } from '@rocketflare/kit-agents/unit'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { importTarget, kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { approversFor } from '../../../../packages/kit-agents/src/runs/visibility'
-import { importTarget, kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const SUBMITTED = 'handmade.form.submitted'
 

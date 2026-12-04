@@ -2,9 +2,7 @@
  * An API key's stored scopes limit what it can do: a read-only key cannot change anything, a
  * write or wildcard key can, and session cookies are not scoped at all.
  */
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { apiKeys, users } from '@/db/schema'
+
 import {
   bearerHeader,
   createTestApiKey,
@@ -14,6 +12,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { apiKeys, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 

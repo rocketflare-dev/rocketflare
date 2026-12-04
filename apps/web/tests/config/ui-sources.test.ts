@@ -1,8 +1,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
-import { listPackages, PACKAGE_SCOPE, UI_PACKAGES } from '@rocketflare/kit-tools/repository/source-roots'
+import {
+  listPackages,
+  PACKAGE_SCOPE,
+  UI_PACKAGES,
+} from '@rocketflare/kit-tools/repository/source-roots'
+import { describe, expect, it } from 'vitest'
 import { uiWatchIgnored } from '../../vite.config'
 
 /**

@@ -39,20 +39,6 @@ import {
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
-import {
-  agentRunSchema,
-  createAgentRunRequestSchema,
-  parseRunSubject,
-  type RunSubject,
-} from '@rocketflare/shared/ai/agents'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, domainSettings } from '@/db/schema'
-import { kit } from '@/kit'
-import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -67,6 +53,20 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixture
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import {
+  agentRunSchema,
+  createAgentRunRequestSchema,
+  parseRunSubject,
+  type RunSubject,
+} from '@rocketflare/shared/ai/agents'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns, domainSettings } from '@/db/schema'
+import { kit } from '@/kit'
+import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

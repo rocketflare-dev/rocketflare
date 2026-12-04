@@ -8,13 +8,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
-import { describe, expect, it } from 'vitest'
 import {
   applyWorkerFirstAll,
   awaitsReprovision,
   markReprovision,
   revertWorkerFirstAll,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_LOCAL_CONNECTION_STRING,
   hasHyperdriveBlock,

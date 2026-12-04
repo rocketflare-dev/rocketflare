@@ -19,13 +19,14 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { RESERVED_PLUGIN_IDS } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
+import { planTests } from '../../../../packages/kit-tools/src/gate/test-plan.mjs'
 import { recipeProblems } from '../../../../packages/kit-tools/src/plugins/examples-lib.mjs'
 import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import { KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
-import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
-import { planTests } from '../../../../packages/kit-tools/src/gate/test-plan.mjs'
 import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 import {
   classifyPath,
@@ -35,7 +36,6 @@ import {
   kitOnlyGlobs,
   matchesAny,
 } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
-import { RESERVED_PLUGIN_IDS } from '@rocketflare/kit-testkit/fixtures/plugins'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const committed = rawManifest as unknown as Manifest

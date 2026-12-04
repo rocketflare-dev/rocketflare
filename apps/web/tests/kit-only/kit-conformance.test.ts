@@ -5,6 +5,7 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
 import {
@@ -25,7 +26,6 @@ import {
   updatedBaseline,
 } from '../../../../scripts/lib/kit-conformance.mjs'
 import type { ContractDeclaration } from '../../../../scripts/lib/kit-conformance-contracts.d.mts'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 /** A template literal's hole, as a route literal is written. */

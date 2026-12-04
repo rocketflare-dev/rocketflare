@@ -41,28 +41,6 @@ import {
   createTestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { agentListResponseSchema, agentRunSchema } from '@rocketflare/shared/ai/agents'
-import { eq } from 'drizzle-orm'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, budgetOverrides, domainGrants, domainSettings } from '@/db/schema'
-import { kit } from '@/kit'
-import {
-  createRouter,
-  definePublic,
-  defineTool,
-  memberCan,
-  perTenantTask,
-  publicCtx,
-  type RequestCtx,
-  requestCtx,
-} from '@/plugins/api'
-import type { AnyServerPlugin } from '@/plugins/server'
-import { serverUnits } from '@/units/server'
-import { budgetFor } from '../../../../packages/kit-agents/src/budgets/meter'
 import {
   bearerHeader,
   createTestApiKey,
@@ -85,6 +63,28 @@ import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { agentListResponseSchema, agentRunSchema } from '@rocketflare/shared/ai/agents'
+import { eq } from 'drizzle-orm'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns, budgetOverrides, domainGrants, domainSettings } from '@/db/schema'
+import { kit } from '@/kit'
+import {
+  createRouter,
+  definePublic,
+  defineTool,
+  memberCan,
+  perTenantTask,
+  publicCtx,
+  type RequestCtx,
+  requestCtx,
+} from '@/plugins/api'
+import type { AnyServerPlugin } from '@/plugins/server'
+import { serverUnits } from '@/units/server'
+import { budgetFor } from '../../../../packages/kit-agents/src/budgets/meter'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -19,15 +19,12 @@ import {
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
-import { eq } from 'drizzle-orm'
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns } from '@/db/schema'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
@@ -35,6 +32,13 @@ import { connectMcp, enableMcp, mcpClient, mcpTestEnv } from '@rocketflare/kit-t
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { eq } from 'drizzle-orm'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns } from '@/db/schema'
+import type { AnyServerPlugin } from '@/plugins/server'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

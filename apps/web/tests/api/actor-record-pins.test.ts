@@ -17,10 +17,6 @@ import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents, teamInvitations } from '@/db/schema'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -34,6 +30,10 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { directUpload } from '@rocketflare/kit-testkit/internal/uploads'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { activityEvents, auditEvents, teamInvitations } from '@/db/schema'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

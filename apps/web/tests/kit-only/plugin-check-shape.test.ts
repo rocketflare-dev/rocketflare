@@ -4,8 +4,9 @@
  * is a WARNING — a released plugin cannot satisfy a rule retroactively — so this pins what each
  * rule sees and what it leaves alone. Kit tooling, so kit-only.
  */
-import { describe, expect, it } from 'vitest'
+
 import { pluginManifestProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
 import {
   SHAPE_RULES,
   shapeExceptionProblems,

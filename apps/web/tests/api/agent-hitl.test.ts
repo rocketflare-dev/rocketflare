@@ -21,6 +21,20 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -48,20 +62,6 @@ import {
   runSweepLostRuns,
   SWEEP_STALE_MS,
 } from '../../../../packages/kit-agents/src/runs/sweeps'
-import {
-  createTestSession,
-  createTestTenantWithUser,
-  createTestUser,
-  linkUserToTenant,
-  sessionCookieHeader,
-} from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
-import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

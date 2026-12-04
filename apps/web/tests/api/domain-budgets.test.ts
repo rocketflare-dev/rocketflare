@@ -32,17 +32,6 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { agentRuns, aiUsage, budgetOverrides } from '@/db/schema'
-import {
-  AgentBudgetExceededError,
-  budgetFor,
-  createRunMeter,
-} from '../../../../packages/kit-agents/src/budgets/meter'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -54,6 +43,17 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { agentRuns, aiUsage, budgetOverrides } from '@/db/schema'
+import {
+  AgentBudgetExceededError,
+  budgetFor,
+  createRunMeter,
+} from '../../../../packages/kit-agents/src/budgets/meter'
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'

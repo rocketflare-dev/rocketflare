@@ -56,10 +56,10 @@
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { applyReplacements, deriveNames } from '../setup/rename-lib.mjs'
 import { containedPath, repoPathProblem } from '../repository/repo-paths.mjs'
-import { exampleIdsOf, tableDefinitions } from './units.mjs'
+import { applyReplacements, deriveNames } from '../setup/rename-lib.mjs'
 import { globToRegExp } from '../upgrade/upgrade-lib.mjs'
+import { exampleIdsOf, tableDefinitions } from './units.mjs'
 
 const require = createRequire(import.meta.url)
 

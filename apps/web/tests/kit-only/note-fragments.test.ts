@@ -15,6 +15,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  listFragments,
+  unreleasedVerdict,
+} from '../../../../packages/kit-tools/bin/release-check.mjs'
+import {
   APP_STEPS,
   appStepsOf,
   breakingWithoutAppStep,
@@ -28,7 +32,6 @@ import {
   replantNotice,
 } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { listItems, mergeNotes } from '../../../../scripts/release.mjs'
-import { listFragments, unreleasedVerdict } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

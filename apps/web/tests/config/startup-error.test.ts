@@ -3,8 +3,9 @@
  * (`TypeError: code.charCodeAt is not a function`), which hid a missing `.env.test` and a failing
  * migration behind "No test files found". `plainStartupError` is what `packages/kit-testkit/src/setup/setup.ts` runs on one.
  */
-import { describe, expect, it } from 'vitest'
+
 import { plainStartupError } from '@rocketflare/kit-testkit/internal/startup-error'
+import { describe, expect, it } from 'vitest'
 
 function caught(error: unknown) {
   const written: string[] = []

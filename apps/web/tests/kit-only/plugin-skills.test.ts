@@ -26,7 +26,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
   applyCoreEdits,
@@ -46,6 +45,7 @@ import {
   surfaceDirectories,
   undeclaredSkillDirs,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

@@ -12,6 +12,7 @@ import { kitRoles, withCells } from '@rocketflare/kit-core/permissions/internal'
 import { exposedOverMcp, mayConnect } from '@rocketflare/kit-mcp/internal/settings'
 import { mcpResourceMetadataUrl, mcpResourceUrl } from '@rocketflare/kit-mcp/internal/tokens'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
@@ -20,7 +21,6 @@ import {
   mcpInstructions,
   untrustedNotice,
 } from '../../../../packages/kit-mcp/src/server'
-import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 
 const cfg = loadConfig(createTestEnv({ APP_NAME: 'Acme Tools' } as never))
 

@@ -14,14 +14,14 @@
 import { mkdirSync, mkdtempSync, readdirSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { build, type Rolldown } from 'vite'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   installedCopy,
   PACKAGES_DIR,
   singleCopyProblems,
   UI_SHARED_LIBRARIES,
 } from '@rocketflare/kit-tools/repository/source-roots'
+import { build, type Rolldown } from 'vite'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(import.meta.dirname, '../../../..')
 

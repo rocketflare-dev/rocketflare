@@ -64,13 +64,27 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
+import {
+  findPluginManifests,
+  fragmentCheckOptions,
+  listFragments,
+  releaseNotes,
+  resolveRepoRoot,
+} from '../packages/kit-tools/bin/release-check.mjs'
 import { globToRegExp } from '../packages/kit-tools/src/gate/gate-changed.mjs'
-import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from '../packages/kit-tools/src/repository/git-lib.mjs'
-import { kitDir, kitFile, kitFiles, kitKeyOf } from '../packages/kit-tools/src/repository/kit-files.mjs'
-import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
-import { MANIFEST_FILE, readManifest } from '../packages/kit-tools/src/repository/manifest.mjs'
 import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
+import {
+  ensureMirror,
+  mirrorDirFor,
+  PLUGIN_MIRROR_ROOT,
+} from '../packages/kit-tools/src/repository/git-lib.mjs'
+import {
+  kitDir,
+  kitFile,
+  kitFiles,
+  kitKeyOf,
+} from '../packages/kit-tools/src/repository/kit-files.mjs'
+import { MANIFEST_FILE, readManifest } from '../packages/kit-tools/src/repository/manifest.mjs'
 import {
   breakingWithoutAppStep,
   changelogSection,
@@ -92,14 +106,9 @@ import {
   sectionOf,
   VERSION_RE,
 } from '../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
+import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { jobVerdicts } from './plugin-matrix.mjs'
-import {
-  findPluginManifests,
-  fragmentCheckOptions,
-  listFragments,
-  releaseNotes,
-  resolveRepoRoot,
-} from '../packages/kit-tools/bin/release-check.mjs'
 
 /** Where this SCRIPT lives — the last resort, and what the exported seams default to. */
 const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')

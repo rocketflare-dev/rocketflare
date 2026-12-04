@@ -24,6 +24,11 @@ import {
   testHub,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import { and, eq } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AGENTS } from '@/api/services/agents/registry'
@@ -32,11 +37,6 @@ import { activityEvents, agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import type { AgentDirectory } from '../../../../packages/kit-agents/src/runs/visibility'
-import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
-import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 
 const original = AGENTS[FIXTURE_AGENT]
 beforeAll(() => {

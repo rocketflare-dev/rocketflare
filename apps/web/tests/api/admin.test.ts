@@ -7,16 +7,6 @@ import { setGlobalAdmin } from '@rocketflare/kit-core/admin/internal/admin'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { ensureAccessRequest } from '@rocketflare/kit-core/identity/admission'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq, ne, sql } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import {
-  activityEvents,
-  notifications,
-  tenants,
-  tenantUsers,
-  userSessions,
-  users,
-} from '@/db/schema'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -28,6 +18,16 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq, ne, sql } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import {
+  activityEvents,
+  notifications,
+  tenants,
+  tenantUsers,
+  userSessions,
+  users,
+} from '@/db/schema'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

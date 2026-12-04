@@ -37,6 +37,7 @@ import {
   RecordingAi,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
@@ -51,7 +52,6 @@ import {
   cloudflareConverter,
   WORKERS_AI_CONVERTER_TYPES,
 } from '../../../../packages/kit-platform-cloudflare/src/ai'
-import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
 
 describe('Cloudflare: the platform builder, ai and converter', () => {
   it('yields both from the AI binding, and ai is the binding itself', async () => {

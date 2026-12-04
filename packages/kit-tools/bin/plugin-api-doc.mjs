@@ -34,7 +34,11 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readDeclaredSurface, renderSurfaceJson, SURFACE_JSON } from '../src/plugins/plugin-surface.mjs'
+import {
+  readDeclaredSurface,
+  renderSurfaceJson,
+  SURFACE_JSON,
+} from '../src/plugins/plugin-surface.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const DOC_PATH = path.join(REPO_ROOT, 'docs/plugin-api.md')

@@ -30,19 +30,19 @@ import {
   surfaceToolSet,
 } from '@rocketflare/kit-ai/tool-loop/internal/governance'
 import type { ServerUnit } from '@rocketflare/kit-sdk/plugin-types'
-import { contracts } from '@rocketflare/shared/contracts'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { serverUnits } from '@/units/server'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   declaredToolEgress,
   governanceProblems,
   staticTrifectaFindings,
   unitToolDeclarations,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { contracts } from '@rocketflare/shared/contracts'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { serverUnits } from '@/units/server'
 
 const tool = (name: string, extra: Partial<Tool> = {}): Tool =>
   ({

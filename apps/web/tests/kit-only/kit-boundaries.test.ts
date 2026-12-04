@@ -15,6 +15,12 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import {
+  DECLARED_ENTRIES,
+  DECLARED_PACKAGE_ENTRIES,
+  LEDGER_ENTRIES,
+} from '@rocketflare/kit-tools/plugins/internal/surface'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { planChanged, selectTests } from '../../../../packages/kit-tools/src/gate/gate-changed.mjs'
 import { workspacePackages } from '../../../../packages/kit-tools/src/gate/gate-changed-git.mjs'
@@ -33,7 +39,6 @@ import {
   parseBaseline,
   vendoredPlugins,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { besideDestination } from '../../../../scripts/lib/kit-layout.mjs'
 import {
   APP_CONTRACT_FILES,
@@ -53,11 +58,6 @@ import {
   SPLIT,
   subpathOf,
 } from '../../../../scripts/lib/kit-packages.mjs'
-import {
-  DECLARED_ENTRIES,
-  DECLARED_PACKAGE_ENTRIES,
-  LEDGER_ENTRIES,
-} from '@rocketflare/kit-tools/plugins/internal/surface'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 

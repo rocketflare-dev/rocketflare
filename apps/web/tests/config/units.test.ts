@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { declaresTenancy } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { publicUnitOf } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { subHourlyCronProblem } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { eventNameProblem } from '@rocketflare/shared/plugins'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
@@ -23,14 +24,13 @@ import { APP_DOMAINS } from '@/app'
 import { APP_DOMAIN_UIS } from '@/app-ui'
 import { serverUnits } from '@/units/server'
 import { uiUnits } from '@/units/ui'
-import { subHourlyCronProblem } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
-import { parseToml } from '../../../../packages/kit-tools/src/repository/toml-lite.mjs'
 import {
   publicFunctionsJson,
   readUnits,
   UNIT_DOORS_FILE,
   unitFindings,
 } from '../../../../packages/kit-tools/src/plugins/units.mjs'
+import { parseToml } from '../../../../packages/kit-tools/src/repository/toml-lite.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))

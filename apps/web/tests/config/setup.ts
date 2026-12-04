@@ -6,9 +6,10 @@
  * `config` shares a module registry, and Vitest restores spies after each file but not stubs:
  * undo a file's `vi.stubGlobal` / `vi.stubEnv` when it ends, so the next file starts clean.
  */
-import { afterAll, beforeAll, vi } from 'vitest'
-import { installNetworkGuard } from '@rocketflare/kit-testkit/setup/network-guard'
+
 import { preloadTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
+import { installNetworkGuard } from '@rocketflare/kit-testkit/setup/network-guard'
+import { afterAll, beforeAll, vi } from 'vitest'
 
 installNetworkGuard()
 

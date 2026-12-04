@@ -6,9 +6,13 @@
  * but localhost under `NODE_ENV=test`.
  */
 import path from 'node:path'
+import {
+  closeTestDatabases,
+  ensureTestDatabase,
+  testDatabaseUrl,
+} from '@rocketflare/kit-testkit/fixtures/db'
 import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
 import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
-import { closeTestDatabases, ensureTestDatabase, testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
 
 export default async function setup() {
   await ensureTestDatabase()

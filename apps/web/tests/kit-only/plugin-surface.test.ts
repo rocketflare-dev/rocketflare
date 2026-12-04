@@ -18,14 +18,6 @@
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import ts from 'typescript6'
-import { afterAll, describe, expect, it } from 'vitest'
-import { createExportReader } from '../../../../packages/kit-tools/src/repository/module-exports.mjs'
-import {
-  expands,
-  readDeclaredSurface,
-  renderSurfaceJson,
-} from '../../../../packages/kit-tools/src/plugins/plugin-surface.mjs'
 import type { Ledger } from '@rocketflare/kit-tools/plugins/internal/surface'
 import {
   LEDGER_ENTRIES,
@@ -35,6 +27,14 @@ import {
   resolveSpecifier,
   SURFACE_ALIASES,
 } from '@rocketflare/kit-tools/plugins/internal/surface'
+import ts from 'typescript6'
+import { afterAll, describe, expect, it } from 'vitest'
+import {
+  expands,
+  readDeclaredSurface,
+  renderSurfaceJson,
+} from '../../../../packages/kit-tools/src/plugins/plugin-surface.mjs'
+import { createExportReader } from '../../../../packages/kit-tools/src/repository/module-exports.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const temporary: string[] = []

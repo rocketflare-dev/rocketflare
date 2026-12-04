@@ -15,16 +15,16 @@ import {
   stubToolContext,
   type ToolUnit,
 } from '@rocketflare/kit-ai/tool-loop/internal/egress'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   declaredToolEgress,
   declaresToolBuilder,
   egressProblems,
   stringConstants,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
 
 /**
  * The plugins and example domains the kit itself ships. CI also installs published plugins, which

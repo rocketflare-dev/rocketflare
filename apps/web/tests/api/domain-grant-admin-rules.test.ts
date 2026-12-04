@@ -33,6 +33,14 @@ import {
   stubs,
   testHub,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -46,10 +54,6 @@ import {
 } from '@/db/schema'
 import { kit } from '@/kit'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 const A = 'grant-admin-fixture-a'
 const A_SUBJECT = 'GrantAdminFixtureA'

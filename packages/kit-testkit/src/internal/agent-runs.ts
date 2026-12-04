@@ -17,8 +17,8 @@ import { loggerFor } from '@rocketflare/kit-core/observability/logger'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { testRuns } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { testPlatform } from '../fixtures/platform'
 import { testHost } from '../fixtures/entry-points'
+import { testPlatform } from '../fixtures/platform'
 
 export interface RunAgentOptions {
   /** The agents to run against. Default: the app's, as its agents unit carries them. */

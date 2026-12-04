@@ -5,11 +5,11 @@
  * organisation is only `member`. All cosmetic (the server enforces); this pins what each role SEES.
  */
 import { BUILT_IN_ROLE_KEYS } from '@rocketflare/kit-contracts/registry/roles'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { fireEvent, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import General from '@/ui/pages/settings/General'
 import People from '@/ui/pages/settings/People'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   IDS,
   makeSession,

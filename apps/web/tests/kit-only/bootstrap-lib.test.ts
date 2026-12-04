@@ -12,6 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
 import { describe, expect, it } from 'vitest'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import {
   aiBindingWarnings,
   aiBlockState,
@@ -42,7 +43,6 @@ import {
   versionAtLeast,
   withDatabaseUrlPort,
 } from '../../../../packages/kit-tools/src/setup/bootstrap-lib.mjs'
-import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 
 const WEB_DIR = path.resolve(__dirname, '../..')
 const readWeb = (file: string) => fs.readFileSync(path.join(WEB_DIR, file), 'utf8')

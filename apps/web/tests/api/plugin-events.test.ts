@@ -32,14 +32,11 @@ import {
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eventCtx } from '@rocketflare/kit-sdk/emit'
-import { makeJobCtx } from '@testkit/unit'
-import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
-import { kit } from '@/kit'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import {
   BINDABLE_AGENT,
@@ -54,15 +51,26 @@ import {
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { makeJobCtx } from '@testkit/unit'
+import { and, eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
+import { kit } from '@/kit'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsShared(
+    await importOriginal()
+  )
 )
 vi.mock('@/plugins/server', async importOriginal =>
-  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsServer(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsServer(
+    await importOriginal()
+  )
 )
 
 const db = setupTestDatabase()

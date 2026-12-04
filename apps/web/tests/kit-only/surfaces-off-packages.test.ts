@@ -16,11 +16,11 @@ import { execFileSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/units.mjs'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import { matchesAny } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
 import { KIT_PACKAGES, SPLIT } from '../../../../scripts/lib/kit-packages.mjs'
-import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
-import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/units.mjs'
-import { matchesAny } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 

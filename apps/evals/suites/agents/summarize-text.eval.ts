@@ -4,8 +4,6 @@
  * nothing (`Rubric`), and stay cheap (`Budget` — it is a single model call).
  */
 
-import { summarizeTextOutputSchema } from '@rocketflare/shared/ai/agents'
-import { agentDirectory } from '@/api/services/agents/registry'
 import {
   agentHarness,
   BudgetJudge,
@@ -15,6 +13,8 @@ import {
   RubricJudge,
   SchemaJudge,
 } from '@rocketflare/kit-evals'
+import { summarizeTextOutputSchema } from '@rocketflare/shared/ai/agents'
+import { agentDirectory } from '@/api/services/agents/registry'
 
 describeCases('agent · summarize-text', {
   harness: agentHarness('summarize-text', agentDirectory),

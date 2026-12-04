@@ -12,11 +12,7 @@
  *   refuses, is left out — the real owner keeps the name;
  * - the settings page lists every tool with its provider and why one is unavailable.
  */
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
-import { groupMembers, groups, groupTypes } from '@/db/schema'
-import { defineTool, toolCtx } from '@/plugins/api'
-import type { AnyServerPlugin } from '@/plugins/server'
+
 import {
   createTestSession,
   createTestTenant,
@@ -25,9 +21,21 @@ import {
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { connectMcp, enableMcp, mcpClient, mcpPost, mcpTestEnv, toolJson } from '@rocketflare/kit-testkit/fixtures/mcp'
+import {
+  connectMcp,
+  enableMcp,
+  mcpClient,
+  mcpPost,
+  mcpTestEnv,
+  toolJson,
+} from '@rocketflare/kit-testkit/fixtures/mcp'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
+import { groupMembers, groups, groupTypes } from '@/db/schema'
+import { defineTool, toolCtx } from '@/plugins/api'
+import type { AnyServerPlugin } from '@/plugins/server'
 
 const tool = (name: string, extra: object = {}) =>
   defineTool({

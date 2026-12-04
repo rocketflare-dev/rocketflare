@@ -33,14 +33,14 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import ts from 'typescript6'
-import { describe, expect, it } from 'vitest'
 import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import {
   CONTRACT_PACKAGES,
   listPackages,
   PACKAGE_SCOPE,
 } from '@rocketflare/kit-tools/repository/source-roots'
+import ts from 'typescript6'
+import { describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const SHARED_ROOT = path.join(REPO_ROOT, 'packages/shared')

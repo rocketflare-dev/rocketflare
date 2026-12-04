@@ -10,12 +10,13 @@
  * once (postgres.js, and neon through `helpers/ws-pg-relay.ts`), and on a THROWAWAY role, never
  * the one the other checkouts on this server are using right now.
  */
-import postgres from 'postgres'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
+
 import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
 import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
 import { type PgRelay, relay } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
+import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
+import postgres from 'postgres'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 /** Skipped on a Neon gate branch: making roles and databases needs a superuser, as db-roles.test. */
 const EPHEMERAL = isEphemeralTestRun(process.env)

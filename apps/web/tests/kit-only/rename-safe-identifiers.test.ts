@@ -14,8 +14,8 @@
 import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
 import { isExcluded, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -70,7 +70,8 @@ const BARE_LITERAL_ALLOWED: Record<string, string> = {
   'apps/web/src/brand.ts': 'the app’s slug (`BRAND.slug`, `APP_SLUG`) — `my-app` by design',
   [kitFile('kit-contracts/registry/internal/name')]:
     'the kit’s own name, fixed in every app (`KIT.fixed`): never renamed',
-  'packages/kit-tools/bin/plugin.mjs': "the diff translator's fallback names, passed to deriveNames(slug)",
+  'packages/kit-tools/bin/plugin.mjs':
+    "the diff translator's fallback names, passed to deriveNames(slug)",
 }
 
 describe('a bare kit-name string literal in source is a slug, never a snake prefix', () => {

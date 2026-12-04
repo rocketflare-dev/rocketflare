@@ -9,7 +9,11 @@
  * `packages/` carries its own order.
  */
 import { describe, expect, it } from 'vitest'
-import { declaredRelations, withUses, withViolations } from '../../../../packages/kit-tools/src/database/kit-with.mjs'
+import {
+  declaredRelations,
+  withUses,
+  withViolations,
+} from '../../../../packages/kit-tools/src/database/kit-with.mjs'
 
 const CORE = 1
 const AI = 2

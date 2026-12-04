@@ -9,12 +9,6 @@
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, mcpGrants, mcpTokens, oauthRequests } from '@/db/schema'
-import { listMcpConnections } from '../../../../packages/kit-mcp/src/connections'
-import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import {
   createTestSession,
   createTestTenant,
@@ -23,6 +17,7 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { enableMcp, mcpClient, mcpPost, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import {
   authorizeAndApprove,
   authorizePath,
@@ -39,7 +34,12 @@ import {
   tokenPost,
   validAuthorize,
 } from '@rocketflare/kit-testkit/internal/oauth'
-import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { activityEvents, mcpGrants, mcpTokens, oauthRequests } from '@/db/schema'
+import { listMcpConnections } from '../../../../packages/kit-mcp/src/connections'
+import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

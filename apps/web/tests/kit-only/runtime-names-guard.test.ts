@@ -20,15 +20,19 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
+import {
+  applyReplacements,
+  deriveNames,
+  KIT,
+} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 import {
   checkoutScope,
   classifyFile,
   compileMap,
   scopeFiles,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
-import { applyReplacements, deriveNames, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
@@ -102,7 +106,8 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/bin/detach.sh': 'detaches a copy from the kit’s repository',
   'scripts/install.sh': 'the kit’s installer',
   'scripts/upgrade.mjs': 'ports kit releases: names the kit and its manifest',
-  'packages/kit-tools/src/upgrade/upgrade-lib.mjs': 'ports kit releases: names the kit and its manifest',
+  'packages/kit-tools/src/upgrade/upgrade-lib.mjs':
+    'ports kit releases: names the kit and its manifest',
   'packages/kit-tools/src/upgrade/upgrade-lib.d.mts': 'ports kit releases',
   'scripts/upgrade-drift.mjs': 'compares a copy to the kit',
   'scripts/release.mjs': 'the kit’s release',
@@ -114,7 +119,8 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/bin/bootstrap.sh': 'the kit’s bootstrap',
   'packages/kit-tools/src/setup/bootstrap-lib.mjs': 'the kit’s bootstrap',
   'packages/kit-tools/src/setup/bootstrap-lib.d.mts': 'the kit’s bootstrap',
-  'packages/kit-tools/bin/plugin.mjs': 'the plugin installer: the ecosystem’s manifest names the kit',
+  'packages/kit-tools/bin/plugin.mjs':
+    'the plugin installer: the ecosystem’s manifest names the kit',
   'packages/kit-tools/src/plugins/internal/plugin-lib.mjs': 'the plugin installer',
   'scripts/plugin-matrix.mjs': 'the kit’s plugin matrix',
   'scripts/default-plugins.mjs': 'installs the kit’s default plugins',

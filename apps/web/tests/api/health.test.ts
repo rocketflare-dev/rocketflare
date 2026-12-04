@@ -4,10 +4,10 @@ import { apiPrefixes } from '@rocketflare/kit-core/http/api-prefixes'
 import { allowedOrigins, DEV_ORIGINS } from '@rocketflare/kit-core/http/middleware/cors'
 import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { describe, expect, it } from 'vitest'
-import type { AppConfig } from '@/config'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { describe, expect, it } from 'vitest'
+import type { AppConfig } from '@/config'
 
 describe('GET /api/health', () => {
   it('returns ok with version and env', async () => {

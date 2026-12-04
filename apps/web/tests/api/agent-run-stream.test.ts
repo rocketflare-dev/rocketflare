@@ -19,6 +19,17 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { splitSseFrames } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import {
   RUN_STREAM_HEARTBEAT_MS,
   RUN_STREAM_IDLE_CAP_MS,
@@ -31,17 +42,6 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { type AgentRunRow, agentRunEvents, agentRuns } from '@/db/schema'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { splitSseFrames } from '@rocketflare/kit-testkit/fixtures/ai'
-import {
-  createTestSession,
-  createTestTenantWithUser,
-  createTestUser,
-  linkUserToTenant,
-  sessionCookieHeader,
-} from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 

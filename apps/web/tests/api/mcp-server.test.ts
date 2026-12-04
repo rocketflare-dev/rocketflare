@@ -12,10 +12,6 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { aiSpans, mcpGrants, mcpToolCalls, tenants, tenantUsers, users } from '@/db/schema'
 import {
   createTestApiKey,
   createTestSession,
@@ -26,8 +22,19 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
-import { connectMcp, enableMcp, mcpClient, mcpPost, mcpTestEnv, toolJson } from '@rocketflare/kit-testkit/fixtures/mcp'
+import {
+  connectMcp,
+  enableMcp,
+  mcpClient,
+  mcpPost,
+  mcpTestEnv,
+  toolJson,
+} from '@rocketflare/kit-testkit/fixtures/mcp'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { aiSpans, mcpGrants, mcpToolCalls, tenants, tenantUsers, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

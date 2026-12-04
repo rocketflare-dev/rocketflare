@@ -18,9 +18,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { builtinModules } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  sourceFiles,
+  unscannedRoots,
+  WEB_ROOT,
+} from '@rocketflare/kit-testkit/fixtures/source-files'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { sourceFiles, unscannedRoots, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 /**
  * Node built-ins the Workers runtime provides under `nodejs_compat`, and that kit code uses.

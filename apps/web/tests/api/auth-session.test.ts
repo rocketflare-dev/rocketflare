@@ -7,10 +7,6 @@ import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
-import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, inject, it, vi } from 'vitest'
-import { tenants, tenantUsers, userSessions, users } from '@/db/schema'
 import {
   bearerHeader,
   createTestApiKey,
@@ -23,6 +19,10 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { FEATURE_FLAGS, FEATURE_KEYS } from '@rocketflare/shared/features'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, inject, it, vi } from 'vitest'
+import { tenants, tenantUsers, userSessions, users } from '@/db/schema'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

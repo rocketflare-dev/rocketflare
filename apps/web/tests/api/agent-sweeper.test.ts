@@ -25,6 +25,12 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
 import { eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, vi } from 'vitest'
 import { agentDirectory } from '@/api/services/agents/registry'
@@ -32,12 +38,6 @@ import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { runSweepLostRuns, SWEEP_STALE_MS } from '../../../../packages/kit-agents/src/runs/sweeps'
-import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
 
 const db = setupTestDatabase()
 // Every case backdates a run past the sweep's staleness: one sweep at a time across files.

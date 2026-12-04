@@ -14,9 +14,6 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { activityEvents, files, pendingUploads, users } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -27,6 +24,9 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { directUpload, type TestUploadFile } from '@rocketflare/kit-testkit/internal/uploads'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { activityEvents, files, pendingUploads, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 

@@ -122,7 +122,10 @@ async function loadCandidate(file: string, key: AgentKey): Promise<AnyAgentDefin
  */
 function workerHasAi(): boolean {
   try {
-    const toml = readFileSync(resolve(import.meta.dirname, '../../../../apps/web/wrangler.toml'), 'utf8')
+    const toml = readFileSync(
+      resolve(import.meta.dirname, '../../../../apps/web/wrangler.toml'),
+      'utf8'
+    )
     return /^\[ai\]\s*$/m.test(toml) && devWorkersAiMode(process.env, readDevVarsFile()) === 'on'
   } catch {
     return false

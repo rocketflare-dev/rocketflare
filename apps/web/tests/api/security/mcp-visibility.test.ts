@@ -13,12 +13,6 @@ import { documents } from '@rocketflare/kit-ai/schema'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { accessScopeForUser } from '@rocketflare/kit-core/permissions/internal/access'
 import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { groupMembers, groups, groupTypes } from '@/db/schema'
-import { MCP_GET_DOCUMENT_MAX_CHARS } from '../../../../../packages/kit-mcp/src/server'
 import {
   createTestSession,
   createTestTenant,
@@ -29,9 +23,21 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { seedEntity, seedFact } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
-import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '@rocketflare/kit-testkit/fixtures/mcp'
+import {
+  connectMcp,
+  enableMcp,
+  mcpClient,
+  mcpTestEnv,
+  toolJson,
+} from '@rocketflare/kit-testkit/fixtures/mcp'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { groupMembers, groups, groupTypes } from '@/db/schema'
+import { MCP_GET_DOCUMENT_MAX_CHARS } from '../../../../../packages/kit-mcp/src/server'
 
 const db = setupTestDatabase()
 

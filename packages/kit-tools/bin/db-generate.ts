@@ -20,6 +20,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
 import postgres from 'postgres'
+import { runMigrations } from '../src/database/migrate'
 import {
   describeMigrationFailure,
   droppedIndexIssues,
@@ -30,7 +31,6 @@ import {
   scratchDatabaseName,
   withDatabase,
 } from '../src/database/migration-check'
-import { runMigrations } from '../src/database/migrate'
 
 const WEB_DIR = path.resolve(import.meta.dirname, '../../../apps/web')
 const MIGRATIONS = path.join(WEB_DIR, 'migrations')

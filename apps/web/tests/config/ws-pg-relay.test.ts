@@ -8,8 +8,8 @@
  */
 import { createServer, type Server, type Socket } from 'node:net'
 import { TLSSocket } from 'node:tls'
-import { afterEach, describe, expect, it } from 'vitest'
 import { type PgRelay, relay, SSL_REQUEST } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const opened: Array<{ close: () => void }> = []
 afterEach(() => {

@@ -7,9 +7,6 @@
 import { documents } from '@rocketflare/kit-ai/schema'
 import { homeSummarySchema } from '@rocketflare/kit-contracts/home'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { describe, expect, it } from 'vitest'
-import { activityEvents, agentRuns, aiUsage } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -19,6 +16,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { describe, expect, it } from 'vitest'
+import { activityEvents, agentRuns, aiUsage } from '@/db/schema'
 
 const db = setupTestDatabase()
 /** An opaque key no registry knows: Home falls back to the key as the title. */

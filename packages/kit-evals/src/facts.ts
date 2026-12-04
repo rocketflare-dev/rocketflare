@@ -42,6 +42,8 @@ import { estimateCostMicrocents } from '@rocketflare/kit-contracts/ai/pricing'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { withEvalScope } from '@rocketflare/kit-core/observability/internal/context'
 import { tenants } from '@rocketflare/kit-core/schema'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq, inArray } from 'drizzle-orm'
 import {
   createHarness,
@@ -51,8 +53,6 @@ import {
   type JudgeContext,
 } from 'vitest-evals'
 import { z } from 'zod'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import type { Corpus } from './corpus'
 import { EVAL_PROVIDER } from './env'
 import { corpusWorld } from './fixtures'

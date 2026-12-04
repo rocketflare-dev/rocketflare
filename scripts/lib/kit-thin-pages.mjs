@@ -20,7 +20,6 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { createResolver } from './kit-boundaries.mjs'
 import {
   PAGES_ROOT,
   pageReasons,
@@ -31,6 +30,7 @@ import {
   valueImports,
   walkFiles,
 } from '../../packages/kit-tools/src/plugins/thin-rules.mjs'
+import { createResolver } from './kit-boundaries.mjs'
 
 // The rules themselves are shared with `pnpm plugin check` (`./thin-rules.mjs`, shipped to every
 // copy); this file is the kit's own measure over them: the baseline, the report.

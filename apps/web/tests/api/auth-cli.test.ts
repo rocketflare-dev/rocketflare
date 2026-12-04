@@ -5,9 +5,6 @@
 
 import { API_KEY_HANDLE_CHARS } from '@rocketflare/kit-core/crypto/internal/hash'
 import { validateCliRedirectUri } from '@rocketflare/kit-core/identity/sign-in/cli-login'
-import { eq } from 'drizzle-orm'
-import { describe, expect, inject, it } from 'vitest'
-import { apiKeys } from '@/db/schema'
 import {
   bearerHeader,
   createTestSession,
@@ -16,6 +13,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { eq } from 'drizzle-orm'
+import { describe, expect, inject, it } from 'vitest'
+import { apiKeys } from '@/db/schema'
 
 /** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
 const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS

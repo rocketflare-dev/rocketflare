@@ -10,7 +10,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkUiBundle, measureUiBundle } from '../../../../packages/kit-tools/bin/check-ui-bundle.mjs'
+import {
+  checkUiBundle,
+  measureUiBundle,
+} from '../../../../packages/kit-tools/bin/check-ui-bundle.mjs'
 
 const made: string[] = []
 afterEach(() => {

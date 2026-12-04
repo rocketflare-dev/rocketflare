@@ -4,9 +4,6 @@
  */
 import { slugify } from '@rocketflare/kit-contracts/org/tenants'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { activityEvents, tenantSettings, tenants, tenantUsers } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -17,6 +14,9 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { activityEvents, tenantSettings, tenants, tenantUsers } from '@/db/schema'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

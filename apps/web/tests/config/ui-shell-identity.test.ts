@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
-import { describe, expect, it } from 'vitest'
 import { applyPageIdentity } from '@rocketflare/kit-tools/design/page-identity'
+import { describe, expect, it } from 'vitest'
 
 describe('the UI shell takes its identity from the build', () => {
   const html = readFileSync(resolve(__dirname, '../../src/ui/index.html'), 'utf8')

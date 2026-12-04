@@ -45,7 +45,6 @@ import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import readline from 'node:readline/promises'
-import { readManifest } from '../src/repository/manifest.mjs'
 import { openScriptSql } from '../src/database/internal/sql'
 import {
   CloudflareClient,
@@ -118,9 +117,15 @@ import {
 } from '../src/provision/plugin-resources'
 import { r2BucketBlocks, uploadCorsPolicy, uploadVars } from '../src/provision/r2-uploads'
 import { redact } from '../src/provision/redact'
-import { emailFromFor, ResendClient, resendRecordsToDns, zoneCandidates } from '../src/provision/resend'
+import {
+  emailFromFor,
+  ResendClient,
+  resendRecordsToDns,
+  zoneCandidates,
+} from '../src/provision/resend'
 import { generateHexKey, listWorkerSecrets, putWorkerSecret } from '../src/provision/secrets'
 import { tokensPhase } from '../src/provision/tokens'
+import { readManifest } from '../src/repository/manifest.mjs'
 
 // ---- arguments ----------------------------------------------------------------------------
 

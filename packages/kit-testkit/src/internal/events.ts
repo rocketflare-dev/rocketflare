@@ -12,8 +12,8 @@ import type { Database } from '@rocketflare/kit-core/db/client'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { stubs, type TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { testPlatform } from '../fixtures/platform'
 import { testHost } from '../fixtures/entry-points'
+import { testPlatform } from '../fixtures/platform'
 
 export interface EventDelivery {
   /** `handler:<plugin id>:<name>`, `app:<name>` or `trigger:<agent key>:<index>`. */

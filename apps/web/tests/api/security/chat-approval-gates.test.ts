@@ -8,9 +8,6 @@ import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal
 import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { z } from 'zod'
-import type { AnyServerPlugin } from '@/plugins/server'
 import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
@@ -20,6 +17,9 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { z } from 'zod'
+import type { AnyServerPlugin } from '@/plugins/server'
 
 const handlers = {
   always: vi.fn(async () => 'written'),

@@ -27,6 +27,18 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 import { eventCtx } from '@rocketflare/kit-sdk/emit'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { runAgent } from '@rocketflare/kit-testkit/internal/agent-runs'
+import { deliverEvents } from '@rocketflare/kit-testkit/internal/events'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
@@ -35,14 +47,6 @@ import { z } from 'zod'
 import { AGENTS } from '@/api/services/agents/registry'
 import { agentRuns } from '@/db/schema'
 import { listAgents, listBindableAgents } from '@/plugins/api'
-import { runAgent } from '@rocketflare/kit-testkit/internal/agent-runs'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
-import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { deliverEvents } from '@rocketflare/kit-testkit/internal/events'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 
