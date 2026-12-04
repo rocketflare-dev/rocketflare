@@ -64,7 +64,7 @@ import {
   userSessions,
   users,
 } from '../../schema'
-import { runMembershipEndedHooks, runTenantSuspendedHooks } from '../../units/unit-hooks'
+import { runMembershipEndedHooks, runTenantSuspendedHooks } from '../../units/internal/unit-hooks'
 import type { CoreUnit } from '../../units/units'
 
 type AdminLogger = Pick<Logger, 'info' | 'warn' | 'error'>

@@ -266,7 +266,7 @@ ones their slice touches, and say what enforces each, so the rule is a test and 
   - **Turning it on.** The `knowledge-facts` flag (default off, Admin → Feature flags) per tenant,
     and `KNOWLEDGE_TENANT_DAILY_COST_USD` in both tomls first — extraction is one model call per
     section of every changed document (`SETUP.md` §2.5 "Knowledge facts").
-  - **The test that enforces it.** `tests/config/knowledge-entity-types.test.ts` composes the
+  - **The test that enforces it.** `packages/kit-ai/tests/config/knowledge-entity-types.test.ts` composes the
     registry and fails a bad type; a type with a table needs the tenant case (the resolver never
     finds another tenant's row — `example-feature`'s `tests/api/knowledge-entity-type.test.ts`).
     For quality, `pnpm eval facts` over a corpus of their own documents with a `facts.jsonl` (hand

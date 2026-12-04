@@ -57,7 +57,7 @@
  *   answer true. Right for keeping a double-click from running a deletion twice; not a mutex a
  *   correctness argument may rest on (a database claim row is that).
  *
- * Cloudflare details (`tests/config/platform-rate-limits.test.ts`, "Cloudflare: …"): both live in
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-rate-limits.test.ts`, "Cloudflare: …"): both live in
  * the `RATE_LIMIT_KV` namespace, `null` without it; a limiter key is stored verbatim as a JSON list
  * of hit times with a TTL of the window but never under 60 s; a lock is `op_lock:<key>` holding
  * `{ startedAt }` for `max(60, ttlSeconds)`; a stored value that is not a list of times is ignored;

@@ -41,7 +41,7 @@ import type { AgentsConfig } from '../config'
 import { type AgentDirectory, type AnyAgentEntry, agentDefinitions } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
 import { enqueueRun } from './internal/runs'
-import { runToStart } from './visibility'
+import { runToStart } from './internal/visibility'
 
 /** What a started run answers — `StartedAgentRun` in the plugin API. */
 interface EventRunResult {

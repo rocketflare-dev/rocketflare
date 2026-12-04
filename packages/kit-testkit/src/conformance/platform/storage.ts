@@ -44,7 +44,7 @@
  *   bytes rewritten, `deleteMany` beyond 1 000 keys (the caller's limit), a size limit on `put`
  *   (the upload service enforces its own).
  *
- * Cloudflare details (`tests/config/platform-storage.test.ts`, "Cloudflare: …"): `storage` is the
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-storage.test.ts`, "Cloudflare: …"): `storage` is the
  * `FILES` binding and `bucket(binding)` any bound R2 bucket, `null` without it; `presignPut`
  * exists only with the R2 key pair AND the bucket's S3 name, and is SigV4 over R2's S3 API (a
  * golden URL); `ifAbsent` is ONE conditional R2 write (`onlyIf: { etagDoesNotMatch: '*' }`), never

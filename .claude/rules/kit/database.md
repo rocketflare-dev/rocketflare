@@ -160,7 +160,7 @@ These hold for every table: a kit package's, a domain's and a plugin's.
   without one is invisible to dense search. Lexical search reads `chunks.search_vector`, a
   GENERATED tsvector (context + heading path + table header + text) with a GIN index; its
   `'english'` literal must equal `SEARCH_TEXT_CONFIG` (`retrieval.ts`), which
-  `apps/web/tests/config/search-text-config.test.ts` pins. `chunks.text` is an exact slice of
+  `packages/kit-ai/tests/config/search-text-config.test.ts` pins. `chunks.text` is an exact slice of
   `documents.content` at `[char_start, char_end)`: chunk through `chunkText`
   (`packages/kit-ai/src/knowledge/documents/internal/chunking.ts`), never by hand
 - **Generated columns** (`chunks.search_vector`): declared with `.generatedAlwaysAs(sql…)`, never
@@ -282,7 +282,7 @@ These hold for every table: a kit package's, a domain's and a plugin's.
   accept: a test passes `setupTestDatabase()` as before. On a view a `with:` names only a relation
   its own package (or a lower one) declares in a table file: a relation part spread by the shell's
   `relations.ts` is absent there, and drizzle types the field `never` without an error
-  (`apps/web/tests/config/kit-with.test.ts`)
+  (`packages/kit-tools/tests/config/kit-with.test.ts`)
 - Driver: `DATABASE_DRIVER` (`neon | postgres`, missing = `postgres`; `loadConfig` refuses `neon`
   without `DATABASE_URL`). URL: `neon` → `PREVIEW_DATABASE_URL ?? DATABASE_URL` (the pooled Neon
   URI); `postgres` → `PREVIEW_DATABASE_URL ?? poolerUrl ?? DATABASE_URL` (`poolerUrl` = Hyperdrive's

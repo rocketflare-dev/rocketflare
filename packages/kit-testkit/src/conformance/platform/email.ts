@@ -9,7 +9,7 @@
  * (Cloudflare's `ForwardableEmailMessage` is one `InboundEmail`). Which handler a message reaches
  * (the recipient's local part, the catch-all, the bounce of an address nobody claims) and the
  * handler's context are kit-core's dispatch, the same on every runtime
- * (`tests/api/email-inbound.test.ts`). Outbound email is another contract: the runtime's own
+ * (`packages/kit-core/tests/api/email-inbound.test.ts`). Outbound email is another contract: the runtime's own
  * sender, `platform:mailer` (`./mailer.ts`); Resend is kit-core over `fetch`, with no runtime
  * dependency.
  *
@@ -36,7 +36,7 @@
  *   verified destination address); a size limit (Cloudflare's is 25 MiB); `reply` and any other
  *   member of a runtime's own message.
  *
- * Cloudflare details (`tests/config/platform-email.test.ts`, "Cloudflare: …"): the `email` entry
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-email.test.ts`, "Cloudflare: …"): the `email` entry
  * hands the handler the runtime's own message object, not a copy, so a plugin's handler may use a
  * member the neutral type does not name (`reply`).
  */

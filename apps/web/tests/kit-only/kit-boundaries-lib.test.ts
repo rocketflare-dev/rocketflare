@@ -1152,7 +1152,7 @@ describe('internal imports: public, kit-internal and private modules of a server
     // Another kit package may import a kit-internal module.
     [`${SRC}/feature/uses.ts`]:
       "import { inner } from '@/core/services/inner'\nexport const uses = inner",
-    // A package's own test, already in its package folder, may import a private module of it.
+    // A package's own test, in its package folder, imports a private module of it.
     'packages/kit-core/src/moved.ts': 'export const moved = 1',
     'packages/kit-core/tests/own.test.ts':
       "import { moved } from '../src/moved'\nexport const own = moved",
@@ -1179,11 +1179,9 @@ describe('internal imports: public, kit-internal and private modules of a server
     expect(result.problems).toEqual([])
     expect(result.escapes).toEqual([])
     expect(lines(result)).toEqual([])
-    // The own test's edge is seen, and it is inside the package.
-    expect(result.edges.find(e => e.from === 'packages/kit-core/tests/own.test.ts')).toMatchObject({
-      fromGroup: 'kit-core',
-      toGroup: 'kit-core',
-    })
+    // A package's tests are not the package's code: the scan leaves them to their own rule
+    // (tests/kit-only/test-imports.test.ts), so the own test's private import is no edge here.
+    expect(result.edges.find(e => e.from === 'packages/kit-core/tests/own.test.ts')).toBeUndefined()
   })
 
   it('fails the app importing a private module, and a kit-internal one', () => {
@@ -1353,6 +1351,7 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
       ['.', 'public', 'packages/kit-evals/src/index.ts'],
       ['./conflict-chat', 'public', 'packages/kit-evals/src/conflict-chat.ts'],
       ['./facts', 'public', 'packages/kit-evals/src/facts.ts'],
+      ['./internal/dataset', 'kit-internal', 'packages/kit-evals/src/internal/dataset.ts'],
     ])
     // A moved package's entries are read from its folder.
     expect(packageEntries('kit-mcp').find(r => r.subpath === './internal/tokens')).toEqual({

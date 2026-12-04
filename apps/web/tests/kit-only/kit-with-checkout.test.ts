@@ -1,6 +1,6 @@
 /**
  * The `with:` rule (`packages/kit-tools/src/database/kit-with.mjs`, proven on fixtures in
- * `tests/config/kit-with.test.ts`) over THIS checkout's kit package files, ranked by the package
+ * `packages/kit-tools/tests/config/kit-with.test.ts`) over THIS checkout's kit package files, ranked by the package
  * order in `scripts/lib/kit-packages.mjs`. Every relation a shell file declares (the app's
  * `relations.ts`, which spreads the packages' parts) is visible to no package.
  */

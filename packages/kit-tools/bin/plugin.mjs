@@ -163,9 +163,9 @@ import {
   usesHashes,
   usesOf,
 } from '../src/plugins/internal/surface.mjs'
+import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
-import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/units.mjs'
 import {
   collectChanges,
   dirtyTree,
@@ -181,14 +181,18 @@ import {
   pluginReleaseTag,
   repoReachable,
 } from '../src/repository/git-lib.mjs'
-import { hostKitVersion, pluginSurfaces, readManifest } from '../src/repository/manifest.mjs'
+import {
+  hostKitVersion,
+  pluginSurfaces,
+  readManifest,
+} from '../src/repository/internal/manifest.mjs'
 import { containedPath, writePathProblem } from '../src/repository/repo-paths.mjs'
 import {
   applyReplacements,
   deriveNames,
   isBinary,
   isLicenceFile,
-} from '../src/setup/rename-lib.mjs'
+} from '../src/setup/internal/rename-lib.mjs'
 import {
   compareVersions,
   countLines,
@@ -196,7 +200,7 @@ import {
   splitDiff,
   stripIndexLines,
   translateBlock,
-} from '../src/upgrade/upgrade-lib.mjs'
+} from '../src/upgrade/internal/upgrade-lib.mjs'
 
 /** A bare `X.Y.Z`. There is no range language left anywhere in the plugin lifecycle. */
 const BARE_VERSION = /^\d+\.\d+\.\d+$/

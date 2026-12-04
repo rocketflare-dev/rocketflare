@@ -88,10 +88,19 @@ api tests.
 
 ## Testing it
 
-The package has no tests of its own: the app's suites are its tests, since every one of them
-runs on it (`apps/web/tests/`, the `api`, `ui` and `config` projects), and the kit's own
-`kit-only` tests pin its alias and its plugin entries.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
+`tests/api/` (2 files: the test database, the front doors) and `tests/config/` (9: the
+conformance marker, the database safety, the latency factor, the network guard, the source
+files, the start-up error, the factories, the contributions, the WebSocket relay). Beyond those, every suite is its test, since every test runs on it.
+
+- Its own: `pnpm test api config packages/kit-testkit/tests`.
 - Everything: `pnpm test`.
-- One suite: `pnpm test api`, `pnpm test ui`.
 - The package alone: `pnpm --filter @rocketflare/kit-testkit typecheck`.

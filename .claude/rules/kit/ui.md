@@ -32,7 +32,7 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   then the kit's `packages/kit-ui/src/styles/kit.css`, in that order (the tokens before the kit's rules; an
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
-  `KIT_TOKENS` (`packages/kit-ui/src/styles/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
+  `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
   blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new
@@ -167,7 +167,7 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
   re-fetch. The event → root map is **`REALTIME_INVALIDATIONS` / `invalidationsFor()` in
   `@rocketflare/shared/realtime`** (the provider reads the app's from `useContracts().realtime`,
   with every unit's `access.changed` roots); a new event type adds its roots there
-  (`tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
+  (`packages/kit-ui/tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
 - **Convention: the `entity` string of an `entity.changed { entity, id }` nudge IS the query-key
   family root** (`entity: 'agent-run'` → `queryKeys.agentRuns.all` = `['agent-run']`). Adding a
   resource: pick the root first, use the same string in the service's nudge and `query-keys.ts`,

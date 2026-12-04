@@ -2,7 +2,7 @@
  * The pure half of the Claude Code guard (`packages/kit-tools/bin/guard.mjs`): every decision the hook
  * makes, as functions of the hook payload, the manifest, the session state and the lint
  * findings. The hook does the I/O (stdin, git, the state file) and nothing else, so everything
- * here is unit-tested in `apps/web/tests/config/kit-guard-lib.test.ts`.
+ * here is unit-tested in `packages/kit-tools/tests/config/kit-guard-lib.test.ts`.
  *
  * Two jobs, one entry:
  *
@@ -19,8 +19,8 @@
  */
 
 import { formatFinding } from '../design/ui-lint.mjs'
-import { matchesAny } from '../upgrade/upgrade-lib.mjs'
-import { GUARD_RULES, TIER_ORDER } from './kit-guard-rules.mjs'
+import { matchesAny } from '../upgrade/internal/upgrade-lib.mjs'
+import { GUARD_RULES, TIER_ORDER } from './internal/kit-guard-rules.mjs'
 
 /** Shortest `localEdits` reason accepted: long enough to say what and why. */
 export const REASON_MIN = 20

@@ -32,7 +32,7 @@
  * is older. Run from inside another checkout without `--root`, it refuses rather than quietly
  * working on its own.
  * The rendering is `packages/kit-tools/src/design/design-docs-lib.mjs`; the contrast rules are
- * `packages/kit-tools/src/design/contrast.mjs`, shared with `apps/web/tests/ui/contrast.test.ts`.
+ * `packages/kit-tools/src/design/internal/contrast.mjs`, shared with `apps/web/tests/ui/contrast.test.ts`.
  */
 import { spawn } from 'node:child_process'
 import {
@@ -52,10 +52,10 @@ import {
   applyBrand,
   fontLoading,
 } from '../src/design/brand.mjs'
-import { checkTheme } from '../src/design/contrast.mjs'
 import { designTokens, GENERATOR_META, planPages } from '../src/design/design-docs-lib.mjs'
+import { checkTheme } from '../src/design/internal/contrast.mjs'
 import { mirror } from '../src/repository/git-lib.mjs'
-import { applyReplacements, deriveNames } from '../src/setup/rename-lib.mjs'
+import { applyReplacements, deriveNames } from '../src/setup/internal/rename-lib.mjs'
 
 const USAGE = `Usage: node packages/kit-tools/bin/design-docs.mjs [--open | --check | --contrast | --apply-brand |
                                      --adopt-default-look | --add-missing-tokens

@@ -32,7 +32,7 @@ import {
   type Realtime,
   realtimeEvent,
 } from '../realtime/internal/realtime'
-import { runMembershipEndedHooks } from '../units/unit-hooks'
+import { runMembershipEndedHooks } from '../units/internal/unit-hooks'
 import type { CoreUnit } from '../units/units'
 import { groupsForMembers } from './internal/groups'
 import { tenantUsers } from './internal/tables/tenant-users'

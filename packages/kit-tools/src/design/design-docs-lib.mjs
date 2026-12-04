@@ -8,7 +8,7 @@
  * byte comparison. The CLI does the reading, the writing and the stale-page sweep.
  */
 import { applyBrand, themeDeclarations } from './brand.mjs'
-import { oklchText, parseColour, themeTokens } from './contrast.mjs'
+import { oklchText, parseColour, themeTokens } from './internal/contrast.mjs'
 import { escapeHtml, renderMarkdown } from './markdown-lite.mjs'
 import { sanitizeSvg } from './svg-sanitize.mjs'
 

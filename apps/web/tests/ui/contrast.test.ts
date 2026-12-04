@@ -5,7 +5,7 @@
  * DaisyUI colour ≥ 4.5:1 against its `-content`, each semantic colour readable as text on the
  * panel and on its own tone surface, `--border-control` and `--focus-ring` ≥ 3:1.
  *
- * The pairs and the arithmetic live in `packages/kit-tools/src/design/contrast.mjs`, which
+ * The pairs and the arithmetic live in `packages/kit-tools/src/design/internal/contrast.mjs`, which
  * `node packages/kit-tools/bin/design-docs.mjs --contrast` also runs over a brand being tried in
  * `docs/design/brand.css`: one rule set, so a brand that passes there passes here.
  *
@@ -18,15 +18,15 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
-import { describe, expect, it } from 'vitest'
 import {
   checkPair,
   contrastPairs,
   EQUAL_TOKENS,
   resolveToken,
   themeTokens,
-} from '../../../../packages/kit-tools/src/design/contrast.mjs'
+} from '@rocketflare/kit-tools/design/internal/contrast'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
 
 const css = ['../../src/shared/theme-tokens.css', '../../src/ui/theme.css']
   .map(file => readFileSync(path.resolve(__dirname, file), 'utf8'))

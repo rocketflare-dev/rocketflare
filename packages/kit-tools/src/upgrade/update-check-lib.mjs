@@ -3,7 +3,7 @@
  * `SessionStart` hook): should this session check, is the cached answer fresh, which release is
  * newest, what changed between the copy's version and it, and the one message Claude is handed.
  * No I/O here — the script owns git, the network, the cache file and stdout — so every decision is
- * a unit test (`apps/web/tests/kit-only/update-check-lib.test.ts`).
+ * a unit test (`packages/kit-tools/tests/config/update-check-lib.test.ts`).
  */
 import {
   compareVersions,
@@ -12,7 +12,7 @@ import {
   REPLANT_GUIDE,
   stopBefore,
   VERSION_RE,
-} from './upgrade-lib.mjs'
+} from './internal/upgrade-lib.mjs'
 
 /** How long a cached "newest release" answer is trusted: one network call a day, at most. */
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000

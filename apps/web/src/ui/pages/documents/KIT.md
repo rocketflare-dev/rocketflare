@@ -149,4 +149,4 @@ kit-ui's `components/chat/Markdown` — `DocumentsPage` and `SearchPage` must NO
 `tests/ui/`: `documents-page`, `search-page`, `document-view`, `document-card`, `provenance`,
 `knowledge-review` (the view switch, the list, the badge, the flag off), `knowledge-entity-page`,
 `knowledge-browse` (the viewer's Facts tab, the span link, the Facts view and its URL); the pure helpers in
-`tests/config/document-helpers.test.ts`.
+`packages/kit-ui/tests/config/document-helpers.test.ts`.

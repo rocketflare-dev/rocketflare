@@ -7,7 +7,7 @@
  *
  * Walks every text file git knows about (tracked + untracked, `.gitignore` honoured, plus
  * `apps/web/.dev.vars` when it exists so the local DB URL follows the compose file), applies the
- * nine ordered replacement classes from `packages/kit-tools/src/setup/rename-lib.mjs`, then checks and reports the
+ * nine ordered replacement classes from `packages/kit-tools/src/setup/internal/rename-lib.mjs`, then checks and reports the
  * rows a rename cannot do blindly ("careful rows", the letters in `docs/ADAPTING.md`):
  *
  *   (a) the runtime names: `src/brand.ts` `slug` is WRITTEN (the server derives the jobs queue
@@ -70,13 +70,13 @@ import {
   parseArgs,
   restartAppVersion,
   USAGE,
-} from '../src/setup/rename-lib.mjs'
+} from '../src/setup/internal/rename-lib.mjs'
 import {
   kitOnlyGlobs,
   matchesAny,
   stripKitOnlyHooks,
   stripKitOnlyWiring,
-} from '../src/upgrade/upgrade-lib.mjs'
+} from '../src/upgrade/internal/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const THEME_CSS = 'apps/web/src/ui/theme.css'

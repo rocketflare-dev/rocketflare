@@ -87,6 +87,9 @@ export const IGNORED = Object.freeze([
   '**/dist/**',
   '**/.wrangler/**',
   '**/.DS_Store',
+  // A package's tests: compiled and run by the app that hosts them, never shipped in the package's
+  // build. What they may import is held by their own rule (tests/kit-only/test-imports.test.ts).
+  'packages/*/tests/**',
   ...MAINTAINER,
 ])
 
@@ -1371,8 +1374,10 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/roles',
   'fixtures/server-plugins',
   'fixtures/source-files',
+  'fixtures/sse',
   'fixtures/test-app',
   'fixtures/ui',
+  'fixtures/upload-routes',
   // What the app's vitest config runs around the tests, and reads to split its projects.
   'setup/api-setup',
   'setup/isolation',
@@ -1420,6 +1425,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'ai/internal/decisions',
     'ai/internal/models',
     'ai/internal/traces',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'internal/gate',
   ]),
   'kit-core': Object.freeze([
     // Sessions, keys, secrets and abilities for the packages that authenticate, seal or check.
@@ -1502,6 +1510,15 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'testing/internal/realtime-hub',
     'testing/internal/runs',
     'testing/internal/storage',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'events/internal/event-deliver',
+    'observability/internal/otlp-fetch',
+    'observability/internal/recorder',
+    'org/internal/public-site-switch',
+    'org/internal/tenant-purge',
+    'testing/internal/public-site-switches',
+    'units/internal/unit-hooks',
   ]),
   'kit-ai': Object.freeze([
     // The context database views kit-agents and the eval and test kits type against.
@@ -1538,6 +1555,17 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'knowledge/internal/retrieval',
     'knowledge/facts/internal/extract',
     'knowledge/facts/internal/registry',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'chat/internal/home-sections',
+    'decisions/internal/llm',
+    'knowledge/documents/internal/convert',
+    'knowledge/documents/internal/upload-target',
+    'knowledge/facts/internal/enqueue',
+    'knowledge/facts/internal/facts-read',
+    'knowledge/facts/internal/lookup',
+    'knowledge/facts/internal/notify',
+    'knowledge/facts/internal/review',
   ]),
   'kit-agents': Object.freeze([
     // The runtime the Workflow class, the SDK, the replay tool and the test and eval kits drive.
@@ -1549,20 +1577,48 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'runtime/internal/runtime',
     'runs/internal/settled',
     'runtime/internal/agent-run-body',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'budgets/internal/meter',
+    'interrupts/internal/hitl',
+    'interrupts/internal/interrupts',
+    'runs/internal/artifacts',
+    'runs/internal/subject',
+    'runs/internal/visibility',
+    'runtime/internal/keys',
   ]),
   'kit-mcp': Object.freeze([
     // What the test kit's MCP and OAuth helpers seed.
     'internal/database',
     'internal/settings',
     'internal/tokens',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'internal/caller',
+    'internal/tools',
   ]),
   'kit-platform-cloudflare': Object.freeze([
     // The test kit's entry points and binding fakes.
     'internal/invocation',
     'testing/internal/bindings',
     'testing/internal/cloudflare-workers',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'internal/hub-headers',
+    'internal/rate-limits',
+    'internal/sigv4',
   ]),
-  'kit-ui': Object.freeze([]),
+  'kit-ui': Object.freeze([
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'components/agents/fields/internal/schemaFields',
+    'components/agents/internal/inputSummary',
+    'components/agents/interrupts/internal/expiry',
+    'components/shell/internal/ThemeToggle',
+    'streams/internal/websocketClient',
+    'streams/internal/websocketStore',
+    'styles/internal/tokens',
+  ]),
   'kit-sdk': Object.freeze([]),
   'kit-cli': Object.freeze([]),
   'kit-tools': Object.freeze([
@@ -1571,22 +1627,39 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'database/internal/sql',
     'plugins/internal/plugin-lib',
     'plugins/internal/surface',
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'design/internal/contrast',
+    'gate/internal/test-plan',
+    'guard/internal/kit-guard-rules',
+    'plugins/internal/examples-lib',
+    'plugins/internal/units',
+    'provision/internal/patch-toml',
+    'provision/internal/plugin-resources',
+    'repository/internal/manifest',
+    'repository/internal/toml-lite',
+    'setup/internal/rename-lib',
+    'upgrade/internal/upgrade-lib',
   ]),
   'kit-testkit': Object.freeze([
     // The helpers the kit's own tests use and an app's do not (docs/plans/hybrid-kit-1-0-phase-b2.md,
     // Q15): kit-internal, so a package's tests may import them and an app's may not.
     'internal/agent-directory',
+    'internal/agent-keys',
     'internal/agent-runs',
     'internal/db-safety',
     'internal/events',
     'internal/oauth',
     'internal/pins',
-    'internal/startup-error',
     'internal/sweeps',
     'internal/uploads',
     'internal/ws-pg-relay',
   ]),
-  'kit-evals': Object.freeze([]),
+  'kit-evals': Object.freeze([
+    // What the kit's own tests reach across packages, and the app's conformance and scaffold
+    // tests: kit-internal rather than private, never public (tests in their packages).
+    'internal/dataset',
+  ]),
 })
 
 /**

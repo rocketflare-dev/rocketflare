@@ -31,6 +31,7 @@ the Worker and the CLI alike.
 | Folder | What lives there |
 |---|---|
 | (root) | the envelope every response uses (errors, pagination, paths), and one file per smaller area: activity, admin, branding, budgets, files, home, notifications, uploads, mcp and its OAuth server (oauth) |
+| `internal/` | the kit-internal `gate` module: the contract of `pnpm gate --list --json`, which kit-tools' gate prints and its tests parse |
 | `registry/` | the generic halves the app composes: the type registry, the builders of the closed job, agent, feature, realtime, role and subject sets |
 | `registry/internal/` | the kit-internal `name` module: the kit's own name, which names its spans and span attributes and which no plugin id may contain |
 | `routes/` | one route contract per app router, named like the router (`routes/members` ↔ `api/routes/members.ts`) |
@@ -305,17 +306,25 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
   re-checked under each app's registry. No guard can see this one yet.
 - **`ai/interrupts.ts` imports neither `@ag-ui/core` nor `registry/agents.ts`**, which imports it:
   two zod modules in a cycle crash at module evaluation, not at compile time.
-- **The route contracts are pinned.** Tests: `apps/web/tests/config/route-contracts.test.ts`, the
-  UI's `apps/web/tests/ui/route-pins-*.test.tsx` and the CLI's `apps/cli/tests/route-pins.test.ts`.
+- **The route contracts are pinned.** Tests: `packages/kit-contracts/tests/config/route-contracts.test.ts`, the
+  UI's `apps/web/tests/ui/route-pins-*.test.tsx` and the CLI's `packages/kit-cli/tests/cli/route-pins.test.ts`.
 - **No product name** in a contract a client sees (codes, messages, token prefixes).
 
 ## Testing it
 
-The package has no tests of its own yet: its pure parts are tested from the app, in
-`apps/web/tests/config/` (`route-contracts.test.ts`, `contracts-carrier.test.ts`,
-`shared-imports.test.ts`, `pricing.test.ts`, `model-traits.test.ts`, `agui-contract.test.ts`), until
-the tests move into their packages.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
-- One file: `pnpm test config apps/web/tests/config/route-contracts.test.ts`.
+`tests/config/` (5 files: the route contracts, the contracts object, model traits, pricing, the
+agents' interrupts). The app's own contract guard (`shared-imports`) stays in the app.
+
+- All of them: `pnpm test config packages/kit-contracts/tests`.
+- One file: `pnpm test config packages/kit-contracts/tests/config/route-contracts.test.ts`.
 - The package alone, with its two type-test programs: `pnpm --filter @rocketflare/kit-contracts
   typecheck`.

@@ -1,5 +1,5 @@
-/** Types for `kit-guard-lib.mjs` (no `allowJs`); `apps/web/tests/config/kit-guard-lib.test.ts` typechecks against this. */
-import type { GuardRule, GuardTier } from './kit-guard-rules.d.mts'
+/** Types for `kit-guard-lib.mjs` (no `allowJs`); `packages/kit-tools/tests/config/kit-guard-lib.test.ts` typechecks against this. */
+import type { GuardRule, GuardTier } from './internal/kit-guard-rules.d.mts'
 import type { UiFinding } from '../design/ui-lint.d.mts'
 
 export interface LocalEdit {

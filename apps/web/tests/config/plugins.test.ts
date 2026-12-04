@@ -65,6 +65,7 @@ import {
   uploadPathIssues,
   uploadTargetIssues,
 } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { pluginSurfaces, readManifest } from '@rocketflare/kit-tools/repository/internal/manifest'
 import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
 import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
@@ -84,12 +85,11 @@ import { AGENTS } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
 import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
+import { kitUi } from '@/ui/kit'
 import { serverUnits } from '@/units/server'
-import {
-  pluginSurfaces,
-  readManifest,
-} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
-import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
+
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

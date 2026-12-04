@@ -19,7 +19,7 @@
 import { DurableObject } from 'cloudflare:workers'
 import type { RealtimeEvent } from '@rocketflare/kit-contracts/registry/realtime'
 import type { BroadcastResult } from '@rocketflare/kit-core/platform/types'
-import { HUB_HEADERS } from './hub-headers'
+import { HUB_HEADERS } from './internal/hub-headers'
 
 /** Survives hibernation via `serializeAttachment`; the tags carry tenant and user. */
 interface HubAttachment {

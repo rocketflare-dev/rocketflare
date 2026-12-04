@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `pnpm test` — the one full test run, and the `test` step of `pnpm gate`. What it runs, and on
- * which target, is decided in `packages/kit-tools/src/gate/test-plan.mjs`; this file prints the target, starts the
+ * which target, is decided in `packages/kit-tools/src/gate/internal/test-plan.mjs`; this file prints the target, starts the
  * compose database when the target is local, and runs the steps in order, stopping at the first
  * that fails.
  *
@@ -22,7 +22,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { planChanged, readsFiles, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, workspacePackages } from '../src/gate/gate-changed-git.mjs'
-import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
@@ -35,7 +34,8 @@ import {
   TARGET_HINT,
   testPorts,
   WEB_DIR,
-} from '../src/gate/test-plan.mjs'
+} from '../src/gate/internal/test-plan.mjs'
+import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))
@@ -140,20 +140,39 @@ function vitestList(extra) {
   })
 }
 
-/** Test helpers that read the filesystem: a test importing one reads the repository too. */
+/**
+ * Test helpers that read the filesystem: a test importing one reads the repository too. Each is
+ * named by the tail of its path that an import of it contains (`fixtures/source-files`,
+ * `helpers/route-pins`): the test kit's modules, and every helper beside the tests (a file under
+ * a `tests/` folder that is not itself a test) in the app and in each package.
+ */
 function fsHelpers() {
-  const out = []
-  for (const sub of ['tests/helpers', 'tests/kit']) {
-    const dir = path.join(ROOT, WEB_DIR, sub)
-    if (!existsSync(dir)) continue
-    for (const f of readdirSync(dir)) {
-      if (!/\.tsx?$/.test(f)) continue
-      if (readsFiles(readFileSync(path.join(dir, f), 'utf8'))) {
-        out.push(`${sub.split('/')[1]}/${f.replace(/\.tsx?$/, '')}`)
+  const out = new Set()
+  const walk = (rel, name) => {
+    const abs = path.join(ROOT, rel)
+    if (!existsSync(abs)) return
+    for (const e of readdirSync(abs, { withFileTypes: true })) {
+      const child = `${rel}/${e.name}`
+      if (e.isDirectory()) {
+        if (e.name !== 'node_modules') walk(child, name)
+      } else if (/\.tsx?$/.test(e.name) && !/\.test\.tsx?$/.test(e.name)) {
+        if (readsFiles(readFileSync(path.join(ROOT, child), 'utf8'))) out.add(name(child))
       }
     }
   }
-  return out
+  const tail = f =>
+    f
+      .split('/')
+      .slice(-2)
+      .join('/')
+      .replace(/\.tsx?$/, '')
+  walk('packages/kit-testkit/src', f =>
+    f.slice('packages/kit-testkit/src/'.length).replace(/\.tsx?$/, '')
+  )
+  walk(path.posix.join(WEB_DIR, 'tests'), tail)
+  if (existsSync(path.join(ROOT, 'packages')))
+    for (const pkg of readdirSync(path.join(ROOT, 'packages'))) walk(`packages/${pkg}/tests`, tail)
+  return [...out].sort()
 }
 
 async function changedPlan(base) {

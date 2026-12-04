@@ -568,13 +568,9 @@
       "paths": [
         "apps/web/src/ui/pages/chat/**",
         "apps/web/src/api/routes/chat.ts",
-        "apps/web/tests/api/agui-run.test.ts",
-        "apps/web/tests/api/chat.test.ts",
-        "apps/web/tests/api/chat-tools.test.ts",
         "apps/web/tests/ui/chat-page.test.tsx",
         "apps/web/tests/ui/home-chat.test.tsx",
-        "apps/web/tests/api/schema-relations-chat.test.ts",
-        "apps/web/tests/api/chat-without-knowledge.test.ts"
+        "apps/web/tests/api/schema-relations-chat.test.ts"
       ],
       "registries": [
         "apps/web/src/kit.ts#kitUnits",
@@ -652,8 +648,6 @@
         "apps/web/src/api/routes/agents.ts",
         "apps/web/src/api/routes/agents-audit.ts",
         "apps/web/src/api/routes/agents-autonomy.ts",
-        "apps/web/tests/api/agent-volume.test.ts",
-        "apps/web/tests/api/agent-run-routes.test.ts",
         "apps/web/tests/ui/home-runs.test.tsx",
         "apps/web/tests/ui/agents-page.test.tsx",
         "apps/web/tests/ui/run-page.test.tsx",
@@ -829,7 +823,7 @@
     "apps/web/src/ui/public/**",
     ".rocketflare.json"
   ],
-  "$kitOnly": "What is true of the kit repository and of nothing made from it. The kit's OWN tests (its release notes and version chain, the release and rename machinery, the maintainer hooks, the plugin CI plugin repositories call from here, this file's kit-state invariants, and the tests of the kit's tooling — scripts/** and the rf-security runner, which a copy runs but receives already tested — docs/CONCEPTS.md §13), the kit's OWN workflows (kit.yml, plugin-ci.yml, notify-plugins.yml), its maintainer scripts (the release cutter, the porting-note and release-site nudges, the default-plugins CI helper, the curl installer) and its project files (CONTRIBUTING.md, CODE_OF_CONDUCT.md). `packages/kit-tools/bin/rename.mjs` deletes every file under these globs when a copy is born, unwires their vitest project (`kit-only`), drops every package.json script and `.claude/settings.json` hook that names one; `pnpm kit:upgrade` never ports one (it also honours the TARGET kit's list); and `apps/web/tests/config/kit-manifest.test.ts` fails a copy that carries one. `apps/web/tests/kit-only/**` is also the built-in floor (`KIT_ONLY_PATHS` in packages/kit-tools/src/upgrade/upgrade-lib.mjs) for a copy whose manifest predates this key.",
+  "$kitOnly": "What is true of the kit repository and of nothing made from it. The kit's OWN tests (its release notes and version chain, the release and rename machinery, the maintainer hooks, the plugin CI plugin repositories call from here, this file's kit-state invariants, and the tests of the kit's tooling — scripts/** and the rf-security runner, which a copy runs but receives already tested — docs/CONCEPTS.md §13), the kit's OWN workflows (kit.yml, plugin-ci.yml, notify-plugins.yml), its maintainer scripts (the release cutter, the porting-note and release-site nudges, the default-plugins CI helper, the curl installer) and its project files (CONTRIBUTING.md, CODE_OF_CONDUCT.md). `packages/kit-tools/bin/rename.mjs` deletes every file under these globs when a copy is born, unwires their vitest project (`kit-only`), drops every package.json script and `.claude/settings.json` hook that names one; `pnpm kit:upgrade` never ports one (it also honours the TARGET kit's list); and `apps/web/tests/config/kit-manifest.test.ts` fails a copy that carries one. `apps/web/tests/kit-only/**` is also the built-in floor (`KIT_ONLY_PATHS` in packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs) for a copy whose manifest predates this key.",
   "kitOnly": [
     "apps/web/tests/kit-only/**",
     "docs/plans/**",

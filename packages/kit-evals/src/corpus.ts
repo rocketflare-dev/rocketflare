@@ -18,13 +18,13 @@
  * ```
  *
  * Every answer key names PASSAGE TEXT, never a chunk id, so it survives a change to the chunker.
- * Pure: no database, no model — `checkCorpus` runs in the gate (`tests/corpus.test.ts`).
+ * Pure: no database, no model — `checkCorpus` runs in the gate (`packages/kit-evals/tests/evals/corpus.test.ts`).
  */
 import { existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { type EvalCase, evalCaseSchema } from '@rocketflare/kit-contracts/ai/evals'
 import { z } from 'zod'
-import { DATASETS_DIR } from './dataset'
+import { DATASETS_DIR } from './internal/dataset'
 
 const docId = z.string().regex(/^[a-z0-9][a-z0-9-]*$/, 'a doc id is kebab-case')
 

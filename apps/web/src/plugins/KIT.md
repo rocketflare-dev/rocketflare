@@ -31,7 +31,7 @@ concepts and logic go in an **app domain** instead (`apps/web/src/<id>/`, `defin
 hand-written line in `src/app.ts` and its twins — `docs/CONCEPTS.md` §20). An app-owned plugin
 stays a plugin unless its owner moves it with the recipe in `docs/CONCEPTS.md` §20 (copy the trees,
 `pnpm plugin remove --apply --allow-dirty`, `defineDomain`). Both are units: same slots, same namespaces, and one boundary check
-(`packages/kit-tools/src/plugins/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
+(`packages/kit-tools/src/plugins/internal/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
 defines a table in a domain's namespace. A reader takes the server list as a required
 argument (`unitsOf(c)` on a request, `ctx.units` elsewhere — a plugin context carries it as
 `PluginContext.units`), the UI reads the assembly's units (`useKitUi().units`, `kitUi.units`); a new registry does the same, never the plugin barrel.

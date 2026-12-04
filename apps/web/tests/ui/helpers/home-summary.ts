@@ -10,8 +10,11 @@ import type {
   HomeTeam as HomeTeamPart,
 } from '@rocketflare/kit-contracts/home'
 import type { ReactElement } from 'react'
-import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
+import { kitUi } from '@/ui/kit'
 import { IDS, makeSession, makeTenant, renderWithProviders, stubFetch } from './renderWithProviders'
+
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
 
 export const DOC_ID = '33333333-3333-4333-8333-333333333333'
 export const at = '2025-06-01T10:00:00.000Z'

@@ -1,4 +1,9 @@
 import {
+  listInterrupts,
+  resolveInterrupt,
+} from '@rocketflare/kit-agents/interrupts/internal/interrupts'
+import { listArtifacts } from '@rocketflare/kit-agents/runs/internal/artifacts'
+import {
   enqueueRun,
   getRun,
   listEvents,
@@ -35,11 +40,6 @@ import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
-import {
-  listInterrupts,
-  resolveInterrupt,
-} from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

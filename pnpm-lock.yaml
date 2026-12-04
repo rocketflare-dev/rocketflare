@@ -346,6 +346,24 @@ importers:
         specifier: workspace:*
         version: link:../kit-core
     devDependencies:
+      '@rocketflare/kit-mcp':
+        specifier: workspace:*
+        version: link:../kit-mcp
+      '@rocketflare/kit-platform-cloudflare':
+        specifier: workspace:*
+        version: link:../kit-platform-cloudflare
+      '@rocketflare/kit-sdk':
+        specifier: workspace:*
+        version: link:../kit-sdk
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/kit-ui':
+        specifier: workspace:*
+        version: link:../kit-ui
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
@@ -355,6 +373,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -374,6 +395,30 @@ importers:
         specifier: workspace:*
         version: link:../kit-core
     devDependencies:
+      '@ag-ui/proto':
+        specifier: 1.0.4
+        version: 1.0.4(zod@4.6.7)
+      '@casl/ability':
+        specifier: ^7.1.1
+        version: 7.1.1
+      '@rocketflare/kit-agents':
+        specifier: workspace:*
+        version: link:../kit-agents
+      '@rocketflare/kit-platform-cloudflare':
+        specifier: workspace:*
+        version: link:../kit-platform-cloudflare
+      '@rocketflare/kit-sdk':
+        specifier: workspace:*
+        version: link:../kit-sdk
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/kit-tools':
+        specifier: workspace:*
+        version: link:../kit-tools
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
@@ -383,6 +428,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -402,12 +450,18 @@ importers:
         specifier: ^11.0.4
         version: 11.0.4
     devDependencies:
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -420,9 +474,18 @@ importers:
       '@casl/ability':
         specifier: ^7.1.1
         version: 7.1.1
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -457,6 +520,30 @@ importers:
       '@casl/ability':
         specifier: ^7.1.1
         version: 7.1.1
+      '@rocketflare/kit-agents':
+        specifier: workspace:*
+        version: link:../kit-agents
+      '@rocketflare/kit-ai':
+        specifier: workspace:*
+        version: link:../kit-ai
+      '@rocketflare/kit-mcp':
+        specifier: workspace:*
+        version: link:../kit-mcp
+      '@rocketflare/kit-platform-cloudflare':
+        specifier: workspace:*
+        version: link:../kit-platform-cloudflare
+      '@rocketflare/kit-sdk':
+        specifier: workspace:*
+        version: link:../kit-sdk
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/kit-tools':
+        specifier: workspace:*
+        version: link:../kit-tools
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
@@ -466,6 +553,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -537,6 +627,15 @@ importers:
         specifier: ^0.10.3
         version: 0.10.3(hono@4.13.16)(pino@10.4.0)
     devDependencies:
+      '@rocketflare/kit-platform-cloudflare':
+        specifier: workspace:*
+        version: link:../kit-platform-cloudflare
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       drizzle-orm:
         specifier: ^0.45.4
         version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
@@ -546,6 +645,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -565,9 +667,36 @@ importers:
         specifier: workspace:*
         version: link:../kit-core
     devDependencies:
+      '@rocketflare/kit-sdk':
+        specifier: workspace:*
+        version: link:../kit-sdk
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/kit-tools':
+        specifier: workspace:*
+        version: link:../kit-tools
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
+      drizzle-orm:
+        specifier: ^0.45.4
+        version: 0.45.4(@neondatabase/serverless@1.2.0)(@opentelemetry/api@1.10.0)(postgres@4.0.0)
+      hono:
+        specifier: ^4.13.16
+        version: 4.13.16
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      typescript6:
+        specifier: npm:typescript@6.0.3
+        version: typescript@6.0.3
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/kit-sdk:
     dependencies:
@@ -587,6 +716,21 @@ importers:
         specifier: workspace:*
         version: link:../kit-ui
     devDependencies:
+      '@rocketflare/kit-platform-cloudflare':
+        specifier: workspace:*
+        version: link:../kit-platform-cloudflare
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/kit-tools':
+        specifier: workspace:*
+        version: link:../kit-tools
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
@@ -605,6 +749,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7
@@ -712,6 +859,21 @@ importers:
         specifier: ^4.156.0
         version: 4.156.0(@types/node@26.6.6)
     devDependencies:
+      '@iarna/toml':
+        specifier: ^2.2.5
+        version: 2.2.5
+      '@rocketflare/kit-platform-cloudflare':
+        specifier: workspace:*
+        version: link:../kit-platform-cloudflare
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/kit-ui':
+        specifier: workspace:*
+        version: link:../kit-ui
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -727,6 +889,12 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
+      zod:
+        specifier: ^4.6.7
+        version: 4.6.7
 
   packages/kit-ui:
     dependencies:
@@ -749,9 +917,24 @@ importers:
       '@heroicons/react':
         specifier: ^2.2.0
         version: 2.2.0(react@19.3.1)
+      '@rocketflare/kit-ai':
+        specifier: workspace:*
+        version: link:../kit-ai
+      '@rocketflare/kit-sdk':
+        specifier: workspace:*
+        version: link:../kit-sdk
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../kit-testkit
+      '@rocketflare/shared':
+        specifier: workspace:*
+        version: link:../shared
       '@tanstack/react-query':
         specifier: ^5.105.1
         version: 5.105.1(@types/react@19.3.0)(react@19.3.1)
+      '@testing-library/react':
+        specifier: ^16.3.3
+        version: 16.3.3(@testing-library/dom@10.4.1)(@types/react-dom@19.3.0(@types/react@19.3.0))(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@types/react':
         specifier: ^19.3.0
         version: 19.3.0
@@ -770,6 +953,9 @@ importers:
       typescript:
         specifier: ^7.0.2
         version: 7.0.2
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@opentelemetry/api@1.10.0)(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(jsdom@30.1.3)(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15))
       zod:
         specifier: ^4.6.7
         version: 4.6.7

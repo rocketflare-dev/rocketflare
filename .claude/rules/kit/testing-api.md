@@ -1,6 +1,7 @@
 ---
 paths:
   - apps/web/tests/api/**
+  - packages/*/tests/api/**
   - packages/kit-testkit/src/fixtures/**
   - apps/web/src/plugins/*/tests/api/**
   - packages/kit-*/src/testing/**
@@ -14,7 +15,7 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
 
 ## Testing background work — plain functions, no platform
 
-- Queue consumer (`apps/web/tests/api/jobs-consumer.test.ts` is the template): build messages with
+- Queue consumer (`packages/kit-core/tests/api/jobs-consumer.test.ts` is the template): build messages with
   `buildJobEnvelope(input)` from kit-core's `jobs/internal/producer.ts` (or a deliberately invalid body for the poison
   path) and call the plain function directly —
 
@@ -74,7 +75,7 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
   builds a fake `text/event-stream` `Response` — so no test reaches a provider. Connection-test and
   resolver branches use `createTestEnv({ ANTHROPIC_API_KEY, EMBEDDINGS_API_KEY })` overrides
 - **Human-in-the-loop (issue #17)** spreads over five files and each owns one seam:
-  `tests/config/agent-interrupts.test.ts` (the pure contracts — payload schemas, `INTERRUPT_REJECTION`,
+  `packages/kit-contracts/tests/config/agent-interrupts.test.ts` (the pure contracts — payload schemas, `INTERRUPT_REJECTION`,
   and the golden assertion that `AGENT_RESUME_EVENT` matches `/^[A-Za-z0-9_-]{1,100}$/`, because
   Cloudflare rejects a `.` with `workflow.invalid_event_type` and no fake would ever catch it);
   `agent-interrupts.test.ts` (the service: create-or-read on `(run_id, key)`, compare-and-set,
@@ -98,11 +99,11 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
   fixture PDF is text typed `application/pdf`; override `convert` for `format: 'error'` (→ `failed` +
   ack) or a throw (→ `failed` + retry); `createTestEnv({ AI: undefined, EMBEDDINGS_API_KEY })` is the
   Worker that embeds but cannot convert (503 `conversion_not_configured`, nothing stored)
-- Tracing (D32): `tests/config/observability.test.ts` needs no database — `createTracer({ sinks:
+- Tracing (D32): `packages/kit-core/tests/config/observability.test.ts` needs no database — `createTracer({ sinks:
   [collect] })` hands a test every recorded span, `tracerFor(cfg, { fetch })` takes an injected
   `fetch` for the OTLP POST, and the OTLP/JSON request is compared to a FIXTURE (the protobuf case
   walks the bytes back with a small decoder). Nesting is asserted through the real `runToolLoop`, so
-  the tool span comes from the kit's tool runner, not the test. `tests/api/traces.test.ts` writes
+  the tool span comes from the kit's tool runner, not the test. `packages/kit-agents/tests/api/traces.test.ts` writes
   spans through `databaseSpanStore(db)` and reads them back through `/api/traces` (tenant B's id is a
   404). The integration assertions live beside the paths they cover: `agent-run-workflow.test.ts`
   (one trace per run, `execute#0` under the derived root) and `chat-tools.test.ts` (chat → tool →

@@ -21,7 +21,7 @@ import { and, desc, eq, gte, inArray, isNull, lt, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
 import { agentRuns } from '../schema'
-import { visibleRunsSql } from './visibility'
+import { visibleRunsSql } from './internal/visibility'
 
 /** How many runs the list under the chart shows. */
 export const HOME_RECENT_RUNS = 6

@@ -4,12 +4,13 @@
  * body, trimmed and with defaults filled. Part of the example's surface — deleting the example
  * deletes this file; the page itself is `agents-page.test.tsx`.
  */
+
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import {
   IDS,
   jsonResponse,

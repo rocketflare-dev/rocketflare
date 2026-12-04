@@ -15,7 +15,7 @@ import { spawnSync } from 'node:child_process'
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { DEFAULT_TEST_PORTS, envTestDatabasePort } from '../src/gate/test-plan.mjs'
+import { DEFAULT_TEST_PORTS, envTestDatabasePort } from '../src/gate/internal/test-plan.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../../..')
 const COMPOSE_FILE = path.join(ROOT, 'apps/web/docker-compose.security.yml')

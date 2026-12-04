@@ -10,7 +10,7 @@ import type { ChatClient, ChatParams, ChatResult } from '../types'
 export interface TraceClientMeta {
   provider: string
   /**
-   * Kept as the span's generation-name attribute (kit-core's `observability/recorder.ts`); the
+   * Kept as the span's generation-name attribute (kit-core's `observability/internal/recorder.ts`); the
    * span itself is `chat <model>` per semconv.
    */
   name?: string

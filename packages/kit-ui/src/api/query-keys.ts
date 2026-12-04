@@ -196,7 +196,7 @@ const CORE_QUERY_KEYS = {
    * → `pagination.total`). Its OWN root on purpose: every member has the badge mounted, so under
    * `['knowledge']` the tenant-wide nudge would refetch it for every member on every settle. The
    * server nudges `entity.changed { entity: 'knowledge-review-count' }` to the reviewers whose
-   * items moved only (`packages/kit-ai/src/knowledge/facts/notify.ts`). Never polled.
+   * items moved only (`packages/kit-ai/src/knowledge/facts/internal/notify.ts`). Never polled.
    */
   knowledgeReviewCount: {
     all: ['knowledge-review-count'] as const,

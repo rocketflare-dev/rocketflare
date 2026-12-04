@@ -244,7 +244,7 @@ suites on vitest 4, §9 — never part of the gate).
   re-derived, so a run keeps the unit it started in; `conversations.domain` is `core` for the app's
   chat (every thread today). Both are NOT NULL with default `core`, so a fixture that inserts a row
   needs nothing, and both are on the wire (`AgentRun.domain`, `Conversation.domain`, optional so an
-  older server still parses). **Who sees a run** (`packages/kit-agents/src/runs/visibility.ts`, the one rule the
+  older server still parses). **Who sees a run** (`packages/kit-agents/src/runs/internal/visibility.ts`, the one rule the
   runs list, `GET /runs/:id`, cancel, steering, the inbox, `/stats`, Home and feedback share): its
   requester, or an admin of its unit — `isRunAdmin`: the role held there has `seesAllRows` and an
   unconditional `update AgentRun` in the matrix, so a tenant admin+ sees
@@ -401,7 +401,7 @@ suites on vitest 4, §9 — never part of the gate).
   key or its hash, after creation), `packages/kit-core/src/notifications/notifications.ts` (the inbox, `read` / `update
   Notification` and the `(tenant, user)` predicate) and `packages/kit-core/src/activity/activity.ts` (`listActivity`,
   admin-level on the tenant role). Lists return `{ items, total }`. They are pinned without HTTP by
-  `tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
+  `packages/kit-core/tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
   `keys-inbox-activity-rules.test.ts`.
 - **The member, invitation, tenant, profile, access-request and admin routes are thin too.**
   `routes/members.ts`, `invitations.ts`, `tenant.ts`, `tenants.ts`, `me.ts`, `access-requests.ts`
@@ -419,7 +419,7 @@ suites on vitest 4, §9 — never part of the gate).
   403), so an app that remounts the admin router without `globalAdminMiddleware` exposes nothing;
   it also owns `requireMultiTenant` (`@rocketflare/kit-core/org/tenancy`), the feature-key registry
   check, the self-block refusal, the single-mode rollout refusal and the `features.changed`
-  nudges. Pinned without HTTP by `tests/api/org-admin-rules.test.ts` and
+  nudges. Pinned without HTTP by `packages/kit-core/tests/api/org-admin-rules.test.ts` and
   `admin-console-rules.test.ts`.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
@@ -797,7 +797,7 @@ path); no per-PR previews.
   iterating locally — no workflow passes `--skip`). It is the pre-commit gate and a copy's one CI
   job. `pnpm gate --list --json` is the contract a step-by-step runner reads:
   `{ schema: 1, steps: [{ id, command, database }] }` in run order, validated by
-  `packages/kit-contracts/src/gate.ts`; `schema` rises only when an existing field changes meaning, so a
+  `packages/kit-contracts/src/internal/gate.ts`; `schema` rises only when an existing field changes meaning, so a
   reader tolerates a new step or field. There is no generated-files step: `typecheck` regenerates
   `worker-configuration.d.ts` and compiles against it (commit what changes); the
   plugin API diff (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check
@@ -817,7 +817,7 @@ path); no per-PR previews.
   unset, GitHub's hosted runners; set (repository or organisation variable), any runner label —
   Blacksmith, larger runners, self-hosted. A called workflow reads the caller's `vars`, so a plugin
   repository calling `plugin-ci.yml` picks its own (docs/DEPLOY.md "CI runners").
-- **`pnpm test` picks its target from the environment** (`packages/kit-tools/src/gate/test-plan.mjs`), never by
+- **`pnpm test` picks its target from the environment** (`packages/kit-tools/src/gate/internal/test-plan.mjs`), never by
   probing, and prints it first. **Local** (the default): it starts the compose test Postgres and
   Neon proxy itself (`docker compose … --profile neon up -d --wait`; Docker down is a failure that
   names both fixes, never a skip), then every package, the web suite under `postgres`, and the
@@ -892,7 +892,7 @@ path); no per-PR previews.
   An advisory lock cannot serialise them (it is scoped to one database), so `db-roles.ts` skips
   every write the catalog already holds — the steady state writes nothing shared — and retries the
   whole transaction (8 tries, jittered) on 40P01 / 40001 / 55P03 / 23505 / that XX000; two
-  `CREATE ROLE`s at once are absorbed (`tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
+  `CREATE ROLE`s at once are absorbed (`packages/kit-tools/tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
   local dev Postgres whenever it writes one, and names the statement Postgres refused (drizzle-kit
   can order a composite FK before the UNIQUE it needs); outside the gate, skipped for a non-local URL.
 - **SQL supplements**: an object a table file cannot declare (a function, trigger, view,
@@ -1043,7 +1043,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   `createNotificationsHub()`, exported by `worker.ts` as `class NotificationsHub extends …` (a
   class, never a `const`, or the generated binding type turns `any`).
   Rate limits and operation locks are the second: `platform.rateLimiter` / `platform.locks`
-  (`packages/kit-platform-cloudflare/src/rate-limits.ts`, a KV sliding window and `op_lock:<key>` entries in
+  (`packages/kit-platform-cloudflare/src/internal/rate-limits.ts`, a KV sliding window and `op_lock:<key>` entries in
   `RATE_LIMIT_KV`; both `null` without the binding, and then nothing is limited and a locked
   operation simply runs). The policy stays in `middleware/rate-limit.ts` (`rateLimit`,
   `enforceRateLimit`, `operationLock`); a service that limits or locks takes the one capability it
@@ -1052,7 +1052,7 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   The public-site kill switch is the same KV's third use, and a capability of its own:
   `platform.publicSiteSwitches` (`PublicSiteSwitches`, `read(unitId)` / `write(unitId, value)`;
   `packages/kit-platform-cloudflare/src/public-site-switches.ts`, `public-site-switch:<id>` in `RATE_LIMIT_KV`;
-  `null` without the binding). `packages/kit-core/src/org/public-site-switch.ts` keeps the policy (the value, when
+  `null` without the binding). `packages/kit-core/src/org/internal/public-site-switch.ts` keeps the policy (the value, when
   to bump it) and takes the capability as a required argument.
   Storage is the third: `platform.storage` (the kit's store, `FILES`) and `platform.bucket(binding,
   s3Name?)` (an upload target's or a plugin's own bucket, by binding name), both `StorageService |
@@ -1137,7 +1137,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
      500 `upload_key_invalid`), and nothing may be stored there yet (409 `upload_key_exists`). It
      records a `pending_uploads` row and answers a `PUT` URL valid for 10 minutes: a
      presigned R2 URL (the store's `presignPut`: SigV4 over the S3 API,
-     `packages/kit-platform-cloudflare/src/sigv4.ts`) when the key pair and the bucket's S3 name are set, else the
+     `packages/kit-platform-cloudflare/src/internal/sigv4.ts`) when the key pair and the bucket's S3 name are set, else the
      Worker's own `/api/upload-content/:id?token=`.
   2. The `PUT` must carry the declared `Content-Type` and `Content-Length` and `If-None-Match: *`.
      R2 holds them because the URL signs them; the Worker URL holds the same rules itself (token
@@ -1163,7 +1163,7 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   - `pending_uploads.user_id` is `set null` when the person is deleted: the row outlives them, can
     be neither `PUT` nor confirmed, and the prune deletes its object.
   - The targets are the core `avatars`, `uploads` (kit-core's unit) and `documents` (kit-ai's,
-    `packages/kit-ai/src/knowledge/documents/upload-target.ts`), plus each plugin's or domain's `uploadTargets` (§16), composed
+    `packages/kit-ai/src/knowledge/documents/internal/upload-target.ts`), plus each plugin's or domain's `uploadTargets` (§16), composed
     in unit order by `uploadTargets(units)` over the request's `unitsOf(c)`.
   - Signing needs `R2_ACCOUNT_ID`, `FILES_BUCKET_NAME` (vars) and an R2 API token's
     `R2_ACCESS_KEY_ID` / `R2_SECRET_ACCESS_KEY` (secrets), plus a CORS rule on the bucket. Provision
@@ -1215,13 +1215,13 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   own rule goes at its end and wins over the kit's at equal specificity. The order is forced:
   with the kit's stylesheet before the tokens, shared rules are emitted in another order, and an
   `@import` after a rule is refused. A rebrand edits `theme-tokens.css` and `theme.css`, never
-  `kit.css`. Every token the kit reads is in `KIT_TOKENS` (`packages/kit-ui/src/styles/tokens.ts`) with a fallback
+  `kit.css`. Every token the kit reads is in `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`) with a fallback
   built from DaisyUI's colours; `kit.css` opens with those fallbacks in a zero-specificity
   `:where(:root)` block, so the app's `[data-theme]` blocks always win and a token a theme leaves
   out degrades instead of breaking. `tests/ui/kit-tokens.test.ts` holds the list, the block and
   `theme.css` in step, and holds the fallbacks alone to the contrast floors.
   **The theme names are fixed**: `rocketflare-light` and `rocketflare-dark` in every app, like a
-  role name. `THEMES` (`packages/kit-ui/src/components/shell/ThemeToggle.tsx`) is the list; the rename, `--colour` and
+  role name. `THEMES` (`packages/kit-ui/src/components/shell/internal/ThemeToggle.tsx`) is the list; the rename, `--colour` and
   `design:docs --adopt-default-look` keep the names; `tests/config/theme-names.test.ts` holds the
   other four files that name them (`index.html`, `public/assets/theme-init.js`, `theme.css`,
   `theme-tokens.css`) to it and fails on a sixth. A saved `localStorage['theme']` naming any
@@ -1246,7 +1246,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   every app domain's the `../*/ui/**` line (so a new domain needs no edit), and precompiled
   dependency CSS gets none; the dev server watches the same UI folders
   (`uiWatchIgnored` in `vite.config.ts`), and `tests/config/ui-sources.test.ts` holds both. The floors and pairs live in
-  `packages/kit-tools/src/design/contrast.mjs` — text on every surface, the semantic fills, and the shell's
+  `packages/kit-tools/src/design/internal/contrast.mjs` — text on every surface, the semantic fills, and the shell's
   `SHELL_PAIRS` (rail text on the rail and its hover and active fills, the rail focus ring, each
   series ≥3:1 on a panel, ink on the selection and the active row, the flare on the rail) —
   which the test and the design pages share.
@@ -1625,7 +1625,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   unit's view, and by `rocketflare agents inventory [--json]`. The public functions come from
   SOURCE: a bundled function does not know the name it was exported under, so
   `node packages/kit-tools/bin/unit-doors.mjs` writes them with the boundary check's parser
-  (`publicFunctions` in `packages/kit-tools/src/plugins/units.mjs`) to `apps/web/src/units/public-functions.json`,
+  (`publicFunctions` in `packages/kit-tools/src/plugins/internal/units.mjs`) to `apps/web/src/units/public-functions.json`,
   which the inventory serves and `tests/config/units.test.ts` fails on when stale (run it after
   changing a `public.ts`, an import of one, or the installed plugins; `kit:upgrade --apply` runs it
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
@@ -1738,7 +1738,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   transaction, stored-key retention (`keepsStoredKey`), the default swap and `toAiConfig` (never the
   key); kit-core's `files/files.ts` the owning record's visibility of a file (through the upload
   target's `owner`) and the inline/framing choice.
-  `tests/api/knowledge-document-rules.test.ts` and `ai-config-rules.test.ts` pin them without
+  `packages/kit-ai/tests/api/knowledge-document-rules.test.ts` and `ai-config-rules.test.ts` pin them without
   HTTP. Known gap: the `POST /api/ai/config/test` rate limit is a route middleware, so a rewritten
   route can drop it (the `manage AiConfig` check it guards stays in the service).
 - **Durable loop (D44)**: `runToolLoop({ journal: ctx.journal })` records every model turn and
@@ -2242,7 +2242,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   No decisions table, no migration. A run that wrote or removed facts nudges
   `entity.changed { entity: 'knowledge' }` tenant-wide and `knowledge-review-count` to the
   reviewers whose items it moved — the document's, and those of every fact in conflict with its
-  old or new reading (`packages/kit-ai/src/knowledge/facts/notify.ts`; the job sends both before it returns,
+  old or new reading (`packages/kit-ai/src/knowledge/facts/internal/notify.ts`; the job sends both before it returns,
   `collectingRealtime`). **Cost**: every call is a `knowledge.extraction` row (name embeddings
   `knowledge.embeddings`); `knowledgeExtractionAllowed` is checked before each document, and at the
   cap the job re-enqueues itself for the next UTC day. On the kit fixture (`pnpm eval facts`,
@@ -2788,7 +2788,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   Existing copies stay on a pre-1.0 maintenance line (security and serious fixes) and cross to
   1.0 by a **replant** (re-created on 1.0, their own code carried over), not by `kit:upgrade`.
 - **1.0.0 is exempt from upgrading** (decided 2026-12-03). `REPLANT_RELEASE`
-  (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`) names it, and its porting note says `replant: true`, written by
+  (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`) names it, and its porting note says `replant: true`, written by
   the release from a fragment carrying it, with a notice at its top that an app on 0.x
   replants rather than ports it (`replantNotice`; the one place naming the replant guide is
   `REPLANT_GUIDE`, still the plan's name `/rf-replant`). That release alone is exempt from the
@@ -2851,17 +2851,18 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   `example` surface also carries its `remove` recipe — the lines it owns in files it does
   not (`edits`), the commands run after (`run`), the steps left to a person (`steps`), or `keep`
   with the reason it is never removed — which `pnpm examples remove <id…>|--all [--apply]`
-  (`packages/kit-tools/src/plugins/examples-lib.mjs`) carries out after printing the plan, refusing an example a
+  (`packages/kit-tools/src/plugins/internal/examples-lib.mjs`) carries out after printing the plan, refusing an example a
   remaining one `requires`; `kit:upgrade` writes the target's recipes into a copy's manifest at
   the stamp, since the manifest is never ported. Every other path is `neverPort`, `kitOnly`, `manual` or `core`; the kit's own
   `tests/kit-only/kit-manifest.test.ts` requires 100% coverage — an app's new paths never appear in
   a kit diff, so a copy owes the manifest nothing for them.
 - **Kit-only files** (`kitOnly`): what is true of the kit repository and of nothing made from it.
-  Its tests (`apps/web/tests/kit-only/**`, vitest project `kit-only`) — porting notes and the root
-  version being the kit's, the release/rename machinery, the maintainer hooks, plugin CI, the
-  manifest's kit-state claims, the kit's doc guards,
-  and the tests of the kit's tooling (`scripts/**`, the rf-security runner: a copy runs it, never
-  writes it, and receives it already tested) —
+  Its tests (`apps/web/tests/kit-only/**`, vitest projects `kit-only` and `kit-only-ui`) — porting
+  notes and the root version being the kit's, the release/rename machinery, the maintainer hooks,
+  plugin CI, the manifest's kit-state claims, the kit's doc guards, the package map's guards, the
+  kit's exact composition, and the tests of the maintainer tooling (`scripts/**`, the rf-security
+  runner) — while the tests of the tooling a copy runs are kit-tools' own
+  (`packages/kit-tools/tests/`, shipped with it) —
   which the kit's gate runs (`pnpm test` names the project only while its directory exists); its
   workflows (`kit.yml`, `plugin-ci.yml`, `plugin-matrix.yml`); its maintainer scripts
   (`release.mjs`, `plugin-matrix.mjs`, the two nudges and `nudge-lib`, `default-plugins.mjs`, `install.sh`); and its
@@ -2930,7 +2931,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   version and tagging. **A breaking change ships an app-side step**: app code is invisible to the
   plugin matrix, so a contract change (a field becoming required, a removal) comes with a
   mechanical step in `kit:upgrade` — a manual decision `decision:<id>` or a codemod
-  `codemod:<id>`, registered in `APP_STEPS` (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`) — and the fragment
+  `codemod:<id>`, registered in `APP_STEPS` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`) — and the fragment
   names it in `app_steps: [...]` beside `breaking: true`. `pnpm kit:release` refuses a release
   with a breaking part that names none, or names one `kit:upgrade` does not have — except the
   replant release (1.0.0, above), which no copy ports.
@@ -3216,7 +3217,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `ctx.startAgentRun` and the knowledge, identity and chat helpers reach the runtime through it,
   never through `env`; `ctx.env` stays, typed as before, for a plugin's own bindings. The SDK files
   (`plugins/api/*`, `plugins/types.ts`) import nothing from `packages/kit-platform-cloudflare/src/`
-  (`tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
+  (`packages/kit-sdk/tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
   `peers.ts` are the APP's files over them, where the runtime is chosen: they add `listAgents`,
   the env-taking `createStepRealtimeFor(env)` and `workflowCtx(step, env, config, logger)`, and give
   a context a plugin assembled by hand (no `platform`) the app's. `durableObject` is structural
@@ -3290,7 +3291,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `docs/plugin-api.md` is the human-readable page of entries. A plugin's `uses` is **derived** from
   its imports (parsed with `oxc-parser`, like the plugin API) by `pnpm plugin export`, and compatibility is the set difference `uses \ ledger`, checked before
   any file is copied. The one surviving number is a top-level `minKit` floor, compared with the
-  HOST's kit version (`hostKitVersion` in `packages/kit-tools/src/repository/manifest.mjs`): `.rocketflare.json`
+  HOST's kit version (`hostKitVersion` in `packages/kit-tools/src/repository/internal/manifest.mjs`): `.rocketflare.json`
   `kit.version` in a copy, whose root `package.json` is the app's own, and the root `package.json`
   version only in the kit itself. `requires.kit` /
   `requires.pluginApi` are refused by name. CI proves both ends: `kit.yml` runs the gate with
@@ -3745,7 +3746,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `upsertUser` and `signIn` never lift one. A tombstone `onNoTenant` checks was rejected: it would
   close one door of six, where `blocked_at` is already checked by every sign-in, the session
   middleware and API keys. In single mode every tenant-taking method also accepts only THE tenant
-  (`getSingleTenant`), `tests/api/tenancy-single-identity.test.ts` proves the mode end to end.
+  (`getSingleTenant`), `packages/kit-core/tests/api/tenancy-single-identity.test.ts` proves the mode end to end.
   `tests/driver/identity.test.ts` runs sign-in, provisioning and the single-mode block under both
   drivers. Every tenant-taking method 404s a missing tenant; the CALLER must have proved its right
   to that tenant, the `PublicCtx` contract. `loginMethods(cfg)` contributes login-page buttons whose `startPath`
@@ -4109,7 +4110,7 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   `none` among its `token_endpoint_auth_methods_supported` (ChatGPT prefers `private_key_jwt` and
   lists `none`, and falls back to it because our metadata offers nothing else); its `grant_types`
   and `response_types`, when present, must include `authorization_code` and `code`. The three v1
-  clients' real documents are test fixtures (`tests/config/mcp-cimd.test.ts`). No DCR, no static
+  clients' real documents are test fixtures (`packages/kit-mcp/tests/config/mcp-cimd.test.ts`). No DCR, no static
   clients. `GET /oauth/authorize` resolves the client and checks `redirect_uri` (exact;
   loopback any port) BEFORE anything is redirected — until then an error is a page on our origin;
   after it, the error goes back with `state` and `iss`. PKCE S256 is mandatory, `resource` must be
@@ -4140,7 +4141,7 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
 - **Connections**: `/api/mcp/connections` lists the organisation's (`manage McpSettings`) with
   revoke and `POST /revoke-all`; `/api/mcp-connections` lists a person's own across organisations
   with revoke — account-wide, so a session only: an API key gets 403 `insufficient_scope`. Activity: `mcp.client_connected`, `mcp.client_revoked` (who, and why).
-- **Who is calling** (`packages/kit-mcp/src/caller.ts`), re-read on every call, nothing cached on the grant:
+- **Who is calling** (`packages/kit-mcp/src/internal/caller.ts`), re-read on every call, nothing cached on the grant:
   401 `invalid_token` with the RFC 9728 challenge when the TOKEN is the problem (unknown, expired,
   revoked, idle past `MCP_GRANT_IDLE_DAYS`, past `MCP_GRANT_MAX_DAYS`, another URL); 403 with a
   code when the PERSON is (`blocked`, `tenant_suspended`, `mcp_disabled`, `mcp_not_allowed` — not a
@@ -4169,7 +4170,7 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   records each call — who, which connection, which tool, outcome, duration — never its arguments or
   result; kept `MCP_CALL_RETENTION_DAYS` (90) by the nightly `pruneMcp`, which also drops expired
   tokens. Each call is a `mcp <tool>` span with an `execute_tool` child.
-- **Visibility is the HTTP routes'**: `tests/api/security/mcp-visibility.test.ts` proves a
+- **Visibility is the HTTP routes'**: `packages/kit-mcp/tests/api/security/mcp-visibility.test.ts` proves a
   group-only document, its facts and its entities do not exist for an outsider through every core
   tool the server lists (a new core tool without a case fails it), and that each answer equals
   chat's for the same person.
@@ -4251,7 +4252,7 @@ after the status write and before the activity row and every `onTenantStatusChan
 to read them fails the suspension, one run's failure is logged) and `onMembershipEnded` (the kit's
 MCP server revokes the person's connections inside the transaction that removed the membership or
 set the block; a throw rolls it back). The org services take the list as a required argument and
-run its hooks in list order (`packages/kit-core/src/units/unit-hooks.ts`), so kit-core never imports the agents or
+run its hooks in list order (`packages/kit-core/src/units/internal/unit-hooks.ts`), so kit-core never imports the agents or
 MCP code it triggers. Dispatch
 derives its tables from the list on every batch, tick or message, never at import, and an entry
 still `undefined` when the list is read (an import cycle: a module imported a plugin or domain
@@ -4311,7 +4312,7 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   domain's calls into the plugin's published functions refuse the same way: the boundary check
   fails a plugin's server-entry function that is not `definePublic`, as it does a domain's. A
   direct read of the plugin's tables still runs.
-- **The boundary check** (`packages/kit-tools/src/plugins/units.mjs`, run by `tests/config/units.test.ts` and
+- **The boundary check** (`packages/kit-tools/src/plugins/internal/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
   its `dependsOn` (a PLUGIN it imports but does not list is a warning, not a failure: copies made

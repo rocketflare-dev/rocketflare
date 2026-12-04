@@ -1177,6 +1177,14 @@ export const LAYOUT = Object.freeze({
         'one suite per route contract plus their host, each run by the app’s route conformance test; split, they would be grouped by nothing but count',
     },
     single: {},
+    added: {
+      'fixtures/sse.ts':
+        'the fake event-stream answers the chat tests read, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
+      'fixtures/upload-routes.ts':
+        'the direct-upload route table the upload screens’ tests stub, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
+      'internal/agent-keys.ts':
+        'the closed agent-key type the kit’s own type tests assert against, in three packages: kit-internal, where it was an app test helper',
+    },
   },
 
   'kit-evals': {

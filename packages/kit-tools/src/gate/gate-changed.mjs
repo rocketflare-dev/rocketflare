@@ -2,7 +2,7 @@
  * `pnpm gate --changed` — the gate over what a branch changed, for local commits
  * (docs/CONCEPTS.md §4). The full `pnpm gate` still runs before a push and in CI; this is the
  * inner loop. Everything here is a pure decision over a list of changed paths, unit-tested in
- * `apps/web/tests/kit-only/gate-changed.test.ts`; the `gate` and `test` commands
+ * `packages/kit-tools/tests/config/gate-changed.test.ts`; the `gate` and `test` commands
  * (`packages/kit-tools/bin/`) do the git and the spawning.
  *
  * The rule of the whole file: when in doubt, run more. A path this cannot reason about —

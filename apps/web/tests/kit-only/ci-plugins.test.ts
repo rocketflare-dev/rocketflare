@@ -7,7 +7,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { defaultPluginEntryProblems } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+import { defaultPluginEntryProblems } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import {
   CI_PLUGINS_FILE,
   ciPluginEntries,

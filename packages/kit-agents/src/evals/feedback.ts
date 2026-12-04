@@ -46,7 +46,7 @@ import { aiSpans } from '@rocketflare/kit-core/schema'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, count, desc, eq, inArray, isNull, type SQL } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
-import { adminUnitsOf, isTenantRunAdmin, type RunViewer } from '../runs/visibility'
+import { adminUnitsOf, isTenantRunAdmin, type RunViewer } from '../runs/internal/visibility'
 import { type AiFeedbackRow, agentRuns, aiFeedback } from '../schema'
 
 interface FeedbackActor {

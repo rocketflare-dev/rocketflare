@@ -14,10 +14,11 @@ import {
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { uploadCalls, uploadRoutes } from '@rocketflare/kit-testkit/fixtures/upload-routes'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
-import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import {
   errorResponse,
   IDS,
@@ -31,7 +32,6 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
-import { uploadCalls, uploadRoutes } from './helpers/uploads'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

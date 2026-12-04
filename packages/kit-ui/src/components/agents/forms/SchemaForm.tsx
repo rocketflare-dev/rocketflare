@@ -20,7 +20,7 @@ import {
   fieldsFromJsonSchema,
   initialValuesFor,
   submittableValues,
-} from '../fields/schemaFields'
+} from '../fields/internal/schemaFields'
 import type { AgentForm, AgentFormProps } from './types'
 
 type Draft = Record<string, unknown>

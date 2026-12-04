@@ -74,7 +74,6 @@ import {
 import { embedCounted, recordKnowledgeUsage } from '../../spend/usage'
 import { deleteDocumentsWithFacts } from '../facts/remove'
 import type { AiKnowledgeDatabase } from '../internal/database'
-import { ConversionFailedError, canConvert, convertToText, decodeText } from './convert'
 import {
   chunkText,
   embeddingInput,
@@ -82,6 +81,7 @@ import {
   normalizeLineEndings,
   type TextChunk,
 } from './internal/chunking'
+import { ConversionFailedError, canConvert, convertToText, decodeText } from './internal/convert'
 
 /** Documents with more chunks than this are indexed by the `document.index` job. */
 export const INLINE_CHUNK_LIMIT = 50
@@ -466,7 +466,7 @@ async function indexOrEnqueue(
  * changed and indexed — never after a re-embed, an unchanged upsert or a dedupe. Each runs only
  * when its flag is on for the tenant. The modules are loaded at call time so this file, which
  * `@/plugins/api` reaches, gets no static path to the plugin barrel; neither throws
- * (`knowledge/facts/enqueue.ts`, `./internal/contextualize.ts`).
+ * (`knowledge/facts/internal/enqueue.ts`, `./internal/contextualize.ts`).
  */
 export async function afterTextIndexed(
   db: AiKnowledgeDatabase,
@@ -482,7 +482,7 @@ export async function afterTextIndexed(
     contentHash: document.contentHash,
   }
   const [{ enqueueKnowledgeExtraction }, { enqueueContextualize }] = await Promise.all([
-    import('../facts/enqueue'),
+    import('../facts/internal/enqueue'),
     import('./internal/contextualize'),
   ])
   await enqueueKnowledgeExtraction(db, cfg, jobs, host, input)

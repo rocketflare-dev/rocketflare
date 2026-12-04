@@ -16,7 +16,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
-import { isExcluded, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+import { isExcluded, KIT } from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const CODE = /\.(?:[cm]?[jt]s|tsx)$/

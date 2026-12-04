@@ -119,7 +119,7 @@ export function applyCheckoutDatabase(env, options = {}) {
   const url = rewriteDatabaseUrl(env.DATABASE_URL, base, name)
   if (databaseOf(url) !== name) {
     // Supplied from outside (another database, another host): said so, for the test that checks
-    // the choice (`tests/api/test-database.test.ts`), which has nothing to check then.
+    // the choice (`packages/kit-testkit/tests/api/test-database.test.ts`), which has nothing to check then.
     if (env.DATABASE_URL) env.TEST_DATABASE_GIVEN = databaseOf(env.DATABASE_URL) ?? 'unreadable'
     return null
   }

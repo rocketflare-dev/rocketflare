@@ -250,7 +250,7 @@ jobs:
               pnpm plugin add "$spec" --apply --allow-dirty
             fi
             version=$(node --input-type=module -e "
-              import { readManifest } from './packages/kit-tools/src/repository/manifest.mjs'
+              import { readManifest } from './packages/kit-tools/src/repository/internal/manifest.mjs'
               const { manifest } = readManifest()
               const s = (manifest?.surfaces ?? []).find(s => s.id === '$id')
               process.stdout.write(s?.source?.version ?? 'unpinned')

@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `plugin-surface.mjs` (no `allowJs`). Keep in step with its exports;
- * `apps/web/tests/kit-only/plugin-surface.test.ts` typechecks against this.
+ * `packages/kit-tools/tests/config/plugin-surface.test.ts` typechecks against this.
  */
 import type { LedgerEntry } from './internal/surface.d.mts'
 

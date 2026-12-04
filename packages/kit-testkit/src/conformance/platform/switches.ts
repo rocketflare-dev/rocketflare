@@ -4,7 +4,7 @@
  * (`SwitchesImplementation`) — the Cloudflare one over its KV binding fake, the in-memory fake, and
  * any other runtime's. It imports no runtime and no app.
  *
- * The caller is `packages/kit-core/src/org/public-site-switch.ts`: switching a unit off or on for any organisation
+ * The caller is `packages/kit-core/src/org/internal/public-site-switch.ts`: switching a unit off or on for any organisation
  * writes a fresh value (`bumpPublicSiteSwitch`), and every cacheable public request reads it
  * (`readPublicSiteSwitch`) into the cache key, `<generation>.<value>`, so a page stored before the
  * switch is never served after it. A read that answers `null` leaves the key the generation alone.
@@ -27,7 +27,7 @@
  *   the switch needs: the value only has to change, not to be the same everywhere at once); the
  *   order of two writes racing from two instances; any value format.
  *
- * Cloudflare details (`tests/config/platform-public-site-switches.test.ts`, "Cloudflare: …"): the
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-public-site-switches.test.ts`, "Cloudflare: …"): the
  * `RATE_LIMIT_KV` namespace, `null` without it; each value under `public-site-switch:<unit id>`, a
  * stored format a deployed app's values were written under, with no TTL.
  */

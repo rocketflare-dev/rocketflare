@@ -13,7 +13,7 @@
 import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
 import { handleActivityRecord } from './activity/activity-record'
 import { handleEmailSend } from './email/email-send'
-import { handleEventDeliver } from './events/event-deliver'
+import { handleEventDeliver } from './events/internal/event-deliver'
 import { fileTarget } from './files/upload-targets'
 import type { JobHandler } from './jobs/internal/consumer'
 import {
@@ -22,7 +22,7 @@ import {
   pruneExpired,
   prunePendingUploadsTask,
 } from './jobs/internal/scheduled'
-import { handleTenantPurge } from './org/tenant-purge'
+import { handleTenantPurge } from './org/internal/tenant-purge'
 import { checkMatrix, type RoleMatrix } from './permissions/roles'
 import { type CoreUnit, KIT_UNIT_IDS } from './units/units'
 

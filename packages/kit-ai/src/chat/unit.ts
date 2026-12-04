@@ -11,7 +11,7 @@ import type { CoreJobType } from '@rocketflare/kit-contracts/registry/jobs'
 import type { JobHandler } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { handleChatCompact } from './chat-compact'
-import { chatHomeSections } from './home-sections'
+import { chatHomeSections } from './internal/home-sections'
 
 /** The core job types the chat unit handles. */
 type KitChatJobType = Extract<CoreJobType, 'chat.compact'>

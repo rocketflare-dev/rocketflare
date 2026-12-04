@@ -3,7 +3,7 @@
  * pre-commit gate on a laptop and the one job in a copy's CI; a runner that drives it step by step
  * reads `--list --json` (contract: `packages/shared/src/gate.ts`). `packages/kit-tools/bin/gate.mjs` executes;
  * this file holds the steps and the argument rules, unit-tested in
- * `apps/web/tests/kit-only/gate.test.ts`.
+ * `packages/kit-tools/tests/config/gate.test.ts`.
  *
  * There is deliberately no step for generated files: `typecheck` regenerates
  * `worker-configuration.d.ts` (commit what changes), the plugin surface diff

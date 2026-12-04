@@ -41,7 +41,7 @@ import {
   applyReplacements,
   deriveNames,
   isExcluded,
-} from '../packages/kit-tools/src/setup/rename-lib.mjs'
+} from '../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '..')
 const SKIP_DIRS = new Set(['node_modules', '.git', '.upgrade', 'dist', '.wrangler', '.turbo'])

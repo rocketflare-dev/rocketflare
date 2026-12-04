@@ -236,7 +236,7 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
 - **The start-up bundle stays small.** Nothing in the eager set (the `components/shared` barrel,
   the shell, the assembly, the wiring hooks) imports markdown, chat or `@ag-ui/core` at runtime;
   `sse.ts` takes its parser from the caller for that reason. Tests:
-  `apps/web/tests/config/ui-bundle.test.ts`, `apps/web/tests/config/ui-bundle-check.test.ts`.
+  `apps/web/tests/config/ui-bundle.test.ts`, `packages/kit-tools/tests/config/ui-bundle-check.test.ts`.
 - **Every UI folder is scanned by Tailwind.** `kit.css` carries this package's `@source` lines, or
   a class used only here is never generated. Test: `apps/web/tests/config/ui-sources.test.ts`.
 - **The two theme names are fixed** (`THEMES` in `components/shell/ThemeToggle.tsx`). Test:
@@ -246,16 +246,25 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
   `apps/web/tests/ui/contrast.test.ts`.
 - **A hook never writes a path.** Requests are built from route contracts (`callRoute`). Tests:
   `apps/web/tests/ui/route-pins-*.test.tsx`.
-- **A query-key root is declared once.** Test: `apps/web/tests/ui/query-keys-collisions.test.ts`.
+- **A query-key root is declared once.** Test: `packages/kit-ui/tests/ui/query-keys-collisions.test.ts`.
 - **No product name in what a user sees.** Names come from the app's brand and `APP_NAME`.
 
 ## Testing it
 
-The package has no tests of its own yet. Until the tests move into their packages, they live in
-the app, under `apps/web/tests/ui/` (components, hooks and clients, in a browser-like
-environment) and `apps/web/tests/config/` (the bundle and stylesheet guards). Some reach private
-modules by a relative path into `packages/kit-ui/src/`, a known interim state.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
-- One file: `pnpm test ui apps/web/tests/ui/sse.test.ts` (no database needed).
+`tests/ui/` (49 files: components, hooks and clients in a browser-like environment, the route
+and hook pins with their helpers in `tests/ui/helpers/`) and `tests/config/` (2). The app's
+pages, theme and bundle guards stay in the app.
+
+- All of them: `pnpm test ui config packages/kit-ui/tests`.
+- One file: `pnpm test ui packages/kit-ui/tests/ui/sse.test.ts` (no database needed).
 - A guard: `pnpm test config apps/web/tests/config/ui-single-copy.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-ui typecheck`.

@@ -29,7 +29,7 @@ import { and, eq } from 'drizzle-orm'
 import type { AgentsConfig } from '../config'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
-import { expireInterrupts } from '../interrupts/interrupts'
+import { expireInterrupts } from '../interrupts/internal/interrupts'
 import { agentVersionOf, cancelRun, enqueueRun, failRun } from '../runs/internal/runs'
 import { type AgentRunRow, agentRuns } from '../schema'
 

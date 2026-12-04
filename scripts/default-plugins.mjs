@@ -22,11 +22,11 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { readManifest } from '../packages/kit-tools/src/repository/manifest.mjs'
+import { readManifest } from '../packages/kit-tools/src/repository/internal/manifest.mjs'
 import {
   defaultPluginEntries,
   defaultPluginEntryProblems,
-} from '../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 export const USAGE = 'usage: node scripts/default-plugins.mjs [--ci] [--tsv | --github-output]'
 

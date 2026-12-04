@@ -7,10 +7,14 @@
 import type { CoreConfig } from '@rocketflare/kit-core/config'
 import type { JobsQueue, Platform } from '@rocketflare/kit-core/platform/types'
 import { type AiBindings, cloudflareAi, cloudflareConverter } from './ai'
+import {
+  cloudflareLocks,
+  cloudflareRateLimiter,
+  type RateLimitBindings,
+} from './internal/rate-limits'
 import { cloudflareJobs, type JobsBindings } from './jobs'
 import { cloudflareMailer, type MailerBindings } from './mailer'
 import { cloudflarePublicSiteSwitches } from './public-site-switches'
-import { cloudflareLocks, cloudflareRateLimiter, type RateLimitBindings } from './rate-limits'
 import { cloudflareRealtime, type HubBindings } from './realtime'
 import { cloudflareRuns, cloudflareVersionId, type RunBindings } from './runs'
 import { cloudflareBucket, cloudflareStorage, type StorageBindings } from './storage'

@@ -43,7 +43,7 @@ its context's view, or a lower one when it reads less. The one widening back is 
 resource, an entity resolver, a tool builder's context). `withTenantScope` hands `fn` the caller's
 own type. A `with:` on a view may name only relations declared by `relations()` calls in its
 package's (or a lower package's) table files: the parts the shell's `relations.ts` spreads reach
-only the app's `Database` (`apps/web/tests/config/kit-with.test.ts`).
+only the app's `Database` (`packages/kit-tools/tests/config/kit-with.test.ts`).
 
 ## The driver seam
 

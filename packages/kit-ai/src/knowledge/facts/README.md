@@ -42,7 +42,7 @@ from documents, attached to the app's rows or to staging entities, behind the te
 - **Dates are resolved against the document's date** (`documents.created_at`, which an
   integration or the eval back-dates), never by the model: `resolveDatePhrase` answers an ISO day
   or `null`, and `null` drops the fact. UK numeric order, always. Unit tests are in
-  `apps/web/tests/config/knowledge-extraction.test.ts`: extend them with every phrase you teach it.
+  `packages/kit-ai/tests/config/knowledge-extraction.test.ts`: extend them with every phrase you teach it.
 - **Nothing writes a domain column.** A fact about a domain row is a `knowledge_facts` row pointing
   at it (`entity_kind: 'domain'`); acting on it is a person's job.
 - **Re-extraction replaces** a document's facts first (`removeDocumentFacts`, which also unlinks
@@ -55,7 +55,7 @@ from documents, attached to the app's rows or to staging entities, behind the te
   row (`keepDecidedFact`: new citation, confidence and validity, never `state`, `confirmed_*` or
   `conflicts_with`). What the run did not re-read is deleted at the end unless a section failed.
   Never move this to memory: a retried run must still find the decisions (tests:
-  `apps/web/tests/api/knowledge-extract.test.ts`, "a person’s decision survives").
+  `packages/kit-ai/tests/api/knowledge-extract.test.ts`, "a person’s decision survives").
 - **Nudge after the write, through `notify.ts`.** A review action (`review.ts`, `realtime?`
   trailing) and an extraction run that wrote or removed facts (`deps.realtime`; the job passes
   `collectingRealtime` and flushes) send `entity.changed { entity: 'knowledge' }` tenant-wide (the
@@ -95,8 +95,8 @@ from documents, attached to the app's rows or to staging entities, behind the te
 
 ## Tests
 
-`apps/web/tests/api/knowledge-extract.test.ts`, `knowledge-review.test.ts`,
+`packages/kit-ai/tests/api/knowledge-extract.test.ts`, `knowledge-review.test.ts`,
 `knowledge-promote.test.ts`, `knowledge-facts-rules.test.ts`, `knowledge-facts-visibility.test.ts`
 and `knowledge-browse.test.ts` under `apps/web/tests/api/`; the pure parts in
-`apps/web/tests/config/knowledge-extraction.test.ts`, `knowledge-judge.test.ts` and
+`packages/kit-ai/tests/config/knowledge-extraction.test.ts`, `knowledge-judge.test.ts` and
 `knowledge-entity-types.test.ts`.

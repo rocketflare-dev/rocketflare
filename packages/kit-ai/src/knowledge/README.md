@@ -154,9 +154,9 @@ answers JSON.
 
 ## Tests
 
-`apps/web/tests/api/ingest-retrieval.test.ts`, `document-upload.test.ts`,
+`packages/kit-ai/tests/api/ingest-retrieval.test.ts`, `document-upload.test.ts`,
 `document-content.test.ts`, `document-index-job.test.ts`, `document-convert-job.test.ts`,
 `document-reembed.test.ts`, `knowledge-rerank.test.ts`, `knowledge-document-rules.test.ts`,
 `platform-knowledge.test.ts`, `agent-tools.test.ts` and `chat-tools.test.ts` under
-`apps/web/tests/api/`; chunking in `apps/web/tests/config/chunking.test.ts`. Facts:
+`apps/web/tests/api/`; chunking in `packages/kit-ai/tests/config/chunking.test.ts`. Facts:
 `facts/README.md`.

@@ -96,7 +96,7 @@ import {
   budgetFor,
   createRunMeter,
   meterChatClient,
-} from '../../budgets/meter'
+} from '../../budgets/internal/meter'
 import type { AgentsConfig } from '../../config'
 import type {
   AgentContext,
@@ -109,9 +109,13 @@ import { auditedTools, type ToolAuditDeps } from '../../governance/audit'
 import { tenantAutonomyFor } from '../../governance/autonomy-limits'
 import { runLoopAdmission } from '../../governance/loop-admission'
 import type { AgentsDatabase } from '../../internal/database'
-import { askTiming, notifyApprovers } from '../../interrupts/hitl'
-import { approvalsForRun, expireInterrupts, requestInterrupt } from '../../interrupts/interrupts'
-import { toAgentArtifact, upsertArtifact } from '../../runs/artifacts'
+import { askTiming, notifyApprovers } from '../../interrupts/internal/hitl'
+import {
+  approvalsForRun,
+  expireInterrupts,
+  requestInterrupt,
+} from '../../interrupts/internal/interrupts'
+import { toAgentArtifact, upsertArtifact } from '../../runs/internal/artifacts'
 import {
   AgentCancelledError,
   type AgentRunParams,
@@ -131,8 +135,8 @@ import {
   runOnce,
   saveCheckpoint,
 } from '../../runs/internal/runs'
+import { nudgeSubject, subjectOf } from '../../runs/internal/subject'
 import { runActor } from '../../runs/run-actor'
-import { nudgeSubject, subjectOf } from '../../runs/subject'
 import { agentRunEvents } from '../../schema'
 import { abortableChatClient, watchCancel } from '../cancel'
 import {
@@ -143,11 +147,11 @@ import {
   wakeParent,
 } from '../children'
 import { withFanout } from '../fanout'
-import { attemptKeys, EffectKeyConflictError, effectKey } from '../keys'
 import { loopEventSink, recordingChatClient } from '../recording'
 import { createTurnJournal } from '../turns'
 import { checkRunVersion } from '../versions'
 import { createDecide } from './decisions'
+import { attemptKeys, EffectKeyConflictError, effectKey } from './keys'
 
 /** `step.do('execute', { retries: { limit } })` — the runtime counts attempts against the same number. */
 export const EXECUTE_RETRIES = 2

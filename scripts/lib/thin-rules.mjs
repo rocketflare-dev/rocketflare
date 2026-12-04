@@ -42,7 +42,7 @@ const API_KEYS = [
   'kit-ui/streams/sse',
   'kit-ui/streams/aguiStream',
   'kit-ui/streams/runAguiStream',
-  'kit-ui/streams/websocketClient',
+  'kit-ui/streams/internal/websocketClient',
 ]
 const QUERY_KEYS = ['kit-ui/api/query-keys', 'kit-ui/api/queryClient']
 /**
@@ -308,7 +308,7 @@ export function parse(file, text) {
  * - `api`     it talks to the server itself: imports the API client's callers (anything of
  *             kit-ui's `api/api-client` but its error type and toasts), a stream or socket
  *             transport (kit-ui's `streams/sse`, `streams/aguiStream`, `streams/runAguiStream`,
- *             `streams/websocketClient`, `@ag-ui/*`), or calls `fetch` / `new EventSource` / `new WebSocket`. Server calls
+ *             `streams/internal/websocketClient`, `@ag-ui/*`), or calls `fetch` / `new EventSource` / `new WebSocket`. Server calls
  *             live in a resource hook.
  *             Reading an error (`ApiError`, `isAiNotConfigured`) or raising a toast is not.
  * - `query`   it defines cache behaviour: a value import from `@tanstack/react-query`, or of the

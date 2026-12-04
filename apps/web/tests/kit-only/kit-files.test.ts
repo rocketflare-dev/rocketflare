@@ -24,7 +24,7 @@ import {
   parseKitKey,
 } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
-import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/units.mjs'
+import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/internal/units.mjs'
 import {
   checkoutScope,
   classifyFile,

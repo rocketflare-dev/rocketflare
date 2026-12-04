@@ -100,6 +100,8 @@
         "apps/*/scripts/**/*.ts",
         "apps/*/tests/**/*.ts",
         "apps/*/tests/**/*.tsx",
+        "packages/*/tests/**/*.ts",
+        "packages/*/tests/**/*.tsx",
         "packages/kit-tools/**/*.ts",
         "packages/kit-testkit/**/*.ts",
         "packages/kit-testkit/**/*.tsx"
@@ -117,6 +119,7 @@
         "apps/*/tests/**/*.ts",
         "apps/*/tests/**/*.tsx",
         "apps/web/src/plugins/*/tests/**",
+        "packages/*/tests/**",
         "packages/kit-testkit/**"
       ],
       "linter": {

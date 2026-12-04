@@ -133,7 +133,7 @@ same slots through `defineDomain`.
   `apps/web/tests/config/plugins.test.ts`, `apps/web/tests/config/plugin-api-load-order.test.ts`.
 - **The SDK imports nothing of the platform.** Its files take the neutral `Platform` from the
   context; the app's `@/plugins/api` is where the Cloudflare objects are accepted. Test:
-  `apps/web/tests/config/plugin-context-platform.test.ts`.
+  `packages/kit-sdk/tests/config/plugin-context-platform.test.ts`.
 - **`ui-wiring.ts` stays light.** It ships in the main bundle for every reader; it carries the nav
   and guard vocabulary and nothing that renders. The plugin UI kit never reaches the Home page
   through any import, type-only included. Test: `apps/web/tests/config/plugin-ui-kit-graph.test.ts`.
@@ -145,12 +145,19 @@ same slots through `defineDomain`.
 
 ## Testing it
 
-The package has no tests of its own yet. Until the tests move into their packages, they live in
-the app: `apps/web/tests/api/plugin-*.test.ts` (the contexts end to end, against the test
-database) and `apps/web/tests/config/plugin*.test.ts` (the seam's shape and import rules). A
-plugin's own tests use `@testkit/integration` and `@testkit/unit`.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
-- One file: `pnpm test api apps/web/tests/api/plugin-request-ctx.test.ts` (needs the test
-  database: `pnpm test:db:up`).
-- A guard: `pnpm test config apps/web/tests/config/plugins.test.ts`.
+`tests/api/` (6 files: the contexts end to end), `tests/config/` (3: the seam's shape) and
+`tests/ui/` (1). The app's plugin guard (`apps/web/tests/config/plugins.test.ts`) stays in the
+app. A plugin's own tests use `@testkit/integration` and `@testkit/unit`.
+
+- All of them: `pnpm test api config ui packages/kit-sdk/tests`.
+- One file: `pnpm test api packages/kit-sdk/tests/api/public-sites.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-sdk typecheck`.

@@ -1,5 +1,5 @@
 /**
- * `packages/kit-tools/bin/rename.mjs`'s pure half (`packages/kit-tools/src/setup/rename-lib.mjs`): name derivation, the ordered
+ * `packages/kit-tools/bin/rename.mjs`'s pure half (`packages/kit-tools/src/setup/internal/rename-lib.mjs`): name derivation, the ordered
  * replacement classes and the careful-row arithmetic. No database, no filesystem — the `config`
  * project. This file is on the tool's exclusion list precisely because it asserts on the kit's
  * own token strings.
@@ -9,7 +9,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { brandHue } from '../../../../packages/kit-tools/src/design/brand.mjs'
-import { themeTokens } from '../../../../packages/kit-tools/src/design/contrast.mjs'
+import { themeTokens } from '../../../../packages/kit-tools/src/design/internal/contrast.mjs'
 import {
   applyBrand,
   applyColour,
@@ -34,12 +34,12 @@ import {
   readCliNames,
   restartAppVersion,
   validateSlug,
-} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
   kitOnlyGlobs,
   matchesAny,
   stripKitOnlyHooks,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 describe('deriveNames', () => {
   it('derives snake, UPPER, display and the placeholder domain from a hyphenated slug', () => {
@@ -382,8 +382,8 @@ describe('exclusions', () => {
       'apps/web/src/ui/public/logo.svg',
       'apps/web/src/ui/public/favicon.svg',
       'packages/kit-tools/bin/rename.mjs',
-      'packages/kit-tools/src/setup/rename-lib.mjs',
-      'packages/kit-tools/src/setup/rename-lib.d.mts',
+      'packages/kit-tools/src/setup/internal/rename-lib.mjs',
+      'packages/kit-tools/src/setup/internal/rename-lib.d.mts',
       '.claude/skills/rf-adapt/SKILL.md',
       '.claude/skills/rf-adapt/checklist.md',
       '.rocketflare.json',

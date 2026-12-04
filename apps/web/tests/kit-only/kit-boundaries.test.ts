@@ -20,7 +20,8 @@ import {
   DECLARED_PACKAGE_ENTRIES,
   LEDGER_ENTRIES,
 } from '@rocketflare/kit-tools/plugins/internal/surface'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { importSpecifiers } from '@rocketflare/kit-tools/repository/source-roots'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { planChanged, selectTests } from '../../../../packages/kit-tools/src/gate/gate-changed.mjs'
 import { workspacePackages } from '../../../../packages/kit-tools/src/gate/gate-changed-git.mjs'
@@ -63,25 +64,42 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
 let result: Analysis
 
-/** The module basenames the kit's own tests import by a relative path (`../helpers/oauth`). */
-let testImportNames: Set<string> | null = null
-function testImports(): Set<string> {
-  if (testImportNames) return testImportNames
-  const names = new Set<string>()
+/**
+ * The kit files a test outside their package imports (a static or dynamic import, a `vi.mock`):
+ * the app's tests and every package's (`packages/<id>/tests/`), which the scan does not read.
+ */
+let testReached: Set<string> | null = null
+function testReach(): Set<string> {
+  if (testReached) return testReached
+  const out = new Set<string>()
   const walk = (dir: string) => {
     for (const e of readdirSync(dir, { withFileTypes: true })) {
       const at = path.join(dir, e.name)
       if (e.isDirectory()) walk(at)
-      else if (/\.test\.tsx?$/.test(e.name))
-        for (const m of readFileSync(at, 'utf8').matchAll(
-          /from '(?:\.{1,2}\/|@rocketflare\/kit-testkit\/)[^']*?([\w-]+)'/g
-        ))
-          names.add(m[1])
+      else if (/\.tsx?$/.test(e.name)) {
+        const rel = path.relative(REPO_ROOT, at).split(path.sep).join('/')
+        const code = readFileSync(at, 'utf8')
+        const specifiers = [
+          ...importSpecifiers(code, rel).map(s => s.specifier),
+          ...[...code.matchAll(/vi\.(?:mock|doMock|importActual)\(\s*['"]([^'"]+)['"]/g)].map(
+            m => m[1] as string
+          ),
+        ]
+        const own = /^packages\/(kit-[a-z-]+)\//.exec(rel)?.[1]
+        for (const s of specifiers) {
+          const target = importTarget(rel, s, { repoRoot: REPO_ROOT })
+          if (target && !(own && target.startsWith(`packages/${own}/`))) out.add(target)
+        }
+      }
     }
   }
-  walk(path.join(REPO_ROOT, 'apps/web/tests'))
-  testImportNames = names
-  return names
+  for (const app of ['web', 'cli', 'evals']) walk(path.join(REPO_ROOT, 'apps', app, 'tests'))
+  for (const pkg of readdirSync(path.join(REPO_ROOT, 'packages'))) {
+    const tests = path.join(REPO_ROOT, 'packages', pkg, 'tests')
+    if (existsSync(tests)) walk(tests)
+  }
+  testReached = out
+  return out
 }
 beforeAll(() => {
   result = analyse(REPO_ROOT)
@@ -232,13 +250,11 @@ describe('the entry lists', () => {
       result.edges.filter(e => e.fromGroup !== e.toGroup).map(e => `${e.toGroup}\0${e.to}`)
     )
     for (const id of ids) {
-      // The test kit's kit-internal helpers are the ones the kit's own tests import (Q15 of the
-      // Phase B2 design). Those tests live in apps/web/tests, outside every package, so for the
-      // test kit a test importing the module (by its package name) is the reach.
-      const reachedBy =
-        id === 'kit-testkit'
-          ? (file: string) => testImports().has(path.posix.basename(file).replace(/\.tsx?$/, ''))
-          : (file: string) => reached.has(`${id}\0${file}`)
+      // A kit-internal module is reached by another kit package's code, or by a test outside its
+      // package: the test kit's helpers are what the kit's own tests import (Q15 of the Phase B2
+      // design), and a module the app's conformance tests or another package's tests import is
+      // kit-internal rather than public (tests in their packages).
+      const reachedBy = (file: string) => reached.has(`${id}\0${file}`) || testReach().has(file)
       for (const row of packageEntries(id).filter(r => r.tier === 'kit-internal')) {
         expect(reachedBy(row.file), `${id} ${row.subpath}`).toBe(true)
       }

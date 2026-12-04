@@ -33,6 +33,7 @@ export function sourceRoots(
 ): string[]
 export function packageSpecifierTarget(specifier: unknown): string | null
 export function isAppAlias(specifier: unknown): boolean
+export function isPackageTest(rel: string): boolean
 export function packageImportProblem(importer: string, specifier: unknown): string | null
 export function importSpecifiers(
   code: string,

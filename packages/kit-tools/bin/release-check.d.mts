@@ -5,7 +5,7 @@
  * `main` is deliberately absent: it is the CLI, guarded by `import.meta.url === process.argv[1]`,
  * and nothing should be importing it.
  */
-import type { Deployability } from '../src/upgrade/upgrade-lib.d.mts'
+import type { Deployability } from '../src/upgrade/internal/upgrade-lib.d.mts'
 
 export const USAGE: string
 

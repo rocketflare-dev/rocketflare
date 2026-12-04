@@ -33,7 +33,7 @@ import type { RoleMatrix } from '@rocketflare/kit-core/permissions/roles'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
-import { type RunMeter, remainingBudget } from '../budgets/meter'
+import { type RunMeter, remainingBudget } from '../budgets/internal/meter'
 import type { AgentsConfig } from '../config'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
@@ -45,7 +45,7 @@ import {
   requestCancel,
   runOnce,
 } from '../runs/internal/runs'
-import { subjectOf } from '../runs/subject'
+import { subjectOf } from '../runs/internal/subject'
 import { type AgentRunRow, agentRuns } from '../schema'
 
 export { wakeParent } from '../runs/internal/runs'

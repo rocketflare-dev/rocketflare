@@ -20,14 +20,12 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { RESERVED_PLUGIN_IDS } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { planTests } from '@rocketflare/kit-tools/gate/internal/test-plan'
+import { recipeProblems } from '@rocketflare/kit-tools/plugins/internal/examples-lib'
+import { readManifest } from '@rocketflare/kit-tools/repository/internal/manifest'
 import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
-import { describe, expect, it } from 'vitest'
-import rawManifest from '../../../../.rocketflare.json'
-import { planTests } from '../../../../packages/kit-tools/src/gate/test-plan.mjs'
-import { recipeProblems } from '../../../../packages/kit-tools/src/plugins/examples-lib.mjs'
-import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
-import { KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
-import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+import { KIT } from '@rocketflare/kit-tools/setup/internal/rename-lib'
+import type { Manifest } from '@rocketflare/kit-tools/upgrade/internal/upgrade-lib'
 import {
   classifyPath,
   commandNamesKitOnly,
@@ -35,7 +33,9 @@ import {
   KIT_ONLY_PROJECT,
   kitOnlyGlobs,
   matchesAny,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '@rocketflare/kit-tools/upgrade/internal/upgrade-lib'
+import { describe, expect, it } from 'vitest'
+import rawManifest from '../../../../.rocketflare.json'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const committed = rawManifest as unknown as Manifest
@@ -156,7 +156,7 @@ describe('never-port and manual lists', () => {
     // Such a file is untranslated in an adopted tree. Porting it TRANSLATED would apply a patch
     // whose context cannot match — a silent, guaranteed conflict.
     const { EXCLUDED_PATHS, EXCLUDED_PREFIXES } = await import(
-      '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+      '@rocketflare/kit-tools/setup/internal/rename-lib'
     )
     const excluded = [
       // Only entries that still exist: the list keeps a couple of paths from older layouts so an

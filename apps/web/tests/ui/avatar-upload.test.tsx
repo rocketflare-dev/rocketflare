@@ -5,6 +5,7 @@
  * avatar via `PATCH /api/me`.
  */
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
+import { uploadCalls, uploadRoutes } from '@rocketflare/kit-testkit/fixtures/upload-routes'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Profile from '@/ui/pages/Profile'
@@ -16,7 +17,6 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
-import { uploadCalls, uploadRoutes } from './helpers/uploads'
 
 const FILE_ID = '99999999-9999-4999-8999-999999999999'
 

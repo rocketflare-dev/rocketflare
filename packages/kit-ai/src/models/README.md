@@ -112,7 +112,7 @@ resolved here.
 - **Per-tenant request defaults live in the adapter**, never at call sites. Thinking is OFF unless
   a config turns it on; `reconcileThinking` drops a BUDGET on a forced tool choice and lifts
   `max_tokens`. What a MODEL accepts is `modelTraits(provider, model)`: never branch on a model id
-  anywhere else; a new model is a row in `apps/web/tests/config/model-traits.test.ts`.
+  anywhere else; a new model is a row in `packages/kit-contracts/tests/config/model-traits.test.ts`.
 - **Reasoning stays in the loop.** A `reasoning` block is replayed verbatim within a tool loop and
   kept in checkpoints, never written to chat history; editing an earlier assistant turn
   invalidates its signature, so transcripts are append-only.
@@ -120,9 +120,9 @@ resolved here.
   new cross-cutting concern is another wrapper, never a fork of the adapter.
 - **Adding a provider:** an enum value in `@rocketflare/kit-contracts/ai/config` (appended last) →
   a `PROVIDERS` entry → an adapter branch in `internal/client.ts` → a case in
-  `apps/web/tests/config/ai-client.test.ts`.
+  `packages/kit-ai/tests/config/ai-client.test.ts`.
 
 ## Tests
 
-`apps/web/tests/config/ai-client.test.ts`, `model-traits.test.ts`, `rerank.test.ts` and
-`decisions.test.ts` under `apps/web/tests/config/`; `apps/web/tests/api/agent-models.test.ts`.
+`packages/kit-ai/tests/config/ai-client.test.ts`, `model-traits.test.ts`, `rerank.test.ts` and
+`decisions.test.ts` under `apps/web/tests/config/`; `packages/kit-ai/tests/api/agent-models.test.ts`.

@@ -39,9 +39,9 @@
  * - NOT THE RUNTIME'S: what a caller sees with no runtime at all. The member is then `null`, the
  *   adapters refuse it (`AiError` `unavailable`) and the resolver falls through to the keyed
  *   providers and then 503 `ai_not_configured`: kit-ai's rules, the same whatever the runtime
- *   (`tests/config/platform-ai.test.ts`, the resolver's tests).
+ *   (`packages/kit-platform-cloudflare/tests/config/platform-ai.test.ts`, the resolver's tests).
  *
- * Cloudflare details (`tests/config/platform-ai.test.ts`, "Cloudflare: …"): `platform.ai` IS the
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-ai.test.ts`, "Cloudflare: …"): `platform.ai` IS the
  * `AI` binding (the toml's `[ai]`), `null` without it (the zero-spend switch, `DEV_WORKERS_AI=off`).
  */
 

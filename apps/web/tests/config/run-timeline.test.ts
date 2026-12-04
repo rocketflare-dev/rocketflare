@@ -7,6 +7,16 @@
 import type { JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import {
+  fieldsFromJsonSchema,
+  initialValuesFor,
+  submittableValues,
+} from '@rocketflare/kit-ui/components/agents/fields/internal/schemaFields'
+import {
+  INPUT_VALUE_PREVIEW_CHARS,
+  summariseInput,
+} from '@rocketflare/kit-ui/components/agents/internal/inputSummary'
+import { expiryState } from '@rocketflare/kit-ui/components/agents/interrupts/internal/expiry'
+import {
   buildTimeline,
   defaultExpanded,
   groupTimeline,
@@ -20,16 +30,6 @@ import {
 } from '@rocketflare/kit-ui/components/agents/timeline/timelineModel'
 import { describe, expect, it, vi } from 'vitest'
 import { formFor, jsonForm } from '@/ui/pages/agents/forms'
-import {
-  fieldsFromJsonSchema,
-  initialValuesFor,
-  submittableValues,
-} from '../../../../packages/kit-ui/src/components/agents/fields/schemaFields'
-import {
-  INPUT_VALUE_PREVIEW_CHARS,
-  summariseInput,
-} from '../../../../packages/kit-ui/src/components/agents/inputSummary'
-import { expiryState } from '../../../../packages/kit-ui/src/components/agents/interrupts/expiry'
 
 const at = (s: number) => new Date(`2025-06-01T00:00:${String(s).padStart(2, '0')}Z`)
 const eid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`

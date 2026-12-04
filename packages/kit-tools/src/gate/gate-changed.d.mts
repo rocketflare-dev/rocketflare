@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `gate-changed.mjs` (the workspace has no `allowJs`). Keep in step with
- * the exports there; `apps/web/tests/kit-only/gate-changed.test.ts` typechecks against this.
+ * the exports there; `packages/kit-tools/tests/config/gate-changed.test.ts` typechecks against this.
  */
 
 export interface WorkspacePackage {

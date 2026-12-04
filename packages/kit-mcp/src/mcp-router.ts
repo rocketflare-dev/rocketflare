@@ -38,10 +38,10 @@ import { platformActingAs } from '@rocketflare/kit-core/jobs/internal/job-actor'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { cors } from 'hono/cors'
 import { createMiddleware } from 'hono/factory'
-import { McpChallengeError, resolveMcpCaller } from './caller'
+import { McpChallengeError, resolveMcpCaller } from './internal/caller'
 import { mcpResourceMetadataUrl, mcpResourceUrl, touchMcpGrant } from './internal/tokens'
+import { mcpToolsFor } from './internal/tools'
 import { buildMcpServer } from './server'
-import { mcpToolsFor } from './tools'
 
 export const mcpRouter = createRouter()
 

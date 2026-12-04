@@ -7,7 +7,7 @@
  * edge of a kit unit names a unit still in the list.
  *
  * Kit-only: it composes the kit's exact makeup (both units present, then taken out). That chat
- * still answers a turn without the knowledge unit is `tests/api/chat-without-knowledge.test.ts`
+ * still answers a turn without the knowledge unit is `packages/kit-ai/tests/api/chat-without-knowledge.test.ts`
  * (it needs the database); that the result compiles and passes is the scratch-copy proof in
  * `docs/plans/hybrid-kit-1-0-phase-b1.md`.
  */
@@ -29,8 +29,8 @@ import {
   planRemoval,
   removableSurfaces,
   requiredBy,
-} from '../../../../packages/kit-tools/src/plugins/examples-lib.mjs'
-import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+} from '../../../../packages/kit-tools/src/plugins/internal/examples-lib.mjs'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
 import { emptyDatabase } from './fixtures/empty-database'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')

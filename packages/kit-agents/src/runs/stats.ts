@@ -23,7 +23,7 @@ import { and, desc, eq, gte, inArray, isNull, type SQL, sql } from 'drizzle-orm'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
 import { agentRuns } from '../schema'
-import { type RunCaller, visibleRunsSql } from './visibility'
+import { type RunCaller, visibleRunsSql } from './internal/visibility'
 
 export async function agentStats(
   db: AgentsDatabase,

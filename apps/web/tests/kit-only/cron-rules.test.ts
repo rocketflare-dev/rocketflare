@@ -16,7 +16,7 @@ import {
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
-import { parseToml } from '../../../../packages/kit-tools/src/repository/toml-lite.mjs'
+import { parseToml } from '../../../../packages/kit-tools/src/repository/internal/toml-lite.mjs'
 import { withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')

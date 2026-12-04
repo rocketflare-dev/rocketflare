@@ -111,14 +111,21 @@ The repo's **non-negotiables** are listed in `CLAUDE.md`; the ones contributors 
 ### <a name="running-tests"></a> Running tests
 
 Tests run under Node against the real Hono app and a **real Postgres** on port 5433
-(`pnpm test:db:up`; a database per checkout, so worktrees never share one), never a mock database. `apps/web/vitest.config.ts` defines four projects:
+(`pnpm test:db:up`; a database per checkout, so worktrees never share one), never a mock database. `apps/web/vitest.config.ts` defines the projects; the main ones:
 
 | Project | Needs a database | Covers |
 |---|---|---|
 | `api` | yes | routes, services, queue consumers, Workflow steps, cron tasks, the Durable Object's RPC |
 | `api-isolated` | yes | the same, for files marked `// @vitest-isolate` (they mock modules or globals) |
 | `ui` | no (jsdom) | components, hooks, providers, streaming and websocket clients |
-| `config` | no | wrangler parity, env schema, permissions matrix, dashboard templates, pure helpers |
+| `config` | no | wrangler parity, env schema, permissions matrix, pure helpers, the tooling |
+| `kit-only`, `kit-only-ui` | no | the kit repository's own tests (`apps/web/tests/kit-only/`), never in a copy |
+
+A kit package's tests live in it, `packages/<id>/tests/{api,ui,config}`, and run in these
+projects beside the app's (kit-cli's run in `apps/cli`, kit-evals' in `apps/evals`). A test
+reaches its own package by a relative path and another package only by its public or `internal/`
+entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
+names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`.
 
 ```bash
 pnpm test                       # every package
@@ -182,7 +189,7 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    that release alone, and the note opens with the notice that says so, which is also its
    `CHANGELOG.md` line and so the one line an old copy's update check shows. `replant: true` on any
    other version is refused, and every release after 1.0.0 is held to the rule again. When the
-   replant skill ships, update `REPLANT_GUIDE` (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`), the one place
+   replant skill ships, update `REPLANT_GUIDE` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`), the one place
    that points at it.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
@@ -288,8 +295,10 @@ package, no module to two lists, every kit-internal module to an importer in ano
 the published plugin UI entries (`@/plugins/api/ui`, `ui-kit`, `ui-wiring`) to kit-ui's public
 modules, and the plugin entries to the plugin surface (`LEDGER_ENTRIES` in a package are public
 there, and `DECLARED_PACKAGE_ENTRIES` is `DECLARED_ENTRIES` under the subpath mapping). Tests
-outside the lint's scope (`tests/{api,ui,config,driver}/`, `apps/cli/tests`) may reach any
-module: they move with their package.
+are outside the lint's scope (`packages/*/tests/**` and the app's `tests/`):
+`tests/kit-only/test-imports.test.ts` holds them instead, to their own package by a relative path
+and another's public and kit-internal entries only, and a kit-internal module reached only by a
+package's tests counts as reached.
 The ratchet covers the kit's files and the plugins it
 vendors (a plugin surface whose source is the kit repository itself, the rule `pnpm plugin`
 uses: `example-feature`); a plugin installed on top, as CI's plugin gate installs the published
@@ -299,9 +308,8 @@ work inventory for the move; `--matrix` is every import between groups, legal an
 evidence for the order. The platform package sits above every platform-neutral server package
 (it implements kit-core's `Platform`; only the shell imports it). The gate runs it as
 `tests/kit-only/kit-boundaries.test.ts`, which reads the tree, so `pnpm gate --changed` selects it
-for any change in the map's scope (a test there pins that). Known gaps: the kit's own tests
-(`tests/{api,ui,config,driver}/`) are outside the lint, so they may still reach a private module;
-the app's shell is held to the lists here, but a copy runs none of this, so a copy's shell
+for any change in the map's scope (a test there pins that). Known gaps: the
+app's shell is held to the lists here, but a copy runs none of this, so a copy's shell
 imports go unchecked; a Cloudflare type reached through a value's inferred type or a namespace import is not
 followed; a dynamic import with a computed specifier is listed, not checked; a binding read off
 an object under another name (`const e = c.env; e.FILES`) is not seen.
@@ -337,7 +345,7 @@ surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm desig
 guard (`packages/kit-*/**` is steered like core), and `.rocketflare.json` (`packages/kit-*/**` is
 core). The app alias is refused twice: `packageBoundaryPlugin` in `vite.config.ts` and
 `vitest.config.ts` fails a package file importing it, at build and in tests, and each package
-typechecks on its own in the gate (`pnpm -r typecheck`): `tests/config/package-typecheck.test.ts`
+typechecks on its own in the gate (`pnpm -r typecheck`): `packages/kit-tools/tests/config/package-typecheck.test.ts`
 requires a `typecheck` script of `tsc --noEmit` over a tsconfig with no `paths`, no `baseUrl` and
 an explicit `types`, so a package cannot borrow the app's alias or Node's types. Every widening is
 proven on a fixture tree in the OS temp directory; a checkout with no package scans what it did
@@ -526,7 +534,7 @@ included.
 
 Before the ok line, an installed plugin's imports past the entries are listed and never fail
 (`recorded` when in `PUBLISHED_PLUGIN_CROSSINGS`, `NEW` otherwise). The three known violations
-are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/tools.ts` naming the global `Cloudflare`
+are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/internal/tools.ts` naming the global `Cloudflare`
 type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
 is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/documents/reindex.ts` (inference → knowledge).
 

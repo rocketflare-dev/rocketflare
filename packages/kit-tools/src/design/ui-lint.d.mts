@@ -1,4 +1,4 @@
-/** Types for `ui-lint.mjs` (no `allowJs`); `apps/web/tests/config/ui-lint-lib.test.ts` typechecks against this. */
+/** Types for `ui-lint.mjs` (no `allowJs`); `packages/kit-tools/tests/config/ui-lint-lib.test.ts` typechecks against this. */
 export type UiSeverity = 'ban' | 'reflex'
 export interface UiRule {
   severity: UiSeverity

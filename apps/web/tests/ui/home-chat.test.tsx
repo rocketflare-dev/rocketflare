@@ -5,8 +5,8 @@
 import { fireEvent, screen } from '@testing-library/react'
 import { Route, Routes, useLocation } from 'react-router'
 import { describe, expect, it } from 'vitest'
+import { kitUi } from '@/ui/kit'
 import HomeComposer, { friendlyTitle, suggestedPrompts } from '@/ui/pages/chat/HomeComposer'
-import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import { at, DOC, member, renderSection, summary } from './helpers/home-summary'
 import {
   IDS,
@@ -15,6 +15,9 @@ import {
   renderWithProviders,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// The kit's query families as the app's UI assembly merges them: the app's view of the keys.
+const { queryKeys } = kitUi
 
 describe('HomeComposer', () => {
   it('reads a machine-made title as nothing, and a file name as words', () => {

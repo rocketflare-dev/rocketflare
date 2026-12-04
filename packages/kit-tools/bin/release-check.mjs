@@ -38,7 +38,7 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PLUGIN_MANIFEST_FILE } from '../src/plugins/internal/plugin-lib.mjs'
-import { MANIFEST_FILE } from '../src/repository/manifest.mjs'
+import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
 import { aiBindingWarnings } from '../src/setup/bootstrap-lib.mjs'
 import {
   behaviourFiles,
@@ -54,7 +54,7 @@ import {
   noteLengthWarning,
   noteProblems,
   VERSION_RE,
-} from '../src/upgrade/upgrade-lib.mjs'
+} from '../src/upgrade/internal/upgrade-lib.mjs'
 
 /** Where this SCRIPT lives — the last resort, and what the exported helpers default to. */
 const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
@@ -244,7 +244,7 @@ function subdirOf(manifestFile) {
 }
 
 /**
- * The note schema is `noteProblems` in `packages/kit-tools/src/upgrade/upgrade-lib.mjs` — this is the I/O around it.
+ * The note schema is `noteProblems` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs` — this is the I/O around it.
  *
  * It used to be stated here in full, and separately in `upgrade-notes.test.ts`, and the two had
  * drifted: the test accepted a surface a later release RETIRED, this did not, so the tag gate

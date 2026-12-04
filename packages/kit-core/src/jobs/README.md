@@ -15,8 +15,8 @@ How jobs, cron and the actor stamp fit the whole app: `docs/CONCEPTS.md` §5.
 | `validated-jobs.ts` | `jobsWithContracts`, `platformWithContracts` |
 
 A job's handler is not here: it sits in the area that owns the job, named after its type
-(`src/email/email-send.ts`, `src/activity/activity-record.ts`, `src/events/event-deliver.ts`,
-`src/org/tenant-purge.ts`), and its package's `unit.ts` registers it.
+(`src/email/email-send.ts`, `src/activity/activity-record.ts`, `src/events/internal/event-deliver.ts`,
+`src/org/internal/tenant-purge.ts`), and its package's `unit.ts` registers it.
 
 ## Cron
 
@@ -42,7 +42,7 @@ registers. The Worker's
 entry is `queueHandler(kit)` (kit-platform-cloudflare's `queue.ts`): it routes `batch.queue` by
 prefix (`isJobsQueue(name, cfg)`: `<APP_SLUG>-jobs`, because the name differs per environment), wraps the `MessageBatch`, and
 builds the batch's platform once. Nothing here names a Cloudflare type
-(`apps/web/tests/config/platform-jobs.test.ts`). `validated-jobs.ts` (`jobsWithContracts`,
+(`packages/kit-platform-cloudflare/tests/config/platform-jobs.test.ts`). `validated-jobs.ts` (`jobsWithContracts`,
 `platformWithContracts`) is what makes every `platform.jobs` a caller holds validate against the
 app's contracts on send: the app applies it where it builds its platform (`kit.platform`), and so
 does the test kit. Work over ~30 s or with multiple steps is a Workflow, not a
@@ -55,7 +55,7 @@ job.
   module in the area that owns the job, named after its type (`email.send` →
   `src/email/email-send.ts`), and its entry in its package's unit (`unit.ts` at the package root:
   kit-core's, kit-ai's). **There is no `runHandler` switch**: each unit's mapped
-  type is checked against its own types, and `apps/web/tests/config/units-dispatch.test.ts` checks every
+  type is checked against its own types, and `packages/kit-core/tests/config/units-dispatch.test.ts` checks every
   `JOB_TYPES` entry has exactly one handler across `kit.units`. A plugin's variants are
   `SharedPlugin.jobs`, its handlers `ServerPlugin.jobHandlers`, checked against the types IT
   declared
@@ -113,11 +113,11 @@ job.
   (`dead_letter_queue` in both tomls: `<app>-jobs-dlq`, `-dlq-staging`). Nothing consumes it — a
   consumer there would match `isJobsQueue` and reprocess it — so a handler must leave its rows in
   a state a person can recover from (`failed` + Retry, a re-requestable job), never half-written
-- `event.deliver` (`src/events/event-deliver.ts`) is ONE subscriber of one `plugin_events` row: `{ tenantId, eventId,
+- `event.deliver` (`src/events/internal/event-deliver.ts`) is ONE subscriber of one `plugin_events` row: `{ tenantId, eventId,
   subscriber }`, never the payload. It re-reads the row under the tenant, re-validates, and calls
   that subscriber only; a missing row (pruned, other tenant) or subscriber is acked, a 4xx
   `ApiError` is acked, anything else throws and retries. Queued by `emitEvent`, never by hand
-- `tenant.purge` (`src/org/tenant-purge.ts`) is the out-of-database half of deleting a tenant: the payload (id + slug) is all
+- `tenant.purge` (`src/org/internal/tenant-purge.ts`) is the out-of-database half of deleting a tenant: the payload (id + slug) is all
   it will ever have — the row is gone. It runs every plugin's `onTenantDeleted` first (each
   try/caught) then `purgeTenantObjects` (pages `tenants/<id>/` with `listPage` + `deleteMany`). An
   R2 error throws and is retried; everything in it is idempotent

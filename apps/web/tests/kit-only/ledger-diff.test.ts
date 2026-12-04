@@ -22,7 +22,7 @@ import {
   fragmentProblems,
   noteProblems,
   parseNote,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import {
   checkExports,
   type Declaration,

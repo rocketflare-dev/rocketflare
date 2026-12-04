@@ -15,7 +15,7 @@
  * **No signatures, and no type checker.** The names come from a parser (`oxc-parser`, through
  * `packages/kit-tools/src/repository/module-exports.mjs`), which follows the barrels' re-exports to each declaration's
  * syntax. A moved-symbol suggestion needs only a name; an agent wanting a signature reads the entry
- * barrel itself. `apps/web/tests/kit-only/plugin-surface.test.ts` proves the parser lists exactly
+ * barrel itself. `packages/kit-tools/tests/config/plugin-surface.test.ts` proves the parser lists exactly
  * what the type checker did.
  *
  * **Two files, one surface.** `plugin-surface.json` is the surface, and the only file `readLedger`

@@ -29,8 +29,7 @@ import {
   publicSitesProblems,
   PUBLIC_SITES_WORKER_FIRST as WRITTEN_WORKER_FIRST,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
-import { describe, expect, it } from 'vitest'
-import { patchToml } from '../../../../packages/kit-tools/src/provision/patch-toml'
+import { patchToml } from '@rocketflare/kit-tools/provision/internal/patch-toml'
 import {
   pluginBindingBlocks,
   pluginMigrationBlocks,
@@ -40,11 +39,9 @@ import {
   readPluginResources,
   siteHostsFromToml,
   validatePluginManifest,
-} from '../../../../packages/kit-tools/src/provision/plugin-resources'
-import {
-  pluginSurfaces,
-  readManifest,
-} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+} from '@rocketflare/kit-tools/provision/internal/plugin-resources'
+import { pluginSurfaces, readManifest } from '@rocketflare/kit-tools/repository/internal/manifest'
+import { describe, expect, it } from 'vitest'
 
 type Toml = Record<string, unknown>
 type Row = Record<string, unknown>

@@ -41,7 +41,7 @@ the `expire#N` call must not.
 A fixed `'execute'` called a second time replays the first call's cached result: the run re-asks
 the question it already had answered, and the bug reads as "the agent ignored my approval".
 `apps/web/tests/api/agent-run-workflow.test.ts` asserts the recorded names are distinct per round,
-and `apps/web/tests/api/agent-run-engine.test.ts` runs the body on an engine that replays it
+and `packages/kit-agents/tests/api/agent-run-engine.test.ts` runs the body on an engine that replays it
 (`RecordingRunEngine.serve`), where a repeated name answers its recorded result exactly as on
 Workflows.
 
@@ -208,4 +208,4 @@ seeded tenants only: it holds the input and the model turns). Then choose `onVer
 `agent-run-runtime.test.ts`, `agent-durable-loop.test.ts`, `agent-decisions.test.ts`,
 `agent-children.test.ts`, `agent-versions.test.ts`, `agent-replay.test.ts`,
 `agent-run-no-provider.test.ts` and `agent-recordings.test.ts` under `apps/web/tests/api/`;
-`apps/web/tests/config/agent-recording.test.ts` and `agent-loop-journal.test.ts`.
+`packages/kit-agents/tests/config/agent-recording.test.ts` and `agent-loop-journal.test.ts`.

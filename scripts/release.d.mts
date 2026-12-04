@@ -11,7 +11,7 @@ import type {
   DefaultPluginEntry,
   Manifest,
   ResolvedDefaultPlugin,
-} from '../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+} from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 
 export const USAGE: string
 

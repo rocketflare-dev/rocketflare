@@ -9,7 +9,7 @@
  *
  * - the workspace package scope `@rocketflare/` (the packages' names, settled in Phase B);
  * - a name the rename keeps — `KIT.preserved`, its upstream and site patterns, `KIT.fixed` and
- *   `KIT.fixedPatterns` (`packages/kit-tools/src/setup/rename-lib.mjs`) — each with its reason in `FIXED` below,
+ *   `KIT.fixedPatterns` (`packages/kit-tools/src/setup/internal/rename-lib.mjs`) — each with its reason in `FIXED` below,
  *   which a test holds to `KIT.fixed` and `KIT.fixedPatterns` in both directions;
  * - a STOPPED name: one the rename still translates, because a copy holds data under its own
  *   spelling and no migration path is in place yet (each with that reason);
@@ -26,7 +26,7 @@ import {
   applyReplacements,
   deriveNames,
   KIT,
-} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
   checkoutScope,
   classifyFile,
@@ -101,12 +101,13 @@ const STOPPED: readonly { file: string; text: string; reason: string }[] = [
 const FILES: Record<string, string> = {
   // The kit tooling names the kit it manages, its repository, its manifest and its rename.
   'packages/kit-tools/bin/rename.mjs': 'the rename: names the kit it renames from',
-  'packages/kit-tools/src/setup/rename-lib.mjs': 'the rename’s tokens are the kit’s names',
-  'packages/kit-tools/src/setup/rename-lib.d.mts': 'the rename’s tokens are the kit’s names',
+  'packages/kit-tools/src/setup/internal/rename-lib.mjs': 'the rename’s tokens are the kit’s names',
+  'packages/kit-tools/src/setup/internal/rename-lib.d.mts':
+    'the rename’s tokens are the kit’s names',
   'packages/kit-tools/bin/detach.sh': 'detaches a copy from the kit’s repository',
-  'packages/kit-tools/src/upgrade/upgrade-lib.mjs':
+  'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs':
     'ports kit releases: names the kit and its manifest',
-  'packages/kit-tools/src/upgrade/upgrade-lib.d.mts': 'ports kit releases',
+  'packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts': 'ports kit releases',
   'packages/kit-tools/bin/release-check.mjs': 'the kit’s release gates',
   'packages/kit-tools/bin/bootstrap.mjs': 'the kit’s bootstrap: names the kit in its output',
   'packages/kit-tools/bin/bootstrap.sh': 'the kit’s bootstrap',
@@ -120,23 +121,25 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/bin/guard.mjs': 'the kit-core guard',
   'packages/kit-tools/src/guard/kit-guard-lib.mjs': 'the kit-core guard',
   'packages/kit-tools/src/guard/kit-guard-lib.d.mts': 'the kit-core guard',
-  'packages/kit-tools/src/guard/kit-guard-rules.mjs': 'the kit-core guard',
+  'packages/kit-tools/src/guard/internal/kit-guard-rules.mjs': 'the kit-core guard',
   'packages/kit-tools/bin/update-check.mjs': 'tells a copy about a newer kit release',
   'packages/kit-tools/src/upgrade/update-check-lib.mjs': 'tells a copy about a newer kit release',
-  'packages/kit-tools/src/repository/manifest.mjs': 'reads the kit manifest (`.rocketflare.json`)',
-  'packages/kit-tools/src/repository/manifest.d.mts': 'reads the kit manifest',
+  'packages/kit-tools/src/repository/internal/manifest.mjs':
+    'reads the kit manifest (`.rocketflare.json`)',
+  'packages/kit-tools/src/repository/internal/manifest.d.mts': 'reads the kit manifest',
   'packages/kit-tools/bin/security-sandbox.mjs': 'the kit’s security-audit sandbox',
-  'packages/kit-tools/src/plugins/units.mjs': 'the unit boundary check names the kit’s own units',
+  'packages/kit-tools/src/plugins/internal/units.mjs':
+    'the unit boundary check names the kit’s own units',
   'packages/kit-tools/src/repository/source-roots.mjs': 'kit tooling',
   'packages/kit-tools/src/repository/git-lib.mjs': 'kit tooling',
   'packages/kit-tools/src/repository/json-format.mjs': 'kit tooling',
   'packages/kit-tools/src/gate/biome-run.mjs': 'kit tooling',
   'packages/kit-tools/src/design/brand.mjs': 'the brand tooling names the kit’s palette',
-  'packages/kit-tools/src/design/contrast.mjs': 'kit tooling',
+  'packages/kit-tools/src/design/internal/contrast.mjs': 'kit tooling',
   'packages/kit-tools/src/setup/prereqs.sh': 'kit tooling',
   'packages/kit-tools/bin/dev-db.mjs': 'the dev database tooling names the kit’s containers',
   'packages/kit-tools/src/provision/cloudflare-dns.ts': 'provisioning tooling',
-  'packages/kit-tools/src/provision/patch-toml.ts': 'provisioning tooling',
+  'packages/kit-tools/src/provision/internal/patch-toml.ts': 'provisioning tooling',
 }
 
 interface Allow {

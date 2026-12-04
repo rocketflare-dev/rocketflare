@@ -46,16 +46,16 @@ import {
   listReviewItems,
   type ReviewReader,
   readDocumentFacts,
-} from './facts-read'
+} from './internal/facts-read'
+import { factsForQuery } from './internal/lookup'
 import type { EntityTypeUnit } from './internal/registry'
-import { factsForQuery } from './lookup'
 import {
   keepEntitySeparate,
   mergeEntity,
   promoteCandidates,
   promoteEntity,
   reviewFact,
-} from './review'
+} from './internal/review'
 
 /** The feature these entry points serve; off for the tenant = the surface does not exist. */
 const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts'

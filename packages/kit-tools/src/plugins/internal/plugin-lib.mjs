@@ -1,7 +1,7 @@
 /**
  * The pure half of `packages/kit-tools/bin/plugin.mjs` (D31, Phase B): the plugin id rules, the six barrel
  * lines, the file-root classification, the requirement check, the surface builder and the plan
- * text. No I/O and nothing runs at import time, so `apps/web/tests/kit-only/plugin-lib.test.ts` can
+ * text. No I/O and nothing runs at import time, so `packages/kit-tools/tests/config/plugin-lib.test.ts` can
  * drive every rule against a FIXTURE — which matters because most of them are rules about a plugin
  * this checkout does not have installed.
  *
@@ -19,8 +19,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { kitFile } from '../../repository/kit-files.mjs'
 import { repoPathProblem } from '../../repository/repo-paths.mjs'
-import { KIT } from '../../setup/rename-lib.mjs'
-import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/upgrade-lib.mjs'
+import { KIT } from '../../setup/internal/rename-lib.mjs'
+import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/internal/upgrade-lib.mjs'
 import { pluginDevProblems } from '../plugin-dev.mjs'
 import { shapeExceptionProblems } from '../plugin-shape.mjs'
 import { sortManifestProblems } from '../plugin-sort.mjs'
@@ -1109,7 +1109,7 @@ export function classifyPluginFile(relPath, id, { skills = [], hostFiles = [] } 
  * The binding types provisioning knows how to write (D31, decision 12).
  *
  * **This list exists twice and the duplication is pinned, not silent.**
- * `packages/kit-tools/src/provision/plugin-resources.ts` owns the TypeScript half and is what
+ * `packages/kit-tools/src/provision/internal/plugin-resources.ts` owns the TypeScript half and is what
  * `pnpm provision cloudflare <env>` reads; this is the `.mjs` half, because `packages/kit-tools/bin/plugin.mjs`
  * runs under plain Node and cannot import a `.ts` module. `plugin-lib.test.ts` asserts the two are
  * identical, so narrowing or widening one without the other fails the suite. Checking it HERE is
@@ -3873,7 +3873,7 @@ export function deprecatedServerMembers(source) {
 /**
  * The tool-name rule every surface accepts — a copy of `MCP_TOOL_NAME_PATTERN` in
  * `packages/shared/src/mcp.ts` (this script cannot import TypeScript), pinned equal by
- * `tests/kit-only/plugin-lib.test.ts`. MCP allows `.` and 128 characters; the chat models' APIs do
+ * `packages/kit-tools/tests/config/plugin-lib.test.ts`. MCP allows `.` and 128 characters; the chat models' APIs do
  * not, and one tool goes to both.
  */
 export const TOOL_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/

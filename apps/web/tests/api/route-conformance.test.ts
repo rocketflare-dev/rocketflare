@@ -10,6 +10,7 @@
  * its own); the batchable one is the second fixture with `exclusive` turned off for this file.
  */
 
+import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { enqueueRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
@@ -80,7 +81,6 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { accessRequests, agentRuns, groups, groupTypes, teamInvitations } from '@/db/schema'
-import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

@@ -8,7 +8,7 @@
  * The contract, each rule one sentence, read from the interface and from what its callers rely
  * on: the nudges (`packages/kit-core/src/realtime/internal/realtime.ts`: `nudge`, `nudgeUser`, `nudgeUsers`, the socket closes on
  * a removal, a sign-out, a block, a suspension), `/ws` (`accept`) and the browser's client
- * (`packages/kit-ui/src/streams/websocketClient.ts`, which parses each text frame as one event and refetches). PROMISED
+ * (`packages/kit-ui/src/streams/internal/websocketClient.ts`, which parses each text frame as one event and refetches). PROMISED
  * rules are asserted below (their ids head the tests); the rest are stated so nobody adds them, or
  * are a runtime's detail, tested where that runtime is.
  *
@@ -38,8 +38,8 @@
  *   and does not count it); `accept`'s response beyond being a `Response` (Cloudflare answers 101
  *   with the socket, which Node cannot build).
  *
- * Cloudflare details (`tests/config/platform-realtime.test.ts`,
- * `tests/api/notifications-hub.test.ts`): one hub object per tenant (`idFromName(tenantId)`), sends and closes by RPC, the
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-realtime.test.ts`,
+ * `packages/kit-platform-cloudflare/tests/api/notifications-hub.test.ts`): one hub object per tenant (`idFromName(tenantId)`), sends and closes by RPC, the
  * identity headers private to the folder, the `ping` → `pong` auto-response, a 400 for anything but
  * an upgrade, `null` without the `NOTIFICATIONS_HUB` binding.
  */

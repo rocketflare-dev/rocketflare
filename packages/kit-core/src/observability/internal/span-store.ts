@@ -18,9 +18,9 @@
  */
 import type { DatabaseHandle, KitDatabase } from '../../db/client'
 import { stripControlChars, stripControlCharsDeep } from '../../db/internal/text'
-import type { RecordedSpan, SpanSink } from '../recorder'
 import { aiSpans, type NewAiSpanRow } from '../tables/ai-spans'
 import { CONTENT_MAX_CHARS } from './genai-attributes'
+import type { RecordedSpan, SpanSink } from './recorder'
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 const asUuid = (value: string | undefined): string | null =>

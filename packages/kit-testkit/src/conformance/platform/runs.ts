@@ -69,7 +69,7 @@
  *   on the newly deployed code); `Platform.versionId` is only the deployed version's id, which the
  *   kit records on a run.
  *
- * Cloudflare details (`tests/config/platform-runs.test.ts`, "Cloudflare: …"): `platform.runs` is
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-runs.test.ts`, "Cloudflare: …"): `platform.runs` is
  * the `AGENT_RUN_WORKFLOW` binding itself, `null` without it; `versionId` comes from
  * `CF_VERSION_METADATA`; the adapter (`cloudflareStep`) calls `do` as a method of the RPC stub;
  * Workflows' defaults (5 retries, 10 s exponential, a 10-minute attempt, a 24-hour wait);

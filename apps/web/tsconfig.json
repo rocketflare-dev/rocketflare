@@ -5,6 +5,15 @@
     "types": ["vite/client", "node"],
     "paths": { "@/*": ["./src/*"], "@testkit/*": ["../../packages/kit-testkit/src/*"] }
   },
-  "include": ["src/**/*", "tests/**/*", "scripts/**/*", "*.ts", "worker-configuration.d.ts"],
+  "include": [
+    "src/**/*",
+    "tests/**/*",
+    "scripts/**/*",
+    "*.ts",
+    "worker-configuration.d.ts",
+    "../../packages/kit-*/tests/api/**/*",
+    "../../packages/kit-*/tests/ui/**/*",
+    "../../packages/kit-*/tests/config/**/*"
+  ],
   "exclude": ["dist", "node_modules", ".wrangler"]
 }

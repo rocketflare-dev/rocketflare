@@ -22,6 +22,7 @@ import {
   isInstalledAgent,
 } from '@rocketflare/kit-agents/definition'
 import { assertAutonomyTarget } from '@rocketflare/kit-agents/governance/autonomy-limits'
+import { approversFor } from '@rocketflare/kit-agents/runs/internal/visibility'
 import { agentTriggerSubscribers, bindableAgents } from '@rocketflare/kit-agents/runs/triggers'
 import {
   AgentDirectoryMissingError,
@@ -35,7 +36,6 @@ import { importTarget, kitFile, kitFiles } from '@rocketflare/kit-tools/reposito
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { approversFor } from '../../../../packages/kit-agents/src/runs/visibility'
 
 const SUBMITTED = 'handmade.form.submitted'
 

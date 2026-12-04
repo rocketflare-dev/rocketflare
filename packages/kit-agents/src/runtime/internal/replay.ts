@@ -101,10 +101,10 @@ import type {
   AnyAgentDefinition,
 } from '../../definition'
 import type { AgentsDatabase } from '../../internal/database'
-import { approvalsForRun } from '../../interrupts/interrupts'
+import { approvalsForRun } from '../../interrupts/internal/interrupts'
 import { AgentCancelledError, errorMessage } from '../../runs/internal/runs'
+import { subjectOf } from '../../runs/internal/subject'
 import { runActor } from '../../runs/run-actor'
-import { subjectOf } from '../../runs/subject'
 import {
   type AgentRunDecisionRow,
   type AgentRunEventRow,
@@ -119,10 +119,10 @@ import {
   agentRunTurns,
 } from '../../schema'
 import { withFanout } from '../fanout'
-import { attemptKeys, effectKey } from '../keys'
 import { loopEventSink } from '../recording'
 import { groupRunTurns, type LoopRows } from '../turns'
 import { type Decision, decideWithShapes, questionsHash, toDecision } from './decisions'
+import { attemptKeys, effectKey } from './keys'
 import type { RuntimeEnv } from './runtime'
 
 /** `strict`: the record or nothing. `live`: what the record cannot answer is asked for real. */

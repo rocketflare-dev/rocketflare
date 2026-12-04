@@ -30,7 +30,7 @@
  * PDF, Word and spreadsheet file, and a runtime whose converter is a real library needs real ones.
  * A fake reads any bytes, so its documents are text typed as the content type.
  *
- * Cloudflare details (`tests/config/platform-ai.test.ts`, "Cloudflare: …"): the converter is the
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-ai.test.ts`, "Cloudflare: …"): the converter is the
  * `AI` binding's `toMarkdown`, called on the binding; `null` without the binding or when it has no
  * `toMarkdown`; `contentTypes` is exactly the `convert`-kind upload types.
  */

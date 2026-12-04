@@ -15,7 +15,7 @@
  *   own under its own prefix and never `kit.`.
  *
  * The `@ag-ui/core` version is pinned exactly: its schemas ARE the wire format, so a bump is a
- * protocol bump. `apps/web/tests/config/agui-contract.test.ts` round-trips every emitted event
+ * protocol bump. `packages/kit-ai/tests/config/agui-contract.test.ts` round-trips every emitted event
  * through the installed schemas, which is what turns the pin into a gate.
  */
 import { EventType, type Interrupt } from '@ag-ui/core'

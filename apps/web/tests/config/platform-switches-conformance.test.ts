@@ -7,6 +7,7 @@
  */
 
 import type { PublicSiteSwitches } from '@rocketflare/kit-core/platform/types'
+import { MemoryPublicSiteSwitches } from '@rocketflare/kit-core/testing/internal/public-site-switches'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -15,7 +16,6 @@ import {
 } from '@testkit/conformance/platform/switches'
 import { afterEach, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { MemoryPublicSiteSwitches } from '../../../../packages/kit-core/src/testing/public-site-switches'
 
 afterEach(() => {
   vi.useRealTimers()

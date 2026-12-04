@@ -100,10 +100,12 @@ const MAX_WORKERS =
 const KIT_ONLY_DIR = path.resolve(import.meta.dirname, './tests/kit-only')
 
 /**
- * A plugin (D31) keeps its tests inside its own directory — `src/plugins/<id>/tests/{api,ui,config}`
- * — so that installing or removing one moves its tests with it and never touches `tests/`.
- * `testDirs` lists the kit's directory and every plugin's, the same list the isolation contract
- * test walks, because the `// @vitest-isolate` marker decides which api project a file joins.
+ * A plugin keeps its tests inside its own directory — `src/plugins/<id>/tests/{api,ui,config}` —
+ * so that installing or removing one moves its tests with it and never touches `tests/`; a kit
+ * package keeps its own in `packages/<id>/tests/{api,ui,config}`, run here because the app is the
+ * host its tests drive. `testDirs` lists the app's directory, every plugin's, every domain's and
+ * every package's, the same list the isolation contract test walks, because the
+ * `// @vitest-isolate` marker decides which api project a file joins.
  */
 function apiTestFiles(project: 'api' | 'api-isolated' | 'api-fixtures'): string[] {
   const projectOf = (source: string) =>
@@ -134,17 +136,21 @@ function splitTestFiles(kind: 'ui' | 'config', isolated: boolean): string[] {
   )
 }
 
-const uiProject = (name: 'ui' | 'ui-isolated') => ({
+const uiProject = (name: 'ui' | 'ui-isolated' | 'kit-only-ui') => ({
   extends: true as const,
   // A file in a workspace package may not reach the app (`@/…`, `@testkit/…`, or a relative
-  // path out of its package): refused at resolution, as its own typecheck refuses it.
+  // path out of its package): refused at resolution, as its own typecheck refuses it. A package's
+  // tests may name the app (`@/…`), which is their host, and nothing else of it.
   plugins: [packageBoundaryPlugin(path.resolve(import.meta.dirname, '../..')), react()],
   test: {
     name,
     environment: 'jsdom' as const,
     isolate: name === 'ui-isolated',
     setupFiles: ['./tests/test-app.ts', './tests/ui/setup.ts'],
-    include: splitTestFiles('ui', name === 'ui-isolated'),
+    include:
+      name === 'kit-only-ui'
+        ? ['tests/kit-only/ui/**/*.{test,spec}.{ts,tsx}']
+        : splitTestFiles('ui', name === 'ui-isolated'),
   },
   // Without the browser's conditions `react-router` loads as CJS here and an ESM importer such
   // as `react-router-dom` gets a second copy, so the two halves share no router context.
@@ -263,9 +269,12 @@ export default defineConfig({
                 environment: 'node',
                 setupFiles: ['./tests/test-app.ts', './tests/kit-only/setup.ts'],
                 include: ['tests/kit-only/**/*.{test,spec}.ts'],
+                // The kit's own jsdom tests: the `kit-only-ui` project below.
+                exclude: ['tests/kit-only/ui/**'],
               },
               resolve: { alias },
             },
+            uiProject('kit-only-ui'),
           ]
         : []),
       uiProject('ui'),

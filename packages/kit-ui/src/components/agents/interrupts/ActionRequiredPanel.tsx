@@ -30,8 +30,8 @@ import {
 import { type FormEvent, useEffect, useMemo, useRef, useState } from 'react'
 import { isInterruptNotPending, useResolveInterrupt } from '../../../hooks/useAgents'
 import { type Issue, issuesFrom } from '../issues'
-import { expiryState } from './expiry'
 import { type AnswerDraft, EMPTY_DRAFT, InterruptFields, OTHER_VALUE } from './InterruptFields'
+import { expiryState } from './internal/expiry'
 
 /** The body the route receives for a `resolved` answer to this ask. */
 function payloadFor(interrupt: AgentRunInterrupt, draft: AnswerDraft): unknown {

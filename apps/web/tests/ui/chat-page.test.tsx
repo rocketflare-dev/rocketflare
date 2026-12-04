@@ -6,6 +6,7 @@
  */
 import { AguiEventType, KIT_CUSTOM_EVENTS } from '@rocketflare/kit-contracts/ai/agui'
 import type { Message } from '@rocketflare/kit-contracts/ai/chat'
+import { aguiRun, hangingSseResponse, sseResponse } from '@rocketflare/kit-testkit/fixtures/sse'
 import { cleanup, fireEvent, screen, waitFor } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -21,7 +22,6 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
-import { aguiRun, hangingSseResponse, sseResponse } from './helpers/sse'
 
 const CONV = '12121212-1212-4121-8121-121212121212'
 const ASSISTANT_ID = '34343434-3434-4343-8343-343434343434'
