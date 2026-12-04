@@ -95,6 +95,8 @@ import {
 } from '../../packages/kit-tools/src/plugins/binding-reads.mjs'
 import {
   isDeclaredForPlugins,
+  PLUGIN_REGISTRY_FILE,
+  PLUGIN_REGISTRY_MODULES,
   pluginIdOfPath,
   unalias,
 } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
@@ -1191,6 +1193,16 @@ export function analyse(repoRoot, options = {}) {
   // Every crossing edge is looked at, whatever its other kind: an upward edge into a private
   // module is both. `tier` says what the target is.
   const kindOfGroup = new Map(map.map(g => [g.id, g.kind]))
+  // A plugin package's registry file augments the registry interfaces where they are declared,
+  // type-level only: the one place a plugin names those kit modules (`PLUGIN_REGISTRY_MODULES`).
+  const registryModules = PLUGIN_REGISTRY_MODULES.map(m => {
+    const [pkg, ...rest] = m.replace(/^@[^/]+\//, '').split('/')
+    return `packages/${pkg}/src/${rest.join('/')}`
+  })
+  const augmentsRegistry = e =>
+    e.typeOnly &&
+    e.from === `packages/plugin-${pluginIdOfPath(e.from)}/${PLUGIN_REGISTRY_FILE}` &&
+    registryModules.includes(e.to.replace(/\.[cm]?[jt]sx?$/, '').replace(/\/index$/, ''))
   const internalEdges = []
   for (const e of edges) {
     if (e.fromGroup === e.toGroup || !entryLists[e.toGroup] || e.to.includes('#')) continue
@@ -1199,9 +1211,9 @@ export function analyse(repoRoot, options = {}) {
     const fromPackage = kindOfGroup.get(e.fromGroup) === 'package'
     const fromPlugin = e.fromGroup.startsWith('plugin:')
     const allowed =
-      tier === 'public'
+      (tier === 'public'
         ? !fromPlugin || pluginMayImport(e.to)
-        : tier === 'kit-internal' && fromPackage
+        : tier === 'kit-internal' && fromPackage) || augmentsRegistry(e)
     if (!allowed) internalEdges.push({ ...e, kind: INTERNAL, tier })
   }
   internalEdges.sort((a, b) => a.from.localeCompare(b.from) || a.to.localeCompare(b.to))

@@ -199,7 +199,9 @@ describe('the plugin API barrel is the app’s', () => {
 
   it('lets a plugin import them, and nothing in a kit package', () => {
     const into = result.edges.filter(e => entries.has(e.to))
-    expect(into.some(e => e.fromGroup === 'plugin:example-feature')).toBe(true)
+    // Published tree plugins import them; the reference plugin, a sealed package, imports the
+    // kit-sdk forms directly and none of the app's barrel, as every package plugin must.
+    expect(into.filter(e => e.fromGroup === 'plugin:example-feature')).toEqual([])
     expect(
       result.violations.filter(v => entries.has(v.to) && v.fromGroup.startsWith('plugin:'))
     ).toEqual([])

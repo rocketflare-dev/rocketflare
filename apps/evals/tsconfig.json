@@ -14,6 +14,7 @@
     "suites/**/*",
     "tests/**/*",
     "../../packages/kit-*/tests/evals/**/*",
+    "../../packages/plugin-*/tests/evals/**/*",
     "scripts/**/*",
     "*.ts",
     "../web/worker-configuration.d.ts",

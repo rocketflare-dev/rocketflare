@@ -7,7 +7,13 @@
  */
 
 import { allTables } from '@rocketflare/kit-sdk/db'
-import { createTestUser, json, request, setupTestDatabase, uniqueId } from '@testkit/integration'
+import {
+  createTestUser,
+  json,
+  request,
+  setupTestDatabase,
+  uniqueId,
+} from '@rocketflare/kit-testkit/integration'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 

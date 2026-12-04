@@ -43,10 +43,10 @@ export const ordersUi = withPages(ordersUiEngine, { routes, nav })   // @rocketf
 
 Each returns the `ServerPlugin` / `UiPlugin` every registry reads. A mount outside `/api/<id>`
 (public: `/api/hooks/<id>`) or an empty assembly does not compile. A protocol router (paths fixed by
-an outside specification, e.g. analytics' Cube API) stays in the engine's own `mounts`. The engine's
-UI half is `ui/engine.ts` while both share the folder (`./ui` names the assembly). With an assembly,
+an outside specification, e.g. analytics' Cube API) stays in the engine's own `mounts`. A tree
+plugin's engine UI half is `ui/engine.ts` (`./ui` names the assembly). With an assembly,
 an engine file importing the scaffold FAILS `plugin check`; a plugin still on `scaffold.mounts`
-loads as before with one `no-assembly` warning. `example-feature/` is the pattern.
+loads as before with one `no-assembly` warning. `packages/plugin-example-feature/` is the pattern.
 
 **Into a package: `pnpm plugin convert <id>`** (plan; `--apply` writes it on a clean tree, undo is
 git's). The engine moves to `packages/plugin-<id>/src/` and its tests to `tests/<project>/`;

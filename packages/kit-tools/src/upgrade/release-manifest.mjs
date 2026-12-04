@@ -584,6 +584,12 @@ export function readReleaseManifest(root) {
   return { manifest: read.value, text: read.text }
 }
 
+/** The package ids the kit's manifest at `root` lists, or none when it cannot be read. */
+export function kitPackageIds(root) {
+  const read = readReleaseManifest(root)
+  return 'error' in read ? [] : Object.keys(read.manifest.packages)
+}
+
 // ------------------------------------------------------------------ a plugin's release manifest
 
 const PLUGIN_MANIFEST_PURPOSE =
@@ -793,12 +799,14 @@ export function readPluginReleaseManifest(root, id) {
  * lists (`kitIds`: the vendored example, upgraded with the kit); `sealed`, installed plugins (a
  * row in the lock's `plugins`, or a `release.json` of their own: either seals the folder, so
  * deleting one alone unseals nothing); `appOwned`, the app's own plugins (neither: never
- * verified, open to edit). `lock` is the parsed lock, read from `root` when not given and needed.
+ * verified, open to edit). `lock` is the parsed lock, read from `root` when not given and needed;
+ * `kitIds`, read from the kit's manifest at `root` when not given (none when it cannot be read),
+ * so a caller that asks without them still sees the vendored example as the kit's.
  * @param {string} root
  * @param {{ kitIds?: string[], lock?: object | null }} [options]
  */
 export function classifyPluginFolders(root, options = {}) {
-  const kitIds = options.kitIds ?? []
+  const kitIds = options.kitIds ?? kitPackageIds(root)
   const out = { kit: [], sealed: [], appOwned: [] }
   let lock = options.lock
   for (const id of sealedPackageFolders(root)) {

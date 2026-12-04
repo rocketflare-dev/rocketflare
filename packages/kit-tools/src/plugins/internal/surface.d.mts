@@ -19,6 +19,11 @@ export const SURFACE_ALIASES: Readonly<Record<string, string>>
 /** `specifier` with its alias applied, or unchanged. */
 export function unalias(specifier: string, aliases?: Readonly<Record<string, string>>): string
 
+/** A plugin package's registry file, and the registry modules it alone may augment. */
+export const PLUGIN_REGISTRY_FILE: string
+export const PLUGIN_REGISTRY_MODULES: readonly string[]
+/** The public subpaths a plugin package may export, each with the file it names. */
+export const PLUGIN_SUBPATHS: readonly (readonly [subpath: string, file: string])[]
 export function pluginEntriesUnder(root: string, id: string): string[]
 export const PLUGIN_ROOTS: readonly string[]
 export const DECLARED_PACKAGE_ENTRIES: readonly string[]

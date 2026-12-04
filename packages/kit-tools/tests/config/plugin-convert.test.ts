@@ -9,6 +9,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { packageSurfacePaths } from '../../src/plugins/convert/places.mjs'
 import { leftSummary, planConvert } from '../../src/plugins/convert/plan.mjs'
 import {
   DROPPED_MANIFEST_KEYS,
@@ -319,8 +320,12 @@ describe('the barrel lines, the surface record and the registry', () => {
       {
         id: 'gamma',
         packageName: '@rocketflare/plugin-gamma',
-        manifest: manifest({ skills: ['gamma'] }),
-        scaffoldDirs: [W, C],
+        appPaths: [
+          `${C}/index.ts`,
+          `${W}/server.ts`,
+          '.claude/skills/gamma/SKILL.md',
+          'docs/plugins/gamma/upgrades/1.0.0.md',
+        ],
         registries: ['apps/web/src/plugins/server.ts'],
       }
     )
@@ -339,6 +344,18 @@ describe('the barrel lines, the surface record and the registry', () => {
       registries: ['apps/web/src/plugins/server.ts'],
       source: { repo: 'x' },
     })
+  })
+
+  it('lists only the folders that hold something: no docs folder when the app has no notes', () => {
+    expect(packageSurfacePaths('gamma', [`${W}/server.ts`])).toEqual([`${PKG}/**`, `${W}/**`])
+    // The same answer `plugin add` records for the release: the order does not follow the input.
+    expect(
+      packageSurfacePaths('gamma', [
+        '.claude/skills/gamma-x/SKILL.md',
+        `${C}/index.ts`,
+        `${W}/ui.ts`,
+      ])
+    ).toEqual([`${PKG}/**`, `${W}/**`, `${C}/**`, '.claude/skills/gamma-x/**'])
   })
 
   it('registers the kit’s schema and config, the plugin’s tables and its unit, from public names', () => {

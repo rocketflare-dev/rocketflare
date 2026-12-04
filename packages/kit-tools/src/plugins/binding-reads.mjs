@@ -90,15 +90,31 @@ export function bindingNames(repoRoot) {
 
 /**
  * Each installed plugin's own bindings, `Map<pluginId, Set<binding>>`, from the `bindings[]` of
- * its server tree's `plugin.json`: a plugin reading one of these off `ctx.env` is by design.
+ * its `plugin.json`: a tree plugin's in its server tree, a plugin package's at its package root
+ * (`packages/plugin-<id>/`). A plugin reading one of these off `ctx.env` is by design.
  */
 export function pluginBindings(repoRoot) {
-  const dir = path.join(repoRoot, 'apps/web/src/plugins')
   const out = new Map()
-  if (!fs.existsSync(dir)) return out
-  for (const entry of fs.readdirSync(dir, { withFileTypes: true })) {
-    const manifest = path.join(dir, entry.name, 'plugin.json')
-    if (!entry.isDirectory() || !fs.existsSync(manifest)) continue
+  const manifests = []
+  const trees = path.join(repoRoot, 'apps/web/src/plugins')
+  if (fs.existsSync(trees)) {
+    for (const entry of fs.readdirSync(trees, { withFileTypes: true })) {
+      if (entry.isDirectory())
+        manifests.push([entry.name, path.join(trees, entry.name, 'plugin.json')])
+    }
+  }
+  const packages = path.join(repoRoot, 'packages')
+  if (fs.existsSync(packages)) {
+    for (const entry of fs.readdirSync(packages, { withFileTypes: true })) {
+      if (entry.isDirectory() && entry.name.startsWith('plugin-'))
+        manifests.push([
+          entry.name.slice('plugin-'.length),
+          path.join(packages, entry.name, 'plugin.json'),
+        ])
+    }
+  }
+  for (const [id, manifest] of manifests) {
+    if (!fs.existsSync(manifest)) continue
     let bindings
     try {
       bindings = JSON.parse(fs.readFileSync(manifest, 'utf8')).bindings
@@ -110,7 +126,7 @@ export function pluginBindings(repoRoot) {
       const name = b?.binding ?? b?.name
       if (typeof name === 'string') own.add(name)
     }
-    out.set(entry.name, own)
+    out.set(id, own)
   }
   return out
 }

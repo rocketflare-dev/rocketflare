@@ -2,7 +2,7 @@
 paths:
   - packages/kit-ai/src/tool-loop/**
   - packages/kit-ai/src/knowledge/tools/**
-  - apps/web/src/plugins/**/tools/**
+  - packages/plugin-*/src/tools/**
   - apps/web/src/plugins/**/index.ts
   - packages/kit-mcp/src/**
   - packages/kit-tools/src/dev/**
@@ -130,7 +130,7 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
 
 Use `callMcpTool(db, '<tool>', { as, tenant, args?, scopes?, exposure? })` from
 `@testkit/integration`. It goes through the real `/mcp`. Copy `example-feature`'s "over MCP" cases
-(`apps/web/src/plugins/example-feature/tests/api/example-feature.test.ts`). Prove that:
+(`packages/plugin-example-feature/tests/api/example-feature.test.ts`). Prove that:
 
 1. a member of a SECOND organisation is offered the tool and sees none of the first's rows;
 2. for group-visible rows, a member outside the group does not see them;

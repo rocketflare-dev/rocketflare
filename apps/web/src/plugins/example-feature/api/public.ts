@@ -18,15 +18,16 @@
  * 4. **Enqueue and answer fast** — the provider on the other end of a real webhook counts seconds.
  */
 
+import { createRouter } from '@rocketflare/kit-sdk/http'
+import type { PublicCtx } from '@rocketflare/kit-sdk/public'
 import { publicCtx } from '@rocketflare/kit-sdk/public'
+import { verifyState } from '@rocketflare/kit-sdk/secrets'
 import {
   EXAMPLE_FEATURE_FLAG,
   EXAMPLE_PING_JOB,
-} from '@rocketflare/shared/plugins/example-feature/index'
+} from '@rocketflare/plugin-example-feature/contracts'
+import { EXAMPLE_PING_LINK_PURPOSE } from '@rocketflare/plugin-example-feature/public'
 import { z } from 'zod'
-import type { PublicCtx } from '@/plugins/api'
-import { createRouter, verifyState } from '@/plugins/api'
-import { EXAMPLE_PING_LINK_PURPOSE } from '../public'
 import { exampleSsoRouter } from './sso'
 
 /** What the link's state carries. Parsed even though it is signed: a signature proves the writer, not the shape. */

@@ -180,6 +180,8 @@ export function exportPackage(
     hashesFrom?: string | null
     write?: boolean
     lister?: 'git' | 'walk'
+    /** false: the kit's own manifest seals the package; no release.json is built or written. */
+    release?: boolean
   }
 ): { pluginJson: Record<string, unknown>; release: any; changed: string[] }
 export interface PackageFinding {

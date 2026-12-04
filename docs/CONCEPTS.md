@@ -2829,7 +2829,9 @@ agent: `/rf-upgrade`.
   the digest as shipped and as patched, the scaffold as born). `kit:verify`, `kit:own plugin-<id>`
   and the guard treat it as they treat a kit package; a kit upgrade never writes it (13.7). A
   `packages/plugin-*` folder with neither a release manifest nor a lock row is the app's own
-  plugin: not sealed, not checked. Known gap: `plugin add` does not yet write the manifest and the
+  plugin: not sealed, not checked. The kit's own example plugin, `packages/plugin-example-feature/`,
+  is sealed by the KIT's release manifest instead (it has no `release.json` and no `plugins` row),
+  so it is checked, owned and upgraded as a kit package (§16). Known gap: `plugin add` does not yet write the manifest and the
   row, and a kit upgrade cannot yet tell whether a plugin fits the target (13.7).
 
 ### 13.2 `kit:verify`: the seal
@@ -3354,8 +3356,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   keys, and the shared, schema and worker barrel lines naming the package. What it cannot rewrite
   (an engine importing its routes, a member the app writes, a scaffold file reaching a private
   engine module) is listed by file, line and kind for the author. `pnpm plugin check` reads a
-  package plugin's server code and contracts from the package. Gap: `add`, `upgrade` and `remove`
-  do not yet install a package.
+  package plugin's server code and contracts from the package. Converting a plugin and installing
+  its release record the same surface (`paths`: the package, the scaffold folders that hold files,
+  its skills, `docs/plugins/<id>/**` only when that holds files).
 - **A plugin never edits a kit file; its dev wiring is the `dev` block.** What a plugin needs from
   the dev server and the build is declared in `plugin.json` and read at start-up from every
   installed plugin's manifest by one reader, `packages/kit-tools/src/plugins/plugin-dev.mjs` (`node:fs` and
@@ -3629,12 +3632,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `apiPrefixes` entry no tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` read
   `paths` for what to copy and `scaffold.assembly` for the barrel lines, and an older kit
   ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
-  them). `example-feature` is the sorted and assembled reference: `api/**`, `ui/pages/**`, its
+  them). A tree plugin's engine server half is `index.ts` and its UI half `ui/engine.ts` (not
+  `ui/index.ts`, so that `./ui` names the assembly while the two share a folder). `example-feature`
+  is the sorted and assembled reference, now a plugin package (below): `api/**`, `ui/pages/**`, its
   CLI tree, `tests/{api,ui}/routes/**` and its assembly (`server.ts`, `ui.ts`) are scaffold; its
-  engine's server half is `index.ts`, its UI half `ui/engine.ts` (not `ui/index.ts`, so that `./ui`
-  names the assembly while the two share a folder); its routes are thin, each calling one
-  `…As(ctx, …)` service in `services/notes.ts` that takes the request context whole and guards
-  itself, reached through `public.ts` (`entries.server`) and `ui/public.ts` (`entries.ui`).
+  routes are thin, each calling one `…As(ctx, …)` service in the package's `src/services/notes.ts`
+  that takes the request context whole and guards itself, reached through `./public` and
+  `./ui/public`.
 - **A plugin context built over its own unit list** (`units: []`, a test's hand-built context)
   that starts an agent run throws `AgentDirectoryMissingError`: the run starter finds agents in
   the app's units. Build such a context with the `@testkit/unit` builders, which pass the app's.
@@ -4154,6 +4158,18 @@ app changed or added in the plugin's folders, or a patched or ejected package, n
 `--force-app-owned` (a plugin folder with no surface fails the app's checks). An app's own package (`pnpm plugin add packages/plugin-<id>`)
 has nothing to fetch or verify (`source.repo` `.`, no lock row); `remove` deletes it only with `--force-app-owned`.
 `plugin export <dir> [--check]` writes a package's `uses`/`hashes` and `release.json`.
+**The kit's example plugin is a package the kit ships.** `example-feature` is
+`packages/plugin-example-feature/` (`@rocketflare/plugin-example-feature`, at the kit's version,
+stamped by the kit's release) with its scaffold at its app paths: `apps/web/src/plugins/example-feature/`
+and `apps/cli/src/plugins/example-feature/`, the same bytes as the package's `scaffold/`, and its
+skill at `.claude/skills/example-feature/`. The kit's own `release.json` lists the package, so
+`kit:verify` checks it, `kit:own plugin-example-feature patch|eject|reset` owns it, the test tiers
+collect its tests only in the kit or when owned, and `kit:upgrade` moves it (`plugin upgrade
+example-feature` says so and does nothing). The lock records its scaffold under `scaffold` as born;
+it has no `plugins` row and no release manifest of its own. The rename keeps the package's bytes and
+name and translates the scaffold; `pnpm examples remove` (or `plugin remove example-feature`) takes
+the package, the scaffold and the barrel lines out together.
+
 **Package known gaps:** a plugin copied as files is not upgraded to its package major (refused, with
 the manual steps: remove, add, `db:generate` expecting nothing); `--local`, `--rehearse`,
 `--continue`, `hostFiles`, `claudeHooks` and `coreEdits` are refused for a package; a lockstep tag is

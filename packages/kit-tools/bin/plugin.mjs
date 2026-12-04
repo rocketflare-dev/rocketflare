@@ -237,6 +237,7 @@ import {
   stripIndexLines,
   translateBlock,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
+import { kitPackageIds } from '../src/upgrade/release-manifest.mjs'
 import { biomeFormatter } from '../src/upgrade/upgrade-plan.mjs'
 import { verifyTree } from '../src/upgrade/verify-lib.mjs'
 
@@ -1572,11 +1573,11 @@ function cmdUpgrade(args, host) {
   const id = args.positional[0]
   if (!id) stop(2, 'error: upgrade needs a plugin id', '', USAGE)
   const surface = findSurface(host, id)
-  if (isPackageSurface(surface)) return cmdUpgradePackage(args, host, surface)
   const source = surface.source ?? {}
 
   // A vendored plugin ships INSIDE the kit, so its history is the kit's history and porting it
-  // separately would apply the same bytes twice, from two chains that cannot both be right.
+  // separately would apply the same bytes twice, from two chains that cannot both be right. The
+  // same for a vendored package: the kit's release manifest seals it, and `kit:upgrade` replaces it.
   if (isVendored(source, host.kitRepo)) {
     out(
       `${id} is vendored — it ships inside ${host.kitRepo} with no subdirectory, so the kit release`,
@@ -1584,6 +1585,7 @@ function cmdUpgrade(args, host) {
     )
     return 0
   }
+  if (isPackageSurface(surface)) return cmdUpgradePackage(args, host, surface)
   // `--continue` finishes an apply that left rejects, so the tree is dirty by definition. The plan
   // is recomputed from the same recorded `from` (an unfinished apply never stamps), which is what
   // makes it the same plan.
@@ -4513,6 +4515,8 @@ function cmdExportPackage(dir, args) {
       hashes,
       hashesFrom: hashes ? table.kitVersion : null,
       write: !args.check,
+      // The vendored example is sealed by the kit's own release manifest, not one of its own.
+      release: !kitPackageIds(REPO_ROOT).some(pid => path.resolve(dir) === abs(`packages/${pid}`)),
     })
   } catch (err) {
     stop(1, `error: ${err instanceof Error ? err.message : String(err)}`)
@@ -4521,7 +4525,9 @@ function cmdExportPackage(dir, args) {
   const where = near === '' ? '.' : near.startsWith('..') ? dir : near
   if (args.check) {
     if (result.changed.length === 0) {
-      out(`✔ ${where}: plugin.json and release.json are current`)
+      out(
+        `✔ ${where}: ${result.release ? 'plugin.json and release.json are' : 'plugin.json is'} current`
+      )
       return 0
     }
     warn(

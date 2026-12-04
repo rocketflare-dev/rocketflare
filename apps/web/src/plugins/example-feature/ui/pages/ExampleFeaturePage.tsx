@@ -9,17 +9,18 @@
  * It is lazy (`lazy(() => import(...))` in the UI assembly), so none of this — nor the plugin's hooks,
  * nor its contracts — reaches the main bundle for the readers who never open it.
  */
-import { useState } from 'react'
+
 // The COMPONENTS half of the UI kit. A page may import it because a page is lazy and ships in
-// its own chunk; the plugin's `ui.ts` and `ui/engine.ts` may not, because those are in everybody's
+// its own chunk; the plugin's `ui.ts` and its engine's `./ui` may not, because those are in everybody's
 // first download.
-import { EmptyState, SectionPanel, useAuth, usePermissions } from '@/plugins/api/ui'
+import { EmptyState, SectionPanel, useAuth, usePermissions } from '@rocketflare/kit-sdk/ui-kit'
 import {
   useCreateExampleNote,
   useDeleteExampleNote,
   useExampleNotes,
   usePingExampleQueue,
-} from '../public'
+} from '@rocketflare/plugin-example-feature/ui/public'
+import { useState } from 'react'
 
 export default function ExampleFeaturePage() {
   const { user } = useAuth()
@@ -66,11 +67,12 @@ export default function ExampleFeaturePage() {
             disappear — for every role, including a global admin.
           </p>
           <p className="text-muted">
-            All of it is one plugin: <code>apps/web/src/plugins/example-feature</code>,{' '}
-            <code>packages/shared/src/plugins/example-feature</code> and{' '}
-            <code>apps/cli/src/plugins/example-feature</code>, wired in by five barrel lines. Remove
-            those and the app is bare again — including the <code>example_notes</code> table, whose{' '}
-            <code>DROP</code> the next <code>pnpm db:generate</code> writes for you.
+            All of it is one plugin: the package <code>packages/plugin-example-feature</code> and
+            its scaffold in <code>apps/web/src/plugins/example-feature</code> and{' '}
+            <code>apps/cli/src/plugins/example-feature</code>, wired in by five barrel lines.{' '}
+            <code>pnpm plugin remove example-feature</code> takes it out and the app is bare again —
+            including the <code>example_notes</code> table, whose <code>DROP</code> the next{' '}
+            <code>pnpm db:generate</code> writes for you.
           </p>
           <div>
             <button

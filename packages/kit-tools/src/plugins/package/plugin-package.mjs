@@ -89,6 +89,7 @@ import {
   writeProblem,
 } from '../../upgrade/upgrade-plan.mjs'
 import { writeEntry } from '../../upgrade/upgrade-run.mjs'
+import { packageScaffoldRoots, packageSurfacePaths } from '../convert/places.mjs'
 import {
   addBarrelLine,
   BARREL_KINDS,
@@ -133,12 +134,8 @@ export const NOT_UNDONE =
 /** Said wherever a release is called verified. */
 export const UNSIGNED =
   'Plugin releases are not signed: the check proves the release is whole and matches its own release.json, not who made it.'
-/** The app paths a plugin's scaffold may lay a file under, by root. */
-const SCAFFOLD_ROOTS = id => [
-  `apps/web/src/plugins/${id}/`,
-  `apps/web/tests/plugins/${id}/`,
-  `apps/cli/src/plugins/${id}/`,
-]
+/** The app paths a plugin's scaffold may lay a file under, by root (one list with convert's). */
+const SCAFFOLD_ROOTS = packageScaffoldRoots
 /** Which app package imports which barrels: its `package.json` gains the plugin package. */
 const CONSUMERS = Object.freeze([
   { pkg: 'apps/web', kinds: ['server', 'ui', 'schema', 'worker'], prefix: 'apps/web/' },
@@ -373,16 +370,8 @@ export function renderScaffold(entries, { names, format, label }) {
 
 /** The surface `paths` of a package plugin: its package, and each scaffold root it lays a file in. */
 function surfacePaths(id, appPaths) {
-  const roots = new Set([`${packageDirOf(id)}/**`])
-  for (const rel of appPaths) {
-    const root =
-      SCAFFOLD_ROOTS(id).find(r => rel.startsWith(r)) ??
-      (rel.startsWith(SKILLS_ROOT)
-        ? `${SKILLS_ROOT}${rel.slice(SKILLS_ROOT.length).split('/')[0]}/`
-        : null)
-    roots.add(root ? `${root}**` : rel)
-  }
-  return [...roots]
+  // One answer with `plugin convert`'s (`../convert/places.mjs`).
+  return packageSurfacePaths(id, appPaths)
 }
 
 /**
@@ -1673,12 +1662,13 @@ export function packageUses(dir, moduleImports) {
 /**
  * `plugin export` for a package folder (`plugins/<id>/` in a plugin repository): `plugin.json`
  * with `uses`, `hashes` and `hashesFrom` rewritten (every other field where it stands), then the
- * release manifest through `buildPluginRelease`, over the files as they will be committed.
- * `{ pluginJson, release, changed: [file] }`; writes only when `write`.
+ * release manifest through `buildPluginRelease`, over the files as they will be committed
+ * (`release: false`, for a package the kit's own manifest seals: no `release.json`, and `release`
+ * is null). `{ pluginJson, release, changed: [file] }`; writes only when `write`.
  */
 export function exportPackage(
   dir,
-  { uses, hashes = null, hashesFrom = null, write = false, lister = 'git' }
+  { uses, hashes = null, hashesFrom = null, write = false, lister = 'git', release: sealed = true }
 ) {
   const file = path.join(dir, PACKAGE_PLUGIN_MANIFEST)
   const before = readFileSync(file, 'utf8')
@@ -1699,6 +1689,9 @@ export function exportPackage(
   const changed = []
   if (pluginText !== before) changed.push(PACKAGE_PLUGIN_MANIFEST)
   if (write && pluginText !== before) writeFileSync(file, pluginText)
+  // A package the kit's own manifest lists (the vendored example) is sealed by that manifest and
+  // carries none of its own: `pnpm kit:manifest` hashes it with the kit's packages.
+  if (!sealed) return { pluginJson: next, release: null, changed }
   // The manifest is built over the plugin.json just written (or as it would be).
   let release
   if (write || pluginText === before) release = buildPluginRelease(dir, { lister })

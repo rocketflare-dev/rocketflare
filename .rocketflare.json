@@ -395,24 +395,25 @@
       "id": "example-feature",
       "kind": "plugin",
       "label": "The example-feature reference plugin (flag, notes table, route, agent tool, CLI)",
-      "anchor": "apps/web/src/plugins/example-feature/plugin.json",
+      "anchor": "packages/plugin-example-feature/plugin.json",
+      "package": "@rocketflare/plugin-example-feature",
       "paths": [
+        "packages/plugin-example-feature/**",
         "apps/web/src/plugins/example-feature/**",
-        "packages/shared/src/plugins/example-feature/**",
         "apps/cli/src/plugins/example-feature/**",
         ".claude/skills/example-feature/**"
       ],
       "registries": [
+        "packages/shared/src/plugins/index.ts",
         "apps/web/src/plugins/server.ts",
         "apps/web/src/plugins/ui.ts",
         "apps/web/src/plugins/schema.ts",
-        "packages/shared/src/plugins/index.ts",
         "apps/cli/src/plugins/index.ts"
       ],
       "source": {
         "repo": "https://github.com/rocketflare-dev/rocketflare.git",
         "subdir": "",
-        "version": "0.2.0",
+        "version": "0.52.3",
         "commit": null
       },
       "installedAt": "2026-09-16",

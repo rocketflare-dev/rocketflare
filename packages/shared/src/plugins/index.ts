@@ -12,7 +12,7 @@
  */
 
 import type { SharedPlugin } from '@rocketflare/kit-contracts/plugins/types'
-import { exampleFeatureShared } from './example-feature/index'
+import { exampleFeatureShared } from '@rocketflare/plugin-example-feature/contracts'
 
 export const SHARED_PLUGINS = [exampleFeatureShared] as const satisfies readonly SharedPlugin[]
 

@@ -32,8 +32,9 @@
 import path from 'node:path'
 import { relativeSpecifier } from '../../repository/specifiers.mjs'
 import { matchesAny } from '../../upgrade/internal/upgrade-lib.mjs'
+import { PLUGIN_REGISTRY_MODULES, PLUGIN_SUBPATHS } from '../internal/surface.mjs'
 import { assemblyFiles, assemblyOf, classify, isTestFile } from '../plugin-sort.mjs'
-import { pluginPackageDir, pluginTrees } from './places.mjs'
+import { packageSurfacePaths, pluginPackageDir, pluginTrees } from './places.mjs'
 
 const posix = path.posix
 
@@ -41,6 +42,7 @@ const posix = path.posix
 
 export {
   DEFAULT_SCOPE,
+  pluginDocsRoot,
   pluginPackageDir,
   pluginPackageName,
   pluginSourceDirs,
@@ -49,20 +51,10 @@ export {
 
 /**
  * The public subpaths a plugin package may have, each with the file it exports (under the
- * package), in the order `exports` lists them. A package has the ones whose file exists.
+ * package), in the order `exports` lists them. A package has the ones whose file exists. One list
+ * with the import rules' (`../internal/surface.mjs`).
  */
-export const PLUGIN_SUBPATHS = Object.freeze([
-  ['server', 'src/server.ts'],
-  ['public', 'src/public.ts'],
-  ['ui', 'src/ui/index.ts'],
-  ['ui/public', 'src/ui/public.ts'],
-  ['ui/public-light', 'src/ui/public-light.ts'],
-  ['contracts', 'src/contracts/index.ts'],
-  ['schema', 'src/schema/index.ts'],
-  ['cli', 'src/cli/index.ts'],
-  ['worker', 'src/worker.ts'],
-  ['testing', 'src/testing.ts'],
-])
+export { PLUGIN_SUBPATHS }
 
 /** `src/x.ts` and `src/x.tsx` are one module. */
 const stem = file => file.replace(/\.[cm]?[jt]sx?$/, '')
@@ -445,13 +437,13 @@ export function pluginRegistrySource({ sharedExport, hasSchema }) {
   if (hasSchema) lines.push("import type * as tables from './schema'")
   lines.push(
     '',
-    "declare module '@rocketflare/kit-core/db/client' {",
+    `declare module '${PLUGIN_REGISTRY_MODULES[0]}' {`,
     '  interface DatabaseRegistry {',
     `    schema: ${hasSchema ? 'KitSchema & typeof tables' : 'KitSchema'}`,
     '  }',
     '}',
     '',
-    "declare module '@rocketflare/kit-core/config/registry' {",
+    `declare module '${PLUGIN_REGISTRY_MODULES[1]}' {`,
     '  interface ConfigRegistry {',
     '    config: KitConfig',
     '  }',
@@ -459,7 +451,7 @@ export function pluginRegistrySource({ sharedExport, hasSchema }) {
     '',
     ...(sharedExport
       ? [
-          "declare module '@rocketflare/kit-contracts/registry/registry' {",
+          `declare module '${PLUGIN_REGISTRY_MODULES[2]}' {`,
           '  interface KitRegistry {',
           `    units: readonly [typeof ${sharedExport}]`,
           '  }',
@@ -655,15 +647,14 @@ export function repointBarrelLine(text, from, to) {
 
 /**
  * The `.rocketflare.json` record of a plugin package, from the tree form's: the anchor is the
- * package's `plugin.json`, `package` names it, `paths` are the package folder, the scaffold's
- * folders in the app, the skills and the notes, and `registries` the barrels that have its lines.
- * Everything the host recorded (`source`, `installedAt`, `history`, `addedDependencies`,
- * `hostFiles`) is kept.
+ * package's `plugin.json`, `package` names it, `paths` are what `packageSurfacePaths` makes of the
+ * app paths the plugin keeps (`appPaths`: its scaffold files, its skills' files and any files left
+ * in its docs folder; the same answer `plugin add` gives for the plugin's release), and
+ * `registries` the barrels that have its lines. Everything the host recorded (`source`,
+ * `installedAt`, `history`, `addedDependencies`, `hostFiles`) is kept.
  */
-export function packageSurface(surface, { id, packageName, manifest, scaffoldDirs, registries }) {
+export function packageSurface(surface, { id, packageName, appPaths, registries }) {
   const pkg = pluginPackageDir(id)
-  const skills = skillDirsOf(manifest).map(d => `.claude/skills/${d}/**`)
-  const keepDocs = (surface.paths ?? []).filter(p => p.startsWith(`docs/plugins/${id}/`))
   const out = {}
   for (const [key, value] of Object.entries(surface)) {
     if (key === 'anchor') {
@@ -672,9 +663,7 @@ export function packageSurface(surface, { id, packageName, manifest, scaffoldDir
       continue
     }
     if (key === 'paths') {
-      out.paths = [
-        ...new Set([`${pkg}/**`, ...scaffoldDirs.map(d => `${d}/**`), ...skills, ...keepDocs]),
-      ]
+      out.paths = packageSurfacePaths(id, appPaths)
       continue
     }
     if (key === 'registries') {
@@ -685,13 +674,6 @@ export function packageSurface(surface, { id, packageName, manifest, scaffoldDir
     out[key] = value
   }
   return out
-}
-
-/** The scaffold's folders in the app: each tree that keeps a scaffold file. */
-export function scaffoldDirsOf(id, scaffoldFiles) {
-  return Object.values(pluginTrees(id))
-    .filter(root => scaffoldFiles.some(f => f.startsWith(root)))
-    .map(root => root.replace(/\/$/, ''))
 }
 
 /** Whether `file` is one of the manifest's declared scaffold globs or assembly files. */

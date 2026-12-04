@@ -312,6 +312,10 @@ what to show the person:
   is patched or ejected. `--force-app-owned` deletes those too (git keeps them) — ask first.
 - **A plugin copied as files whose next release is a package** is refused with the manual steps
   (remove, add the new major, `db:generate` expecting nothing). Walk them one commit at a time.
+- **The kit's example, `packages/plugin-example-feature/`**, is sealed by the kit's own release
+  manifest: `kit:verify` and `kit:own plugin-example-feature …` treat it as a kit package,
+  `kit:upgrade` moves it, and `plugin upgrade example-feature` says so and does nothing. `plugin
+  remove example-feature` (or `pnpm examples remove example-feature`) removes it as any package.
 - **The app's own plugin package**: `pnpm plugin add packages/plugin-<id>` wires it (nothing to
   fetch or verify); `remove` deletes it only with `--force-app-owned`. `pnpm plugin export <dir> [--check]`
   writes a package's `plugin.json` `uses`/`hashes` and its `release.json` (the plugin repository's
@@ -379,7 +383,8 @@ the mount tuples and page lists into them, rename the engine's UI half `ui/engin
 `mounts` for `assembly` in the manifest, delete the old mount files, then `pnpm plugin export <id>
 --in-place`. Once converted, an engine file importing the scaffold fails `plugin check`. A
 protocol router (paths fixed by an outside specification) stays in the engine's own `mounts`.
-`example-feature/` is the worked example.
+The kit's example's scaffold (`apps/web/src/plugins/example-feature/server.ts`, `ui.ts`) is the
+worked example.
 
 **Turn a tree plugin into a package: `pnpm plugin convert <id>`.** Run it bare first: it prints
 where every file goes (engine → `packages/plugin-<id>/src/`, its tests → `tests/`, scaffold files
@@ -391,6 +396,9 @@ Each left kind names its fix: `engine-imports-scaffold` is the assembly above, d
 `app-written` names the kit form that takes the context; `crossing` wants the engine module
 exported through `./public` or `./testing`. The plugin's tests do not run until those are settled.
 Then fill the README's `TODO(author)` lines and release it as the next major.
+`packages/plugin-example-feature/` is a converted plugin, its README completed: the model to copy
+(its version follows the kit's and it has no `release.json`, because the kit ships it; a plugin
+repository releases its own).
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

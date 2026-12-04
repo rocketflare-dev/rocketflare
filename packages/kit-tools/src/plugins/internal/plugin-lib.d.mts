@@ -87,6 +87,8 @@ export function coreEditsByFile(manifest: { coreEdits?: CoreEdit[] }): Map<strin
 export type FileRole = 'copy' | 'note' | 'fragment' | 'meta' | 'repo-only' | 'seed' | 'refused'
 export const FILE_ROLES: readonly FileRole[]
 export function pluginRoots(id: string): string[]
+/** A tree plugin's roots, or a plugin package's (`package` set on the manifest or surface). */
+export function pluginRootsOf(manifest: { id?: string; package?: unknown } | null | undefined, id?: string): string[]
 export const PLUGIN_MANIFEST_FILE: string
 export interface FileClassification {
   role: FileRole
@@ -593,6 +595,8 @@ export function pluginImportCrossing(
   specifier: string,
   line?: number
 ): { target: string; message: string } | null
+/** True for a plugin package's registry file, `packages/plugin-<id>/src/registry.test-d.ts`. */
+export function isPluginRegistryFile(file: string): boolean
 /** The import rule as one message, or null. */
 export function pluginImportIssue(importer: string, specifier: string, line?: number): string | null
 export interface PluginImportFinding {

@@ -39,6 +39,7 @@ import {
   packageBarrelSpecifier,
   packageManifest,
   packageSurface,
+  pluginDocsRoot,
   pluginExports,
   pluginPackageDir,
   pluginPackageJson,
@@ -48,7 +49,6 @@ import {
   pluginTrees,
   pluginTsconfig,
   repointBarrelLine,
-  scaffoldDirsOf,
   sortFiles,
   subpathOfPackageFile,
 } from './rules.mjs'
@@ -749,7 +749,13 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE } = {}) {
     id,
     packageName,
     manifest,
-    scaffoldDirs: scaffoldDirsOf(id, scaffoldFiles),
+    // What stays in the app: the scaffold, the skills (`add` copies them there too) and any files
+    // a tree install left in the docs folder, so the surface still classifies them.
+    appPaths: [
+      ...scaffoldFiles,
+      ...placed.filter(p => p.role === 'skill').map(p => p.from),
+      ...walk(root, pluginDocsRoot(id)),
+    ],
     registries: barrels.map(b => b.file),
   })
   const recordFile = local ? host.sidecarPath : host.manifestPath

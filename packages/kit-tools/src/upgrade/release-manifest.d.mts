@@ -147,6 +147,8 @@ export function readPluginReleaseManifest(
   root: string,
   id: string
 ): { manifest: PluginReleaseManifest; text: string } | RecordError
+/** The package ids the kit's release manifest at `root` lists; none when it cannot be read. */
+export function kitPackageIds(root: string): string[]
 export function classifyPluginFolders(
   root: string,
   options?: { kitIds?: string[]; lock?: Lock | null }

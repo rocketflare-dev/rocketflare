@@ -21,6 +21,7 @@ import { kitFile } from '../../repository/kit-files.mjs'
 import { repoPathProblem } from '../../repository/repo-paths.mjs'
 import { KIT } from '../../setup/internal/rename-lib.mjs'
 import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/internal/upgrade-lib.mjs'
+import { packagePluginRoots } from '../convert/places.mjs'
 import { pluginDevProblems } from '../plugin-dev.mjs'
 import { shapeExceptionProblems } from '../plugin-shape.mjs'
 import { assemblyOf, sortManifestProblems } from '../plugin-sort.mjs'
@@ -29,6 +30,8 @@ import {
   isDeclaredForPlugins,
   missingFrom,
   normaliseModulePath,
+  PLUGIN_REGISTRY_FILE,
+  PLUGIN_REGISTRY_MODULES,
   PUBLISHED_PLUGIN_CROSSINGS,
   pluginIdOfPath,
   recordedCrossing,
@@ -614,7 +617,16 @@ export const FILE_ROLES = Object.freeze([
   'refused', // anywhere else: a plugin may not write outside its own roots
 ])
 
-/** The four host directories a plugin owns, in the order the plan prints them. */
+/**
+ * The four host directories a tree plugin owns, in the order the plan prints them. A plugin
+ * package owns `packagePluginRoots(id)` instead (its package, its scaffold roots, the docs
+ * folder): `pluginRootsOf` picks by the manifest or surface.
+ */
+export function pluginRootsOf(manifest, id = manifest?.id) {
+  return typeof manifest?.package === 'string' ? packagePluginRoots(id) : pluginRoots(id)
+}
+
+/** The four host directories a tree plugin owns, in the order the plan prints them. */
 export function pluginRoots(id) {
   return [
     `apps/web/src/plugins/${id}/`,
@@ -1851,7 +1863,7 @@ export function surfaceDirectories(surface) {
  * directory, which no workspace package typechecks.
  */
 export function pluginCodeDirectories(surface) {
-  const code = pluginRoots(surface.id).filter(root => !root.startsWith('docs/'))
+  const code = pluginRootsOf(surface).filter(root => !root.startsWith('docs/'))
   return surfaceDirectories(surface).filter(d => code.some(root => `${d}/`.startsWith(root)))
 }
 
@@ -1872,12 +1884,14 @@ export function manifestPathProblems(manifest, id = manifest?.id) {
   const out = []
   const m = manifest ?? {}
   const refuse = (field, value, problem) => out.push({ field, path: String(value), problem })
+  // A package surface (`package` set) owns its package and scaffold roots; a tree its three trees.
+  const roots = pluginRootsOf(m, id)
   const owned = rel => {
-    if (pluginRoots(id).some(root => rel === root.slice(0, -1) || rel.startsWith(root))) return true
+    if (roots.some(root => rel === root.slice(0, -1) || rel.startsWith(root))) return true
     if (!rel.startsWith(SKILLS_ROOT)) return false
     return skillDirProblem(id, rel.slice(SKILLS_ROOT.length).split('/')[0]) === null
   }
-  const OUTSIDE = `is outside the plugin's own roots (${pluginRoots(id).join(', ')})`
+  const OUTSIDE = `is outside the plugin's own roots (${roots.join(', ')})`
 
   if (m.anchor !== undefined) {
     const problem = repoPathProblem(m.anchor)
@@ -3861,6 +3875,8 @@ export function hostDirIdOf(repoPath) {
  */
 export function pluginImportCrossing(importer, specifier, line) {
   if (!isPluginFile(importer)) return null
+  // A package's registry file augments the registries where they are declared (type-level only).
+  if (isPluginRegistryFile(importer) && PLUGIN_REGISTRY_MODULES.includes(specifier)) return null
   const target = resolveSpecifier(importer, specifier)
   // A bare specifier that is not `@/` or `@rocketflare/shared/` — an ordinary dependency.
   if (!target) return null
@@ -3891,6 +3907,12 @@ export function pluginImportCrossing(importer, specifier, line) {
     target: normalised,
     message: `${where} imports '${specifier}' — replace with: ${suggestionFor(normalised)}`,
   }
+}
+
+/** True for a plugin package's registry file, `packages/plugin-<id>/src/registry.test-d.ts`. */
+export function isPluginRegistryFile(file) {
+  const id = pluginIdOfPath(file)
+  return id !== null && file === `packages/plugin-${id}/${PLUGIN_REGISTRY_FILE}`
 }
 
 /** The import rule as one message, or null: `pluginImportCrossing`'s message. */

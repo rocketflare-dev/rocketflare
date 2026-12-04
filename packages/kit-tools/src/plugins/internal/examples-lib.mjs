@@ -895,7 +895,7 @@ export function renderPlan(root, plan, { applied = false } = {}) {
   if (!applied) {
     if (plan.plugins.length) {
       out.push(
-        'Handed to pnpm plugin remove (its own plan: three directories, the barrel lines, the surface)'
+        'Handed to pnpm plugin remove (its own plan: its files, the barrel lines, the surface)'
       )
       for (const id of plan.plugins) out.push(`  pnpm plugin remove ${id} --apply`)
       out.push('')

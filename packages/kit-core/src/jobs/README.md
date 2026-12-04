@@ -63,7 +63,7 @@ job.
   (`email.send.v2`), never an edited schema. Messages carry ids, not rows
 - An app's own job is its domain's unit's `jobs` and `jobHandlers`, the same as a plugin's.
 - Copy kit-ai's `knowledge/documents/document-index.ts` (the shortest kit handler) or
-  `apps/web/src/plugins/example-feature/jobs/ping.ts` (shortest overall; `POST /api/example-feature/ping` is
+  `packages/plugin-example-feature/src/jobs/ping.ts` (shortest overall; `POST /api/example-feature/ping` is
   the smoke job)
 
 ## Handler contract

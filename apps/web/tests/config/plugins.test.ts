@@ -40,6 +40,7 @@ import {
   emailHandlerIssues,
   eventDeclarationIssues,
   headerItemIssues,
+  installedPluginAnchors,
   installedPluginVersions,
   isPluginEntry,
   isPluginFile,
@@ -526,9 +527,28 @@ describe('a plugin or kit code built as a workspace package (packages/plugin-*, 
 
   it('is the same plugin, reached only through its entries', () => {
     expect(isPluginFile(PKG_ROUTE)).toBe(true)
-    expect(isPluginEntry('packages/plugin-orders/src/index.ts')).toBe(true)
-    expect(isPluginEntry('packages/plugin-orders/src/ui/index.ts')).toBe(true)
+    // A package's entries are its public subpaths, whichever it has: the fixed shape, not two files.
+    for (const entry of [
+      'server.ts',
+      'public.ts',
+      'ui/index.ts',
+      'ui/public.ts',
+      'contracts/index.ts',
+      'schema/index.ts',
+      'cli/index.ts',
+      'worker.ts',
+      'testing.ts',
+    ]) {
+      expect(isPluginEntry(`packages/plugin-orders/src/${entry}`), entry).toBe(true)
+    }
     expect(isPluginEntry('packages/plugin-orders/src/api/routes.ts')).toBe(false)
+    expect(isPluginEntry('packages/plugin-orders/src/services/orders.ts')).toBe(false)
+    expect(
+      deepImportIssue('apps/web/src/plugins/server.ts', '@rocketflare/plugin-orders/contracts')
+    ).toBeNull()
+    expect(
+      deepImportIssue('apps/web/tests/api/orders.test.ts', '@rocketflare/plugin-orders/contracts')
+    ).toBeNull()
     expect(
       deepImportIssue('apps/web/src/ui/pages/Home.tsx', '@rocketflare/plugin-orders/api/routes')
     ).toMatch(/reach a plugin only through its entry/)
@@ -547,6 +567,17 @@ describe('a plugin or kit code built as a workspace package (packages/plugin-*, 
     expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-contracts/pagination')).toBeNull()
     expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-testkit/integration')).toBeNull()
     expect(pluginImportIssue(PKG_ROUTE, 'drizzle-orm')).toBeNull()
+  })
+
+  it('lets only its registry file name the registry modules it augments', () => {
+    const REGISTRY = 'packages/plugin-orders/src/registry.test-d.ts'
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-core/db/client')).toBeNull()
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-core/config/registry')).toBeNull()
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-contracts/registry/registry')).toBeNull()
+    expect(pluginImportIssue(REGISTRY, '@rocketflare/kit-core/members/list')).toMatch(
+      /replace with/
+    )
+    expect(pluginImportIssue(PKG_ROUTE, '@rocketflare/kit-core/db/client')).toMatch(/replace with/)
   })
 })
 
@@ -576,6 +607,25 @@ describe('a plugin UI entry', () => {
   it('catches a dynamic import that is not a lazy component', () => {
     const bad = `${good}\nconst mod = await import('./pages/Other')`
     expect(uiEntryIssues('ui.ts', bad).join()).toMatch(/lazy\(\(\) => import/)
+  })
+
+  it("lets an assembly import its own package's engine UI half and contracts, and nothing else of it", () => {
+    const assembly = `
+      import { lazy } from 'react'
+      import { ORDERS_FLAG } from '@rocketflare/plugin-orders/contracts'
+      import { ordersUiEngine } from '@rocketflare/plugin-orders/ui'
+      const OrdersPage = lazy(() => import('./ui/pages/OrdersPage'))
+    `
+    expect(uiEntryIssues('ui.ts', assembly)).toEqual([])
+    expect(
+      uiEntryIssues('ui.ts', `import { x } from '@rocketflare/plugin-orders/server'\n${assembly}`)
+    ).toHaveLength(1)
+    expect(
+      uiEntryIssues(
+        'ui.ts',
+        `import { x } from '@rocketflare/plugin-orders/ui/public'\n${assembly}`
+      )
+    ).toHaveLength(1)
   })
 
   it('catches a heavy dependency, and lets a type-only import of one through', () => {
@@ -875,9 +925,12 @@ describe('installed plugins', () => {
   })
 
   it('lists in plugin.json "events" exactly the events its shared entry declares', () => {
+    const anchors = installedPluginAnchors(REPO_ROOT)
     for (const plugin of serverPlugins) {
-      const anchor = path.join(REPO_ROOT, `apps/web/src/plugins/${plugin.shared.id}/plugin.json`)
-      if (!existsSync(anchor)) continue
+      const recorded = anchors.get(plugin.shared.id)
+      // A plugin the barrels wire is installed, so its surface names its manifest: tree or package.
+      expect(recorded, plugin.shared.id).toBeDefined()
+      const anchor = path.join(REPO_ROOT, recorded as string)
       const manifest = JSON.parse(readFileSync(anchor, 'utf8')) as { events?: string[] }
       expect([...(manifest.events ?? [])].sort(), plugin.shared.id).toEqual(
         Object.keys(plugin.shared.events ?? {}).sort()
@@ -919,10 +972,11 @@ describe('installed plugins', () => {
     // A plugin that sorts its files declares its UI MOUNT (`scaffold.mounts.ui`): the route table
     // its entry imports statically, so it ships in the main bundle under the same rule. A plugin
     // with a UI ASSEMBLY (`scaffold.assembly.ui`, its `ui.ts`) ships the assembly and the engine
-    // files it imports statically (`ui/engine.ts`) in the main bundle: the same rule for each.
-    const manifests = [
-      ...new Set(indexes.map(f => `apps/web/src/plugins/${pluginIdOfPath(f)}/plugin.json`)),
-    ].filter(f => existsSync(path.join(REPO_ROOT, f)))
+    // files it imports statically (a tree plugin's `ui/engine.ts`) in the main bundle: the same rule for each.
+    const anchors = installedPluginAnchors(REPO_ROOT)
+    const manifests = [...new Set(indexes.map(f => anchors.get(pluginIdOfPath(f) as string)))]
+      .filter((f): f is string => typeof f === 'string')
+      .filter(f => existsSync(path.join(REPO_ROOT, f)))
     const scaffolds = manifests.map(
       f => JSON.parse(readFileSync(path.join(REPO_ROOT, f), 'utf8'))?.scaffold
     )

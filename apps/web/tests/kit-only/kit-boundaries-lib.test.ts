@@ -35,6 +35,7 @@ import {
   formatInternalBaseline,
   formatReport,
   parseBaseline,
+  pluginBindings,
   readDependencies,
   type Violation,
   vendoredPlugins,
@@ -1363,5 +1364,26 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
       /kit-evals entry \. names no file/
     )
     expect(() => packageEntries('kit-nope')).toThrow(/no package kit-nope/)
+  })
+})
+
+describe('pluginBindings', () => {
+  // Each installed plugin's own bindings, from its manifest wherever its shape keeps it: a tree
+  // plugin's server tree, a plugin package's root. A kit package is no plugin.
+  it('reads a tree plugin and a plugin package alike, and no kit package', () => {
+    const root = repo({
+      [`${SRC}/plugins/sites/plugin.json`]: JSON.stringify({
+        id: 'sites',
+        bindings: [{ type: 'r2', binding: 'SITES_MEDIA' }],
+      }),
+      'packages/plugin-media/plugin.json': JSON.stringify({
+        id: 'media',
+        bindings: [{ type: 'r2', binding: 'MEDIA_FILES' }],
+      }),
+      'packages/kit-core/plugin.json': JSON.stringify({ bindings: [{ binding: 'NOT_A_PLUGIN' }] }),
+    })
+    expect(
+      Object.fromEntries([...pluginBindings(root)].map(([id, names]) => [id, [...names]]))
+    ).toEqual({ sites: ['SITES_MEDIA'], media: ['MEDIA_FILES'] })
   })
 })

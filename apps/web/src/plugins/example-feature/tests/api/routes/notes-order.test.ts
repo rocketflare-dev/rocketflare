@@ -7,7 +7,6 @@
  */
 
 import { allTables } from '@rocketflare/kit-sdk/db'
-import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
 import {
   createTestEnv,
   createTestSession,
@@ -18,7 +17,8 @@ import {
   request,
   sessionCookieHeader,
   setupTestDatabase,
-} from '@testkit/integration'
+} from '@rocketflare/kit-testkit/integration'
+import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/plugin-example-feature/contracts'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 

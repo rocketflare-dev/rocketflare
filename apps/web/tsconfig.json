@@ -21,7 +21,10 @@
     "worker-configuration.d.ts",
     "../../packages/kit-*/tests/api/**/*",
     "../../packages/kit-*/tests/ui/**/*",
-    "../../packages/kit-*/tests/config/**/*"
+    "../../packages/kit-*/tests/config/**/*",
+    "../../packages/plugin-*/tests/api/**/*",
+    "../../packages/plugin-*/tests/ui/**/*",
+    "../../packages/plugin-*/tests/config/**/*"
   ],
   "exclude": ["dist", "node_modules", ".wrangler"]
 }

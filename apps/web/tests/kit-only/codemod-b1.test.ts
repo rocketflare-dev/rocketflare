@@ -345,13 +345,16 @@ describe('the move leaves plugin trees alone', () => {
     expect(leavesStub('kit-core', 'apps/web/src/db/client.ts')).toBe(false)
   })
   // The move kept the vendored plugin on the old import paths, which the stubs serve. Since then
-  // the plugin calls the kit-sdk forms of the members the app writes (a sealed plugin cannot import
-  // an app file), so it names kit-sdk, a declared entry, and still no other kit package.
-  it('kept the vendored plugin on the old import paths, but for the kit-sdk forms', () => {
+  // it became a plugin package (`packages/plugin-example-feature`, its scaffold in the app): its
+  // engine and scaffold name the kit only by its declared packages (kit-sdk, kit-contracts, the
+  // test kit, the CLI's plugin API), never another kit package and never an old path. Its
+  // registry file alone names the registry modules it augments (`PLUGIN_REGISTRY_MODULES`).
+  it('left the vendored plugin, now a package, naming only the declared kit packages', () => {
     const roots = [
+      'packages/plugin-example-feature/src',
+      'packages/plugin-example-feature/tests',
       'apps/web/src/plugins/example-feature',
       'apps/cli/src/plugins/example-feature',
-      'packages/shared/src/plugins/example-feature',
     ]
     const walk = (dir: string): string[] =>
       readdirSync(path.join(REPO_ROOT, dir), { withFileTypes: true }).flatMap(e =>
@@ -359,10 +362,20 @@ describe('the move leaves plugin trees alone', () => {
       )
     const files = roots.flatMap(walk).filter(f => /\.tsx?$/.test(f))
     expect(files.length).toBeGreaterThan(20)
-    const byName = files.filter(f =>
-      /from '@rocketflare\/kit-(?!sdk\/)/.test(readFileSync(path.join(REPO_ROOT, f), 'utf8'))
+    const undeclared = files.filter(
+      f =>
+        f !== 'packages/plugin-example-feature/src/registry.test-d.ts' &&
+        /from '@rocketflare\/kit-(?!sdk\/|contracts\/|testkit\/|cli\/plugins\/)/.test(
+          readFileSync(path.join(REPO_ROOT, f), 'utf8')
+        )
     )
-    expect(byName).toEqual([])
+    expect(undeclared).toEqual([])
+    const oldPaths = files.filter(f =>
+      /from '(@\/|@rocketflare\/shared\/plugins\/)/.test(
+        readFileSync(path.join(REPO_ROOT, f), 'utf8')
+      )
+    )
+    expect(oldPaths).toEqual([])
   })
 })
 

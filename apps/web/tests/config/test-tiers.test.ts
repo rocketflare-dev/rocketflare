@@ -9,7 +9,8 @@ import {
 import { describe, expect, it } from 'vitest'
 
 /**
- * Which kit packages' tests this app runs: every one in the kit repository; in an app, the ones
+ * Which sealed packages' tests this app runs (the kit's `packages/kit-*` and a plugin's
+ * `packages/plugin-*`): every one in the kit repository; in an app, the ones
  * `.rocketflare.json` `ownership` records as patched or ejected (kit-tools' `gate/test-tiers`, one
  * answer). The vitest configs ask it while they run. The tsconfig includes and Biome's skip list
  * are static JSON, so they hold a written form of it, and this is what keeps them in step: an
@@ -33,7 +34,9 @@ describe('the package tests this app collects', () => {
     for (const kind of ['api', 'ui', 'config'] as const) {
       const fromPackages = testDirs(WEB_ROOT, kind)
         .map(d => d.abs)
-        .filter(abs => abs.startsWith(path.join(ROOT, 'packages', 'kit-')) && existsSync(abs))
+        // Every sealed package's folder, kit (`kit-*`) and plugin (`plugin-*`) alike.
+        .filter(abs => /^(?:kit|plugin)-/.test(path.relative(path.join(ROOT, 'packages'), abs)))
+        .filter(abs => existsSync(abs))
       expect(fromPackages).toEqual(packageTestDirs(ROOT, kind, tiers))
     }
   })

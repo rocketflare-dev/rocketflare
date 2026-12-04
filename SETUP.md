@@ -805,15 +805,15 @@ membership. Verify (single mode): deactivate a test person in the directory → 
 answers 401 and a magic link lands on `/login?error=blocked`.
 
 Writing one of your own: `/rf-plugin`, or `apps/web/src/plugins/CLAUDE.md` and
-`apps/web/src/plugins/example-feature/` — the vendored reference plugin, which exists to be read
-and then deleted.
+`packages/plugin-example-feature/` (its scaffold in `apps/web/src/plugins/example-feature/`) — the
+vendored reference plugin, a plugin package, which exists to be read and then deleted.
 
 ### 2.8 Feature flags `[ready]` (D30)
 
 Nothing to configure — flags work out of the box. The kit core ships two: `knowledge-facts`
 (default off; §2.5 "Knowledge facts") and `mcp` (environment-gated; §2.10). The inert demo flag (`example-feature`, a nav item, a page
 and a notes API) belongs to the reference PLUGIN of the same name (D31,
-`apps/web/src/plugins/example-feature/`), which is installed by default and safe to delete. As a global admin, open **Admin → Feature flags**: set it to On and the nav item appears; to
+`packages/plugin-example-feature/`), which is installed by default and safe to delete. As a global admin, open **Admin → Feature flags**: set it to On and the nav item appears; to
 Rollout and the percentage decides deterministically; force it on or off for one organisation and
 that beats the percentage either way.
 
