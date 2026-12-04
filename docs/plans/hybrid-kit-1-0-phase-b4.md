@@ -1,0 +1,888 @@
+# Rocketflare 1.0, Phase B4: `/rf-replant`, the crossing of a 0.x app to 1.0
+
+The design for B4 of `hybrid-kit-1-0.md` (§18 "Phase B", "Replant: how an existing copy
+crosses"). A 0.x copy cannot upgrade to 1.0: `kit:upgrade --to 1.0.0` refuses and points at a
+replant guide (`scripts/upgrade.mjs` over `scripts/lib/replant.mjs`). The replant builds a fresh
+1.0 tree on a new branch of the copy's own repository and carries the app's own work across.
+This document settles how. Written 2026-12-04 from `kit/1.0-phase-b` at `f2dc2809`
+(worktree branch `kit/b4-design`). Nothing in the kit or in any copy was changed to write it.
+
+**The evidence.** Nine real copies on the maintainer's machine, read-only. They are called A to I
+here, in a fixed order of this document's own (the B2 design also used A to I; the two orders are
+not promised to agree). No copy, owner, business concept, domain, table or person is named. Counts
+of 100 or more are rounded to the nearest 10 and tracked-file totals to the nearest 50; counts from
+20 to 99 to the nearest 5; smaller counts are exact. Each copy's checked-out branch is an unmerged
+upgrade of its `main` to kit 0.51.4; its `main` is on an older pin (0.1x to 0.3x). The inventory is
+taken on the 0.51.4 branches unless a row says "main".
+
+**Words** (as in the B2 design): *sealed package*, *scaffold*, *copy-out*, *patch*, *eject*. New
+here:
+- *Workbench*: a kit checkout at the 1.0.0 tag, from which the replant's scripts run.
+- *Replant branch*: `replant/1.0.0` in the copy's repository, in its own git worktree.
+- *Item*: one unit of replant work (an edited kit file, an own file with an unresolved import, a
+  guidance block, a plugin), with an id, a state and, once done, a commit.
+- *Pin*: the kit release (`.rocketflare.json` `kit.commit`, else `kit.version`) a copy was last
+  upgraded to.
+
+**Method.** One throwaway classifier and four throwaway analysis scripts under `/tmp/b4-scratch`,
+deleted after the counts were taken. Their rules are in Part 1 in full. Every count below names the
+script that produced it. Read-only on the copies: `git ls-tree`, `git cat-file --batch`,
+`git show`, `git rev-list`, `git log` only.
+
+---
+
+## Part 0. Decisions for the owner
+
+Each decision can be answered in one line. All are measured unless marked *judged*.
+
+| # | Decision | Options | What was measured | Recommendation |
+|---|---|---|---|---|
+| **R1** | From which pin can a copy replant? | (a) any 0.x pin directly; (b) only 0.52.x; (c) any pin whose migrations equal 0.52.3's, which is 0.51.0 and later | The classifier ran at every copy's old `main` pin (0.1x–0.3x) as well as at 0.51.4: it works at any pin, since it needs only the kit's tree at the pin. But from the old pins, edited kit files with no 1.0 home rose from 0–8 to 1–18 per copy, and own-code imports of modules that no longer exist rose about threefold (copy C: 60 → 200; D: 40 → 120; A: 17 → 59). 0.51.0's migrations are byte-for-byte 0.52.3's (46 files); 0.36.1 has 27, 0.15.0 has 17, and four of the missing kit migrations carry data backfills (`UPDATE … FROM`) that `db:generate` cannot reproduce. All nine copies already have a 0.51.4 branch. | **(c) 0.51.0 or later, directly.** No hop to 0.52.x. Below 0.51.0 the replant refuses and names the old upgrader's hop. A copy with an open 0.51.x upgrade branch merges it first. |
+| **R2** | Where does the replant tooling live? | (a) the kit repository, run from a workbench against the copy's path; (b) fetched into the copy's `.upgrade/` with the release; (c) a skill installed into the copy first | A 0.52 copy's upgrader extracts only `scripts/upgrade.mjs` and `scripts/lib/*` of the target, and translates them into the copy's names (`replant.mjs`'s header), which would corrupt the kit names a replant must read. The inventory needs the kit's history (the tree at the pin, every release's guidance, the rename map to 1.0) and kit-only data (`kit-layout.mjs`, `test-homes.json`, the codemod, the ledgers): an app born from 1.0 never carries them. | **(a).** Scripts in the kit repository (`scripts/replant/`, kitOnly); the deterministic phases run from the workbench. The agent loop runs in a Claude session opened in the replant worktree, under the app's own 1.0 guard, with the `rf-replant` skill placed there uncommitted for the duration (Part 7.2). |
+| **R3** | What the refusal in a 0.x copy prints | (a) the current "not shipped" pointer; (b) the exact commands, with the kit repository read at run time from the copy's provenance file | `replant.mjs` must carry no kit name (the copy translates it); `.rocketflare.json` `kit.repo` is never translated, and `readProvenance` already finds the file by shape. Copies from 0.44.0 on hand every `--to 1.0.0` to the target's refuser, so a new text reaches them. | **(b).** Text in Part 8.2. Changing `REPLANT_GUIDE` in both places is the whole change. |
+| **R4** | Edited scaffold files: how are they re-applied? | (a) presented as a diff for the agent; (b) three-way merge written in place; (c) three-way merge written as a proposal, applied per item after a test | Of the 18–165 edited code files per copy, 10–40 have a kit side that did not change between the pin and 1.0, or changed by at most 10 lines (mostly import paths) (`drift.mjs`). The rest changed by up to hundreds of lines (Phase A thinned routes and split modules). | **(c).** The 1.x upgrader has no merge because it runs over many apps with nobody reading each file; the replant is a supervised one-off, one item at a time, each followed by a test. An unchanged kit side means the copy's file is taken whole (no merge). A clean merge is a proposal the agent checks; a conflicting one is re-applied by hand from the old diff. |
+| **R5** | Edits to sealed package code | The ladder: obsolete → seam → move the app's own symbols out → copy-out → patch → eject | 2–80 sealed code edits per copy; two in every copy are rename artefacts with a 1.0 seam (runtime names). Own code imports 15–110 distinct names per copy that 1.0 does not make public: many are the app's own symbols added inside kit modules, the rest kit internals (`names.mjs`). | **The ladder, in that order, one item at a time** (Part 3.3). A patch is made by the agent against 1.0's bytes with the old diff in hand; it is mechanical only when the kit side changed in imports alone. `kit:own … eject` only by the owner's say. |
+| **R6** | The RLS role (open question 14) | (a) the role phase renames `<snake>_app` to `rocketflare_app` when only the old one exists; (b) a one-off SQL step run by hand; (c) the role name becomes app configuration | All nine copies run `TENANT_SCOPE_MODE=off` in both environments, so nothing connects as the role. Their migrations name `<snake>_app` in 50–165 policy statements each. The name is a constant in kit-core (`APP_ROLE`) read at import time by every tenant table's policy and by kit-tools' role and generate steps. | **(a)**, triggered only by a new `.rocketflare.json` key `replanted.legacyRole`, never dropping a role, doing nothing when both exist. A rename keeps the role's OID, so policies and grants follow it, and it is undone by the reverse rename. Full design in Part 4.3. |
+| **R7** | The copy's seed salt and test-database stamp | (a) accept the kit's fixed spellings; (b) make them app configuration | They affect only a developer's demo data and the copy's local test databases. | **(a).** The replant prunes the old test databases with the old tooling before it starts, and tells the person their dev database's demo rows will be seeded again (or reset it). |
+| **R8** | Destructive statements in the replant's generated migration | (a) refuse until each is explained; (b) warn | One copy added a column to a sealed kit table; a generated migration from 1.0's schema would drop it and its data. | **(a).** The replant parses the generated SQL; any `DROP TABLE`, `DROP COLUMN`, type change or dropped constraint stops the run with the decision for each (carry the definition as the app's own or a patch, or confirm the removal). |
+| **R9** | Plugins with no 1.0 major (app-owned, from another private repository, or a kit plugin not yet moved) | (a) block the replant; (b) carry the old three-tree plugin as an app-owned, unsealed plugin | 1.0.0 keeps the 82 deprecated stubs (B2 Part 7) that let a 0.52-shaped plugin build; `example-feature` still lives in the old shape on this branch. Plugin files per copy: 0 to about 1,140, mostly app-owned. | **(b), if B3 confirms the old shape keeps loading through 1.x** (Part 5.2); otherwise (a) for that copy. Kit plugins move to their new majors with `plugin add`; the copy's edits to them are items. |
+| **R10** | Where the copy's own code goes when its kit folder became a package's | (a) one app domain `<slug>` for registrations, files kept at their old sub-path; (b) split into domains now; (c) no domain: keep everything where it was | No copy has a domain (all predate them or never adopted them). Own code files in folders the 1.0 move emptied: about 65 (A), 220 (C), 145 (D), 3 (H), 1 (I), none elsewhere (`extra.mjs`). | **(a).** Own files keep their sub-path, moved under `apps/web/src/<slug>/` only where their folder became a package's; whatever the copy registered by editing a kit registry (jobs, crons, tools, prompts, event handlers) moves into one domain `<slug>`. Own tables stay in the app's schema barrel (a domain's table prefix would mean renaming tables), and own agents stay in the scaffold `registry.ts` (their keys must not gain a domain prefix). Splitting into domains is after the replant, by choice. |
+| **R11** | Kit tests the copy changed | (a) keep all as app tests; (b) by home: with the patch when the package is patched, kept when app-homed, else dropped and reported | 1–85 per copy; of those homed in a package (about 60 in C and D), most import package internals that an app test cannot reach (`test-homes.json`). | **(b).** |
+| **R12** | Pilot | (a) the lightest copy alone; (b) the lightest, then the lightest with plugins and own code | E and G carry no own code and no plugin beyond `example-feature`; B adds an app-owned plugin, a kit plugin, own code in kit folders and the other database driver. | **(b): E, then B.** E proves the mechanics, the database step and staging without waiting for B3; B proves plugins and the import rewriter. Part 9. |
+| **R13** | How the replant branch replaces `main` | (a) merge `main` into the branch; (b) re-inventory `main`'s new commits as items, then `git merge -s ours main` and fast-forward `main` | A whole-tree replacement conflicts with any later commit on `main`; copies C and I have hundreds of commits and work in flight. | **(b).** Nothing is pushed without the owner's go-ahead; the branch replaces `main` only after a staging deploy has been checked. |
+| **R14** | Missing seams found by the inventory (Part 9.3) | Fix before 1.0.0, or after | Twelve candidates, from one to five copies each. | **The owner picks.** Three are cheap and touch the public API that 1.0.0 freezes: nav badges and user-menu items from units, response headers from config, and a source filter on knowledge search. |
+| **R15** | `.rocketflare.json` gains `replanted` | (a) yes, fixed in 1.0.0; (b) no record | R6 needs a trigger that an app born from 1.0 never has; the report needs a record of the crossing. | **(a)** `{ "from": "0.51.4", "at": "<date>", "legacyRole": "<snake>_app" }`. Add it to B2 Part 6 item 3 before 1.0.0. |
+
+---
+
+## Part 1. The inventory, measured
+
+### 1.1 The classifier and its rules
+
+`classify.mjs <copy> <ref> <label>` (throwaway, deleted). For one copy at one ref:
+
+1. **Inputs.** The copy's `.rocketflare.json` at `ref` gives the pin and the app's names. The
+   kit's `scripts/lib/` at the pin is extracted from the kit repository (`git archive`), and its
+   `rename-lib.mjs` (present in every release from 0.15.0) gives `deriveNames(slug, display,
+   {domain})`, `applyReplacements` and `isExcluded`. The kit's tree at the pin, its `kitOnly`
+   globs, and the copy's tree at `ref` are read with `git ls-tree -r`. Blobs come through one
+   `git cat-file --batch` per side.
+2. **Plugins first.** A file matched by the `paths` globs of a `kind: "plugin"` surface belongs to
+   that plugin, and is compared with the plugin's upstream (step 8), not with the kit. The kit's own
+   `example-feature` is compared with the kit.
+3. **Own.** A copy file with no kit file at the same path at the pin, or whose kit path is
+   `kitOnly`, is the copy's own.
+4. **Identical, four tests in order** (the logic of 0.52.3's `upgrade-drift.mjs`, plus one):
+   - *translated*: the kit's bytes through `applyReplacements` (skipped when `isExcluded`) equal
+     the copy's;
+   - *formatted*: both sides through the same Biome (the workbench's, `check --write
+     --stdin-file-path`, the 1.0 `biome.json` with its linter off) are equal. One formatter for
+     both sides, so the copy's own Biome version does not matter;
+   - *whitespace*: equal after removing all whitespace, `;` and `,`, and folding `"` to `'`;
+   - binary files: byte equality.
+5. **Edited.** Anything else at a kit path. The formatted diff is kept, with its added and removed
+   line counts.
+6. **Disposition of an edited file** (`summ2.mjs`), first match:
+   - *generated*: `pnpm-lock.yaml`, `apps/web/migrations/**`, `public-functions.json`;
+   - *machinery*: `.rocketflare.json`, `CHANGELOG.md`, `LICENSE`, `SECURITY.md`,
+     `launch.kit.json`, `.claude/skills/rf-*/**`, `scripts/**`, `.claude/settings.json`,
+     `docs/upgrades/**`, `.github/**`;
+   - *guidance*: `CLAUDE.md`, `KIT.md`, `AGENTS.md`, `.claude/**`, `docs/**`, `SETUP.md`,
+     `README.md`;
+   - *test*: under a `tests/` folder or named `*.test.*`;
+   - *code*: the rest.
+7. **The 1.0 home of an edited file.** The kit's own move from the pin to this branch's head:
+   `git diff -M40% --name-status <pin> HEAD` with no rename limit (0.9 s for 0.51.4). A file
+   renamed or modified maps to its new path; a deleted file has no home. Then: under
+   `packages/kit-*/` is *sealed:<package>*; anything else present is *scaffold*; none is *gone*.
+   A path-pattern list tags the edits 1.0 has a seam for: brand files, theme files, permissions
+   and role contracts, entity types, agent and nav registries, CLI runtime names, tomls and config
+   (Part 3.4 lists them).
+8. **Plugins' upstream.** The surface's `source.repo` and `source.commit`: the public plugins
+   repository is read from its local clone, files at `<subdir>/<path>` (the three code trees map
+   one to one), translated with the pin's rename; equality as in step 4. A plugin whose repository
+   is the copy's own, or another private repository not on this machine, or has no commit, is
+   reported by file count only.
+9. **Guidance.** For each edited guidance `.md` file, kit-tools' own `separate(local, kitTexts)`
+   (`packages/kit-tools/src/upgrade/guidance-split.mjs`) against the file at every kit release up
+   to the pin, translated: the "matches an older kit release" mode. Characters in the app's blocks
+   and in the "resembles a kit line" blocks are summed.
+
+Four analysis scripts read the classifier's output: `summ2.mjs` (the table), `extra.mjs` (where own
+code sits, agent-guidance size), `imports.mjs` and `names.mjs` (own code's imports of kit modules,
+resolved to their 1.0 file, and each imported name looked up in `docs/ledger/*.json`), `drift.mjs`
+(how much the kit side of each edited code file changed from the pin to 1.0).
+
+**Calibration.** On every copy, 1,170 to 1,510 files are identical once translated, which shows
+the pin's rename library reproduces the rename. 5 to 105 per copy are identical only after
+formatting, so the normaliser is needed. Two edits show in all nine copies and are the rename's own
+work, not the app's (the API-key prefix lengths in kit-core's key hashing and the CLI's config):
+both are runtime names, which 1.0 takes from `APP_SLUG`.
+
+### 1.2 The table (0.51.4 branches, `classify.mjs` + `summ2.mjs`)
+
+| Copy | Tracked files | (a) identical | (b) own, all / code and tests | Plugin files (not the kit's) | (c) edited, all | of which generated or machinery | guidance | tests | code |
+|---|---|---|---|---|---|---|---|---|---|
+| A | 1,900 | 1,390 (73%) | 225 / 190 | 150 | 155 | 40 | 15 | 40 | 60 |
+| B | 1,700 | 1,460 (86%) | 20 / 9 | 150 | 65 | 20 | 6 | 3 | 40 |
+| C | 2,250 | 1,170 (52%) | 600 / 495 | 150 | 330 | 60 | 20 | 85 | 165 |
+| D | 2,200 | 1,290 (59%) | 495 / 445 | 145 | 250 | 55 | 14 | 75 | 105 |
+| E | 1,550 | 1,510 (97%) | 7 / 0 | 0 | 35 | 14 | 2 | 1 | 18 |
+| F | 1,850 | 1,480 (80%) | 25 / 6 | 270 | 70 | 25 | 5 | 3 | 35 |
+| G | 1,600 | 1,510 (95%) | 30 / 0 | 0 | 45 | 18 | 2 | 1 | 20 |
+| H | 1,950 | 1,400 (73%) | 65 / 25 | 335 | 125 | 35 | 17 | 13 | 60 |
+| I | 2,950 | 1,400 (47%) | 300 / 185 | 1,140 | 120 | 45 | 14 | 13 | 50 |
+
+The edited **code** files by their 1.0 home (`summ2.mjs`), how many 1.0 has a seam for, and how
+many have a kit side that 1.0 left unchanged or changed by at most 10 lines (`drift.mjs`):
+
+| Copy | code edits | scaffold | sealed | gone | seam-tagged | kit side ≤ 10 lines changed | changed lines (formatted) | sealed, by package |
+|---|---|---|---|---|---|---|---|---|
+| A | 60 | 40 | 16 | 5 | 15 | 20 | 2,500 | ui 8, ai 2, core 2, tools 2, agents 1, cli 1 |
+| B | 40 | 30 | 9 | 0 | 12 | 19 | 1,100 | tools 5, ai 1, core 1, sdk 1, cli 1 |
+| C | 165 | 80 | 80 | 8 | 20 | 40 | 8,700 | core 27, ui 26, ai 7, agents 6, tools 5, cli 4, sdk 2, evals 1 |
+| D | 105 | 50 | 50 | 6 | 17 | 30 | 4,000 | ui 15, ai 11, core 7, tools 7, evals 5, cli 3, agents 2 |
+| E | 18 | 16 | 2 | 0 | 9 | 10 | 600 | core 1, cli 1 |
+| F | 35 | 30 | 7 | 1 | 12 | 20 | 1,000 | tools 3, ui 2, core 1, cli 1 |
+| G | 20 | 20 | 2 | 0 | 10 | 13 | 650 | core 1, cli 1 |
+| H | 60 | 35 | 20 | 1 | 11 | 25 | 2,000 | ui 5, core 5, tools 4, evals 2, ai 2, sdk 2, cli 1 |
+| I | 50 | 35 | 14 | 3 | 9 | 18 | 1,050 | core 7, ui 4, tools 2, cli 1 |
+
+Every copy's "core 1, cli 1" are the two rename artefacts (§1.1): take them away and E and G edit
+no sealed code at all. "tools" is provisioning and database tooling (B2 Q9 sealed it): seven copies
+made the same fix to the Neon provisioning helper (organisation-scoped projects), which 1.0 already
+has, so those items are *obsolete*.
+
+The scaffold edits by area, summed over the nine: assembly files (`app.ts`, `app-ui.ts`,
+`app-schema.ts`, `main.tsx`, `units/*`) 65, config (package files, tomls, Vite and TypeScript
+configs) 65, contracts in `packages/shared` 50, UI outside pages 45, pages 25, CLI 20, routes 20,
+other web files 20, the rest under 10 each.
+
+**Own code** (`extra.mjs`, `imports.mjs`, `names.mjs`; own files and plugin files that import a kit
+module):
+
+| Copy | Own code in a folder the move emptied, or a new folder under one | Kit modules imported (distinct): public / non-public / gone in 1.0 | Imported names 1.0 does not make public (distinct): kit-internal / in no ledger |
+|---|---|---|---|
+| A | 65 | 53 / 6 / 5 | 37 / 15 |
+| B | 0 | 9 / 4 / 0 | 0 / 20 |
+| C | 220 | 65 / 16 / 9 | 41 / 55 |
+| D | 145 | 66 / 19 / 7 | 40 / 70 |
+| E | 0 | — | — |
+| F | 0 | 5 / 3 / 0 | 0 / 17 |
+| G | 0 | — | — |
+| H | 3 | 20 / 6 / 1 | 2 / 25 |
+| I | 1 | 14 / 3 / 2 | 4 / 11 |
+
+"In no ledger" is mostly the app's own symbols that it added inside kit modules (its own query
+keys, format helpers, prompt keys, chat tools, email templates, eval judges, shared UI components),
+which the copy's own code then imports from the kit file. Those move out with the edit (ladder
+rung 3, Part 3.3). "Kit-internal" is own code calling what 1.0 keeps internal: the job queue, the
+agent runtime's step functions, storage helpers, prompt resolution, access scopes, the permission
+middleware, model resolution, the UI's socket store. Most have a public form through the injected
+context (`kit-sdk`'s `jobs`, `ai`, `agents`, `secrets`, `email`); Part 9.3 lists those that have none.
+
+**Kit files a copy deleted**: 60–115 per copy. Of those, 29–32 are example files the copy never had
+or removed, and most of the rest are kit migration files, which a copy does not keep under the
+kit's names. The replant leaves out the examples the copy lacks (`pnpm examples remove`) and
+ignores the migrations (Part 4).
+
+**No copy removed a feature** (chat, knowledge or agents): every copy keeps the `feature-*`
+surfaces. Three (C, D, H) removed two example surfaces each. No copy registers entity types
+(`APP_ENTITY_TYPES` is empty in all nine), so the entity-type supplement of §18 is not needed for
+any of them. Four (A, C, D, I) edit permission files (2–4 each, plus one role contract); one adds a
+role by editing enums.
+
+### 1.3 How much is mechanical
+
+Per copy, the work splits into:
+- **dropped**: identical kit files, 47–97% of the tree;
+- **carried**: own files, plugins and migrations, with imports rewritten;
+- **regenerated**: generated and machinery edits, which are not the app's intent;
+- **written by a mechanical writer** for a 1.0 seam: tomls, brand, theme, runtime names, hooks;
+- **an agent's item**: everything else.
+
+Estimated agent items (code edits not seam-tagged and with a kit side changed by more than 10
+lines, plus non-public imports, plus edited guidance blocks, plus kit plugin edits):
+
+| Copy | Agent items (rough) | Mechanical share of the tree | Expected effort (judged) |
+|---|---|---|---|
+| E | about 5 | 99% | an hour |
+| G | about 5 | 99% | an hour |
+| B | about 25 | 97% | half a day |
+| F | about 25 | 97% | half a day (more if two private-repository plugins need work) |
+| I | about 50 | 96% | a day |
+| H | about 55 | 95% | a day |
+| A | about 90 | 90% | one to two days |
+| D | about 190 | 85% | two to three days |
+| C | about 260 | 80% | three to five days |
+
+### 1.4 Old pins (`main`), for R1
+
+The same classifier on each copy's `main` (pins 0.1x: B; 0.2x: A, C, D, H; 0.3x: E, F, G, I):
+
+| Measure | at the old pin | at 0.51.4 |
+|---|---|---|
+| Edited code files with no 1.0 home ("gone") | A 8, B 2, C 18, D 14, E 1, F 2, G 1, H 4, I 2 | A 5, B 0, C 8, D 6, E 0, F 1, G 0, H 1, I 3 |
+| Own-code import lines to a module gone in 1.0 | A 59, C 200, D 120, H 6, I 2 | A 17, C 60, D 39, H 1, I 2 |
+| Kit migrations at the pin | 17–27 | 46 (equal to 0.52.3) |
+
+The inventory itself works from any pin. What breaks from an old pin is everything downstream of
+the inventory: about three times as many imports point at modules that no longer exist, the
+copy's own code was written against an API several dozen releases older than the one its port
+notes describe, and the database lacks kit migrations whose data steps (`0018` concurrency key,
+`0027` chunk embedding model, `0040` run domain, `0041` usage domain) no generated migration
+reproduces. Hence R1 (c).
+
+---
+
+## Part 2. Mechanics: the fresh tree and the branch
+
+### 2.1 Phases
+
+| # | Phase | Kind | Writes |
+|---|---|---|---|
+| 0 | **Preflight**: the copy's tree is clean; the pin is at least 0.51.0; no 0.x upgrade is mid-apply (`.upgrade/` state); the workbench is at 1.0.0 and its `release.json` verifies; `pnpm` and Node match | script | nothing |
+| 1 | **Inventory** (Part 1's classifier, made a kit tool) → `inventory.json`, `inventory.md`, one item per row that needs work | script | the state folder only |
+| 2 | **Fresh tree**: `git worktree add ../<copy>-replant -b replant/1.0.0 main` in the copy's repository; remove every tracked file; extract the 1.0.0 tree from the workbench's git (`extractTree`) and check it (`verifyReleaseTree`); run 1.0's rename with the copy's names (packages skipped; the lock is born); `pnpm examples remove` for examples the copy lacks; commit | script | the worktree, one commit |
+| 3 | **Mechanical carries**, each a commit (Part 2.3) | script | the worktree |
+| 4 | **The item loop**, one item at a time (Part 3.3, Part 7.2) | agent, skill | the worktree, one commit per item |
+| 5 | **Database**: generate, check, migrate a copy of production (Part 4) | script and person | a migration file; a scratch database |
+| 6 | **Acceptance** (Part 7.4) and the report | script and person | `docs/app/replant-1.0.0.md` |
+| 7 | **Hand-over**: refresh against `main`, `git merge -s ours main`, the owner pushes | person | a merge commit |
+
+### 2.2 Safety model
+
+- **The copy's checkout is never written.** Every write is inside the replant worktree, through
+  the 1.x upgrader's checks: `writeProblem` (no `..`, no symlink on the way, no file where a
+  folder is needed, case-folding on macOS) and `ignoredWrites` (nothing written where git would
+  not see it). The fresh tree comes through `extractTree` and `verifyReleaseTree`
+  (`packages/kit-tools/src/upgrade/release-tree.mjs`): every path checked, every sealed file
+  hashing as `release.json` lists, the manifest naming 1.0.0. The replant adds no write path of
+  its own.
+- **The repository is written in two places only**: the new branch with its worktree, and, at
+  hand-over, a merge commit made by the person. `main` and every other branch are untouched. The
+  branch is never pushed by the tooling.
+- **Untracked local files** the app needs to run (`apps/web/.dev.vars`, `.env.*.local`) are copied
+  into the worktree, never committed, with the one name that changes (`APP_DATABASE_URL`'s user,
+  Part 4.3) rewritten.
+- **Every phase can be run again.** Phases 0–3 are idempotent over a clean worktree; a re-run
+  of phase 3 skips what is committed.
+
+### 2.3 What phase 3 carries without an agent
+
+| Carry | Rule |
+|---|---|
+| `apps/web/migrations/` | Whole, byte for byte, journal and snapshots included. The fresh tree's kit migrations are removed first. |
+| Own files | At their path; under `apps/web/src/<slug>/` with the same sub-path when the folder became a package's (R10). Imports rewritten (Part 3.2). |
+| Tomls | The copy's `wrangler.toml` and `wrangler.staging.toml`, then the 1.0 tomls' new keys added (bindings, crons and limits must match the 1.0 parity test). Vars the 1.0 config no longer reads are listed. |
+| Brand | `apps/web/src/brand.ts` from the old copy: `name` (old `APP_NAME` in `useAppInfo.ts`), `tagline` (`login-panel.ts`), `devAccountDomain` (the `admin@` entry of `dev-accounts.ts`), `slug` (`app.slug`). The drawn mark to `ui/brand/BrandMark.tsx`, the login art to `ui/brand/LoginArt.tsx`, `.login-art*` rules to `ui/index.css`, `loginPanelArt` when not `rocket`. The public logo and favicon files. |
+| Theme | The copy's token values into the 1.0 `theme-tokens.css` under the fixed names `rocketflare-light` / `rocketflare-dark`, and the same names in `theme.css`, `index.html` and every installed plugin's stylesheet (`grep -rn "<slug>-light\|<slug>-dark"`). |
+| Runtime names | The CLI's `NAMES` literal from the old `ENV_PREFIX`, `CONFIG_DIR_NAME` and `bin`; nothing else (the API-key prefix and jobs queue come from `APP_SLUG`). |
+| Hooks | `.claude/settings.json` from the 1.0 tree, with the copy's own non-kit hooks added back (it was `manual` in 0.x; one copy had deleted it). |
+| Provenance | `.rocketflare.json` 1.0 format: `app`, `defaultPlugins`, `retiredSurfaces`, `history` kept; `ownership` from `localEdits` (`convertLocalEdits`); `replanted` added (R15); `neverPort`, `manual`, `core`, `kitOnly` dropped. |
+| Guidance | Part 6. |
+| Tests | Part 5.3. |
+
+---
+
+## Part 3. From an edited kit file to its 1.0 home
+
+### 3.1 The path and symbol maps
+
+Two maps, both computed in the workbench from git and kit data, never by hand:
+
+- **Path map**: the kit's own history from the pin to 1.0.0 (`git diff -M` with no rename limit),
+  checked against `movedPathOf` (`scripts/lib/kit-packages.mjs`, the layout) for the files the
+  layout places. Where the two disagree (a split file that git matched to one half), the layout
+  wins and the item is marked *split*.
+- **Symbol map**: every name each 1.0 entry exports, with its tier, from `docs/ledger/*.json`
+  (3,970 public rows). An import of `X` from an old kit module is rewritten to the 1.0 public
+  entry that exports `X`. Paths move and files split; names survive more often than paths (measured: a
+  third to two thirds of the distinct kit names a copy's own code imports are public names in 1.0,
+  `names.mjs`; most of the rest are the app's own symbols written inside kit modules).
+
+### 3.2 The import rewriter
+
+The B1 codemod (`scripts/codemod/b1-lib.mjs`), extended for a copy:
+1. **Scope reversal.** A 0.x copy's text says `@<slug>/shared/...`; 1.0 keeps
+   `@rocketflare/shared` and `@rocketflare/kit-*` in every app. Rewritten back, as are the other
+   fixed names the rename used to translate (`<slug>_app`, `<slug>-light`/`-dark`, the
+   `<slug>.` span namespace, the `<UPPER>_GUARD` family of switches, the signed-state label, the
+   eval target names): `rename-lib.mjs`'s `fixed` list read in reverse.
+2. **Path then symbol.** An `@/` or relative import of a kit file is resolved at the pin, mapped
+   by the path map, and named by package subpath when that file is a public entry. Otherwise each
+   imported name is looked up in the symbol map. A name found only as kit-internal, or in no
+   ledger, becomes an item.
+3. **Test helpers.** `@testkit/*` imports of the 15 public helpers are kept; any other helper
+   import becomes an item.
+
+### 3.3 The item loop: the ladder for each edit
+
+For each item, the skill shows the old diff (the kit's file at the pin, translated and formatted,
+against the copy's), the 1.0 file or files it maps to, and any proposal phase 3 made. It then
+climbs the ladder and stops at the first rung that fits:
+
+1. **Obsolete.** 1.0 already does it: the fix is upstream (provisioning, CSRF with a dev cookie),
+   or the edit only kept a kit test passing after an app change. The item is closed with the
+   reason, in the report.
+2. **A seam.** Roles become cells in `src/kit.ts` (`withCells`, `APP_ROLES`; §18 "Roles"), the
+   brand and theme files, `ui/nav.ts`, the agent registry and `AGENT_PROMPTS`, and a unit's slots
+   (routes, jobs, crons, tools, prompts, event handlers, knowledge sources). Most edits to kit
+   registries are this.
+3. **Move the app's own symbols out.** An edit that only added the app's own code inside a kit
+   module (keys, helpers, templates, judges, components) becomes the app's own module, and its
+   importers are rewritten. In the copies this is the commonest pattern inside sealed files.
+4. **Copy-out** (`kit:own <pkg>/<file> copy-out`): a kit-ui component restyled or extended by the
+   app. It loses upgrades of that file (the upgrader reports when its original changes).
+5. **Patch** (`kit:own <pkg> patch --reason …`, edit, `--save`): a behaviour change to sealed
+   code. `kind: fix` also gets an upstream issue draft in the report.
+6. **Eject**: only when the owner says so (a package carrying many patches).
+
+**How a patch is made, honestly.** A patch is a diff against 1.0's bytes. It can be derived
+mechanically only when the kit side of the file changed in imports alone between the pin and 1.0:
+then the rewriter applies to the copy's file, and the diff against 1.0's file is the patch. That
+is 10–40 files per copy (Part 1.2's "kit side ≤ 10 lines"). For every other file, the agent
+re-makes the edit on the 1.0 file with the old diff in hand. That is the real work of a replant,
+and why the loop is one item at a time:
+- read the old diff and the 1.0 file;
+- state the intent in one line;
+- choose the rung;
+- make the change through `kit:own` for packages;
+- run the narrowest test (the package's own tests when patched; the app test that covers it);
+- commit with the item's trailer.
+
+An item may be *deferred* with a reason or marked *needs the owner* (a role the 1.0 matrix cannot
+hold, a destructive statement, a missing seam). It never blocks the items after it.
+
+**Scaffold edits** (R4): an unchanged kit side means the copy's file is taken, imports rewritten.
+Otherwise phase 3 writes a three-way proposal (`git merge-file`: base the pin's file, ours the
+copy's, theirs 1.0's, all three rewritten and formatted alike) to
+`.upgrade/replant-1.0.0/proposals/`, never into the tree. The agent takes a clean one after reading
+it, or re-applies by hand where it conflicts.
+
+### 3.4 The edit classes found, and their rule
+
+| Class (seen in) | 1.0 home | Rule |
+|---|---|---|
+| API-key prefix lengths, CLI config names (all nine) | seam: runtime names | mechanical writer; item closed |
+| Brand: app info, login panel, dev accounts, logo, auth card (nine; four edit the auth card beyond the brand) | seam: `brand.ts`, `ui/brand/**` | mechanical writer; the auth card's extra layout is an item (Part 9.3, 10) |
+| Theme tokens, stylesheets, `index.html` (eight) | scaffold, fixed theme names | mechanical writer |
+| Tomls, `.dev.vars.example`, config (nine) | scaffold | carried; new keys added |
+| Assembly files, `packages/shared/src/app.ts` (nine) | scaffold | taken whole when the kit side is unchanged; else proposal |
+| Permissions and role contracts (four) | seam: cells, `APP_ROLES` | item per §18 "Roles"; `checkMatrix` refusals need the owner |
+| Agent and nav registries (four) | scaffold registry, `nav.ts` | item; nav needs Part 9.3, 1–2 |
+| Routes and pages (six) | scaffold, thin since Phase A | proposal; an edit to logic now in a service follows the service's row |
+| Kit services with the app's symbols added (prompts, tools, email, storage, query keys, format helpers: most of A, C, D, H) | sealed | rung 3 |
+| Kit services with changed behaviour (agent runtime, retrieval, chat turn, model client, access, notifications, middleware: mostly C and D) | sealed | rungs 1, 2, 5; three are missing seams (Part 9.3) |
+| Kit-ui components restyled (two, up to 26 files in one) | sealed kit-ui | rung 4; many in one copy suggests eject, the owner's call |
+| Kit table definitions (two) | sealed schema | patch, which `db:generate` diffs against (§21 Q5), or the column carried as the app's own table; never a silent drop (R8) |
+| Provisioning and database tooling (seven) | sealed kit-tools | mostly obsolete (fixed in 1.0); otherwise patch on kit-tools |
+| Eval kit (three) | sealed kit-evals | rung 3 (judges are the app's) |
+| `scripts/rename.mjs`, `CHANGELOG.md`, `LICENSE`, lock files, migration meta | machinery, generated | not carried |
+
+---
+
+## Part 4. The database
+
+### 4.1 Migrations
+
+- **`apps/web/migrations/` carries over whole** (journal, snapshots, every SQL file). Never
+  rewritten: an applied migration's bytes are history.
+- **One generated migration** for the difference: `pnpm db:generate` in the replant worktree
+  against the composed 1.0 schema (kit packages + plugins + the app's own tables). For a copy at
+  0.51 or later, the expected content is 1.0's own schema changes (as 1.0's kit migrations
+  `0045`, `0047`, `0048` add: domain and visibility columns, run subject columns, actor columns;
+  all additive, nullable or defaulted), plus one `ALTER POLICY … TO "rocketflare_app"` per policy
+  (Part 4.3). The foreign key from usage rows to runs is the one known
+  exception: the copy's snapshot declares it and 1.0's schema no longer does, so drizzle-kit writes
+  a `DROP CONSTRAINT` for it. The kit replaced that statement with a guarded create in its own
+  `0046`, and 1.0 owns the key as a SQL supplement that migrate runs itself. The replant does the
+  same: a drop that a 1.0 supplement recreates is removed from the generated file and listed in
+  the report. Every other drop is the destructive check's.
+- **The destructive check** (R8): the generated file is parsed before anything runs. `DROP TABLE`,
+  `DROP COLUMN`, `ALTER COLUMN … TYPE`, a dropped constraint or index, and a `drizzle-kit` rename
+  prompt each stop the run with an item. A removed feature's tables (none in these copies) stay
+  removed because `kit.ts` and the schema barrel leave the feature out, as §18 says. Plugin tables
+  keep their prefixes, so they produce nothing unless a plugin's new major changed its schema (B3).
+- **Agent keys** are checked against the 1.0 registry before `db:generate`: a stored run whose key
+  no registry names is listed. Own agents stay in the scaffold registry with bare keys (R10).
+- **Event handlers.** An app's handler id changes from `app:<name>` to `handler:<domain>:<name>`
+  (§22); a delivery queued under the old id is acknowledged and not run. The runbook drains
+  pending plugin events before the deploy. Not measured in the copies.
+
+### 4.2 The order on a live system
+
+The migration is expand-only once R8 holds: the 0.x Worker keeps working against the migrated
+database (new columns are nullable or defaulted; the role rename is invisible in `off` mode). So:
+1. **Rehearse on production data.** Neon: a branch from production (copy-on-write, minutes).
+   Postgres behind Hyperdrive: a restored dump in a scratch database. Run 1.0's
+   `pnpm db:migrate` (role → migrations → supplements → grants), then the row-count parity check:
+   every table's row count before and after, equal, and every policy's role equal to
+   `rocketflare_app`.
+2. **Staging**: the copy's staging deploy of the replant branch migrates its staging database.
+3. **Production**: migrate first (the deploy workflow's `db:migrate:ci` step), then the Worker.
+   The 0.x Worker serves in between, unharmed.
+4. **Rollback**: redeploy the 0.x Worker. The database stays: it is compatible. To undo the role
+   rename as well: `ALTER ROLE rocketflare_app RENAME TO <snake>_app;` (Part 4.3).
+
+### 4.3 The RLS role (open question 14)
+
+**The facts.**
+- 1.0 names the role in one constant, `APP_ROLE = 'rocketflare_app'`
+  (`packages/kit-core/src/db/internal/rls.ts`).
+- It is read by:
+  - `tenantIsolation()` and `platformReadable()`, so by every tenant table's policy, a plugin's
+    included;
+  - `packages/kit-tools/src/database/db-roles.ts` (the role and grants phases);
+  - `packages/kit-tools/bin/db-generate.ts` (a guard that creates the role before drizzle-kit
+    runs);
+  - five test files (`rls-coverage`, `schema-supplements`, `runtime-names`, `platform-knowledge`,
+    `db-roles`).
+- The rename keeps it verbatim (`rename-lib.mjs` `fixed`; `runtime-names-guard.test.ts`).
+- A copy's database has `<snake>_app`, with 50–165 policy statements naming it in its migrations,
+  and the grants the grants phase gave it.
+- `db:migrate` runs the role phase before migrations, and the 1.0 role phase creates
+  `rocketflare_app` when it is missing. That is why the planned supplement
+  `ALTER ROLE <snake>_app RENAME TO rocketflare_app` fails: by then the role already exists.
+
+**The options, weighed.**
+
+| | (a) The role phase renames | (b) One-off SQL by hand | (c) The role is app configuration |
+|---|---|---|---|
+| What changes | `db-roles.ts`: one statement before "create role"; `bin/db-roles.ts` reads `replanted.legacyRole` | A runbook step; no code | `APP_ROLE` read from a registry every package's tables see at import time; `db-generate`, `db-roles`, the guard, five tests; the rename translates it again |
+| Every database (production, staging, every Neon branch, dev, test) | Each one fixes itself on its next migrate | Someone must remember each one; a missed branch fails its next migrate | Nothing to rename |
+| Sealed API | Unchanged | Unchanged | New public seam; the policy role becomes a value fixed at module evaluation, an ordering hazard for every table module |
+| Lifts "one app per Postgres server" | No | No | Yes |
+| Rollback | `ALTER ROLE … RENAME` back | The same | Not needed |
+
+**Recommendation: (a).** It is small, idempotent and self-applying on every database. It keeps
+1.0's one fixed name, and it can be undone. (c) solves a different problem (several apps on one
+server) at the price of re-opening translation inside sealed packages, which 1.0 removed on
+purpose. If shared servers become a need, it is a 1.x seam with its own design.
+
+**What changes, exactly:**
+
+1. `packages/kit-tools/src/database/db-roles.ts`:
+   - `ApplyDbRolesOptions` gains `legacyRole?: string` (checked by `IDENTIFIER_RE`).
+   - In the role phase, before `create role`, a statement labelled `rename legacy role`:
+
+     ```sql
+     DO $do$ BEGIN
+       IF EXISTS (SELECT 1 FROM pg_roles WHERE rolname = <legacy_lit>)
+          AND NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = <role_lit>) THEN
+         ALTER ROLE <legacy_ident> RENAME TO <role_ident>;
+       END IF;
+     END $do$
+     ```
+
+     Its output line says which branch ran: renamed; nothing to rename; or both exist.
+   - When both exist: no rename, and a warning that names the legacy role. The migration's
+     `ALTER POLICY … TO rocketflare_app` statements move the policies, the grants phase grants the
+     new role, and the old one is left for a person to drop (`DROP ROLE` is never run by tooling).
+   - `APP_DATABASE_URL` naming the legacy role gets its own error: "the role is `rocketflare_app`
+     since the replant: change the user in `APP_DATABASE_URL` (and the Hyperdrive or Worker
+     secret that carries it)".
+   - The existing login step then sets the password from `APP_DATABASE_URL`. That also covers
+     Postgres clearing an MD5 password on rename (Neon uses SCRAM, which survives).
+2. `packages/kit-tools/bin/db-roles.ts`: passes `legacyRole` from `.rocketflare.json`
+   `replanted.legacyRole`. An app born from 1.0 has no `replanted` key, so the statement is never
+   built for it.
+3. `.rocketflare.json`: the `replanted` key (R15); `ownership.mjs`'s schema reader and the B2 Part
+   6 list name it.
+4. `packages/kit-tools/tests/api/db-roles.test.ts` gains five cases, on throwaway role names
+   (`options.role` exists for this):
+   - only the legacy role exists: renamed, a policy created `TO <legacy>` now reports the new
+     role in `pg_policies`, its grants follow;
+   - both exist: nothing renamed, the warning printed;
+   - neither exists: created, as today;
+   - a second run is a no-op;
+   - `APP_DATABASE_URL` naming the legacy role: the new message.
+   Under `postgres` and under `neon` through the local proxy.
+5. Docs: `docs/RLS.md` and `docs/DEPLOY.md` gain "After a replant"; `.claude/rules/kit/database.md`
+   names the key.
+
+**Safety on a production database:**
+- **Who runs it**: the deploy workflow's `db:migrate:ci`, as the migration owner. It runs on
+  staging first, then on production, always after the rehearsal of Part 4.2.
+- **Transaction**: the rename is one catalogue update, atomic in its `DO` block. Two concurrent
+  migrates cannot both rename: the second sees the new role and does nothing.
+- **Privilege**: on Postgres 16 and later, renaming needs `CREATEROLE` plus admin option on the
+  role, which its creator holds. The migration owner created it (the 0.x role phase did). If
+  someone else created it, the statement fails with 42501 and the message gives the SQL for a
+  superuser.
+- **The deployed app during the switch**: all nine copies run `TENANT_SCOPE_MODE=off`, so nothing
+  connects as the role and the rename is invisible. A copy in `enforce` sets `off` first, which is
+  reversible by config alone (`docs/RLS.md`). It then migrates, deploys 1.0 with the new user in
+  `APP_DATABASE_URL`, and sets `enforce` again. The replant's preflight refuses an `enforce` copy
+  until the runbook is acknowledged.
+- **Neon branches**: roles belong to a branch. A branch made after the rename inherits it. An
+  older branch fixes itself on its next 1.0 migrate.
+- **Rollback**: `ALTER ROLE rocketflare_app RENAME TO <snake>_app`. The 0.x code's policies,
+  grants and `APP_DATABASE_URL` all work again, because the role's OID never changed.
+
+**Seed salt and test stamp** (R7). `packages/kit-tools/src/seed/seed.ts` salts demo ids with
+`rocketflare-demo:`, and `packages/kit-tools/src/gate/test-db.mjs` stamps test databases
+`rocketflare-test-checkout:`. In a 0.x copy both carry the slug. After the replant, a dev database
+seeded with demo data gets a second set of demo rows if seeded again: the runbook says reset or
+skip. The copy's old test databases become invisible to `test:db:prune`: phase 0 prunes them first
+with the copy's own 0.x tooling.
+
+---
+
+## Part 5. Plugins and tests
+
+### 5.1 Plugins in the copies (`classify.mjs` step 8)
+
+| Copy | `example-feature` (edited files) | Public kit plugins (edited files beyond the install-written manifest) | App-owned or private-repository plugins (files) |
+|---|---|---|---|
+| A | yes (2) | 2 (about 5; 0) | none |
+| B | yes (0) | 1 (0) | 1 from its own repository (35) |
+| C | removed | 1 (0) | 1 own (55), 1 from another private repository (60) |
+| D | yes (4) | 2 (about 7; 0) | none |
+| E | yes (0) | none | none |
+| F | yes (2) | 2 (about 1; 0) | 2 from another private repository (95; 25) |
+| G | yes (0) | none | none |
+| H | removed | none | 6 own (335 in all) |
+| I | removed | 1 (about 2) | 2 own (115; 16), 2 from another private repository (860; 40) |
+
+Only two public kit plugins are installed across the nine, at the newest 3.x majors. No copy
+installs a commercial plugin. The private-repository plugins could not be compared with an
+upstream, so they are carried as the copy has them.
+
+### 5.2 What the replant does, and what it needs from B3
+
+- **A public kit plugin with a 1.0 major**: the old trees are removed. Then `plugin add` at the
+  new major, after the replant's own fresh tree, so the 1.0 tooling installs it. The copy's edits
+  to the old plugin files are items, re-applied in the plugin's scaffolded domain (§18 "Replant
+  and plugins", steps 1–3).
+- **Any other plugin** (app-owned, private repository, or a kit plugin with no 1.0 major yet): its
+  three trees are carried as the copy has them, names reversed by the rewriter (Part 3.2). It is
+  recorded as an app-owned, unsealed plugin. It builds through 1.0's deprecated stubs, exactly as
+  a published 0.52-era plugin does. Moving it to `packages/plugin-<id>` is later work, by choice.
+- **`example-feature`**: kept if the copy had it, removed if it had removed it.
+
+**Needed from B3**, in writing, before slice R8 (Part 10):
+1. 1.0.0 and every 1.x release before the stubs' removal keep loading the three-tree shape
+   (barrels, `plugin.json`, the stubs), so R9 (b) holds. If B3 cannot promise that, copies H and
+   I (and F, C for their private-repository plugins) wait for their plugins' moves.
+2. The new majors of the two public kit plugins these copies use, with each new major's schema
+   diff against the old one (expected none: §18 "prefixes don't change").
+3. A way to register a carried three-tree plugin in a 1.0 app without fetching it: `plugin list`
+   and `plugin check` must know it, and `defaultPlugins` must not try to install it.
+4. Whether `plugin add` in a 1.0 app still writes `apps/web/src/plugins/<id>/plugin.json` or
+   `packages/plugin-<id>/plugin.json`, so the replant removes the right old files.
+
+### 5.3 Tests (`summ2.mjs`, `test-homes.json`)
+
+| Copy | Kit tests unchanged (dropped) | Kit tests changed: package-homed / app-homed | Own tests (carried) |
+|---|---|---|---|
+| A | 340 | 28 / 12 | 65 |
+| B | 380 | 1 / 2 | 4 |
+| C | 290 | 55 / 25 | 140 |
+| D | 305 | 60 / 15 | 140 |
+| E | 380 | 0 / 1 | 0 |
+| F | 380 | 1 / 2 | 4 |
+| G | 380 | 0 / 1 | 0 |
+| H | 360 | 8 / 5 | 10 |
+| I | 360 | 3 / 10 | 9 |
+
+Rules (R11):
+- Unchanged kit tests are dropped: they live in the packages.
+- A changed, package-homed kit test goes into that package's patch when the replant patches the
+  package (patched packages' tests run in the copy's gate, B2 Q6). Otherwise it is dropped, and
+  the report names it with its diff: its edit kept a kit test passing after an app change, and the
+  app's own test is where that intent belongs.
+- A changed, app-homed test (conformance or scaffold) is kept as the app's, flagged in the report.
+  The commonest case, the `ui-sources` fix that nine copies record in `localEdits`, is conformance:
+  it stays.
+- Own tests are carried, their imports rewritten (Part 3.2), and private test-kit helpers become
+  items.
+- The roles conformance suite and `pnpm web roles:table` run before the gate (§18 "Roles").
+
+---
+
+## Part 6. Guidance and docs (`classify.mjs` step 9, `extra.mjs`)
+
+| Copy | Agent guidance files edited (+ own) | App text in them | Over 40,000 characters after the split | Other docs and skills: the app's text |
+|---|---|---|---|---|
+| A | 11 | about 20k | none | about 50k |
+| B | 1 | 0 | none | about 60k |
+| C | 15 (+3) | about 240k | one `CLAUDE.md` of a UI folder, about 120k | about 1.2M |
+| D | 8 | about 20k | none | about 290k |
+| E | 0 | 0 | none | about 55k |
+| F | 0 | 0 | none | about 60k |
+| G | 0 | 0 | none | about 60k |
+| H | 9 | about 5k | none | about 80k |
+| I | 7 | about 3k | none | about 255k |
+
+"Agent guidance" is `CLAUDE.md`, `AGENTS.md`, `KIT.md` and `.claude/rules/**`. 150–165 kit
+guidance files per copy are identical and dropped (the fresh tree brings them).
+
+The rule is §18's "Guidance", unchanged. The replant calls `separate()` against every kit release
+up to the pin, and writes the app's blocks:
+- an old `CLAUDE.md`'s into the same folder's `CLAUDE.md`, below `@KIT.md`;
+- an old rule's into `.claude/rules/app/<name>.md`, keeping its `paths:`;
+- an old kit document's into `docs/app/<name>.md`;
+- an edited `rf-*` skill's into `docs/app/kit-edits/`.
+
+Blocks that resemble a kit line go into an HTML comment for review. Own docs, skills and rules are
+carried whole. A file left over 40,000 characters is an item that lists its largest sections, to
+split by folder. Only copy C has one. Guidance items are the agent's, but read-only for the gate.
+
+---
+
+## Part 7. Running it: state, resume, acceptance
+
+### 7.1 Scripts and the skill
+
+| Script (`scripts/replant/`, kitOnly) | Does |
+|---|---|
+| `replant.mjs check <copy>` | Phase 0 |
+| `replant.mjs inventory <copy>` | Phase 1; prints Part 1's table for that copy |
+| `replant.mjs plant <copy>` | Phases 2 and 3 |
+| `replant.mjs status <worktree>` | The items by state; rebuilds the state from commit trailers if the file is gone |
+| `replant.mjs next <worktree>` | The next item, with its old diff, its 1.0 file(s), its proposal and its rung hints |
+| `replant.mjs refresh <worktree>` | `main`'s commits since the branch point, inventoried as new or re-opened items |
+| `replant.mjs db <worktree> --check` | Phase 5's generate and destructive check; `--parity <url>` runs the row-count parity |
+| `replant.mjs finish <worktree>` | Phase 6's checks; writes the report; removes the temporary skill |
+
+Libraries it reuses rather than rewrites:
+- `release-tree.mjs`: `extractTree`, `verifyReleaseTree`, `openKitMirror`;
+- `upgrade-plan.mjs`: `writeProblem`, `onDiskPath`, `ignoredWrites`, `biomeFormatter`;
+- `release-manifest.mjs`: `bornLock`, `readKitManifest`;
+- `ownership.mjs`: `convertLocalEdits`, `writeKitManifestFile`;
+- `own-lib.mjs`, through `pnpm kit:own`;
+- `guidance-split.mjs`: `separate`, `appendSeparated`;
+- the rename library, the B1 codemod, `kit-packages.mjs`, `kit-layout.mjs`, `test-homes.json`
+  and the ledgers.
+
+The drift normaliser comes back from `0.52.3:scripts/upgrade-drift.mjs` as a library function
+(translate with the pin's rename, then format both sides with one Biome), not as a command.
+
+The skill, `.claude/skills/rf-replant/` (kitOnly), follows `rf-upgrade`'s shape:
+1. check the ground;
+2. run the scripts;
+3. show the person the inventory and agree the order;
+4. the item loop;
+5. the database step;
+6. acceptance;
+7. hand-over.
+
+### 7.2 Where the agent works
+
+Phases 0–3 run from the workbench. The loop runs in a Claude session opened **in the replant
+worktree**, so the app's own 1.0 guard refuses direct edits to sealed packages and only
+`kit:own` writes them. `replant.mjs plant` places the skill at
+`<worktree>/.claude/skills/rf-replant/`, listed in the repository's `.git/info/exclude` so it is
+never committed. The skill reads the workbench path from the state file. `finish` removes it. An
+app born from 1.0 never sees the skill.
+
+### 7.3 State and resume
+
+- **State**: `<worktree>/.upgrade/replant-1.0.0/state.json` (git-ignored, as all of `.upgrade/`
+  is): the workbench path, the copy's `main` at the branch point, the pin, the inventory's hash,
+  and every item `{ id, kind, paths, rung?, state: todo|doing|done|deferred|owner, reason?,
+  commit? }`.
+- **Durable record**: every item's commit carries `Replant-Item: <id>`, so `status` rebuilds the
+  state from `git log` if the file is lost, or on another machine with the branch.
+- **Resume** means `status`, then `next`. An item left `doing` with uncommitted changes is shown
+  with its `git diff`: the agent finishes it, or resets that item's paths only.
+- **A moving `main`**: `refresh` inventories `main`'s new commits (diffs of 0.x files) as items:
+  new own files to carry, re-opened edits. The final hand-over records `main`'s tip with
+  `git merge -s ours`, so `main` fast-forwards to the replant (R13).
+- **Sessions**: a busy copy is days of items. The skill ends a session at any item boundary, and
+  says where it stopped in one line.
+
+### 7.4 Acceptance, per copy
+
+1. `pnpm gate` green in the worktree.
+2. `pnpm kit:verify` exit 0: every sealed file as shipped or as its recorded patch.
+3. The roles conformance suite and `roles:table`, compared with the old matrix by the person.
+4. The database rehearsal of Part 4.2: no destructive statement; row counts equal; every policy
+   on `rocketflare_app`.
+5. A staging deploy of the branch, with a smoke list from the inventory: health, sign-in, every
+   page of every own area and plugin, one agent run if the copy has agents, one upload if it has
+   upload targets. This needs a push: the owner's go-ahead.
+6. The report, `docs/app/replant-1.0.0.md`, committed in the app: counts by class, every patch
+   and copy-out with its reason, every dropped edit with its reason, deferred items, missing seams
+   met.
+7. The owner's sign-off. Then the hand-over (R13).
+
+---
+
+## Part 8. What ships where
+
+### 8.1 The kit repository
+
+- `scripts/replant/` and `scripts/lib/replant-*.mjs`: the scripts and libraries (kitOnly). Their
+  fixture tests live in `apps/web/tests/kit-only/replant-*.test.ts`.
+- `.claude/skills/rf-replant/` (kitOnly): `SKILL.md` and `loop.md` (the ladder, the per-item
+  steps).
+- `docs/REPLANT.md` (kitOnly): the guide, the database runbook of Part 4 and the
+  `enforce`-mode sequence. The workbench is where a person reads it.
+- `kit-tools`: the role-phase change (Part 4.3), shipped in every 1.0 app because every replanted
+  app runs it. It is inert without `replanted`.
+
+### 8.2 The refuser's text
+
+`REPLANT_GUIDE` (in `scripts/lib/replant.mjs` and kit-tools' upgrade library) becomes a function
+of the provenance file, which the refuser already finds by shape. It must name no kit word
+itself. Printed:
+
+```
+1.0.0 is reached by replanting, not by kit:upgrade. This app is on <version>.
+<if version < 0.51.0>First take <newest 0.x> with this app's kit:upgrade (the replant starts from 0.51.0 or later).
+Replant from a checkout of the kit at 1.0.0:
+  git clone --branch 1.0.0 <kit.repo> <somewhere>
+  cd <somewhere> && pnpm install
+  node scripts/replant/replant.mjs check <this app's path>
+Then open Claude Code there and run /rf-replant <this app's path>. Guide: docs/REPLANT.md in that checkout.
+Nothing in this app is changed until you run `plant`, which works on a new branch in its own worktree.
+```
+
+`rf-upgrade`'s 0.x paragraph and the update check's 1.0.0 line say the same in one sentence each.
+
+---
+
+## Part 9. Order, pilot, and missing seams
+
+### 9.1 Order by expected effort
+
+**E, G, B, F, I, H, A, D, C.** E and G are nearly the kit with a brand. B and F add plugins and a
+little own code. I and H are mostly plugins carried whole. A, D and C have hundreds of own files
+written into kit folders and the most sealed edits.
+
+### 9.2 The pilot
+
+- **E first** (Neon, `example-feature` only, no own code). It needs nothing from B3. It is
+  expected to prove:
+  - the workbench flow, the fresh tree, the rename and the born lock;
+  - the mechanical writers (brand, theme, runtime names, tomls, hooks);
+  - the migrations carry and `db:generate`'s expected content;
+  - the role rename on a Neon branch from production, and the staging deploy.
+
+  It is expected to break: any 1.0 scaffold file whose parity tests disagree with a copy's
+  carried toml, and the `ALTER POLICY` assumption (Part 11).
+- **B second** (Hyperdrive and Postgres, one public kit plugin, one app-owned plugin, own code in
+  kit folders). It needs B3's answers 1–4. It is expected to prove the import rewriter, scope
+  reversal, the old-shape plugin carry and `plugin add` at a new major. It is expected to break
+  the rewriter on own code that reached kit internals.
+- The design's test (§18: "if an app's functionality cannot be lifted onto the blocks cleanly, the
+  blocks are wrong") is really run by A, D and C, whose sealed edits are the evidence below. Their
+  inventories should be turned into owner decisions on Part 9.3 before 1.0.0 freezes the API, not
+  after their replants.
+
+### 9.3 Where 1.0's blocks look to be missing a seam
+
+Each from real edits; "copies" counts how many of the nine made one. These are the most useful
+findings here: each can still be added before 1.0.0 freezes the public API.
+
+1. **Nav badges from units** (three copies edit the badge hook). `NavBadgeKey` is a closed union
+   of two kit keys (`packages/kit-ui/src/hooks/useNavBadges.ts`), so an app or domain cannot put
+   its own live count on a nav item.
+2. **A richer nav model** (five copies edit the side nav, one by about 350 lines):
+   - rows that come from data (one per record);
+   - section headings over runs of groups;
+   - a group's primary action button;
+   - an item active on extra path prefixes or not on some sub-paths;
+   - badge tones beyond "warning".
+
+   `NavConfig` holds static items and groups only.
+3. **User-menu items** (two copies). `UserMenu` has a fixed list; a unit cannot add a link.
+4. **Response headers** (three copies add a header, for example asking search engines not to
+   index the app). `security-headers.ts` has no config or unit input outside a plugin's public
+   mount.
+5. **Knowledge search narrowed to an app-chosen document set** (two copies add a document-source
+   filter to retrieval). Neither `searchDocuments` nor the search tool takes one.
+6. **Agent-run exclusivity per app subject** (one copy adds a column to the runs table and keys
+   the active-run slot on it). 1.0 added subject columns (migration `0047`) and keeps the
+   caller's concurrency key: the pilot on that copy should show whether they cover it. If not,
+   this is a seam on `startRun`.
+7. **App columns on kit tables** (two copies). The only form is a patch on the owning package's
+   schema. That is heavy for "one more column", and every upgrade re-checks it.
+8. **Model request options** (one copy rewrites the OpenAI-compatible client heavily: provider
+   routing and privacy flags, image parts; three edit the chat turn). No per-provider option seam
+   in `ai_configs` or the model traits.
+9. **Agent run steps from the app's own workflow** (one copy calls the runtime's step functions:
+   claim, execute, finish, step realtime). 1.0 has no public step API. #306 schedules "Workflows
+   that call agents as steps" after 1.0.
+10. **The sign-in frame** (four copies edit the auth card, one with a different two-pane layout).
+    1.0 gives `ui/brand/LoginArt.tsx` and `loginPanelArt`, but not the frame. Check in the pilot
+    whether the art slot is enough.
+11. **Realtime events in the app's own pages** (one copy imports the socket store and client).
+    kit-ui exports only the provider and a status badge, no hook to subscribe to an event type.
+12. **A driver-neutral unique-violation test by constraint** (one copy). `isUniqueViolation(err)`
+    cannot say which index fired, and an app needs that to word its error.
+
+Not seams but signals: seven copies patched the same provisioning helper (already fixed in 1.0),
+and two restyled many kit-ui components. Sealed tooling will attract patches whenever a deployment
+quirk appears; the B2 Q9 decision stands, but the report should collect these as upstream issues.
+
+---
+
+## Part 10. Slices
+
+| # | Slice | Size | Risk | Depends on | Runs beside | Proved by | Kit only? |
+|---|---|---|---|---|---|---|---|
+| R1 | **Inventory as a tool**: Part 1's classifier with the normaliser reborn from 0.52.3 (translate with the pin's rename, one Biome), the older-release guidance mode, items with ids | M | low | — | R3, R5, R6 | Fixture: a kit with tags 0.51.0 and 1.0.0-like, a renamed copy with one file of each class (identical by translation, by formatting, edited scaffold, edited sealed, gone, own, plugin, guidance); counts asserted. A run over this branch's own `apps/` at 0.51.4 equals a hand count | yes |
+| R2 | **Path and symbol maps, the import rewriter for copies**: git rename map checked against the layout; ledger symbol index; scope and fixed-name reversal; test-kit public helpers | M | medium | R1 | R3 | Fixture copy whose own code imports a moved file, a split file, an internal name and a name the app added to a kit module: three rewritten, two items | yes |
+| R3 | **Fresh tree and branch**: worktree and branch, `extractTree` + `verifyReleaseTree`, rename, born lock, examples removed, the state file, commit trailers, `status` rebuilt from trailers, `refresh` | M | medium | — | R1, R2 | Fixture repository: plant, kill mid-way, resume; delete the state, rebuild; advance `main`, refresh; the copy's checkout byte-identical before and after | yes |
+| R4 | **Mechanical carries**: migrations, tomls, brand, theme, runtime names, hooks, provenance with `replanted` and `localEdits` converted, `.dev.vars` | M | low | R3 | R5, R6 | Fixture copy at 0.51.x with a custom brand, theme and CLI names: the planted app's gate passes the brand, theme-name and runtime-name tests | yes |
+| R5 | **Database**: the role phase's legacy rename (Part 4.3), its five tests under both drivers; the destructive check; the row-count parity script | M | **high** | — | R1–R4 | `db-roles` tests on Postgres 17 and the Neon proxy; a scratch database migrated by 0.51.4's tooling with data, then by 1.0's: parity equal, policies on the new role, the reverse rename restores 0.51.4's `db:migrate` | yes |
+| R6 | **Guidance and tests sorting**: `separate` wiring, the 40k report, `test-homes` rules for a copy's changed kit tests | S | low | R1 | R2–R5 | Fixture with an edited `CLAUDE.md`, rule and skill; a changed package-homed test with and without a patch | yes |
+| R7 | **The skill and the guide**: `rf-replant` (loop, ladder, proposals via `git merge-file`), `docs/REPLANT.md`, `REPLANT_GUIDE` text in both places, `rf-upgrade` and the update check | M | medium | R1–R4 | R5 | `upgrade-replant.test.ts` for the new text (no kit word; provenance-derived URL); `rf-agent-docs` check | yes |
+| R8 | **Plugins**: carry the old shape as app-owned; `plugin add` at new majors; edits as items | M | medium | B3 answers 1–4, R3 | — | Fixture copy with a three-tree app-owned plugin and a kit plugin at an old major: gate green after the replant | yes, once B3 has a published new major |
+| R9 | **Dress rehearsal**: a scratch copy renamed from 0.51.4, edited to mirror the measured classes (one or two per row of Part 3.4), with a seeded database; replanted end to end | L | medium | R1–R7 | R8 | Gate green, `kit:verify` 0, database parity, rollback by reverse rename; timings recorded | yes |
+| R10 | **Seams for 1.0.0** the owner picks from Part 9.3 | S–M each | medium | owner | R1–R9 | Each with its own tests and a ledger change | yes |
+| R11 | **Pilot E**: inventory read-only first (shown to the owner), then plant, loop, database rehearsal on a production-data branch, staging | M | medium | R1–R7, R9 | — | Part 7.4 in full | **no: the owner's go-ahead at the time; nothing pushed without it** |
+| R12 | **Pilot B** | M | medium | R8, R11 | — | Part 7.4 | **no: as R11** |
+| R13 | **The rest**, in Part 9.1's order, one copy at a time | L | medium | R12 | — | Part 7.4 each | **no: as R11** |
+
+**Critical path:** R1 → R2 → R7 → R9 → R11. R3, R5 and R6 run beside R1 from the start; R8
+waits for B3. With three agents, about five steps to the pilot.
+
+**Can start without the owner:** R1 to R7 and R9 entirely, on fixtures and scratch copies made
+from the kit's own tags. R10 needs the owner's pick. R11 to R13 touch real copies and their
+databases. Each needs a go-ahead at the time it starts, and again before anything is pushed or
+any production database is touched. A copy's inventory (`replant.mjs inventory`) is read-only and
+may be shown to the owner before that.
+
+**1.0.0 needs:** R5's role-phase change and the `replanted` key (they ship in kit-tools and in the
+provenance format, which 1.0.0 fixes), R7's refuser text, and whatever R10 the owner takes. The
+rest is kitOnly and can follow 1.0.0. A copy replants whenever its owner chooses.
+
+---
+
+## Part 11. What was not verified
+
+- **No copy was built, tested or migrated.** Every count comes from git reads and text
+  comparison. The "agent items" and effort estimates in Part 1.3 are judged from the counts.
+- **The rename map's edges.** `git diff -M40%` can pair a split file with the wrong half, and can
+  miss a heavily rewritten file (counted as "gone"). The layout check of Part 3.1 is designed, not
+  run.
+- **The normaliser's config** is the 1.0 `biome.json` with the linter off, used for both sides;
+  a copy's own Biome rules were not used. A file Biome cannot parse falls back to its raw text.
+- **Plugins from private repositories** (the copy's own or another) were not compared with an
+  upstream; their edit counts are unknown. The edits to public kit plugins include one
+  install-written manifest per plugin, subtracted by hand ("about").
+- **Guidance split** used the pin's rename to translate every older release's text, so an
+  older release with different naming rules may count a kit block as the app's (it overcounts the
+  app's text, never under).
+- **Own code locations** ("a folder the move emptied") were judged by whether the folder still has
+  tracked files in 1.0, not by reading the files.
+- **Symbol lookups** matched names only, not types: a public name with a changed signature counts
+  as public.
+- **The role rename** was not run: Postgres 16+'s admin-option rule for the creator, MD5 clearing,
+  rename atomicity with concurrent migrates, and Neon's behaviour are from the Postgres and Neon
+  documentation as remembered, to be proved by R5. That drizzle-kit emits `ALTER POLICY … TO` for
+  a changed role, rather than dropping and recreating the policy, is assumed. R5 must check it,
+  and the destructive check of Part 4.1 must allow a policy drop-and-create if that is what it
+  does.
+- **Event handler subscriber ids, agent keys against the registry, and stored entity links** were
+  not counted in the copies.
+- **The copies' state** is their local checkouts on 2026-12-04: each copy's 0.51.4 upgrade branch
+  is unmerged, and one copy's `main` is one commit behind its remote.
+- **The commercial plugins repository** was not needed: no copy installs one of its plugins.
+- **Privacy check of this document**: it was searched for every copy's slug, display name,
+  domain and repository name, for the names of the copies' plugins and for words seen in their
+  diffs; none appears.
