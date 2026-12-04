@@ -330,6 +330,19 @@ plugin authored in this checkout). Before a release of a sorted plugin, run `pnp
 edited after the last export) — re-export, then release. Never pass `--source` in an app: there a
 changed scaffold file is the app's own edit.
 
+**Put a sorted plugin together from its scaffold.** The engine imports no route, page or nav:
+the scaffold's `apps/web/src/plugins/<id>/server.ts` calls `withRoutes(engine, { mounts,
+publicMounts })` (`@rocketflare/kit-sdk/assembly`) and its `ui.ts` calls `withPages(engineUi, {
+routes, nav, … })` (`@rocketflare/kit-sdk/ui-wiring`); the manifest names them in
+`scaffold.assembly { server, ui, cli }` and `plugin add` writes barrel lines that import them. A
+plugin still on `scaffold.mounts` (its engine imports `api/mount.ts` / `ui/routes.ts`) loads
+unchanged and `plugin check` warns `no-assembly`, naming the two files to create; to convert, move
+the mount tuples and page lists into them, rename the engine's UI half `ui/engine.ts`, swap
+`mounts` for `assembly` in the manifest, delete the old mount files, then `pnpm plugin export <id>
+--in-place`. Once converted, an engine file importing the scaffold fails `plugin check`. A
+protocol router (paths fixed by an outside specification) stays in the engine's own `mounts`.
+`example-feature/` is the worked example.
+
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —
 `expectOwnContributions('<id>', items, [...])` from `@testkit/unit` — never that the whole list is

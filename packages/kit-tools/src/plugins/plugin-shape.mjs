@@ -209,9 +209,11 @@ export function shapeProblems(
   // Pages: what the UI tree loads lazily (but its components), and everything under `ui/pages/`.
   const pages = new Set(judged.filter(s => s.file.startsWith(`${uiRoot}pages/`)).map(s => s.file))
   // Which file loads each page lazily: that file is the page's route table, whether it is the UI
-  // entry itself or the mount the entry imports its routes from (`scaffold.mounts.ui`).
+  // entry itself, the mount the entry imports its routes from (`scaffold.mounts.ui`) or the
+  // scaffold's UI assembly beside the `ui/` folder (`ui.ts`, `scaffold.assembly.ui`).
+  const uiAssembly = [`${uiRoot.slice(0, -1)}.ts`, `${uiRoot.slice(0, -1)}.tsx`]
   const loaders = new Map()
-  for (const s of judged.filter(x => x.file.startsWith(uiRoot))) {
+  for (const s of judged.filter(x => x.file.startsWith(uiRoot) || uiAssembly.includes(x.file))) {
     for (const m of code(s.text).matchAll(
       /lazy\(\s*(?:async\s*)?\(\)\s*=>\s*import\(\s*['"]([^'"]+)['"]/g
     )) {

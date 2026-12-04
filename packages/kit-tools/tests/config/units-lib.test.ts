@@ -299,6 +299,88 @@ describe('plugins and domains together', () => {
   })
 })
 
+describe('inside a plugin put together by a scaffold assembly', () => {
+  const P = 'apps/web/src/plugins/orders'
+  const manifest = (scaffold: Record<string, unknown>) =>
+    JSON.stringify({ id: 'orders', paths: [`${P}/**`], scaffold })
+  const ASSEMBLED = {
+    files: [`${P}/api/**`, `${P}/ui/pages/**`],
+    assembly: { server: `${P}/server.ts`, ui: `${P}/ui.ts` },
+  }
+  const plugin = (over: Record<string, string> = {}) => ({
+    [`${P}/plugin.json`]: manifest(ASSEMBLED),
+    [`${P}/index.ts`]: 'export const ordersEngine = {}\n',
+    [`${P}/services/orders.ts`]: 'export const listOrders = () => []\n',
+    [`${P}/public.ts`]: "export { listOrders } from './services/orders'\n",
+    [`${P}/api/routes.ts`]:
+      "import { listOrders } from '../public'\nexport const ordersRouter = listOrders\n",
+    [`${P}/server.ts`]:
+      "import { ordersRouter } from './api/routes'\nimport { ordersEngine } from './index'\nexport const ordersServer = { ...ordersEngine, ordersRouter }\n",
+    [`${P}/ui/engine.ts`]: 'export const ordersUiEngine = {}\n',
+    [`${P}/ui.ts`]:
+      "import { ordersUiEngine } from './ui/engine'\nexport const ordersUi = { ...ordersUiEngine }\n",
+    ...over,
+  })
+  const inside = (files: Record<string, string>) =>
+    unitFindings(repo(files)).filter(f => f.kind === 'engine-imports-scaffold')
+
+  it('lets the assembly import both halves, and the scaffold reach the engine', () => {
+    expect(inside(plugin())).toEqual([])
+  })
+
+  it('fails an engine file importing a scaffold file, however it names it', () => {
+    for (const [file, text] of [
+      [
+        `${P}/index.ts`,
+        "import { ordersRouter } from './api/routes'\nexport const ordersEngine = { ordersRouter }\n",
+      ],
+      [`${P}/services/orders.ts`, "export { ordersServer } from '../server'\n"],
+      [
+        `${P}/ui/engine.ts`,
+        "import { ordersUi } from '../ui'\nexport const ordersUiEngine = { ordersUi }\n",
+      ],
+    ] as const) {
+      const found = inside(plugin({ [file]: text }))
+      expect(
+        found.map(f => [f.severity, f.file]),
+        file
+      ).toEqual([['fail', file]])
+    }
+  })
+
+  it('leaves a test alone, and a plugin of the older shape (its engine imports its mounts)', () => {
+    const test = `${P}/tests/api/orders.test.ts`
+    expect(inside(plugin({ [test]: "import { ordersRouter } from '../../api/routes'\n" }))).toEqual(
+      []
+    )
+    const older = plugin({
+      [`${P}/plugin.json`]: manifest({
+        files: [`${P}/api/**`],
+        mounts: { server: `${P}/api/routes.ts` },
+      }),
+      [`${P}/index.ts`]:
+        "import { ordersRouter } from './api/routes'\nexport const ordersEngine = { ordersRouter }\n",
+    })
+    expect(inside(older)).toEqual([])
+  })
+
+  it('reads the manifest at a plugin package’s root too', () => {
+    const files = {
+      'packages/plugin-orders/package.json': JSON.stringify({ name: '@x/plugin-orders' }),
+      'packages/plugin-orders/plugin.json': JSON.stringify({
+        id: 'orders',
+        scaffold: { files: [`${P}/api/**`], assembly: { server: `${P}/server.ts` } },
+      }),
+      'packages/plugin-orders/src/server.ts':
+        "import { ordersRouter } from '../../../apps/web/src/plugins/orders/api/routes'\nexport const e = ordersRouter\n",
+      [`${P}/api/routes.ts`]: 'export const ordersRouter = 1\n',
+      [`${P}/server.ts`]:
+        "import { e } from '../../../../../packages/plugin-orders/src/server'\nexport const s = e\n",
+    }
+    expect(inside(files).map(f => f.file)).toEqual(['packages/plugin-orders/src/server.ts'])
+  })
+})
+
 describe('public functions', () => {
   const withPublic = (text: string, extra: Record<string, string> = {}) => {
     const files = { ...twoDomains("import { onLeave } from '@/hr/public'"), ...extra }

@@ -33,6 +33,8 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Check what a row-level reader may see | `RequestCtx.scope` | `@/plugins/api` |
 | Check whether this deployment ships a surface | `hasFeature` | `@/plugins/api` |
 | Gate a whole mount on a feature flag | `requireFeature` | `@/plugins/api` |
+| Attach the scaffold's routes to the engine | `withRoutes` | `@/plugins/api` |
+| Attach the scaffold's pages and nav to the engine's UI half | `withPages` | `@/plugins/api/ui-wiring` |
 | Read a `:id` parameter safely | `RequestCtx.uuid` | `@/plugins/api` |
 | Answer a paginated list | `RequestCtx.page` | `@/plugins/api` |
 | Fail with the shared error envelope | `RequestCtx.notFound` | `@/plugins/api` |

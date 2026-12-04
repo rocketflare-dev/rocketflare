@@ -3535,9 +3535,23 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **The engine / scaffold sort** (`packages/kit-tools/src/plugins/plugin-sort.mjs`): two optional manifest keys say
   which files become the plugin's sealed package (the ENGINE) and which are copied into the app
   as an app domain (the SCAFFOLD) when plugins move into packages. `scaffold { files, tests,
-  mounts { server, ui }, hashes }` and `entries { server, ui, contracts, cli }`. Every file under
-  `paths` is engine unless `scaffold.files` / `scaffold.tests` matches it; `mounts` are the only
-  two files the engine's `ServerPlugin` / `UiPlugin` indexes import the scaffold through;
+  assembly { server, ui, cli }, mounts { server, ui }, hashes }` and `entries { server, ui,
+  contracts, cli }`. Every file under `paths` is engine unless `scaffold.files` / `scaffold.tests`
+  matches it or it is an assembly file. **Composition runs from the scaffold** (the current shape):
+  the assembly files import the engine's units and attach the scaffold's routes and pages —
+  `server.ts` with `withRoutes(engine, { mounts, publicMounts, extensions })`
+  (`@rocketflare/kit-sdk/assembly`), `ui.ts` with `withPages(engineUi, { routes, nav, settingsTabs,
+  homeLinks, homeCards, header })` (`@rocketflare/kit-sdk/ui-wiring`) — each returning the same
+  `ServerPlugin` / `UiPlugin`, and the barrel lines import them (`barrelTarget`). Their types hold
+  every authed mount to `/api/<id>` or below and every public one to `/api/hooks/<id>`, and refuse
+  an empty assembly; the same is checked when the unit is read, with a prefix or page the engine
+  and the scaffold both claim. A router whose paths an outside specification fixes (a protocol)
+  stays in the engine's own `mounts`. With an assembly the engine imports NO scaffold file: the
+  boundary check fails one that does (`engine-imports-scaffold`, `units.mjs`, run by `plugin check`
+  and `tests/config/units.test.ts`), the assembly being the one file allowed to import both halves.
+  The shape before it, `mounts`, named the two files the engine's `ServerPlugin` / `UiPlugin`
+  indexes imported the scaffold through; such a plugin (every published plugin at its current
+  major) loads as before, with one `no-assembly` warning naming the assembly files to create.
   `entries` are what the scaffold imports the engine through; each is one file or a list of
   files, so a heavy engine half (a charting library with CSS and module-init) gets a door of its
   own and a light page never loads it. `scaffold.hashes` (file → SHA-256 of every scaffold file,
@@ -3550,7 +3564,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   file is the app's edit, which is what the hashes exist to find. A wrongly TYPED key fails like any
   field; the rest warns under `<id>:shape:<kind>:<file>`: `unsorted` (once per plugin declaring
   neither key), `manifest-key`, `scaffold-outside-paths`, `scaffold-unmatched`, `mount`,
-  `engine-imports-scaffold`, `scaffold-imports-engine`, `test-sort` (a scaffold test imports a
+  `assembly`, `no-assembly`, `engine-imports-scaffold` (the older shape; with an assembly it fails,
+  above), `scaffold-imports-engine` (the assembly excepted), `test-sort` (a scaffold test imports a
   scaffold file or REQUESTS one of its scaffold routes — hands the path to a call that is not an
   assertion, a test title or a string method, literally, through a constant, a template or
   `new URL`; an engine test does neither; a UI test is sorted by what it imports alone, since its
@@ -3564,10 +3579,13 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   mounts itself under an `apiPrefixes` entry is an engine route. A tuple's prefix may be a
   constant: the file's own `const`, or one imported from another plugin file up to two imports
   away, a template or `+` of such constants included. `/api/<id>`, `/api/hooks/<id>` and any
-  `apiPrefixes` entry no tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` still read `paths` alone, and an older kit
+  `apiPrefixes` entry no tuple mounts are scaffold) and `entry`. `add`, `upgrade` and `remove` read
+  `paths` for what to copy and `scaffold.assembly` for the barrel lines, and an older kit
   ignores both keys (0.52.0's `add` and `check` were run against a manifest carrying
-  them). `example-feature` is the sorted reference: `api/**`, `ui/pages/**`, `ui/routes.ts`, its
-  CLI tree and `tests/{api,ui}/routes/**` are scaffold; its routes are thin, each calling one
+  them). `example-feature` is the sorted and assembled reference: `api/**`, `ui/pages/**`, its
+  CLI tree, `tests/{api,ui}/routes/**` and its assembly (`server.ts`, `ui.ts`) are scaffold; its
+  engine's server half is `index.ts`, its UI half `ui/engine.ts` (not `ui/index.ts`, so that `./ui`
+  names the assembly while the two share a folder); its routes are thin, each calling one
   `…As(ctx, …)` service in `services/notes.ts` that takes the request context whole and guards
   itself, reached through `public.ts` (`entries.server`) and `ui/public.ts` (`entries.ui`).
 - **A plugin context built over its own unit list** (`units: []`, a test's hand-built context)

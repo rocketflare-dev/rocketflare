@@ -28,11 +28,30 @@ export interface BarrelDefinition {
 export const BARRELS: Readonly<Record<BarrelKind, BarrelDefinition>>
 export const BARREL_KINDS: readonly BarrelKind[]
 export function barrelExportName(kind: BarrelKind, id: string): string | null
-export function barrelLines(kind: BarrelKind, id: string): string[]
-export function hasBarrelLine(text: string, kind: BarrelKind, id: string): boolean
+/**
+ * Where a barrel line points for a plugin: the fixed layout, or the plugin's scaffold assembly file
+ * when its manifest declares one (`scaffold.assembly.server|ui|cli`).
+ */
+export function barrelTarget(
+  kind: BarrelKind,
+  id: string,
+  manifest?: unknown
+): { specifier: string; half: string }
+export function barrelLines(kind: BarrelKind, id: string, manifest?: unknown): string[]
+export function hasBarrelLine(
+  text: string,
+  kind: BarrelKind,
+  id: string,
+  manifest?: unknown
+): boolean
 export function tupleEntries(text: string, constName: string): string[]
-export function addBarrelLine(text: string, kind: BarrelKind, id: string): string
-export function removeBarrelLine(text: string, kind: BarrelKind, id: string): string
+export function addBarrelLine(text: string, kind: BarrelKind, id: string, manifest?: unknown): string
+export function removeBarrelLine(
+  text: string,
+  kind: BarrelKind,
+  id: string,
+  manifest?: unknown
+): string
 
 /** One line a plugin declares for a core file it may not edit itself (D31). */
 export interface CoreEdit {

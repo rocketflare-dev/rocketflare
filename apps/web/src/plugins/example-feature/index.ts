@@ -1,15 +1,12 @@
 /**
- * `example-feature` — the reference plugin's SERVER entry.
+ * `example-feature` — the reference plugin's ENGINE, server half.
  *
- * One of the four published files a plugin has (this, `./ui`, the shared entry and the CLI one);
- * everything else under this directory is private, which is what lets the plugin's own semver cover
- * a knowable surface. `tests/config/plugins.test.ts` enforces that: nothing outside the plugin may
- * name a file inside it except the five barrel lines.
- *
- * Read this file top to bottom and you have the whole server half: which prefix it mounts and
- * behind which gate, which job types it handles, which tools it gives every agent run, what a new
- * organisation and the demo seed get, and which CASL rules it adds. The host merges each of those
- * into a core registry it cannot otherwise be edited into.
+ * The engine is the part every app shares (sealed, once the plugin is a package). It declares
+ * what the plugin IS on the server: which job types it handles, which tools it gives every agent
+ * run, which events it answers, what a new organisation and the demo seed get, which CASL rules it
+ * adds. It names none of its routes: those are scaffold, the app's to edit, and the scaffold's
+ * `../server.ts` attaches them here with `withRoutes`. That file, not this one, is what the server
+ * barrel imports, and nothing in the engine imports it back: the engine imports no scaffold file.
  *
  * **It is also the boundary.** The registration slots below are the core shapes, and the plugin's
  * own code is written against the plugin surface — so the adapters (`toolCtx`, and the two hook
@@ -20,7 +17,6 @@
 
 import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import {
-  EXAMPLE_FEATURE_FLAG,
   EXAMPLE_NOTE_STATS_AGENT,
   EXAMPLE_NOTE_STATS_PROMPT,
   EXAMPLE_NOTE_SUBJECT,
@@ -28,10 +24,7 @@ import {
   exampleFeatureShared,
 } from '@rocketflare/shared/plugins/example-feature/index'
 import type { ServerPlugin } from '@/plugins/api'
-import { requireFeature } from '@/plugins/api'
 import { exampleNoteStatsAgent, exampleNoteStatsPrompt } from './agents/note-stats'
-// The routes are scaffold, reached through their one mount; everything else here is engine.
-import { exampleFeaturePublicRouter, exampleFeatureRouter } from './api/mount'
 import { exampleNoteCreatedHandler } from './events/note-created'
 import { handleExamplePing } from './jobs/ping'
 import { exampleNoteEntityType } from './knowledge/entity-types'
@@ -40,27 +33,13 @@ import { EXAMPLE_SSO_METHOD_ID, exampleSsoPolicy } from './services/sso-policy'
 import { EXAMPLE_SSO_START_PATH } from './shared'
 import { exampleAgentTools } from './tools/list-example-notes'
 
-export const exampleFeatureServer = {
+export const exampleFeatureEngine = {
   shared: exampleFeatureShared,
-  /**
-   * **The flag gates the MOUNT, not each route**. One middleware beneath the whole prefix
-   * means a surface that ships dark is dark as a whole, declared once like auth — and it answers
-   * 404 `feature_disabled` rather than 403, because a 403 confirms the feature exists. It reads
-   * `auth.features`, never the ability: a global admin's `manage all` covers `access` on every
-   * `Feature:` subject, which is exactly how platform staff end up inside an unreleased surface.
-   */
-  mounts: [['/api/example-feature', exampleFeatureRouter, requireFeature(EXAMPLE_FEATURE_FLAG)]],
-  /**
-   * **A public mount is the one door with no session behind it**: `/api/hooks/<id>` only,
-   * no `authMiddleware`, no gate. Its handler proves who is calling (here a `verifyState` token)
-   * and re-checks the flag itself, because `requireFeature` reads an `auth.features` that does not
-   * exist without a session.
-   */
-  publicMounts: [['/api/hooks/example-feature', exampleFeaturePublicRouter]],
   /**
    * **A sign-in method on the kit's login page**, read per request so `cfg` decides — here,
    * development only, because the example SSO behind it vouches for any email (`api/sso.ts`).
-   * The button navigates to `startPath`, which must be under this plugin's `/api/hooks/<id>/`;
+   * The button navigates to `startPath`, which must be under this plugin's `/api/hooks/<id>/`: a
+   * scaffold route (`api/sso.ts`), so the engine names its path (`./shared.ts`), never its file;
    * `askEmail` puts an email field in front of it (home-realm discovery, for a real plugin).
    */
   loginMethods: cfg =>

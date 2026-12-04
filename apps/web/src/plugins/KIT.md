@@ -24,6 +24,30 @@ host ever names a plugin.
 - `ServerPlugin<S>` / `UiPlugin<S>` are generic over the plugin's `SharedPlugin`: `jobHandlers`,
   `agents`, `prompts`, `agentForms` must cover exactly the keys it declared. Only the merge is cast.
 
+## Engine, scaffold and the assembly
+
+A plugin is an **engine** (what every app shares; sealed once the plugin is a package) and a
+**scaffold** (routes, pages, page routes, nav, Home links, settings tabs, CLI commands and their
+tests: copied into the app, then the app's). **The engine imports no scaffold file.** Composition
+runs the other way, through two scaffold files the manifest names in `scaffold.assembly`:
+
+```ts
+// server.ts — the server barrel line imports this
+export const ordersServer = withRoutes(ordersEngine, {   // @rocketflare/kit-sdk/assembly
+  mounts: [['/api/orders', ordersRouter, requireFeature(ORDERS_FLAG)]],
+  publicMounts: [['/api/hooks/orders', ordersHooksRouter]],
+})
+// ui.ts — the UI barrel line imports this; main bundle, pages lazy
+export const ordersUi = withPages(ordersUiEngine, { routes, nav })   // @rocketflare/kit-sdk/ui-wiring
+```
+
+Each returns the `ServerPlugin` / `UiPlugin` every registry reads. A mount outside `/api/<id>`
+(public: `/api/hooks/<id>`) or an empty assembly does not compile. A protocol router (paths fixed by
+an outside specification, e.g. analytics' Cube API) stays in the engine's own `mounts`. The engine's
+UI half is `ui/engine.ts` while both share the folder (`./ui` names the assembly). With an assembly,
+an engine file importing the scaffold FAILS `plugin check`; a plugin still on `scaffold.mounts`
+loads as before with one `no-assembly` warning. `example-feature/` is the pattern.
+
 ## Plugin or app domain?
 
 A **plugin** is a reusable capability that works across domains and across apps; this app's own
@@ -140,11 +164,12 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   service guards its own subject, checks the id's shape after the role, finds the row, applies any
   own-row rule, in that order, and throws typed errors (`ctx.notFound()`…; `NotFoundError`… from
   `@/plugins/api` in a tool or job). A rewritten route cannot drop a check (`plugin check`:
-  `fat-route`). Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`), spread
-  LAST. `example-feature/api/routes.ts` + `services/notes.ts` are the pattern.
-- **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): routes, pages, nav,
-  CLI commands and the tests driving them are scaffold, reached through two `mounts`; the rest is
-  engine, reached from the scaffold only through `entries`. `example-feature/plugin.json`.
+  `fat-route`). Only REGISTRATION differs: `mounts` (`['/api/<id>', router, middleware?]`),
+  attached in the scaffold's `server.ts` (above). `example-feature/api/routes.ts` +
+  `services/notes.ts` are the pattern.
+- **Sort its files** (manifest `scaffold` / `entries`, `docs/CONCEPTS.md` §16): the scaffold
+  (above, plus `scaffold.assembly`) reaches the engine only through `entries`; the rest is engine.
+  `example-feature/plugin.json`.
 - **A feature flag gates the MOUNT, not each route** — `requireFeature('<id>')` as the third element
   (404 `feature_disabled`); never `access Feature:<id>` (global admins' `manage all` passes it).
 - **A prefix outside `/api`** goes in `apiPrefixes` (else the SPA catch-all answers `index.html`)
@@ -368,7 +393,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
 - Cross-plugin registries go through `extensions` (`Record<string, readonly unknown[]>`); the owning
   plugin narrows with zod and fails loudly.
 
-## UI (`UiPlugin`, entry `src/plugins/<id>/ui/index.ts`)
+## UI (`UiPlugin`: the assembly `src/plugins/<id>/ui.ts`, else `ui/index.ts`)
 
 The browser half — the entry, nav groups, header items, Home cards, query keys, lazy chunks, CSS —
 is `.claude/rules/kit/plugin-ui.md`, which loads with any file under a plugin's `ui/`.

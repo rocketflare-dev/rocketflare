@@ -19,9 +19,10 @@
  * Nothing here is plugin-specific except the names. A plugin route is a core route in every
  * respect — `createRouter()`, `validate()` with the contract from the plugin's own shared entry,
  * typed errors rather than hand-rolled JSON. What differs is only where it is REGISTERED
- * (`ServerPlugin.mounts`, through `./mount.ts`) and how it reaches the host: `requestCtx(c)`.
+ * (`ServerPlugin.mounts`, attached to the engine by the scaffold's `../server.ts`) and how it
+ * reaches the host: `requestCtx(c)`.
  *
- * The whole mount is behind `requireFeature('example-feature')` (see `../index.ts`), so with the
+ * The whole mount is behind `requireFeature('example-feature')` (see `../server.ts`), so with the
  * flag off every path here is a 404 `feature_disabled` — a 403 would confirm the surface exists.
  */
 import {

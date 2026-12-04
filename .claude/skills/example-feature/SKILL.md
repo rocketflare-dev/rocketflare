@@ -82,11 +82,13 @@ Most plugins start as a copy of this one, so two shapes are worth copying exactl
   A route never guards, queries or decides by role itself; `pnpm plugin check` warns
   (`shape:fat-route`) when one does.
 - **The engine / scaffold sort** in `plugin.json`. `scaffold` lists what an app will be handed as
-  an example later: routes (`api/**`), the page (`ui/pages/**`), the route table and nav
-  (`ui/routes.ts`), the CLI commands, and the tests that drive them (`tests/{api,ui}/routes/**`).
-  Everything else is engine. The engine reaches the scaffold only through `mounts`
-  (`api/mount.ts`, `ui/routes.ts`); the scaffold reaches the engine only through `entries`
-  (`public.ts`, `ui/public.ts`, the shared contracts). After moving files, run
+  an example later: routes (`api/**`), the page (`ui/pages/**`), the CLI commands, the tests that
+  drive them (`tests/{api,ui}/routes/**`), and the two assembly files (`scaffold.assembly`):
+  `server.ts` attaches the routers to the engine with `withRoutes`, `ui.ts` the page and nav with
+  `withPages`, and the barrel lines import those. Everything else is engine, and the engine
+  imports no scaffold file (`pnpm plugin check` fails one that does); the scaffold reaches the
+  engine through `entries` (`public.ts`, `ui/public.ts`, the shared contracts), and only the
+  assembly imports the engine's units. After moving files, run
   `pnpm plugin export <id> --in-place` (it records `scaffold.hashes`), then `pnpm plugin check`:
   every `shape:` warning names the file and the fix. A plugin with no sort gets one `unsorted`
   warning; none of them changes the exit code.

@@ -930,6 +930,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'assembly.ts':
+        "putting a plugin together, public: `withRoutes` and `withPages`, which a plugin's scaffold calls to attach its routes and pages to its engine, so the engine never imports them",
       'units.ts':
         '`ctx.units` as a unit reads it, public: `extensions(ctx, key)` and `extensionSources(ctx, key)`, the forms of the app-written `@/plugins/api/peers` members a sealed plugin cannot import',
     },

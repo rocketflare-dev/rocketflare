@@ -24,6 +24,11 @@ export interface Unit {
   id: string
   trees: string[]
   files: string[]
+  /**
+   * A plugin whose manifest declares `scaffold.assembly`: its assembly files and every file sorted
+   * engine or scaffold. Absent or `null` otherwise (a domain, a plugin of the older shape).
+   */
+  assembly?: { files: Set<string>; classOf: Map<string, 'engine' | 'scaffold'> } | null
   dependsOn: string[]
   tablePrefix: string
   tables: string[] | null

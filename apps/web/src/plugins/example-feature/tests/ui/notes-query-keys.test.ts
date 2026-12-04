@@ -5,7 +5,7 @@
  */
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, expectTypeOf, it } from 'vitest'
-import { exampleFeatureUi } from '../../ui'
+import { exampleFeatureUiEngine } from '../../ui/engine'
 import { exampleFeatureQueryKeys, exampleNotesKeys } from '../../ui/query-keys'
 
 describe('example-feature’s query family', () => {
@@ -16,7 +16,9 @@ describe('example-feature’s query family', () => {
   })
 
   it('is merged by an assembly as its own object, with its own type', () => {
-    const kitUi = testKitUi({ units: [{ ...exampleFeatureUi, id: 'example-feature' }] as const })
+    const kitUi = testKitUi({
+      units: [{ ...exampleFeatureUiEngine, routes: [], id: 'example-feature' }] as const,
+    })
     expect(kitUi.queryKeys['example-feature:notes']).toBe(exampleNotesKeys)
     expectTypeOf(kitUi.queryKeys['example-feature:notes']).toEqualTypeOf<typeof exampleNotesKeys>()
   })

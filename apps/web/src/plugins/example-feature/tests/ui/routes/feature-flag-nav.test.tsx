@@ -26,7 +26,7 @@ import { describe, expect, it } from 'vitest'
 // the entire value of this file; see the note below on what a re-implementation hid.
 import { SideNav } from '@/plugins/api/ui'
 import { featureGuard } from '@/plugins/api/ui-wiring'
-import { EXAMPLE_FEATURE_GUARD } from '../../../ui/routes'
+import { EXAMPLE_FEATURE_GUARD } from '../../../ui'
 
 const KEY = EXAMPLE_FEATURE_FLAG
 

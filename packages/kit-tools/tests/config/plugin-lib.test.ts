@@ -32,6 +32,7 @@ import {
   BARRELS,
   barrelExportName,
   barrelLines,
+  barrelTarget,
   buildPluginSurface,
   camelId,
   checkRequirements,
@@ -165,6 +166,57 @@ export const SERVER_PLUGINS = [] as const satisfies readonly AnyServerPlugin[]
 export const serverPlugins: readonly AnyServerPlugin[] = SERVER_PLUGINS
 `
 
+describe('a barrel line for a plugin put together by a scaffold assembly', () => {
+  const P = 'apps/web/src/plugins/orders'
+  const m = {
+    scaffold: {
+      assembly: {
+        server: `${P}/server.ts`,
+        ui: `${P}/ui.ts`,
+        cli: 'apps/cli/src/plugins/orders/index.ts',
+      },
+    },
+  }
+
+  it('imports the assembly file, and takes it as the half that must exist', () => {
+    expect(barrelTarget('server', 'orders', m)).toEqual({
+      specifier: './orders/server',
+      half: `${P}/server.ts`,
+    })
+    expect(barrelTarget('ui', 'orders', m)).toEqual({
+      specifier: './orders/ui',
+      half: `${P}/ui.ts`,
+    })
+    expect(barrelTarget('cli', 'orders', m).specifier).toBe('./orders')
+    expect(barrelLines('server', 'orders', m)).toEqual([
+      "import { ordersServer } from './orders/server'",
+      'SERVER_PLUGINS entry: ordersServer',
+    ])
+  })
+
+  it('keeps the fixed layout for every other barrel, and for a plugin with no assembly', () => {
+    expect(barrelTarget('schema', 'orders', m)).toEqual({
+      specifier: './orders/db/schema',
+      half: `${P}/db/schema/index.ts`,
+    })
+    expect(barrelTarget('server', 'orders')).toEqual({
+      specifier: './orders',
+      half: `${P}/index.ts`,
+    })
+    expect(barrelTarget('server', 'orders', { scaffold: { mounts: {} } }).specifier).toBe(
+      './orders'
+    )
+  })
+
+  it('writes, finds and removes the assembly line, a round trip', () => {
+    const added = addBarrelLine(fixtureBarrel, 'server', 'orders', m)
+    expect(added).toContain("import { ordersServer } from './orders/server'")
+    expect(hasBarrelLine(added, 'server', 'orders', m)).toBe(true)
+    expect(hasBarrelLine(added, 'server', 'orders')).toBe(false)
+    expect(removeBarrelLine(added, 'server', 'orders', m)).toBe(fixtureBarrel)
+  })
+})
+
 describe('the barrel writer', () => {
   it('reads the code and not the doc comment that shows the same line', () => {
     // An unanchored regex finds `approvalsServer` in the header and reports a plugin nobody
@@ -222,14 +274,18 @@ describe('the barrel writer', () => {
       // arrived, so a plugin with no Durable Object has no line in the worker barrel and a plugin
       // with no CLI command has none in the CLI one. Asserting otherwise tests the fixture, not
       // the writer.
+      // The subject's manifest: a plugin put together by a scaffold assembly is wired through it.
+      const anchor = installedHere[0]?.anchor
+      const m = anchor && existsSync(path.join(REPO_ROOT, anchor)) ? JSON.parse(read(anchor)) : null
+      const id = subject as string
       for (const kind of BARREL_KINDS) {
-        if (!existsSync(path.join(REPO_ROOT, BARRELS[kind].half(subject as string)))) continue
+        if (!existsSync(path.join(REPO_ROOT, barrelTarget(kind, id, m).half))) continue
         const original = read(BARRELS[kind].file)
-        expect(hasBarrelLine(original, kind, subject as string)).toBe(true)
-        const without = removeBarrelLine(original, kind, subject as string)
-        expect(hasBarrelLine(without, kind, subject as string)).toBe(false)
-        expect(addBarrelLine(without, kind, subject as string)).toBe(original)
-        expect(addBarrelLine(original, kind, subject as string)).toBe(original)
+        expect(hasBarrelLine(original, kind, id, m)).toBe(true)
+        const without = removeBarrelLine(original, kind, id, m)
+        expect(hasBarrelLine(without, kind, id, m)).toBe(false)
+        expect(addBarrelLine(without, kind, id, m)).toBe(original)
+        expect(addBarrelLine(original, kind, id, m)).toBe(original)
       }
     }
   )

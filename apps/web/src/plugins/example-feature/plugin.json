@@ -34,7 +34,6 @@
       "recordActivityAs",
       "requestCtx",
       "RequestCtx",
-      "requireFeature",
       "SeedCtx",
       "ServerPlugin",
       "signState",
@@ -44,7 +43,7 @@
       "validate",
       "verifyState"
     ],
-    "@/plugins/api/ui-wiring": ["featureGuard", "NavGuard", "UiPlugin"],
+    "@/plugins/api/ui-wiring": ["featureGuard", "UiPlugin"],
     "@/plugins/api/ui": [
       "api",
       "EmptyState",
@@ -104,9 +103,12 @@
     ],
     "@testkit/unit": ["makeCronCtx", "makeJobCtx", "makeToolCtx", "testContracts"],
     "@rocketflare/kit-sdk/ai": ["agentCtx", "listBindableAgents", "toolCtx"],
+    "@rocketflare/kit-sdk/assembly": ["withRoutes"],
+    "@rocketflare/kit-sdk/auth": ["requireFeature"],
     "@rocketflare/kit-sdk/db": ["allTables"],
     "@rocketflare/kit-sdk/identity": ["identityFor", "provisionFor"],
     "@rocketflare/kit-sdk/public": ["publicCtx"],
+    "@rocketflare/kit-sdk/ui-wiring": ["NavGuard", "withPages"],
     "@rocketflare/shared/ai/knowledge-facts": ["entityTypeSchema"],
     "@rocketflare/shared/kit/jobs": ["CoreJobType"],
     "@rocketflare/shared/pagination": ["paginatedResponse", "PaginationQuery"]
@@ -232,7 +234,6 @@
     "@/plugins/api#jobCtx": "eaa3a4cb4b7c",
     "@/plugins/api#recordActivityAs": "2b4ae16937bd",
     "@/plugins/api#requestCtx": "7905372c2c53",
-    "@/plugins/api#requireFeature": "4939ad6ff4f4",
     "@/plugins/api#signState": "c5bcfef3d0d4",
     "@/plugins/api#validate": "00393b3a59e1",
     "@/plugins/api#verifyState": "db1c4e0f45ba",
@@ -283,16 +284,6 @@
     "@rocketflare/shared/kit/agents#DeclaredAgentKeyFrom": "5c6c75d8c1de",
     "@rocketflare/shared/kit/contracts#KitContracts": "336f6c23b089",
     "@rocketflare/shared/kit/contracts#KitContractsFrom": "2a6c9370ce1d",
-    "@rocketflare/shared/kit/features#CORE_FEATURES": "8be2f562aa53",
-    "@rocketflare/shared/kit/features#CoreFeatureName": "8a7cc8b6bcc3",
-    "@rocketflare/shared/kit/features#FeatureDefinition": "c09968d3c30d",
-    "@rocketflare/shared/kit/features#FeatureFlagState": "9d5f7829cc9a",
-    "@rocketflare/shared/kit/features#FeatureName": "d0bc8711c6bd",
-    "@rocketflare/shared/kit/features#FeatureNameFrom": "c9ad037823a2",
-    "@rocketflare/shared/kit/features#FeatureRolloutUnit": "8311c79d1aa8",
-    "@rocketflare/shared/kit/features#buildFeatures": "75dd243743af",
-    "@rocketflare/shared/kit/features#featureFlagStateSchema": "2c4fb74ab12b",
-    "@rocketflare/shared/kit/features#featureRolloutUnitSchema": "bede5787d738",
     "@rocketflare/shared/kit/jobs#CORE_JOB_VARIANTS": "fa8d0bdadade",
     "@rocketflare/shared/kit/jobs#CoreJobType": "cc68e94c0331",
     "@rocketflare/shared/kit/jobs#JobEnvelopeFrom": "54f0f507846d",
@@ -412,30 +403,31 @@
     "files": [
       "apps/web/src/plugins/example-feature/api/**",
       "apps/web/src/plugins/example-feature/ui/pages/**",
-      "apps/web/src/plugins/example-feature/ui/routes.ts",
       "apps/cli/src/plugins/example-feature/**"
     ],
     "tests": [
       "apps/web/src/plugins/example-feature/tests/api/routes/**",
       "apps/web/src/plugins/example-feature/tests/ui/routes/**"
     ],
-    "mounts": {
-      "server": "apps/web/src/plugins/example-feature/api/mount.ts",
-      "ui": "apps/web/src/plugins/example-feature/ui/routes.ts"
+    "assembly": {
+      "server": "apps/web/src/plugins/example-feature/server.ts",
+      "ui": "apps/web/src/plugins/example-feature/ui.ts",
+      "cli": "apps/cli/src/plugins/example-feature/index.ts"
     },
     "hashes": {
       "apps/cli/src/plugins/example-feature/index.ts": "cbc314dc1dbae50699f8b6504535edc77c0852be3882bed18c057459b22ca1fa",
-      "apps/web/src/plugins/example-feature/api/mount.ts": "185cdb3b6f1c2f3fff817bff1afa837a35f3a3a23583b29fe0c1d9721d2efdfe",
       "apps/web/src/plugins/example-feature/api/public.ts": "b72b03dad6d146cc701c83c0863adaa3af42296c63f32a10293a1aa123c836fc",
-      "apps/web/src/plugins/example-feature/api/routes.ts": "3ea873caf13a47446c937d7e22356a3ff508ae44a4026e222ff7c1ba9b012718",
+      "apps/web/src/plugins/example-feature/api/routes.ts": "118d2ec98ba6e0d181b86b85a836572b75ed10a8c4cb2cb863c2c87d1e7931fe",
       "apps/web/src/plugins/example-feature/api/sso.ts": "ccd3c7e8bc49ccf2edf1c9ae30e5c9400a5b495b50d50496f06fd385364b791c",
+      "apps/web/src/plugins/example-feature/server.ts": "b5d53a65a44818d99a538993946f8f01d1b364377d22504906fc83c7d04865b2",
+      "apps/web/src/plugins/example-feature/tests/api/routes/assembly.test.ts": "d5d9f3dfebd805909a45e11e6357d562076fcfad4c5b96e111bd8fa0ce545103",
       "apps/web/src/plugins/example-feature/tests/api/routes/notes-order.test.ts": "6a82ed4a51173ed6452bbae09ef070e55db8e525887c17280d6cd1b28fdb210e",
       "apps/web/src/plugins/example-feature/tests/api/routes/notes.test.ts": "b4076e1dd4fbfce58667cf5d634a744163101be33c7930313a6852bc9e9453aa",
       "apps/web/src/plugins/example-feature/tests/api/routes/sso-required.test.ts": "c70fb1b74d14054e16048e784ac786a01b2c66f17b7535913d4c2c0c4c500f5b",
       "apps/web/src/plugins/example-feature/tests/api/routes/sso.test.ts": "d57dea9acf24c39c5f32b5b1b58549bf89c5459bb46fb85d29ecf62ca0f3f1da",
-      "apps/web/src/plugins/example-feature/tests/ui/routes/feature-flag-nav.test.tsx": "a2802bf0d960b07695cb71a6818fd534edaf16e97f4d8b5474541b8c988d1efe",
-      "apps/web/src/plugins/example-feature/ui/pages/ExampleFeaturePage.tsx": "e3f8c96a6f3f8237f2939117dfd7803197bc9929a44256be8aff5e41d380f08e",
-      "apps/web/src/plugins/example-feature/ui/routes.ts": "47a918ac1f38737e3cf058fcc8e470a75feb0e257ec1703db3fd4a4e3c0359de"
+      "apps/web/src/plugins/example-feature/tests/ui/routes/feature-flag-nav.test.tsx": "8bf28e803b60a205e97567690d9f5b7943236a44475784e2263e61cf9b0c3e11",
+      "apps/web/src/plugins/example-feature/ui.ts": "d6ba785cf71151704d64fe8095d3a4af2607966d0acffbc71336b3666acdf14a",
+      "apps/web/src/plugins/example-feature/ui/pages/ExampleFeaturePage.tsx": "0abdb981f29b359d3d2ccfad03e5b2fc39dc6cf199a575462ea9b993b911a741"
     }
   },
   "entries": {

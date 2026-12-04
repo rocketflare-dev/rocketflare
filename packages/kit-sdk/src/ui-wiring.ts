@@ -4,7 +4,8 @@
  * **That file ships in the MAIN bundle, for every reader, including the ones who never open the
  * plugin.** `App.tsx` and `SideNav` import the barrel that imports it, so anything it pulls in at
  * runtime is in everybody's first download. So this half is types, one tiny helper and one hook —
- * the vocabulary a nav item and a route need and nothing else.
+ * the vocabulary a nav item and a route need and nothing else, and `withPages`, which a plugin's
+ * scaffold `ui.ts` calls to attach its pages to the engine's UI half (`./assembly`).
  *
  * The components half is `./ui`, and a plugin's UI ENTRY must not import it: components are for
  * PAGES, which arrive as `lazy(() => import(...))` and live in their own chunk. This is not new
@@ -24,6 +25,8 @@ export type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 export { isGuardList, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 export { featureGuard } from '@rocketflare/kit-ui/navigation/feature-guards'
 export type { NavConfig, NavGroup, NavItem } from '@rocketflare/kit-ui/navigation/nav-config'
+export type { PluginPages } from './assembly'
+export { withPages } from './assembly'
 export { defineDomainUi } from './domain'
 export type {
   AnyUiDomain,

@@ -1,9 +1,10 @@
 ---
 paths:
   - apps/web/src/plugins/*/ui/**
+  - apps/web/src/plugins/*/ui.ts
 ---
 
-# A plugin's UI (`UiPlugin`, entry `apps/web/src/plugins/<id>/ui/index.ts`)
+# A plugin's UI (`UiPlugin`: the assembly `apps/web/src/plugins/<id>/ui.ts`, else `ui/index.ts`)
 
 The browser half of the plugin seam (`apps/web/src/plugins/KIT.md` holds the rest: the barrels,
 the boundaries, namespacing, the server slots). Paths below are under `apps/web/src/`. The
@@ -12,13 +13,17 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
 - **Nothing in the shell names a plugin** — `App.tsx` (routes and `PluginHeaderSlot`), `SideNav`,
   `SettingsLayout`, `Home.tsx` and `agents/forms` (`CORE_AGENT_FORMS` + each plugin's
   `agentForms`) read the app's UI assembly (`ui/kit.ts`, `useKitUi()`), which also merges the query families.
+- **The UI assembly attaches the pages.** The scaffold's `ui.ts` calls `withPages(engineUi, {
+  routes, nav, settingsTabs, homeLinks, homeCards, header })` (`@rocketflare/kit-sdk/ui-wiring`) on
+  the engine's UI half (`ui/engine.ts`: query keys, agent forms, extensions, no page); the UI barrel
+  imports `ui.ts`. Both ship in the main bundle under the rule below.
 - **The UI entry ships in the MAIN bundle**, so it wires and nothing else. `routes` are per tier
   (`shell`, `noTenant`, `public`, and `workspace`: inside `Layout`, tenant and `guard` still
   enforced, icon-rail nav, no padding, the page fills the viewport under the header with `h-full`)
   and every `Component` is `lazy(() => import('./pages/X'))` — every
   dynamic `import()` inside `lazy`. Runtime imports are limited to `react`,
   `@heroicons/react/24/outline`, `@rocketflare/shared/*`, `@/plugins/types`,
-  `@/plugins/api/ui-wiring` (type-only are free; `useNavGuard` and `featureGuard` come through
+  `@rocketflare/kit-sdk/ui-wiring` or its old path `@/plugins/api/ui-wiring` (type-only are free; `useNavGuard` and `featureGuard` come through
   `@/plugins/api/ui-wiring`: the old `@/ui/…` paths of the kit's UI moved into `@rocketflare/kit-ui`); `tests/config/plugins.test.ts`
   enforces both.
 - **The UI kit is two modules.** `@/plugins/api/ui-wiring` (`NavItem`, `NavGroup`, `NavGuard`,

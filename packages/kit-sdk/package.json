@@ -9,6 +9,7 @@
     "./access": "./src/access.ts",
     "./agent-runs": "./src/agent-runs.ts",
     "./ai": "./src/ai.ts",
+    "./assembly": "./src/assembly.ts",
     "./auth": "./src/auth.ts",
     "./chat": "./src/chat.ts",
     "./db": "./src/db.ts",
