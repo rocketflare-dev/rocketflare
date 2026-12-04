@@ -17,7 +17,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
+import { isEntry } from './common.mjs'
 import {
   checkMigration,
   EXPLAINED_SUFFIX,
@@ -110,7 +110,7 @@ export function main(argv) {
   return asked ? 0 : code
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isEntry(import.meta.url)) {
   const { code, lines } = dbCheck(process.argv.slice(2))
   for (const line of lines) (code === 0 ? console.log : console.error)(line)
   process.exit(code)

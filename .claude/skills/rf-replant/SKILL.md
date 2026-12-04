@@ -1,0 +1,98 @@
+---
+name: rf-replant
+description: Replant a 0.x app onto kit 1.0 — a fresh 1.0 tree on its own branch and worktree, the app's own code, settings and migrations carried over, then every kit file the app edited re-made one item at a time by the ladder (obsolete, seam, move, copy-out, patch; eject only with the owner). Use when a 0.x app's upgrade refuses 1.0.0, or someone asks to replant, cross to 1.0, or resume a replant.
+argument-hint: "<path to the 0.x app>"
+---
+
+# /rf-replant — a 0.x app onto 1.0
+
+The replant builds the app again on a fresh 1.0 tree instead of merging 1.0 into it. Read
+`docs/REPLANT.md` first if the person has not: it says what this costs and what it never touches.
+Every command is `node <kit>/scripts/replant.mjs <command>`, where `<kit>` is the kit checkout at
+the release (the workbench): `status` prints it, and every command `next` prints names it in full.
+
+## Where you run
+
+- **Phases 0–3** (check → carry): in the kit checkout. The app is `$ARGUMENTS`.
+- **The item loop**: in the replant worktree (`<app>-replant`). `plant` places this skill there,
+  ignored through the repository's `info/exclude` and never committed; `finish` removes it. Open
+  the session in the worktree so the app's own 1.0 guard and rules apply.
+
+## Rules, at every step
+
+1. **One item at a time.** Never batch items, never make a change that belongs to no item.
+2. **Never edit a sealed package by hand** (`packages/kit-*`): the guard refuses it. Own kit code
+   only through `pnpm kit:own` (plan first, then `--apply`).
+3. **Never weaken or delete a test** to make it pass. A failing test is evidence: find whose item
+   it is, and carry its intent.
+4. **Never push.** Never open a PR, never deploy.
+5. **Never touch the app's own checkout** (its files, branches, `.dev.vars`) or any database but
+   the worktree's own local or test one. The live database is the person's (`finish` prints how).
+6. **Stop at an item boundary** when asked, or when the session must end: close or set aside the
+   item in hand, then say in one line where it stopped (`stopped after <id>; <n> open; next:
+   <id>`).
+
+## Phases 0–3: a plan shown, then applied
+
+Run each without `--apply`, show the person the plan (the table, the counts), apply on their yes:
+
+1. `check <app>`: every precondition. A refusal names its way out; fix nothing in the app
+   yourself, tell the person.
+2. `inventory <app>`: show the summary table and the item estimate (edited scaffold + sealed +
+   retired files, changed tests, guidance). That number is the size of the loop.
+3. `plant <app> --apply --install`: the branch `replant/<version>` in a new worktree, the 1.0 tree
+   in the app's names. Then `pnpm kit:verify` in the worktree must be clean.
+4. `carry <worktree>` then `--apply`: the mechanical carries, one commit per seam.
+5. From here, `next <worktree>` says what is left: `guidance`, `tests`, then `rewrite`, each run
+   as a plan first. `rewrite --apply` leaves its writes uncommitted: `next` shows them as the item
+   `phase:rewrite`; read the diff, then close it.
+
+## The loop
+
+```
+next <worktree>             one item, marked doing, with everything it needs
+  … do the item, prove it (the acceptance next printed) …
+done <worktree> <id> --note "<the intent, in one line>" [--rung <rung>] [--also <id>]…
+```
+
+`next` prints the item's files, the app's old diff, the 1.0 file, the proposal or the three texts,
+the ladder with each rung's evidence and exact commands, the acceptance, and the `done` line.
+`done` refuses unless something changed (or `--nothing` with the reason in the note), a sealed edit
+names its rung and its `kit:own` record exists, `pnpm kit:verify` is clean and Biome passes on the
+changed files; then it commits with `Replant-Item: <id>`. Per-kind steps and the evidence each rung
+needs: [loop.md](loop.md). The 1.0 seams an edit may move to: [seams.md](seams.md).
+
+**The ladder**, for an edit to kit code that is sealed in 1.0. Take the first rung that holds:
+
+1. **obsolete**: 1.0 already does it. Show the 1.0 lines; change nothing (`--nothing`).
+2. **seam**: 1.0 has a place for it ([seams.md](seams.md)). Use it; the package stays sealed.
+3. **move**: the edit only added the app's own code to a kit file. Move it to an app file and
+   point the imports at it.
+4. **copy-out**: one public module, copied into the app and imported from there
+   (`pnpm kit:own <package>/<file> copy-out`).
+5. **patch**: the package keeps the edit as a recorded patch (`pnpm kit:own <package> patch
+   --reason "…"`, edit, `patch --save`).
+6. **eject**: never yours. Close with `--owner "<question>"`.
+
+## When to ask the owner
+
+Close the item with `done <worktree> <id> --owner "<question>"` (nothing uncommitted) and `next`
+moves on. Ask when: the only fitting rung is eject; a destructive statement in the generated
+migration needs a reason; two of the app's intents conflict; an edit's purpose cannot be read from
+its diff, its commit or its tests. One question, answerable with a choice. An item you cannot do
+now but needs no owner: `--deferred "<reason>"`.
+
+## Resume
+
+A new session: `status <worktree>`, then `next <worktree>`. An item left `doing` is shown again
+with its uncommitted diff: finish it, or undo only its paths. Changes that belong to no item are
+refused until undone.
+
+## Finish
+
+`next` says when no item is open. Then `finish <worktree>` (the plan), and `finish <worktree>
+--apply`: install, `pnpm kit:verify`, `pnpm gate` on the worktree's own test database, then the
+report `docs/app/replant-<version>.md` committed, and this skill removed. Relay what it prints: the
+items set aside or left for the owner, the test database's name, and the person's next steps (the
+review, the database step on a branch of production, staging, the hand-over `git merge -s ours`).
+Run none of those yourself.

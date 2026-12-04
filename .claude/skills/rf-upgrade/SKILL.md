@@ -31,11 +31,11 @@ Expect a clean tree, the kit version, what the app owns, `kit:verify: clean`, an
 plugins. Tell the person all four before planning.
 
 - **Below 1.0.0** (`kit.version` 0.x): stop. A 0.x app does not upgrade to 1.0: it **replants**
-  (a new 1.0 app, the old app's own code carried in). The replant is not shipped yet. The app's own
-  `pnpm kit:upgrade --to 1.0.0` refuses the crossing whatever the flags, and with no `--to` offers
-  the newest 0.x release, which it may still take. Tell the person this plainly, and point them to
-  §18 "Replant: how an existing copy crosses" of the kit's `docs/plans/hybrid-kit-1-0.md`. Do not
-  try to port 1.0 by hand.
+  (a new 1.0 app, the old app's own code carried in). The app's own `pnpm kit:upgrade --to 1.0.0`
+  refuses the crossing whatever the flags and prints the replant's commands with this app's paths
+  filled in: show the person those lines as printed (a checkout of the kit at 1.0.0, then its
+  `/rf-replant`), and do not try to port 1.0 by hand. With no `--to` it offers the newest 0.x
+  release, which the app may still take.
 - **No `.rocketflare.lock.json`**: the app was not born from a 1.x release, and `kit:upgrade`
   refuses. Same answer as 0.x.
 - **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so

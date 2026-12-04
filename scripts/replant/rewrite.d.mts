@@ -58,6 +58,8 @@ export interface RewritePlan {
   files: RewriteFile[]
   items: RewriteItem[]
   summary: RewriteSummary
+  /** Old paths of moved own files, the copy's bytes the own-files carry left there. */
+  removed: string[]
   written: string[]
 }
 export function planRewrite(options: {

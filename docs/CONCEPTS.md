@@ -3095,18 +3095,20 @@ deleting it is always safe.
 
 ### 13.8 Crossing from 0.x: the replant
 
-An app on 0.x does not upgrade to 1.0.0. It replants: a new 1.0 app is made and the old app's own
-code is carried into it. **The replant is not shipped yet.** What exists today:
+An app on 0.x does not upgrade to 1.0.0. It replants: a new 1.0 app is made on a branch of the
+old app's repository, in its own worktree, and the old app's own code, settings and migrations are
+carried into it; each edit the app made to kit code is then re-made one item at a time, by the
+seam that replaced it, a copy-out or a patch. The replant's tools and its guide are in a checkout
+of the kit at 1.0.0, never in an app. What an app sees of it:
 
 - 0.52.3's `kit:upgrade` refuses any target from 1.0.0 on, whatever the flags, and with no `--to`
   offers the newest 0.x release. An older 0.x upgrader hands its run to the target release's
-  `scripts/upgrade.mjs`, which in 1.x releases is a refuser: it prints the replant guide, exits 1
-  and writes nothing. The kit keeps that file for this purpose; an app made from 1.0 does not have
-  it.
+  `scripts/upgrade.mjs`, which in 1.x releases is a refuser: it prints the replant guide (the
+  clone, the install and the first command, with the app's paths and its kit repository filled
+  in; below 0.51.0, first the newest 0.x release), exits 1 and writes nothing. The kit keeps that
+  file for this purpose; an app made from 1.0 does not have it.
 - The SessionStart update check tells a 0.x app that 1.0 is a replant, not an upgrade, and offers
-  only the newest 0.x release.
-- The plan for the replant: §18 "Replant: how an existing copy crosses" of the kit's
-  `docs/plans/hybrid-kit-1-0.md`. Fixes for 0.x apps ship on a 0.x maintenance line.
+  only the newest 0.x release. Fixes for 0.x apps ship on a 0.x maintenance line.
 - The replant's database step ships in 1.0.0's kit-tools: `.rocketflare.json` `replanted`
   (`{ from, at, legacyRole }`, written once by the replant, kept by `kit:upgrade`) makes the role
   phase rename the app's 0.x role to `rocketflare_app` when the old role alone exists, and refuse
@@ -3205,9 +3207,10 @@ code is carried into it. **The replant is not shipped yet.** What exists today:
 
 **Known gaps.**
 
-- **Not shipped:** the replant (13.8). A 0.x app has no lock, its packages hold its own names,
-  and it is not sealed; a 0.x app also holds data under its own spelling of the RLS role, the
-  test-database stamp and the demo seed's salt, which its replant must carry.
+- **The replant** (13.8) has run on scratch copies only, not on a real app, and does not carry
+  an installed plugin yet. A 0.x app has no lock, its packages hold its own names, and it is not
+  sealed; it also holds data under its own spelling of the RLS role, the test-database stamp and
+  the demo seed's salt, which its replant carries.
 - **The upgrader** follows no rename of a file across releases (the old path is removed, the new
   one added; a changed file the release renames keeps the app's copy beside the new one); does not
   run `pnpm db:generate --check` or `pnpm db:migrate` (the report says to); has no three-way help

@@ -1,0 +1,302 @@
+/**
+ * `replant done <worktree> <id>`: close one item of the loop. A command of its own rather than a
+ * flag of `next`, because closing is the one step that commits, and it runs checks `next` never
+ * needs; `next` stays a read (it only marks an item doing).
+ *
+ *   done <wt> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing]
+ *       commit the worktree's changes as this item, after the checks below. The note is the
+ *       item's intent in one line; it goes into the commit and the report.
+ *   done <wt> <id> --deferred "<reason>"   set it aside (nothing may be uncommitted)
+ *   done <wt> <id> --owner "<question>"    it waits on the app's owner (the same)
+ *
+ * The checks, cheap and decisive, before the commit:
+ * - something changed, or `--nothing` says nothing was needed (and nothing changed);
+ * - an edit to sealed code names its rung; `patch` and `copy-out` show in `.rocketflare.json`'s
+ *   ownership (and the patch file), and a scaffold, test, guidance or import item touched its own
+ *   paths;
+ * - `pnpm kit:verify` clean: a sealed package differs only through a saved patch;
+ * - Biome passes on the files changed.
+ *
+ * The commit carries `Replant-Item: <id>` (and one per `--also` id), `Replant-Rung` when given; a
+ * deferred or owner item is an empty commit with `Replant-Deferred` / `Replant-Owner` and the
+ * reason in its body, so `status` and the report rebuild from the branch alone. Nothing is pushed.
+ * Kit repository only.
+ */
+import { spawnSync } from 'node:child_process'
+import { existsSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { consoleIo, EXIT, git, gitOut, parseArgs, realish, TRAILER } from './common.mjs'
+import {
+  changedPaths,
+  groupOf,
+  LOOP_TRAILER,
+  linkedItems,
+  loadLoop,
+  orderedOpen,
+  RUNGS,
+} from './next-lib.mjs'
+import { writeState } from './state.mjs'
+
+export const USAGE = `usage: node scripts/replant.mjs done <worktree> <id> --note "<one line>" [--rung <rung>] [--also <id>]… [--nothing]
+       node scripts/replant.mjs done <worktree> <id> --deferred "<reason>"
+       node scripts/replant.mjs done <worktree> <id> --owner "<question>"
+
+Close one item: commit the worktree's changes as that item, after kit:verify and Biome on what
+changed. Never pushes.
+
+  --note "<…>"      what was done, in one line (the commit and the report keep it)
+  --rung <rung>     for an edit to sealed code: ${RUNGS.join(', ')} (eject: --owner); scaffold
+                    for a scaffold edit
+  --also <id>       an item settled by the same change (a linked test or import, as next listed)
+  --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
+  --deferred "<…>"  set the item aside, with the reason
+  --owner "<…>"     the item waits on the app's owner, with the question to ask`
+
+const RUNG_VALUES = [...RUNGS, 'scaffold']
+
+/** Run a command in the worktree: `{ ok, out }`. */
+function run(wt, command, args) {
+  const r = spawnSync(command, args, {
+    cwd: wt,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    env: { ...process.env, FORCE_COLOR: '0' },
+  })
+  return { ok: r.status === 0, out: `${r.stdout ?? ''}${r.stderr ?? ''}`.trim() }
+}
+
+/** Biome over the changed files it reads (the app's own config decides what it skips). */
+const LINTABLE = /\.(m?[jt]sx?|json|jsonc|css)$/
+
+/** The paths an item's change may be expected to touch. */
+function ownPaths(item) {
+  const s = item.source ?? {}
+  return new Set([...(item.paths ?? []), s.home?.path, s.moveTo, s.file, s.target].filter(Boolean))
+}
+
+/** Why the close is refused, or null. */
+export function closeProblem(item, { changed, nothing, rung, ownership, patchFiles }) {
+  if (nothing && changed.length) {
+    return `--nothing, but the worktree has changes: ${changed.slice(0, 5).join(', ')}`
+  }
+  if (!nothing && changed.length === 0) {
+    return 'nothing changed: make the change, or close it with --nothing and a --note saying why nothing was needed'
+  }
+  const sealed = item.kind === 'edit-sealed' || item.kind === 'edit-gone'
+  if (sealed && !rung) return `an edit to sealed code names its rung: --rung <${RUNGS.join('|')}>`
+  if (rung === 'eject') return 'eject is the owner’s decision: close with --owner "<question>"'
+  if (rung === 'obsolete' && !nothing) {
+    return 'obsolete means 1.0 already does it: nothing to change (--nothing), or it is another rung'
+  }
+  const pkg = item.source?.home?.package
+  if (rung === 'patch' && pkg) {
+    if (ownership?.[pkg]?.mode !== 'patch') {
+      return `rung patch, but .rocketflare.json records no patch of ${pkg}: pnpm kit:own ${pkg} patch --reason "…" --apply first`
+    }
+    if (!patchFiles.has(`patches/${pkg}.patch`)) {
+      return `rung patch, but patches/${pkg}.patch is not changed: save the edit (pnpm kit:own ${pkg} patch --save --apply)`
+    }
+  }
+  if (rung === 'copy-out' && pkg) {
+    const piece = Object.entries(ownership ?? {}).find(
+      ([k, v]) => v?.mode === 'copy-out' && k.startsWith(`${pkg}/`)
+    )
+    if (!piece) return `rung copy-out, but .rocketflare.json records no copy-out from ${pkg}`
+  }
+  const mustTouch =
+    !nothing &&
+    !sealed &&
+    ['scaffold', 'test', 'guidance', 'import'].includes(groupOf(item)) &&
+    item.paths?.length
+  if (mustTouch) {
+    const own = ownPaths(item)
+    if (!changed.some(p => own.has(p))) {
+      return `none of this item's paths changed (${[...own].join(', ')}): its change is elsewhere, so it is another item's`
+    }
+  }
+  return null
+}
+
+export async function main(argv, io = consoleIo()) {
+  const parsed = parseArgs(argv, {
+    values: ['note', 'rung', 'deferred', 'owner', 'also'],
+    flags: ['nothing'],
+  })
+  // `--also` repeats: parseArgs keeps the last, so collect them here.
+  const also = []
+  for (let i = 0; i < argv.length; i++) {
+    if (argv[i] === '--also' && argv[i + 1]) also.push(argv[++i])
+    else if (argv[i].startsWith('--also=')) also.push(argv[i].slice(7))
+  }
+  if (parsed.error) {
+    io.warn(`replant done: ${parsed.error}\n\n${USAGE}`)
+    return EXIT.usage
+  }
+  if (parsed.flags.help) {
+    io.log(USAGE)
+    return EXIT.ok
+  }
+  const [wtArg, id] = parsed.positional
+  if (!wtArg || !id || parsed.positional.length !== 2) {
+    io.warn(`replant done: name the worktree and the item\n\n${USAGE}`)
+    return EXIT.usage
+  }
+  const { note, rung, deferred, owner } = parsed.values
+  const modes = [note !== undefined, deferred !== undefined, owner !== undefined].filter(Boolean)
+  if (modes.length !== 1) {
+    io.warn(`replant done: give exactly one of --note, --deferred, --owner\n\n${USAGE}`)
+    return EXIT.usage
+  }
+  for (const [flag, v] of [
+    ['note', note],
+    ['deferred', deferred],
+    ['owner', owner],
+  ]) {
+    if (v !== undefined && (v.trim().length < 8 || /[\r\n]/.test(v))) {
+      io.warn(`replant done: --${flag} is one line of at least a few words`)
+      return EXIT.usage
+    }
+  }
+  if (rung && !RUNG_VALUES.includes(rung)) {
+    io.warn(`replant done: --rung is one of ${RUNG_VALUES.join(', ')}`)
+    return EXIT.usage
+  }
+  const loaded = loadLoop(realish(wtArg), { intake: false })
+  if (loaded.problem) {
+    io.warn(`replant done: ${loaded.problem}`)
+    return EXIT.refused
+  }
+  const { state, wt } = loaded
+  const item = state.items.find(i => i.id === id)
+  if (!item) {
+    io.warn(`replant done: no item ${id} (\`status\` lists them)`)
+    return EXIT.refused
+  }
+  if (item.state === 'done') {
+    io.warn(`replant done: ${id} is already done in ${item.commit?.slice(0, 12)}`)
+    return EXIT.refused
+  }
+  const linked = linkedItems(state, item).map(i => i.id)
+  for (const a of also) {
+    const other = state.items.find(i => i.id === a)
+    if (!other || other.state === 'done' || !linked.includes(a)) {
+      io.warn(
+        `replant done: --also ${a} is not an open item linked to ${id}${linked.length ? ` (linked: ${linked.join(', ')})` : ''}`
+      )
+      return EXIT.refused
+    }
+  }
+  const changed = changedPaths(wt)
+  // A file git ignores (the untracked `.dev.vars`) is never committed: placing it is the change.
+  const ignoredPlaced = (item.paths ?? []).filter(
+    p => existsSync(path.join(wt, p)) && git(wt, ['check-ignore', '-q', '--', p]).ok
+  )
+
+  if (deferred !== undefined || owner !== undefined) {
+    if (changed.length) {
+      io.warn(
+        `replant done: the worktree has uncommitted changes (${changed.slice(0, 5).join(', ')}): an item set aside leaves none. Undo this item's changes (\`git checkout -- <path>\`, \`git clean -f <path>\`) first.`
+      )
+      return EXIT.refused
+    }
+    const [trailer, label, text] =
+      deferred !== undefined
+        ? [LOOP_TRAILER.deferred, 'Reason', deferred]
+        : [LOOP_TRAILER.owner, 'Question', owner]
+    const message = [
+      `Replant ${state.release.version}: ${id} ${deferred !== undefined ? 'set aside' : 'waits on the owner'}`,
+      '',
+      `${label}: ${text.trim()}`,
+      '',
+      `${trailer}: ${id}`,
+      '',
+    ].join('\n')
+    gitOut(wt, ['commit', '--no-verify', '-q', '--allow-empty', '-F', '-'], { input: message })
+    const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
+    Object.assign(item, {
+      state: deferred !== undefined ? 'deferred' : 'owner',
+      reason: text.trim(),
+      commit: sha,
+    })
+    state.head = sha
+    writeState(state)
+    io.log(
+      `${id}: ${item.state} (${sha.slice(0, 12)}). ${orderedOpen(state.items).length} open item(s) left; \`next\` moves on.`
+    )
+    return EXIT.ok
+  }
+
+  let ownership = {}
+  try {
+    ownership = JSON.parse(readFileSync(path.join(wt, '.rocketflare.json'), 'utf8')).ownership ?? {}
+  } catch {}
+  const problem = closeProblem(item, {
+    changed: changed.length ? changed : ignoredPlaced,
+    nothing: Boolean(parsed.flags.nothing),
+    rung,
+    ownership,
+    patchFiles: new Set(changed.filter(p => p.startsWith('patches/'))),
+  })
+  if (problem) {
+    io.warn(`replant done: ${id}: ${problem}`)
+    return EXIT.refused
+  }
+  const verify = run(wt, process.execPath, ['packages/kit-tools/bin/verify.mjs'])
+  if (!verify.ok) {
+    io.warn(
+      `replant done: ${id}: \`pnpm kit:verify\` is not clean: a sealed package differs without a saved patch. Undo the edit, or make it through \`pnpm kit:own\`:`,
+      verify.out.split('\n').slice(-25).join('\n')
+    )
+    return EXIT.refused
+  }
+  const lintable = changed.filter(p => LINTABLE.test(p) && existsSync(path.join(wt, p)))
+  if (lintable.length) {
+    const biome = path.join(wt, 'node_modules', '.bin', 'biome')
+    const lint = existsSync(biome)
+      ? run(wt, biome, [
+          'check',
+          '--no-errors-on-unmatched',
+          '--files-ignore-unknown=true',
+          ...lintable,
+        ])
+      : { ok: false, out: 'no Biome in the worktree: run `pnpm install` there' }
+    if (!lint.ok) {
+      io.warn(
+        `replant done: ${id}: Biome finds problems in the changed files (\`pnpm exec biome check --write ${lintable.join(' ')}\` fixes the formatting):`,
+        lint.out.split('\n').slice(-30).join('\n')
+      )
+      return EXIT.refused
+    }
+  }
+  const ids = [id, ...also]
+  const message = [
+    `Replant ${state.release.version}: ${note.trim()}`,
+    '',
+    `${item.kind} ${id}${rung ? `, rung ${rung}` : ''}${parsed.flags.nothing ? ', nothing needed' : ''}.`,
+    ...(also.length ? [`Settled with it: ${also.join(', ')}.`] : []),
+    '',
+    ...ids.map(i => `${TRAILER.item}: ${i}`),
+    ...(rung ? [`${LOOP_TRAILER.rung}: ${rung}`] : []),
+    '',
+  ].join('\n')
+  if (changed.length) gitOut(wt, ['add', '-A'])
+  gitOut(
+    wt,
+    ['commit', '--no-verify', '-q', ...(changed.length ? [] : ['--allow-empty']), '-F', '-'],
+    {
+      input: message,
+    }
+  )
+  const sha = gitOut(wt, ['rev-parse', 'HEAD']).trim()
+  for (const i of ids) {
+    const it = state.items.find(x => x.id === i)
+    Object.assign(it, { state: 'done', commit: sha, note: note.trim(), ...(rung ? { rung } : {}) })
+    delete it.reason
+  }
+  state.head = sha
+  writeState(state)
+  io.log(
+    `${ids.join(', ')}: done in ${sha.slice(0, 12)}${changed.length ? ` (${changed.length} file(s))` : ignoredPlaced.length ? ` (${ignoredPlaced.join(', ')}: ignored by git, never committed)` : ' (nothing changed)'}. ${orderedOpen(state.items).length} open item(s) left: \`next\`.`
+  )
+  return EXIT.ok
+}
