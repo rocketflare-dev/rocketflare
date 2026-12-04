@@ -8,6 +8,7 @@
  *     node scripts/replant.mjs plant <copy>          phase 2: the branch, the worktree, the 1.0 tree
  *     node scripts/replant.mjs status <worktree>     the phases and items by state
  *     node scripts/replant.mjs refresh <worktree>    main's commits since the plant, as items
+ *     node scripts/replant.mjs carry <worktree>      phase 3: the mechanical carries, a commit each
  *
  * Each command is `scripts/replant/<command>.mjs`, which exports `main(argv, io)` returning the
  * exit code (`io`: `{ log, warn }`, each taking lines). `plant` and `refresh` print a plan unless
@@ -29,6 +30,7 @@ export const COMMANDS = Object.freeze({
   plant: 'phase 2: a new branch and worktree with the 1.0 tree in the copy’s names',
   status: 'where a replant stands: its phases and its items by state',
   refresh: "the copy's main moved on: its new commits as items",
+  carry: 'phase 3: the mechanical carries (tomls, brand, theme, names, hooks…), a commit each',
   'carry-migrations':
     "the database, before generating: the carried migrations take the kit's role name",
   'db-check': 'the database, after generating: refuses destructive SQL without a recorded reason',

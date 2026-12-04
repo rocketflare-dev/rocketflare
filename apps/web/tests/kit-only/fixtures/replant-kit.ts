@@ -112,21 +112,30 @@ function surfaces() {
   ]
 }
 
-function kitManifest(repo: string, version: string) {
+function kitManifest(repo: string, version: string, kitOnly: string[] = []) {
   return {
     kit: { name: 'rocketflare', repo, version, commit: null },
     app: null,
     retiredSurfaces: {},
-    kitOnly: ['scripts/release.mjs'],
+    kitOnly: ['scripts/release.mjs', ...kitOnly],
     surfaces: surfaces(),
   }
+}
+
+/** Files a test adds to the kit's two releases (`null` deletes one), and kit-only globs. */
+export interface KitExtras {
+  /** Written before 0.51.0 is tagged (and carried into 1.0.0 unless `next` changes them). */
+  old?: Record<string, string | Buffer | null>
+  /** Written before 1.0.0 is tagged. */
+  next?: Record<string, string | Buffer | null>
+  kitOnly?: string[]
 }
 
 /**
  * The kit with releases 0.51.0 (old shape) and 1.0.0 (the replant release). `release(version,
  * files)` tags another (files null delete), regenerating the release manifest.
  */
-export function replantKit(): Kit {
+export function replantKit(extras: KitExtras = {}): Kit {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'rf-rpkit-'))
   const write = (rel: string, text: string | Buffer | null) => {
     const abs = path.join(dir, rel)
@@ -151,8 +160,8 @@ export function replantKit(): Kit {
     gitIn(dir, 'tag', version)
     return gitIn(dir, 'rev-parse', 'HEAD').trim()
   }
-  for (const [rel, text] of Object.entries(OLD_FILES)) write(rel, text)
-  write('.rocketflare.json', formatJson(kitManifest(dir, '0.51.0')))
+  for (const [rel, text] of Object.entries({ ...OLD_FILES, ...extras.old })) write(rel, text)
+  write('.rocketflare.json', formatJson(kitManifest(dir, '0.51.0', extras.kitOnly)))
   tag('0.51.0', false)
   // 0.40.0 for the "pin too old" refusal: the same tree, an older number.
   gitIn(dir, 'tag', '0.40.0', '0.51.0')
@@ -176,6 +185,7 @@ export function replantKit(): Kit {
   const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))
   pkg.scripts['lint:fix'] = 'echo lint'
   write('package.json', `${JSON.stringify(pkg, null, 2)}\n`)
+  for (const [rel, text] of Object.entries(extras.next ?? {})) write(rel, text)
   tag('1.0.0', true)
   return {
     dir,

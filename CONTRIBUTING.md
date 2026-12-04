@@ -610,6 +610,7 @@ node scripts/replant.mjs plant <copy>                     # the plan; --apply pl
 node scripts/replant.mjs plant <copy> --apply --install   # plant, install and remove missing examples
 node scripts/replant.mjs status <worktree>                # phases and items; rebuilds a lost state
 node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since the plant, as items
+node scripts/replant.mjs carry <worktree> [--apply] [--only <seam>] [--json]  # phase 3: the mechanical carries
 ```
 
 - **What plant writes.** A branch `replant/<version>` from the copy's `main`, checked out in a
@@ -631,9 +632,31 @@ node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since
   each item's commit) are the durable record: `status` rebuilds the file from them.
 - **Hand-over** (the owner's, never the tool's): in the worktree `git merge -s ours --no-edit main`,
   then `main` fast-forwards to the branch. `refresh` prints it.
+- **Carry** (phase 3, after the plant): where 1.0 has a seam for something the app did, a writer
+  moves the app's value into the right 1.0 file without judgement, one module per seam
+  (`scripts/replant/carry-<seam>.mjs`, each a pure function of the app's 0.x text, the kit's at the
+  pin in the app's names, and 1.0's): `migrations` (the folder, role references rewritten by
+  `carry-migrations.mjs`), `tomls` (the app's values and bindings on 1.0's shape, 1.0's new keys
+  kept, a key both changed listed), `dev-vars`, `config` (`package.json` additions; other config
+  whole or proposed), `brand` (`src/brand.ts`, `ui/brand/`, parsed with `oxc-parser`), `theme`
+  (tokens and stylesheets under the fixed `rocketflare-light/-dark`), `runtime-names` (the CLI's
+  `NAMES` and bin from the old `ENV_PREFIX`/`CONFIG_DIR_NAME`), `hooks` (`.claude/settings.json`),
+  `ci` (a workflow taken whole only when the kit's side is unchanged since the pin), `assembly`
+  (the app's registrations in `app.ts` and its twins: whole, added entries, or a `git merge-file`
+  proposal), `provenance` (names verified, `localEdits` → `ownership` by `convertLocalEdits`), `own`
+  (the app's own files at their paths, imports not rewritten). It reads the app only through git at
+  the branch point (`Replant-Base`), through the worktree, never the copy's checkout; computes and
+  checks every write before the first; commits each seam with `Replant-Phase: carry/<seam>` and
+  `Replant-Item: carry:<seam>` (plus the inventory ids it covered). What a seam could not do is an
+  item (`carry:<seam>:<key>`, kind `carry-leftover`) with a precise description, and a proposal
+  under the state folder where one helps; nothing is dropped silently. A done seam is skipped; a
+  run killed between a seam's writes and its commit is reset to the last commit and redone.
+  `pnpm db:generate` and the untracked `.dev.vars` are always items (the first needs a database,
+  the second is never read).
 - **Tests**: `apps/web/tests/kit-only/replant-*.test.ts` on git fixtures
   (`fixtures/replant-kit.ts`): a kit whose 1.0-like release runs the real rename, a 0.x copy,
-  kills at every step.
+  kills at every step. The carry's (`fixtures/replant-carry.ts`) take the real texts of the files it
+  reads from git (0.51.4 and this branch's HEAD), never the working tree.
 
 ### <a name="replant-inventory"></a> The replant inventory
 

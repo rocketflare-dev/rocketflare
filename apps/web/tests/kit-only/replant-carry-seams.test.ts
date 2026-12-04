@@ -1,0 +1,304 @@
+/**
+ * The replant's mechanical carries, one seam at a time, on small inputs: each a pure function of
+ * the app's 0.x text, the kit's at the pin and 1.0's, returning the 1.0 text and what it could not
+ * carry. Nothing here reads the live tree.
+ */
+import { describe, expect, it } from 'vitest'
+import { carryAssembly } from '../../../../scripts/replant/carry-assembly.mjs'
+import { carryBrand, NEW, OLD } from '../../../../scripts/replant/carry-brand.mjs'
+import { carryPackageJson } from '../../../../scripts/replant/carry-config.mjs'
+import { carryHooks } from '../../../../scripts/replant/carry-hooks.mjs'
+import { mergeKeyed, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
+import { rewriteMigrations } from '../../../../scripts/replant/carry-migrations-folder.mjs'
+import { CLI_PACKAGE, CLI_TS, carryNames } from '../../../../scripts/replant/carry-names.mjs'
+import { carryProvenance } from '../../../../scripts/replant/carry-provenance.mjs'
+import {
+  carryTheme,
+  INDEX_CSS,
+  THEME_CSS,
+  TOKENS,
+} from '../../../../scripts/replant/carry-theme.mjs'
+import { carryToml } from '../../../../scripts/replant/carry-tomls.mjs'
+
+describe('tomls', () => {
+  const base =
+    '[vars]\nAPP_ENV = "production"\nLOG_LEVEL = "info"\n\n[[kv_namespaces]]\nbinding = "RATE"\nid = "kit"\n'
+  const theirs =
+    '[vars]\nAPP_ENV = "production"\nLOG_LEVEL = "info"\nNO_INDEX = "false"   # new in 1.0\n\n[[kv_namespaces]]\nbinding = "RATE"\nid = "kit"\n'
+
+  it('puts the app’s values and bindings on 1.0’s shape, 1.0’s new keys kept', () => {
+    const ours = `${base.replace('id = "kit"', 'id = "app-kv"').replace('LOG_LEVEL = "info"', 'LOG_LEVEL = "debug"\nACME = "1"')}\n[[r2_buckets]]\nbinding = "ARCHIVE"\nbucket_name = "acme"\n`
+    const r = carryToml({ base, ours, theirs })
+    expect(r.problem).toBeNull()
+    expect(r.text).toContain('LOG_LEVEL = "debug"')
+    expect(r.text).toContain('ACME = "1"')
+    expect(r.text).toContain('NO_INDEX = "false"   # new in 1.0')
+    expect(r.text).toContain('id = "app-kv"')
+    expect(r.text).toContain('binding = "ARCHIVE"')
+    expect(r.report.fresh).toEqual(['[vars] NO_INDEX'])
+    expect(r.report.conflicts).toEqual([])
+  })
+
+  it('lists a key both sides changed, the app’s value kept', () => {
+    const ours = base.replace('"info"', '"warn"')
+    const r = carryToml({ base, ours, theirs: theirs.replace('"info"', '"error"') })
+    expect(r.report.conflicts).toHaveLength(1)
+    expect(r.report.conflicts[0]).toMatchObject({ name: '[vars] LOG_LEVEL', kept: 'ours' })
+    expect(r.text).toContain('LOG_LEVEL = "warn"')
+  })
+
+  it('merges a dotenv file the same way', () => {
+    const r = mergeKeyed({ base: 'A=1\n', ours: 'A=1\nMINE=2\n', theirs: 'A=1\nNEW=3\n' }, 'dotenv')
+    expect(r.text).toBe('A=1\nMINE=2\nNEW=3\n')
+  })
+})
+
+describe('migrations', () => {
+  const journal = { 'meta/_journal.json': '{ "entries": [] }\n' }
+  it('rewrites the legacy role in role positions only', () => {
+    const r = rewriteMigrations(
+      { ...journal, '0001.sql': 'GRANT SELECT ON t TO "acme_desk_app";\n' },
+      'acme_desk_app'
+    )
+    expect(r.refused).toEqual([])
+    expect(r.files['0001.sql']).toBe('GRANT SELECT ON t TO "rocketflare_app";\n')
+  })
+
+  it('refuses, changing nothing, when the role’s name appears elsewhere', () => {
+    const files = { ...journal, '0001.sql': "INSERT INTO notes VALUES ('acme_desk_app');\n" }
+    const r = rewriteMigrations(files, 'acme_desk_app')
+    expect(r.refused.length).toBeGreaterThan(0)
+    expect(r.files).toEqual(files)
+  })
+})
+
+describe('config (package.json)', () => {
+  it('adds the app’s dependencies and scripts; a changed version is an item', () => {
+    const base = JSON.stringify({
+      name: 'a',
+      dependencies: { zod: '4.0.0' },
+      scripts: { dev: 'x' },
+    })
+    const ours = JSON.stringify({
+      name: 'a',
+      dependencies: { zod: '4.1.0', dayjs: '1.0.0' },
+      scripts: { dev: 'x', mine: 'y' },
+    })
+    const theirs = JSON.stringify({
+      name: 'a',
+      dependencies: { zod: '4.2.0' },
+      scripts: { dev: 'z' },
+    })
+    const r = carryPackageJson({ base, ours, theirs })
+    const out = JSON.parse(r.text)
+    expect(out.dependencies).toEqual({ zod: '4.2.0', dayjs: '1.0.0' })
+    expect(out.scripts).toEqual({ dev: 'z', mine: 'y' })
+    expect(r.items.map(i => i.key)).toEqual(['dependencies.zod'])
+  })
+})
+
+describe('brand', () => {
+  const pin = {
+    appInfo: "export const APP_NAME = 'Acme Desk'\nexport const APP_TAGLINE = 'x'\n",
+    loginPanel: "export const panel = { art: 'rocket' }\n",
+  }
+  const now = {
+    brand:
+      "export const BRAND = Object.freeze({\n  slug: 'acme-desk',\n  name: 'Acme Desk',\n  tagline: 'x',\n})\n",
+    brandIndex: "export const brand: KitBrand = {\n  ...BRAND,\n  loginPanelArt: 'rocket',\n}\n",
+  }
+
+  it('sets the app’s values in src/brand.ts and ui/brand/', () => {
+    const old = { ...pin, appInfo: pin.appInfo.replace("'Acme Desk'", "'Acme Helpdesk'") }
+    const r = carryBrand({ old, pin, now, slug: 'acme-desk' })
+    expect(r.values.name).toBe('Acme Helpdesk')
+    expect(r.files[NEW.brand]).toContain("name: 'Acme Helpdesk'")
+    expect(r.leftovers).toEqual([])
+  })
+
+  it('makes an edit beyond the value an item, with its diff', () => {
+    const old = { ...pin, appInfo: `${pin.appInfo}export const EXTRA = 1\n` }
+    const r = carryBrand({ old, pin, now, slug: 'acme-desk' })
+    expect(r.leftovers.map(l => l.key)).toEqual(['beyond:appInfo'])
+    expect(r.leftovers[0].paths).toEqual([OLD.appInfo])
+    expect(r.leftovers[0].detail).toContain('+export const EXTRA = 1')
+  })
+
+  it('refuses to accept a planted slug that is not the app’s', () => {
+    const r = carryBrand({ old: pin, pin, now, slug: 'other' })
+    expect(r.leftovers.map(l => l.key)).toEqual(['slug'])
+  })
+})
+
+describe('theme', () => {
+  it('moves the app’s token and surface changes into 1.0’s files under the fixed names', () => {
+    const tokens = (c: string) =>
+      `@plugin "daisyui/theme" {\n  name: "acme-desk-light";\n  --color-primary: ${c};\n}\n`
+    const old = {
+      [TOKENS]: tokens('blue'),
+      [INDEX_CSS]:
+        '[data-theme="acme-desk-light"] {\n  --rail: red;\n}\n.mine {\n  color: red;\n}\n',
+    }
+    const pin = {
+      [TOKENS]: tokens('orange'),
+      [INDEX_CSS]: '[data-theme="acme-desk-light"] {\n  --rail: grey;\n}\n',
+    }
+    const now = {
+      [TOKENS]: tokens('orange').replace('acme-desk-light', 'rocketflare-light'),
+      [THEME_CSS]: '[data-theme="rocketflare-light"] {\n  --rail: grey;\n}\n',
+      [INDEX_CSS]: '@import "./theme.css";\n',
+    }
+    const r = carryTheme({ old, pin, now, slug: 'acme-desk' })
+    expect(r.leftovers).toEqual([])
+    expect(r.files[TOKENS]).toContain('--color-primary: blue')
+    expect(r.files[TOKENS]).toContain('rocketflare-light')
+    expect(r.files[THEME_CSS]).toContain('--rail: red')
+    expect(r.files[INDEX_CSS]).toContain('.mine')
+  })
+})
+
+describe('runtime names', () => {
+  it('keeps the CLI’s variables, folder and command', () => {
+    const config = (p: string, d: string) =>
+      `export const ENV_PREFIX = '${p}'\nexport const CONFIG_DIR_NAME = '${d}'\n`
+    const cli =
+      "const NAMES: CliNames = {\n  bin: 'acme-desk',\n  envPrefix: 'ACME_DESK',\n  configDir: '.acme-desk',\n  apiKeyPrefix: 'acme_desk_',\n}\n"
+    const pkg = (bin: string) =>
+      `${JSON.stringify({ name: '@acme-desk/cli', bin: { [bin]: './dist/cli.js' } }, null, 2)}\n`
+    const r = carryNames({
+      old: { config: config('ACME', '.acme'), pkg: pkg('acme') },
+      pin: { config: config('ACME_DESK', '.acme-desk'), pkg: pkg('acme-desk') },
+      now: { cli, pkg: pkg('acme-desk') },
+    })
+    expect(r.names).toEqual({ envPrefix: 'ACME', configDir: '.acme', bin: 'acme' })
+    expect(r.files[CLI_TS]).toContain("envPrefix: 'ACME'")
+    expect(r.files[CLI_TS]).toContain("configDir: '.acme'")
+    expect(JSON.parse(r.files[CLI_PACKAGE]).bin).toEqual({ acme: './dist/cli.js' })
+    expect(r.leftovers).toEqual([])
+  })
+})
+
+describe('hooks', () => {
+  const hook = (command: string) => ({ matcher: 'Write', hooks: [{ type: 'command', command }] })
+  const base = JSON.stringify({ hooks: { PreToolUse: [hook('node scripts/kit-guard.mjs')] } })
+  const theirs = JSON.stringify({
+    hooks: { PreToolUse: [hook('node packages/kit-tools/bin/guard.mjs')] },
+  })
+
+  it('adds the app’s own hooks and settings; the old kit guard is not carried', () => {
+    const ours = JSON.stringify({
+      hooks: { PreToolUse: [hook('node scripts/kit-guard.mjs'), hook('node scripts/mine.mjs')] },
+      permissions: { allow: ['Bash(pnpm x)'] },
+    })
+    const r = carryHooks({ base, ours, theirs, exists: () => true })
+    const out = JSON.parse(r.text)
+    expect(out.hooks.PreToolUse[0].hooks.map((h: any) => h.command)).toEqual([
+      'node packages/kit-tools/bin/guard.mjs',
+      'node scripts/mine.mjs',
+    ])
+    expect(out.permissions).toEqual({ allow: ['Bash(pnpm x)'] })
+    expect(r.leftovers).toEqual([])
+  })
+
+  it('makes a hook whose script 1.0 lacks an item', () => {
+    const ours = JSON.stringify({
+      hooks: {
+        PreToolUse: [
+          hook('node scripts/kit-guard.mjs'),
+          hook('node "$CLAUDE_PROJECT_DIR/scripts/gone.mjs"'),
+        ],
+      },
+    })
+    const r = carryHooks({ base, ours, theirs, exists: () => false })
+    expect(r.leftovers.length).toBe(1)
+    expect(r.leftovers[0].title).toContain('scripts/gone.mjs')
+  })
+})
+
+describe('assembly', () => {
+  const file = 'apps/web/src/app.ts'
+  const base = "import { a } from './a'\n\nexport const APP_DOMAINS = [a] as const\n"
+
+  it('takes the app’s file whole when the kit’s side did not change', () => {
+    const ours = base.replace('[a]', '[a, b]')
+    expect(carryAssembly({ file, base, ours, theirs: base })).toMatchObject({
+      how: 'whole',
+      text: ours,
+    })
+  })
+
+  it('adds the app’s registrations to 1.0’s changed file', () => {
+    const ours =
+      "import { a } from './a'\nimport { b } from './b'\n\nexport const APP_DOMAINS = [a, b] as const\n"
+    const theirs =
+      "import type { X } from './x'\nimport { a } from './a'\n\nexport const APP_DOMAINS = [a] as const satisfies X\n"
+    const r = carryAssembly({ file, base, ours, theirs })
+    expect(r.how).toBe('merged')
+    expect(r.text).toBe(
+      "import type { X } from './x'\nimport { a } from './a'\nimport { b } from './b'\n\nexport const APP_DOMAINS = [a, b] as const satisfies X\n"
+    )
+  })
+
+  it('proposes, never applies, an edit that is more than registrations', () => {
+    const ours = `${base}export function mine() {}\n`
+    const theirs = base.replace('as const', 'as const satisfies unknown')
+    const r = carryAssembly({ file, base, ours, theirs })
+    expect(r.how).toBe('proposal')
+    expect(r.text).toBeUndefined()
+    expect(r.leftovers[0].proposal?.text).toContain('export function mine')
+  })
+
+  it('three-way merges with git merge-file', () => {
+    expect(threeWay({ base: 'a\nb\nc\n', ours: 'A\nb\nc\n', theirs: 'a\nb\nC\n' })).toEqual({
+      text: 'A\nb\nC\n',
+      conflicts: 0,
+    })
+  })
+})
+
+describe('provenance', () => {
+  const expected = {
+    app: { slug: 'acme-desk', display: 'Acme Desk', domain: 'acme-desk.example' },
+    replanted: { from: '0.51.0', legacyRole: 'acme_desk_app' },
+  }
+  const theirs = {
+    format: 1,
+    app: expected.app,
+    replanted: { ...expected.replanted, at: '2026-12-04' },
+  }
+
+  it('converts a localEdits entry on a file now in a sealed package to a patch record and an item', () => {
+    const ours = {
+      app: expected.app,
+      defaultPlugins: ['analytics'],
+      localEdits: [{ path: 'apps/web/src/api/x.ts', kind: 'fix', reason: 'r', date: '2026-11-01' }],
+    }
+    const r = carryProvenance({
+      ours,
+      theirs,
+      pinManifest: { surfaces: [] },
+      expected,
+      version: '1.0.0',
+      movedTo: () => 'packages/kit-core/src/x.ts',
+    })
+    expect(r.data.defaultPlugins).toEqual(['analytics'])
+    expect(r.data.ownership['kit-core']).toMatchObject({
+      mode: 'patch',
+      kind: 'fix',
+      since: '1.0.0',
+    })
+    expect(r.leftovers.map(l => l.key)).toEqual(['patch:apps/web/src/api/x.ts'])
+  })
+
+  it('verifies the names the plant wrote', () => {
+    const r = carryProvenance({
+      ours: { app: expected.app },
+      theirs: { ...theirs, app: { ...expected.app, slug: 'other' } },
+      pinManifest: {},
+      expected,
+      version: '1.0.0',
+      movedTo: p => p,
+    })
+    expect(r.leftovers.map(l => l.key)).toEqual(['app.slug'])
+  })
+})

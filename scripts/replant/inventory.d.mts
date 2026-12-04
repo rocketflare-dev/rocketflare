@@ -202,6 +202,8 @@ export interface InventoryOptions {
   copy: string
   kitDir?: string
   to?: string
+  /** A commit of the copy read through git alone, instead of its checkout's HEAD and status. */
+  ref?: string
   pin?: string
   layout?: LayoutHome
   testHomes?: Map<string, TestHomeRow[]>
