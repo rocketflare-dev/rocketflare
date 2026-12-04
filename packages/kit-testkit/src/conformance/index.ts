@@ -13,13 +13,13 @@
  * it, without running them.
  *
  * **A suite that belongs to a unit says so here, once** (`{ unit: 'kit:chat' }`): run over an app
- * that does not compose that unit, it registers its `describe` with no tests in it, so a copy that
- * removed chat runs every other suite and none of chat's. The app's test file calls every suite the
+ * that does not compose that unit, its `describe` holds one skipped test naming the unit instead of
+ * the suite's, so a copy that removed chat runs every other suite and none of chat's. The app's test file calls every suite the
  * same way whatever it composes; it keeps no list of which to run. A test inside a suite that needs
  * a unit the rest of the suite does not wraps itself in {@link whenComposed}. Whether a unit is
  * composed is read from the app's own unit list (`../fixtures/composition.ts`), never assumed.
  */
-import { describe } from 'vitest'
+import { describe, it } from 'vitest'
 import { composes } from '../fixtures/composition'
 
 declare module 'vitest' {
@@ -59,9 +59,20 @@ export function conformance<Implementation>(
     }
     describe(title(implementation), meta, async () => {
       if (await composes(unit)) body(implementation)
+      else notComposed(unit)
     })
   }
   return Object.assign(run, { contract, unit })
+}
+
+/**
+ * What an app that does not compose `unit` sees in place of the tests that need it: one skipped
+ * test naming the unit (an empty `describe` would fail the file). The only skip in a conformance
+ * suite, and the same under every driver (`apps/web/tests/config/driver-conformance.test.ts`
+ * allows it here and nowhere else).
+ */
+function notComposed(unit: string): void {
+  it.skip(`not run: the app does not compose ${unit}`, () => {})
 }
 
 /**
@@ -72,6 +83,7 @@ export function conformance<Implementation>(
 export function whenComposed(unit: string, body: () => void): void {
   describe(`with ${unit}`, async () => {
     if (await composes(unit)) body()
+    else notComposed(unit)
   })
 }
 
