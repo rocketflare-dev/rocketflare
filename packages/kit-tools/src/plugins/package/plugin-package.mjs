@@ -1828,6 +1828,12 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
       'move it out; what is not exported is private already'
     )
   if (appOwned) return out
+  // Sealed means it has its own release manifest or a lock row. With neither, it is a package
+  // nobody installed: the author's own checkout after `plugin convert`, or the app's own plugin.
+  if (!existsSync(path.join(root, into, PLUGIN_RELEASE_FILE))) {
+    const held = readLock(root)
+    if ('error' in held || !lockPluginRow(held.lock, pkgId)) return out
+  }
   const read = readPluginReleaseManifest(root, pkgId)
   if ('error' in read) {
     f(
