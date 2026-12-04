@@ -1133,6 +1133,12 @@ Workflow slot for domains (see #306).
 
 ### Replant: how an existing copy crosses
 
+**Built since this was written.** The guide a person reads is `docs/REPLANT.md`; the tooling is
+`node scripts/replant.mjs` with the `rf-replant` skill (both kit-only); what was built, measured
+and corrected is in `hybrid-kit-1-0-phase-b4.md` (its As-built entries). Where this section and
+those entries differ, they are right: carried migrations have their role name rewritten, the role
+is renamed by the role phase, and ten file names below have moved.
+
 There is no in-place upgrader for the hop to 1.0. `kit:upgrade` refuses it (§22, "1.0.0 is exempt
 from upgrading"), and the refusal and the 1.0.0 note point here through `REPLANT_GUIDE` until
 `/rf-replant` ships.
@@ -2484,6 +2490,25 @@ shown, file by file, before the move (S2) runs.
   text differs from the 1.0 tree in ten places, listed in the As-built entry. Found: 1.0's
   scaffold tests pin the bundled brand name and tagline (`brand-pins`, `brand-assembly`,
   `runtime-names`, `health`, `oauth-consent`), so an app that sets its own must edit them.
+- **B4 R7 merged (2026-12-04, `kit/b4-r7`):** the item loop, `node scripts/replant.mjs next|done|
+  finish`. `next` prints one item with what it needs (the old diff, the 1.0 home, a three-way
+  proposal for a scaffold edit, three texts for a test, the ownership ladder with each rung's
+  evidence and command for a sealed edit) and marks it doing; `done <id> --note … [--rung r]`
+  refuses unless the item's paths changed, `kit:verify` is clean and the rung's record exists,
+  then commits with `Replant-Item`; `finish` refuses with open items, runs the install,
+  `kit:verify` and the gate, writes `docs/app/replant-<version>.md`, removes the skill and
+  prints the database and hand-over commands without running them. The skill
+  `.claude/skills/rf-replant/` is placed in the worktree by `plant`, never committed. The
+  refusal a 0.x copy prints now gives the exact clone, install and check commands with the
+  repository read from the copy's own provenance, tried as printed. Rehearsed by hand on a
+  scratch copy from 0.51.4 with one edit per rung and an own domain: 12 items closed
+  (obsolete, a seam, a move, a copy-out, a patch, a scaffold proposal), 223 s to the last
+  `done`, the planted app's gate green, `main` fast-forwarded by the printed hand-over. Found
+  and fixed: the entry point ran nothing through a symlinked path; the rewriter skipped own
+  files the carry had written. Open: own files moved out of an emptied folder must land in
+  the importing domain (the unit boundary failed the final gate once); the inventory's item
+  estimate undercounts; a 0.52.3 copy prints its own older refusal. Not run: a Claude session
+  following the skill; a real app.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
