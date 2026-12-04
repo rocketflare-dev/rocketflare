@@ -24,7 +24,8 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   organisation input. Every query filters by `ctx`'s tenant.
 - **Read group-visible rows through the visibility helpers.** Use `visibleDocuments(scope)`
   (`packages/kit-core/src/permissions/internal/access.ts`, the documents predicate the core tools use). Use
-  `searchKnowledge(ctx, …)` from `@/plugins/api` for knowledge. For your own restrictable rows,
+  `searchKnowledge(ctx, …)` from `@rocketflare/kit-sdk/knowledge` for knowledge (a `ToolCtx`
+  carries the run's `platform` it reads). For your own restrictable rows,
   build the predicate with `sharedWithMyGroups` (`packages/kit-sdk/src/access.ts` says how).
   Never run a raw query over `documents`. Never use `fullAccessScope` in a tool. A hidden row and
   an unknown id get the same answer.

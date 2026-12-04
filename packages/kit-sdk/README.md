@@ -83,11 +83,15 @@ An app or a plugin imports public subpaths only. In practice a unit imports this
 the declared plugin entries, which stay at the paths plugins have always written:
 
 - **`@/plugins/api`** (`apps/web/src/plugins/api/index.ts`): the app's file over this package. It
-  re-exports the SDK's members unchanged and adds what only the app has: its agents (`listAgents`),
-  and its choice of runtime (`createStepRealtimeFor(env)`, `workflowCtx(step, env, …)`, and the
-  platform for a context a unit assembled by hand). It binds `identityFor`'s SSO check from the
-  app's `units/sso.ts`. `@/plugins/api/peers` and `@/plugins/api/ui` are the app's too (they read
-  the whole installed set, or the app's UI assembly).
+  re-exports the SDK's members unchanged. The members it writes itself (and those of
+  `@/plugins/api/peers` and `@/plugins/api/ui`) are deprecated adapters over forms here that take
+  the context instead of closing over the app: `listAgents(ctx)`, `listBindableAgents(ctx, event)`,
+  `extensions(ctx, key)` (`./units`), `allTables(db)` (`./db`), `identityFor` asking the SSO policy
+  of the request's own units, `toolCtx` and `agentCtx` refusing (or judging) a context with no
+  host parts rather than filling in the app's, and the UI hooks `useUiExtensions`,
+  `useUiExtensionSources`. A plugin that imports this package directly imports no app file.
+  `workflowCtx(step, env, …)` alone stays the app's: a Workflow class is built outside any
+  context.
 - **`@/plugins/api/ui-wiring`**, **`@/plugins/types`** and **`@/db/schema/kit`**: one-line stubs,
   `export * from` this package's `ui-wiring`, `plugin-types` and `schema-symbols`. They are kept for
   published plugins built against an older kit, and go once each plugin has its next major. A

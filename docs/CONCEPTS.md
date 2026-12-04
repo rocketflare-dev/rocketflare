@@ -635,8 +635,7 @@ the operator's record of what it spent is lost with the organisation.
   loopback URL to navigate to. The CLI sends a random per-login `state`, the server passes it back,
   and the CLI ignores a callback without it. Details: `.claude/rules/kit/api.md`.
 
-**Known gaps:** `identityFor().signIn` still reaches the app's `units/sso.ts` (a function-scope
-import) for its SSO check, until the app passes a host object; a global admin who enters support
+**Known gaps:** a global admin who enters support
 in a SUSPENDED organisation (`/api/admin/tenants/:id/support/enter`) points their session at it,
 and `globalAdminMiddleware` then refuses `/api/admin/*` with `tenant_suspended` until they switch
 to another membership or sign out — support cannot see a suspended tenant's data, by design, but
@@ -1105,10 +1104,10 @@ exists, nothing sets it); the DO 101 upgrade is untestable under Node; nothing r
 replays the dead-letter queue (no consumer, no alert, no admin view); no vitest-pool-workers smoke
 project. Every member is on the platform, but the run body still defaults its agents to the app's
 registry (the host has no agent directory yet). Plugin contexts carry the platform their invocation holds (`PluginContext.platform`, §16);
-only a context a plugin assembled by hand has none, and the shell barrel fills it from `env` for the
-declared functions that take one (`searchKnowledge`, `chatModelAvailable`, `provisionFor`, the
-ingest helpers), as it does for `createStepRealtimeFor(env)` and `workflowCtx(step, env, …)`, which
-take Cloudflare's objects by their published signatures. A plugin upload target's `confirm` is
+only a context a plugin assembled by hand has none: the kit-sdk forms refuse it, and the app's
+deprecated barrel members fill it from `env` (`searchKnowledge`, `chatModelAvailable`,
+`provisionFor`, the ingest helpers, `createStepRealtimeFor(env)`). `workflowCtx(step, env, …)`
+still takes Cloudflare's objects by its published signature. A plugin upload target's `confirm` is
 still handed the raw `R2Bucket` beside `storage` (`PluginConfirmedUpload.bucket`, deprecated). An
 inbound email handler is still typed against Cloudflare's `ForwardableEmailMessage`. An agent's
 `ctx.env.JOBS_QUEUE` (the example agents) is still the binding.
@@ -1725,9 +1724,10 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `agentDirectoryOf(units)` (`packages/kit-agents/src/unit.ts`): the Workflow body's `agents` default
   and the `startAgentRun` / `startBoundAgent` a background or event context carries. A list with
   no agents unit throws `AgentDirectoryMissingError` there rather than refusing every key as
-  unknown: a test passes the app's (`testHost.units`, what every `@testkit` builder uses). The
-  zero-context plugin API members (`listAgents()`, `listBindableAgents()`) have no unit list and
-  read the registry from the app's own `plugins/api/index.ts`. A test builds its own directory
+  unknown: a test passes the app's (`testHost.units`, what every `@testkit` builder uses). A
+  plugin lists agents with `listAgents(ctx)` / `listBindableAgents(ctx, event)`
+  (`@rocketflare/kit-sdk/ai`), over `ctx.units`; the zero-context `@/plugins/api` members of those
+  names are the app's deprecated adapters over them. A test builds its own directory
   with `createAgentDirectory` (`packages/kit-testkit/src/internal/agent-directory.ts`). Each service entry point asserts its own CASL
   action first (`assertCan`, `packages/kit-core/src/permissions/internal/assert-can.ts` — the same 403 `guardPermission` throws),
   then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
@@ -3297,9 +3297,16 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   never through `env`; `ctx.env` stays, typed as before, for a plugin's own bindings. The SDK files
   (`plugins/api/*`, `plugins/types.ts`) import nothing from `packages/kit-platform-cloudflare/src/`
   (`packages/kit-sdk/tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
-  `peers.ts` are the APP's files over them, where the runtime is chosen: they add `listAgents`,
-  the env-taking `createStepRealtimeFor(env)` and `workflowCtx(step, env, config, logger)`, and give
-  a context a plugin assembled by hand (no `platform`) the app's. `durableObject` is structural
+  `peers.ts` are the APP's files over them. Every member they write themselves is a deprecated
+  adapter over a kit-sdk form that takes the context (`APP_WRITTEN_MEMBERS` in
+  `packages/kit-tools/src/plugins/internal/surface.mjs` lists each with its form; `pnpm plugin
+  check` warns `app-written` where a plugin still imports one; kit-only
+  `plugin-app-written.test.ts` keeps the list from growing). Only the old adapters give a context a
+  plugin assembled by hand (no `platform`, `units`, `contracts`) the app's: the forms refuse it,
+  and `agentCtx` judges such a loop over `ctx.units` as the runtime judges a run's.
+  `workflowCtx(step, env, config, logger)` alone stays the app's, with no form: a Workflow class is
+  built outside any context, so a plugin package exports a class factory the worker barrel calls
+  with `kit`, and builds its context with `workflowCtxOn`. `durableObject` is structural
   (`DurableObjectNamespaceLike`), and an upload target's `confirm` gets `storage` beside the
   deprecated raw `bucket`.
 - **Six barrels**, one line per plugin each, written by `pnpm plugin add|remove`: shared, server,
@@ -3772,10 +3779,12 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   entry for a path wins, and `source` is `kit` or the contributing plugin's id. It is what a
   command palette searches; `navigationEntries(plugins, checks)` is the pure half.
 - **UI registries (`UiPlugin.extensions`)**: the browser twin of `ServerPlugin.extensions` — plain
-  data under a key the OWNING plugin names (`global-search.commands`), read with `uiExtensions(key)`
-  (and `uiExtensionSources(key)` for the error message) from `@/plugins/api/ui` and narrowed by
-  that owner's schema. It ships in the main bundle with the UI entry, so data only.
-- **`listAgents()`** from `@/plugins/api`: every registered agent (the kit's and each plugin's) as
+  data under a key the OWNING plugin names (`global-search.commands`), read with the hooks `useUiExtensions(key)`
+  (and `useUiExtensionSources(key)` for the error message) from `@rocketflare/kit-sdk/ui-kit` (or
+  `@/plugins/api/ui`) and narrowed by that owner's schema; the plain `uiExtensions(key)` /
+  `uiExtensionSources(key)` are the app's, deprecated. It ships in the main bundle with the UI entry, so data only.
+- **`listAgents(ctx)`** from `@rocketflare/kit-sdk/ai` (the app's deprecated `listAgents()` on
+  `@/plugins/api` answers the same): every registered agent (the kit's and each plugin's) as
   `{ key, title, description }` — the catalogue `GET /api/agents` serves, for a plugin that lists
   or searches agents. Loaded at call time, off the API's load path; the caller applies the guard
   (`read AgentRun`).
@@ -4526,8 +4535,9 @@ OBJECTS imported across units, not raw SQL naming another unit's table; a domain
 is generated with the kit's (`pnpm db:generate`), so removing a domain leaves a drop migration to
 write by hand. Four shell readers still take `serverUnits` from the barrel rather than a list
 they are handed: the agent registry (`AGENTS`, read once and memoised — the agent-key enum is
-frozen at import, so a fixture spliced in later is not seen there), the peer extension points
-(`plugins/api/peers.ts`), and the plugin-only login methods and SSO policy (`/auth/methods`,
+frozen at import, so a fixture spliced in later is not seen there), the peer extension points'
+deprecated zero-context forms (`plugins/api/peers.ts`; `extensions(ctx, key)` reads `ctx.units`),
+and the plugin-only login methods and SSO policy (`/auth/methods`,
 `units/sso.ts` — slots a kit unit cannot declare).
 
 ## 21. The kit's API: what is public, who acts, what conformance proves

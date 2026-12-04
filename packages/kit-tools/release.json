@@ -1063,7 +1063,7 @@
     "kit-sdk": {
       "name": "@rocketflare/kit-sdk",
       "version": "0.52.3",
-      "digest": "267a98bef185e4f5cffcdb96f865b0209d915c189a00e50bb739fcbf69f43a2e",
+      "digest": "91d825de84fd4ceccbbcc7054d5775e3394622997952510178f43f4b97e6aa48",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
@@ -1079,7 +1079,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "006014390990427f86861f39ee282cd72ac938ae02481e229b2368d8f8ec1f3c",
+        "README.md": "321b14eedfc2afbe5d96f5a0dcacb5f426eb366c72b6eaf5070cd28f6336788e",
         "package.json": "5f114185b118d57312ded77e1e1b69b0fdbb276e43dbc643b51f4b52c8c76127",
         "src/access.ts": "d742015c404fc36dd1de7d0ac6f9bd3f3ac507a08fbd9787d1b64248a36d64e9",
         "src/agent-runs.ts": "492f679f161003bb8036d12e5816a8780dba3f2abb1b5e8dc9d5ebfeb15ccb27",

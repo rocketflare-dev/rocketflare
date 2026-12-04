@@ -171,7 +171,10 @@ Three other kinds of line, none of which changes the exit code:
 
 - `warn: …` — the same shape, for a finding that is not a fault in the plugin itself. **There is no
   longer a tier a plugin opts into**: every installed plugin is checked strictly, because nothing
-  left is a rule a released plugin cannot retroactively satisfy.
+  left is a rule a released plugin cannot retroactively satisfy. An `app-written` warning names a
+  member of `@/plugins/api` the app writes, which a sealed plugin package cannot import; its `fix`
+  is the `@rocketflare/kit-sdk/<subpath>` form to call instead (`reference.md`, "Members the app
+  writes").
 - `note: …` — a state that is legitimately fine, or a silence worth knowing about: a plugin
   declaring no `minKit` (so no kit version is ever checked against it), or a vendored plugin, whose
   floor describes the kit it shipped inside rather than a compatibility claim.
