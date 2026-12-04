@@ -2154,6 +2154,23 @@ shown, file by file, before the move (S2) runs.
   dependency check includes devDependencies; how broad the lock's scaffold half is; the shape
   of `overrides`. A 0.x copy's own role name, seed salt and test-database stamp must be carried
   by the replant.
+- **Found in CI after the S4/S5 merges, fixed on the branch:** the rename now keeps
+  `@rocketflare/plugin-*` as it keeps every sealed package's scope; the CLI and eval unit test
+  steps pass when an app has no test files of its own (a copy with every example removed).
+  **Working rule:** `packages/kit-tools/release.json` conflicts on every parallel merge; take
+  either side and regenerate (`pnpm kit:ledger`, then `pnpm kit:manifest`).
+- **B2 S6 merged (2026-12-04, `kit/b2-own`):** `pnpm kit:own <piece> copy-out|patch|eject|release`
+  (a plan first, writes with `--apply`), one schema and reader for `ownership` and `overrides`
+  (`packages/kit-tools/src/upgrade/ownership.mjs`), the guard's tiers `generated`, `sealed`,
+  `open`, `steer` (sealed refuses every time over `packages/kit-*` and `packages/plugin-*`;
+  silent for a patched or ejected package), `localEdits` converted on the first run. Copy-out
+  lands in `apps/web/src/own/<pkg>/…` by default and refuses a module with identity (found by
+  a source scan). `release.json` splits runtime from dev dependencies; dev ones are checked
+  only for a patched package. Proved on a renamed copy: tamper, patch round trip, copy-out of
+  a UI component and a server module, eject and re-seal, `--all eject`. Left: the upgrader's
+  half of each promise (S8); after `--all eject`, kit-core's `env-schema` test expects the
+  kit's `APP_NAME` (S9); a converted `localEdits` entry is a patch record with no patch file
+  until the replant re-makes the edit (B4).
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
