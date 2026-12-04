@@ -1238,7 +1238,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "e17676d5fbcddd61b89a20df8d082083c1923858bf6bb48df105c6403960d686",
+      "digest": "0da0926ba9e9cd3473c66bc85883eb24f3efb9fd909e81a1242f523accd45709",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1343,7 +1343,7 @@
         "src/gate/test-tiers.d.mts": "2be0be172e3fe66ee57770066e7483f79dc6b14caf970047a06551540bf0bf9f",
         "src/gate/test-tiers.mjs": "c818ab7ca08bdd12e9f9cdf2fa2e86a2ec9ff2ad4ae6765b05874bdcd61d8d11",
         "src/guard/internal/kit-guard-rules.d.mts": "628856c20aca18a88639b42507fa50c872ee3d9423233048c04226dc4bcd9206",
-        "src/guard/internal/kit-guard-rules.mjs": "02b2ef43033624e4488f9d898ef10c34e9414cc388adcd57bb0877ca0994f5d2",
+        "src/guard/internal/kit-guard-rules.mjs": "631e24677ed1c782b3aad0f99c613188cb95ea02503d8734094704cc4aaf99e5",
         "src/guard/kit-guard-lib.d.mts": "b47064c9b663310b570c2411ae52e9370f4d5e6398031310a7a0ea6adc4e7b8f",
         "src/guard/kit-guard-lib.mjs": "986d89a77e92f6c5b9af19c8fe2c650c91923f090f44d6082e4d3e31510f3110",
         "src/plugins/binding-reads.mjs": "40904412164810529f29f755cb51a60b19d42582d4e40c0812cb4373750ab746",
@@ -1446,7 +1446,7 @@
         "tests/config/guidance-split-lib.test.ts": "7c2b790d1fb7a68ad9c4050265a3f06892825b4e834be85c451cf597117ebd7f",
         "tests/config/json-format.test.ts": "c1052963b1079a577c8847eae084bbcb9fb1f6a0d07094bd71639f47389ba66a",
         "tests/config/keep-look.test.ts": "c0dd198aaaa780cf9c868ccd86164effce6c42312bfd7ff29838c822719fc63b",
-        "tests/config/kit-guard-hook.test.ts": "06c206fe70767838efa004b75bb17fcae333796c285e3f738d15b494e9e79745",
+        "tests/config/kit-guard-hook.test.ts": "c37b564e2c661b9d2679ea0382591200afbdcdd7c0427cbf6a7435a66d61bc5d",
         "tests/config/kit-guard-lib.test.ts": "4f2ecf9df69d5e7a3f97a3f78816bed1b97aa15f80e682bfa204be57ec363ccc",
         "tests/config/kit-with.test.ts": "c0e70cba2ecb8f82e4e5530636dfb41da8d834f77377da7d5be6217bdb589481",
         "tests/config/lite-parsers.test.ts": "f45994ddc389a9f7b0d0b501b8f42bd2f5098be2e6ccc3355544d4364bbf54ac",

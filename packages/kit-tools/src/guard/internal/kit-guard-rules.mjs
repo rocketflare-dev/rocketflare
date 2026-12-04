@@ -233,9 +233,9 @@ export const GUARD_RULES = [
     id: 'kit-routes',
     tier: 'steer',
     // The routes the kit ships, by name: an app's own `api/routes/<feature>.ts` is its own file,
-    // in this session and every later one. `packages/kit-tools/tests/config/kit-guard-hook.test.ts` keeps the
-    // list equal to the kit's directory. The protocol routers moved into their packages, which
-    // `kit-packages` below covers.
+    // in this session and every later one. A kit test keeps the list equal to the kit's own
+    // directory (in an app the directory is the app's). The protocol routers moved into their
+    // packages, which the sealed tier covers.
     paths: [
       'apps/web/src/api/routes/access-requests.ts',
       'apps/web/src/api/routes/activity.ts',

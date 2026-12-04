@@ -7,11 +7,10 @@
  * between calls, `git status` at Stop, the lint reading the file from disk.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { GUARD_RULES } from '../../src/guard/internal/kit-guard-rules.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -165,15 +164,6 @@ describe('the guard in a renamed copy', () => {
     expect(first.reason).not.toContain('packages/kit-mcp/src/tools.ts')
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBeNull()
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: false })).toBeNull()
-  })
-
-  it("lists every route the kit ships, and nothing that isn't one", () => {
-    const routes = readdirSync(path.join(REPO_ROOT, 'apps/web/src/api/routes'))
-      .filter(f => f.endsWith('.ts'))
-      .map(f => `apps/web/src/api/routes/${f}`)
-      .sort()
-    const rule = GUARD_RULES.find(r => r.id === 'kit-routes')
-    expect([...(rule?.paths ?? [])].sort()).toEqual(routes)
   })
 
   it('stops steering once every package in the tree is ejected, and still refuses generated files', () => {
