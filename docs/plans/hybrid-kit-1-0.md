@@ -2290,6 +2290,28 @@ shown, file by file, before the move (S2) runs.
   `ui/engine.ts` until P7). Read against the other eleven plugins: the helpers fit all but the
   commercial site builder, which needs its own design. Surface: 896 members. Not run: any
   published plugin converted; `plugin upgrade` from the old shape to an assembled release.
+- **Five app seams merged (2026-12-04, `kit/b3-seams`):** on the existing unit slots, with an
+  app form in `createKitUi` and the app's composition. Nav badges (`navBadges`, a unit-keyed
+  source, tones `warning`/`accent`, no polling); user-menu links (`userMenu`); the side nav
+  model (`NavGroup.section`, `.action`, `.rows`; `NavItem.activeOn`/`notActiveOn`); response
+  headers (`responseHeaders` middleware after the security headers: adds only, refuses the
+  kit's security headers and cookies at start; `NO_INDEX` in config, `true` in the staging
+  toml); a knowledge filter (`KnowledgeFilter`, `searchKnowledge({ filters })`,
+  `knowledgeSearchTool` for a unit's narrowed tool: it can only narrow). Each used once in
+  the example domains. Against the nine copies' edits: knowledge 2 of 2 replaced, headers 2
+  of 3, badges 2 fully and 2 partly, side nav 2 and 3, user menu 0 and 2. Not run: the
+  filter under the neon driver; the nav in a browser.
+- **B3 P4 merged (2026-12-04, `kit/b3-p4`):** `packages/kit-tools/api.json`, the API table
+  (5,338 members with hashes and state; about 380 KB; written by `pnpm kit:ledger`, sealed,
+  swapped on upgrade). `compareWithApiTable` decides: a removed or missing member refuses
+  `plugin add|upgrade` (exit 6, nothing written) and fails `plugin check`; a member whose own
+  signature changed refuses unless `--accept-changed`; a change only in a reached type warns;
+  a plugin with no hashes is compared by name. `plugin export` records `hashes` and
+  `hashesFrom` in an app. `scripts/plugin-api-range.mjs` prints the kit range a plugin fits.
+  **Working rule, the order after a package edit:** `pnpm kit:ledger` (writes the table too),
+  the plugin API doc, `pnpm plugin export example-feature --in-place`, `pnpm kit:ledger`
+  again if the export changed, then `pnpm kit:manifest`. Open: `peers#allTables` hashes the
+  app's whole schema, so its hash moves in a host with plugins installed.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
