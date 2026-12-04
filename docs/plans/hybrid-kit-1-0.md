@@ -2525,6 +2525,23 @@ shown, file by file, before the move (S2) runs.
   `import '@/plugins/api/peers'` comes first; the step adds that line. Also found:
   `plugin upgrade` on an `appOwned` tree surface says "no reachable source";
   `plugin-list-agents.test.ts` fails when run alone.
+- **1.0 polish merged (2026-12-04, `kit/polish`):** seven kit-side fixes. (1) A tree plugin's
+  tests load in any order: `apps/web/src/plugins/api/peers.ts` imported the unit list, which
+  imports the server barrel, which imports the plugin still loading (`UnitListError`); it now
+  reads the assembled app from `units/app-units.ts`, the shared test projects load the app
+  first (`apps/web/tests/shared-setup.ts`), and isolated files get it through
+  `provideTestApp(loader, { wanted })`. CI had passed only because a fresh runner has no
+  vitest results cache, so the one test that enters a plugin first never ran first. (2) Three
+  files that passed in the suite and failed alone, same cause; 477 config and api files now
+  pass isolated. (3) The app's brand tests read `BRAND` from `@/brand`; the kit's own values
+  are pinned in kit-only `brand-values.test.ts`; a renamed copy with its own name and tagline
+  gates green. (4) `plugin upgrade` on the app's own tree plugin exits 0 and says so. (5)
+  `plugin check <id>` scopes findings and exit code to the named plugin. (6)
+  `--accept-changed=<entry>#<name>[,…]`; the bare flag is refused with the flag to copy. (7)
+  One lock for every command that writes a tree, `.upgrade/tree.lock`
+  (`packages/kit-tools/src/upgrade/tree-lock.mjs`): a second writer refuses, a dead holder is
+  taken over, plans take none. **Working rule:** `pnpm -s test` makes
+  `package-typecheck-gate.test.ts` fail falsely; run tests without `-s`.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
