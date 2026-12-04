@@ -2189,6 +2189,11 @@ shown, file by file, before the move (S2) runs.
   package files fail, every one on a removed unit: the accepted 1.0 limit. kit-ui alone and
   kit-tools alone eject and gate green. Left for S8: the new upgrader's refusal when kit-tools
   is ejected.
+- **Owner, 2026-12-04, on the exit proof's choices:** agreed. Generated files stay refused after
+  an app leaves the kit; ejecting kit-tools alone does not silence the update check; the
+  `exit` job runs on every push for now. **CI is slow and expensive: reduce it after 1.0
+  ships** (candidates: `exit` only on `main` or when `packages/**` changes; the same look at
+  the other renamed-copy jobs and the plugins job).
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
