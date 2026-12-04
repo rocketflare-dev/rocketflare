@@ -1219,7 +1219,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "43509b6b71bc5b075e82e59abbe080c0f50d46aa34c2b54ff4f4829b05bf5213",
+      "digest": "46fa50ca2e1c93582d088311ece44d2f1ea09b102f7fa01796d610d80b8be7f9",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@types/node": "26.6.6",
@@ -1463,7 +1463,7 @@
         "tests/config/unified-diff.test.ts": "1aea8bdd8656cfa178863b99420b25e25436c596930ad4d8f53bb4d743b9fc05",
         "tests/config/units-lib.test.ts": "950077ef856d6812f6dad6b43e19c7ed9d29188f265177f106d77273cb8b2223",
         "tests/config/update-check-lib.test.ts": "a3a58aeac7f5c0440850a2761d7c9b01f5a64e7e0befc14426d0d14f0f11410d",
-        "tests/config/upgrade-lib.test.ts": "9d273af375fd04b9209dbcec1e84e767b45e156320082db9536cd6891a0f13e4",
+        "tests/config/upgrade-lib.test.ts": "47e079c9c537ec3a29f95a2e2e121b53b22b39ea8f5bf4948e7af22e18cf0066",
         "tests/config/verify.test.ts": "0db563b8ab95137cc5f4253c240ba407e4afe599e3a34558441b327b5c74186f",
         "tsconfig.json": "bf98871be9cab6e2b927696bfc55c137ca15a69c4cbade9d659805f458a031b8"
       }

@@ -78,7 +78,7 @@ index 1234abc..5678def 100644
 --- a/apps/web/src/api/index.ts
 +++ b/apps/web/src/api/index.ts
 @@ -1,4 +1,4 @@ export function createApp(${KIT.slug}: string) {
- import { thing } from '@${KIT.slug}/shared/errors'
+ import { thing } from '@${KIT.slug}/web/errors'
 -const name = '${KIT.slug}-web'
 +const name = '${KIT.slug}-worker'
  export const ${KIT.upper}_KEY = '${KIT.slug}_'
@@ -409,7 +409,7 @@ describe('translateBlock', () => {
 
   it('rewrites the body into the app’s names', () => {
     const t = translateBlock(source, names)
-    expect(t).toContain("from '@acme/shared/errors'")
+    expect(t).toContain("from '@acme/web/errors'")
     expect(t).toContain("-const name = 'acme-web'")
     expect(t).toContain("+const name = 'acme-worker'")
     expect(t).toContain('ACME_KEY')
