@@ -1345,3 +1345,110 @@ under 600 ms. `kit:verify` took 45 ms over the fixture. The `config` project has
   manifest lists the plugin folder" was proved on the fixture only.
 - No copy was upgraded across a real kit release with a plugin installed; only the fixture's
   local kit releases were.
+
+## As built: P6, `pnpm plugin` for plugin packages (`kit/b3-p6`, 2026-12-04)
+
+**What was built.** `pnpm plugin add|upgrade|remove|export|list|check` install and maintain a
+plugin whose release is a sealed package. A source is one when its plugin folder holds
+`plugin.json` beside `package.json` and no `rocketflare-plugin.json`. Tree plugins keep the bin's
+own path, unchanged (their tests are untouched and green).
+
+- **The library** is `packages/kit-tools/src/plugins/package/plugin-package.mjs` (private to
+  kit-tools, so not under `internal/`; `plugins/` was at its folder limit, so it has its own
+  sub-area). The bin only opens sources, prints the plan and runs it.
+- **One implementation of each dangerous thing.** It reuses the upgrader's pieces, parameterised
+  where they were kit-shaped. All the new parameters are optional; without them, behaviour is
+  unchanged.
+  - `extractTree`/`listTree` gained `prefix`/`into`: the plugin's folder is laid out as
+    `packages/plugin-<id>/`.
+  - `verifyReleaseTree` gained `read`/`label`/`ignore`. `ignore` excuses only an unlisted file.
+  - `pluginLockRow` gained `scaffold`; `lockTextWithPlugin` is new.
+  - `patchTarget`, `notWritable` and `writeEntry` are now exported.
+- **The plan holds every write's bytes**, nothing written:
+  - the package byte for byte;
+  - the scaffold, translated and formatted as the rename formats the kit's;
+  - the barrel lines;
+  - the consumers' `package.json`;
+  - the surface and the lock row.
+
+  Each target is checked again on disk (`writeProblem`, `notWritable`, `ignoredWrites`, case twins
+  through `onDiskPath`). `--apply` writes deletes first and records last, then runs install, the
+  test tiers, the toml declarations (when declared), the unit doors, the API doc and `plugin check`.
+- **Exit codes** (`exitOf`): 1 a release or path problem, 6 the API table, 7 a path already there.
+
+**What was written in the proof (for reconciliation with P5):**
+
+- Barrel lines:
+  - `import { ordersShared } from '@rocketflare/plugin-orders/contracts'` plus the
+    `SHARED_PLUGINS` entry;
+  - `import { ordersServer } from '@rocketflare/plugin-orders/server'` plus the `SERVER_PLUGINS`
+    entry.
+
+  `schema`/`worker` become `export * from '@rocketflare/plugin-<id>/schema|worker'`. With a
+  `scaffold.assembly` entry, the line names the assembly file (relative), as P5 writes it.
+- Surface: `{ id, kind: 'plugin', label, anchor: 'packages/plugin-<id>/plugin.json', package:
+  '@rocketflare/plugin-<id>', paths: ['packages/plugin-<id>/**', '<scaffold root>/**', …],
+  registries (BARRELS order, shared first), source: { repo, subdir, version, commit }, installedAt,
+  minKit, requires, history }`.
+- Lock row `plugins.<id>`: `{ version, source: { repo, commit }, manifest, shipped, patched?,
+  scaffold }`. `scaffold` holds the hash of each file as written in this app.
+
+**Decisions taken here.**
+
+- The lock row's `scaffold` records the bytes as born in this app (translated and formatted), as
+  the kit's lock does. `remove` can then tell an untouched file offline. Two apps with different
+  names therefore hold different maps for one release.
+- **remove.** It deletes the package and the scaffold files still as born, unwires the plugin and
+  drops the surface and the lock row. It leaves tables (it says so) and toml blocks (a live resource
+  may hold data: the tree `remove`'s convention).
+  - A file the app changed or added in the plugin's own folders is refused, naming it, unless
+    `--force-app-owned`: a plugin folder with no surface fails the app's `kit-manifest` test (found
+    by the proof).
+  - The same flag is needed for a patched or ejected package (it also drops the patch and the
+    ownership entry, leaving `ownership: {}`), and for the app's own plugin package.
+- **App-owned plugin packages.** `pnpm plugin add packages/plugin-<id>` wires a package the app
+  wrote. It has nothing to fetch or verify, `source.repo` is `'.'`, there is no lock row, and the
+  guard leaves it alone (P3's rule). That is how one is created after `plugin convert` or by hand;
+  there is no `plugin new`.
+- **Tree → package major.** It is refused with the manual steps (remove, add the new major,
+  `db:generate` expecting nothing, carry the edits into the scaffold or a patch). Porting a tree's
+  edits into a sealed package has nowhere safe to put them.
+- **Refused for a package:** `--local`, `--rehearse`, `--continue`, `--from`, `hostFiles`,
+  `claudeHooks` and `coreEdits`.
+- **`plugin export <dir> [--check]`.** It writes `plugin.json` `uses` (the kit package entries its
+  code imports), `hashes` and `hashesFrom`, then `release.json` through `buildPluginRelease`.
+  `--check` writes nothing and exits 1 when stale.
+- **`plugin list`** gains a shape column (`package, sealed|patched|ejected|app's own`), only once a
+  package is installed. `--available` reads both manifest shapes and marks `(package)`.
+- **`plugin check`** holds a package to the package rules (`packageFindings`), its lock row against
+  its `release.json`, its barrel lines, its requirements and the API table.
+
+**Proof** (a renamed scratch copy cloned from this branch, as `kit.yml` makes one, with its own test
+database; a plugin repository with `orders-v1.0.0/1.0.1/1.0.2` built with `plugin export`):
+
+- add: the plan wrote nothing; `--apply`, then `kit:verify` clean and the gate green;
+- the scaffold file edited and one engine line patched (`kit:own … patch`, `--save`);
+- upgrade to 1.0.1: the patch was carried, the edited file left with its diff, the new scaffold
+  file added; `kit:verify` clean, gate green;
+- 1.0.2 rewrites the patched line: refused naming hunk 1, `git status` clean;
+- remove: refused while patched; with `--force-app-owned`, gate green. The working tree then
+  equals the copy as born (`git diff --stat <rename commit>` empty).
+
+Two bugs found by the proof were fixed with tests:
+
+- listed release notes were read as missing;
+- the kept scaffold folder broke the app's gate.
+
+**Not verified / left.**
+
+- No real network fetch (a local repository through the same mirror code).
+- Lockstep tags are read for a package only when they hold `rocketflare-plugin.json`.
+- The kit repository has no lock, so a package added there gets no lock row (stated in the plan).
+- `docs/plugins/<id>/**` is not in the surface `paths` (P5 lists it). This slice writes no host copy
+  of the notes, so the path would name nothing.
+- Left for P7, as P5 reported:
+  - `pluginRoots` in `plugin-lib.mjs` (this slice's `check` branch does not reach it for a
+    package);
+  - `plugins.test.ts`, `test-tiers.test.ts`, `plugin-lib.test.ts` and `verify.test.ts` on a
+    converted tree.
+- Done here: `shared-imports.test.ts`.
