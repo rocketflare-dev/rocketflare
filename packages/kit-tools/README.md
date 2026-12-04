@@ -41,7 +41,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
-| `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
+| `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
 
 The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported
 by name. Every command, and the scripts that run it:
@@ -142,8 +142,15 @@ are the release's bytes, none changed, missing or added; (2) a patched package i
 package is the app's and is skipped; (4) `pnpm-lock.yaml` resolves each sealed package's
 dependencies to the release's versions, except a name the app overrides. It exits 0 when clean, 1
 on a difference (naming each file and the ways out: undo it, copy the file out, record a patch, or
-eject the package), and 2 when it cannot verify (no manifest, a newer format, or line endings git
-rewrote, or an `ownership` or `overrides` it cannot read). `--json` prints the report; `--save`
+eject the package), and 2 when it cannot verify (no manifest, a newer format of `release.json`, the
+lock or `.rocketflare.json`, line endings git rewrote, or an `ownership` or `overrides` it cannot
+read). The files it counts include git-ignored ones inside a package (an ignored `x.js` beside
+`x.ts` would shadow it), less build output and dependencies. A patch part whose path leaves its
+package, or renames a file, makes the patch unreadable. For each dependency resolved to another
+version than the release's it prints the pin, `pnpm --filter ./packages/<id> update
+<dep>@<version> && git checkout -- packages/<id>/package.json && pnpm install` (`pinCommand`: pnpm
+writes the range, git restores it, the lockfile keeps the version), and the alternative, a
+`.rocketflare.json` `overrides` entry with the reason. `--json` prints the report; `--save`
 records the tree in the lock. It needs no git: without it, it walks the folders. A sealed
 package's versions checked are its `dependencies` (optional and peer included: the app runs the
 package on them); a patched package's `devDependencies` are checked too, because its tests run in
@@ -172,7 +179,9 @@ guessed at:
 
 A key is a package id (patch, eject: the whole package, never part of one) or `<package>/<file>`
 (copy-out). `since` is the kit version the record was made on; `kind` is `fix` (a kit bug, worth
-reporting upstream) or `change`. Unknown fields are kept.
+reporting upstream) or `change`. Unknown fields are kept. `.rocketflare.json` itself carries
+`format: 1` (`KIT_MANIFEST_FORMAT`; absent reads as 1): `kitManifestProblem` makes `kit:verify`,
+`kit:upgrade` and `kit:own` refuse a newer one, and the guard stay silent rather than misread it.
 
 `pnpm kit:own` (`bin/own.mjs` over `src/upgrade/own-lib.mjs`): `<package>/<file> copy-out [--to
 <path>]`, `<package> patch --reason "…" [--kind fix|change]` then `<package> patch --save`,
@@ -189,7 +198,9 @@ for patch and eject), formats what it wrote with Biome, and runs `kit:verify`.
   `apps/cli/src` for kit-cli, `apps/evals` for kit-evals, `apps/web/tests` for the test kit
   and `apps/web/scripts` for kit-tools, its relative imports rewritten to the package's public
   names, and the app's importers of it pointed at the copy (importers in another workspace are
-  refused). It refuses a module whose identity matters (a class, a top-level `let`, a top-level
+  refused). `--to` must stay inside the repository and pass through no symlink. An app file that
+  imports the module through a barrel (a public entry re-exporting it) keeps the package's
+  original; the plan's note names each such file. It refuses a module whose identity matters (a class, a top-level `let`, a top-level
   `Map`/`Set`, a `declare module`/`global`: a second copy would be a second identity), a private
   or kit-internal one, and one importing those, naming patch instead.
 - **patch** opens the package (the guard goes silent there); `--save` diffs it against the shipped
@@ -207,8 +218,9 @@ for patch and eject), formats what it wrote with Biome, and runs `kit:verify`.
 - **release** gives the piece back. A patch's shipped bytes come, offline, from the tree when it
   matches, else the saved patch reversed, else git's index or history (each with the patch
   reversed too), else the upgrade mirror (`.upgrade/<version>/tree/`); with none it refuses, naming how
-  to recover. Unsaved edits are refused unless `--discard`. An eject is re-sealed only when its
-  tree is still the release's, else refused with the diff. A copy-out drops the record only: the
+  to recover. Unsaved edits are refused unless `--discard`. An
+  eject is re-sealed as it is when its tree is still the release's; else it is refused with the
+  diff, and `release --discard` restores the release's bytes from the same sources and seals it. A copy-out drops the record only: the
   copy stays the app's file.
 
 A 0.x copy's `localEdits` is converted on the first `kit:own` run (any mode, the plan shows it):
@@ -223,27 +235,43 @@ manifest hash, so it cannot leave the lock pointing at a manifest the app does n
 default, written with `--apply`. Exit 0 planned, applied or already there; 1 refused or failed; 2
 usage.
 
-1. **Preconditions**, in this order; each refuses with its reason and writes nothing: an app
-   (`app` set) on 1.0.0 or later (a 0.x app replants, `docs/upgrades/README.md`); the lock
-   present; a clean git tree (untracked files count); `.upgrade/` ignored by git; `ownership` and
+1. **Preconditions**, in this order; each refuses with its reason and writes nothing:
+   `.rocketflare.json` readable and not of a newer format; an app (`app` set) on 1.0.0 or later (a
+   0.x app replants, `docs/upgrades/README.md`); the lock present and readable; a git checkout
+   with a clean tree (untracked files count); `.upgrade/` ignored by git; `ownership` and
    `overrides` well formed; kit-tools not ejected (the app owns its upgrader: `pnpm kit:own
    kit-tools release --apply` gives it back); `kit:verify` clean (a difference in a sealed package
-   the app does not own refuses, with the verify report); `kit.repo` set; the target a release tag
-   not older than the app's (the same one prints `Already on …` and exits 0).
-2. **Fetch** `kit.repo` into `.upgrade/kit.git` (a blobless bare mirror) and write the release
+   the app does not own refuses, with the verify report); `kit.repo` set and readable; the target
+   a release tag not older than the app's (the same one prints `Already on …` and exits 0). Every
+   refusal the code can print, with its way out, is tabled in `/rf-upgrade` step 2.
+2. **Fetch** `kit.repo` (the kit's repository, or a mirror carrying its release tags) into
+   `.upgrade/kit.git` (a blobless bare mirror). A tag `kit.repo` now names at another commit than
+   the mirror holds is refused, naming both (`ls-remote` against the mirror): a release tag never
+   moves. A mirror recorded for another URL is refused ("delete it and re-run"). Write the release
    the app is on (its `kit.commit`, else its tag) and the target tag to `.upgrade/<version>/tree/`,
-   every path checked (`repo-paths.mjs`: no `..`, no `.git`, not absolute, no symlink on the way;
-   a submodule is refused). Each tree is checked against its own `release.json`, and the base's
-   manifest must hash as the lock records. That proves the download whole, not who made it: tags
-   are not signed, so the report names the commit.
+   every path checked (`repo-paths.mjs`: no `..`, no `.git`, not absolute, no backslash or NUL, no
+   symlink on the way; a submodule or an unknown git mode is refused). Each tree is checked against
+   its own `release.json` (two paths that differ only by case refuse), and the base's manifest must
+   hash as the lock records. That proves the download whole, not who made it: releases are not
+   signed (signing is planned with the long-term-support versions), so the report names the
+   commit.
 3. **Hand over.** The target's own `bin/upgrade.mjs` runs from the tree, with
    `KIT_UPGRADE_ROOT=<app root>` and `--no-fetch`; a patched kit-tools runs from a patched copy
-   in `.upgrade/<version>/handover/`. Only the target's upgrader plans and writes. It imports
-   only `node:` modules and relative files, so it runs with no `node_modules`.
+   in `.upgrade/<version>/handover/` (a patch that does not apply, or a part outside
+   `packages/kit-tools/`, refuses). Only the target's upgrader plans and writes, and the hand-over
+   line says so, with the commit and that releases are not signed (`UNSIGNED` in
+   `upgrade-run.mjs`). It imports only `node:` modules and relative files, so it runs with no
+   `node_modules`.
 4. **Plan** (`src/upgrade/upgrade-plan.mjs`), every decision before any write. Sealed packages:
-   replaced by the target's files; patched: replaced, then the patch applied (exact lines, a hunk
-   may move: `applyFilePatchMoved`) and saved again; one part that does not apply refuses the
-   whole upgrade, naming the patch and its hunks. Ejected: untouched, the kit's diff written.
+   replaced by the target's files; patched: replaced, then the patch carried across and saved
+   again. Each hunk follows the release's own edit of the file (`applyFilePatchAcross`: a Myers
+   edit script from the base file to the target's): every line the hunk reads must be one the
+   release kept, in one run, and the hunk lands on those lines; lines added or removed above it
+   move it, and the report gives the distance. A hunk is never searched for, so a block that
+   appears twice cannot pull it to the wrong copy. One part that does not apply (a hunk whose lines
+   the release changed, a part outside the package or a rename, a file added that the release now
+   ships, a file patched that it no longer ships) refuses the whole upgrade, naming the patch and
+   its hunks. Ejected: untouched, the kit's diff written.
    Copied out: the original's change written as a diff. A package the release removes while the
    app owns a piece of it refuses. Scaffold: a file whose bytes hash as the lock says (the tiers
    entries and the recorded `overrides` read out) and that the base release, rendered into the
@@ -253,18 +281,31 @@ usage.
    birth (the rename wrote it, a unit list, the app's guidance), deleted by the app. A file new
    in the release is added unless the app has one there or it belongs to an example (one the app
    removed, or one new in the release). A file the release deletes is deleted only when the app
-   left it untouched. No three-way merge.
+   left it untouched. No three-way merge. The plan also refuses (each a `code` in the report): a
+   release renaming a file by case only (`case-rename`); a package removed while the app owns a
+   piece (`owned-package-removed`); a patch that does not apply (`patch-does-not-apply`); a path
+   it cannot write as the disk will be once its deletions (which go first) are done: through a
+   symlink, a file where a folder must be, a folder in the app, a read-only folder (`path`); and a
+   write the app's `.gitignore` hides, which git would neither show nor undo (`ignored-path`).
 5. **Write**, then run: `pnpm install`, `plugin-api-doc`, `unit-doors`, `pnpm types`,
    `drizzle-kit generate --name kit-<version, dots as dashes>` (a migration file; no database is
    touched: run `pnpm db:migrate` yourself after),
    `verify.mjs --save`, `test-tiers.mjs --write`, `pnpm gate`. The first failure stops the run.
 6. **Report**: `.upgrade/<version>/report.md` and `report.json` (`format: 1`), one section per
    class, the diffs under `.upgrade/<version>/diffs/`, the porting notes' steps for a person, the
-   export changes from the releases' ledgers, the commands with their state, and the undo.
+   export changes from the releases' ledgers, the commands with their state, and the undo. First
+   of the classes, and printed by the plan before `--apply` is asked for: **Files that run code**
+   (`runsCode`), every scaffold file the upgrade replaces, adds, removes or leaves alone with a
+   diff that runs without the app importing it, with its trigger; a `package.json` is listed when
+   a script's command changed, each shown old and new, a wrangler toml when its `[build]` changed.
+   The rules, each with its reason, are one list, `RUNS_CODE_RULES` in `src/upgrade/runs-code.mjs`.
+   Absent when the list is empty.
 
 **Undo** is git: the tree was clean, and nothing is written outside it but the ignored
 `.upgrade/`, so `git checkout -- . && git clean -fd` (then `pnpm install`) restores it at any point,
-a crash between two writes included. `.upgrade/<version>/state.json` says where a run got to.
+a crash between two writes included. The one thing git does not undo is the gate's: its tests
+migrate this checkout's test database to the release's schema, and once the gate ran the undo line
+says so (`UNDO_TEST_DATABASE`). `.upgrade/<version>/state.json` says where a run got to.
 Nothing is committed for the app.
 
 The mirror, all under the git-ignored `.upgrade/`: `kit.git` (the blobless clone; its
@@ -273,7 +314,9 @@ its tag, checked), `<version>/stage/` (where the app's Biome formats a rendered 
 `<version>/handover/packages/kit-tools/` (a patched kit-tools only),
 `<version>/diffs/{scaffold,copy-out,eject}/…`, `<version>/report.{md,json}` and
 `<version>/state.json`. The report JSON's top-level keys: `format`, `status`
-(`plan|refused|writing|applied|failed`), `from`, `to`, `commit`, `refusals`, `packages`
+(`plan|refused|writing|applied|failed`), `from`, `to`, `commit`, `refusals`, `runsCode` (`[{path,
+rule, trigger, change: replaced|added|removed|leftAlone, scaffold, diff, scripts?, build?}]`),
+`packages`
 (`swapped`, `added`, `removed`, `patched`, `ejected`), `copyOuts`, `scaffold` (`replaced`,
 `added`, `removed`, `changedByApp`, `ownSinceBirth`, `deletedByApp`, `keptRemovedByKit`,
 `appFileThere`, `skippedSurface`), `manifestKeys`, `regenerated`, `dependencies`, `database`,
@@ -291,6 +334,9 @@ report JSON's fields (added to, never renamed).
 - **A new way to own a piece:** a mode in `src/upgrade/own-lib.mjs` (its plan, then the apply),
   its record shape in `src/upgrade/ownership.mjs`, the guard's and `kit:verify`'s wording, which
   name its command, and what an upgrade does with it (`src/upgrade/upgrade-plan.mjs`).
+- **A new kind of file that runs code** (the report's first section): a rule in
+  `RUNS_CODE_RULES` (`src/upgrade/runs-code.mjs`) with its paths, trigger and reason, and a case in
+  `tests/config/upgrade-runs-code.test.ts`.
 - **A new class of file an upgrade treats apart:** a decision in `planScaffold`
   (`src/upgrade/upgrade-plan.mjs`), a section in `src/upgrade/upgrade-report.mjs`, and a case in
   `tests/config/upgrade-*.test.ts`. A new generated file goes in `GENERATED_FILES`

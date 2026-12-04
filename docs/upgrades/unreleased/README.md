@@ -55,7 +55,7 @@ major, a public row may be:
 and ship only in a release at least one minor after the first release that carried the
 deprecation (a major release lifts the age, never the declaration). `breaking` with `member`
 is the same for one deprecated member (an optional field made required, a deprecated member
-deleted). Either needs `breaking: true`, and so an `app_steps` entry. Kit-internal rows are
+deleted). Either needs `breaking: true`. Kit-internal rows are
 listed and free. A declaration on one key covers the same declaration re-exported under another.
 
 ```yaml

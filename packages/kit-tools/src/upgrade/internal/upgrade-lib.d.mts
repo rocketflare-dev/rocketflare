@@ -210,8 +210,6 @@ export interface NoteFrontmatter {
   touches_surfaces: string[]
   requires_surfaces: string[]
   manual: boolean
-  /** The `kit:upgrade` steps a breaking change ships for app code: `decision:<id>`, `codemod:<id>`. */
-  app_steps?: string[]
   /** The replant release's note alone: copies replant onto it, never port it. */
   replant?: true
 }
@@ -274,15 +272,6 @@ export interface NoteCheckOptions {
 export const NOTE_LINES_GUIDE: number
 export function noteLengthWarning(text: string, file?: string): string | null
 export function noteProblems(text: string, options?: NoteCheckOptions): string[]
-
-/** The app-side steps a note may name in `app_steps`, keyed `<kind>:<id>`. */
-export const APP_STEPS: Readonly<Record<string, string>>
-/** Every `app_steps` entry the notes name, in order, once each. */
-export function appStepsOf(notes: readonly { text?: string }[] | null | undefined): string[]
-/** A sentence per `breaking: true` part that names no known app-side step. */
-export function breakingWithoutAppStep(
-  parts: readonly { name: string; text: string }[] | null | undefined
-): string[]
 
 /** Porting-note fragments: `<notesDir>/unreleased/<slug>.md`, one per pull request. */
 export const FRAGMENTS_SUBDIR: 'unreleased'

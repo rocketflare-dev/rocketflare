@@ -193,11 +193,11 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    It folds every fragment in `docs/upgrades/unreleased/` and any entries in `unreleased.md` into
    the one note, then deletes the fragments. When it says the summary paragraph has several
    sentences, tighten it in the note and in `CHANGELOG.md` before you commit.
-   It refuses a `breaking: true` fragment that names no `app_steps`, except in **1.0.0, the replant
-   release**: no 0.x copy ports it (each replants), so a fragment saying `replant: true` exempts
-   that release alone, and the note opens with the notice that says so, which is also its
+   **1.0.0 is the replant release**: no 0.x copy ports it (each replants), so a fragment saying
+   `replant: true` marks it, and the note opens with the notice that says so, which is also its
    `CHANGELOG.md` line and so the one line an old copy's update check shows. `replant: true` on any
-   other version is refused, and every release after 1.0.0 is held to the rule again. When the
+   other version is refused. A `breaking: true` change needs no registered app-side step: the 1.x
+   upgrade report puts each note's "How to apply" in front of the person. When the
    replant skill ships, update `REPLANT_GUIDE` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`), the one place
    that points at it.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
@@ -207,10 +207,14 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
 2. `git add docs/upgrades/X.Y.Z.md && git commit -am "Release X.Y.Z" && node packages/kit-tools/bin/upgrade.mjs --verify-release . && git tag -m "Release X.Y.Z" X.Y.Z && git push origin main X.Y.Z`
    (the release prints this line). The `git add` matters: `-a` stages only tracked files, and the
    porting note is a new one. `--verify-release` checks the committed tree against its own
-   `release.json`, the check every app's `kit:upgrade` makes of what it fetches; the release
-   refuses an uncommitted file under `packages/kit-*`, which the manifest would list and the tag
-   would not hold.
-   The tag has to be annotated because tags are signed. The kit's `deploy.yml` skips deployment,
+   `release.json`, the check every app's `kit:upgrade` makes of what it fetches. Before writing
+   anything the release refuses an untracked file under `packages/kit-*`, which the manifest
+   would list and the tag would not hold, and a file renamed by case only since the previous
+   release, which an app on a case-insensitive disk could not take (rename it to a new name
+   instead). Never move a tag once pushed: an app's `kit:upgrade` refuses a release whose tag moved.
+   The tag is annotated (`git tag -m`), so a maintainer whose git signs tags (`tag.gpgSign`)
+   signs it; no upgrader checks a signature yet (signing is planned with the long-term-support
+   versions). The kit's `deploy.yml` skips deployment,
    since its tomls hold placeholders, and the tag runs `plugin-matrix.yml` against itself: every
    published plugin's latest release, plus all of them together. A red run is the report; its
    summary names each plugin's failing step and warning count. Nothing opens an issue.
@@ -478,7 +482,7 @@ commit the regenerated `docs/ledger/*.json` with the change. Then:
   `@deprecated No replacement: <why>`) on the declaration, give it an export statement of its
   own, and release that. At least one minor release after the first release carrying the
   deprecation, remove it with `change: removed` (or `breaking`) and `breaking: true` on the
-  fragment, which then needs `app_steps`. A major release skips the wait, never the declaration.
+  fragment. A major release skips the wait, never the declaration.
 - **Moving a public module to kit-internal** is a removal of each of its rows.
 
 This was rehearsed in a scratch clone tagged `1.0.0` (so the rule has a baseline), adding an

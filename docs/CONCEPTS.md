@@ -2833,10 +2833,18 @@ It checks four things:
    patched package's dev dependencies too), unless `.rocketflare.json` `overrides` records the
    version the app chose, with a reason.
 
-Exit 0 is clean. Exit 1 names each file that differs and the ways out, as exact commands: undo
-it, copy the file out, record a patch, or eject the package (13.3). Exit 2 means it cannot verify:
-no manifest, a format newer than it reads, line endings git rewrote (`core.autocrlf`), or an
-`ownership` or `overrides` record it cannot read. It needs no git: without one it walks the
+It counts every file under a package, git-ignored ones included (an ignored `x.js` beside `x.ts`
+would shadow it), less build output and dependencies. Exit 0 is clean. Exit 1 names each file that
+differs and the ways out, as exact commands: undo it, copy the file out, record a patch, or eject
+the package (13.3). For a dependency resolved to another version than the release's it prints,
+per dependency, the command that pins the release's version without changing the package's
+`package.json` (`pnpm --filter ./packages/<id> update <dep>@<version> && git checkout --
+packages/<id>/package.json && pnpm install`), and the alternative: keep the version and say why
+in `.rocketflare.json` `overrides`. Exit 2 means it cannot verify: no manifest, a `release.json`,
+lock or `.rocketflare.json` of a format newer than it reads, line endings git rewrote
+(`core.autocrlf`, with the command that checks the files out again), or an `ownership` or
+`overrides` record it cannot read. A patch with a part outside its package (`..`, another
+package) or a rename is reported as unreadable, a difference (exit 1). It needs no git: without one it walks the
 folders. `--save` records the packages in the lock once the tree is clean. In the kit repository
 it holds the tree to the committed manifest, so an edit under `packages/kit-*` is followed by
 regenerating it (CONTRIBUTING.md, "The release manifest").
@@ -2859,9 +2867,11 @@ Take the first level that works. Each step down costs the app more at every upgr
 - **2. Copy-out** is for one public module the app wants different, typically a UI component.
   The module is copied to `<home>/own/<package>/<file less src/>` (`apps/web/src/own/…` for server
   and shared modules, `apps/web/src/ui/own/…` for kit-ui, `apps/cli/src/own/…` for kit-cli; `--to`
-  picks another place). Its relative imports become the package's public names, and the app's
-  importers are rewritten to the copy. The package stays sealed, so code inside the kit still uses
-  the original. A module whose identity matters is refused, with patch named instead: a class
+  picks another place, inside the repository and through no symlink). Its relative imports become
+  the package's public names, and the app's importers are rewritten to the copy. The package stays
+  sealed, so code inside the kit still uses the original; so does an app file that imports the
+  module through one of the package's barrels (an entry that re-exports it), and the plan's note
+  names each such file, to point at the copy by hand if it should. A module whose identity matters is refused, with patch named instead: a class
   (`instanceof` checks), a top-level `let`, `Map` or `Set` (a registry), a `declare module`; so is a
   private or kit-internal module, and one that imports either.
 - **3. Patch** is for a small change inside a package. `patch` opens the package: the guard goes
@@ -2879,9 +2889,10 @@ owns. An applied plan writes the record, the lock's package half and the test ti
 it wrote with Biome, then runs `kit:verify`. Show the user the reason you recorded.
 
 **Giving a piece back:** `pnpm kit:own <piece> release --apply`. A patch is reversed to the
-shipped bytes (refused while edits are unsaved, unless `--discard`). An eject is re-sealed only if
-the package is still the release's; otherwise it is refused with the diff. A copy-out drops only the
-record: the app's copy stays the app's.
+shipped bytes (refused while edits are unsaved, unless `--discard` drops them). An eject is
+re-sealed as it is when the package is still the release's; otherwise it is refused with the diff,
+and `release --discard` puts the release's bytes back (from the tree, git's history or the
+upgrade mirror) and seals it. A copy-out drops only the record: the app's copy stays the app's.
 
 **The record** is `.rocketflare.json` `ownership`, one schema read by `kit:verify`, the guard, the
 test tiers, `kit:own` and `kit:upgrade` (`packages/kit-tools/src/upgrade/ownership.mjs`):
@@ -2895,7 +2906,10 @@ test tiers, `kit:own` and `kit:upgrade` (`packages/kit-tools/src/upgrade/ownersh
 ```
 
 A reason is at least 20 characters and says why. A malformed record stops `kit:verify` (exit 2),
-`kit:own` and `kit:upgrade`, and the guard holds the turn naming it: none of them guesses. A 0.x
+`kit:own` and `kit:upgrade`, and the guard holds the turn naming it: none of them guesses.
+`.rocketflare.json` carries `format: 1` (absent reads as 1); `kit:verify`, `kit:own` and
+`kit:upgrade` refuse a newer one, naming the later tools that wrote it, and the guard stays silent
+rather than misread it. A 0.x
 `localEdits` record is converted on the first `kit:own` run.
 
 ### 13.4 Leaving the kit
@@ -2965,25 +2979,39 @@ and in CI. What it reads differs:
 whole or left alone.
 
 **Before anything, it refuses** (exit 1, nothing written to the app, the reason and the ways out
-printed) when: the app is below 1.0.0 (13.8); the lock is missing; the git tree is not clean;
-`.upgrade/` is not git-ignored; `ownership` or `overrides` is malformed; kit-tools is ejected;
-`kit:verify` is not clean; `kit.repo` is not set; or the target is not a release or is older than
-the app's. On the same release it prints `Already on …`.
+printed) when: `.rocketflare.json` is missing or of a newer format; the app is below 1.0.0 (13.8);
+the lock is missing or unreadable; the tree is not a git checkout, or not clean; `.upgrade/` is not
+git-ignored; `ownership` or `overrides` is malformed; kit-tools is ejected; `kit:verify` is not
+clean; `kit.repo` is not set or cannot be read; or the target is not a release or is older than
+the app's. On the same release it prints `Already on …`. Every refusal, with its way out:
+`/rf-upgrade` step 2.
 
-**Then it fetches and checks.** It fetches `kit.repo` into `.upgrade/kit.git`, writes the app's
-release and the target under `.upgrade/<version>/tree/`, refuses any path that is not a plain file
-inside the repository, and checks each tree against its own `release.json`; the app's release
-manifest must hash as the lock says. Tags are not signed, so this proves a release is whole, not
-who published it; the report names the commit. **The target's upgrader decides:** the app's
-`kit:upgrade` hands the run to the target release's `bin/upgrade.mjs` (a patched kit-tools is
-patched first), so a fix to the upgrader reaches the upgrade that crosses it.
+**Then it fetches and checks.** It fetches `kit.repo` into `.upgrade/kit.git`. `kit.repo` may be
+a mirror of the kit (an internal git server) as long as it carries the release tags. A release tag
+that `kit.repo` now names at another commit than the mirror holds is refused, naming both commits:
+a release tag never moves. It writes the app's release and the target under
+`.upgrade/<version>/tree/`, refuses any path that is not a plain file inside the repository (and a
+submodule), and checks each tree against its own `release.json`, two paths that differ only by
+case included; the app's release manifest must hash as the lock says. **The target's upgrader
+decides:** the app's `kit:upgrade` hands the run to the target release's `bin/upgrade.mjs` (a
+patched kit-tools is patched first), so a fix to the upgrader reaches the upgrade that crosses it.
+The hand-over line says so: from there the release's code runs on the machine, plan included.
+Releases are not signed (signing is planned with the long-term-support versions): the checks prove
+a release whole against its own manifest, not who published it, and the report names the commit.
+
+**The plan refuses too** (in the report, each with a code): a release that renames a file by case
+only (git on macOS or Windows records no change); a package the release removes while the app owns
+a piece of it; a patch that does not apply; a write through a symlink, onto a file where a folder
+must be, or into a folder that is read-only; and a write to a path the app's `.gitignore` ignores,
+which git would neither show nor undo. Every path is checked as the plan leaves the disk, its
+deletions done first.
 
 **What happens to each kind of file:**
 
 | Kind | On upgrade |
 | --- | --- |
 | Sealed package | replaced by the target's files |
-| Patched package | replaced, then the patch applied by exact lines (a hunk may move, never fuzz) and saved again; if one hunk does not apply, the whole upgrade is refused, naming the hunks |
+| Patched package | replaced, then the patch carried across and saved again. Each hunk follows the release's own edit of the file: lines added or removed above it move it, and every line it reads must be one the release kept, in one run. It is never searched for, so a block that appears twice cannot pull it to the wrong copy. If one hunk does not apply (the release changed its lines), the whole upgrade is refused, naming the hunks |
 | Ejected package | left alone; the kit's diff is written for the app to read |
 | Copied-out file | the app's copy left alone; the original's diff is written |
 | Scaffold file the app has not changed | replaced by the target's file in the app's names, when the lock hash and the base release's file (rendered as the rename rendered it) both say it is still the kit's |
@@ -3007,14 +3035,28 @@ records how far it got.
 
 **The report**, `.upgrade/<version>/report.md` for a person and `report.json` for an agent (its
 shape is fixed: fields may be added, none renamed), has one section per class, each naming its
-files: packages replaced, patches re-applied, ejected packages, copied-out files whose original
-changed, scaffold replaced, added, removed, changed by the app, own since birth, deleted by the app,
-new files skipped, `.rocketflare.json`, regenerated files, dependencies and overrides, database,
-export changes, the porting notes' steps, and the commands with their state. Every diff it names is
-under `.upgrade/<version>/diffs/`.
+files. **Files that run code** comes first (JSON `runsCode`), and the plan prints it too, before
+`--apply` is asked for: every scaffold file the upgrade replaces, adds, removes, or leaves alone
+with a diff that runs without the app importing it, with what triggers it. A replaced hook or
+workflow is ordinary scaffold, replaced like any file the app has not changed, and its content
+then runs on its own (an agent hook at the next session, a workflow at the next push), so the
+person reads it first. The set is one list of rules with a reason each
+(`packages/kit-tools/src/upgrade/runs-code.mjs`): `.claude/settings.json` and the scripts under
+`.claude/` a hook or skill runs, `.mcp.json`, the workflows and actions under `.github/`, git
+hooks (`.husky/`, lefthook, pre-commit), a `package.json` whose `scripts` changed (each command,
+old and new), `.npmrc` and `pnpm-workspace.yaml`, tool configs (`*.config.ts` and the like),
+`scripts/` and `apps/*/scripts/`, shell scripts, Dockerfiles, compose files and
+`.devcontainer/`, and a wrangler toml whose `[build]` changed. The section is absent when the list
+is empty. Then: packages replaced, patches re-applied, ejected packages, copied-out files whose
+original changed, scaffold replaced, added, removed, changed by the app, own since birth, deleted by
+the app, new files skipped, `.rocketflare.json`, regenerated files, dependencies and overrides,
+database, export changes, the porting notes' steps, and the commands with their state. Every diff it
+names is under `.upgrade/<version>/diffs/`.
 
 **Undo:** `git checkout -- . && git clean -fd`, then `pnpm install`. The tree was clean when it
-began and nothing outside it but the ignored `.upgrade/` was written. `.upgrade/` is a cache:
+began and nothing outside it but the ignored `.upgrade/` was written, with one exception the undo
+line names once the gate ran: its tests migrated this checkout's test database to the release's
+schema, which git does not undo (drop that database before the next run). `.upgrade/` is a cache:
 deleting it is always safe.
 
 ### 13.8 Crossing from 0.x: the replant
@@ -3039,8 +3081,9 @@ code is carried into it. **The replant is not shipped yet.** What exists today:
 
 `packages/kit-tools/bin/rename.mjs` turns a clone of the kit into an app (`/rf-adapt` drives it).
 
-- **`.rocketflare.json`** holds what a person writes or reads: the kit it came from (`{ name,
-  repo, version, commit }`), the app's names (`app`; null means "this is the kit", asked only through
+- **`.rocketflare.json`** holds what a person writes or reads: its `format` (1), the kit it came
+  from (`{ name, repo, version, commit }`; `repo` may be a mirror that carries the kit's release
+  tags), the app's names (`app`; null means "this is the kit", asked only through
   `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, the surfaces
   (each with an anchor file whose presence says the app has it), and the path lists `kitOnly`,
   `neverPort`, `manual`, `core` and `guidance`. `kit:upgrade` updates only `kit`, `history` and the
@@ -3087,8 +3130,12 @@ code is carried into it. **The replant is not shipped yet.** What exists today:
   `packages/**` without one; the tag gate refuses a release without its note or with a fragment
   left over. `pnpm kit:release` folds the fragments into the note, stamps the version, writes the
   release manifest and deletes the fragments.
-- A breaking change names an app-side step (`app_steps`, registered in `APP_STEPS`); the release
-  refuses one that names none, except the replant release (13.8).
+- A release is refused while a file under `packages/kit-*` is untracked (the manifest would list
+  it and the tag would not hold it) or one was renamed by case only since the previous release,
+  and its tree is checked with `--verify-release` before the tag, as every app's upgrade checks
+  what it fetches (`CONTRIBUTING.md`, "Cutting a release").
+- A breaking change reaches an app as its porting note's steps, which the upgrade report shows the
+  person; there is no registered app-side step.
 - `kit:upgrade` reads the notes from the release tree, not from the app's `docs/upgrades/`, and
   puts each note's "How to apply" in the report. An app writes no porting note.
 - **Released history is never rewritten**: every app pins a kit commit, and a force-push to a
@@ -3122,23 +3169,30 @@ code is carried into it. **The replant is not shipped yet.** What exists today:
   and it is not sealed; a 0.x app also holds data under its own spelling of the RLS role, the
   test-database stamp and the demo seed's salt, which its replant must carry.
 - **The upgrader** follows no rename of a file across releases (the old path is removed, the new
-  one added); does not run `pnpm db:generate --check` or `pnpm db:migrate` (the report says to);
-  has no three-way help for a scaffold file the app changed (the diff only); and does not report
-  registry keys a release adds or removes. Dependencies are ranges, not a pnpm catalog, so
-  `pnpm install` may resolve versions the release was not tested with; `kit:verify` then names
-  them. Not yet exercised on a real app: a multi-release jump, a release that removes a package,
-  `kit:own … release` reading shipped bytes from `.upgrade/<version>/tree/`, Windows paths and CRLF
-  (`kit:verify` refuses CRLF rather than handling it).
-- **A breaking change's app step.** The release rule asks a breaking 1.x change to name an
-  `APP_STEPS` entry, but the 1.x upgrader runs none (the only registered one, the `tool-egress`
-  decision, belongs to the 0.x upgrader). Until it does, a breaking change reaches an app as a
-  porting note's steps in the report.
-- **`kit.repo` must be the kit's GitHub URL**: an app that points it at an internal mirror fails
-  `apps/web/tests/config/kit-manifest.test.ts`, and `units.test.ts` stops exempting the vendored
-  `example-feature` (it compares the plugin's `source.repo` with `kit.repo`).
+  one added; a changed file the release renames keeps the app's copy beside the new one); does not
+  run `pnpm db:generate --check` or `pnpm db:migrate` (the report says to); has no three-way help
+  for a scaffold file the app changed (the diff only); and does not report registry keys a release
+  adds or removes. Dependencies are ranges, not a pnpm catalog, so `pnpm install` may resolve
+  versions the release was not tested with; `kit:verify` then names each, with the command that
+  pins it. Plan and `--apply` are separate runs that each derive everything again; what holds them
+  to one release is the mirror refusing a moved tag. An `--apply` whose gate ran leaves this
+  checkout's test database migrated, which git does not undo.
+- **What a release proves.** Releases are not signed (signing is planned with the long-term-support
+  versions): an upgrade proves a release whole against its own `release.json` and names its commit,
+  not who published it, and the hand-over runs that release's code. A file's executable bit is not
+  in `release.json` (a later `modes` key can add it: readers keep keys they do not know).
+- **What runs on its own.** A hook, a workflow or a script the app has not changed is replaced like
+  any scaffold file, and runs on its own trigger; the report lists them first ("Files that run
+  code"), but the list is by rule: a file that runs code some other way is not on it.
+- **Exercised on fixtures only**, not on a real app: a jump across two releases, a release that
+  removes a package, a scaffold file renamed by a release, `kit:own … release` reading shipped
+  bytes from `.upgrade/<version>/tree/`. Not tried at all: Windows paths (a CRLF checkout is
+  refused by `kit:verify` rather than handled), two upgrades at once on one checkout, a network
+  failure part way through a fetch, `kit:own` on a package patched across two upgrades.
 - **Ownership**: an eject is a whole package (a folder or file eject is planned for 1.1); a patch
   holds text only (a binary change needs an eject); `kit:own` and `kit:verify` know `kit-*`
-  packages only.
+  packages only. `copy-out` does not detect a module with side effects at import (two copies run
+  them twice), and an editor backup inside a package (`x.ts~`) is reported as an extra file.
 - **The gate in an app** runs an owned package's host tests even for units the app removed
   (13.6).
 - **The guard** is Claude Code only: an editor, a terminal or another agent never sees it, and

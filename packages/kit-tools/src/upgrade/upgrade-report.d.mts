@@ -12,6 +12,12 @@ export interface RunInfo {
 export const UNDO: string
 export const UNDO_TEST_DATABASE: string
 export const AUTHENTICATION: string
+export const RUNS_CODE_HEADING: string
+export const RUNS_CODE_INTRO: string
+export function runsCodeLines(
+  entries: UpgradePlan['runsCode'],
+  at?: (path: string) => string
+): string[]
 export function reportJson(plan: UpgradePlan, extra?: Record<string, unknown>): Record<string, unknown>
 export function reportMarkdown(plan: UpgradePlan, options: { diffDir: string; run?: RunInfo | null }): string
 export function writeReport(

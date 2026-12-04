@@ -34,7 +34,10 @@ copy came from, and `/rf-adapt` writes your names into it; the rename also write
 kit:upgrade`) replaces the sealed packages with the next release's, replaces each scaffold file you
 have not changed, and leaves every file you changed or deleted alone, with the kit's diff in its
 report. It never merges, and never adds back an example you removed, so delete freely in §2 below
-(`docs/CONCEPTS.md` §13).
+(`docs/CONCEPTS.md` §13). A hook, workflow or script you have not changed is replaced like any
+other file and then runs on its own trigger, so the plan lists those first: read them before
+`--apply`. A release is checked whole, but releases are not signed yet: the plan names the commit
+whose code runs.
 
 Keep `.rocketflare.json` and `.rocketflare.lock.json`. Deleting either costs you the upgrade path.
 
@@ -243,15 +246,18 @@ through the app's scaffold files the column names (`apps/web/src/kit.ts`, `api/i
 
 1. **Use** the public API: a slot, a public subpath, a config var, a theme token. Nothing to keep.
 2. **Copy one file out**: `pnpm kit:own <package>/<file> copy-out` copies one public module into
-   your app and points your importers at it. The package stays sealed.
+   your app and points your importers at it (one that imports it through a package barrel is
+   named in the plan, to repoint by hand). The package stays sealed.
 3. **Patch** the package: `pnpm kit:own <package> patch --reason "…"` opens it, you edit, then
    `pnpm kit:own <package> patch --save` keeps the diff in `patches/<package>.patch`. An upgrade
-   applies it again. `--kind fix` marks a kit bug, worth reporting upstream.
+   applies it again, following the release's own edits; if the release changed the lines it
+   touches, the upgrade refuses and names three ways out. `--kind fix` marks a kit bug, worth
+   reporting upstream.
 4. **Eject** the package: `pnpm kit:own <package> eject --reason "…"`. It is yours from then on and
    upgrades leave it alone.
 
 Each command prints its plan and writes nothing; add `--apply` to carry it out.
-`pnpm kit:own <piece> release` gives a piece back.
+`pnpm kit:own <piece> release` gives a piece back; `--discard` drops the edits it holds.
 
 | Layer | Core location | The unit slot (a domain or a plugin) |
 |---|---|---|

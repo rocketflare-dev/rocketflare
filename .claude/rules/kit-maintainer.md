@@ -118,8 +118,17 @@ take either side and run `pnpm kit:manifest` again.
 ## Releases and the 0.x line
 
 - A 1.x app upgrades with `pnpm kit:upgrade`, which runs the target release's upgrader and lists
-  the release's porting notes in its report. A change a copy must act on has a fragment in
-  `docs/upgrades/unreleased/` (`docs/upgrades/README.md`).
+  the release's porting notes in its report (a breaking change needs no registered app-side
+  step: the note's "How to apply" is it). A change a copy must act on has a fragment in
+  `docs/upgrades/unreleased/` (`docs/upgrades/README.md`). A new kind of scaffold file that runs
+  code on its own (a hook, a workflow, a script) gets a rule in
+  `packages/kit-tools/src/upgrade/runs-code.mjs`, so the report lists it.
+- `pnpm kit:release` refuses an untracked file under `packages/kit-*` (the manifest would list
+  it, the tag would not hold it) and a file renamed by case only since the last release (an app on
+  macOS or Windows could not take it). Between the release commit and the tag, run
+  `node packages/kit-tools/bin/upgrade.mjs --verify-release .`, which the release prints: the
+  check every app's upgrade makes of what it fetches. A release tag never moves: an app's upgrade
+  refuses one that has.
 - A 0.x copy never upgrades to 1.0: it replants (not shipped yet). Once 1.0 reaches `main`, 0.x
   releases come from a `0.52` maintenance branch cut from tag 0.52.2, and take security and
   serious fixes only.

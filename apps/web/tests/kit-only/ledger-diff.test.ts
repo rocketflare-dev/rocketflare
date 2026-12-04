@@ -942,7 +942,7 @@ describe('release-check --unreleased and kit:release hold the rule', () => {
       dir,
       'docs/upgrades/unreleased/beta.md',
       fragment(
-        'app_steps: [decision:tool-egress]\nexports:\n  - row: kit-fx/./a#beta\n    change: compatible\n  - row: kit-fx/./a#alpha\n    change: removed\n'
+        'exports:\n  - row: kit-fx/./a#beta\n    change: compatible\n  - row: kit-fx/./a#alpha\n    change: removed\n'
       ).replace('breaking: false', 'breaking: true')
     )
     const patch = release('1.1.2')

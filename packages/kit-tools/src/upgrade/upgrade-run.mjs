@@ -69,10 +69,21 @@ import {
 } from './release-tree.mjs'
 import { applyFilePatchAcross, parsePatch } from './unified-diff.mjs'
 import { planUpgrade, writeProblem } from './upgrade-plan.mjs'
-import { UNDO, UNDO_TEST_DATABASE, writeReport } from './upgrade-report.mjs'
+import {
+  RUNS_CODE_HEADING,
+  RUNS_CODE_INTRO,
+  runsCodeLines,
+  UNDO,
+  UNDO_TEST_DATABASE,
+  writeReport,
+} from './upgrade-report.mjs'
 import { renderReport, EXIT as VERIFY_EXIT, verifyTree } from './verify-lib.mjs'
 
 export { UPGRADE_ROOT_ENV }
+
+/** Said at the hand-over: what was checked about the code that is about to run, and what was not. */
+export const UNSIGNED =
+  'The release was checked whole against its own release.json; releases are not signed (signing is planned with the long-term-support versions), so that commit is the one thing that says whose code this is.'
 
 /** Exit codes: 0 planned, applied, or already there · 1 refused or failed · 2 usage. */
 export const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 })
@@ -351,6 +362,7 @@ export function runUpgrade(options) {
   if (!args.apply) {
     const report = writeReport(workDir, plan, { rootRel })
     log(summaryLines(plan).join('\n'))
+    for (const line of runsCodeOutput(plan, rootRel)) log(line)
     log(
       `\nThe plan: ${path.relative(root, report.md)}. Nothing was written; \`--apply\` writes it.`
     )
@@ -366,6 +378,16 @@ export function runUpgrade(options) {
     warn,
     afterWrite: options.afterWrite,
   })
+}
+
+/**
+ * The "Files that run code" section as the plan prints it, the diffs' paths under `rootRel`; no
+ * lines when the list is empty.
+ */
+export function runsCodeOutput(plan, rootRel) {
+  const lines = runsCodeLines(plan.runsCode ?? [], p => `${rootRel}/${p}`)
+  if (lines.length === 0) return []
+  return ['', `${RUNS_CODE_HEADING} (${plan.runsCode.length}):`, RUNS_CODE_INTRO, ...lines]
 }
 
 /** A few lines a person reads first. */
@@ -444,7 +466,7 @@ function handOver({ root, argv, repo, base, target, ownership, log, warn, refuse
   if (!existsSync(bin))
     return refuse(`release ${target.version} has no packages/kit-tools/bin/upgrade.mjs`)
   log(
-    `Handing over to release ${target.version}'s own upgrader, commit ${target.commit.slice(0, 12)} of ${repo} (${path.relative(root, bin)}): from here the release's code plans${argv.includes('--apply') ? ' and writes' : ''}.`
+    `Handing over to release ${target.version}'s own upgrader, commit ${target.commit.slice(0, 12)} of ${repo} (${path.relative(root, bin)}): from here the release's code runs on this machine and plans${argv.includes('--apply') ? ' and writes' : ''}. ${UNSIGNED}`
   )
   const r = spawnSync(
     process.execPath,
@@ -595,6 +617,8 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
     return { exitCode: EXIT.refused, plan }
   }
   mkdirSync(workDir, { recursive: true })
+  // Said before the first write too, for a run that went straight to `--apply`.
+  for (const line of runsCodeOutput(plan, rootRel)) log(line)
   const commands = plan.commands.map(c => ({
     id: c.id,
     command: [c.cmd, ...c.args].join(' '),

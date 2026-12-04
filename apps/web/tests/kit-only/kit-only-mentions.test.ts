@@ -74,7 +74,7 @@ const ALLOWED: Record<string, Record<string, number>> = {
   // How a porting note is written and folded into a release: the kit's process, read by copies
   // only to understand the notes they receive.
   // And what a release must hold at its tag for the 1.x upgrader to take it.
-  'docs/upgrades/README.md': { 'kit:release': 6, 'scripts/release.mjs': 2 },
+  'docs/upgrades/README.md': { 'kit:release': 5, 'scripts/release.mjs': 2 },
 }
 
 /** The root and package scripts the rename removes: each runs a kit-only file or project. */
