@@ -623,6 +623,37 @@ its `kit.version`; 1.0 is `--to`, by default this checkout's HEAD. The report (`
 which git ignores; a path inside the copy, or a tracked one here, is refused. Its tests build a
 fixture kit and copy in a temporary directory: `apps/web/tests/kit-only/replant-inventory.test.ts`.
 
+The second step rewrites the imports of the copy's own code for the 1.0 tree, inside the replant
+worktree (a linked worktree of the copy's repository, never its main checkout and never this one):
+
+```bash
+node scripts/replant/rewrite.mjs <replant worktree> [--apply] [--json] [--from <ref>] [--pin <ref>] [--to <ref>] [--also <path>…]
+```
+
+It first builds two maps for the pair (pin, 1.0), cached under `.upgrade/replant/maps/` here
+(`scripts/replant/maps.mjs`). The path map gives each 0.x file its 1.0 homes, through the same
+`createHomes` the inventory uses: git's renames checked against the layout, with a pin path followed
+through git up to the layout's base first, so a file the kit moved before the layout was written
+(`agents/tools/*`) is placed where 1.0 has it. Deprecated `export *` stubs are followed to their
+target. The symbol map says what each name a 0.x module exported is in 1.0: a package entry (where
+several export it, the one the app-facing barrels in `apps/web/src/plugins/api/` re-export),
+kit-internal, private, renamed (a ledger deprecation with the same hash), or gone (with the
+replacement where one is known).
+
+Then, for each own code file (read from the copy at `--from`, by default the branch the replant
+cut from), it rewrites every import: a moved module to its entry, a split module to one import per
+entry, a renamed name at the import and every use (refused where a binding shadows it), relative
+imports into kit files, `export *`, namespace and type-only imports, dynamic `import()`, `vi.mock`
+and `require`. It gives back the kit's own names the rename turned into the app's (the package
+scope, the fixed names, the `rocketflare.` namespace), moves a file out of a folder 1.0 emptied to
+`apps/web/src/<slug>/`, and formats what it wrote with the app's Biome. What it cannot settle is an
+item with a stable id (`internal`, `private`, `gone`, `app-added-to-kit-module`, `ambiguous-split`,
+`mock-of-sealed` naming the test-kit helper to use, `unsafe-rename`, …), listed in the plan and in
+`.upgrade/replant-1.0.0/rewrite.json` in the worktree. It prints a plan; `--apply` writes. A second
+run changes nothing, and a carried file edited since the last run is reported `edited` and left
+alone. Its tests: `apps/web/tests/kit-only/replant-rewrite.test.ts`, on the git fixtures in
+`apps/web/tests/kit-only/fixtures/replant-fixture.ts` that the inventory's tests share.
+
 ### <a name="kit-only-text"></a> Kit-only text stays in kit-only files
 
 A copy receives `KIT.md`, `docs/CONCEPTS.md` and every other doc that is not `kitOnly` or

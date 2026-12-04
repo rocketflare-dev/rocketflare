@@ -1258,7 +1258,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "a954ac6a737562fd1b91e5cf1d5c67af7df760ccab216d0197d18658ca10a6ce",
+      "digest": "3fbe37ec66c9f72df0e63cdf769ccf0937bcfb692edf59d6ac03e7bda0f3bad3",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1373,7 +1373,7 @@
         "src/plugins/convert/places.d.mts": "d7e7275e782d86e0bb93f2fb4d39ed3063d3f610b42e4e011e224f0f339ee84c",
         "src/plugins/convert/places.mjs": "f448c39fa1effba4aae1e8f4cfcfe6cbb7aca720cea0d59ba2c39adcfa9331a0",
         "src/plugins/convert/plan.d.mts": "a215b578f7659b6bee231189e38adec6cd59ba980e844773e6d820066f8df62f",
-        "src/plugins/convert/plan.mjs": "9c53efa71ca9d5feea2d8e27f02e27c24f75d31f224c365ee185bc7839d24a18",
+        "src/plugins/convert/plan.mjs": "5515b5e57eaf51d9446748f3e7ba5dfbdb7ae0beab3d6143e8f5c1f8581a7337",
         "src/plugins/convert/rules.d.mts": "df96a944d80e7d25ebdf3d870e1a2cf8a6b1e1ff27b600a64c362c29215628f3",
         "src/plugins/convert/rules.mjs": "db22fe17ad17943e9c2dafa23ee83696493db4cb0844e54ca44cba485fab22ca",
         "src/plugins/internal/api-table.d.mts": "37ca3c69a70a4711c0ae40707aed8d8162974080ddad31bc453c5e7a220a93e6",
@@ -1425,8 +1425,8 @@
         "src/repository/repo-paths.mjs": "ceb6bacd355ef1c229a29c1b36248473b5b4262710a8002563595e2ccc503f7e",
         "src/repository/source-roots.d.mts": "2582301604a2c171b2f127731130e8c5d9519fa9356acc570120072eea46e3b1",
         "src/repository/source-roots.mjs": "dddba6904535b21e8858871b9047690a4603408cc684d6b7c64ff63d6d3d2f2c",
-        "src/repository/specifiers.d.mts": "6c8cf452e7935fb05a2d6fdf36db4f57b1405e7baaa4fa381f2dbf4c8270984e",
-        "src/repository/specifiers.mjs": "396bcdaa6147b892ecb47c091ea56526b4ec4f1af64c57b99b672f2cfbcf968a",
+        "src/repository/specifiers.d.mts": "344b96698fc93e24de3a4d1d626b5441352bcad6a28370462fe6c70854af4809",
+        "src/repository/specifiers.mjs": "d12f4bc0097f57885036f631f1aeb45376ad5077cceb29fe2be96fc64aea03e6",
         "src/repository/yaml-lite.d.mts": "f6b1f8a9f58bd8a2f38b28bc09d35fe30a164b23e33cf1886b77da7977704207",
         "src/repository/yaml-lite.mjs": "08be004ca3c5634dfd958c20c14c645d9f16773653d790cc0c09659f29aa35e5",
         "src/seed/seed-features.ts": "911bc56fd9643bace8dc3bcc84f8b93e7e18e2b2f4763dbe8a3aaa2e6cc726ea",

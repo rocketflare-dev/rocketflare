@@ -21,3 +21,11 @@ export function applyReplacements(
   replacements: readonly { start: number; end: number; text: string }[]
 ): string
 export function requote(literal: string, value: string): string
+/** An oxc `ImportDeclaration` or `ExportNamedDeclaration` with a source, by its literal's start. */
+export function declarationsBySource(file: string, text: string): Map<number, any>
+export function namedSpecifierText(
+  specifier: any,
+  name: string,
+  isImport: boolean,
+  wholeIsType: boolean
+): string

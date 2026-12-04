@@ -12,8 +12,7 @@
  *
  * Kit-only: the replant is kit tooling.
  */
-import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs'
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -28,77 +27,20 @@ import {
   type TestHomeRow,
   takeInventory,
 } from '../../../../scripts/replant/inventory.mjs'
+import {
+  checkoutState,
+  commitTree,
+  git,
+  RENAME_LIB,
+  type Tree,
+  UPGRADE_LIB,
+} from './fixtures/replant-fixture'
 
 const ROOT = mkdtempSync(path.join(tmpdir(), 'replant-inventory-'))
 const KIT = path.join(ROOT, 'kit')
 const PLUGINS = path.join(ROOT, 'plugins')
 const COPY = path.join(ROOT, 'copy')
 const OUT = path.join(ROOT, 'out')
-
-const git = (dir: string, ...args: string[]) =>
-  execFileSync(
-    'git',
-    ['-c', 'commit.gpgSign=false', '-c', 'tag.gpgSign=false', '-C', dir, ...args],
-    {
-      encoding: 'utf8',
-      env: {
-        ...process.env,
-        // The test's own `git status` must not refresh the index it checks the tool leaves alone.
-        GIT_OPTIONAL_LOCKS: '0',
-        GIT_AUTHOR_NAME: 't',
-        GIT_AUTHOR_EMAIL: 't@example.test',
-        GIT_COMMITTER_NAME: 't',
-        GIT_COMMITTER_EMAIL: 't@example.test',
-      },
-    }
-  ).trim()
-
-type Tree = Record<string, string | Buffer>
-
-/** Replace the working tree of `dir` with `files`, commit, and tag when asked. */
-function commitTree(dir: string, files: Tree, message: string, tag?: string) {
-  for (const entry of readdirSync(dir)) {
-    if (entry !== '.git') rmSync(path.join(dir, entry), { recursive: true, force: true })
-  }
-  for (const [rel, body] of Object.entries(files)) {
-    mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
-    writeFileSync(path.join(dir, rel), body)
-  }
-  git(dir, 'add', '-A')
-  git(dir, 'commit', '-q', '--allow-empty', '-m', message)
-  if (tag) git(dir, 'tag', '-a', '-m', tag, tag)
-  return git(dir, 'rev-parse', 'HEAD')
-}
-
-// ---- the fixture kit's own rename library, as the pin ships it --------------------------------
-
-const RENAME_LIB = `
-export function deriveNames(slug, display) {
-  return { slug, display: display || slug, domain: slug + '.example.com', snake: slug, prefix: slug + '_' }
-}
-export function applyReplacements(text, names) {
-  const out = text
-    .replaceAll('@rocketflare/', '@' + names.slug + '/')
-    .replaceAll('Rocketflare', names.display)
-    .replaceAll('rocketflare', names.slug)
-  return { text: out, total: out === text ? 0 : 1 }
-}
-export function isExcluded(rel) {
-  return rel === 'CHANGELOG.md' || rel === 'LICENSE'
-}
-export function isBinary(buffer) {
-  for (let i = 0; i < Math.min(buffer.length, 8192); i++) if (buffer[i] === 0) return true
-  return false
-}
-`
-const UPGRADE_LIB = `
-export function kitOnlyGlobs(manifest) {
-  return manifest?.kitOnly ?? []
-}
-export function matchesAny(rel, globs) {
-  return globs.some(g => (g.endsWith('/**') ? rel.startsWith(g.slice(0, -2)) : rel === g))
-}
-`
 
 // ---- the texts ----------------------------------------------------------------------------------
 
@@ -299,25 +241,7 @@ const run = () =>
   })
 
 /** What a run must not change: HEAD, the status, the index's bytes and time, the file list. */
-function copyState() {
-  const index = path.join(COPY, '.git', 'index')
-  const files: string[] = []
-  const walk = (rel: string) => {
-    for (const e of readdirSync(path.join(COPY, rel), { withFileTypes: true })) {
-      if (e.name === '.git') continue
-      const r = path.join(rel, e.name)
-      if (e.isDirectory()) walk(r)
-      else files.push(`${r}:${statSync(path.join(COPY, r)).mtimeMs}`)
-    }
-  }
-  walk('')
-  return {
-    head: git(COPY, 'rev-parse', 'HEAD'),
-    status: git(COPY, 'status', '--porcelain'),
-    index: statSync(index).mtimeMs,
-    files: files.sort(),
-  }
-}
+const copyState = () => checkoutState(COPY)
 
 beforeAll(async () => {
   for (const d of [KIT, PLUGINS, COPY]) {

@@ -912,7 +912,13 @@
     "scripts/replant/normalise.mjs",
     "scripts/replant/normalise.d.mts",
     "scripts/replant/git-read.mjs",
-    "scripts/replant/git-read.d.mts"
+    "scripts/replant/git-read.d.mts",
+    "scripts/replant/maps.mjs",
+    "scripts/replant/maps.d.mts",
+    "scripts/replant/rewrite.mjs",
+    "scripts/replant/rewrite.d.mts",
+    "scripts/replant/rewrite-lib.mjs",
+    "scripts/replant/rewrite-lib.d.mts"
   ],
   "manual": [
     "README.md",

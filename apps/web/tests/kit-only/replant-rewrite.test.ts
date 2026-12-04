@@ -1,0 +1,508 @@
+/**
+ * The replant's import rewriter (`scripts/replant/rewrite.mjs` over `./maps.mjs` and
+ * `./rewrite-lib.mjs`, docs/plans/hybrid-kit-1-0-phase-b4.md Part 3) on a git fixture: a small kit
+ * whose pin has the 0.x paths and whose 1.0 target moved them into packages (one moved file, one
+ * split in two, one member renamed with an equal-shaped deprecation in the ledger, one kit-internal
+ * module, one private module, a scaffold file kept, a deprecated stub), and a copy cut from the pin,
+ * renamed, whose own code imports each of them, adds a name to a kit module, mocks a sealed module
+ * in a test, imports a module whole, imports a type only and reaches a kit file by a relative path.
+ *
+ * Asserted: the rewritten texts exactly, the items exactly, a second run changes nothing, and
+ * nothing outside the replant worktree changes (the copy's checkout and the kit are untouched).
+ *
+ * Kit-only: the replant is kit tooling.
+ */
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { parseSync } from 'oxc-parser'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import {
+  checkWorktree,
+  planRewrite,
+  type RewritePlan,
+} from '../../../../scripts/replant/rewrite.mjs'
+import {
+  renameBinding,
+  reversalFor,
+  reverseNames,
+} from '../../../../scripts/replant/rewrite-lib.mjs'
+import {
+  checkoutState,
+  commitTree,
+  git,
+  RENAME_LIB,
+  type Tree,
+  UPGRADE_LIB,
+  writeTree,
+} from './fixtures/replant-fixture'
+
+const ROOT = mkdtempSync(path.join(tmpdir(), 'replant-rewrite-'))
+const KIT = path.join(ROOT, 'kit')
+const COPY = path.join(ROOT, 'copy')
+const WORKTREE = path.join(ROOT, 'replant')
+
+const S = 'apps/web/src/api/services'
+
+const PIN_TREE: Tree = {
+  'scripts/lib/rename-lib.mjs': RENAME_LIB,
+  'scripts/lib/upgrade-lib.mjs': UPGRADE_LIB,
+  'apps/web/tsconfig.json': JSON.stringify({
+    compilerOptions: { paths: { '@/*': ['./src/*'], '@testkit/*': ['./tests/kit/*'] } },
+  }),
+  'packages/shared/package.json': JSON.stringify({
+    name: '@rocketflare/shared',
+    exports: { './*': './src/*.ts' },
+  }),
+  'packages/shared/src/pagination.ts': 'export type Page = { n: number }\n',
+  [`${S}/mailbox.ts`]: 'export function sendMail() {}\n',
+  [`${S}/split.ts`]: 'export const alpha = 1\nexport const beta = 2\n',
+  [`${S}/roles.ts`]: "export function isAdminLevel(role: string) {\n  return role === 'admin'\n}\n",
+  [`${S}/jobs.ts`]: 'export function enqueueJob() {}\n',
+  [`${S}/queue.ts`]: 'export const queue = {}\n',
+  [`${S}/prompts.ts`]: 'export const PROMPTS = {}\n',
+  [`${S}/format.ts`]: 'export const a = 1\nexport const b = 2\n',
+  'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
+  'apps/web/src/db/schema/kit.ts': 'export const tenants = {}\n',
+  'apps/web/tests/kit/integration.ts': 'export function setupTestDatabase() {}\n',
+  'apps/web/src/ui/App.tsx': 'export const App = () => null\n',
+}
+
+const pkg = (name: string, exports: Record<string, string>) =>
+  JSON.stringify({ name: `@rocketflare/${name}`, exports })
+
+const TARGET_TREE: Tree = {
+  'biome.json': JSON.stringify({
+    formatter: { indentStyle: 'space', lineWidth: 100 },
+    javascript: {
+      formatter: { quoteStyle: 'single', semicolons: 'asNeeded', arrowParentheses: 'asNeeded' },
+    },
+    assist: { actions: { source: { organizeImports: 'on' } } },
+  }),
+  'apps/web/tsconfig.json': JSON.stringify({
+    compilerOptions: {
+      paths: {
+        '@/*': ['./src/*'],
+        '@testkit/integration': ['../../packages/kit-testkit/src/integration.ts'],
+      },
+    },
+  }),
+  'packages/shared/package.json': JSON.stringify({
+    name: '@rocketflare/shared',
+    exports: { './*': './src/*.ts' },
+  }),
+  'packages/shared/src/pagination.ts': "export * from '@rocketflare/kit-contracts/pagination'\n",
+  'packages/kit-contracts/package.json': pkg('kit-contracts', {
+    './pagination': './src/pagination.ts',
+  }),
+  'packages/kit-contracts/src/pagination.ts': 'export type Page = { n: number }\n',
+  'packages/kit-core/package.json': pkg('kit-core', {
+    './email/mailbox': './src/email/mailbox.ts',
+    './split-a': './src/split-a.ts',
+    './roles': './src/roles.ts',
+    './format': './src/format.ts',
+    './jobs/internal/producer': './src/jobs/internal/producer.ts',
+    './tracing': './src/tracing.ts',
+  }),
+  'packages/kit-core/src/email/mailbox.ts': 'export function sendMail() {}\n',
+  'packages/kit-core/src/split-a.ts': 'export const alpha = 1\n',
+  'packages/kit-core/src/roles.ts':
+    "export function seesAllRows(role: string) {\n  return role === 'admin'\n}\n/** @deprecated use seesAllRows */\nexport const isAdminLevel = seesAllRows\n",
+  'packages/kit-core/src/format.ts': 'export const a = 1\nexport const b = 2\n',
+  'packages/kit-core/src/jobs/internal/producer.ts': 'export function enqueueJob() {}\n',
+  'packages/kit-core/src/jobs/queue.ts': 'export const queue = {}\n',
+  'packages/kit-core/src/tracing.ts': "export const TENANT_ATTRIBUTE = 'rocketflare.tenant_id'\n",
+  'packages/kit-ai/package.json': pkg('kit-ai', {
+    './split-b': './src/split-b.ts',
+    './prompts/registry': './src/prompts/registry.ts',
+  }),
+  'packages/kit-ai/src/split-b.ts': 'export const beta = 2\n',
+  'packages/kit-ai/src/prompts/registry.ts': 'export const PROMPTS = {}\n',
+  'packages/kit-sdk/package.json': pkg('kit-sdk', {
+    './schema-symbols': './src/schema-symbols.ts',
+  }),
+  'packages/kit-sdk/src/schema-symbols.ts': 'export const tenants = {}\n',
+  'packages/kit-testkit/package.json': pkg('kit-testkit', {
+    './integration': './src/integration.ts',
+  }),
+  'packages/kit-testkit/src/integration.ts': 'export function setupTestDatabase() {}\n',
+  'apps/web/src/plugins/api/index.ts': 'export const requestCtx = () => null\n',
+  'apps/web/src/db/schema/kit.ts': "export * from '@rocketflare/kit-sdk/schema-symbols'\n",
+  'apps/web/src/ui/App.tsx': 'export const App = () => null\n',
+  'docs/ledger/kit-core.json': JSON.stringify({
+    rows: {
+      'kit-core/./roles#seesAllRows': { kind: 'function', tier: 'public', hash: 'h1', refs: [] },
+      'kit-core/./roles#isAdminLevel': {
+        kind: 'function',
+        tier: 'public',
+        hash: 'h1',
+        refs: [],
+        deprecated: { use: 'seesAllRows' },
+      },
+    },
+  }),
+}
+
+/** The layout's prediction for the fixture: where each moved kit file lands (one split). */
+const LAYOUT: Record<string, string | string[]> = {
+  [`${S}/mailbox.ts`]: 'packages/kit-core/src/email/mailbox.ts',
+  [`${S}/split.ts`]: ['packages/kit-core/src/split-a.ts', 'packages/kit-ai/src/split-b.ts'],
+  [`${S}/roles.ts`]: 'packages/kit-core/src/roles.ts',
+  [`${S}/jobs.ts`]: 'packages/kit-core/src/jobs/internal/producer.ts',
+  [`${S}/queue.ts`]: 'packages/kit-core/src/jobs/queue.ts',
+  [`${S}/prompts.ts`]: 'packages/kit-ai/src/prompts/registry.ts',
+  [`${S}/format.ts`]: 'packages/kit-core/src/format.ts',
+  'packages/shared/src/pagination.ts': 'packages/shared/src/pagination.ts',
+  'apps/web/tests/kit/integration.ts': 'packages/kit-testkit/src/integration.ts',
+}
+
+/** The copy's own service: every kind of import a copy's own code makes. */
+const BILLING = `import { sendMail } from './mailbox'
+import { alpha, beta } from '../services/split'
+import { isAdminLevel } from '@/api/services/roles'
+import { enqueueJob } from '@/api/services/jobs'
+import { IVY_PROMPT, PROMPTS } from '@/api/services/prompts'
+import * as format from '@/api/services/format'
+import type { Page } from '@ivy/shared/pagination'
+import { requestCtx } from '@/plugins/api'
+import { tenants } from '@/db/schema/kit'
+
+export const THEME = 'ivy-light'
+export const ATTRIBUTE = 'ivy.tenant_id'
+export const SITE = 'ivy.example.com'
+
+export function bill(role: string, page: Page) {
+  sendMail()
+  enqueueJob()
+  if (isAdminLevel(role)) return format.a + alpha + beta
+  return [PROMPTS, IVY_PROMPT, requestCtx, tenants, page]
+}
+`
+
+const BILLING_TEST = `import { setupTestDatabase } from '@testkit/integration'
+import { expect, it, vi } from 'vitest'
+import { bill } from '../../src/api/services/billing'
+
+vi.mock('@/api/services/queue', () => ({ queue: {} }))
+vi.mock('@/api/services/mailbox')
+
+it('bills', () => {
+  setupTestDatabase()
+  expect(bill('admin', { n: 1 })).toBe(4)
+})
+`
+
+/** The whole-module forms: `export *`, a namespace import of a split module, `import()`, `require`. */
+const WHOLE = `export * from '@/api/services/format'
+import * as split from '@/api/services/split'
+
+export const both = split.alpha + split.beta
+export const lazy = () => import('@/api/services/mailbox')
+export const roles = require('@/api/services/jobs')
+`
+
+/** A rename the file's own binding makes unsafe. */
+const GUARD_TEST = `import { isAdminLevel } from '@/api/services/roles'
+
+const seesAllRows = true
+
+export const check = (role: string) => isAdminLevel(role) && seesAllRows
+`
+
+function copyTree(pin: string): Tree {
+  const tr = (s: string) =>
+    s
+      .replaceAll('@rocketflare/', '@ivy/')
+      .replaceAll('Rocketflare', 'Ivy')
+      .replaceAll('rocketflare', 'ivy')
+  const tree: Tree = {}
+  for (const [rel, body] of Object.entries(PIN_TREE)) {
+    tree[rel] = typeof body === 'string' ? tr(body) : body
+  }
+  // The copy added its own prompt inside the kit's prompts module.
+  tree[`${S}/prompts.ts`] = "export const PROMPTS = {}\nexport const IVY_PROMPT = 'ivy'\n"
+  tree[`${S}/billing.ts`] = BILLING
+  tree['apps/web/tests/api/billing.test.ts'] = BILLING_TEST
+  tree['apps/web/tests/api/guard.test.ts'] = GUARD_TEST
+  tree['apps/web/src/api/services/whole.ts'] = WHOLE
+  tree['apps/web/migrations/0000_init.sql'] = 'CREATE TABLE invoices (id int);\n'
+  tree['.ivy.json'] = `${JSON.stringify({
+    kit: { id: 'rocketflare', version: '0.51.0', commit: pin },
+    app: { slug: 'ivy', display: 'Ivy' },
+    surfaces: [],
+  })}\n`
+  return tree
+}
+
+let PIN = ''
+const run = (apply: boolean) =>
+  planRewrite({
+    worktree: WORKTREE,
+    kitDir: KIT,
+    from: 'main',
+    apply,
+    cache: false,
+    layout: (p: string) => LAYOUT[p] ?? null,
+  })
+let planned: RewritePlan
+let applied: RewritePlan
+let again: RewritePlan
+const before: Record<string, unknown> = {}
+const read = (rel: string) => readFileSync(path.join(WORKTREE, rel), 'utf8')
+
+beforeAll(async () => {
+  for (const d of [KIT, COPY]) {
+    mkdirSync(d)
+    git(d, 'init', '-q', '-b', 'main')
+  }
+  PIN = commitTree(
+    KIT,
+    { ...PIN_TREE, '.rocketflare.json': JSON.stringify({ kit: { version: '0.51.0' }, app: null }) },
+    'Release 0.51.0',
+    '0.51.0'
+  )
+  commitTree(KIT, TARGET_TREE, 'The 1.0 layout', '1.0.0')
+  commitTree(COPY, copyTree(PIN), 'Ivy at 0.51.0')
+  // The replant worktree: the 1.0 tree on its own branch, as `replant.mjs plant` leaves it.
+  git(COPY, 'worktree', 'add', '-q', WORKTREE, '-b', 'replant/1.0.0')
+  for (const e of readdirSync(WORKTREE)) {
+    if (e !== '.git') rmSync(path.join(WORKTREE, e), { recursive: true, force: true })
+  }
+  writeTree(WORKTREE, TARGET_TREE)
+  git(WORKTREE, 'add', '-A')
+  git(WORKTREE, 'commit', '-q', '-m', '1.0.0 planted')
+  before.copy = checkoutState(COPY)
+  before.kit = checkoutState(KIT)
+  before.worktree = checkoutState(WORKTREE)
+  before.root = readdirSync(ROOT).sort()
+  planned = await run(false)
+  before.afterPlan = checkoutState(WORKTREE)
+  applied = await run(true)
+  again = await run(true)
+})
+
+afterAll(() => {
+  git(COPY, 'worktree', 'remove', '--force', WORKTREE)
+  rmSync(ROOT, { recursive: true, force: true })
+})
+
+describe('the rewritten text', () => {
+  it("moves the copy's own service out of the folder 1.0 emptied, and rewrites every import", () => {
+    expect(existsSync(path.join(WORKTREE, `${S}/billing.ts`))).toBe(false)
+    expect(
+      read('apps/web/src/ivy/api/services/billing.ts')
+    ).toBe(`import { PROMPTS } from '@rocketflare/kit-ai/prompts/registry'
+import { beta } from '@rocketflare/kit-ai/split-b'
+import type { Page } from '@rocketflare/kit-contracts/pagination'
+import { sendMail } from '@rocketflare/kit-core/email/mailbox'
+import * as format from '@rocketflare/kit-core/format'
+import { seesAllRows } from '@rocketflare/kit-core/roles'
+import { alpha } from '@rocketflare/kit-core/split-a'
+import { tenants } from '@rocketflare/kit-sdk/schema-symbols'
+import { enqueueJob } from '@/api/services/jobs'
+import { IVY_PROMPT } from '@/api/services/prompts'
+import { requestCtx } from '@/plugins/api'
+
+export const THEME = 'rocketflare-light'
+export const ATTRIBUTE = 'rocketflare.tenant_id'
+export const SITE = 'ivy.example.com'
+
+export function bill(role: string, page: Page) {
+  sendMail()
+  enqueueJob()
+  if (seesAllRows(role)) return format.a + alpha + beta
+  return [PROMPTS, IVY_PROMPT, requestCtx, tenants, page]
+}
+`)
+  })
+
+  it('points a test at the moved file, mocks a public module at its entry, rewrites whole-module forms, and keeps an unsafe rename', () => {
+    expect(
+      read('apps/web/tests/api/billing.test.ts')
+    ).toBe(`import { setupTestDatabase } from '@testkit/integration'
+import { expect, it, vi } from 'vitest'
+import { bill } from '../../src/ivy/api/services/billing'
+
+vi.mock('@/api/services/queue', () => ({ queue: {} }))
+vi.mock('@rocketflare/kit-core/email/mailbox')
+
+it('bills', () => {
+  setupTestDatabase()
+  expect(bill('admin', { n: 1 })).toBe(4)
+})
+`)
+    // A namespace over a split module is an item (its members would need two namespaces).
+    expect(
+      read('apps/web/src/ivy/api/services/whole.ts')
+    ).toBe(`export * from '@rocketflare/kit-core/format'
+
+import * as split from '@/api/services/split'
+
+export const both = split.alpha + split.beta
+export const lazy = () => import('@rocketflare/kit-core/email/mailbox')
+export const roles = require('@/api/services/jobs')
+`)
+    // The rename is refused at every use; the import alone keeps the old local name.
+    expect(
+      read('apps/web/tests/api/guard.test.ts')
+    ).toBe(`import { seesAllRows as isAdminLevel } from '@rocketflare/kit-core/roles'
+
+const seesAllRows = true
+
+export const check = (role: string) => isAdminLevel(role) && seesAllRows
+`)
+  })
+})
+
+describe('the items', () => {
+  it('lists exactly what cannot be rewritten, each with its kind, place and candidates', () => {
+    expect(applied.items.map(({ id, ...rest }) => rest)).toEqual([
+      {
+        kind: 'internal',
+        file: 'apps/web/src/ivy/api/services/billing.ts',
+        line: 4,
+        specifier: '@/api/services/jobs',
+        names: ['enqueueJob'],
+        detail:
+          '`enqueueJob` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer)',
+        candidates: ['@rocketflare/kit-core/jobs/internal/producer#enqueueJob'],
+      },
+      {
+        kind: 'app-added-to-kit-module',
+        file: 'apps/web/src/ivy/api/services/billing.ts',
+        line: 5,
+        specifier: '@/api/services/prompts',
+        names: ['IVY_PROMPT'],
+        definedIn: `${S}/prompts.ts`,
+        moveTo: 'apps/web/src/ivy/api/services/prompts.ts',
+        detail:
+          "`IVY_PROMPT` is the copy's own, added to apps/web/src/api/services/prompts.ts: move it to apps/web/src/ivy/api/services/prompts.ts",
+      },
+      {
+        kind: 'ambiguous-split',
+        file: 'apps/web/src/ivy/api/services/whole.ts',
+        line: 2,
+        specifier: '@/api/services/split',
+        detail: 'split in 1.0 across @rocketflare/kit-ai/split-b, @rocketflare/kit-core/split-a',
+        candidates: ['@rocketflare/kit-ai/split-b', '@rocketflare/kit-core/split-a'],
+      },
+      {
+        kind: 'internal',
+        file: 'apps/web/src/ivy/api/services/whole.ts',
+        line: 6,
+        specifier: '@/api/services/jobs',
+        detail: '@rocketflare/kit-core/jobs/internal/producer is kit-internal',
+        candidates: ['packages/kit-core/src/jobs/internal/producer.ts'],
+      },
+      {
+        kind: 'mock-of-sealed',
+        file: 'apps/web/tests/api/billing.test.ts',
+        line: 5,
+        specifier: '@/api/services/queue',
+        mocked: 'packages/kit-core/src/jobs/queue.ts',
+        helper: '`RecordingJobsQueue` (`@testkit/unit`), or `makeJobCtx` for one handler',
+        detail: 'use `RecordingJobsQueue` (`@testkit/unit`), or `makeJobCtx` for one handler',
+      },
+      {
+        kind: 'unsafe-rename',
+        file: 'apps/web/tests/api/guard.test.ts',
+        line: 1,
+        specifier: '@/api/services/roles',
+        names: ['isAdminLevel'],
+        detail: '`isAdminLevel` is `seesAllRows` in 1.0; the file already has a `seesAllRows`',
+        candidates: ['@rocketflare/kit-core/roles#seesAllRows'],
+      },
+    ])
+  })
+})
+
+describe('safety', () => {
+  it('writes nothing without --apply', () => {
+    expect(planned.written).toEqual([])
+    expect(before.afterPlan).toEqual(before.worktree)
+  })
+
+  it('changes nothing on a second run, keeps every item id, and never overwrites a hand fix', () => {
+    expect(again.written).toEqual([])
+    expect(again.summary.byStatus).toEqual({ unchanged: applied.files.length })
+    expect(again.items.map(i => i.id)).toEqual(applied.items.map(i => i.id))
+  })
+
+  it('reports a carried file fixed by hand as edited, and leaves it alone', async () => {
+    const guard = path.join(WORKTREE, 'apps/web/tests/api/guard.test.ts')
+    const fixed = read('apps/web/tests/api/guard.test.ts').replace('isAdminLevel', 'isAdmin')
+    writeFileSync(guard, fixed)
+    const third = await run(true)
+    expect(third.files.find(f => f.path === 'apps/web/tests/api/guard.test.ts')?.status).toBe(
+      'edited'
+    )
+    expect(third.written).toEqual([])
+    expect(read('apps/web/tests/api/guard.test.ts')).toBe(fixed)
+  })
+
+  it("leaves the copy's checkout, the kit and everything outside the worktree as they were", () => {
+    expect(checkoutState(COPY)).toEqual(before.copy)
+    expect(checkoutState(KIT)).toEqual(before.kit)
+    expect(readdirSync(ROOT).sort()).toEqual(before.root)
+  })
+
+  it("refuses the copy's own checkout and the kit checkout", () => {
+    expect(() => checkWorktree(COPY, KIT)).toThrow(/main checkout/)
+    expect(() => checkWorktree(KIT, KIT)).toThrow(/kit checkout/)
+  })
+})
+
+describe('the parts', () => {
+  const reversal = reversalFor({
+    slug: 'ivy',
+    translate: (t: string) => t.replaceAll('rocketflare', 'ivy'),
+    fixedNames: ['rocketflare-light', 'rocketflare_app'],
+    namespaceTokens: ['tenant_id'],
+  })
+
+  it('gives back the kit scope, the fixed names and the namespace, and nothing of the app', () => {
+    const r = reverseNames(
+      "import '@ivy/shared/x'\nimport '@ivy/kit-core/y'\nimport '@ivy/web/z'\n'ivy-light' 'ivy-lightbox' 'ivy_app' 'ivy.tenant_id' 'ivy.example.com' 'ivy.other'\n",
+      reversal
+    )
+    expect(r.text).toBe(
+      "import '@rocketflare/shared/x'\nimport '@rocketflare/kit-core/y'\nimport '@ivy/web/z'\n'rocketflare-light' 'ivy-lightbox' 'rocketflare_app' 'rocketflare.tenant_id' 'ivy.example.com' 'ivy.other'\n"
+    )
+    expect(r.count).toBe(5)
+  })
+
+  const rename = (src: string) => {
+    const { program } = parseSync('x.tsx', src, { sourceType: 'module' })
+    const imp = program.body[0] as { specifiers: { local: unknown }[] }
+    return renameBinding(program, 'old', 'fresh', imp.specifiers[0].local)
+  }
+
+  it('renames references only: not member names, keys or labels; a shorthand keeps its key', () => {
+    const r = rename(
+      "import { old } from 'm'\nconst o = { old, k: old(), old2: 1 }\nx.old()\ntype T = { old: 1 }\nexport { old }\nconst E = <old />\n"
+    )
+    expect('replacements' in r && r.replacements.map(x => x.text)).toEqual([
+      'old: fresh',
+      'fresh',
+      'fresh as old',
+      'fresh',
+    ])
+  })
+
+  it('refuses where the old name is bound again or the new name is taken', () => {
+    expect(rename("import { old } from 'm'\nfunction f(old: number) { return old }\n")).toEqual({
+      unsafe: '`old` is also bound in the file (shadowing)',
+    })
+    expect(rename("import { old } from 'm'\nconst fresh = old\n")).toEqual({
+      unsafe: 'the file already has a `fresh`',
+    })
+  })
+})

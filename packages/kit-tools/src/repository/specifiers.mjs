@@ -148,3 +148,34 @@ export function applyReplacements(source, replacements) {
 
 /** `"x"` → `"y"`, keeping the original quote character. */
 export const requote = (literal, value) => `${literal[0]}${value}${literal[literal.length - 1]}`
+
+/**
+ * The import or re-export declaration (`import … from`, `export { … } from`) each static specifier
+ * literal belongs to, keyed by the literal's start: what a rewriter needs to split one declaration
+ * into several when its names now come from different modules.
+ */
+export function declarationsBySource(file, text) {
+  const { program } = parseSync(file, text, { sourceType: 'module' })
+  const out = new Map()
+  for (const node of program.body) {
+    if (
+      (node.type === 'ImportDeclaration' || node.type === 'ExportNamedDeclaration') &&
+      node.source
+    ) {
+      out.set(node.source.start, node)
+    }
+  }
+  return out
+}
+
+/**
+ * One named specifier of such a declaration, written for its new module: `a`, `a as b`,
+ * `type a as b`, where `name` is what the new module exports and the local (or exported) name is
+ * kept. `wholeIsType`: the declaration itself is `import type` / `export type`, so no member repeats
+ * the keyword.
+ */
+export function namedSpecifierText(s, name, isImport, wholeIsType) {
+  const typeKw = !wholeIsType && (isImport ? s.importKind : s.exportKind) === 'type' ? 'type ' : ''
+  const alias = isImport ? s.local.name : (s.exported.name ?? s.exported.value)
+  return `${typeKw}${name}${alias !== name ? ` as ${alias}` : ''}`
+}

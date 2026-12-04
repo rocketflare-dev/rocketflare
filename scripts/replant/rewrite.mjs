@@ -1,0 +1,570 @@
+#!/usr/bin/env node
+/**
+ * `node scripts/replant.mjs rewrite <replant worktree> [--apply] [--json] [--from <ref>]
+ * [--pin <ref>] [--to <ref>] [--also <path>]…` (also `node scripts/replant/rewrite.mjs …`): carries
+ * a 0.x copy's own code onto the 1.0 tree of its replant worktree, its imports rewritten
+ * (docs/plans/hybrid-kit-1-0-phase-b4.md, Part 3.2). The rules are `./rewrite-lib.mjs`; the maps
+ * `./maps.mjs`.
+ *
+ * **What it reads.** The replant worktree is a linked git worktree of the copy's own repository
+ * (the `replant/1.0.0` branch). The copy's 0.x tree is read from that repository's git at `--from`
+ * (default: the replant state's recorded `main`, else `main`), never from its checkout. Its own
+ * files are the ones the kit did not have at the pin (or had only as kit-only files), less the
+ * files of an installed plugin (the plugin step's) and the migrations (carried whole).
+ *
+ * **What it writes**, with `--apply` only: each own code file at its 1.0 place (R10: under
+ * `apps/web/src/<slug>/` where the move emptied its folder), its specifiers rewritten and the
+ * rewritten text formatted with the app's Biome; and `--also` files (edited scaffold files the
+ * replant carried) rewritten in place. Every path is checked first (`writeProblem`: no `..`, no
+ * symlink on the way, no file where a folder is needed; nothing git would ignore), every write is
+ * inside the worktree, and a file 1.0 already has at an own file's place is never overwritten (an
+ * item). The worktree must be a linked worktree: the copy's own checkout is refused. Without
+ * `--apply` it prints the plan and writes nothing. A second run changes nothing.
+ *
+ * Exit 0 the plan was made (or applied) · 1 an error · 2 usage. Items never fail the run: they are
+ * the agent loop's work.
+ *
+ * Kit repository only (`kitOnly`).
+ */
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { pathToFileURL } from 'node:url'
+import { createExportReader } from '../../packages/kit-tools/src/repository/module-exports.mjs'
+import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
+import {
+  biomeFormatter,
+  ignoredWrites,
+  writeProblem,
+} from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
+import { itemId, pluginOf } from './classify.mjs'
+import { commitOf, lsTree, readBlobs, tryGit } from './git-read.mjs'
+import { findProvenance, kitLayoutHome, resolvePin } from './inventory.mjs'
+import {
+  CODE_FILE,
+  createTreeResolver,
+  extractTree,
+  foldersOf,
+  loadMaps,
+  placeOwn,
+  probeFile,
+  webAliases,
+  workspacePackages,
+} from './maps.mjs'
+import { loadPinRename } from './normalise.mjs'
+import { ITEM_KINDS, reversalFor, reverseNames, rewriteSource } from './rewrite-lib.mjs'
+
+const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
+const STATE_FILE = '.upgrade/replant-1.0.0/state.json'
+const ITEMS_FILE = '.upgrade/replant-1.0.0/rewrite.json'
+
+export const USAGE =
+  'usage: node scripts/replant.mjs rewrite <replant worktree> [--apply] [--json] [--from <ref>]\n' +
+  '         [--pin <ref>] [--to <ref>] [--kit <dir>] [--also <path>]…\n' +
+  '  Rewrites the imports of the copy’s own code onto the 1.0 tree of its replant worktree.\n' +
+  '  A plan by default; --apply writes, inside the worktree only.'
+
+export class RewriteError extends Error {}
+
+export function parseArgs(argv) {
+  const args = { apply: false, json: false, also: [] }
+  const value = (i, flag) => {
+    const v = argv[i + 1]
+    if (v === undefined || v.startsWith('--')) throw new Error(`${flag} needs a value`)
+    return v
+  }
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i]
+    try {
+      if (a === '--apply') args.apply = true
+      else if (a === '--json') args.json = true
+      else if (a === '--help' || a === '-h') args.help = true
+      else if (a === '--from') args.from = value(i++, a)
+      else if (a === '--pin') args.pin = value(i++, a)
+      else if (a === '--to') args.to = value(i++, a)
+      else if (a === '--kit') args.kit = value(i++, a)
+      else if (a === '--also') args.also.push(value(i++, a))
+      else if (a.startsWith('--')) return { error: `unknown option ${a}` }
+      else if (args.worktree === undefined) args.worktree = a
+      else return { error: `unexpected argument ${a}` }
+    } catch (e) {
+      return { error: e.message }
+    }
+  }
+  return args
+}
+
+/** The real path of `p`, through its nearest existing folder when it does not exist yet. */
+const real = p => {
+  const abs = path.resolve(p)
+  try {
+    return realpathSync(abs)
+  } catch {
+    const parent = path.dirname(abs)
+    return parent === abs ? abs : path.join(real(parent), path.basename(abs))
+  }
+}
+const inside = (dir, p) => {
+  const rel = path.relative(real(dir), real(p))
+  return rel === '' || (!rel.startsWith('..') && !path.isAbsolute(rel))
+}
+
+/**
+ * The worktree's checks: the root of a LINKED git worktree (so never the copy's own checkout),
+ * and not the kit checkout. `{ top, commonDir }` or a thrown `RewriteError`.
+ */
+export function checkWorktree(worktree, kitDir) {
+  if (!existsSync(worktree)) throw new RewriteError(`no such directory: ${worktree}`)
+  const top = tryGit(worktree, ['rev-parse', '--show-toplevel'])
+  if (!top.ok || real(top.out.trim()) !== real(worktree)) {
+    throw new RewriteError(`${worktree} is not the root of a git worktree`)
+  }
+  if (inside(kitDir, worktree) || inside(worktree, kitDir)) {
+    throw new RewriteError(
+      `${worktree} is the kit checkout (or holds it): give the replant worktree`
+    )
+  }
+  const gitDir = tryGit(worktree, ['rev-parse', '--absolute-git-dir']).out.trim()
+  const common = tryGit(worktree, [
+    'rev-parse',
+    '--path-format=absolute',
+    '--git-common-dir',
+  ]).out.trim()
+  if (!gitDir || !common || real(gitDir) === real(common)) {
+    throw new RewriteError(
+      `${worktree} is a repository's main checkout, not a replant worktree: the rewriter writes only in the worktree \`replant.mjs plant\` made (git worktree add … replant/1.0.0)`
+    )
+  }
+  return { top: real(worktree), commonDir: real(common) }
+}
+
+/** The copy's 0.x commit: `--from`, else the replant state's `main`, else `main`. */
+function fromRef(worktree, flag) {
+  if (flag) return flag
+  const state = path.join(worktree, STATE_FILE)
+  if (existsSync(state)) {
+    try {
+      const s = JSON.parse(readFileSync(state, 'utf8'))
+      const recorded = s.copy?.main ?? s.main ?? s.branchPoint ?? null
+      if (typeof recorded === 'string' && recorded) return recorded
+    } catch {}
+  }
+  return 'main'
+}
+
+/** Where a symbol the copy added to a kit file should go: the app's own place for that file. */
+export function suggestHome(kitPath, slug) {
+  const roots = ['apps/web/src/', 'packages/shared/src/', 'apps/cli/src/', 'apps/web/tests/']
+  const root = roots.find(r => kitPath.startsWith(r))
+  if (!root) return `an app file of its own beside ${kitPath}`
+  return `${root}${slug}/${kitPath.slice(root.length)}`
+}
+
+/**
+ * Plan the rewrite (and carry it out with `apply`). Returns the plan: the copy, the pin, the
+ * files (`{ path, from, status: 'carry'|'rewrite'|'unchanged'|'edited'|'collision'|'refused', counts }`),
+ * the items, and what was written.
+ */
+export async function planRewrite(options) {
+  const kitDir = path.resolve(options.kitDir ?? KIT_ROOT)
+  const worktree = path.resolve(options.worktree)
+  checkWorktree(worktree, kitDir)
+  const from = fromRef(worktree, options.from)
+  const fromCommit = commitOf(worktree, from)
+  if (!fromCommit) throw new RewriteError(`--from ${from} is not a commit of the copy's repository`)
+  const copyTree = lsTree(worktree, fromCommit)
+  const readCopyBlob = p => {
+    const e = copyTree.get(p)
+    return e ? (readBlobs(worktree, [e.oid]).get(e.oid)?.toString('utf8') ?? null) : null
+  }
+  const prov = findProvenance(copyTree, oids => readBlobs(worktree, oids))
+  if (!prov?.manifest.app?.slug) {
+    throw new RewriteError(
+      `the copy at ${from} has no provenance file with app.slug: not a copy of the kit`
+    )
+  }
+  const app = prov.manifest.app
+  const pin = resolvePin(kitDir, prov.manifest.kit, options.pin)
+  if (pin.error) throw new RewriteError(pin.error)
+  const target = commitOf(kitDir, options.to ?? 'HEAD')
+  if (!target) throw new RewriteError(`--to ${options.to} is not a commit of the kit`)
+
+  const layout = options.layout ?? (await kitLayoutHome(kitDir, { pin: pin.commit, target })).layout
+  const maps =
+    options.maps ??
+    (await loadMaps({ kitDir, pin: pin.commit, target, layout, cache: options.cache ?? true }))
+  const kitPin = lsTree(kitDir, pin.commit)
+  const kitTarget = lsTree(kitDir, target)
+  let pinManifest = {}
+  try {
+    const e = kitPin.get('.rocketflare.json')
+    pinManifest = e ? JSON.parse(readBlobs(kitDir, [e.oid]).get(e.oid).toString('utf8')) : {}
+  } catch {}
+
+  // ---- the names to give back to the kit
+  const lib = await loadPinRename(kitDir, pin.commit)
+  let reversal
+  let isKitOnly
+  try {
+    const kitOnly = lib.upgrade?.kitOnlyGlobs
+      ? lib.upgrade.kitOnlyGlobs(pinManifest)
+      : (pinManifest.kitOnly ?? [])
+    isKitOnly = lib.upgrade?.matchesAny ? p => lib.upgrade.matchesAny(p, kitOnly) : () => false
+    const names = lib.rename.deriveNames(app.slug, app.display, { domain: app.domain })
+    // 1.0's fixed names: the workbench's own rename library (the workbench is the 1.0 release).
+    reversal = reversalFor({
+      slug: app.slug,
+      translate: t => lib.rename.applyReplacements(t, names).text,
+      fixedNames: KIT.fixed,
+      namespaceTokens: maps.namespace ?? [],
+    })
+  } finally {
+    lib.cleanup?.()
+  }
+
+  // ---- the copy's files: which are its own, and where each goes
+  // `own` (a measuring harness's, never the command's): paths to treat as the copy's own.
+  const forcedOwn = new Set(options.own ?? [])
+  const isKitFile = p => kitPin.has(p) && !isKitOnly(p) && !forcedOwn.has(p)
+  const plugins = (prov.manifest.surfaces ?? []).filter(s => s.kind === 'plugin')
+  const pinDirs = foldersOf([...kitPin.keys()].filter(p => !isKitOnly(p)))
+  const targetDirs = foldersOf(kitTarget.keys())
+  const placeOf = p =>
+    isKitFile(p) || forcedOwn.has(p) ? p : placeOwn(p, { slug: app.slug, pinDirs, targetDirs })
+  const own = []
+  const skipped = { plugin: 0, migrations: 0 }
+  for (const p of [...copyTree.keys()].sort()) {
+    if (isKitFile(p) || !CODE_FILE.test(p)) continue
+    if (p.startsWith('apps/web/migrations/')) {
+      skipped.migrations += 1
+      continue
+    }
+    if (pluginOf(p, plugins) && !forcedOwn.has(p)) {
+      skipped.plugin += 1
+      continue
+    }
+    own.push(p)
+  }
+
+  // ---- resolving a specifier where the copy wrote it
+  const copyPackages = new Map()
+  for (const [name, pkg] of workspacePackages(copyTree.keys(), readCopyBlob)) {
+    copyPackages.set(reverseNames(name, reversal).text, pkg)
+  }
+  const copyAliases = webAliases(readCopyBlob)
+  const resolveIn = createTreeResolver({ aliases: copyAliases, packages: copyPackages })
+  const hasCopy = p => copyTree.has(p)
+  const resolveOld = (importer, specifier) => {
+    const modulePath = resolveIn(importer, specifier)
+    if (!modulePath) return { kind: 'external' }
+    const file = probeFile(hasCopy, modulePath)
+    if (!file) {
+      // A workspace package's subpath the copy's `exports` did not list, or a broken path.
+      return { kind: 'missing', path: modulePath }
+    }
+    return { kind: isKitFile(file) ? 'kit' : 'own', path: file }
+  }
+  let copyReader = null
+  let copyExtract = null
+  const exportCache = new Map()
+  const copyExports = kitPath => {
+    if (exportCache.has(kitPath)) return exportCache.get(kitPath)
+    if (!copyReader) {
+      copyExtract = extractTree(worktree, fromCommit, ['apps', 'packages'])
+      copyReader = createExportReader({ repoRoot: copyExtract.dir, resolve: resolveIn })
+    }
+    let names = null
+    try {
+      names = new Set(copyReader.exportsOf(kitPath).map(e => e.name))
+    } catch {}
+    exportCache.set(kitPath, names)
+    return names
+  }
+
+  const ctx = {
+    reversal,
+    resolveOld,
+    maps,
+    placeOf,
+    copyExports,
+    suggestHome: p => suggestHome(p, app.slug),
+  }
+
+  // ---- each file
+  const carriedBefore = new Set()
+  try {
+    const before = JSON.parse(readFileSync(path.join(worktree, ITEMS_FILE), 'utf8'))
+    for (const f of before.files ?? []) if (f.carried) carriedBefore.add(f.path)
+  } catch {}
+  const files = []
+  const items = []
+  const writes = new Map()
+  try {
+    const todo = [
+      ...own.map(p => ({ from: p, to: placeOf(p), carried: true })),
+      ...(options.also ?? []).map(p => ({ from: p, to: p, carried: false })),
+    ]
+    for (const f of todo) {
+      const record = { path: f.to, from: f.from, carried: f.carried }
+      files.push(record)
+      const problem = writeProblem(worktree, f.to)
+      if (problem) {
+        record.status = 'refused'
+        record.reason = problem
+        continue
+      }
+      const abs = path.join(worktree, f.to)
+      const present = existsSync(abs)
+      // 1.0's own file at an own file's place: never overwritten. A file an earlier run carried
+      // there is the copy's, and is rewritten in place.
+      if (f.carried && present && kitTarget.has(f.to) && !carriedBefore.has(f.to)) {
+        record.status = 'collision'
+        items.push({
+          id: itemId('collision', `${f.to}\0\0`),
+          kind: 'collision',
+          file: f.to,
+          line: 1,
+          specifier: '',
+          detail: `1.0 has its own ${f.to}; the copy's own file was not carried`,
+        })
+        continue
+      }
+      if (!f.carried && !present) {
+        record.status = 'refused'
+        record.reason = 'not in the worktree'
+        continue
+      }
+      // A carried file is always rewritten from the copy's own text, so a second run computes the
+      // same result and the same item ids; what is on disk is only compared with it.
+      const source = f.carried ? readCopyBlob(f.from) : readFileSync(abs, 'utf8')
+      if (source === null) {
+        record.status = 'refused'
+        record.reason = 'unreadable'
+        continue
+      }
+      const r = rewriteSource({ file: f.to, oldFile: f.from, text: source, ctx })
+      items.push(...r.items)
+      record.counts = r.counts
+      record.items = r.items.length
+      if (f.carried) {
+        record.status = present ? 'pending' : 'carry'
+        writes.set(f.to, {
+          text: r.text,
+          format: r.changed,
+          current: present ? readFileSync(abs, 'utf8') : null,
+        })
+      } else if (r.changed) {
+        record.status = 'rewrite'
+        writes.set(f.to, { text: r.text, format: true, current: source })
+      } else record.status = 'unchanged'
+      if (f.from !== f.to) record.moved = true
+    }
+  } finally {
+    copyExtract?.cleanup()
+  }
+
+  // ---- format what was rewritten with the app's own Biome, then the write checks
+  const toFormat = new Map([...writes].filter(([, w]) => w.format).map(([p, w]) => [p, w.text]))
+  let formatter = 'none'
+  if (
+    toFormat.size > 0 &&
+    options.format !== false &&
+    existsSync(path.join(worktree, 'biome.json'))
+  ) {
+    const appBiome = path.join(worktree, 'node_modules', '.bin', 'biome')
+    const bin = existsSync(appBiome)
+      ? appBiome
+      : path.join(KIT_ROOT, 'node_modules', '.bin', 'biome')
+    formatter = existsSync(appBiome)
+      ? 'the app’s Biome'
+      : 'the workbench’s Biome, the app’s biome.json'
+    const stage = mkdtempSync(path.join(tmpdir(), 'replant-rewrite-'))
+    try {
+      const formatted = biomeFormatter(worktree, stage, { bin })(toFormat, 'rewrite')
+      for (const [p, text] of formatted) writes.get(p).text = text
+    } finally {
+      rmSync(stage, { recursive: true, force: true })
+    }
+  }
+  // A carried file already in the worktree: the same text is unchanged; different text was
+  // edited after the earlier run (an item fixed by hand) and is never overwritten.
+  for (const [p, w] of writes) {
+    const record = files.find(f => f.path === p)
+    if (record?.status !== 'pending') continue
+    record.status = w.current === w.text ? 'unchanged' : 'edited'
+    writes.delete(p)
+  }
+  const ignored = new Set(ignoredWrites(worktree, [...writes.keys()]))
+  for (const p of ignored) {
+    writes.delete(p)
+    const record = files.find(f => f.path === p)
+    if (record) {
+      record.status = 'refused'
+      record.reason = 'git ignores it in the worktree'
+    }
+  }
+  const written = []
+  if (options.apply) {
+    for (const [p, w] of writes) {
+      const abs = path.join(worktree, p)
+      if (!inside(worktree, abs))
+        throw new RewriteError(`refusing to write outside the worktree: ${p}`)
+      if (writeProblem(worktree, p)) continue
+      mkdirSync(path.dirname(abs), { recursive: true })
+      if (!inside(worktree, abs))
+        throw new RewriteError(`refusing to write outside the worktree: ${p}`)
+      writeFileSync(abs, w.text)
+      written.push(p)
+    }
+  }
+  const sortedItems = items.sort((a, b) =>
+    a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.id < b.id ? -1 : 1)
+  )
+  const plan = {
+    copy: {
+      worktree,
+      from,
+      commit: fromCommit,
+      app: { slug: app.slug, display: app.display ?? null },
+    },
+    pin: { version: pin.version, commit: pin.commit },
+    target,
+    maps: { cached: maps.cached ?? null, built: maps.built ?? null },
+    formatter,
+    skipped,
+    files,
+    items: sortedItems,
+    summary: summarise(files, sortedItems),
+    written,
+  }
+  if (options.apply) {
+    const report = path.join(worktree, ITEMS_FILE)
+    mkdirSync(path.dirname(report), { recursive: true })
+    writeFileSync(report, `${JSON.stringify(planJson(plan), null, 2)}\n`)
+  }
+  return plan
+}
+
+/** Counts for the report: files by status, the rewrites, items by kind. */
+export function summarise(files, items) {
+  const byStatus = {}
+  const counts = { specifiers: 0, statements: 0, renamed: 0, reversed: 0 }
+  for (const f of files) {
+    byStatus[f.status] = (byStatus[f.status] ?? 0) + 1
+    for (const k of Object.keys(counts)) counts[k] += f.counts?.[k] ?? 0
+  }
+  const byKind = {}
+  for (const i of items) byKind[i.kind] = (byKind[i.kind] ?? 0) + 1
+  return {
+    files: files.length,
+    byStatus,
+    moved: files.filter(f => f.moved).length,
+    ...counts,
+    items: items.length,
+    byKind,
+  }
+}
+
+/** The plan as JSON: everything but the texts. */
+export function planJson(plan) {
+  return { ...plan }
+}
+
+/** The plan for a person. */
+export function renderPlan(plan, { applied = false } = {}) {
+  const s = plan.summary
+  const out = []
+  out.push(
+    `Replant rewrite: ${plan.copy.app.display ?? plan.copy.app.slug} at ${plan.copy.from} (${plan.copy.commit.slice(0, 12)}), pin ${plan.pin.version ?? plan.pin.commit.slice(0, 12)} → ${plan.target.slice(0, 12)}`
+  )
+  out.push(
+    `Own code files: ${s.files} (${Object.entries(s.byStatus)
+      .map(([k, v]) => `${v} ${k}`)
+      .join(', ')}); ${s.moved} moved to their 1.0 place.`
+  )
+  out.push(
+    `Rewritten: ${s.specifiers} specifier(s), ${s.statements} declaration(s) split or renamed, ${s.renamed} member(s) renamed, ${s.reversed} kit name(s) given back.`
+  )
+  if (plan.skipped.plugin > 0 || plan.skipped.migrations > 0) {
+    out.push(
+      `Left to their own steps: ${plan.skipped.plugin} plugin file(s), ${plan.skipped.migrations} migration file(s).`
+    )
+  }
+  const changing = plan.files.filter(f => f.status === 'carry' || f.status === 'rewrite')
+  if (changing.length > 0) {
+    out.push('', applied ? 'Written:' : 'Would write:')
+    for (const f of changing) {
+      const c = f.counts ?? {}
+      out.push(
+        `  ${f.status === 'carry' ? '+' : '~'} ${f.path}${f.moved ? ` (from ${f.from})` : ''}: ${c.specifiers ?? 0} specifier(s), ${c.statements ?? 0} declaration(s)${f.items ? `, ${f.items} item(s)` : ''}`
+      )
+    }
+  }
+  const refused = plan.files.filter(f => f.status === 'refused')
+  for (const f of refused) out.push(`  ! ${f.path}: ${f.reason}`)
+  for (const f of plan.files.filter(x => x.status === 'edited')) {
+    out.push(`  = ${f.path}: edited since the last run, left as it is`)
+  }
+  if (s.items > 0) {
+    out.push('', `Items: ${s.items}`)
+    for (const [kind, n] of Object.entries(s.byKind).sort()) {
+      out.push(`  ${kind} (${n}): ${ITEM_KINDS[kind] ?? ''}`)
+      for (const i of plan.items.filter(x => x.kind === kind)) {
+        out.push(`    ${i.id} ${i.file}:${i.line} '${i.specifier}' — ${i.detail}`)
+      }
+    }
+  }
+  out.push(
+    '',
+    `Formatter: ${plan.formatter}.${applied ? '' : ' Nothing was written: --apply writes.'}`
+  )
+  return out.join('\n')
+}
+
+export async function main(argv, { out = console.log, err = console.error } = {}) {
+  const args = parseArgs(argv)
+  if (args.error) {
+    err(`error: ${args.error}\n${USAGE}`)
+    return 2
+  }
+  if (args.help) {
+    out(USAGE)
+    return 0
+  }
+  if (!args.worktree) {
+    err(`error: the replant worktree's path is required\n${USAGE}`)
+    return 2
+  }
+  try {
+    const plan = await planRewrite({
+      worktree: args.worktree,
+      kitDir: args.kit,
+      from: args.from,
+      pin: args.pin,
+      to: args.to,
+      also: args.also,
+      apply: args.apply,
+    })
+    if (args.json) out(JSON.stringify(planJson(plan), null, 2))
+    else out(renderPlan(plan, { applied: args.apply }))
+    return 0
+  } catch (e) {
+    if (e instanceof RewriteError) {
+      err(`error: ${e.message}`)
+      return 1
+    }
+    throw e
+  }
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+  process.exitCode = await main(process.argv.slice(2))
+}
