@@ -445,9 +445,10 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           deleted → stays deleted, new → added); an ejected one is refused
 
   remove <id>             uninstall: delete its directories, its barrel lines and its surface.
-                          A plugin package: its package, its scaffold files still as born (changed
-                          ones kept and listed), barrel lines, dependency, surface and lock row;
-                          refused while patched or ejected unless --force-app-owned
+                          A plugin package: its package, its scaffold files still as born, barrel
+                          lines, dependency, surface and lock row; refused while the plugin's
+                          folders hold files you changed or added, while it is patched or ejected,
+                          or when it is the app's own, unless --force-app-owned
     --apply / --allow-dirty
     --archive             first write a --custom migration copying its tables into schema 'archive'
     --force-app-owned     with --apply, also delete files under the plugin's appOwned paths that

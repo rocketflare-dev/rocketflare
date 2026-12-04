@@ -413,7 +413,7 @@ commands through an injected runner. Exit codes: 1 a release or path problem, 6 
 path already there (`exitOf`). Tests: `tests/config/plugin-package-commands.test.ts` over
 `fixtures/plugin-repo.ts` (a plugin repository with three releases and an app to install into).
 
-Fixed at 1.0.0 with the lock: a package plugin's surface carries `package: "plugin-<id>"` and its
+Fixed at 1.0.0 with the lock: a package plugin's surface carries `package`, its package name `@rocketflare/plugin-<id>`, and its
 `anchor` is the package's `plugin.json`; its lock row's `scaffold` maps each scaffold file to
 the hash of the bytes written in this app (translated and formatted); the barrel line for a
 subpath it exports is `@rocketflare/plugin-<id>/<subpath>` (`server`, `ui`, `contracts`, `schema`,

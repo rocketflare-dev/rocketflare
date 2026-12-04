@@ -4134,16 +4134,17 @@ package byte for byte at `packages/plugin-<id>/`, its `scaffold/` translated and
 app (a path the app holds with other bytes refuses, exit 7), one barrel line per subpath it exports
 or file `scaffold.assembly` names (`@rocketflare/plugin-<id>/server`, `…/contracts`, `…/schema`,
 `…/worker`, `…/cli`), `"@rocketflare/plugin-<id>": "workspace:*"` in each consumer's
-`package.json`, the surface (`anchor` the package's `plugin.json`, `package: "plugin-<id>"`) and the
+`package.json`, the surface (`anchor` the package's `plugin.json`, `package` its package name) and the
 lock row (`.rocketflare.lock` `plugins.<id>`, its `scaffold` the hashes of the files as written in
 this app). `--apply` writes them deletes-first and records last, so a run killed between two is
 undone by `git checkout -- . && git clean -fd`; then `pnpm install`, the test tiers, the toml
 declarations, the generated docs and `plugin check`. `upgrade` replaces the package whole, carries
 a `kit:own plugin-<id> patch` with `patchTarget` (refusing, naming hunks), refuses an ejected one,
 and treats the scaffold as `kit:upgrade` does. `remove` deletes the package and the scaffold files
-still as born, unwires, drops the surface and lock row, leaves tables and toml blocks; patched or
-ejected needs `--force-app-owned`. An app's own package (`pnpm plugin add packages/plugin-<id>`)
-has nothing to fetch or verify (`source.repo` `.`, no lock row); `remove` keeps its folder.
+still as born, unwires, drops the surface and lock row, leaves tables and toml blocks; a file the
+app changed or added in the plugin's folders, or a patched or ejected package, needs
+`--force-app-owned` (a plugin folder with no surface fails the app's checks). An app's own package (`pnpm plugin add packages/plugin-<id>`)
+has nothing to fetch or verify (`source.repo` `.`, no lock row); `remove` deletes it only with `--force-app-owned`.
 `plugin export <dir> [--check]` writes a package's `uses`/`hashes` and `release.json`.
 **Package known gaps:** a plugin copied as files is not upgraded to its package major (refused, with
 the manual steps: remove, add, `db:generate` expecting nothing); `--local`, `--rehearse`,

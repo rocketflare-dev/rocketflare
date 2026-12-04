@@ -22,7 +22,7 @@ manual: false
 
   A scaffold path the app already holds with other bytes is refused, with exit 7. The plan is printed; `--apply` writes it.
 - `upgrade` replaces the package whole. It carries a saved `kit:own plugin-<id> patch` across, or refuses and names the hunk. It refuses an ejected package and writes the release's diff. It treats the scaffold as `kit:upgrade` does: an untouched file is replaced; a changed file is left alone, with the diff written; a deleted file stays deleted; a new file is added.
-- `remove` deletes the package and the scaffold files still as born, then unwires the plugin. Changed files, tables and toml blocks are left. A patched or ejected package needs `--force-app-owned`.
+- `remove` deletes the package and the scaffold files still as born, then unwires the plugin. Tables and toml blocks are left. A file the app changed or added in the plugin's folders, a patched or ejected package, and the app's own plugin package all need `--force-app-owned`.
 - `pnpm plugin add packages/plugin-<id>` wires an app's own plugin package, which has nothing to fetch. `pnpm plugin export <dir> [--check]` writes a package's `uses`, `hashes` and `release.json`.
 - A plugin copied as files whose next release is a package is refused by `upgrade`, which prints the manual steps.
 - Library pieces gained parameters, all optional, with behaviour unchanged without them:

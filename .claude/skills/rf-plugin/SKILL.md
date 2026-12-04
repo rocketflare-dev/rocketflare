@@ -306,13 +306,14 @@ what to show the person:
   its release diff written under `.upgrade/plugins/<id>/`. The scaffold: untouched files replaced,
   changed ones left with the release's diff beside them (offer to apply it by hand), deleted ones
   stay deleted. A copied-out file whose original changed is listed with its diff.
-- **remove**: deletes the package and the scaffold files still as born; lists the changed ones it
-  keeps; leaves the tables (say so) and the toml blocks. Patched or ejected: refused unless
-  `--force-app-owned` — ask first, it deletes the patch too.
+- **remove**: deletes the package and the scaffold files still as born; leaves the tables (say
+  so) and the toml blocks. Refused, naming them, while the plugin's folders hold files the person
+  changed or added (offer to move them into a domain of their own first), and while the package
+  is patched or ejected. `--force-app-owned` deletes those too (git keeps them) — ask first.
 - **A plugin copied as files whose next release is a package** is refused with the manual steps
   (remove, add the new major, `db:generate` expecting nothing). Walk them one commit at a time.
 - **The app's own plugin package**: `pnpm plugin add packages/plugin-<id>` wires it (nothing to
-  fetch or verify); `remove` unwires it and keeps the folder. `pnpm plugin export <dir> [--check]`
+  fetch or verify); `remove` deletes it only with `--force-app-owned`. `pnpm plugin export <dir> [--check]`
   writes a package's `plugin.json` `uses`/`hashes` and its `release.json` (the plugin repository's
   CI runs `--check`).
 

@@ -204,7 +204,7 @@ describe('plugin add (a package)', () => {
       id: ID,
       kind: 'plugin',
       anchor: `${PKG}/plugin.json`,
-      package: 'plugin-orders',
+      package: '@rocketflare/plugin-orders',
       paths: [`${PKG}/**`, 'apps/web/src/plugins/orders/**'],
       source: { repo: repo.root, subdir: SUBDIR, version: '1.0.0' },
     })
@@ -434,12 +434,14 @@ describe('plugin upgrade (a package)', () => {
     expect(shown).toContain('patches/plugin-orders.patch  (your patch')
     expect(shown).toContain('ownership plugin-orders dropped')
     expect(plan2.scaffold.removed).toEqual([{ path: EXTRA }])
-    expect(plan2.scaffold.kept).toEqual([{ path: UI }])
+    // The changed file sits in the plugin's own folder: it goes too, acknowledged, git keeps it.
+    expect(plan2.scaffold.forced).toEqual([{ path: UI }])
     expect(apply(t, plan2).exitCode).toBe(0)
     // What stays: the scaffold file the app changed. Everything else as before the add.
     expect(t.git('diff', 'HEAD', '--name-status').trim().split('\n').sort()).toEqual(
       [
         'D\tapps/web/src/plugins/orders/extra.ts',
+        `D\t${UI}`,
         'D\tpatches/plugin-orders.patch',
         ...[...Object.keys(V101), 'release.json'].map(f => `D\t${PKG}/${f}`),
         ...[
@@ -508,6 +510,15 @@ describe('plugin upgrade (a package)', () => {
 })
 
 describe('plugin remove (a package)', () => {
+  it("refuses while the app changed or added a file in the plugin's folders, naming it", () => {
+    const t = installed()
+    t.write('apps/web/src/plugins/orders/mine.ts', 'export const mine = 1\n')
+    commit(t, 'mine')
+    const plan = unchanged(t, () => planRemove(t))
+    expect(plan.refusals[0].code).toBe('app-files')
+    expect(plan.refusals[0].details).toEqual(['apps/web/src/plugins/orders/mine.ts'])
+  })
+
   it('a sealed plugin: everything it wrote, the barrels restored; tables named and left', () => {
     const t = installed()
     const fresh = app()
@@ -556,9 +567,13 @@ describe('an app-owned plugin package', () => {
     expect(JSON.parse(read(t, '.rocketflare.json')).surfaces[0].appOwned).toBe(true)
     expect(packageFindings(t.root, ID, { appOwned: true })).toEqual([])
     commit(t, 'wire')
-    const removal = planRemove(t)
-    expect(removal.writes.some((w: any) => w.path.startsWith(PKG))).toBe(false)
+    // Removing it deletes the app's own code: refused unless acknowledged; git keeps it.
+    expect(unchanged(t, () => planRemove(t)).refusals[0].code).toBe('app-owned')
+    const removal = planRemove(t, true)
+    expect(removal.writes.some((w: any) => w.path === `${PKG}/src/server.ts`)).toBe(true)
     expect(apply(t, removal).exitCode).toBe(0)
+    expect(() => read(t, `${PKG}/src/server.ts`)).toThrow()
+    t.git('checkout', 'HEAD', '--', PKG)
     expect(read(t, `${PKG}/src/server.ts`)).toBe(V100['src/server.ts'])
   })
 })

@@ -157,7 +157,7 @@ export function isPackageSource(has) {
   return has('package.json') && has(PACKAGE_PLUGIN_MANIFEST) && !has(PLUGIN_MANIFEST_FILE)
 }
 
-/** True when a surface records a plugin installed as a package. */
+/** True when a surface records a plugin installed as a package (`package`, its package name). */
 export function isPackageSurface(surface) {
   return typeof surface?.package === 'string' && surface.package !== ''
 }
@@ -306,7 +306,7 @@ export function unsupportedManifestProblems(pluginJson) {
 export function packageState(surface, kitManifest) {
   if (!isPackageSurface(surface)) return null
   if (surface.appOwned) return "package, app's own"
-  const mode = kitManifest?.ownership?.[surface.package]?.mode
+  const mode = kitManifest?.ownership?.[pluginPackageId(surface.id)]?.mode
   return `package, ${mode === 'patch' ? 'patched' : mode === 'eject' ? 'ejected' : 'sealed'}`
 }
 
@@ -390,13 +390,22 @@ function surfacePaths(id, appPaths) {
  * reader of surfaces keeps working: the anchor is the package's `plugin.json`), with `package`, the
  * package id, which is what marks it as a package.
  */
-export function packageSurface({ id, pluginJson, appPaths, kinds, source, today, appOwned }) {
+export function packageSurface({
+  id,
+  pluginJson,
+  packageName = null,
+  appPaths,
+  kinds,
+  source,
+  today,
+  appOwned,
+}) {
   return {
     id,
     kind: 'plugin',
     label: pluginJson.label ?? id,
     anchor: `${packageDirOf(id)}/${PACKAGE_PLUGIN_MANIFEST}`,
-    package: pluginPackageId(id),
+    package: packageName ?? `@rocketflare/${pluginPackageId(id)}`,
     paths: surfacePaths(id, appPaths),
     registries: kinds.map(k => BARRELS[k].file),
     source,
@@ -439,6 +448,7 @@ function newPlan(command, id) {
       appFileThere: [],
       droppedByRelease: [],
       kept: [],
+      forced: [],
     },
     barrels: [],
     dependencies: [],
@@ -805,6 +815,7 @@ export function planPackageAdd(input) {
   const surface = packageSurface({
     id,
     pluginJson,
+    packageName: packageJson?.name ?? null,
     appPaths,
     kinds,
     source: input.source,
@@ -1318,15 +1329,25 @@ export function planPackageRemove(input) {
         `or pnpm plugin remove ${id} --apply --force-app-owned   (delete it with the plugin; git still has it)`,
       ]
     )
+  // The app's own plugin: its package and scaffold are its code, deleted only when acknowledged.
+  if (appOwned && !input.force)
+    return refuse(
+      plan,
+      'app-owned',
+      `${into} is the app's own plugin: removing it deletes its package and the files in its folders`,
+      [],
+      [
+        `pnpm plugin remove ${id} --apply --force-app-owned   (git still has them)`,
+        'or unwire it by hand (its barrel lines and its surface) and keep the folders under another id',
+      ]
+    )
   const texts = new Map()
-  if (!appOwned) {
-    for (const file of trackedUnder(root, into)) put(plan, file, { kind: 'delete' }, 'package')
-    plan.package.files = plan.writes.length
-    if (input.force && mode) {
-      if (existsSync(path.join(root, PATCHES_DIR, `${pkgId}.patch`))) {
-        put(plan, `${PATCHES_DIR}/${pkgId}.patch`, { kind: 'delete' }, 'package')
-        plan.package.patchFile = `${PATCHES_DIR}/${pkgId}.patch`
-      }
+  for (const file of trackedUnder(root, into)) put(plan, file, { kind: 'delete' }, 'package')
+  plan.package.files = plan.writes.length
+  if (input.force && mode) {
+    if (existsSync(path.join(root, PATCHES_DIR, `${pkgId}.patch`))) {
+      put(plan, `${PATCHES_DIR}/${pkgId}.patch`, { kind: 'delete' }, 'package')
+      plan.package.patchFile = `${PATCHES_DIR}/${pkgId}.patch`
     }
   }
   for (const key of copyOuts)
@@ -1334,23 +1355,43 @@ export function planPackageRemove(input) {
       `${key} was copied out to ${ownership.files[key].to}: the copy is the app's and stays; its record goes`
     )
 
-  // Scaffold files at their born hash go; the rest are the app's and stay.
+  // Scaffold files at their born hash go. A file the app changed or added in the plugin's own
+  // folders cannot stay behind (a plugin folder with no surface fails the app's own checks), so
+  // it is deleted only when acknowledged; one elsewhere (a skill) is the app's and stays.
   const lock = readLock(root)
   const row = 'error' in lock ? null : lockPluginRow(lock.lock, pkgId)
-  for (const [rel, born] of Object.entries(row?.scaffold ?? {}).sort(([a], [b]) =>
-    byteOrder(a, b)
-  )) {
+  const born = row?.scaffold ?? {}
+  const roots = SCAFFOLD_ROOTS(id)
+  const inRoots = rel => roots.some(r => rel.startsWith(r))
+  const appFiles = []
+  const candidates = new Set([
+    ...Object.keys(born),
+    ...roots.flatMap(r => trackedUnder(root, r.slice(0, -1))),
+  ])
+  for (const rel of [...candidates].sort(byteOrder)) {
     const app = readEntry(root, rel)
     if (!app || app.kind === 'directory') continue
-    if (scaffoldHash(rel, app.bytes) === born) {
+    if (born[rel] && scaffoldHash(rel, app.bytes) === born[rel]) {
       put(plan, rel, { kind: 'delete' }, 'scaffold')
       plan.scaffold.removed.push({ path: rel })
-    } else plan.scaffold.kept.push({ path: rel })
+    } else if (inRoots(rel)) appFiles.push(rel)
+    else plan.scaffold.kept.push({ path: rel })
   }
-  if (appOwned)
-    plan.notes.push(
-      `${into} and its scaffold are the app's own code: they stay. Delete them by hand if you mean to.`
+  if (appFiles.length > 0 && !input.force)
+    return refuse(
+      plan,
+      'app-files',
+      "the plugin's folders hold files the app changed or added, and a plugin folder cannot outlive its plugin",
+      appFiles,
+      [
+        'move what you want to keep out of those folders (into a domain of your own), commit, and run it again',
+        `or pnpm plugin remove ${id} --apply --force-app-owned   (delete them too; git still has them)`,
+      ]
     )
+  for (const rel of appFiles) {
+    put(plan, rel, { kind: 'delete' }, 'scaffold')
+    plan.scaffold.forced.push({ path: rel })
+  }
 
   const view = packageBarrelView(pluginJson, packageJson)
   for (const e of wiringEdits(root, id, { remove: view })) {
@@ -1425,9 +1466,7 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
   }
   if (plan.command === 'remove')
     section('Deletes', [
-      ...(plan.package.appOwned
-        ? []
-        : [`${packageDirOf(plan.id)}/  ${plan.package.files} file(s)`]),
+      `${packageDirOf(plan.id)}/  ${plan.package.files} file(s)`,
       ...(plan.package.patchFile
         ? [`${plan.package.patchFile}  (your patch: --force-app-owned)`]
         : []),
@@ -1462,8 +1501,12 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
     s.droppedByRelease.map(f => f.path)
   )
   section(
-    'Scaffold you changed: kept (delete by hand if unwanted)',
+    'Kept: yours, outside the plugin’s folders',
     s.kept.map(f => f.path)
+  )
+  section(
+    'Deleted although you changed or added them (--force-app-owned; git keeps them)',
+    s.forced.map(f => f.path)
   )
   section(
     'Copied-out files whose original changed',
@@ -1558,7 +1601,7 @@ export function applyPackagePlan({
     afterWrite?.(i, w.path)
   }
   // A removed package leaves its install links behind: not the release's, not git's.
-  if (plan.command === 'remove' && !plan.package.appOwned) {
+  if (plan.command === 'remove') {
     const dir = path.join(root, packageDirOf(plan.id))
     if (existsSync(dir) && trackedUnder(root, packageDirOf(plan.id)).length === 0)
       rmSync(dir, { recursive: true, force: true })

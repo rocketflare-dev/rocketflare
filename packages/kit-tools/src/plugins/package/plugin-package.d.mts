@@ -66,6 +66,7 @@ export function renderScaffold(
 export function packageSurface(input: {
   id: string
   pluginJson: any
+  packageName?: string | null
   appPaths: readonly string[]
   kinds: readonly string[]
   source: Record<string, unknown>
