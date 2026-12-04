@@ -1625,6 +1625,8 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'database/internal/sql',
     'plugins/internal/plugin-lib',
     'plugins/internal/surface',
+    // The API table and the hash comparison `kit:upgrade` makes against a release's table.
+    'plugins/internal/api-table',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'design/internal/contrast',

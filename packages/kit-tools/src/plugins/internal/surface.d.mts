@@ -161,34 +161,5 @@ export function usesDrift(
   derived: PluginUses | null | undefined
 ): { unrecorded: UsesSymbol[]; unused: UsesSymbol[] }
 
+/** The kit repository's plugin entries' ledger (`docs/ledger/plugin-entries.json`); an app has none. */
 export const PLUGIN_LEDGER_FILE: string
-export interface PluginLedgerRow {
-  kind: string
-  /** Null for a row whose shape depends on the app's registries: never compared. */
-  hash: string | null
-  refs: string[]
-  deprecated: { since: string | null; use: string | null } | null
-}
-export interface PluginLedger {
-  rows: ReadonlyMap<string, PluginLedgerRow>
-  get(entry: string, name: string): PluginLedgerRow | undefined
-}
-/** `docs/ledger/plugin-entries.json`, or null when absent (a copy) or unreadable. */
-export function readPluginLedger(repoRoot: string): PluginLedger | null
-/** `{ "<entry>#<name>": "<hash>" }`: the used rows and every row they reach through `refs`. */
-export function usesHashes(
-  uses: PluginUses | null | undefined,
-  ledger: PluginLedger | null | undefined
-): Record<string, string>
-export interface HashDrift {
-  missing: UsesSymbol[]
-  changed: (UsesSymbol & { own: boolean; through: string[] })[]
-  goneRefs: string[]
-  deprecated: (UsesSymbol & { use: string | null })[]
-}
-/** Recorded `hashes` against this kit's plugin ledger; empty without either. */
-export function hashDrift(
-  uses: PluginUses | null | undefined,
-  recorded: Readonly<Record<string, string>> | null | undefined,
-  ledger: PluginLedger | null | undefined
-): HashDrift

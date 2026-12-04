@@ -1126,6 +1126,9 @@ export const LAYOUT = Object.freeze({
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
     },
     added: {
+      'plugins/internal/api-table.mjs':
+        'the API table every app carries (each kit member a plugin may import, with its signature hash) and the one comparison of a plugin’s recorded hashes with it, which `plugin check|add|upgrade` and `kit:upgrade` make',
+      'plugins/internal/api-table.d.mts': 'with its module',
       'gate/test-tiers.mjs':
         'which kit packages’ tests a checkout collects (every one in the kit, the patched and ejected ones in an app), public: the app’s vitest configs ask it',
       'gate/test-tiers.d.mts': 'with its module',

@@ -91,6 +91,7 @@
       "!packages/kit-platform-cloudflare/worker-runtime.d.ts",
       "!docs/plugin-surface.json",
       "!docs/ledger",
+      "!packages/kit-tools/api.json",
       "!**/dist"
     ]
   },

@@ -431,10 +431,16 @@ says what a hash sees and cannot see).
   `<entry>#<name>` as a plugin spells it. A name re-exported from a package hashes as its package
   row (the generator refuses when the two disagree); a name declared in a declared entry file
   (the barrel's wrappers) is hashed from its own signature, when that is the same under both
-  registries; a name declared in an app file (a composer) has `hash: null`. `pnpm plugin export`
-  records these hashes in a plugin's manifest; `pnpm plugin add|check` compare them. The vendored
-  `example-feature` manifest is pinned to this file: after `pnpm kit:ledger`, run
-  `pnpm plugin export example-feature --in-place`.
+  registries; a name declared in an app file (a composer) has `hash: null`.
+- `packages/kit-tools/api.json`, the **API table**, is written by the same run, from those rows and
+  the public rows of the declared kit packages: every member a plugin may import, its hash, the
+  members it names (resolved by declaration, never by name), and its state (deprecated with its
+  replacement and first release, removed `in` a release, carried forward from the previous
+  release's table at its tag). It ships in kit-tools, so every app has it: `pnpm plugin export`
+  records its hashes in a plugin's manifest (with `hashesFrom`), and `pnpm plugin
+  add|upgrade|check|list` compare them in an app as here (`docs/KIT-API.md`). It is a sealed
+  kit-tools file, so `pnpm kit:manifest` follows. The vendored `example-feature` manifest is pinned
+  to the table: after `pnpm kit:ledger`, run `pnpm plugin export example-feature --in-place`.
 
 ### <a name="release-manifest"></a> The release manifest (`pnpm kit:manifest`)
 
@@ -449,8 +455,10 @@ order, before the commit:
 
 1. `pnpm kit:ledger`, after any change to what a package exports (`pnpm kit:ledger --check` says
    whether one is needed). A layout change comes first: the file in `LAYOUT`
-   (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`.
-2. `pnpm kit:manifest`, after the ledger. The gate's first step, `pnpm kit:verify`, holds this
+   (`scripts/lib/kit-layout.mjs`), then `node scripts/codemod/layout.mjs --write`. The same run
+   writes the API table, `packages/kit-tools/api.json`; when it changed, also run
+   `pnpm plugin export example-feature --in-place`.
+2. `pnpm kit:manifest`, after the ledger and the table (the table is a kit-tools file it hashes). The gate's first step, `pnpm kit:verify`, holds this
    tree to the committed manifest, so a stale one fails the gate and names the files that moved.
 3. The checks: `pnpm gate`, `pnpm kit:ledger --check`, `pnpm kit:ledger --registries`,
    `pnpm kit:boundaries`, `pnpm kit:thin-pages`,

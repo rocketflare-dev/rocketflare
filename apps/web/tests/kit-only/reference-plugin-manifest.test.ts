@@ -12,16 +12,15 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import {
+  apiTableHashes,
+  compareWithApiTable,
+  readApiTable,
+} from '@rocketflare/kit-tools/plugins/internal/api-table'
+import {
   isolationEvidence,
   pluginManifestProblems,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
-import {
-  missingFrom,
-  readLedger,
-  readPluginLedger,
-  usesHashes,
-  usesOf,
-} from '@rocketflare/kit-tools/plugins/internal/surface'
+import { missingFrom, readLedger, usesOf } from '@rocketflare/kit-tools/plugins/internal/surface'
 import { describe, expect, it } from 'vitest'
 import {
   devAliases,
@@ -38,7 +37,8 @@ const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
 describe('the reference plugin manifest', () => {
   /**
    * The vendored reference plugin is the first manifest to carry hashes, and it stays FRESH: its
-   * recorded `uses` is what its source imports and its `hashes` are this checkout's rows. Stale?
+   * recorded `uses` is what its source imports, its `hashes` are this checkout's API table's
+   * (`packages/kit-tools/api.json`), and `hashesFrom` is the release that table belongs to. Stale?
    * Run `pnpm kit:ledger`, then `pnpm plugin export example-feature --in-place`.
    */
   it('keeps the reference plugin manifest fresh: uses and hashes as this checkout derives them', () => {
@@ -46,9 +46,16 @@ describe('the reference plugin manifest', () => {
       readFileSync(path.join(REPO_ROOT, 'apps/web/src/plugins/example-feature/plugin.json'), 'utf8')
     )
     const derived = usesOf(REPO_ROOT, 'example-feature')
+    const table = readApiTable(REPO_ROOT)
     expect(manifest.uses).toEqual(derived)
-    expect(manifest.hashes).toEqual(usesHashes(derived, readPluginLedger(REPO_ROOT)))
+    expect(manifest.hashes).toEqual(apiTableHashes(derived, table))
+    expect(manifest.hashesFrom).toBe(table?.kitVersion)
     expect(Object.keys(manifest.hashes).length).toBeGreaterThan(0)
+    expect(compareWithApiTable(manifest, table)).toMatchObject({
+      status: 'compatible',
+      removed: [],
+      changed: [],
+    })
   })
 
   /** Its `scaffold.hashes` too: each scaffold file as this checkout has it. Stale? `--in-place`. */

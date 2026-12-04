@@ -34,6 +34,12 @@
  * kit type the value has (a return type annotation), or, if the row is the registry itself, add
  * it to `REGISTRY_EXEMPT` with its reason.
  *
+ * **The API table** (`packages/kit-tools/api.json`) is written by the same run, from the same rows:
+ * every member a plugin may import with its hash, the kit-internal types those reach, and what the
+ * last release's table had that this tree has not (`./lib/ledger-api-table.mjs`). It ships in
+ * kit-tools, so every app has it; `--check` holds it like a ledger file. It reads the last release's
+ * table at its tag, so the release tags must be fetched.
+ *
  * Exit codes: 0 ok · 1 error · 2 out of date (`--check`) or a registry leak (`--registries`).
  * `--diff` reports and exits 0, also when the ref shipped no ledger (every release before 1.0.0:
  * "no baseline"); the rule itself is `release-check --unreleased`'s and `kit:release`'s.
@@ -50,13 +56,16 @@ import {
 } from '../packages/kit-tools/src/plugins/internal/surface.mjs'
 import { movedFiles } from './codemod/layout.mjs'
 import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
+import { API_TABLE_FILE, buildApiTable, renderApiTable } from './lib/ledger-api-table.mjs'
 import {
   deprecationHistory,
   diffJson,
   diffLedgers,
   formatDiff,
+  gitRead,
   lastReleasedVersion,
   readLedgerAt,
+  refExists,
   releaseTags,
 } from './lib/ledger-diff.mjs'
 import { packageEntries } from './lib/ledger-entries.mjs'
@@ -313,6 +322,35 @@ export function renderPluginEntries(rows) {
 `
 }
 
+// ---------------------------------------------------------------- the API table
+
+/**
+ * The previous release's API table, `{ version, text }`, or null when that release shipped none
+ * (every release before the table). The previous release is the newest `docs/upgrades/X.Y.Z.md`, as
+ * `--diff` reads it. Throws when its tag does not resolve: a clone without tags would otherwise
+ * write a table that forgot every removal.
+ */
+export function priorApiTable(repoRoot = REPO_ROOT, { git = gitRead } = {}) {
+  const version = lastReleasedVersion(repoRoot)
+  if (!version) return null
+  if (!refExists(repoRoot, version, { git })) {
+    throw new Error(
+      `the last release, ${version}, does not resolve here — fetch the release tags (git fetch --tags): the API table carries its removals forward`
+    )
+  }
+  const text = git(repoRoot, ['show', `${version}:${API_TABLE_FILE}`])
+  return text === null ? null : { version, text }
+}
+
+/** The table's file and a one-line account of it. */
+export function apiTableOutput({ pluginRows, packageRows, prior }) {
+  const table = buildApiTable({ pluginRows, packageRows, prior })
+  const text = renderApiTable(table)
+  const c = table.counts
+  const line = `api table: ${c.members} members (${c.fromPluginEntries} plugin-entry rows, ${c.fromPackages} public package rows; ${c.unhashedMembers} name only), ${c.through} kit-internal types reached, ${c.unhashedRefs} reached types no ledger row hashes, ${c.deprecated} deprecated, ${c.removed} removed${prior ? ` (since ${prior.version})` : ' (no earlier table)'}; ${Buffer.byteLength(text)} bytes`
+  return { file: API_TABLE_FILE, text, line, table }
+}
+
 // ---------------------------------------------------------------- reporting
 
 function formatTimings(timings) {
@@ -458,11 +496,18 @@ function main(argv) {
   outputs.push([PLUGIN_LEDGER_FILE, renderPluginEntries(plugin.rows)])
   const c = plugin.counts
   const pluginLine = `plugin entries: ${plugin.modules} modules, ${plugin.rows.length} rows — hashed ${c.package} as their package row, ${c.entry} from a declared entry's own signature; no hash: ${c.other} declared in an app file, ${c.registry} registry-shaped, ${c.fallback} unwritable`
+  // The API table, from the same rows (its own block above).
+  const api = apiTableOutput({
+    pluginRows: plugin.rows,
+    packageRows: result.rows,
+    prior: priorApiTable(),
+  })
+  outputs.push([api.file, api.text])
   const stale = staleOutputs(outputs, file => {
     const abs = path.join(REPO_ROOT, file)
     return existsSync(abs) ? readFileSync(abs, 'utf8') : null
   })
-  const timing = `${formatTimings(result.timings)}\n${pluginLine}`
+  const timing = `${formatTimings(result.timings)}\n${pluginLine}\n${api.line}`
   if (check) {
     if (stale.length === 0) {
       console.log(`✔ the ledger is up to date (${result.rows.length} rows)\n${timing}`)
@@ -489,6 +534,9 @@ function main(argv) {
   }
   mkdirSync(path.join(REPO_ROOT, LEDGER_DIR), { recursive: true })
   for (const [file, text] of stale) writeFileSync(path.join(REPO_ROOT, file), text)
+  if (stale.some(([file]) => file === API_TABLE_FILE)) {
+    console.log(`  ${API_TABLE_FILE} changed: run \`pnpm kit:manifest\` next (it lists the file)`)
+  }
   console.log(
     `${stale.length > 0 ? `✔ wrote ${stale.length} ledger file(s)` : '✔ the ledger is up to date'} (${result.rows.length} rows)\n${timing}`
   )
