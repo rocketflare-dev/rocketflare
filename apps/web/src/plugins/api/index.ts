@@ -478,14 +478,19 @@ export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
 }
 
 /**
- * Sign people in and provision them as this plugin, with the "SSO required" check over the app's
- * units.
+ * Sign people in and provision them as this plugin, with the "SSO required" check the app's
+ * sign-in routes ask (`units/sso`). That reads the unit list, which imports every plugin, and
+ * every plugin imports this barrel, so it is imported when a sign-in asks, never at load.
  *
- * @deprecated Use `identityFor` from `@rocketflare/kit-sdk/identity`: the same, on a request the
- * app mounted (its unit list and contracts set).
+ * @deprecated Use `identityFor` from `@rocketflare/kit-sdk/identity`: the same, asking the policy
+ * of the request's own units.
  */
 export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
-  return identityForIn(withHostUnits(c), pluginId)
+  const [db, config, logger] = [c.get('db'), c.get('config'), c.get('logger')]
+  return identityForIn(withHostUnits(c), pluginId, async emails => {
+    const { ssoDecisionFor } = await import('../../units/sso')
+    return ssoDecisionFor(db, config, emails, logger)
+  })
 }
 
 /**

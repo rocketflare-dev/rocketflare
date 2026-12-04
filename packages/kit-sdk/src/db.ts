@@ -14,7 +14,7 @@
 
 import type { RegisteredSchema } from '@rocketflare/kit-core/db/client'
 import type { Tenant } from '@rocketflare/kit-core/schema'
-import type { Database, PluginContext } from './types'
+import type { PluginContext } from './types'
 
 /**
  * The driver seam, for a plugin (`packages/kit-core/src/db/README.md`). The app runs on two drivers
@@ -51,7 +51,7 @@ export type AllTables = RegisteredSchema
  * you have never heard of. Build nothing that assumes a name you did not declare. A query over it
  * has no tenant predicate unless you add one. Your own tables come from your own schema module.
  */
-export function allTables(db: Database): AllTables {
+export function allTables(db: { readonly _: { readonly fullSchema: AllTables } }): AllTables {
   return db._.fullSchema
 }
 

@@ -344,7 +344,10 @@ describe('the move leaves plugin trees alone', () => {
     expect(leavesStub('kit-contracts', 'packages/shared/src/ai/decisions.ts')).toBe(false)
     expect(leavesStub('kit-core', 'apps/web/src/db/client.ts')).toBe(false)
   })
-  it('kept the vendored plugin on the old import paths, which the stubs serve', () => {
+  // The move kept the vendored plugin on the old import paths, which the stubs serve. Since then
+  // the plugin calls the kit-sdk forms of the members the app writes (a sealed plugin cannot import
+  // an app file), so it names kit-sdk, a declared entry, and still no other kit package.
+  it('kept the vendored plugin on the old import paths, but for the kit-sdk forms', () => {
     const roots = [
       'apps/web/src/plugins/example-feature',
       'apps/cli/src/plugins/example-feature',
@@ -357,7 +360,7 @@ describe('the move leaves plugin trees alone', () => {
     const files = roots.flatMap(walk).filter(f => /\.tsx?$/.test(f))
     expect(files.length).toBeGreaterThan(20)
     const byName = files.filter(f =>
-      /from '@rocketflare\/kit-/.test(readFileSync(path.join(REPO_ROOT, f), 'utf8'))
+      /from '@rocketflare\/kit-(?!sdk\/)/.test(readFileSync(path.join(REPO_ROOT, f), 'utf8'))
     )
     expect(byName).toEqual([])
   })

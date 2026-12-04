@@ -100,7 +100,7 @@
     "kit-sdk/./db#SeedCtx": { "kind": "interface", "tier": "public", "hash": "c1311034fcea", "refs": ["PluginContext"] },
     "kit-sdk/./db#Tenant": { "kind": "type", "tier": "public", "hash": "c48cbf19e10b", "refs": [] },
     "kit-sdk/./db#affected": { "kind": "function", "tier": "public", "hash": "e0c82d6af1d2", "refs": [] },
-    "kit-sdk/./db#allTables": { "kind": "function", "tier": "public", "hash": "39f619a63a69", "refs": ["AllTables","Database"] },
+    "kit-sdk/./db#allTables": { "kind": "function", "tier": "public", "hash": "4cbefede70cd", "refs": ["AllTables"] },
     "kit-sdk/./db#containsPattern": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-sdk/./db#escapeLike": { "kind": "function", "tier": "public", "hash": "88e09c945565", "refs": [] },
     "kit-sdk/./db#isUniqueViolation": { "kind": "function", "tier": "public", "hash": "eb90a88246d3", "refs": [] },
