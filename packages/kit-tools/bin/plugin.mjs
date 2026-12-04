@@ -175,6 +175,31 @@ import {
   usesOf,
 } from '../src/plugins/internal/surface.mjs'
 import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
+import {
+  applyPackagePlan,
+  copyPackageRelease,
+  exitOf,
+  exportPackage,
+  fetchPackageRelease,
+  installedPackage,
+  isPackageSource,
+  isPackageSurface,
+  PACKAGE_PLUGIN_MANIFEST,
+  packageBarrelKinds,
+  packageBarrelView,
+  packageDirOf,
+  packageFindings,
+  packageState,
+  packageUses,
+  planPackageAdd,
+  planPackageRemove,
+  planPackageUpgrade,
+  pluginWorkDir,
+  readPackageRelease,
+  renderPackagePlan,
+  unsupportedManifestProblems,
+  writeDiffs,
+} from '../src/plugins/package/plugin-package.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
 import {
@@ -212,6 +237,8 @@ import {
   stripIndexLines,
   translateBlock,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
+import { biomeFormatter } from '../src/upgrade/upgrade-plan.mjs'
+import { verifyTree } from '../src/upgrade/verify-lib.mjs'
 
 /** A bare `X.Y.Z`. There is no range language left anywhere in the plugin lifecycle. */
 const BARE_VERSION = /^\d+\.\d+\.\d+$/
@@ -398,6 +425,12 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           from the hash it recorded (read the kit's release notes first). Never
                           past a member this kit removed
 
+                          A PLUGIN PACKAGE (plugin.json beside package.json) is fetched, checked
+                          against its own release.json and installed at packages/plugin-<id>/, its
+                          scaffold laid into the app in the app's names; every write is planned
+                          first. \`add packages/plugin-<id>\` wires the app's own package (nothing to
+                          fetch or verify)
+
   upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
                           and move the host's dependencies to what the new release declares
     --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty / --accept-changed
@@ -407,7 +440,16 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
     --continue           after an --apply that left rejects: once every *.rej is resolved and
                           deleted, finish it — re-apply the idempotent parts and stamp the surface
 
-  remove <id>             uninstall: delete its directories, its barrel lines and its surface
+                          A plugin package: the package replaced whole, a \`kit:own\` patch carried
+                          across (refused, naming the hunks, when it does not apply), the scaffold
+                          by the kit's rule (untouched → replaced, changed → left with the diff,
+                          deleted → stays deleted, new → added); an ejected one is refused
+
+  remove <id>             uninstall: delete its directories, its barrel lines and its surface.
+                          A plugin package: its package, its scaffold files still as born, barrel
+                          lines, dependency, surface and lock row; refused while the plugin's
+                          folders hold files you changed or added, while it is patched or ejected,
+                          or when it is the app's own, unless --force-app-owned
     --apply / --allow-dirty
     --archive             first write a --custom migration copying its tables into schema 'archive'
     --force-app-owned     with --apply, also delete files under the plugin's appOwned paths that
@@ -425,6 +467,8 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
                           warn when scaffold.hashes no longer match the scaffold files (re-export
                           before a release). Never in an app, where a differing file is its edit
 
+  export <dir> [--check]  a plugin package folder: write plugin.json \`uses\`/\`hashes\` and its
+                          release.json; --check writes nothing and exits 1 when either is stale
   export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
                           its manifest records \`uses\` re-derived from the source, written to the
                           release manifest AND the anchor copy in the tree, so the two agree.
@@ -469,6 +513,7 @@ export function parseArgs(argv) {
     continue: false,
     available: false,
     inPlace: false,
+    check: false,
     hashes: null,
     acceptChanged: false,
   }
@@ -497,6 +542,7 @@ export function parseArgs(argv) {
     else if (a === '--json') args.json = true
     else if (a === '--available') args.available = true
     else if (a === '--in-place') args.inPlace = true
+    else if (a === '--check') args.check = true
     else if (a === '--source') args.source = true
     else if (a === '--hashes') args.hashes = true
     else if (a === '--no-hashes') args.hashes = false
@@ -1040,6 +1086,7 @@ function cmdAdd(args, host) {
     args.subdir = resolved.subdir
   }
   const source = openSource(resolved?.spec ?? spec, args)
+  if (isPackageAt(source)) return cmdAddPackage(args, host, source)
   if (!source.has(PLUGIN_MANIFEST_FILE)) {
     stop(
       5,
@@ -1525,6 +1572,7 @@ function cmdUpgrade(args, host) {
   const id = args.positional[0]
   if (!id) stop(2, 'error: upgrade needs a plugin id', '', USAGE)
   const surface = findSurface(host, id)
+  if (isPackageSurface(surface)) return cmdUpgradePackage(args, host, surface)
   const source = surface.source ?? {}
 
   // A vendored plugin ships INSIDE the kit, so its history is the kit's history and porting it
@@ -1614,6 +1662,14 @@ function cmdUpgrade(args, host) {
     return 0
   }
   const toVersion = parseReleaseTag(to)?.version ?? null
+  // The next major may be a plugin package: a different shape, never ported over the tree.
+  const packageAtTarget = name => m.tryShow(to, subdir === '' ? name : `${subdir}/${name}`).ok
+  if (
+    packageAtTarget(PACKAGE_PLUGIN_MANIFEST) &&
+    packageAtTarget('package.json') &&
+    !packageAtTarget(PLUGIN_MANIFEST_FILE)
+  )
+    return refuseTreeToPackage(id, surface, toVersion ?? to)
 
   const notes = notesBetween(m, to, {
     after: source.version ?? null,
@@ -2478,6 +2534,18 @@ function cmdRemove(args, host) {
   const id = args.positional[0]
   if (!id) stop(2, 'error: remove needs a plugin id', '', USAGE)
   const surface = findSurface(host, id)
+  if (isPackageSurface(surface)) {
+    const dependents = host.plugins.filter(
+      p => p.id !== id && (p.requires?.plugins ?? []).some(r => parsePluginRequirement(r).id === id)
+    )
+    if (dependents.length > 0) {
+      warn(
+        `error: ${dependents.map(d => `'${d.id}'`).join(', ')} require '${id}'. Remove them first.`
+      )
+      return 6
+    }
+    return cmdRemovePackage(args, host, surface)
+  }
   if (args.apply) requireClean(args)
 
   // A plugin another plugin depends on is not removable, and the check is not advisory: the
@@ -2715,7 +2783,15 @@ function tomlMigrationTags() {
 function cmdList(args, host) {
   if (args.available) return cmdListAvailable(args, host)
   const api = new Map(host.plugins.map(s => [s.id, apiFit(s)]))
-  out(...renderList(host.plugins, { sidecarIds: host.sidecarIds, api }))
+  // A shape column only once a plugin package is installed: a tree-only app lists as it did.
+  const raw = rawKitManifest(host)
+  const kinds = new Map(
+    host.plugins.flatMap(s => {
+      const state = packageState(s, raw)
+      return state ? [[s.id, state]] : []
+    })
+  )
+  out(...renderList(host.plugins, { sidecarIds: host.sidecarIds, api, kinds }))
   return 0
 }
 
@@ -3300,6 +3376,13 @@ function cmdCheck(args, host) {
       continue
     }
     anchors.push({ surface: s, source: anchorSource, manifest: anchor })
+
+    // A plugin package is held to the package rules, its lock row and its barrel lines; the rules
+    // below are about a plugin copied into the app's tree.
+    if (isPackageSurface(s)) {
+      checkPackagePlugin(s, anchor, add, host)
+      continue
+    }
 
     // Every field, naming the field and its legal values.
     for (const p of pluginManifestProblems(anchor)) {
@@ -3931,6 +4014,17 @@ function cmdCheck(args, host) {
  */
 function cmdExport(args, host) {
   const [id, dir] = args.positional
+  // A plugin package: its folder (in a plugin repository), or the app's own one by id.
+  const packageDir =
+    args.positional.length === 1 &&
+    existsSync(path.resolve(id)) &&
+    statSync(path.resolve(id)).isDirectory()
+      ? path.resolve(id)
+      : host.plugins.find(p => p.id === id && isPackageSurface(p))
+        ? abs(packageDirOf(id))
+        : null
+  if (packageDir) return cmdExportPackage(packageDir, args)
+  if (args.check) stop(2, 'error: --check is for a plugin package folder: export <dir> --check')
   if (args.inPlace) return exportInPlace(id, host, args)
   if (!id || !dir) stop(2, 'error: export needs a plugin id and a target directory', '', USAGE)
   const surface = findSurface(host, id)
@@ -4083,6 +4177,425 @@ function exportInPlace(id, host, args) {
 }
 
 // ---------------------------------------------------------------- main
+
+// ---------------------------------------------------------------- plugin packages
+
+/**
+ * A plugin release that is a sealed package (`packages/plugin-<id>/` plus a scaffold) goes through
+ * `src/plugins/package/plugin-package.mjs`: every write planned and checked before the first one,
+ * the package verified against its own `release.json`, the scaffold by the kit's rule. These
+ * functions only open the sources, print the plan and run it.
+ */
+const today = () => new Date().toISOString().slice(0, 10)
+const runCommand = (cmd, argv) => spawnSync(cmd, argv, { cwd: REPO_ROOT, stdio: 'inherit' })
+const packageFormatter = work => biomeFormatter(REPO_ROOT, path.join(work, 'stage'))
+/** The raw `.rocketflare.json` (never the sidecar-merged view): ownership and surfaces as written. */
+const rawKitManifest = host => JSON.parse(readFileSync(host.manifestPath, 'utf8'))
+
+/** `{ plan, work }` printed (or as JSON), and applied when `--apply`. The exit code. */
+function finishPackagePlan(args, host, plan, { work, source }) {
+  if (args.json) {
+    const { writes, diffs, ...rest } = plan
+    out(
+      JSON.stringify(
+        {
+          ...rest,
+          writes: writes.map(w => ({ path: w.path, kind: w.kind, section: w.section })),
+          diffs: diffs.map(d => d.path),
+          commands: plan.commands.map(c =>
+            [c.cmd === process.execPath ? 'node' : c.cmd, ...c.args].join(' ')
+          ),
+        },
+        null,
+        2
+      )
+    )
+  } else out(...renderPackagePlan(plan, { label: host.label, source }))
+  if (plan.status === 'refused') {
+    if (work && plan.diffs.length > 0) writeDiffs(work, plan)
+    return exitOf(plan)
+  }
+  if (!args.apply) {
+    if (!args.json) out('', 'Plan only: nothing written. Re-run with --apply to carry it out.')
+    return 0
+  }
+  const { exitCode } = applyPackagePlan({
+    root: REPO_ROOT,
+    plan,
+    run: runCommand,
+    log: args.json ? () => {} : out,
+    warn,
+    allowDirty: args.allowDirty,
+    work,
+  })
+  if (exitCode !== 0) return exitCode
+  return auditAfterApply(args)
+}
+
+/**
+ * A release of package plugin `id` from `repo` (`subdir` in it) at `ref` (the newest release when
+ * null): mirrored and extracted (`fetchPackageRelease`), or, for a working folder named with no
+ * ref, copied (`copyPackageRelease`). `{ release, ref, commit, work }`; a fetch problem is a release
+ * problem, refused by the plan.
+ */
+function packageReleaseAt({ repo, subdir, ref, id, args, local = false }) {
+  if (local) {
+    const from = path.resolve(repo, subdir)
+    const got = copyPackageRelease({ root: REPO_ROOT, from, id })
+    if ('problems' in got)
+      return { release: { id, problems: got.problems }, ref: null, commit: null, work: null }
+    const { quiet } = makeGit(path.resolve(repo))
+    const head = quiet(['rev-parse', 'HEAD'])
+    return {
+      release: readPackageRelease(got, { id }),
+      ref: null,
+      commit: head.ok ? head.out.trim() : null,
+      work: got.work,
+    }
+  }
+  const m = ensureMirror(repo, pluginMirrorDir(repo), { fetch: args.fetch, cwd: REPO_ROOT, warn })
+  const manifest = subdir === '' ? PACKAGE_PLUGIN_MANIFEST : `${subdir}/${PACKAGE_PLUGIN_MANIFEST}`
+  const at = m.releaseRef(id, ref) ?? m.latestTagFor(id, { manifest }) ?? 'HEAD'
+  if (!m.resolves(at)) stop(1, `error: '${at}' is not in ${repo}`)
+  const got = fetchPackageRelease({ root: REPO_ROOT, gitDir: m.dir, ref: at, subdir, id })
+  if ('problems' in got)
+    return { release: { id, problems: got.problems }, ref: at, commit: m.commitOf(at), work: null }
+  return {
+    release: readPackageRelease(got, { id, version: parseReleaseTag(at)?.version ?? null }),
+    ref: at,
+    commit: got.commit,
+    work: got.work,
+  }
+}
+
+/** `plugin add` for a source that is a plugin package. */
+function cmdAddPackage(args, host, source) {
+  const pluginJson = JSON.parse(source.read(PACKAGE_PLUGIN_MANIFEST).toString('utf8'))
+  const id = pluginJson.id
+  const idProblem = pluginIdProblem(id)
+  if (idProblem) stop(1, `error: ${PACKAGE_PLUGIN_MANIFEST}: ${idProblem}`)
+  if (args.local)
+    stop(
+      2,
+      'error: --local is for a plugin copied into the app; a plugin package is recorded in .rocketflare.json and its lock row in .rocketflare.lock'
+    )
+  const at = path.resolve(source.origin, source.subdir ?? '')
+  const appOwned =
+    source.kind === 'local' &&
+    at === abs(packageDirOf(id)) &&
+    !existsSync(path.join(at, 'release.json'))
+  const repo = pluginJson.repo ?? source.remote ?? (source.kind === 'local' ? source.origin : null)
+  const sourceRecord = {
+    repo: appOwned ? '.' : repo,
+    subdir: appOwned ? packageDirOf(id) : (source.subdir ?? ''),
+    version: pluginJson.version ?? null,
+    commit: null,
+  }
+  let got
+  if (appOwned) {
+    got = {
+      release: {
+        id,
+        appOwned: true,
+        dir: REPO_ROOT,
+        files: walk(at).filter(f => !f.startsWith('node_modules/')),
+        pluginJson,
+        packageJson: JSON.parse(readFileSync(path.join(at, 'package.json'), 'utf8')),
+        problems: [],
+      },
+      work: pluginWorkDir(REPO_ROOT, id, 'app'),
+      commit: null,
+    }
+  } else if (source.kind === 'local') {
+    got = packageReleaseAt({
+      repo: source.origin,
+      subdir: source.subdir ?? '',
+      ref: null,
+      id,
+      args,
+      local: true,
+    })
+  } else {
+    got = packageReleaseAt({
+      repo: source.origin,
+      subdir: source.subdir ?? '',
+      ref: source.ref,
+      id,
+      args,
+    })
+  }
+  sourceRecord.commit = got.commit
+  if (!appOwned && got.release.manifest) sourceRecord.version = got.release.manifest.plugin.version
+  // The floor and the plugins it needs, then the API table: both before a byte is written.
+  const pj = got.release.pluginJson ?? pluginJson
+  const requirements = checkRequirements({
+    requires: pj.requires,
+    minKit: floorOf(pj),
+    uses: null,
+    kitVersion: host.kitVersion,
+    presentSurfaces: host.presentSurfaces,
+    installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
+  })
+  if (requirements.length > 0) {
+    warn(
+      `error: ${id} cannot be installed here:`,
+      ...requirements.map(p => `  ✖ ${p}`),
+      '',
+      'Nothing written.'
+    )
+    return 6
+  }
+  const dir = got.release.dir
+  const api =
+    appOwned || !got.release.manifest
+      ? null
+      : apiCompatibility(
+          pj,
+          () =>
+            Object.keys(got.release.manifest.packages[`plugin-${id}`].files).map(f => ({
+              path: `${packageDirOf(id)}/${f}`,
+              text: readFileSync(path.join(dir, packageDirOf(id), f), 'utf8'),
+            })),
+          args
+        )
+  const work = got.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
+  const plan = planPackageAdd({
+    root: REPO_ROOT,
+    release: got.release,
+    names: host.names,
+    format: packageFormatter(work),
+    api,
+    source: sourceRecord,
+    today: today(),
+    recordsFile: path.relative(REPO_ROOT, host.manifestPath),
+    installedIds: host.plugins.map(p => p.id),
+  })
+  return finishPackagePlan(args, host, plan, {
+    work,
+    source: appOwned
+      ? `${packageDirOf(id)} (the app's own)`
+      : `${source.origin}${got.ref ? `@${got.ref}` : ''}`,
+  })
+}
+
+/** `plugin upgrade` for a plugin installed as a package. */
+function cmdUpgradePackage(args, host, surface) {
+  const id = surface.id
+  if (args.apply) requireClean(args)
+  if (surface.appOwned || surface.source?.repo === '.') {
+    out(
+      `${id} is the app's own plugin package (${packageDirOf(id)}): there is no release to upgrade from. Edit it in place.`
+    )
+    return 0
+  }
+  if (args.continue || args.rehearse || args.from)
+    stop(
+      2,
+      'error: --continue, --rehearse and --from are for a plugin copied into the app, not a plugin package'
+    )
+  const installed = installedPackage(REPO_ROOT, id)
+  if ('error' in installed) stop(1, `error: ${installed.error}`)
+  const repo = surface.source?.repo
+  const subdir = (surface.source?.subdir ?? '').replace(/^\/|\/$/g, '')
+  if (!repo) stop(3, `error: ${id} records no source repo, so there is nothing to upgrade from.`)
+  const local =
+    existsSync(repo) && !existsSync(path.join(repo, '.git')) && !existsSync(path.join(repo, 'HEAD'))
+  const target = packageReleaseAt({ repo, subdir, ref: args.to, id, args, local })
+  if (
+    target.release.manifest &&
+    target.release.manifest.plugin.version === installed.manifest.plugin.version
+  ) {
+    out(`${id} is already at ${installed.manifest.plugin.version} — nothing to do.`)
+    return 0
+  }
+  const kitManifest = rawKitManifest(host)
+  const pkgId = `plugin-${id}`
+  // A patch maps across from the release it was made on: fetch that one too.
+  const patched = kitManifest.ownership?.[pkgId]?.mode === 'patch'
+  const base =
+    patched && surface.source?.commit && !local
+      ? packageReleaseAt({ repo, subdir, ref: surface.source.commit, id, args }).release
+      : null
+  const pj = target.release.pluginJson ?? {}
+  const api = target.release.manifest
+    ? apiCompatibility(
+        pj,
+        () =>
+          Object.keys(target.release.manifest.packages[pkgId].files).map(f => ({
+            path: `${packageDirOf(id)}/${f}`,
+            text: readFileSync(path.join(target.release.dir, packageDirOf(id), f), 'utf8'),
+          })),
+        args
+      )
+    : null
+  const work = target.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
+  const plan = planPackageUpgrade({
+    root: REPO_ROOT,
+    id,
+    installed,
+    target: target.release,
+    base,
+    names: host.names,
+    format: packageFormatter(work),
+    api,
+    verify: verifyTree(REPO_ROOT),
+    kitManifest,
+    today: today(),
+    source: { repo, commit: target.commit },
+    recordsFile: path.relative(REPO_ROOT, host.manifestPath),
+  })
+  return finishPackagePlan(args, host, plan, {
+    work,
+    source: `${repo}${target.ref ? `@${target.ref}` : ''}`,
+  })
+}
+
+/** `plugin remove` for a plugin installed as a package. */
+function cmdRemovePackage(args, host, surface) {
+  const id = surface.id
+  if (args.apply) requireClean(args)
+  const work = pluginWorkDir(REPO_ROOT, id, 'remove')
+  const plan = planPackageRemove({
+    root: REPO_ROOT,
+    id,
+    surface,
+    format: packageFormatter(work),
+    force: args.forceAppOwned,
+    kitManifest: rawKitManifest(host),
+    recordsFile: path.relative(REPO_ROOT, host.manifestPath),
+  })
+  return finishPackagePlan(args, host, plan, { work, source: null })
+}
+
+/**
+ * A plugin installed as a copied tree whose next release is a package: not ported in this kit.
+ * The steps that are safe by hand, said exactly.
+ */
+function refuseTreeToPackage(id, surface, to) {
+  warn(
+    `error: ${id}'s release ${to} is a plugin package (packages/plugin-${id}/), and ${id} is installed here as a copied tree (${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/).`,
+    'An upgrade does not move a plugin from one shape to the other: what the app changed in the tree has no place to go in a sealed package.',
+    '',
+    'By hand, in this order (each step is one commit git can undo):',
+    `  1. git diff the tree against its release to keep what you changed: pnpm plugin upgrade ${id} --to <its installed release> shows nothing to do when it is clean`,
+    `  2. pnpm plugin remove ${id} --apply            (removes the tree, barrels and surface; tables stay)`,
+    `  3. pnpm plugin add ${surface.source?.repo ?? '<repo>'}@${to}${surface.source?.subdir ? ` --subdir ${surface.source.subdir}` : ''}   (read the plan), then the same with --apply`,
+    `  4. pnpm db:generate --name plugin-${id}       (expected empty: the tables keep their names; read any SQL before db:migrate)`,
+    '  5. carry your changes into the scaffold files under apps/web/src/plugins/<id>/ (they are yours), or `pnpm kit:own plugin-<id> patch` for the package',
+    '',
+    'Nothing written.'
+  )
+  return 1
+}
+
+/**
+ * `plugin export <dir>` for a plugin package: `plugin.json` gets `uses` (every kit package entry
+ * its code imports), `hashes` and `hashesFrom` from this kit's API table; `release.json` is built
+ * by `buildPluginRelease` over the files as they will be committed. `--check` writes nothing and
+ * exits 1 when either would change: the plugin repository's CI step.
+ */
+function cmdExportPackage(dir, args) {
+  const has = rel => existsSync(path.join(dir, rel))
+  if (!isPackageSource(has))
+    stop(
+      2,
+      `error: ${dir} is not a plugin package (a plugin.json beside a package.json, no ${PLUGIN_MANIFEST_FILE})`
+    )
+  const uses = packageUses(dir, moduleImports)
+  const { table, reason } = apiTable()
+  if (args.hashes === true && !table)
+    stop(1, `error: --hashes needs this kit's API table, and there is none: ${reason}.`)
+  const hashes = args.hashes === false || !table ? null : apiTableHashes(uses, table)
+  let result
+  try {
+    result = exportPackage(dir, {
+      uses,
+      hashes,
+      hashesFrom: hashes ? table.kitVersion : null,
+      write: !args.check,
+    })
+  } catch (err) {
+    stop(1, `error: ${err instanceof Error ? err.message : String(err)}`)
+  }
+  const near = path.relative(process.cwd(), dir)
+  const where = near === '' ? '.' : near.startsWith('..') ? dir : near
+  if (args.check) {
+    if (result.changed.length === 0) {
+      out(`✔ ${where}: plugin.json and release.json are current`)
+      return 0
+    }
+    warn(
+      `error: ${where}: ${result.changed.join(' and ')} would change — run \`pnpm plugin export ${where}\` and commit`
+    )
+    return 1
+  }
+  out(
+    result.changed.length === 0
+      ? `✔ ${where}: nothing to change`
+      : `✔ ${where}: ${result.changed.join(' and ')} written (${Object.keys(uses).length} kit entries used${hashes ? `, ${Object.keys(hashes).length} hashes` : ''})`
+  )
+  return 0
+}
+
+/** `plugin check` for one installed plugin package: findings through `add`, as the tree checks report. */
+function checkPackagePlugin(s, anchor, add, host) {
+  const id = s.id
+  for (const f of packageFindings(REPO_ROOT, id, { appOwned: Boolean(s.appOwned) })) {
+    add(f.severity, f.key, { file: f.file, problem: f.problem, fix: f.fix })
+  }
+  for (const problem of unsupportedManifestProblems(anchor)) {
+    add('fail', `${id}:manifest`, { file: s.anchor, problem, fix: 'that is a bug in the plugin' })
+  }
+  let packageJson = {}
+  try {
+    packageJson = JSON.parse(readFileSync(abs(`${packageDirOf(id)}/package.json`), 'utf8'))
+  } catch {}
+  const view = packageBarrelView(anchor, packageJson)
+  for (const kind of packageBarrelKinds(view)) {
+    const text = readFileSync(abs(BARRELS[kind].file), 'utf8')
+    if (!hasBarrelLine(text, kind, id, view)) {
+      add('fail', `${id}:barrel:${kind}`, {
+        file: BARRELS[kind].file,
+        problem: `does not wire '${id}'`,
+        fix: `add: ${barrelLines(kind, id, view).join(' / ')}`,
+      })
+    }
+  }
+  for (const problem of checkRequirements({
+    requires: anchor.requires,
+    minKit: floorOf(anchor),
+    kitVersion: host.kitVersion,
+    presentSurfaces: host.presentSurfaces,
+    installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
+  })) {
+    add('fail', `${id}:requires`, {
+      file: s.anchor,
+      problem,
+      fix: 'install what it needs, or an earlier release of it',
+    })
+  }
+  const { table } = apiTable()
+  if (table && recordsHashes(anchor)) {
+    const r = compareWithApiTable({ uses: anchor.uses, hashes: anchor.hashes }, table)
+    for (const f of r.removed) {
+      add('fail', `${id}:api:${f.entry}#${f.symbol}`, {
+        file: s.anchor,
+        problem: `uses ${f.entry} :: ${f.symbol}, which this kit does not have`,
+        fix: `upgrade the plugin to a release built for this kit, or remove it`,
+      })
+    }
+    for (const f of r.changed) {
+      add('warn', `${id}:api:${f.entry}#${f.symbol}`, {
+        file: s.anchor,
+        problem: `uses ${f.entry} :: ${f.symbol}, whose signature changed since the plugin's release`,
+        fix: 'read the kit release notes; the gate proves whether it still compiles',
+      })
+    }
+  }
+}
+
+/** True when the package plugin's sources hold a `plugin.json`-shaped plugin at `rel`. */
+const isPackageAt = source => isPackageSource(rel => source.has(rel))
 
 const COMMANDS = {
   add: cmdAdd,

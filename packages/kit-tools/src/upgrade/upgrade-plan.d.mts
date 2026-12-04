@@ -147,3 +147,21 @@ export function overrideLines(text: string, names: string[]): string[]
 export function withoutOverrides(text: string, names: string[]): string
 export function withOverrides(text: string, entries: string[]): string
 export function upgradeCommands(plan: { to: string }): PlannedCommand[]
+export function notWritable(root: string, rel: string): string | null
+export function patchTarget(
+  plan: { from: string; refusals: { code: string; reason: string; details: string[]; ways: string[] }[] },
+  input: {
+    root: string
+    id: string
+    base: { dir: string; manifest: any; version: string }
+    target: { dir: string; manifest: any; version: string; modes?: Record<string, string> }
+  }
+): {
+  files: Map<string, { kind: string; bytes: Buffer }>
+  deletes: string[]
+  digest: string
+  patchText: string
+  previousText: string
+  parts: string[]
+  drift: { file: string; offsets: number[] }[]
+} | null

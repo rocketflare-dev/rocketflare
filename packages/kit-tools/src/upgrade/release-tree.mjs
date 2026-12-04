@@ -88,10 +88,14 @@ const MODES = Object.freeze({ 100644: 'file', 100755: 'exec', 120000: 'symlink' 
 /**
  * Every entry of the tree at `ref` in the git repository `gitDir` (a bare mirror or a work tree):
  * `{ entries: [{ path, kind: 'file'|'exec'|'symlink', oid }] }`, or `{ problems }` naming every
- * path that may not be written (escaping, under `.git`, a submodule, an unknown mode).
+ * path that may not be written (escaping, under `.git`, a submodule, an unknown mode). `prefix`
+ * (a folder of the repository, a plugin's in a plugin repository) lists only what is under it,
+ * paths still repository-relative.
  */
-export function listTree(gitDir, ref) {
-  const out = execFileSync('git', ['ls-tree', '-r', '-z', '--full-tree', ref], {
+export function listTree(gitDir, ref, { prefix = '' } = {}) {
+  const scope = prefix.replace(/^\/+|\/+$/g, '')
+  const args = ['ls-tree', '-r', '-z', '--full-tree', ref, ...(scope ? ['--', `${scope}/`] : [])]
+  const out = execFileSync('git', args, {
     cwd: gitDir,
     encoding: 'buffer',
     maxBuffer: 256 * 1024 * 1024,
@@ -206,10 +210,23 @@ function readBlobs(gitDir, oids) {
  * `.upgrade/`), every path checked. `{ commit, files: string[] }` (every path written, byte order),
  * or `{ problems }` with nothing written. `fetch: false` when `prefetchReleases` already fetched
  * its blobs (`cat-file` still fetches a missing one on its own).
+ *
+ * `prefix` and `into` write one folder of the repository instead of the whole tree: the entries
+ * under `prefix/` (a plugin's folder in a plugin repository), each at `into/<path below prefix>`
+ * (`packages/plugin-<id>`, so the tree has the layout an app has). Every path is checked as it is
+ * written, after the move.
  */
-export function extractTree(gitDir, ref, dest, { fetch = true } = {}) {
-  const listed = listTree(gitDir, ref)
+export function extractTree(gitDir, ref, dest, { fetch = true, prefix = '', into = '' } = {}) {
+  const scope = prefix.replace(/^\/+|\/+$/g, '')
+  const base = into.replace(/^\/+|\/+$/g, '')
+  const listed = listTree(gitDir, ref, { prefix: scope })
   if ('problems' in listed) return listed
+  if (scope || base) {
+    listed.entries = listed.entries.map(e => {
+      const below = scope ? e.path.slice(scope.length + 1) : e.path
+      return { ...e, path: base ? `${base}/${below}` : below }
+    })
+  }
   if (fetch) {
     fetchMissingBlobs(
       gitDir,
@@ -258,16 +275,28 @@ export function extractTree(gitDir, ref, dest, { fetch = true } = {}) {
  * `extractTree`), so a file under a package folder that a walk would skip (`dist/`) still counts.
  * `{ manifest, text, problems: [] }`, problems naming each mismatch; `manifest` null when the
  * manifest cannot be read at all.
+ *
+ * A plugin release is checked by the same rules: `read` reads its manifest
+ * (`readPluginReleaseManifest(dir, 'plugin-<id>')`), `label` names it, its version is
+ * `plugin.version`, and `ignore` excuses a tree path the manifest does not list (the release
+ * notes beside the package); a listed file is checked whatever `ignore` says.
+ * @param {string} dir
+ * @param {string[]} files
+ * @param {{ version?: string | null, read?: () => any, label?: string,
+ *   ignore?: (rel: string) => boolean }} [options]
  */
-export function verifyReleaseTree(dir, files, { version = null } = {}) {
-  const read = readReleaseManifest(dir)
+export function verifyReleaseTree(
+  dir,
+  files,
+  { version = null, read: reader = null, label = RELEASE_MANIFEST, ignore = null } = {}
+) {
+  const read = reader ? reader() : readReleaseManifest(dir)
   if ('error' in read) return { manifest: null, text: null, problems: [read.message] }
   const { manifest, text } = read
   const problems = []
-  if (version !== null && manifest.kit?.version !== version) {
-    problems.push(
-      `${RELEASE_MANIFEST} names release ${manifest.kit?.version ?? 'none'}, not the tag ${version}`
-    )
+  const named = manifest.kit?.version ?? manifest.plugin?.version
+  if (version !== null && named !== version) {
+    problems.push(`${label} names release ${named ?? 'none'}, not the tag ${version}`)
   }
   // Two paths one case-insensitive disk (macOS, Windows) cannot hold apart.
   const folded = new Map()
@@ -296,7 +325,8 @@ export function verifyReleaseTree(dir, files, { version = null } = {}) {
       else if (tree[file] !== hash) problems.push(`changed ${PACKAGES_DIR}/${id}/${file}`)
     }
     for (const file of Object.keys(tree)) {
-      if (!(file in pkg.files)) problems.push(`extra ${PACKAGES_DIR}/${id}/${file}`)
+      if (file in pkg.files || ignore?.(`${PACKAGES_DIR}/${id}/${file}`)) continue
+      problems.push(`extra ${PACKAGES_DIR}/${id}/${file}`)
     }
     if (packageDigest(pkg.files) !== pkg.digest) {
       problems.push(`${PACKAGES_DIR}/${id}: the manifest's digest does not match its own files`)

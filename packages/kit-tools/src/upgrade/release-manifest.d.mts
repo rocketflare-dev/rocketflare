@@ -175,6 +175,7 @@ export function pluginLockRow(input: {
   manifest: PluginReleaseManifest
   text: string
   source?: { repo: string | null; commit: string | null }
+  scaffold?: Record<string, string>
 }): LockPlugin
 export function lockPluginRow(lock: Lock | null | undefined, id: string): LockPlugin | null
 export function lockPatchedOf(lock: Lock | null | undefined, id: string): string | null
@@ -183,6 +184,7 @@ export function setLockPlugin(
   pluginId: string,
   row: LockPlugin | null
 ): { written: string | null } | RecordError
+export function lockTextWithPlugin(lock: Lock, pluginId: string, row: LockPlugin | null): string
 export function bornLock(root: string): Lock
 export function readKitManifest(root: string): Record<string, unknown> | null
 export function isKitRepository(kitManifest: unknown): boolean

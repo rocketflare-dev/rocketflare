@@ -12,6 +12,10 @@ export function parseArgs(
   | { help: true }
   | { error: string }
 export function spawnRunner(root: string): Runner
+export function writeEntry(
+  root: string,
+  w: { path: string; kind: string; bytes?: Buffer | null }
+): void
 export type Runner = (cmd: string, args: string[]) => { status: number; error?: string | null }
 export function runUpgrade(options: {
   root: string

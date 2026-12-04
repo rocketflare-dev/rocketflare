@@ -591,7 +591,7 @@ export function writeProblem(root, rel, { deleting = null } = {}) {
 }
 
 /** Why the folder that holds `rel` (its nearest existing one) cannot be written, or null. */
-function notWritable(root, rel) {
+export function notWritable(root, rel) {
   let dir = path.dirname(rel)
   while (dir !== '.' && !existsSync(path.join(root, dir))) dir = path.dirname(dir)
   try {
@@ -905,8 +905,13 @@ function packageDiff(id, base, target, files) {
  * The target's files of a patched package with the app's patch applied: `{ files: Map<file,
  * entry>, deletes, digest, patchText, previousText, parts, drift }`, or null with a refusal
  * recorded. Every part of the patch must apply; one that does not refuses the upgrade.
+ *
+ * The one implementation for both kinds of sealed package: `pnpm plugin upgrade` carries a patch
+ * on a plugin package (`plugin-<id>`) through it too. `base` and `target` are release trees in the
+ * app's layout (`<dir>/packages/<id>/…`), each with its release manifest (`manifest.packages[id]`)
+ * and `version`; `plan` needs `from` and `refusals`.
  */
-function patchTarget(plan, { root, id, base, target }) {
+export function patchTarget(plan, { root, id, base, target }) {
   const patchRel = `${PATCHES_DIR}/${id}.patch`
   const prefix = `${PACKAGES_DIR}/${id}/`
   const shipped = target.manifest.packages[id].files

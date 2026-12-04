@@ -37,6 +37,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
 | `guard/` | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives |
 | `plugins/` | installing, checking, converting and removing units: the plugin library and its checks (shape, order, surface, dev wiring), turning a tree plugin into a package, the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
+| `plugins/package/` | a plugin that is a sealed package (a `plugin-<id>` folder under packages/): its release fetched and checked, the plans for add, upgrade and remove, and its export and check |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, the module specifiers in a source and their rewriting, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
@@ -396,6 +397,28 @@ Fixed in 1.0.0, because an older release's upgrader runs a newer one: the bin pa
 `KIT_UPGRADE_ROOT` hand-over with `--no-fetch`, the mirror layout, the lock's format (the
 `plugins` key and its row's fields included), the plugin release manifest's shape, and the report
 JSON's fields (added to, never renamed).
+
+### Plugin packages: `plugin add|upgrade|remove`
+
+`bin/plugin.mjs` hands a plugin whose release is a package (`plugin.json` beside `package.json`, no
+`rocketflare-plugin.json`) to `src/plugins/package/plugin-package.mjs`; a plugin copied as files
+keeps the bin's own path. The library reuses the upgrader's pieces rather than copying them:
+`extractTree` (with `prefix`/`into`, the plugin's folder laid out as the app holds it),
+`verifyReleaseTree` (with the plugin's reader, and `docs/upgrades/` ignored), `patchTarget`,
+`writeProblem`/`notWritable`/`ignoredWrites`, `writeEntry`, `runsCodeEntry`, `pluginLockRow` (with
+the scaffold as born) and `lockTextWithPlugin`.
+
+`planPackageAdd`, `planPackageUpgrade` and `planPackageRemove` return a plan holding every write's
+bytes, nothing written; `applyPackagePlan` writes them deletes-first, records last, then runs the
+commands through an injected runner. Exit codes: 1 a release or path problem, 6 the API table, 7 a
+path already there (`exitOf`). Tests: `tests/config/plugin-package-commands.test.ts` over
+`fixtures/plugin-repo.ts` (a plugin repository with three releases and an app to install into).
+
+Fixed at 1.0.0 with the lock: a package plugin's surface carries `package`, its package name `@rocketflare/plugin-<id>`, and its
+`anchor` is the package's `plugin.json`; its lock row's `scaffold` maps each scaffold file to
+the hash of the bytes written in this app (translated and formatted); the barrel line for a
+subpath it exports is `@rocketflare/plugin-<id>/<subpath>` (`server`, `ui`, `contracts`, `schema`,
+`worker`, `cli`); and a source is a package by the manifest rule above.
 
 ## Where a new thing goes
 

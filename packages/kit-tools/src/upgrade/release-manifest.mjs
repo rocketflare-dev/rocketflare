@@ -970,18 +970,21 @@ export function orderPluginRow(row) {
 /**
  * The lock row of an installed plugin, from its release manifest as installed: `{ version,
  * source: { repo, commit }, manifest: <sha256 of release.json>, shipped: <package digest>,
- * scaffold: { <app path>: <sha256 as born> } }`. A scaffold file is born with the bytes it shipped
- * with (`plugin add` lays it down as is), so its hash as born is the manifest's.
- * @param {{ manifest: any, text: string, source?: { repo: string | null, commit: string | null } }} input
+ * scaffold: { <app path>: <sha256 as born> } }`. `scaffold` is each file as `plugin add` laid it
+ * into this app (`scaffoldHash` of the bytes written: translated into the app's names and
+ * formatted, like the kit's own scaffold half); without it, the manifest's hashes as shipped,
+ * which is what an app with nothing to translate is born with.
+ * @param {{ manifest: any, text: string, source?: { repo: string | null, commit: string | null },
+ *   scaffold?: Record<string, string> }} input
  */
-export function pluginLockRow({ manifest, text, source = { repo: null, commit: null } }) {
+export function pluginLockRow({ manifest, text, source = { repo: null, commit: null }, scaffold }) {
   const id = pluginPackageId(manifest.plugin.id)
   return orderPluginRow({
     version: manifest.plugin.version,
     source: { repo: source.repo ?? null, commit: source.commit ?? null },
     manifest: hashBytes(Buffer.from(text, 'utf8')),
     shipped: manifest.packages[id].digest,
-    scaffold: manifest.scaffold ?? {},
+    scaffold: scaffold ?? manifest.scaffold ?? {},
   })
 }
 
@@ -1004,6 +1007,18 @@ export function lockPatchedOf(lock, id) {
 export function setLockPlugin(root, pluginId, row) {
   const read = readLock(root)
   if ('error' in read) return read
+  const text = lockTextWithPlugin(read.lock, pluginId, row)
+  if (text !== read.text) writeFileSync(path.join(root, LOCK_FILE), text)
+  return { written: text !== read.text ? LOCK_FILE : null }
+}
+
+/**
+ * The lock's text with one plugin's row written (or, with `row` null, removed), every other key as
+ * it is: what `setLockPlugin` writes, computed without writing, so `plugin add|upgrade|remove` can
+ * plan the bytes before the first write.
+ */
+export function lockTextWithPlugin(lock, pluginId, row) {
+  const read = { lock }
   const plugins = { ...(read.lock.plugins ?? {}) }
   if (row) plugins[pluginId] = orderPluginRow(row)
   else delete plugins[pluginId]
@@ -1018,9 +1033,7 @@ export function setLockPlugin(root, pluginId, row) {
     if (key === 'packages' && keep) next.plugins = sorted
   }
   if (keep && !('plugins' in next)) next.plugins = sorted
-  const text = formatLock(next)
-  if (text !== read.text) writeFileSync(path.join(root, LOCK_FILE), text)
-  return { written: text !== read.text ? LOCK_FILE : null }
+  return formatLock(next)
 }
 
 /**

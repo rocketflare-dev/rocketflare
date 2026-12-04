@@ -591,7 +591,7 @@ function pruneEmpty(root, rel) {
  * a link; a folder there is removed only when no file is left in it (the plan's deletions, which
  * come first, emptied it).
  */
-function writeEntry(root, w) {
+export function writeEntry(root, w) {
   const problem = writeProblem(root, w.path)
   if (problem && !(problem === 'is a folder in the app' && w.kind !== 'delete')) {
     throw new Error(`refusing to write ${w.path}: it ${problem}`)

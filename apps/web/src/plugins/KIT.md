@@ -1,7 +1,7 @@
 # The plugin seam
 
-A plugin is a **git repository copied into an app**, never an npm package; this is the contract for
-writing one. Design: `docs/CONCEPTS.md` §16 · importable symbols: `docs/plugin-surface.json`, by
+A plugin is a **git repository copied into an app** (as files, or as a sealed workspace package),
+never from a registry; this is the contract for writing one. Design: `docs/CONCEPTS.md` §16 · importable symbols: `docs/plugin-surface.json`, by
 job in the `/rf-plugin` reference ("What you want to do") · example: `example-feature/` ·
 **`/rf-plugin`** for anything procedural (add, upgrade, remove, `check`).
 
@@ -49,17 +49,18 @@ an engine file importing the scaffold FAILS `plugin check`; a plugin still on `s
 loads as before with one `no-assembly` warning. `example-feature/` is the pattern.
 
 **Into a package: `pnpm plugin convert <id>`** (plan; `--apply` writes it on a clean tree, undo is
-git's). The engine moves to `packages/plugin-<id>/src/` (`index.ts` → `server.ts`, `db/schema/` →
-`schema/`, the shared tree → `contracts/`, `worker-exports.ts` → `worker.ts`), its tests to
-`tests/<project>/`; scaffold files stay at their app paths, with a copy under `scaffold/`. Every
-import becomes a kit package name, the package's own subpath (a scaffold file reaching `./server`,
-`./public`, `./ui`, `./contracts`, `./schema` or `./testing`) or a relative path; what cannot is
-listed by file, line and kind, and the conversion still completes. `plugin.json` moves to the
-package root without `paths`, `anchor`, `subdir`, `registries`, `entries`, gaining `package`; the
-barrel lines name `<package>/contracts|schema|worker` (an assembly file keeps its relative line);
-the package typechecks alone against the `registry.test-d.ts` it writes beside its source. Settle what it left before the app
-loads again: an engine still importing its routes (`engine-imports-scaffold`: turn it around as
-above) and members the app writes (`app-written`: use the kit form it names).
+git's). The engine moves to `packages/plugin-<id>/src/` and its tests to `tests/<project>/`;
+scaffold files stay at their app paths, with a copy under `scaffold/`. Imports become kit package
+names, the package's own subpaths or relative paths; what cannot is listed by file, line and kind
+with its fix (most often `engine-imports-scaffold`: write the assembly above; `app-written`: use
+the kit form named). `plugin.json` moves to the package root, without `paths`, `anchor`,
+`subdir`, `registries` and `entries`, gaining `package`. `/rf-plugin` walks it.
+
+**A plugin package** (`packages/plugin-<id>/`: `plugin.json` beside `package.json`): `plugin add`
+checks the release against its own `release.json`, installs the package byte for byte and its
+`scaffold/` in the app's names, and wires each barrel to the assembly file or the package subpath
+(`@rocketflare/plugin-<id>/server`). `kit:verify` holds it to its lock row: change it only through
+`kit:own plugin-<id> patch|eject`. Upgrade replaces it and treats the scaffold as `kit:upgrade` does.
 
 ## Plugin or app domain?
 
