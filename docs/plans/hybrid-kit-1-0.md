@@ -2363,6 +2363,25 @@ shown, file by file, before the move (S2) runs.
   unsealed (the convert test and the new check disagreed). To reconcile in P7:
   `docs/plugins/<id>/**` in the surface's `paths` (convert lists it, add does not). An
   attacking review follows.
+- **B3 review of the plugin tooling, merged (2026-12-04, `kit/b3-review`):** a fresh agent
+  treated a plugin release as an adversary, then fixed what it found, with 42 attack tests.
+  Fixed: scaffold landing outside the plugin's own folders (`.github/workflows`,
+  `.claude/hooks`, `scripts/`, another unit): now three fixed folders only; a scaffold file
+  byte-identical to an app file claimed as the plugin's, then deleted by `remove`; a package
+  name shadowing `react` or a kit package, or breaking a barrel import with a quote: now
+  `@<scope>/plugin-<id>` only; unchecked assembly paths; control characters forging plan
+  lines; a plugin made to look app-owned by deleting its manifest and lock row (the surface
+  record now keeps it sealed); the API check trusting declared `uses` over actual imports; a
+  patch base not checked against the lock row. Added: `plugin.json` `format: 1`; the plan
+  prints a trust line, the release's install scripts and its dependencies. Undo holds under
+  SIGKILL at six points each of add, upgrade and remove. Tree plugins: 0 differing output
+  lines against the base across add, check, upgrade, remove. The tree-to-package upgrade
+  stays a refusal, now with a read-only report (the app's changed files, their diffs and new
+  homes, the table comparison). **Working rule confirmed:** a local gate never has other
+  plugins installed; a test that reads `plugin check` or the plugin lists must hold in a host
+  with others. Open for the owner: `--accept-changed` per member; one-step tree-to-package
+  upgrade (needs tree `remove` as a planner); a lock against two commands at once; the
+  three-folder rule excludes a plugin that ships a host file elsewhere.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
