@@ -150,13 +150,25 @@ export function isAppAlias(specifier) {
 }
 
 /**
+ * True when a repo-relative path is one of a package's tests (`packages/<name>/tests/…`). A
+ * package's tests are compiled and run by the app that collects them (their host), not by the
+ * package's own `tsconfig.json`.
+ */
+export function isPackageTest(rel) {
+  const pkg = packageOfPath(rel)
+  return Boolean(pkg) && rel.replaceAll('\\', '/').replace(/^\.\//, '').startsWith(`${pkg.dir}/tests/`)
+}
+
+/**
  * Why `importer` (repo-relative, inside a package) may not import `specifier`, or null when it
- * may. Two rules: no app alias, and no relative path that leaves the importer's package. A file
- * outside every package is never this rule's business.
+ * may. Two rules: no app alias, and no relative path that leaves the importer's package. A
+ * package's test may name the app it runs in (`@/…`), its host, and no other alias of the app
+ * (the test kit by its package name). A file outside every package is never this rule's business.
  */
 export function packageImportProblem(importer, specifier) {
   const pkg = packageOfPath(importer)
   if (!pkg || typeof specifier !== 'string') return null
+  if (specifier.startsWith('@/') && isPackageTest(importer)) return null
   if (isAppAlias(specifier)) {
     return (
       `imports '${specifier}', an alias of the app: a package is compiled without the app, ` +

@@ -13,6 +13,7 @@
     "kit/**/*",
     "suites/**/*",
     "tests/**/*",
+    "../../packages/kit-evals/tests/**/*",
     "scripts/**/*",
     "*.ts",
     "../web/worker-configuration.d.ts",

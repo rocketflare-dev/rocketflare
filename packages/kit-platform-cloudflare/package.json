@@ -30,6 +30,15 @@
     "@rocketflare/kit-core": "workspace:*"
   },
   "devDependencies": {
-    "typescript": "^7.0.2"
+    "@rocketflare/kit-sdk": "workspace:*",
+    "@rocketflare/kit-testkit": "workspace:*",
+    "@rocketflare/kit-tools": "workspace:*",
+    "@rocketflare/shared": "workspace:*",
+    "drizzle-orm": "^0.45.4",
+    "hono": "^4.13.16",
+    "typescript": "^7.0.2",
+    "typescript6": "npm:typescript@6.0.3",
+    "vitest": "^5.0.5",
+    "zod": "^4.6.7"
   }
 }

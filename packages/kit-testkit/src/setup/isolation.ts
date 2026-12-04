@@ -74,11 +74,12 @@ export function apiTestFiles(dir: string): string[] {
 }
 
 /**
- * Where one kind of test lives: the kit's `tests/<kind>`, then every installed plugin's
+ * Where one kind of test lives: the app's `tests/<kind>`, then every installed plugin's
  * `src/plugins/<id>/tests/<kind>` (a plugin's tests move with it), then every app domain's
- * `tests/<id>/<kind>`. `vitest.config.ts` routes
- * files from these directories and `tests/config/isolation-contract.test.ts` checks the same
- * ones, so a plugin's api test cannot escape the contract. `abs` is absolute, `rel` relative to
+ * `tests/<id>/<kind>`, then every kit package's `packages/<id>/tests/<kind>` (a package's tests
+ * live in the package they test, and join the app's projects: the app is the host that runs them).
+ * `vitest.config.ts` routes files from these directories and `tests/config/isolation-contract.test.ts`
+ * checks the same ones, so no test escapes the contract. `abs` is absolute, `rel` relative to
  * `webRoot` (`apps/web`).
  */
 export function testDirs(
@@ -103,7 +104,22 @@ export function testDirs(
       abs: path.join(webRoot, 'tests', id, kind),
       rel: `tests/${id}/${kind}`,
     })),
+    ...kitPackageIds(webRoot).map(id => ({
+      abs: path.join(webRoot, '../../packages', id, 'tests', kind),
+      rel: `../../packages/${id}/tests/${kind}`,
+    })),
   ]
+}
+
+/** The kit packages beside the app (`packages/kit-*`), sorted: whose `tests/` the projects collect. */
+export function kitPackageIds(webRoot: string): string[] {
+  const dir = path.join(webRoot, '../../packages')
+  if (!fs.existsSync(dir)) return []
+  return fs
+    .readdirSync(dir, { withFileTypes: true })
+    .filter(e => e.isDirectory() && e.name.startsWith('kit-'))
+    .map(e => e.name)
+    .sort()
 }
 
 /**

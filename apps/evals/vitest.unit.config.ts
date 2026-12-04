@@ -1,5 +1,6 @@
 /**
- * The eval kit's OWN unit tests — scorers, transcripts, datasets, the compare logic — which need no
+ * The unit tests of the evals — the eval kit's own (`packages/kit-evals/tests/evals/`: scorers,
+ * transcripts, corpora) and the app's (`tests/`: its datasets, its compare script) — which need no
  * model and no database, so they run in `pnpm test` and the gate like any other package's. The
  * suites themselves (`suites/**`) never do; that is `vitest.config.ts`, behind `pnpm eval`.
  */
@@ -23,6 +24,6 @@ export default defineConfig({
   test: {
     name: 'evals-unit',
     environment: 'node',
-    include: ['tests/**/*.test.ts'],
+    include: ['tests/**/*.test.ts', '../../packages/kit-evals/tests/evals/**/*.test.ts'],
   },
 })

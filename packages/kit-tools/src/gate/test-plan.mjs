@@ -1,7 +1,7 @@
 /**
  * What `pnpm test` runs, as data (docs/CONCEPTS.md §4, "The gate"). `packages/kit-tools/bin/test.mjs` executes
  * the plan; this file decides it, so the decision is unit-tested without spawning anything
- * (`apps/web/tests/kit-only/gate.test.ts`).
+ * (`packages/kit-tools/tests/config/gate.test.ts`).
  *
  * The TARGET is decided from the environment, never by probing a database:
  *
@@ -183,7 +183,7 @@ export const SUITES = {
   ui: ['ui', 'ui-isolated'],
   config: ['config', 'config-isolated'],
   driver: ['driver'],
-  'kit-only': ['kit-only'],
+  'kit-only': ['kit-only', 'kit-only-ui'],
 }
 
 function vitest(projects, extra = []) {
@@ -222,7 +222,7 @@ export function planTests(env, tree) {
     'ui-isolated',
     'config',
     'config-isolated',
-    ...(tree.kitOnly ? ['kit-only'] : []),
+    ...(tree.kitOnly ? ['kit-only', 'kit-only-ui'] : []),
   ]
 
   const banner =
