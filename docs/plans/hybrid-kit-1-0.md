@@ -2564,6 +2564,27 @@ shown, file by file, before the move (S2) runs.
   a hue-only rebrand fails kit-ui's contrast floor (2.88:1); `ROLE_PINS_WRITE` rewrites
   escapes; the conformance suite has no per-case waiver; no CLI test helpers. Not exercised:
   enforced tenant scope, Neon, a staging deploy, the copy-out and eject rungs.
+- **Kit fixes from the rehearsal, merged (2026-12-04, `kit/kitfix`):** package tests hold in an
+  app that changes its brand, config, roles, domains and plugins. Proved on five renamed
+  copies with every package ejected (base; an app with its own name, hue, `appConfig` slice,
+  cells, role, domain and analytics; chat and knowledge removed; two heavy role matrices).
+  Fixed: `AppConfig` pinned to four slices (now "extends"; the exact pin is kit-only); a
+  rules test reading the app's cells (a fixture matrix); brand-tooling tests assuming hue 35;
+  72 package test files and 10 scaffold tests expecting the kit's default cells
+  (`withKitDefaultRoles()`). Left, correctly: 312 tests of removed units (the accepted limit)
+  and an app's own unregenerated files. The `--flare` fallback failed the 3:1 floor at 206
+  of 360 hues in the dark theme; it is now `color-mix(in srgb, warning 40%,
+  neutral-content)`, passing at every hue (a test sweeps all 360). One `isEntry`
+  (`packages/kit-tools/src/repository/repo-paths.mjs`) replaces a path comparison that made
+  19 scripts and bins do nothing when started through a symlinked path, among them release,
+  ledger, manifest, the deploy bundler and the security audit's guard hook. The role-pins
+  writer is byte-stable. A global type's ledger hash no longer depends on which files are in
+  the program. New: `@rocketflare/kit-testkit/fixtures/cli`; `FetchLike` in
+  `kit-cli/plugins/api`. Docs: one domain per feature; code two domains share goes under
+  `packages/shared/src/` (a shared folder under `apps/web/src/` is refused, with a
+  misleading message). Designed, not built: a per-case waiver in the route conformance suite
+  (`RouteHost.waive`). Open for the owner: the kit's default roles applied at test-kit setup
+  for every package test, not per file; the waiver in 1.0.0 or 1.1.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
