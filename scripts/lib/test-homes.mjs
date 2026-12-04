@@ -356,7 +356,8 @@ export const KIT_TOOLS_FROM_KIT_ONLY = Object.freeze(
  * supplements' runner, to kit-core).
  */
 export const LEFT = Object.freeze({
-  [`${T}/api/schema-supplements.test.ts`]: 'left for the SQL supplements slice, which owns this test and its module',
+  [`${T}/api/schema-supplements.test.ts`]:
+    'left for the SQL supplements slice, which owns this test and its module',
 })
 
 /** The 0.x upgrader's suite: kit-only until the upgrader is cut to its refuser. */
