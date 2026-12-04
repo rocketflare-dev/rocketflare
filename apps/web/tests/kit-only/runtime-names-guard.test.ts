@@ -20,7 +20,6 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import {
   applyReplacements,
@@ -62,22 +61,23 @@ const FIXED: Record<string, string> = {
   ROCKETFLARE_WINDOWS_ROOT: 'a kit tooling switch (the prerequisite checks’ test seam)',
   [KIT.fixedPatterns[0]?.source ?? '']:
     'the kit’s span-attribute and Symbol namespace: a wire format trace backends and the CLI read',
+  rocketflare_app:
+    'the RLS role: kit-core’s policies name it, and so do the app’s migrations and test environment, which must agree with the sealed package',
+  'rocketflare-security-sandbox':
+    'the security-audit sandbox image, built by the sealed sandbox command and named by the app’s compose file and audit tools',
+  'rocketflare-security': 'the security-audit sandbox’s compose project, beside its image',
+  [KIT.fixedPatterns[1]?.source ?? '']:
+    'the sealed packages’ scope and the contracts package they import: never renamed, so a copy imports them by the kit’s scope',
+  [KIT.fixedPatterns[2]?.source ?? '']:
+    'the security-audit runs folder: the sealed sandbox command and the app’s audit tools name one folder',
 }
 
-/** Names the rename still translates: a copy holds data under its own spelling. */
+/**
+ * Names a copy made before the packages were sealed holds data under in its own spelling (the
+ * rename translated them then); a sealed package is never translated, so a copy born now holds
+ * the kit's, and the 0.x copy's spelling is the upgrade's to carry.
+ */
 const STOPPED: readonly { file: string; text: string; reason: string }[] = [
-  {
-    file: kitFile('kit-core/db/internal/rls'),
-    text: 'rocketflare_app',
-    reason:
-      'the RLS role: a copy’s database (and its enforce-mode APP_DATABASE_URL) holds `<snake>_app`, ' +
-      'and `db:migrate` creates the fixed role before any rename supplement could run',
-  },
-  {
-    file: 'packages/kit-tools/src/database/db-roles.ts',
-    text: 'rocketflare_app',
-    reason: 'names the RLS role in its doc comment; stopped with it',
-  },
   {
     file: 'packages/kit-tools/src/seed/seed.ts',
     text: 'rocketflare-demo:',
@@ -140,6 +140,7 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/bin/dev-db.mjs': 'the dev database tooling names the kit’s containers',
   'packages/kit-tools/src/provision/cloudflare-dns.ts': 'provisioning tooling',
   'packages/kit-tools/src/provision/internal/patch-toml.ts': 'provisioning tooling',
+  'packages/kit-tools/release.json': 'the release manifest names the kit it describes',
 }
 
 interface Allow {
@@ -210,21 +211,22 @@ describe('the guard, on fixtures', () => {
       "const name = 'Rocketflare'",
       'const env = process.env.ROCKETFLARE_URL',
       "const role = 'rocketflare_app'",
+      "const salt = 'rocketflare-demo:'",
     ].join('\n')
     expect(offenders([{ file, text }], ALLOW)).toEqual([
       `${file}:4: const queue = 'rocketflare-jobs'`,
       `${file}:5: const name = 'Rocketflare'`,
       `${file}:6: const env = process.env.ROCKETFLARE_URL`,
-      `${file}:7: const role = 'rocketflare_app'`,
+      `${file}:8: const salt = 'rocketflare-demo:'`,
     ])
   })
 
   it('passes a stopped name only in its own file, and flags it once its entry is gone', () => {
-    const text = "export const APP_ROLE = 'rocketflare_app'"
-    const rls = kitFile('kit-core/db/internal/rls')
-    expect(offenders([{ file: rls, text }], ALLOW)).toEqual([])
+    const text = "const SALT = 'rocketflare-demo:'"
+    const seed = 'packages/kit-tools/src/seed/seed.ts'
+    expect(offenders([{ file: seed, text }], ALLOW)).toEqual([])
     expect(offenders([{ file, text }], ALLOW)).toHaveLength(1)
-    expect(offenders([{ file: rls, text }], { ...ALLOW, stopped: [] })).toHaveLength(1)
+    expect(offenders([{ file: seed, text }], { ...ALLOW, stopped: [] })).toHaveLength(1)
   })
 
   it('passes an allowlisted file, and flags it once its entry is gone', () => {

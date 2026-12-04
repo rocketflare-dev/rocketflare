@@ -2,6 +2,7 @@
  * `/api/keys`: admin+ list/create/revoke; plaintext once; soft revoke; tenant isolation.
  */
 
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
   createTestSession,
@@ -14,11 +15,14 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
 import { apiKeys } from '@/db/schema'
-import { API_KEY_HANDLE_CHARS } from '../../src/crypto/internal/hash'
+import { API_KEY_HANDLE_CHARS, apiKeyPrefix } from '../../src/crypto/internal/hash'
 
-/** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
-const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS
+/** The app's key prefix (its slug, snake-cased, then `_`): the slug is the app's, not this package's. */
+const PREFIX = apiKeyPrefix(loadConfig(createTestEnv()))
+/** The stored handle: the app's prefix and the first characters of the key. */
+const KEY_HANDLE = PREFIX.length + API_KEY_HANDLE_CHARS
 
 const db = setupTestDatabase()
 
@@ -43,7 +47,7 @@ describe('/api/keys', () => {
     const created = await json<{ id: string; key: string; keyPrefix: string; scopes: string[] }>(
       res
     )
-    expect(created.key).toMatch(/^rocketflare_/)
+    expect(created.key).toMatch(new RegExp(`^${PREFIX}`))
     expect(created.keyPrefix).toBe(created.key.slice(0, KEY_HANDLE))
     expect(created.scopes).toEqual(['read'])
     const list = await json<{ items: Array<Record<string, unknown>> }>(

@@ -709,10 +709,22 @@ async function stepCloudflare(opts) {
   }
 }
 
+/**
+ * The prefix of the variables the app's CLI reads (`<PREFIX>_API_KEY`): its slug in upper snake
+ * case, as the rename writes it into `apps/cli/src/cli.ts`. kit-tools is sealed, so it reads the
+ * name from `.rocketflare.json` rather than carrying it.
+ */
+function cliEnvPrefix() {
+  const { manifest } = readManifest(REPO_ROOT)
+  const slug = manifest?.app?.slug ?? manifest?.kit?.name ?? ''
+  return slug.replaceAll('-', '_').toUpperCase()
+}
+
 /** Step 8, run after the server answers: the CLI against the seed key, env of the child only. */
 async function stepCli(key) {
+  const prefix = cliEnvPrefix()
   const result = await pnpm(['--silent', 'cli', 'whoami'], {
-    env: { ...process.env, ROCKETFLARE_API_KEY: key, ROCKETFLARE_URL: API_URL },
+    env: { ...process.env, [`${prefix}_API_KEY`]: key, [`${prefix}_URL`]: API_URL },
   })
   if (result.code !== 0) {
     throw new StepError(`pnpm cli whoami exited ${result.code}`, {

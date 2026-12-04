@@ -53,11 +53,12 @@ export const KIT = Object.freeze({
    */
   sitePattern: /(?<![\w.@-])rocketflare\.dev\b/g,
   /**
-   * Literal strings restored after the pass, longest first: the three filenames that keep the
-   * KIT's name in a renamed app.
+   * Literal strings restored after the pass, longest first: the filenames that keep the KIT's
+   * name in a renamed app.
    *
    * `.rocketflare.json` is deliberately not renamed — it describes the KIT, and a fixed path is
-   * what lets `kit:upgrade` and `pnpm plugin` find it (D27, D31). Its sidecar follows it, and
+   * what lets `kit:upgrade` and `pnpm plugin` find it (D27, D31). Its sidecar and the lock file
+   * (`.rocketflare.lock.json`, which the sealed `kit:verify` reads) follow it, and
    * `rocketflare-plugin.json` is the ECOSYSTEM's filename, identical in every plugin repository.
    * Without these three, a copy renamed to `acme` looked for `.acme.json`, `.gitignore` stopped
    * ignoring the sidecar, and an app could never install any plugin at all.
@@ -67,6 +68,7 @@ export const KIT = Object.freeze({
    */
   preserved: [
     '.rocketflare.local.json',
+    '.rocketflare.lock.json',
     'rocketflare.dev/plugins',
     'rocketflare-plugin.json',
     '.rocketflare.json',
@@ -81,11 +83,14 @@ export const KIT = Object.freeze({
    *   word no plugin id may contain;
    * - the HKDF label of signed OAuth/SAML state (`plugins/api/secrets.ts`);
    * - the eval targets (`packages/kit-evals/src/*`) and the skill eval's opening sentence;
-   * - the kit tooling's own switches (`ROCKETFLARE_GUARD` and the rest).
+   * - the kit tooling's own switches (`ROCKETFLARE_GUARD` and the rest);
+   * - the RLS role, `rocketflare_app`: kit-core's policies name it, and so do the app's migrations,
+   *   its test environment and its database, which must agree with the sealed package;
+   * - the security-audit sandbox's image and compose project, which kit-tools builds and the
+   *   app's compose file and audit tools name.
    *
    * The app's own names are not here: the jobs queue and the API-key prefix come from `APP_SLUG`,
-   * the CLI's from `cli.ts`, and the RLS role (`rocketflare_app`) is still translated, because a
-   * copy's database holds the role under its own name (see the runtime-names guard).
+   * and the CLI's from `cli.ts`.
    */
   fixed: [
     'rocketflare-light',
@@ -105,6 +110,9 @@ export const KIT = Object.freeze({
     'ROCKETFLARE_UPDATE_CHECK',
     'ROCKETFLARE_PROC_VERSION',
     'ROCKETFLARE_WINDOWS_ROOT',
+    'rocketflare_app',
+    'rocketflare-security-sandbox',
+    'rocketflare-security',
   ],
   /**
    * Fixed by pattern: the kit's attribute and symbol namespace, `rocketflare.<lowercase>` — the
@@ -113,7 +121,21 @@ export const KIT = Object.freeze({
    * Not the kit's domains (`rocketflare.dev`, `.local`), its files (`.rocketflare.json`), a git
    * URL (`/rocketflare.git`) or an address (`admin@rocketflare.example`).
    */
-  fixedPatterns: [/(?<![\w.@/-])rocketflare\.(?!(?:dev|local|json|git|example)\b)(?=[a-z_$])/g],
+  fixedPatterns: [
+    /(?<![\w.@/-])rocketflare\.(?!(?:dev|local|json|git|example)\b)(?=[a-z_$])/g,
+    /**
+     * The sealed packages' scope, and the contracts package they name: `@rocketflare/kit-*` and
+     * `@rocketflare/shared`. A sealed package is never renamed (its bytes are the same in every
+     * app), so the app's imports of it, its `package.json` dependencies and the plugins it
+     * installs keep the kit's scope. The app's own packages (`web`, `cli`, `evals`) take its name.
+     */
+    /@rocketflare\/(?=kit-[a-z]|shared(?![\w-]))/g,
+    /**
+     * The security-audit runs folder, `~/.rocketflare/security-runs`: the sandbox command (sealed)
+     * and the audit's own tools (the app's) must name one folder.
+     */
+    /\.rocketflare(?=(?:\/|', ')security-runs\b)/g,
+  ],
 })
 
 export const SLUG_RE = /^[a-z][a-z0-9-]*$/
@@ -356,8 +378,16 @@ export function isLicenceFile(relPath) {
   return /^(LICEN[CS]E|COPYING|NOTICE)(\.(md|txt)|-[\w.-]+)?$/.test(segments.at(-1) ?? '')
 }
 
+/**
+ * A sealed package's folder, `packages/kit-<name>/`: never translated. Its bytes are the release's
+ * in every app (`kit:verify` checks them against `packages/kit-tools/release.json`), and it names
+ * nothing of the app's: the app's names reach it at run time.
+ */
+export const SEALED_PACKAGE_PATH = /^packages\/kit-[a-z0-9]+(?:-[a-z0-9]+)*\//
+
 export function isExcluded(relPath) {
   const p = relPath.replaceAll('\\', '/')
+  if (SEALED_PACKAGE_PATH.test(p)) return true
   if (EXCLUDED_PATHS.includes(p)) return true
   if (isLicenceFile(p)) return true
   if (EXCLUDED_PREFIXES.some(prefix => p.startsWith(prefix))) return true
@@ -544,6 +574,7 @@ export function restartAppVersion(packageJson, kitVersion) {
 
 export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] [--force] [--skip-install]
                               [--domain <apex>] [--colour <#hex|hue>] <slug> ["Display Name"]
+       node packages/kit-tools/bin/rename.mjs --lock
 
   <slug>            lowercase, digits, hyphens (my-app); becomes @<slug>/*, the worker, bin
   "Display Name"    what people see (APP_NAME, titles); default: Title Case of the slug
@@ -552,11 +583,16 @@ export const USAGE = `usage: node packages/kit-tools/bin/rename.mjs [--dry-run] 
   --dry-run         print the table of replacements per file and change nothing
   --force           run on a dirty git tree (commit or stash first, normally)
   --skip-install    do not run pnpm install / biome at the end (offline; run them yourself)
+  --lock            after --skip-install, once install and lint:fix have run: write the lock
+                    file (.rocketflare.lock.json) the rename otherwise writes as its last step
 
 exit 0 ok · 1 error · 2 usage`
 
 /** Parses argv (without node + script). Returns `{ error }` for a usage problem. */
 export function parseArgs(argv) {
+  if (argv.includes('--lock')) {
+    return argv.length === 1 ? { lock: true } : { error: '--lock takes no other argument' }
+  }
   const opts = {
     dryRun: false,
     force: false,

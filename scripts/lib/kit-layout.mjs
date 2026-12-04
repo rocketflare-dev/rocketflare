@@ -961,7 +961,7 @@ export const LAYOUT = Object.freeze({
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
       guard: 'the edit guard the agent hooks run: its tiers, rules and advice',
       upgrade:
-        'the update check and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split',
+        'the update check, the release manifest, the lock file and `kit:verify`, and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split',
       setup:
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
       design:
@@ -1116,6 +1116,17 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
+    },
+    added: {
+      'upgrade/release-manifest.mjs':
+        'the release manifest and the lock file: the hash rule, which files count, the two formats, read and written',
+      'upgrade/release-manifest.d.mts': 'with its module',
+      'upgrade/unified-diff.mjs':
+        'reads a recorded package patch and applies it exactly, so `kit:verify` checks a patched package without git',
+      'upgrade/unified-diff.d.mts': 'with its module',
+      'upgrade/verify-lib.mjs':
+        "`kit:verify`'s four checks, its report and the ways out it names, and `--save`",
+      'upgrade/verify-lib.d.mts': 'with its module',
     },
   },
 

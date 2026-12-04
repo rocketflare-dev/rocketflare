@@ -40,7 +40,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
-| `upgrade/` | the update check and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split |
+| `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split |
 
 The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported
 by name. Every command, and the scripts that run it:
@@ -78,6 +78,7 @@ by name. Every command, and the scripts that run it:
 | `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child |
 | `bin/unit-doors.mjs` | after a unit's published functions change; a removal recipe runs it |
 | `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
+| `bin/verify.mjs` | `pnpm kit:verify`, the gate's first step: the sealed packages against `release.json` |
 | `bin/wrangler-dev.mjs` | `pnpm dev:api` |
 
 ## Public, kit-internal and private
@@ -106,8 +107,38 @@ the root, and a command that runs another one, or a tool inside `apps/web`, name
 repository path.
 
 The commands keep working after the rename: they read the app's names from `.rocketflare.json`
-and `src/brand.ts`, never from a literal, and the rename leaves its own files and the upgrader's
-alone (`src/setup/internal/rename-lib.mjs`, `EXCLUDED_PATHS`).
+and `src/brand.ts`, never from a literal. The rename never touches a sealed package
+(`packages/kit-*`, `SEALED_PACKAGE_PATH` in `src/setup/internal/rename-lib.mjs`): every app holds
+the same bytes, under the kit's own names.
+
+### The release manifest and `kit:verify`
+
+`release.json` (beside `src/`) is the release manifest: for each of the twelve sealed packages its
+name, version, resolved third-party dependencies (from `pnpm-lock.yaml`), a digest, and the sha256
+of every file, as git stores it (a symbolic link as its target). A package's digest is the sha256
+of its `<hash>  <path>` listing in byte order, the same as `git ls-files | LC_ALL=C sort | xargs
+shasum -a 256 | shasum -a 256` run inside the package. The files counted are every file git
+lists under `packages/kit-*/` (tracked, or untracked and not ignored), or, with no git, every file
+a walk finds less `node_modules`, `dist` and the other build output; `release.json` leaves itself
+out. It is generated, never edited.
+
+`.rocketflare.lock.json` is a copy's record of itself (the kit repository has none): the hash of
+the `release.json` it verifies against, each package's digest as shipped (and as patched, when
+`.rocketflare.json` `ownership` records a patch), and the sha256 of every scaffold file as born
+(every file outside the sealed packages, less `.rocketflare.json`, the lock, `pnpm-lock.yaml`,
+`apps/web/migrations/` and `patches/`). The rename writes it; `kit:verify --save` rewrites its
+package half. Both formats carry `format: 1`; a reader keeps keys it does not know and refuses a
+newer format. One module reads and writes both: `src/upgrade/release-manifest.mjs`.
+
+`pnpm kit:verify` (`src/upgrade/verify-lib.mjs`) runs four checks: (1) a sealed package's files
+are the release's bytes, none changed, missing or added; (2) a patched package is the release plus
+`patches/<package>.patch`, applied in memory (`src/upgrade/unified-diff.mjs`); (3) an ejected
+package is the app's and is skipped; (4) `pnpm-lock.yaml` resolves each sealed package's
+dependencies to the release's versions, except a name the app overrides. It exits 0 when clean, 1
+on a difference (naming each file and the ways out: undo it, copy the file out, record a patch, or
+eject the package), and 2 when it cannot verify (no manifest, a newer format, or line endings git
+rewrote). `--json` prints the report; `--save` records the tree in the lock. It needs no git:
+without it, it walks the folders.
 
 ## Where a new thing goes
 

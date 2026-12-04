@@ -63,6 +63,20 @@ export const GUARD_RULES = [
     regenerate: 'pnpm install',
   },
   {
+    id: 'release-manifest',
+    tier: 'sealed',
+    paths: ['packages/kit-tools/release.json'],
+    why: 'The sealed packages as the kit release shipped them: `pnpm kit:verify` checks the tree against it, and an upgrade replaces it whole.',
+    regenerate: 'pnpm kit:upgrade',
+  },
+  {
+    id: 'kit-lock',
+    tier: 'sealed',
+    paths: ['.rocketflare.lock.json'],
+    why: 'This app as it was born or last upgraded, written by the rename, `kit:own` and `kit:upgrade`.',
+    regenerate: 'pnpm kit:verify --save',
+  },
+  {
     id: 'plugin-barrels',
     tier: 'sealed',
     paths: [

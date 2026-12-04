@@ -456,10 +456,15 @@ describe('the edits', () => {
 
   it('translates the kit’s names into a copy’s, file paths aside', () => {
     const names = deriveNames('acme-co', 'Acme Co')
-    const edit = { file: `src/${KIT.slug}.ts`, specifiers: [`@${KIT.slug}/shared/ai`] }
+    const edit = {
+      file: `src/${KIT.slug}.ts`,
+      specifiers: [`@${KIT.slug}/cli/ai`, `@${KIT.slug}/shared/ai`],
+    }
+    // The app's own packages take its scope; the contracts package and the sealed packages keep
+    // the kit's, as every copy does.
     expect(translateEdit(edit, names)).toEqual({
       file: `src/${KIT.slug}.ts`,
-      specifiers: ['@acme-co/shared/ai'],
+      specifiers: ['@acme-co/cli/ai', `@${KIT.slug}/shared/ai`],
     })
     expect(translateEdit(edit, null)).toBe(edit)
   })

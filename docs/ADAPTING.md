@@ -74,7 +74,8 @@ or nothing resolves.
 
 | Token | Where | Replace with | Script |
 |---|---|---|---|
-| `@rocketflare/web`, `@rocketflare/cli`, `@rocketflare/shared` | the `name` field of `apps/web/package.json`, `apps/cli/package.json`, `packages/shared/package.json`; every `"@rocketflare/shared": "workspace:*"` dependency; **every import specifier** `@rocketflare/shared/<module>` in `apps/web/src`, `apps/web/tests`, `apps/cli/src` (`grep -rn "@rocketflare/" apps packages --include=*.ts --include=*.tsx --include=*.json -l`); the root `package.json` scripts (`--filter @rocketflare/web`, `--filter @rocketflare/cli`); `.github/workflows/deploy.yml` (`--filter @rocketflare/web`); `CLAUDE.md`, `docs/*.md`, `.claude/rules/kit/*.md` | `@myapp/web`, `@myapp/cli`, `@myapp/shared` — then `pnpm install` (relinks the workspace) | automatic (`scope`) |
+| `@rocketflare/web`, `@rocketflare/cli` | the `name` field of `apps/web/package.json`, `apps/cli/package.json`; the root `package.json` scripts (`--filter @rocketflare/web`, `--filter @rocketflare/cli`); `.github/workflows/deploy.yml` (`--filter @rocketflare/web`); `CLAUDE.md`, `docs/*.md`, `.claude/rules/kit/*.md` | `@myapp/web`, `@myapp/cli` — then `pnpm install` (relinks the workspace) | automatic (`scope`) |
+| `@rocketflare/kit-*`, `@rocketflare/shared` | the twelve sealed packages, and the contracts package every one of them imports | keep: a sealed package is the same bytes in every app (`pnpm kit:verify`), so it and the package it imports keep the kit's scope | never renamed (`SEALED_PACKAGE_PATH`, `KIT.fixedPatterns`) |
 | `rocketflare` (root package name) | root `package.json` `name` | `myapp` | automatic (`bare`) |
 | `rocketflare_` (API key prefix, separator included — keys are `rocketflare_<43 chars>`) | nowhere as a literal: the server derives it from `APP_SLUG` (`apiKeyPrefix(cfg)`, `<snake>_`, in `packages/kit-core/src/crypto/internal/hash.ts`; the stored handle is that prefix and 8 more); the CLI's `apiKeyPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts` (its masked form is that prefix and 4 more); the `rocketflare_…` literals in `apps/web/tests/{api/keys,api/auth-cli,ui/api-keys}.test.*` and `apps/cli/tests/*` | `myapp_` — existing keys keep working (they are verified by hash) | automatic — `src/brand.ts` `slug` is written, the CLI literal translated (`snake`) and checked, reported as (a) |
 | `rocketflare` (CLI bin) | `apps/cli/package.json` `bin` key; `bin` in the `NAMES` literal of `apps/cli/src/cli.ts` (the command name, the hints, the User-Agent); the `pnpm cli` examples in `SETUP.md`, `README.md`, `docs/CONCEPTS.md` | `myapp` — users type `myapp login` | automatic (`bare`), checked as (a) |
@@ -98,9 +99,9 @@ or nothing resolves.
 | `EMBEDDING_DIM` (1024) | `packages/shared/src/ai/config.ts` (imported by `packages/kit-ai/src/knowledge/tables/chunks.ts` and the `openai*` embeddings adapter) — only if you will NOT use the default `@cf/baai/bge-m3`; see §3 "Changing the embedding model or dimension" | before the first migration, never after | not touched — the decision is flagged in (b) |
 
 Then, from the root: `pnpm install && pnpm gate`. The
-parity test will tell you if the two tomls drifted during the rename; `typecheck` will tell you if
-an `@rocketflare/shared` import was missed. Keep `packages/shared` **private** (`"private": true`, no
-`publishConfig`) whatever you call it.
+parity test will tell you if the two tomls drifted during the rename, and the gate's first step,
+`pnpm kit:verify`, if a sealed package was touched. Keep `packages/shared` **private**
+(`"private": true`, no `publishConfig`).
 
 ## 2. Delete once you have real ones
 

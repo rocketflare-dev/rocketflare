@@ -612,13 +612,13 @@ describe('pnpm plugin with claudeHooks and hostFiles, end to end', () => {
       files: {
         ...GUIDE_FILES,
         'apps/web/src/plugins/gdemo/LICENSE': licence,
-        'apps/web/src/plugins/gdemo/terms.ts': `export const scope = '@${KIT.slug}/shared'\n`,
+        'apps/web/src/plugins/gdemo/terms.ts': `export const scope = '@${KIT.slug}/web'\n`,
       },
     })
     const added = run(host, ['add', plugin, '--local', '--apply', '--allow-dirty'])
     expect(added.status, added.out).toBe(0)
     expect(read(host, 'apps/web/src/plugins/gdemo/LICENSE')).toBe(licence)
-    expect(read(host, 'apps/web/src/plugins/gdemo/terms.ts')).toContain('@acme/shared')
+    expect(read(host, 'apps/web/src/plugins/gdemo/terms.ts')).toContain('@acme/web')
     // `plugin check` compares the installed bytes with the source through the same function, so
     // the untranslated licence must not read as a local modification.
     const check = run(host, ['check'])

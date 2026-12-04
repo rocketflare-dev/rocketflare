@@ -37,11 +37,14 @@ describe('kit.yml', () => {
     )
     expect(checks).toContain('node packages/kit-tools/bin/plugin.mjs check')
     expect(checks).toContain('node scripts/default-plugins.mjs --ci --github-output')
+    expect(checks).toContain('node scripts/kit-manifest.mjs --check')
   })
 
   it('renamed: renames to a hyphenated slug, proves the kit-only files are gone, runs pnpm gate', () => {
     const renamed = job('renamed')
     expect(renamed).toContain('node packages/kit-tools/bin/rename.mjs my-app')
+    // The lock the rename writes after its install, so the gate's `kit:verify` checks it.
+    expect(renamed).toContain('node packages/kit-tools/bin/rename.mjs --lock')
     // Every kitOnly path, read from the manifest in the job itself, plus the wiring that calls one.
     expect(renamed).toContain('require("./.rocketflare.json").kitOnly')
     expect(renamed).toMatch(/changelog-nudge\|release-site-nudge/)

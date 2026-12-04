@@ -515,7 +515,7 @@ run_worker_first = [
 
 describe('translation and import order', () => {
   it('moves a scope past its neighbours in the sort', () => {
-    const kitOrder = [`@heroicons/react/24/outline`, `@${KIT.slug}/shared/plugins/x/index`]
+    const kitOrder = [`@heroicons/react/24/outline`, `@${KIT.slug}/cli/plugins/x/index`]
     expect([...kitOrder].sort()).toEqual(kitOrder)
     const appOrder = kitOrder.map(s => applyReplacements(s, deriveNames('acme', 'Acme')).text)
     // The same two imports, in the same file, now in the WRONG order for this app.

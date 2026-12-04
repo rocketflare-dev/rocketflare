@@ -1,14 +1,15 @@
 /**
  * The Worker's `queue` export, `queueHandler(kit)`: routes every environment's jobs queue by
- * prefix (`rocketflare-jobs`, `rocketflare-jobs-staging`) to the jobs consumer, and acks a batch
+ * prefix (`<slug>-jobs`, `<slug>-jobs-staging`) to the jobs consumer, and acks a batch
  * from any queue it does not know so a stray binding cannot retry forever. Also what the
  * Cloudflare batch becomes on the way in: each message's ack, retry (with the consumer's backoff)
  * and attempts reach the platform's message unchanged, and a poison message is acked, never retried.
  */
 
 import { backoffSeconds } from '@rocketflare/kit-core/jobs/internal/consumer'
-import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import { buildJobEnvelope, jobsQueuePrefix } from '@rocketflare/kit-core/jobs/internal/producer'
 import { describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { jobBatchOf, queueHandler } from '../../src/queue'
 import { createExecutionContext, createTestEnv } from '../../src/testing/internal/bindings'
@@ -57,8 +58,11 @@ function batchFor(queueName: string, messages = [pingMessage()]) {
   return { batch: batch as unknown as MessageBatch<unknown>, spies: batch }
 }
 
+/** The app's jobs queue, `<slug>-jobs`: the slug is the app's, so this package names none. */
+const JOBS = jobsQueuePrefix(loadConfig(createTestEnv()))
+
 describe('queue() dispatcher', () => {
-  for (const name of ['rocketflare-jobs', 'rocketflare-jobs-staging']) {
+  for (const name of [JOBS, `${JOBS}-staging`]) {
     it(`routes '${name}' to the jobs consumer (per-message ack)`, async () => {
       const { batch, spies } = batchFor(name)
       await queue(batch, createTestEnv(), createExecutionContext())
@@ -72,7 +76,7 @@ describe('queue() dispatcher', () => {
     // No tenant, so nothing drops it: only the handler can ack it. Without the kit units the
     // type has no handler, the call throws, and the message is retried instead.
     const message = pingMessage(1, pingEnvelope())
-    const { batch } = batchFor('rocketflare-jobs', [message])
+    const { batch } = batchFor(JOBS, [message])
     await queue(batch, createTestEnv(), createExecutionContext())
     expect(message.retry).not.toHaveBeenCalled()
     expect(message.ack).toHaveBeenCalledTimes(1)
@@ -87,7 +91,7 @@ describe('queue() dispatcher', () => {
   })
 
   it('validates config like fetch does', async () => {
-    const { batch } = batchFor('rocketflare-jobs')
+    const { batch } = batchFor(JOBS)
     await expect(
       queue(batch, createTestEnv({ APP_URL: 'not a url' }), createExecutionContext())
     ).rejects.toThrow(/Invalid environment configuration/)
@@ -97,9 +101,9 @@ describe('queue() dispatcher', () => {
 describe('the Cloudflare batch as a JobBatch', () => {
   it('carries id, body, attempts and the queue name, and forwards ack, retry and ackAll', () => {
     const message = pingMessage(3)
-    const { batch, spies } = batchFor('rocketflare-jobs', [message])
+    const { batch, spies } = batchFor(JOBS, [message])
     const jobBatch = jobBatchOf(batch)
-    expect(jobBatch.queue).toBe('rocketflare-jobs')
+    expect(jobBatch.queue).toBe(JOBS)
     const [job] = jobBatch.messages
     expect(job).toMatchObject({ id: message.id, body: message.body, attempts: 3 })
     job?.ack()
@@ -115,7 +119,7 @@ describe('the Cloudflare batch as a JobBatch', () => {
     // throws, and the platform message is retried, as before the entry moved.
     const env = createTestEnv({ RESEND_API_KEY: 're_test_not_a_key' })
     const message = pingMessage(3, pingEnvelope())
-    const { batch, spies } = batchFor('rocketflare-jobs', [message])
+    const { batch, spies } = batchFor(JOBS, [message])
     await queue(batch, env, createExecutionContext())
     expect(message.retry).toHaveBeenCalledTimes(1)
     expect(message.retry).toHaveBeenCalledWith({ delaySeconds: backoffSeconds(3) })
@@ -125,7 +129,7 @@ describe('the Cloudflare batch as a JobBatch', () => {
 
   it('acks a poison message and never retries it', async () => {
     const poison = pingMessage(1, { type: 'no.such.job', payload: 42 })
-    const { batch } = batchFor('rocketflare-jobs', [poison])
+    const { batch } = batchFor(JOBS, [poison])
     await queue(batch, createTestEnv(), createExecutionContext())
     expect(poison.ack).toHaveBeenCalledTimes(1)
     expect(poison.retry).not.toHaveBeenCalled()

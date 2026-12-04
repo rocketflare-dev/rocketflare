@@ -420,6 +420,21 @@ says what a hash sees and cannot see).
   `example-feature` manifest is pinned to this file: after `pnpm kit:ledger`, run
   `pnpm plugin export example-feature --in-place`.
 
+### <a name="release-manifest"></a> The release manifest (`pnpm kit:manifest`)
+
+Kit-repository-only. `packages/kit-tools/release.json` records the sha256 of every file of every
+sealed package, each package's digest and resolved third-party versions, and the kit version;
+a copy's `pnpm kit:verify` holds its packages to it (format and rules:
+`packages/kit-tools/README.md`). It is generated and committed: never edit it by hand, never
+hand-merge it.
+
+- After any change under `packages/kit-*/`, run `pnpm kit:manifest` and commit the result with the
+  change. The gate's first step, `pnpm kit:verify`, holds this tree to the committed manifest, so
+  a stale one fails the gate and names the files that moved.
+- `pnpm kit:manifest --check` fails on a stale one; `kit.yml`'s Kit checks job runs it.
+- `pnpm kit:release` writes it after stamping the version, so the tag carries one that names it.
+- A dependency bump changes it too: the manifest records the versions `pnpm-lock.yaml` resolves.
+
 ### <a name="public-surface"></a> Changing the public surface
 
 What an app may rely on is written for app authors in `docs/KIT-API.md`; this is the maintainer's

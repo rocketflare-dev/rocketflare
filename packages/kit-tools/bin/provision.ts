@@ -749,11 +749,17 @@ function driverFor(env: EnvName, flags: Flags): DatabaseDriver {
  * `cf-provision.sh --apply` then fills for the environment being provisioned; `neon` removes it.
  */
 function applyDriver(driver: DatabaseDriver): void {
-  const devVars = path.join(WEB_DIR, '.dev.vars')
+  // `.dev.vars`, else its example (the app's own names), else the kit's default.
+  const fromFile = (name: string) => {
+    const file = path.join(WEB_DIR, name)
+    return (
+      (fs.existsSync(file) &&
+        /^DATABASE_URL=(.+)$/m.exec(fs.readFileSync(file, 'utf8'))?.[1]?.trim()) ||
+      null
+    )
+  }
   const local =
-    (fs.existsSync(devVars) &&
-      /^DATABASE_URL=(.+)$/m.exec(fs.readFileSync(devVars, 'utf8'))?.[1]?.trim()) ||
-    DEFAULT_LOCAL_CONNECTION_STRING
+    fromFile('.dev.vars') ?? fromFile('.dev.vars.example') ?? DEFAULT_LOCAL_CONNECTION_STRING
   for (const env of ENV_NAMES) {
     const changed = patchTomlFile(tomlFor(env), {
       databaseDriver: driver,

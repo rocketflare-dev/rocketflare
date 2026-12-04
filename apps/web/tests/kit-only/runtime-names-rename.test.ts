@@ -4,10 +4,11 @@
  * `applyBrand` for `src/brand.ts`), and which names MOVED to the app's and which STAYED the kit's.
  *
  * The app's names move: its slug (and with it, at run time, the jobs queue and the API-key prefix),
- * the toml queue names, the CLI's command, env prefix, config directory and key prefix, and the
- * names this slice stopped on (the RLS role, the test-database stamp, the demo seed's salt). The
- * kit's names stay: its name, the span attributes and Symbols, the signed-state label, the eval
- * targets, the tooling switches and the themes. Kit-only: it drives the kit's rename.
+ * the toml queue names, the CLI's command, env prefix, config directory and key prefix. The
+ * names a sealed package holds stay the kit's (the rename never touches `packages/kit-*`): its
+ * name, the span attributes and Symbols, the signed-state label, the eval targets, the tooling
+ * switches, the themes, the RLS role, the test-database stamp and the demo seed's salt. Kit-only:
+ * it drives the kit's rename.
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
@@ -20,13 +21,14 @@ import {
   CLI_TS,
   cliNameMismatches,
   deriveNames,
+  SEALED_PACKAGE_PATH,
 } from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const names = deriveNames('my-app', 'My App', { domain: 'example.com' })
 /** A file's text: a kit file by package and subpath, anything else by its repo path. */
 const read = (rel: string) => readFileSync(path.join(REPO_ROOT, fileOf(rel)), 'utf8')
-/** The file as a renamed copy would hold it. */
+/** The file as a renamed copy would hold it: a sealed package's bytes are never translated. */
 const renamed = (rel: string) =>
   rel === BRAND_TS
     ? applyBrand(read(rel), {
@@ -34,7 +36,9 @@ const renamed = (rel: string) =>
         name: names.display,
         devAccountDomain: names.domain,
       }).source
-    : applyReplacements(read(rel), names).text
+    : SEALED_PACKAGE_PATH.test(fileOf(rel))
+      ? read(rel)
+      : applyReplacements(read(rel), names).text
 
 describe('a renamed copy: the app’s names move', () => {
   it('the slug the server derives the queue and the key prefix from', () => {
@@ -42,9 +46,9 @@ describe('a renamed copy: the app’s names move', () => {
     expect(brand).toContain("slug: 'my-app',")
     expect(brand).toContain("name: 'My App',")
     // Nothing else holds them: the queue and the key prefix are derived at run time, so the
-    // rename changes nothing in either file but the workspace scope, which Phase B settles.
+    // sealed files that derive them are the same bytes in every app.
     for (const file of ['kit-core/jobs/internal/producer', 'kit-core/crypto/internal/hash']) {
-      expect(renamed(file), file).toBe(read(file).replaceAll('@rocketflare/', '@my-app/'))
+      expect(renamed(file), file).toBe(read(file))
     }
   })
 
@@ -58,14 +62,21 @@ describe('a renamed copy: the app’s names move', () => {
     expect(cliNameMismatches(renamed(CLI_TS), names)).toEqual([])
     expect(JSON.parse(renamed('apps/cli/package.json')).bin).toEqual({ 'my-app': './dist/cli.js' })
   })
+})
 
-  it('the names stopped on, which a copy holds data under', () => {
-    expect(renamed('kit-core/db/internal/rls')).toContain("APP_ROLE = 'my_app_app'")
+describe('a renamed copy: a sealed package keeps every name, even those a 0.x copy translated', () => {
+  it('the RLS role, which the app’s migrations and test environment name too', () => {
+    expect(renamed('kit-core/db/internal/rls')).toContain("APP_ROLE = 'rocketflare_app'")
+    expect(renamed('apps/web/.env.test')).toContain('rocketflare_app')
+    expect(renamed('apps/web/.env.test')).not.toContain('my_app_app')
+  })
+
+  it('the test-database stamp and the demo seed’s salt', () => {
     expect(renamed('packages/kit-tools/src/gate/test-db.mjs')).toContain(
-      "COMMENT_PREFIX = 'my-app-test-checkout:'"
+      "COMMENT_PREFIX = 'rocketflare-test-checkout:'"
     )
     // biome-ignore lint/suspicious/noTemplateCurlyInString: source text, not a template
-    expect(renamed('packages/kit-tools/src/seed/seed.ts')).toContain('`my-app-demo:${key}`')
+    expect(renamed('packages/kit-tools/src/seed/seed.ts')).toContain('`rocketflare-demo:${key}`')
   })
 })
 

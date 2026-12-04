@@ -158,8 +158,8 @@ describe('main — end to end on a fixture kit and copy', () => {
   const hasBiome = existsSync(path.join(REPO_ROOT, 'node_modules', '.bin', 'biome'))
 
   /**
-   * kit v1 → v2 of two files; a copy renamed `rocketflare` → `ab`, whose `@ab/shared` now sorts
-   * BEFORE `@heroicons/react` (it sorted after as `@rocketflare/shared`). `page.tsx` is untouched
+   * kit v1 → v2 of two files; a copy renamed `rocketflare` → `ab`, whose `@ab/web` now sorts
+   * BEFORE `@heroicons/react` (it sorted after as `@rocketflare/web`). `page.tsx` is untouched
    * by the copy; `config.ts` carries a real local edit.
    */
   function fixture() {
@@ -167,7 +167,7 @@ describe('main — end to end on a fixture kit and copy', () => {
     initRepo(kit)
     write(kit, 'biome.json', readFileSync(path.join(REPO_ROOT, 'biome.json'), 'utf8'))
     const page = (extra: string) =>
-      `import { CheckIcon } from '@heroicons/react/24/outline'\nimport { thing } from '@rocketflare/shared/thing'\n\nexport const page = [CheckIcon, thing${extra}]\n`
+      `import { CheckIcon } from '@heroicons/react/24/outline'\nimport { thing } from '@rocketflare/web/thing'\n\nexport const page = [CheckIcon, thing${extra}]\n`
     write(kit, 'apps/web/src/page.tsx', page(''))
     write(
       kit,
@@ -200,7 +200,7 @@ describe('main — end to end on a fixture kit and copy', () => {
     write(
       copy,
       'apps/web/src/page.tsx',
-      `import { thing } from '@ab/shared/thing'\nimport { CheckIcon } from '@heroicons/react/24/outline'\n\nexport const page = [CheckIcon, thing]\n`
+      `import { thing } from '@ab/web/thing'\nimport { CheckIcon } from '@heroicons/react/24/outline'\n\nexport const page = [CheckIcon, thing]\n`
     )
     write(
       copy,
@@ -239,7 +239,7 @@ describe('main — end to end on a fixture kit and copy', () => {
       expect(main([copy, '--to', '2.0.0', '--kit-git', kit, '--take', '--merge'], quiet)).toBe(0)
       const page = readFileSync(path.join(copy, 'apps/web/src/page.tsx'), 'utf8')
       expect(page).toBe(
-        `import { thing } from '@ab/shared/thing'\nimport { CheckIcon } from '@heroicons/react/24/outline'\n\nexport const page = [CheckIcon, thing, 2]\n`
+        `import { thing } from '@ab/web/thing'\nimport { CheckIcon } from '@heroicons/react/24/outline'\n\nexport const page = [CheckIcon, thing, 2]\n`
       )
       const config = readFileSync(path.join(copy, 'apps/web/src/config.ts'), 'utf8')
       expect(config).toBe(

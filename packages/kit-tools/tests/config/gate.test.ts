@@ -45,9 +45,10 @@ function webRuns(p: TestPlan): string[] {
 }
 
 describe('pnpm gate', () => {
-  it('lists lint → typecheck → test → build, in the shape the shared schema parses', () => {
+  it('lists verify → lint → typecheck → test → build, in the shape the shared schema parses', () => {
     const list = gateListSchema.parse(gateList())
-    expect(list.steps.map(s => s.id)).toEqual(['lint', 'typecheck', 'test', 'build'])
+    expect(list.steps.map(s => s.id)).toEqual(['verify', 'lint', 'typecheck', 'test', 'build'])
+    expect(GATE_STEPS.find(s => s.id === 'verify')?.command).toEqual(['pnpm', 'kit:verify'])
     expect(list.steps.filter(s => s.database).map(s => s.id)).toEqual(['test'])
     expect(GATE_STEPS.find(s => s.id === 'test')?.command).toEqual(['pnpm', 'test'])
   })
@@ -62,11 +63,11 @@ describe('pnpm gate', () => {
       json: false,
       keepGoing: false,
       changed: null,
-      steps: ['lint', 'typecheck', 'test', 'build'],
+      steps: ['verify', 'lint', 'typecheck', 'test', 'build'],
     })
     expect(parseGateArgs(['build', 'lint'])).toMatchObject({ steps: ['lint', 'build'] })
     expect(parseGateArgs(['--skip', 'test', '--skip=build'])).toMatchObject({
-      steps: ['lint', 'typecheck'],
+      steps: ['verify', 'lint', 'typecheck'],
     })
     expect(parseGateArgs(['--keep-going'])).toMatchObject({ keepGoing: true })
     expect(parseGateArgs(['--list', '--json'])).toMatchObject({ list: true, json: true })

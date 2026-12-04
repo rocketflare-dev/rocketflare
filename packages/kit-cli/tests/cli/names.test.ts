@@ -12,12 +12,13 @@ import { join } from 'node:path'
 import { contracts } from '@rocketflare/shared/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type { FetchLike } from '../../src/api'
+import { envNames } from '../../src/cli-names'
 import { runStatus } from '../../src/commands/status'
 import { resolveConfigDir } from '../../src/config'
 import { type CommandContext, createContext, publicClient, requireClient } from '../../src/context'
 import { EXIT_NOT_LOGGED_IN, EXIT_OK, NotLoggedInError } from '../../src/errors'
 import { createMemoryOutput } from '../../src/output'
-import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
+import { APP_KEY, APP_NAMES, TEST_KEY, TEST_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '../../../../apps/cli')
 
@@ -68,57 +69,58 @@ function cli(env: Record<string, string>, ...args: string[]) {
 }
 
 describe('the CLI names', () => {
+  const { bin } = APP_NAMES
+  const env = envNames(APP_NAMES)
+
   it('help names the binary and the four env variables', async () => {
     const { code, stdout } = await cli({ HOME: home }, '--help')
     expect(code).toBe(EXIT_OK)
-    expect(stdout).toMatch(/^Usage: rocketflare /m)
+    expect(stdout).toMatch(new RegExp(`^Usage: ${bin} `, 'm'))
     expect(stdout).toContain(
-      'Env:        ROCKETFLARE_API_KEY · ROCKETFLARE_URL · ROCKETFLARE_CONFIG_DIR · ROCKETFLARE_DEBUG'
+      `Env:        ${env.apiKey} · ${env.url} · ${env.configDir} · ${env.debug}`
     )
-    expect(stdout).toContain('(default: $ROCKETFLARE_URL or config, else')
+    expect(stdout).toContain(`(default: $${env.url} or config, else`)
   })
 
-  it('keeps its config in ~/.rocketflare/config.json, or under ROCKETFLARE_CONFIG_DIR', async () => {
+  it('keeps its config in ~/.<bin>/config.json, or under <PREFIX>_CONFIG_DIR', async () => {
     const plain = await cli({ HOME: home }, 'config', 'path')
-    expect(plain.stdout.trim()).toBe(join(home, '.rocketflare', 'config.json'))
-    const moved = await cli(
-      { HOME: home, ROCKETFLARE_CONFIG_DIR: join(home, 'x') },
-      'config',
-      'path'
-    )
+    expect(plain.stdout.trim()).toBe(join(home, APP_NAMES.configDir, 'config.json'))
+    const moved = await cli({ HOME: home, [env.configDir]: join(home, 'x') }, 'config', 'path')
     expect(moved.stdout.trim()).toBe(join(home, 'x', 'config.json'))
   })
 
-  it('reads ROCKETFLARE_API_KEY and ROCKETFLARE_URL, sends its User-Agent, shows prefix + 4', async () => {
+  it('reads <PREFIX>_API_KEY and <PREFIX>_URL, sends its User-Agent, shows prefix + 4', async () => {
     seen.length = 0
     const { code, stdout } = await cli(
-      { HOME: home, ROCKETFLARE_API_KEY: TEST_KEY, ROCKETFLARE_URL: url },
+      { HOME: home, [env.apiKey]: APP_KEY, [env.url]: url },
       'status',
       '--json'
     )
     expect(code).toBe(EXIT_OK)
-    expect(JSON.parse(stdout)).toMatchObject({ serverUrl: url, apiKey: 'rocketflare_test…' })
-    expect(seen[0]?.['user-agent']).toMatch(/^rocketflare-cli\/\d+\.\d+\.\d+$/)
+    expect(JSON.parse(stdout)).toMatchObject({
+      serverUrl: url,
+      apiKey: `${APP_NAMES.apiKeyPrefix}test…`,
+    })
+    expect(seen[0]?.['user-agent']).toMatch(new RegExp(`^${bin}-cli/\\d+\\.\\d+\\.\\d+$`))
   })
 
   it('names itself and the URL variable in its hints', async () => {
     const out = await cli({ HOME: home }, 'whoami')
     expect(out.code).toBe(EXIT_NOT_LOGGED_IN)
-    expect(out.stderr).toContain('Run `rocketflare login` first.')
+    expect(out.stderr).toContain(`Run \`${bin} login\` first.`)
     const down = await cli(
-      { HOME: home, ROCKETFLARE_API_KEY: TEST_KEY, ROCKETFLARE_URL: 'http://127.0.0.1:9' },
+      { HOME: home, [env.apiKey]: APP_KEY, [env.url]: 'http://127.0.0.1:9' },
       'whoami'
     )
-    expect(down.stderr).toContain('`--server` or `ROCKETFLARE_URL`')
-    expect(down.stderr).toMatch(/^rocketflare /m)
+    expect(down.stderr).toContain(`\`--server\` or \`${env.url}\``)
+    expect(down.stderr).toMatch(new RegExp(`^${bin} `, 'm'))
   })
 
-  it('runs as the command package.json installs, and the tests run under the same names', async () => {
+  it('runs as the command package.json installs, under the app’s names', async () => {
     const pkg = JSON.parse(readFileSync(join(CLI_DIR, 'package.json'), 'utf8')) as {
       bin: Record<string, string>
     }
-    const [bin] = Object.keys(pkg.bin)
-    expect(bin).toBe(TEST_NAMES.bin)
+    expect(Object.keys(pkg.bin)).toEqual([bin])
     const { stdout } = await cli({ HOME: home }, '--help')
     expect(stdout).toContain(`Usage: ${bin} `)
   })

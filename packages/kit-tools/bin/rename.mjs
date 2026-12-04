@@ -37,7 +37,10 @@
  * The real run refuses a dirty tree without `--force`, writes, runs `pnpm install` (the lockfile
  * follows the package names), regenerates the plugin surface (`docs/plugin-surface.json` and
  * `docs/plugin-api.md`, so the copy's surface is built from its own renamed source) and `biome check --write` (a shorter or longer name re-wraps lines),
- * then prints the verify line. Exit 0 ok · 1 error · 2 usage. Zero dependencies, Node ≥ 24.
+ * then writes `.rocketflare.lock.json` (the sealed packages as shipped, the scaffold as born) and
+ * prints the verify line. It never touches a sealed package (`packages/kit-*`): their bytes are the
+ * release's in every app, and `pnpm kit:verify` checks them. Exit 0 ok · 1 error · 2 usage.
+ * Zero dependencies, Node ≥ 24.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
 import {
@@ -77,6 +80,7 @@ import {
   stripKitOnlyHooks,
   stripKitOnlyWiring,
 } from '../src/upgrade/internal/upgrade-lib.mjs'
+import { bornLock, formatLock, LOCK_FILE } from '../src/upgrade/release-manifest.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const THEME_CSS = 'apps/web/src/ui/theme.css'
@@ -209,6 +213,7 @@ function main(argv) {
     warn(`error: ${args.error}`, '', USAGE)
     return 2
   }
+  if ('lock' in args) return writeLockOnly()
   let names
   try {
     names = deriveNames(args.slug, args.display, { domain: args.domain, colour: args.colour })
@@ -512,8 +517,8 @@ function main(argv) {
   )
   out('Careful rows (docs/ADAPTING.md §1):', ...report.map(r => `  ${r}`), '')
   out(
-    `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: the theme names ${KIT.fixed.join(', ')}. Not touched by design: ` +
-      'LICENSE, the two svgs, this tool, ' +
+    `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
+      'the sealed packages (packages/kit-*, the same bytes in every app), LICENSE, the two svgs, ' +
       'the rf-adapt skill and .rocketflare.json (it names the kit, and gets an `app` block instead).',
     ''
   )
@@ -542,7 +547,10 @@ function main(argv) {
     out(
       'then `node packages/kit-tools/bin/plugin-api-doc.mjs` (the plugin surface, rebuilt from the renamed source)'
     )
-    out('and `pnpm lint:fix` (the new name re-wraps some lines) yourself, then:')
+    out('and `pnpm lint:fix` (the new name re-wraps some lines) yourself,')
+    out(
+      `then \`node packages/kit-tools/bin/rename.mjs --lock\` (${LOCK_FILE}: the packages and files as born), then:`
+    )
   } else {
     out('$ pnpm install')
     const install = spawnSync('pnpm', ['install'], { cwd: REPO_ROOT, stdio: 'inherit' })
@@ -574,14 +582,49 @@ function main(argv) {
       warn('note: biome reported problems it could not fix — `pnpm lint` will show them.')
     }
     out('')
+    // Last, so it records the files as the copy is born: renamed, installed, regenerated, linted.
+    if (writeLock() !== 0) return 1
+    out('')
   }
   out(
-    'Verify (the gate — it starts the test database itself):',
+    'Verify (the gate: `kit:verify` first, then it starts the test database itself):',
     '  pnpm gate',
     '',
     'Then review the diff (`git diff --stat`), commit, and update docs/ADAPTING.md §1 for your app.'
   )
   return 0
+}
+
+/**
+ * Write `.rocketflare.lock.json`: every sealed package as the release shipped it, and every
+ * scaffold file as it stands now, which is as the copy is born. The upgrader reads the scaffold
+ * half to tell a file the app changed from one it did not; `kit:verify` reads the manifest hash.
+ */
+function writeLock() {
+  try {
+    writeFileSync(path.join(REPO_ROOT, LOCK_FILE), formatLock(bornLock(REPO_ROOT)))
+  } catch (err) {
+    warn(`error: ${LOCK_FILE} not written: ${err instanceof Error ? err.message : String(err)}`)
+    return 1
+  }
+  out(`wrote ${LOCK_FILE} — the sealed packages and the scaffold files as born.`)
+  return 0
+}
+
+/** `--lock`: the lock alone, for a rename run with `--skip-install` once the copy is installed. */
+function writeLockOnly() {
+  if (!readKitManifest()?.app) {
+    warn('error: --lock is for a renamed copy, and .rocketflare.json has no `app` block yet.')
+    return 1
+  }
+  if (existsSync(path.join(REPO_ROOT, LOCK_FILE))) {
+    warn(
+      `error: ${LOCK_FILE} already exists. It records the copy as born; writing it again would`,
+      '       record later edits as the kit’s. The upgrader and `kit:own` keep it from here.'
+    )
+    return 1
+  }
+  return writeLock()
 }
 
 /**

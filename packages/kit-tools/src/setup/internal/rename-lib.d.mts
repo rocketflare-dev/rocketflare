@@ -76,6 +76,8 @@ export const EXCLUDED_PATHS: readonly string[]
 export const EXCLUDED_PREFIXES: readonly string[]
 export const OPT_IN_IGNORED_PATHS: readonly string[]
 export function isLicenceFile(relPath: string): boolean
+/** A sealed package's folder (`packages/kit-<name>/`): never translated. */
+export const SEALED_PACKAGE_PATH: RegExp
 export function isExcluded(relPath: string): boolean
 export function isBinary(buffer: Uint8Array): boolean
 
@@ -143,4 +145,6 @@ export interface ParsedArgs {
   slug: string
   display: string | undefined
 }
-export function parseArgs(argv: string[]): ParsedArgs | { error: string } | { help: true }
+export function parseArgs(
+  argv: string[]
+): ParsedArgs | { lock: true } | { error: string } | { help: true }

@@ -116,6 +116,6 @@ needed (mocked `fetch`, a temporary config directory, a real loopback server for
 test reaches the package's private modules by a relative path; the entry tests run the app's
 `src/cli.ts` as a process. `tests/kit-only/test-imports.test.ts` holds the import rule.
 
-- All of them, with the app's own: `pnpm --filter @rocketflare/cli test`.
-- One file: `pnpm --filter @rocketflare/cli exec vitest run ../../packages/kit-cli/tests/cli/login.test.ts`.
+- All of them, with the app's own: `pnpm --filter ./apps/cli test`.
+- One file: `pnpm --filter ./apps/cli exec vitest run ../../packages/kit-cli/tests/cli/login.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-cli typecheck`.
