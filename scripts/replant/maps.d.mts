@@ -97,6 +97,16 @@ export function buildMaps(options: {
 }): Maps
 export function placeOwn(
   p: string,
-  options: { slug: string; pinDirs: Set<string>; targetDirs: Set<string> }
+  options: { slug: string; pinDirs: Set<string>; targetDirs: Set<string>; domain?: string | null }
 ): string
+export function inDomain(p: string, domain: string): string
+export function domainOf(p: string | undefined, domains: Set<string>): string | null
+export function copyDomains(
+  files: Iterable<string>,
+  options: { pinDirs: Set<string>; slug: string }
+): Set<string>
+export function homeDomains(
+  importers: Map<string, Set<string>>,
+  domainOfFile: (file: string) => string | null
+): Map<string, string>
 export function foldersOf(files: Iterable<string>): Set<string>

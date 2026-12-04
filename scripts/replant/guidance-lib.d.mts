@@ -35,6 +35,7 @@ export interface PathMap {
   isPinFile(p: string): boolean
   isPinDir(p: string): boolean
 }
+export const SEALED_INTERNAL: RegExp
 export function pathLookup(map: PathMap, has: (p: string) => boolean): PathLookup
 export function ruleGlob(glob: string): RegExp
 export function rulePaths(text: string): string[] | null

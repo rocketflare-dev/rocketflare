@@ -3,7 +3,6 @@ import type { BarrelKind } from '../../packages/kit-tools/src/plugins/internal/p
 
 export const REVERSED_FILE: RegExp
 export const FORMATTED_FILE: RegExp
-export const BARREL_FIRST: string
 export function pluginItemId(id: string): string
 export function pluginFileBytes(options: {
   path: string
@@ -44,4 +43,3 @@ export function unrecordedPluginDirs(
   paths: Iterable<string>,
   surfaces: readonly { id: string }[]
 ): string[]
-export function withBarrelFirst(file: string, text: string, testsRoot: string): string | null

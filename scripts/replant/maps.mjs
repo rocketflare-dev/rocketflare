@@ -727,18 +727,86 @@ export function buildMaps({ kitDir = KIT_ROOT, pin, target, layout }) {
 /**
  * Where an own file of the copy lands in the 1.0 tree (R10): at its own path, unless the nearest
  * folder above it that held kit files at the pin holds none in 1.0 (the move emptied it into a
- * package), in which case it moves under `apps/web/src/<slug>/` with the same sub-path. Only web
- * sources move; a test, a script or a contract keeps its path.
+ * package), in which case it moves into `domain`'s folder when one domain alone uses it
+ * (`inDomain`: a domain imports only its own folder), else under `apps/web/src/<slug>/` with the
+ * same sub-path. Only web sources move; a test, a script or a contract keeps its path.
  *
  * `pinDirs` and `targetDirs` are the folders that hold at least one file in each tree.
  */
-export function placeOwn(p, { slug, pinDirs, targetDirs }) {
+export function placeOwn(p, { slug, pinDirs, targetDirs, domain = null }) {
   const root = 'apps/web/src/'
   if (!p.startsWith(root)) return p
   let dir = posix.dirname(p)
   while (dir !== '.' && dir !== 'apps/web/src' && !pinDirs.has(dir)) dir = posix.dirname(dir)
   if (dir === '.' || dir === 'apps/web/src' || targetDirs.has(dir)) return p
-  return `${root}${slug}/${p.slice(root.length)}`
+  return domain ? inDomain(p, domain) : `${root}${slug}/${p.slice(root.length)}`
+}
+
+/**
+ * `p` (a web source, a contract or a CLI source) inside domain `domain`'s folder: a web file's
+ * `api/` part becomes the domain's `server/`, its `ui/` part stays `ui/`, the rest keeps its
+ * sub-path; a contract goes to `packages/shared/src/<domain>/`, a CLI file to
+ * `apps/cli/src/<domain>/`. A domain imports only its own folder, so this is where an own file
+ * used by one domain alone can live.
+ */
+export function inDomain(p, domain) {
+  for (const root of ['packages/shared/src/', 'apps/cli/src/']) {
+    if (p.startsWith(root)) return `${root}${domain}/${p.slice(root.length)}`
+  }
+  const root = 'apps/web/src/'
+  if (!p.startsWith(root)) return p
+  const sub = p.slice(root.length)
+  if (sub.startsWith(`${domain}/`)) return p
+  if (sub.startsWith('api/')) return `${root}${domain}/server/${sub.slice(4)}`
+  return `${root}${domain}/${sub}`
+}
+
+/**
+ * The domain a file of the copy belongs to: its top folder under `apps/web/src/` when that folder
+ * is one of `domains` (the copy's own top folders holding an `index.ts`); else null.
+ */
+export function domainOf(p, domains) {
+  const m = /^apps\/web\/src\/([^/]+)\//.exec(p ?? '')
+  return m && domains.has(m[1]) ? m[1] : null
+}
+
+/**
+ * The domains of a copy: its own top folders under `apps/web/src/` (not a kit folder at the pin,
+ * not the slug's) that hold an `index.ts`.
+ */
+export function copyDomains(files, { pinDirs, slug }) {
+  const out = new Set()
+  for (const f of files) {
+    const m = /^apps\/web\/src\/([^/]+)\/index\.tsx?$/.exec(f)
+    if (m && m[1] !== slug && !pinDirs.has(`apps/web/src/${m[1]}`)) out.add(m[1])
+  }
+  return out
+}
+
+/**
+ * For each own file, the one domain every own importer of it belongs to (after their own
+ * placement), or nothing when its importers are in no domain or in several. `importers` maps a
+ * file to the own files importing it; `domainOfImporter(f)` names an importer's domain. Repeated
+ * until nothing changes, so a helper of a helper follows its domain.
+ */
+export function homeDomains(importers, domainOfFile) {
+  const home = new Map()
+  for (let pass = 0; pass < 8; pass++) {
+    let changed = false
+    for (const [file, users] of importers) {
+      if (home.has(file) || users.size === 0) continue
+      const ds = new Set([...users].map(u => home.get(u) ?? domainOfFile(u)))
+      if (ds.size === 1) {
+        const [d] = ds
+        if (d) {
+          home.set(file, d)
+          changed = true
+        }
+      }
+    }
+    if (!changed) break
+  }
+  return home
 }
 
 /** Every folder that holds a file, for `placeOwn`: `a/b/c.ts` gives `a` and `a/b`. */

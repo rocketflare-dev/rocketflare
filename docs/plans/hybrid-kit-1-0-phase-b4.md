@@ -1757,3 +1757,91 @@ plugin installed with `--local` (it is a `plugin-unrecorded` item, never carried
 plugin edits touch its barrels' halves beyond the lines; the commercial plugins and any private
 copy. **Found in 1.0, outside the slice:** `plugin upgrade` on an `appOwned` tree surface ignores
 the flag and reports "no reachable source" (exit 3) instead of saying it is the app's own.
+
+## As built: R9, the dress rehearsal
+
+**Recipe** (scratch, deleted after; macOS, Node 26, Postgres 17 in Docker). A copy cut at the
+0.50.0 tag and renamed (`harbor-ops`), brought to 0.51.4 by its own `kit:upgrade`, then built up
+to a middle-to-heavy copy: two own areas (`shipments`, a table, routes, a page, a job, a daily
+cron, an agent with its prompt, a tool, an event handler, a CLI command; `projects`, already a
+domain with `dependsOn`), the analytics and web-knowledge plugins from the public repository (one
+analytics file edited) and an app-owned plugin (`berths`) across the three trees, and kit edits in
+every class of Part 3.4: brand, theme, both tomls, permissions (a member cell), the nav, a nav
+badge, a user-menu entry, scaffold routes and pages, kit services (chunking, the knowledge
+structure), three behaviour changes (members read their own activity, a security header, a
+scheduled task), two restyled kit-ui components and a column on `tenants`; eight changed kit
+tests, 15,000 characters of own guidance (root and nested CLAUDE.md, a rule, a skill), a seeded
+database in its own container, and one commit on `main` mid-loop. The replant was run literally
+from the 1.0.0 workbench's refusal: phases 0–3, the loop by `next`/`done`, `refresh`, the
+database step on a restored dump of the seeded database, `finish`, the hand-over in the copy's
+own checkout, and a rollback.
+
+**Counts.** Inventory: 1,851 tracked files; 47 edited kit files (code by its 1.0 home: scaffold
+26, sealed 16, gone 2; three configuration files), 8 changed kit tests (6 package-homed, 2
+app-homed), 5 guidance files with the app's text (15,231 characters own), plugin files edited 1,
+identical 218, own 10 with `--plugin-source` (without it 188 "not compared" and the edit missed).
+The old estimate said 24 (25 with the clone); the new one says 57 (47 + 8 + 1 guidance review + 1
+plugin edit), imports on top. The loop: 79 agent items (carry leftovers 11, imports 18, scaffold
+edits 17, sealed edits 16, gone 2, tests 6, guidance 4, main 2, plugin 3 of which 2 were the
+test-order items since removed); 42 closed by a commit with a change, 31 settled by another item's
+change or `--nothing`, 6 deferred or set aside and closed later. Rungs on sealed and gone edits:
+obsolete 3, seam 10, move 2, patch 3 (kit-core, kit-ui, kit-ai), copy-out 0, eject 0. Scaffold
+edits: 11 three-way, 3 to a seam, 1 moved. Own tests: 15 in 6 files and 2 own blocks before; all
+present after (shipments api 5, ui 2, cli 1, projects 7, berths 1, the activity block, the nav
+block re-made by hand after D3, traces 1).
+
+**Time.** Refusal to plant 1 min (check 1 s, inventory 3.7 s, plant with install 15.5 s), carry
+4 s, guidance, tests and rewrite 1.5 min, plugins 13 s: the scripted phases about six minutes
+with the reading. The loop 21 minutes of one agent (most of it the shipments domain conversion,
+D10, and the import items around it); the database step 5 minutes; `finish` five runs, 10
+minutes, each failure a kit test the loop had not run (D20–D22, K2–K5), the passing run 95 s.
+By item kind: a carry leftover or an import item under a minute; a three-way scaffold item 1–2
+minutes; a seam 2–4; a patch 3–5 with its package's tests; the domain conversion 8.
+
+**Acceptance (§7.4).** `kit:verify` clean; `finish`'s gate green; after the hand-over the copy's
+own checkout's `pnpm gate` green once its pre-replant test database was dropped (D23). `plugin
+check` exit 0 for each plugin (warnings only); the plugins' tests 157 passed. Parity on the
+restored dump: every row count, tenant count, policy and role attribute equal, grants equal but
+for D19's artefacts (fixed). Isolation held as `rocketflare_app`. The replanted app served on a
+spare port with a 200 from each own domain; the rollback (`ALTER ROLE … RENAME`) ran the 0.51.4
+Worker against the migrated database.
+
+**Fixed in this slice** (each with a fixture test in `apps/web/tests/kit-only/replant-*.test.ts`):
+an own file in a folder 1.0 empties goes into the domain that imports it, through `moveTo` and the
+rewriter's relocation (`maps.mjs` `inDomain`/`homeDomains`, a contract into
+`packages/shared/src/<domain>/`); the inventory's estimate counts what the loop takes in (edited
+files, changed tests, guidance to review, plugin edits: 57 against 61 non-import items); the
+symlinked-path entry guards (`isEntry`) in `rewrite.mjs` and `inventory.mjs`; `next` offers the
+plugins phase (D6) and names `--plugin-source`; guidance never points own text at a sealed
+internal file (D2); the tests step keeps an own block of a dropped kit test (D3) and makes an item
+for extracted tests whose helpers moved (D13); `done` takes a seam or move close that changes
+other files (D12) and counts a renamed path as changed (D11); `next` names a main change's file
+where the rewrite or an item moved it (D18); parity reads a NULL ACL as the owner's default (D19);
+the brand carry's `tests` leftover names only the art pin (the name and tagline tests read
+`BRAND` since the polish commits); the writing commands take the worktree's tree lock; the
+hand-over says to install and drop the old test database (N9, D23). Removed: the barrel-first
+test-order line and its `plugin-test-order` item (the polish commits fix the order in 1.0).
+
+**Open, for the loop** (in the skill and guide, not tooling): D5/D16 provenance-patch items
+duplicating sealed edits; D7 false app-added items for barrel re-exports; D8/D9/D10/D15 `--also`
+links too little for a domain conversion; D14 tests before the database item; D17 own paths in
+carried guidance; D20 a newly patched package's tests; D21 the roles table; D22 a scaffold route's
+conformance suite and role pins.
+
+**Kit and scaffold items** (1.0, outside the slice): K1 the test kit has no CLI helpers; K2
+kit-core's `config-builder.test.ts` pins `AppConfig` to the kit's four slices; K3 the fallback
+flare fails its own contrast floor on a hue-only rebrand; K4 kit-core's tests read the app's
+`@/kit` composition and pin default cells; K5 `ROLE_PINS_WRITE=1` rewrites the pins file's
+escapes; `check-ui-bundle.mjs` and `design-lint.mjs` have the symlinked-entry bug; N4 the units'
+`public-functions.json` is regenerated by no step; F-R10 one slug-named domain cannot hold an
+app's registrations (job types, mounts and query keys take the domain's id, and a domain imports
+only its own folder), so a feature becomes its own domain.
+
+**Part 9.3 seams the copy hit:** CLI test helpers (K1, about 60 lines copied into the app), a
+column on a kit table (a kit-core patch), a component restyle (a kit-ui patch), a behaviour change
+in a scaffold route against its conformance suite (the whole suite taken out of the app's run, its
+intent kept in an app test), the role pins (re-recorded in the patch).
+
+**Not exercised:** `TENANT_SCOPE_MODE=enforce`; Neon (local Postgres only); a staging deploy; a
+plugin release newer than the copy's, or a published plugin released as a package; copy-out and
+eject; `--owner` questions answered; a second checkout or CI of the copy after the hand-over.

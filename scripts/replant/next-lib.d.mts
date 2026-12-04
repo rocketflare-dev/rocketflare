@@ -41,6 +41,7 @@ export function loadLoop(
 export function readInventory(state: ReplantState): Inventory | { problem: string; report?: undefined }
 export function intake(state: ReplantState): { added: string[]; inventory?: Inventory; problem?: string }
 export function changedPaths(wt: string): string[]
+export function currentHome(state: ReplantState, wt: string, p: string): string | null
 export function pendingPhases(
   state: ReplantState,
   wt: string,

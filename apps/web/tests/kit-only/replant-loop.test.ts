@@ -23,7 +23,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
 import { main as done } from '../../../../scripts/replant/next-done.mjs'
-import { orderedOpen } from '../../../../scripts/replant/next-lib.mjs'
+import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
 import {
   EXCLUDE_LINE,
   excludeFileOf,
@@ -278,7 +278,7 @@ function world(opts: { carried?: boolean } = {}) {
     refresh: null,
     items,
     head: git(wt, 'rev-parse', 'HEAD'),
-    loop: { phases: { guidance: 'done', tests: 'done' } },
+    loop: { phases: { guidance: 'done', tests: 'done', plugins: 'done' } },
   }
   const dir = path.join(wt, '.upgrade', `replant-${V}`)
   write(dir, 'state.json', JSON.stringify(state, null, 2))
@@ -443,6 +443,49 @@ describe('replant next: a step not run yet comes first', () => {
   })
 })
 
+describe('replant next: the plugins step', () => {
+  it('comes after the rewrite, until every plugin is carried, and is then recorded done', async () => {
+    const w = world()
+    const state = w.stateOf()
+    delete state.loop.phases.plugins
+    const asked: string[] = []
+    const pending = await pendingPhases(state, w.wt, {
+      planHasWrites: async (step: string) => {
+        asked.push(step)
+        return step === 'plugins'
+      },
+    })
+    expect(asked).toEqual(['plugins'])
+    expect(pending.map(i => [i.id, i.source?.step])).toEqual([['phase:plugins', 'plugins']])
+    const after = await pendingPhases(state, w.wt, { planHasWrites: async () => false })
+    expect(after).toEqual([])
+    expect(state.loop.phases.plugins).toBe('done')
+  })
+})
+
+describe("replant next: main's change to a file the replant moved", () => {
+  it('names the file where it is now, through the rewrite and a later move, and the patch for it', async () => {
+    const w = world()
+    const state = w.stateOf()
+    const rewrite = path.join(w.wt, `.upgrade/replant-${V}/rewrite.json`)
+    const plan = JSON.parse(readFileSync(rewrite, 'utf8'))
+    plan.files = [{ from: 'apps/web/src/x.ts', path: 'apps/web/src/acme/x.ts', carried: true }]
+    writeFileSync(rewrite, JSON.stringify(plan))
+    write(w.wt, 'apps/web/src/acme/x.ts', 'export const x = 1\n')
+    git(w.wt, 'add', '-A')
+    git(w.wt, 'commit', '-q', '-m', 'rewrite')
+    git(w.wt, 'mv', 'apps/web/src/acme/x.ts', 'apps/web/src/orders/x.ts')
+    git(w.wt, 'commit', '-q', '-m', 'into the orders domain')
+    expect(currentHome(state, w.wt, 'apps/web/src/x.ts')).toBe('apps/web/src/orders/x.ts')
+    expect(currentHome(state, w.wt, 'apps/web/src/gone.ts')).toBeNull()
+    const r = await run(next, [w.wt, '--id', 'main:abc'])
+    expect(r.out).toContain('apps/web/src/x.ts is apps/web/src/orders/x.ts on the replant branch')
+    expect(r.out).toContain(
+      "sed 's|apps/web/src/x.ts|apps/web/src/orders/x.ts|g' | git apply --3way"
+    )
+  })
+})
+
 describe('replant next: resume', () => {
   it('shows a doing item again with its uncommitted diff, and refuses changes that belong to no item', async () => {
     const w = world()
@@ -533,15 +576,17 @@ describe('replant done', () => {
       'the region field',
     ])
     expect(elsewhere.out).toContain("none of this item's paths changed")
-    rmSync(path.join(w.wt, 'apps/web/src/other.ts'))
-    const nothing = await run(done, [
+    // At a seam the change lives elsewhere by definition (the app's nav, a domain's slot): taken.
+    const seam = await run(done, [
       w.wt,
       'edited-scaffold',
-      '--nothing',
+      '--rung',
+      'seam',
       '--note',
-      'not needed: 1.0 has it',
+      'the region field is the domain slot',
     ])
-    expect(nothing.code, nothing.out).toBe(0)
+    expect(seam.code, seam.out).toBe(0)
+    expect(w.stateOf().items.find((i: Item) => i.id === 'edited-scaffold')?.state).toBe('done')
 
     await run(next, [w.wt, '--id', 'edited-ui'])
     write(w.wt, 'packages/kit-ui/src/components/Empty.tsx', 'export const Empty = () => 1\n')

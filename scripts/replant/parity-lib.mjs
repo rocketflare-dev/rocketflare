@@ -77,7 +77,11 @@ export async function collectParity(transaction) {
               CASE WHEN a.grantee = 0 THEN 'PUBLIC' ELSE pg_get_userbyid(a.grantee)::text END AS who,
               a.privilege_type::text AS priv
        FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace,
-            aclexplode(c.relacl) a
+            -- A NULL ACL is the owner's implicit default (what pg_restore leaves on an owner-only
+            -- table): read as that default, so a later explicit REVOKE that materialises it is no
+            -- difference.
+            aclexplode(coalesce(c.relacl, acldefault(
+              CASE WHEN c.relkind = 'S' THEN 's'::"char" ELSE 'r'::"char" END, c.relowner))) a
        WHERE n.nspname = 'public' AND c.relkind IN ('r', 'p', 'v', 'm', 'S')
        ORDER BY 1, 2, 3`
     )

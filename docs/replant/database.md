@@ -62,7 +62,15 @@ node scripts/replant/parity.mjs compare before.json after.json --role-map <snake
 
 `compare` exits 0 only when every row count, tenant count, policy (with its role mapped), grant,
 default privilege and role attribute is equal. A snapshot names tables and tenant ids: keep it
-out of every repository.
+out of every repository. A table whose ACL is empty (what `pg_restore` leaves on a table only its
+owner uses) is read as the owner's default grants, so the grants phase's explicit `REVOKE` is no
+difference.
+
+**A restored dump** for the rehearsal: restore it into a scratch database on a server of its own
+(a container), not the test server. The role is the server's: on a server where `rocketflare_app`
+already exists (any replanted app's test database made it) the role phase renames nothing, and
+the dump's policies keep the old name. The same holds for the app's own test databases after the
+hand-over: drop the checkout's pre-replant test database by name, and `pnpm test` makes a new one.
 
 Then staging (its deploy migrates), then production: the deploy workflow's `db:migrate:ci` runs
 before the Worker. The 0.x Worker keeps working against the migrated database in between: the

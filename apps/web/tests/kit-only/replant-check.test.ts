@@ -3,9 +3,12 @@
  * its way out, before any write. On git fixtures (`fixtures/replant-kit.ts`), through the command
  * as a person runs it; the copy's HEAD, index, refs and working tree are compared byte for byte.
  */
-import { mkdirSync, writeFileSync } from 'node:fs'
+import { spawn, spawnSync } from 'node:child_process'
+import { existsSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { lockedWorktree, TREE_LOCK_MODULE } from '../../../../scripts/replant/tree-lock.mjs'
 import { type Copy, DAY, git, replant, replantWorld, snapshot } from './fixtures/replant-kit'
 
 let world: ReturnType<typeof replantWorld>
@@ -161,4 +164,63 @@ describe('replant entry point', () => {
     expect(replant(['nope']).code).toBe(2)
     expect(replant([]).code).toBe(2)
   })
+})
+
+describe('started through a symlink', () => {
+  // macOS's /tmp is a symlink to /private/tmp: a script compared its own URL with the path it was
+  // started by, so through the symlink it ran nothing and exited 0.
+  it('runs every replant script whose module is also an entry point', () => {
+    const dir = mkdtempSync(path.join(tmpdir(), 'replant-link-'))
+    try {
+      const link = path.join(dir, 'replant')
+      symlinkSync(path.resolve(import.meta.dirname, '../../../../scripts/replant'), link)
+      for (const script of ['rewrite.mjs', 'inventory.mjs', 'parity.mjs']) {
+        const r = spawnSync(process.execPath, [path.join(link, script), '--help'], {
+          encoding: 'utf8',
+        })
+        expect(`${r.stdout}${r.stderr}`, script).toContain('usage:')
+      }
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+})
+
+describe("the worktree's tree lock", () => {
+  it('is taken by the commands that write the worktree, on the worktree they name', () => {
+    expect(lockedWorktree('carry', ['/w', '--apply'])).toBe('/w')
+    expect(lockedWorktree('carry', ['/w'])).toBeNull()
+    expect(lockedWorktree('done', ['--note', 'x', '/w', 'item-1'])).toBe('/w')
+    expect(lockedWorktree('plugins', ['--plugin-source', '/clone', '/w', '--apply'])).toBe('/w')
+    expect(lockedWorktree('next', ['/w'])).toBeNull()
+    expect(lockedWorktree('status', ['/w'])).toBeNull()
+    // plant's worktree does not exist yet: the rename it runs there takes the lock itself.
+    expect(lockedWorktree('plant', ['/app', '--apply'])).toBeNull()
+  })
+
+  it.skipIf(!existsSync(TREE_LOCK_MODULE))(
+    "refuses beside another writer, and goes on under its own parent's lock [skipped: this checkout's kit-tools has no tree-lock module]",
+    () => {
+      const dir = mkdtempSync(path.join(tmpdir(), 'replant-lock-'))
+      // A live process holding the lock: another command writing this checkout.
+      const other = spawn(process.execPath, ['-e', 'setTimeout(() => {}, 30000)'])
+      try {
+        git(dir, 'init', '-q')
+        mkdirSync(path.join(dir, '.upgrade'))
+        writeFileSync(
+          path.join(dir, '.upgrade/tree.lock'),
+          `${JSON.stringify({ pid: other.pid, command: 'pnpm kit:own kit-core patch --apply' })}\n`
+        )
+        const refused = replant(['carry', dir, '--apply'])
+        expect(refused.code).toBe(1)
+        expect(refused.out).toContain('another command is writing this checkout')
+        // Run by that holder (its pid in the environment): the replant goes on under its lock.
+        const child = replant(['carry', dir, '--apply'], { RF_TREE_LOCK_PID: String(other.pid) })
+        expect(child.out).not.toContain('another command is writing this checkout')
+      } finally {
+        other.kill()
+        rmSync(dir, { recursive: true, force: true })
+      }
+    }
+  )
 })

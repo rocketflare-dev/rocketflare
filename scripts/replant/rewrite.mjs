@@ -37,7 +37,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import { createExportReader } from '../../packages/kit-tools/src/repository/module-exports.mjs'
 import { KIT } from '../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
@@ -46,13 +45,18 @@ import {
   writeProblem,
 } from '../../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { itemId, pluginOf } from './classify.mjs'
+import { isEntry } from './common.mjs'
 import { commitOf, lsTree, readBlobs, tryGit } from './git-read.mjs'
 import { findProvenance, kitLayoutHome, resolvePin } from './inventory.mjs'
 import {
   CODE_FILE,
+  copyDomains,
   createTreeResolver,
+  domainOf,
   extractTree,
   foldersOf,
+  homeDomains,
+  inDomain,
   loadMaps,
   placeOwn,
   probeFile,
@@ -160,12 +164,29 @@ function fromRef(worktree, flag) {
   return 'main'
 }
 
-/** Where a symbol the copy added to a kit file should go: the app's own place for that file. */
-export function suggestHome(kitPath, slug) {
+/**
+ * Where a symbol the copy added to a kit file should go: inside `domain`'s folder when the file
+ * importing it is a domain's (a domain imports only its own folder and contracts: `inDomain`),
+ * else the app's own place for that file, under the slug.
+ */
+export function suggestHome(kitPath, slug, domain = null) {
+  if (domain && !kitPath.startsWith('apps/web/tests/')) {
+    const home = inDomain(kitPath, domain)
+    if (home !== kitPath) return home
+  }
   const roots = ['apps/web/src/', 'packages/shared/src/', 'apps/cli/src/', 'apps/web/tests/']
   const root = roots.find(r => kitPath.startsWith(r))
   if (!root) return `an app file of its own beside ${kitPath}`
   return `${root}${slug}/${kitPath.slice(root.length)}`
+}
+
+/** The module specifiers a source text names: static and dynamic imports, re-exports, require. */
+export function specifiersOf(text) {
+  const out = new Set()
+  const re =
+    /(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+|\brequire\s*\(\s*|\bvi\.mock\s*\(\s*)(['"])([^'"\n]+)\1/g
+  for (const m of text.matchAll(re)) out.add(m[2])
+  return [...out]
 }
 
 /**
@@ -244,8 +265,13 @@ export async function planRewrite(options) {
   const isKitFile = p => kitPin.has(p) && !isKitOnly(p) && !forcedOwn.has(p)
   const pinDirs = foldersOf([...kitPin.keys()].filter(p => !isKitOnly(p)))
   const targetDirs = foldersOf(kitTarget.keys())
+  const domains = copyDomains(copyTree.keys(), { pinDirs, slug: app.slug })
+  /** Own file → the one domain all its own importers are in (filled once resolving is set up). */
+  let homeOf = new Map()
   const placeOf = p =>
-    isKitFile(p) || forcedOwn.has(p) ? p : placeOwn(p, { slug: app.slug, pinDirs, targetDirs })
+    isKitFile(p) || forcedOwn.has(p)
+      ? p
+      : placeOwn(p, { slug: app.slug, pinDirs, targetDirs, domain: homeOf.get(p) ?? null })
   const own = []
   const skipped = { plugin: 0, migrations: 0 }
   for (const p of [...copyTree.keys()].sort()) {
@@ -280,6 +306,22 @@ export async function planRewrite(options) {
     }
     return { kind: isKitFile(file) ? 'kit' : 'own', path: file }
   }
+  // ---- which domain uses each own file: its importers among the own files, resolved as the
+  // copy wrote them; a file only one domain uses goes into that domain when 1.0 empties its folder.
+  if (domains.size > 0) {
+    const importers = new Map()
+    for (const p of own) {
+      const text = readCopyBlob(p)
+      if (text === null) continue
+      for (const spec of specifiersOf(text)) {
+        const r = resolveOld(p, spec)
+        if (r.kind !== 'own' || r.path === p) continue
+        if (!importers.has(r.path)) importers.set(r.path, new Set())
+        importers.get(r.path).add(p)
+      }
+    }
+    homeOf = homeDomains(importers, f => domainOf(f, domains))
+  }
   let copyReader = null
   let copyExtract = null
   const exportCache = new Map()
@@ -303,7 +345,8 @@ export async function planRewrite(options) {
     maps,
     placeOf,
     copyExports,
-    suggestHome: p => suggestHome(p, app.slug),
+    suggestHome: (p, importer) =>
+      suggestHome(p, app.slug, domainOf(importer, domains) ?? homeOf.get(importer) ?? null),
   }
 
   // ---- each file
@@ -598,6 +641,7 @@ export async function main(argv, { out = console.log, err = console.error } = {}
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href) {
+// By real path (`isEntry`): started through a symlink (macOS's `/tmp`), a plain compare ran nothing.
+if (isEntry(import.meta.url)) {
   process.exitCode = await main(process.argv.slice(2))
 }

@@ -87,7 +87,23 @@ export async function dispatch(command, argv) {
     console.error(`replant: ${file} exports no main(argv, io)`)
     return 2
   }
-  return await mod.main(argv)
+  // A command that writes the worktree holds its tree lock while it runs (`replant/tree-lock.mjs`).
+  const { holdTreeLock, lockedWorktree } = await import(
+    pathToFileURL(path.join(HERE, 'tree-lock.mjs')).href
+  )
+  const held = await holdTreeLock(
+    lockedWorktree(command, argv),
+    ['node scripts/replant.mjs', command, ...argv].join(' ')
+  )
+  if (held.busy) {
+    console.error(`replant ${command}: ${held.busy}`)
+    return 1
+  }
+  try {
+    return await mod.main(argv)
+  } finally {
+    held.release()
+  }
 }
 
 // By real path: started through a symlink (macOS's `/tmp`), a plain compare ran nothing, exit 0.

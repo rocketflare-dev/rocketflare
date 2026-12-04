@@ -180,7 +180,14 @@ export interface Summary {
   carry: Record<string, number>
   plugin: Record<string, number>
   deleted: Record<string, number>
-  agentItems: { all: number; code: number; guidance: number; plugins: number }
+  agentItems: {
+    all: number
+    edited: number
+    quick: number
+    tests: number
+    guidance: number
+    plugins: number
+  }
   mechanicalShare: number
 }
 export interface PluginSummary {

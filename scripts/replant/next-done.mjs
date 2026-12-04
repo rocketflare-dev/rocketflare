@@ -103,9 +103,13 @@ export function closeProblem(item, { changed, nothing, rung, ownership, patchFil
     )
     if (!piece) return `rung copy-out, but .rocketflare.json records no copy-out from ${pkg}`
   }
+  // A seam or a move puts the change in another file by definition (the app's nav, a domain's
+  // slot, the file the code moved to): only the other rungs must touch the item's own paths.
   const mustTouch =
     !nothing &&
     !sealed &&
+    rung !== 'seam' &&
+    rung !== 'move' &&
     ['scaffold', 'test', 'guidance', 'import'].includes(groupOf(item)) &&
     item.paths?.length
   if (mustTouch) {

@@ -103,6 +103,34 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
     return `.upgrade/replant-${release}/tests/${f.id}/`
   }
 
+  /**
+   * The helper imports of a test the replant writes (`at`, read as if at `f.path` in the copy): an
+   * item when one names a helper 1.0 moved out of reach, and, for a test the replant extracted
+   * (no later step rewrites it), when one names a helper 1.0 moved to a public test-kit entry.
+   */
+  const helperItem = (f, text, at) => {
+    const h = helperImports(text, f.path, { pinHas, scope, home, testkitExports })
+    const extracted = at !== f.path
+    if (h.problems.length === 0 && !(extracted && h.rewritable > 0)) return
+    const reasons = h.problems.map(
+      p =>
+        `\`${p.specifier}\` (${p.was}${p.now ? ` → ${p.now}` : ''}): ${p.why}${p.replacement ? `; use \`${p.replacement}\`` : '; no public replacement is documented'}`
+    )
+    if (extracted && h.rewritable > 0) {
+      reasons.push(
+        `${h.rewritable} import(s) still name the 0.x test helpers 1.0 moved to the test kit: \`node <workbench>/scripts/replant.mjs rewrite <worktree> --also ${at} --apply\``
+      )
+    }
+    items.push({
+      id: `${f.id}:helpers`,
+      kind: 'test-helpers',
+      paths: [at],
+      state: 'todo',
+      reason: reasons.join('; '),
+      source: { imports: h.problems, rewritable: h.rewritable },
+    })
+  }
+
   for (const f of report.files) {
     if (f.class === 'identical' && f.area === 'test') counts.unchanged += 1
     if (f.class === 'deleted' && /(^|\/)tests?\//.test(f.path)) {
@@ -167,7 +195,37 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
       }
       const seam = makeupPinOf(f.path)
       if (seam) {
-        dropped.push({ ...base, rule: 4, why: `it pinned the kit's makeup; 1.0 holds ${seam}` })
+        // The kit's pin goes; a whole block the copy added (its own describe or it) is the app's
+        // and is extracted as rule 6 does, never dropped with the file.
+        const pinText = kit.pinText(f.path)
+        const own =
+          pinText !== null && CODE.test(f.path)
+            ? extractAddedBlocks(copyText, pinText, f.path)
+            : null
+        // Only when every change is a whole new block: a block the copy retitled or edited is the
+        // kit's pin changed, and goes with it (named in the dropped line).
+        if (own?.text && own.other.length === 0) {
+          const target = extractedPathOf(f.path)
+          const formatted = formatter
+            ? (formatter.formatAll([{ key: 'x', rel: target, text: own.text }]).get('x') ??
+              own.text)
+            : own.text
+          writes.push({ path: target, content: formatted, from: [f.id] })
+          items.push({
+            id: f.id,
+            kind: 'test-extracted',
+            paths: [f.path, target],
+            state: 'done',
+            rule: 4,
+            source: { blocks: own.added },
+          })
+          helperItem(f, own.text, target)
+        }
+        dropped.push({
+          ...base,
+          rule: 4,
+          why: `it pinned the kit's makeup; 1.0 holds ${seam}${own?.text ? (own.other.length === 0 ? `; the copy's ${own.added.length} block(s) are now ${extractedPathOf(f.path)}` : `; the copy's change to it (${[...own.added, ...own.other].slice(0, 3).join('; ')}) goes with it: re-make any of it the app still means in an app test`) : ''}`,
+        })
         continue
       }
       const linked = specifiersOf(copyText, f.path)
@@ -196,6 +254,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
           ? (formatter.formatAll([{ key: 'x', rel: target, text: e.text }]).get('x') ?? e.text)
           : e.text
         writes.push({ path: target, content: formatted, from: [f.id] })
+        helperItem(f, e.text, target)
         if (e.other.length === 0) {
           items.push({
             id: f.id,
@@ -253,27 +312,7 @@ export async function planTests({ wt, state, report, plant, kit, formatter }) {
       writes.push({ path: f.path, content: bytes, from: [f.id] })
       items.push({ id: f.id, kind: 'test-own', paths: [f.path], state: 'done' })
       if (CODE.test(f.path) && !bytes.includes(0)) {
-        const h = helperImports(bytes.toString('utf8'), f.path, {
-          pinHas,
-          scope,
-          home,
-          testkitExports,
-        })
-        if (h.problems.length) {
-          items.push({
-            id: `${f.id}:helpers`,
-            kind: 'test-helpers',
-            paths: [f.path],
-            state: 'todo',
-            reason: h.problems
-              .map(
-                p =>
-                  `\`${p.specifier}\` (${p.was}${p.now ? ` → ${p.now}` : ''}): ${p.why}${p.replacement ? `; use \`${p.replacement}\`` : '; no public replacement is documented'}`
-              )
-              .join('; '),
-            source: { imports: h.problems },
-          })
-        }
+        helperItem(f, bytes.toString('utf8'), f.path)
       }
     }
   }
