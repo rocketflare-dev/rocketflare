@@ -126,7 +126,9 @@ export function ensureMirror(
       }
     }
   } else {
-    const url = makeGit(cwd).quiet(['-C', dir, 'remote', 'get-url', 'origin']).out.trim()
+    // The URL as recorded, not as `url.<base>.insteadOf` rewrites it (`remote get-url` would):
+    // a person who fetches GitHub over SSH through that rule is still pointing at `repo`.
+    const url = makeGit(cwd).quiet(['-C', dir, 'config', '--get', 'remote.origin.url']).out.trim()
     if (url && url !== repo) {
       throw new Error(`${dir} points at ${url}, not ${repo} — delete it and re-run`)
     }

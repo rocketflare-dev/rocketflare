@@ -7,10 +7,11 @@
  * a long app name, through Biome itself.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { cpSync, existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest'
+import { ensureMirror } from '../../src/repository/git-lib.mjs'
 import { bornLock, formatLock, LOCK_FILE } from '../../src/upgrade/release-manifest.mjs'
 import { biomeFormatter } from '../../src/upgrade/upgrade-plan.mjs'
 import { runUpgrade } from '../../src/upgrade/upgrade-run.mjs'
@@ -133,6 +134,27 @@ describe('the hand-over', () => {
     expect(lines.join('\n')).toContain(
       "this upgrader is release 1.0.2's, and was handed release 1.0.1"
     )
+  })
+
+  it("reuses its mirror when git's insteadOf rewrites kit.repo (an SSH rule for GitHub)", () => {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'rf-insteadof-'))
+    made.push({ cleanup: () => rmSync(dir, { recursive: true, force: true }) })
+    const url = 'https://github.example/kit/rocketflare.git'
+    writeFileSync(path.join(dir, 'gitconfig'), `[url "${kit.dir}"]\n\tinsteadOf = ${url}\n`)
+    const saved = process.env.GIT_CONFIG_GLOBAL
+    process.env.GIT_CONFIG_GLOBAL = path.join(dir, 'gitconfig')
+    try {
+      const mirror = path.join(dir, 'kit.git')
+      ensureMirror(url, mirror, { quiet: true })
+      // The second run reads the URL as recorded, not as rewritten: the same repository.
+      expect(() => ensureMirror(url, mirror, { quiet: true })).not.toThrow()
+      expect(() => ensureMirror('https://elsewhere.example/kit.git', mirror)).toThrow(
+        `points at ${url}`
+      )
+    } finally {
+      if (saved === undefined) delete process.env.GIT_CONFIG_GLOBAL
+      else process.env.GIT_CONFIG_GLOBAL = saved
+    }
   })
 
   it('the upgrader runs with no node_modules: its imports are node: and relative only', () => {

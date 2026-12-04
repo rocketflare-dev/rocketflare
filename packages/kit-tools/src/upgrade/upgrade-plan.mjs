@@ -4,7 +4,7 @@
  * target), both already fetched and verified (`./release-tree.mjs`), and returns the exact bytes of
  * every file it would write and every path it would delete, the records it would rewrite and the
  * report's sections. It writes nothing outside `.upgrade/<version>/` (the formatter's scratch
- * space and the diffs the report points at). `./upgrade-apply.mjs` carries a plan out.
+ * space and the diffs the report points at). `./upgrade-run.mjs` carries a plan out.
  *
  * **Sealed packages** (`packages/kit-*`): a sealed one is replaced by the target's files; a
  * patched one is replaced and its patch applied to the target's files (exact lines, a hunk may
