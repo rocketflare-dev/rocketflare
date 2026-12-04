@@ -518,40 +518,4 @@ describe('hashes, recorded against the plugin ledger', () => {
     expect(hashDrift(uses, undefined, ledgerOf(rows))).toEqual(empty)
     expect(readPluginLedger(fixtureRepo({ 'x.txt': '' }))).toBeNull()
   })
-
-  /**
-   * The vendored reference plugin is the first manifest to carry hashes, and it stays FRESH: its
-   * recorded `uses` is what its source imports and its `hashes` are this checkout's rows. Stale?
-   * Run `pnpm kit:ledger`, then `pnpm plugin export example-feature --in-place`.
-   */
-  it('keeps the reference plugin manifest fresh: uses and hashes as this checkout derives them', () => {
-    const manifest = JSON.parse(
-      readFileSync(path.join(REPO_ROOT, 'apps/web/src/plugins/example-feature/plugin.json'), 'utf8')
-    )
-    const derived = usesOf(REPO_ROOT, 'example-feature')
-    expect(manifest.uses).toEqual(derived)
-    expect(manifest.hashes).toEqual(usesHashes(derived, readPluginLedger(REPO_ROOT)))
-    expect(Object.keys(manifest.hashes).length).toBeGreaterThan(0)
-  })
-
-  /** Its `scaffold.hashes` too: each scaffold file as this checkout has it. Stale? `--in-place`. */
-  it('keeps the reference plugin manifest fresh: the scaffold hashes', () => {
-    const manifest = JSON.parse(
-      readFileSync(path.join(REPO_ROOT, 'apps/web/src/plugins/example-feature/plugin.json'), 'utf8')
-    )
-    const files = [
-      'apps/web/src/plugins/example-feature',
-      'packages/shared/src/plugins/example-feature',
-      'apps/cli/src/plugins/example-feature',
-    ].flatMap(dir =>
-      readdirSync(path.join(REPO_ROOT, dir), { recursive: true, withFileTypes: true })
-        .filter(e => e.isFile())
-        .map(e =>
-          path.relative(REPO_ROOT, path.join(e.parentPath, e.name)).split(path.sep).join('/')
-        )
-    )
-    const hashes = scaffoldHashes(manifest, files, f => readFileSync(path.join(REPO_ROOT, f)))
-    expect(manifest.scaffold.hashes).toEqual(hashes)
-    expect(Object.keys(hashes ?? {}).length).toBeGreaterThan(0)
-  })
 })

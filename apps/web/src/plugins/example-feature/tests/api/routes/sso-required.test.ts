@@ -3,7 +3,7 @@
  * through the example SSO, development only. Proves the slot end to end on the REAL barrel — the
  * kit refuses its own methods for the domain and lets this plugin's `signIn` through. The other
  * enforcement points, the throwing policy and the break-glass are the kit's to prove, with
- * fixtures, in `packages/kit-core/tests/api/auth-sso-required.test.ts`.
+ * fixtures, in `tests/api/auth-sso-required.test.ts`.
  */
 import { createTestUser, json, request, setupTestDatabase, uniqueId } from '@testkit/integration'
 import { eq } from 'drizzle-orm'
