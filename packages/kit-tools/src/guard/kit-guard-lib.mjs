@@ -174,10 +174,7 @@ export function sessionStartText({ core, left = false }) {
     '"Visual quality" (`pnpm design:lint`); read docs/design/DESIGN.md first if it exists.',
   ]
   if (core && left) {
-    lines.push(
-      LEFT_THE_KIT_LINE,
-      'Generated files are refused: the guard names the command that regenerates each one.'
-    )
+    lines.push(LEFT_THE_KIT_LINE)
   } else if (core) {
     lines.push(
       'The kit packages (packages/kit-*) are sealed: every app has the same bytes, and an edit to one',

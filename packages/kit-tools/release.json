@@ -1238,7 +1238,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "d2beb3620e2e37ebbb131510fe5742d4ab017764e4b0f01fc303f981a7d27c43",
+      "digest": "e17676d5fbcddd61b89a20df8d082083c1923858bf6bb48df105c6403960d686",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1345,7 +1345,7 @@
         "src/guard/internal/kit-guard-rules.d.mts": "628856c20aca18a88639b42507fa50c872ee3d9423233048c04226dc4bcd9206",
         "src/guard/internal/kit-guard-rules.mjs": "02b2ef43033624e4488f9d898ef10c34e9414cc388adcd57bb0877ca0994f5d2",
         "src/guard/kit-guard-lib.d.mts": "b47064c9b663310b570c2411ae52e9370f4d5e6398031310a7a0ea6adc4e7b8f",
-        "src/guard/kit-guard-lib.mjs": "8e590d9a53d711f07c22619245d6ba00cf3cf3eb625bc796dbc25dfd33433a64",
+        "src/guard/kit-guard-lib.mjs": "986d89a77e92f6c5b9af19c8fe2c650c91923f090f44d6082e4d3e31510f3110",
         "src/plugins/binding-reads.mjs": "40904412164810529f29f755cb51a60b19d42582d4e40c0812cb4373750ab746",
         "src/plugins/internal/examples-lib.d.mts": "fd16e6e6b12659d470afa17212fe6c9bf0c8e7a5a20f5f7499ea04310c55da39",
         "src/plugins/internal/examples-lib.mjs": "aa7e4ed487ade35c40ea4bf03a3fa03db87dc45f13599a16db5243a999c992de",
@@ -1447,7 +1447,7 @@
         "tests/config/json-format.test.ts": "c1052963b1079a577c8847eae084bbcb9fb1f6a0d07094bd71639f47389ba66a",
         "tests/config/keep-look.test.ts": "c0dd198aaaa780cf9c868ccd86164effce6c42312bfd7ff29838c822719fc63b",
         "tests/config/kit-guard-hook.test.ts": "06c206fe70767838efa004b75bb17fcae333796c285e3f738d15b494e9e79745",
-        "tests/config/kit-guard-lib.test.ts": "a4d4df09c2e790b930635f398cce6c61aa6182ccf4977e40a899dc4cb473548b",
+        "tests/config/kit-guard-lib.test.ts": "4f2ecf9df69d5e7a3f97a3f78816bed1b97aa15f80e682bfa204be57ec363ccc",
         "tests/config/kit-with.test.ts": "c0e70cba2ecb8f82e4e5530636dfb41da8d834f77377da7d5be6217bdb589481",
         "tests/config/lite-parsers.test.ts": "f45994ddc389a9f7b0d0b501b8f42bd2f5098be2e6ccc3355544d4364bbf54ac",
         "tests/config/manifest-lib.test.ts": "d3d1ef84efd59993f4c1ad3676f3f997de23976a4d71d8a3041cfe299698e5f7",

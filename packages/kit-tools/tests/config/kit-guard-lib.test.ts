@@ -112,7 +112,7 @@ describe('an app that has left the kit (every package ejected)', () => {
   it('says so at the start of a session, without the sealed text', () => {
     const text = sessionStartText(settings)
     expect(text).toContain('this app has left the kit')
-    expect(text).toContain('Generated files are refused')
+    expect(text).toContain('still refuses hand edits to generated files')
     expect(text).not.toContain('are sealed')
   })
 })
