@@ -676,6 +676,16 @@ function printImports(plan) {
 const HISTORY = f =>
   f.startsWith('docs/upgrades/') || f === 'CHANGELOG.md' || f.startsWith('docs/plans/')
 
+/**
+ * The move's own inputs: the layout data and the codemod. Their paths are 0.x paths on purpose
+ * (a rule's source, a scope, an example in a comment); rewriting them would leave a rule that
+ * places nothing.
+ */
+const MOVE_INPUTS = f =>
+  f === 'scripts/lib/kit-layout.mjs' ||
+  f === 'scripts/lib/kit-packages.mjs' ||
+  f.startsWith('scripts/codemod/')
+
 /** Files never read as text. */
 const BINARY = /\.(png|jpg|jpeg|gif|svg|ico|woff2?|lock|jsonl|tgz|zip|pdf)$/
 
@@ -684,8 +694,10 @@ const BINARY = /\.(png|jpg|jpeg|gif|svg|ico|woff2?|lock|jsonl|tgz|zip|pdf)$/
  * path (`scripts/lib/kit-files.mjs`, also inside `../../scripts/…` from `apps/web`) becomes the
  * new repo path; inside `apps/web/`, a path relative to it (`scripts/migrate.ts`, as its
  * `package.json` and guidance write them) becomes the path from `apps/web` (in a `package.json`)
- * or the new repo path (anywhere else). History is never rewritten, nor the 0.x upgrader and its
- * tests (`frozenFiles`), which keep naming its libraries' copies.
+ * or the new repo path (anywhere else); outside `apps/web/`, such a path at the start of a path
+ * (a kit package's comment, a rule) becomes the new repo path too. History is never rewritten, nor the move's own inputs
+ * (`MOVE_INPUTS`), nor the 0.x upgrader and its tests (`frozenFiles`), which keep naming its
+ * libraries' copies.
  */
 export function planStrings(root, plan) {
   const moved = new Map([...plan.moving.values()].map(m => [m.file, m.dest]))
@@ -703,9 +715,21 @@ export function planStrings(root, plan) {
     [...moved].filter(([f]) => f.startsWith('apps/web/')).map(([f, d]) => [f.slice(9), d])
   )
   const web = regexOf(webMoved.keys())
-  const files = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' })
-    .split('\n')
-    .filter(f => f && !BINARY.test(f) && f !== 'pnpm-lock.yaml' && !HISTORY(f))
+  const listed = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n')
+  // Outside `apps/web/` (the kit packages that left it, the guidance), a path written from
+  // `apps/web` (`tests/helpers/db.ts`) is read as one only at the start of a path, and only when
+  // no file at the repository's root has that path too.
+  const tracked = new Set(listed)
+  const webOutside = new RegExp(
+    `(?<![A-Za-z0-9_./@-])(${[...webMoved.keys()]
+      .filter(k => !tracked.has(k))
+      .sort((a, b) => b.length - a.length)
+      .map(quoteRe)
+      .join('|')})(?![A-Za-z0-9_])`,
+    'g'
+  )
+  const files = listed
+    .filter(f => f && !BINARY.test(f) && f !== 'pnpm-lock.yaml' && !HISTORY(f) && !MOVE_INPUTS(f))
     // The libraries' copies are written back from their original text after the move.
     .filter(f => !plan.frozen.importers.has(f))
   const out = []
@@ -721,6 +745,8 @@ export function planStrings(root, plan) {
         const dest = webMoved.get(m)
         return f === 'apps/web/package.json' ? posix.relative('apps/web', dest) : dest
       })
+    } else if (webMoved.size > 0) {
+      next = next.replace(webOutside, m => webMoved.get(m))
     }
     if (next !== text) out.push([f, next])
   }
