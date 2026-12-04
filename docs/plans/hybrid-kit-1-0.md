@@ -2312,6 +2312,20 @@ shown, file by file, before the move (S2) runs.
   the plugin API doc, `pnpm plugin export example-feature --in-place`, `pnpm kit:ledger`
   again if the export changed, then `pnpm kit:manifest`. Open: `peers#allTables` hashes the
   app's whole schema, so its hash moves in a host with plugins installed.
+- **B3 P3 merged (2026-12-04, `kit/b3-p3`):** one definition of a sealed package
+  (`sealedPackageOf` in `release-manifest.mjs`: `packages/kit-*` and an installed
+  `packages/plugin-<id>`, sealed when it has its own `release.json` or a lock row; with
+  neither it is the app's own plugin and nothing checks it). `buildPluginRelease` writes a
+  plugin's `release.json` (keyed `plugin`, with a `scaffold` map); the lock gains `plugins`
+  (still format 1); `kit:verify` checks each plugin against its own manifest; `kit:own
+  plugin-<id> …` works as for a kit package (`patches/plugin-<id>.patch`). `kit:upgrade`
+  never writes a plugin package or its lock row, and refuses `--apply` on
+  `plugin-incompatible` or `plugin-clash`. Joined to P4 on the branch:
+  `comparePluginWithKit` reads the target release's `api.json` (removed → refuse; own
+  signature changed → refuse; no table or no hashes → a warning). Chosen: `--all eject` and
+  `leftTheKit` count kit packages only; the vendored example is the kit's and gets no
+  `plugins` row. Proved on a fixture plugin only. Found: `agent-run-settled`'s depth-limit
+  test takes 3.2 s alone.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
