@@ -1588,3 +1588,97 @@ at another hue breaks its one-hue palette rule.
 rewrite (R2) run after; `db:generate` stays an item (it needs a database); plugin surfaces are
 R8's. **Not verified:** a copy with plugins installed, edited guidance, a `[[…]]` block keyed by
 position, a copy whose 0.x brand files were edited beyond their values, and any private copy.
+
+## As built: R7, the item loop, the skill and the guide
+
+**Built.** `scripts/replant/next.mjs`, `next-done.mjs` (`done`), `finish.mjs`, with
+`next-lib.mjs` (intake, order, rendering helpers), `next-skill.mjs` (placing and removing the
+skill) and `finish-lib.mjs` (the report); `.claude/skills/rf-replant/` (`SKILL.md`, `loop.md`,
+`seams.md`) and `docs/REPLANT.md`, all `kitOnly`. `plant` places the skill once the tree is planted.
+The 0.x refusal is `replantGuide()` in `scripts/lib/replant.mjs` and kit-tools' upgrade library
+(`REPLANT_GUIDE` removed), from the provenance file; the update check's 1.0 line and the
+`rf-upgrade` skill's 0.x paragraph say the same in one sentence each. Tests:
+`apps/web/tests/kit-only/replant-loop.test.ts` (13, about 20 s) and new cases in
+`upgrade-replant.test.ts` (38 in all, against the real 0.52.2 and 0.52.3 upgraders).
+
+**Decisions.**
+
+- `done` is its own command, not a flag of `next`: it is the one step that commits and runs
+  checks; `next` stays a read that only marks an item `doing`.
+- The inventory's `edited` files and the rewriter's `rewrite.json` are not in the state when the
+  loop starts. `next` takes them in, keeping their ids (`edited-<hex>`, `<kind>-<hex>`), minus
+  what a carry covered.
+- The order, with its reasons, heads `next-lib.mjs`: steps not run (carry → guidance → tests →
+  rewrite, whose uncommitted writes are the item `phase:rewrite`) → carry leftovers → imports,
+  each after the sealed edit it depends on → scaffold edits (three-way proposal beside the state)
+  → sealed edits by package order, then retired files → tests → guidance → `main`'s later commits
+  → any other kind → `db:generate` last.
+- Deferred and owner items are empty commits (`Replant-Deferred`, `Replant-Owner`, the reason in
+  the body); `Replant-Rung` records the rung. The loop rebuilds from the branch alone.
+- The skill reaches the worktree through `info/exclude` (git's per-repository ignore file, in the
+  common git dir, never committed); the copy's own checkout has no such folder.
+- The report is `docs/app/replant-<version>.md` (Part 7.4), with placeholders instead of this
+  machine's paths; `finish` prints the real ones.
+
+**The rehearsal** (a clone of this branch stamped 1.0.0; a copy from 0.51.4 renamed `acme`, eight
+hand edits, an own `orders` domain with a helper in a folder 1.0 empties, own text in
+`apps/web/src/ui/CLAUDE.md`; then a commit on the copy's `main` mid-loop). The refusal's commands
+were run as printed (`git clone --branch 1.0.0 …`, `pnpm install`, `check`), and the workbench was
+that clone. Measured: `check` 1.7 s, `inventory` 4.8 s, `plant --apply --install` 14.6 s, the
+carries, guidance, tests and rewrite under 10 s each; 12 items; `finish` 46 s (the gate 42 s,
+2,232 tests). From `check` to the last `done`, 223 s of wall clock, the agent's reading included.
+Then, on the planted app: `kit:verify` clean, typecheck, lint and `pnpm gate` green (37 s, on its
+own test database, dropped by name after). The hand-over commands, run on the scratch copy: its
+`main` fast-forwarded to 1.0.0.
+
+| Item | Rung | How |
+| --- | --- | --- |
+| `edited-450058a3ed` google provider | obsolete | 1.0 already sends the secret in the body |
+| `edited-42b33d9b15` security headers | seam | `NO_INDEX = "true"` in `wrangler.toml` |
+| `edited-896b9e9f56` + its import | move | `orderNumber` to an app file (then into the domain, below) |
+| `edited-f9be2e2fa3` body limit | copy-out | `kit-core/src/http/middleware/body-limit.ts`, cap raised |
+| `edited-24afa4253a` EmptyState | patch | kit-ui patched (private module: copy-out refused) |
+| `edited-3a05c8cb75` health route | scaffold | the clean three-way proposal |
+| `test-eeb75a26a1` health test | — | 1.0's test + `region` + the app's 2 MB cap |
+| `main:…` count route | — | its commit applied as a patch in the worktree (`git apply --3way`) |
+| `.dev.vars`, `db:generate` | — | nothing to copy; `0046_replant`, the FK drop taken out |
+
+Eject was not exercised (the owner's); the owner path is in the tests.
+
+**What failed or was unclear, and what changed.**
+
+1. **The dispatcher ran nothing, exit 0**, when started through a symlinked path (macOS `/tmp`):
+   it compared `argv[1]` with its own path as spelled. `scripts/replant.mjs`, `db-check.mjs`,
+   `parity.mjs` and `carry-migrations.mjs` now compare real paths (`isEntry` in `common.mjs`).
+2. **The rewriter never rewrote the own files** the own-files carry had just written raw (it took
+   them for files edited since its last run), and a moved own file left its old copy behind.
+   `rewrite.mjs` (R2's) now rewrites a file still holding the copy's bytes and removes the old
+   path of a moved one.
+3. **Order**: with the import of a moved name unresolved, every test file whose module graph
+   reached it failed, so items before it could not be proved by a test. Imports and the sealed
+   edits they depend on now come straight after the carry leftovers.
+4. **The gate failed in `finish`** on the unit boundary: the moved helpers sat under
+   `apps/web/src/acme/` and the `orders` domain imported them. `next` now names the importer's
+   domain as the home when the importer is a domain's, and `loop.md` says why. **For R10/R2:** the
+   rewriter's `moveTo` and the relocation of own files from emptied folders should do the same.
+5. `next --id` refused while another item was `doing` with nothing written (a `main` item arrived
+   after the database item was taken); it now puts that item back.
+6. The scaffold step said to run `rewrite --also` always; only needed when the app's change
+   touched imports. The `main` step read the copy's checkout; it now reads the worktree.
+   `db:generate` needs no database (the text said `dev:db:up` first). `finish` checks the install
+   left the tree clean, and lists commits that carry no item. The hand-over's `refresh` needed
+   `--apply`.
+7. **The inventory's "Agent items (estimate)" said 2; the loop had 12.** The skill tells the agent
+   to state the sum of edited files, changed tests and guidance instead. R1 may want to fix the row.
+
+**Not verified.** A real app; a copy with installed plugins (R8); eject; a conflicting scaffold
+merge; an import kind other than `app-added-to-kit-module` in a real run; `finish` against a
+failing install; the Claude Code session itself following the skill (the rehearsal ran the
+commands as the skill prescribes, by hand). 0.52.3 copies refuse 1.0.0 with their own older text
+(pointing at §18 of `docs/plans/hybrid-kit-1-0.md`): only 0.44–0.52.2 copies, and 0.52.3 aimed at a
+branch, print the new one, so §18 should point at `docs/REPLANT.md`.
+
+**For the dress rehearsal and the pilot.** Run from a workbench clone at the tag, with the copy on
+a clean `main`. Expect the gate to find what the loop's per-item checks cannot (the unit boundary
+here); budget a fix commit after `finish` refuses. Close items one at a time with their tests:
+a sealed edit's proof is often a later test item, and `loop.md` says to name that link in the note.

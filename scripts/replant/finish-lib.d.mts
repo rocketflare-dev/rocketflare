@@ -20,5 +20,6 @@ export function renderReport(args: {
   ownership: Record<string, Record<string, unknown>>
   dropped?: readonly { path: string; why: string }[]
   checks?: readonly { command: string; result: string }[]
+  others?: readonly { sha: string; subject: string }[]
   legacyRole: string
 }): string

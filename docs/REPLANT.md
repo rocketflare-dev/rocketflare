@@ -29,13 +29,16 @@ are worked by hand, one item each.
 | The app edited | Items | What to expect |
 | --- | --- | --- |
 | Nothing of the kit | 1–3 (the database, `.dev.vars`) | under an hour: the phases are scripted |
-| A few files | about one per edited file | a few hours; the rehearsal copy (below) had 11 |
+| A few files | about one per edited file | a few hours; the rehearsal copy (below) had 12 |
 | Tens of files, the kit's services | tens | days; several patches, and questions for the owner |
 | A kit file rewritten (an agent runtime, a nav) | one item, but a large one | the owner decides between a patch and eject |
 
-Measured on a scratch copy of 0.51.4 with eight hand edits, one own domain and own text in a
-`CLAUDE.md` (one edit per rung): check, inventory, plant, the twelve carries, guidance, tests and
-the rewrite took under a minute of machine time; the loop had 11 items.
+Measured on a scratch copy of 0.51.4 with eight hand edits (one per rung, a scaffold route and
+its test), one own domain, own text in a `CLAUDE.md`, and one commit on `main` during the replant:
+check, inventory (5 s), plant with its install (15 s), the twelve carries, guidance, tests and the
+rewrite took under a minute of machine time. The loop had 12 items, each a few minutes of an
+agent's work; `finish` (install, `kit:verify`, the gate) took 46 s. The gate found one thing the
+loop had not: a helper moved out of a kit file must live inside the domain that imports it.
 
 ## The order of the work
 

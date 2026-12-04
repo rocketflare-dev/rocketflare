@@ -397,7 +397,7 @@ describe('replant next: one item at a time, in a fixed order', () => {
       )
     ).toBe(COPY_SCAFFOLD)
     expect(texts['app-added-to-kit-module-1']).toContain(
-      'move to: apps/web/src/acme/api/utils/text.ts'
+      "move to: apps/web/src/orders/ (the importer's domain; a domain imports only its own folder, so not apps/web/src/acme/api/utils/text.ts)"
     )
     expect(texts['test-reconcile-1']).toContain(
       `git diff --no-index .upgrade/replant-${V}/tests/test-reconcile-1/kit-at-pin.ts .upgrade/replant-${V}/tests/test-reconcile-1/copy.ts`
@@ -459,6 +459,23 @@ describe('replant next: resume', () => {
     const refused = await run(next, [w.wt])
     expect(refused.code).toBe(1)
     expect(refused.out).toContain('changes that belong to no item: stray.txt')
+  })
+})
+
+describe('replant next --id', () => {
+  it('takes another item while the doing one has nothing uncommitted, and refuses once it has', async () => {
+    const w = world()
+    const first = await run(next, [w.wt, '--json'])
+    expect(JSON.parse(first.out).item.id).toBe('carry:tomls:conflict:X')
+    const other = await run(next, [w.wt, '--id', 'main:abc', '--json'])
+    expect(other.code, other.out).toBe(0)
+    const items = w.stateOf().items
+    expect(items.find((i: Item) => i.id === 'carry:tomls:conflict:X').state).toBe('todo')
+    expect(items.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
+    write(w.wt, 'apps/web/src/x.ts', 'export const x = 1\n')
+    const refused = await run(next, [w.wt, '--id', 'guidance-1'])
+    expect(refused.code).toBe(1)
+    expect(refused.out).toContain('main:abc is doing, with uncommitted changes')
   })
 })
 
@@ -615,6 +632,8 @@ describe('replant finish', () => {
               ])
       expect(closed.code, closed.out).toBe(0)
     }
+    git(w.wt, 'commit', '-q', '--allow-empty', '-m', 'a fix the gate asked for')
+    const byHand = git(w.wt, 'rev-parse', 'HEAD').slice(0, 12)
     const pnpmBin = fakePnpm()
     made.push(pnpmBin)
     const PATH = process.env.PATH
@@ -634,6 +653,7 @@ describe('replant finish', () => {
     expect(report).toContain('- `edited-gone` (edit-gone): its job moved: later')
     expect(report).toContain('`pnpm gate`: not run (--no-gate)')
     expect(report).toContain('merge -s ours --no-edit main')
+    expect(report).toContain(`- \`${byHand}\` a fix the gate asked for`)
     expect(report).not.toContain(w.wt)
     expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Phase,valueonly)')).toBe(
       'finish'

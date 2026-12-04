@@ -61,7 +61,7 @@ export function handOverSteps({ workbench, wt, copyRoot, branch, main }) {
   return [
     '```sh',
     `# ${main}'s commits since the branch point, as items; work each (next, done) before going on:`,
-    `node ${workbench}/scripts/replant.mjs refresh ${wt}`,
+    `node ${workbench}/scripts/replant.mjs refresh ${wt} --apply`,
     `# record ${main}'s tip as merged; the tree stays the replant's:`,
     `git -C ${wt} merge -s ours --no-edit ${main}`,
     `# ${main} takes the replant (a fast-forward, in the app's own checkout):`,
@@ -75,7 +75,8 @@ export function handOverSteps({ workbench, wt, copyRoot, branch, main }) {
 /**
  * The report's Markdown. `inventory` is the inventory's JSON; `items` the state's items;
  * `commits` the branch's item commits (`itemCommits`); `ownership` the app's record;
- * `dropped` the tests step's dropped list; `checks` what `finish` ran.
+ * `dropped` the tests step's dropped list; `checks` what `finish` ran; `others` the branch's
+ * commits that carry no `Replant-*` trailer.
  */
 export function renderReport({
   state,
@@ -85,6 +86,7 @@ export function renderReport({
   ownership,
   dropped = [],
   checks = [],
+  others = [],
   legacyRole,
 }) {
   const v = state.release.version
@@ -191,6 +193,16 @@ export function renderReport({
   }
   if (!regenerated.length && !dropped.length)
     L.push('Nothing beyond the kit files the copy left alone.', '')
+  if (others.length) {
+    L.push(
+      '## Other commits on the branch',
+      '',
+      'Commits that carry no item (a fix the gate asked for, made by hand):',
+      '',
+      ...others.map(c => `- \`${c.sha.slice(0, 12)}\` ${c.subject}`),
+      ''
+    )
+  }
   L.push('## Checks run by `finish`', '')
   for (const c of checks) L.push(`- \`${c.command}\`: ${c.result}`)
   L.push(

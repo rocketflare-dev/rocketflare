@@ -43,8 +43,9 @@ in (the user name changed) is the change, and it is never printed or committed.
 
 **`edit-scaffold`**: the app's own file in 1.0. Read the proposal (a three-way merge of the kit at
 the pin, the copy, and 1.0) against the 1.0 file. A clean merge is usually right: copy it over.
-A conflict is marked `<<<<<<<`: keep both intents by hand. Then `rewrite --also <file> --apply`
-for its imports, and close with `--rung scaffold`.
+A conflict is marked `<<<<<<<`: keep both intents by hand. Only when the app's change added or
+changed an import, `rewrite --also <file> --apply` (1.0's own imports in it are right already).
+Close with `--rung scaffold`.
 
 **`edit-sealed`**: the ladder (below). Read the copy's diff and the 1.0 file before choosing.
 
@@ -66,8 +67,11 @@ then the same ladder from rung 1.
 it in its 1.0 home; settle what it could not (a section 1.0 rewrote, a file over its size).
 `node .claude/skills/rf-agent-docs/check.mjs --quiet` must pass.
 
-**`main-*`**: a commit on the app's main since the branch point. Carry it as its kind of file
-is carried: own code as written (then `rewrite --also`), a kit file by the ladder.
+**`main-*`**: a commit on the app's main since the branch point (`refresh <worktree> --apply`
+lists them; run it whenever the app's main moves). Read it in the worktree, which shares the
+app's objects (`git show <sha> -- <path>`). Own code at the same path takes it as a patch (`git
+show … | git apply --3way`), then `rewrite --also` if it added imports; a kit file goes down the
+ladder like any edit.
 
 **The database** (`carry:migrations:generate`, always last): `pnpm db:generate --name replant`,
 then `db-check … --remove-superseded`. A statement it refuses is destructive: the owner decides,
@@ -84,8 +88,11 @@ Take the first rung the evidence supports; write that evidence in your summary a
    Check the seam's scope: `NO_INDEX` skips public sites where a hand-added header did not, for
    instance; say so in the note when it differs.
 3. **move**: the edit only added the app's own code (a function, a constant, a type) and changed
-   nothing of the kit's. The app file is the one `next` names (under the app's own folder); move
-   it and point every import at it.
+   nothing of the kit's. Move it to the app file `next` names and point every import at it. When
+   the importer is a domain's (`apps/web/src/<domain>/`), the file goes inside that domain: a
+   domain imports only its own folder, `@/plugins/api` and other domains' `public.ts`, and
+   `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The same holds for an own
+   file the rewriter moved out of a folder 1.0 emptied, when a domain imports it.
 4. **copy-out**: the edit changes behaviour of one **public** module, and the app reaches that
    behaviour only through its own imports of it (`api/index.ts`, its pages). Before applying, read
    the plan's warning about re-exports: if a kit module reaches the original for the same

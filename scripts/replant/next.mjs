@@ -73,6 +73,19 @@ async function planHasWrites(step, wt, workbench) {
 const cmd = (state, ...args) =>
   ['node', path.join(state.workbench, 'scripts/replant.mjs'), ...args].map(quote).join(' ')
 
+/**
+ * Where a moved symbol goes. The rewriter names an app path beside the kit file's old one; when
+ * the importer is a domain's (`apps/web/src/<domain>/`), the boundary check refuses that, since a
+ * domain imports only its own folder, `@/plugins/api` and other domains' `public.ts`: then inside
+ * the importer's domain. (Found in the rehearsal: the gate's `units.test.ts` failed on it.)
+ */
+export function moveHome({ file, moveTo }) {
+  const m = /^apps\/web\/src\/([^/]+)\//.exec(file ?? '')
+  const HOST = new Set(['api', 'ui', 'db', 'shared', 'plugins', 'units', 'permissions', 'own'])
+  if (!m || HOST.has(m[1]) || moveTo?.startsWith(`apps/web/src/${m[1]}/`)) return moveTo
+  return `apps/web/src/${m[1]}/ (the importer's domain; a domain imports only its own folder, so not ${moveTo}), checked by \`pnpm test config apps/web/tests/config/units.test.ts\``
+}
+
 /** The lines for one item. */
 async function render(state, wt, item, ctx) {
   const L = []
@@ -139,7 +152,8 @@ async function render(state, wt, item, ctx) {
         `Proposal for ${p.target}: ${p.how}.`,
         `  ${path.relative(wt, p.file)} (beside the state, never committed)`,
         'Read it against the 1.0 file; take it (cp it over the 1.0 file) when it is right, or re-make the',
-        "copy's change on the 1.0 file by hand. Then rewrite its imports:",
+        "copy's change on the 1.0 file by hand. Only when the app's change added or changed an import (1.0's",
+        'own imports are right already), rewrite them:',
         `  ${cmd(state, 'rewrite', wt, '--also', p.target, '--apply')}`
       )
     }
@@ -172,7 +186,7 @@ async function render(state, wt, item, ctx) {
     if (moves.length) {
       for (const m of moves) {
         L.push(
-          `  3 move      the app's ${m.source.names?.join(', ')} added here, imported by ${m.source.file}: move to ${m.source.moveTo} (item ${m.id})`
+          `  3 move      the app's ${m.source.names?.join(', ')} added here, imported by ${m.source.file}: move to ${moveHome(m.source)} (item ${m.id})`
         )
       }
     } else {
@@ -221,7 +235,7 @@ async function render(state, wt, item, ctx) {
     )
     if (s.candidates?.length) L.push(`  candidates: ${s.candidates.join(', ')}`)
     if (s.moveTo)
-      L.push(`  move to: ${s.moveTo} (with the sealed edit that added it, if still open)`)
+      L.push(`  move to: ${moveHome(s)} (with the sealed edit that added it, if still open)`)
     if (s.helper) L.push(`  test-kit helper: ${s.helper}`)
     L.push(
       '',
@@ -271,7 +285,8 @@ async function render(state, wt, item, ctx) {
     const c = s.commit
     L.push(
       `  main's commit ${c?.slice(0, 12)}: ${s.subject ?? ''}`,
-      `  read it: git -C ${quote(state.copy.root ?? '<copy>')} show ${c?.slice(0, 12)} -- ${item.paths.map(quote).join(' ')}`,
+      `  read it (the worktree shares the app's objects): git show ${c?.slice(0, 12)} -- ${item.paths.map(quote).join(' ')}`,
+      `  an own file at the same path takes it as a patch: git show ${c?.slice(0, 12)} -- ${item.paths.map(quote).join(' ')} | git apply --3way`,
       '',
       'Carry its change onto the 1.0 tree the way its kind of file is carried (own file: as it is, imports rewritten; kit file: the ladder).',
       `Close: ${done('--note "<how it was carried>"')}`
@@ -386,10 +401,14 @@ export async function main(argv, io = consoleIo()) {
       return EXIT.refused
     }
     if (doing && doing.id !== item.id) {
-      io.warn(
-        `replant next: ${doing.id} is doing: close it, or set it aside (\`done … --deferred\`), before taking another`
-      )
-      return EXIT.refused
+      if (dirty.length) {
+        io.warn(
+          `replant next: ${doing.id} is doing, with uncommitted changes: close it, or undo them and set it aside (\`done … --deferred\`), before taking another`
+        )
+        return EXIT.refused
+      }
+      // Nothing of it is written yet: it goes back to todo, and keeps its place in the order.
+      doing.state = 'todo'
     }
   } else if (doing) item = doing
   else {

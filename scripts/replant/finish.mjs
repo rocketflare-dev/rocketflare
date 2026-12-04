@@ -200,6 +200,7 @@ export async function main(argv, io = consoleIo()) {
     ownership: rf.ownership ?? {},
     dropped,
     checks,
+    others: withSubjects.filter(c => !Object.keys(c.trailers).some(k => k.startsWith('Replant-'))),
     legacyRole,
   })
   const file = path.join(wt, report)
