@@ -36,7 +36,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -51,9 +50,6 @@ import {
 } from '../../src/budgets/internal/meter'
 import type { AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun } from '../../src/runs/internal/runs'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const FIXTURE_UNIT = 'fixture'

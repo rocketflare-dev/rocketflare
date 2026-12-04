@@ -1,13 +1,9 @@
 // `IfCan` / `IfCannot` follow the session's rules; outside an `AbilityProvider` they deny.
 
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { makeSession, makeTenant, renderWithProviders } from '@rocketflare/kit-testkit/integration'
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IfCan, IfCannot } from '../../src/components/permissions'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 function Gates() {
   return (

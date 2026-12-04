@@ -22,15 +22,11 @@ import {
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { contracts } from '@rocketflare/shared/contracts'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { deleteExternalDocument } from '../../../src/knowledge/documents/ingest'
 import { documents, knowledgeFacts } from '../../../src/schema'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()

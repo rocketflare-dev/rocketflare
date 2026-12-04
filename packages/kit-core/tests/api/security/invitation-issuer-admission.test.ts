@@ -17,7 +17,6 @@ import {
   uniqueId,
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq, isNull } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
@@ -27,9 +26,6 @@ import { kit } from '@/kit'
 import { setUserBlocked } from '../../../src/admin/internal/admin'
 import { admitUser } from '../../../src/identity/admission'
 import { createInvitation } from '../../../src/org/invitations'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never

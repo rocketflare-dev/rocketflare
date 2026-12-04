@@ -23,15 +23,11 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiConfigs } from '@/db/schema'
 import { resolveDecisions } from '../../src/models/internal/resolve'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 

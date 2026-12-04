@@ -22,7 +22,11 @@ import {
   stubFetch,
 } from './helpers/renderWithProviders'
 
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+// Under the kit's default cells, on purpose: this file pins the screen for each of the kit's
+// built-in roles, and what a role may do to whom (rank, and who manages members) has one answer
+// only for fixed cells. The session is the page's whole input here (the server is stubbed), so
+// this tests the page's code, not the app's matrix: the roles conformance suite holds the app's
+// matrix, and kit-ui's `member-access-rules.test.tsx` the rules per permission.
 withKitDefaultRoles()
 
 const withReviewer = () =>

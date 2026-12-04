@@ -18,15 +18,11 @@ import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { promptOverrides } from '@/db/schema'
 import { kit } from '@/kit'
 import { getPromptAs, listPromptsAs } from '../../src/prompts/prompt-admin'
 import { canSeePrompt, type PromptViewer } from '../../src/prompts/prompt-visibility'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const UNIT = 'fixture'
@@ -52,7 +48,7 @@ function viewer(v: Viewer) {
     domainRoles,
     domains: v.domains ?? [UNIT],
     grantedDomains: v.grantedDomains ?? [],
-    // Compiled when a test reads it, after the file's matrix is in place (`withKitDefaultRoles`).
+    // Compiled when a test reads it, after the file's matrix (the kit's default) is in place.
     get ability() {
       return buildAbility(
         { role: v.role, isGlobalAdmin: false, features: [], domainRoles },

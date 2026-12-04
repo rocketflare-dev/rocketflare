@@ -13,10 +13,16 @@ import {
   INGEST_TEXT_MAX_CHARS,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import {
+  roleCan,
+  roleThatCan,
+  roleWhere,
+  tenantRoleKeys,
+} from '@rocketflare/kit-testkit/fixtures/roles'
 import { uploadCalls, uploadRoutes } from '@rocketflare/kit-testkit/fixtures/upload-routes'
+import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { useToastStore } from '@rocketflare/kit-ui/components/shared'
-import { fireEvent, screen, waitFor, within } from '@testing-library/react'
+import { cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
 import {
@@ -32,9 +38,6 @@ import {
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const now = '2025-06-01T00:00:00Z'
 const DOC_A = '55555555-5555-4555-8555-555555555555'
@@ -84,7 +87,23 @@ const DOCS = paged([
   }),
 ])
 
-function mount(routes: RouteTable = {}, session = makeSession(), route = '/documents') {
+/**
+ * Under the app's matrix: the default reader is someone who manages documents (deletes and
+ * retries anyone's), whichever role the app's cells give that to; a case about a narrower reader
+ * asks the matrix for one. Owner when no role manages documents: those cases skip first.
+ */
+const manager = () =>
+  makeSession({ tenant: makeTenant({ role: roleThatCan('manage', 'Document') ?? 'owner' }) })
+const NOBODY_MANAGES = 'no role of this app manages documents'
+/** Someone who deletes their own documents and nobody else's (a record-level rule). */
+const ownOnly = () =>
+  roleWhere(
+    a =>
+      a.can('delete', instanceOf('Document', DOCS.items[0] as never)) &&
+      !a.can('delete', instanceOf('Document', DOCS.items[1] as never))
+  )
+
+function mount(routes: RouteTable = {}, session = manager(), route = '/documents') {
   const fetchMock = stubFetch({ '/api/ai/documents': DOCS, ...routes })
   renderWithProviders(<DocumentsPage />, { session, route })
   return fetchMock
@@ -205,7 +224,10 @@ describe('Documents page', () => {
     expect(uploadCalls(fetchMock).presign).toBeUndefined()
   })
 
-  it('shows status badges with the failure reason, a download link for originals, delete only on own rows', async () => {
+  it('shows status badges with the failure reason, a download link for originals, delete only on own rows', async ({
+    skip,
+  }) => {
+    if (!roleThatCan('manage', 'Document')) return skip(NOBODY_MANAGES)
     mount()
     const table = await screen.findByRole('table', { name: 'Documents' })
     expect(within(table).getByText('Indexed')).toBeInTheDocument()
@@ -233,7 +255,7 @@ describe('Documents page', () => {
       `/documents/${DOC_C}`
     )
     expect(screen.getByRole('button', { name: 'Delete Onboarding guide' })).toBeInTheDocument()
-    // Owner holds `delete Document`: every row is deletable
+    // A manager holds `delete Document`: every row is deletable
     expect(screen.getByRole('button', { name: 'Delete Release notes' })).toBeInTheDocument()
   })
 
@@ -264,14 +286,15 @@ describe('Documents page', () => {
         .map(b => b.textContent)
     }
 
-    it.each([
-      ['owner', ['Finance', 'Sales']],
-      ['admin', ['Finance', 'Sales']],
-      ['support', ['Finance', 'Sales']],
-      ['member', ['Finance']],
-    ] as const)('offers %s %j', async (role, names) => {
-      mount(GROUPS, makeSession({ tenant: makeTenant({ role }) }))
-      expect(await offered()).toEqual(names)
+    // Every group to whoever manages groups, their own to anyone else (`useShareableGroups`),
+    // for each role of this app's matrix.
+    it('offers each role every group when it manages groups, else its own', async () => {
+      for (const role of tenantRoleKeys()) {
+        mount(GROUPS, makeSession({ tenant: makeTenant({ role }) }))
+        const all = roleCan(role, 'manage', 'Group')
+        expect([role, await offered()]).toEqual([role, all ? ['Finance', 'Sales'] : ['Finance']])
+        cleanup()
+      }
     })
 
     it('offers a global admin who is a member every group', async () => {
@@ -286,12 +309,14 @@ describe('Documents page', () => {
     })
   })
 
-  it('a member may only delete their own documents, after confirming', async () => {
+  it('someone who deletes only their own documents deletes them after confirming', async ({
+    skip,
+  }) => {
+    const role = ownOnly()
+    if (!role) return skip('no role of this app deletes its own documents and only those')
     const fetchMock = mount(
       { [`DELETE /api/ai/documents/${DOC_A}`]: undefined },
-      makeSession({
-        tenant: makeTenant({ role: 'member' }),
-      })
+      makeSession({ tenant: makeTenant({ role }) })
     )
     await screen.findByRole('table', { name: 'Documents' })
     expect(screen.queryByRole('button', { name: 'Delete Release notes' })).not.toBeInTheDocument()
@@ -307,7 +332,10 @@ describe('Documents page', () => {
     )
   })
 
-  it('Retry posts a failed row back, re-reads the list and toasts nothing on success', async () => {
+  it('Retry posts a failed row back, re-reads the list and toasts nothing on success', async ({
+    skip,
+  }) => {
+    if (!roleThatCan('manage', 'Document')) return skip(NOBODY_MANAGES)
     let lists = 0
     const fetchMock = mount({
       '/api/ai/documents': () => {
@@ -342,7 +370,8 @@ describe('Documents page', () => {
     expect(useToastStore.getState().toasts).toEqual([])
   })
 
-  it('a refused Retry is an error toast', async () => {
+  it('a refused Retry is an error toast', async ({ skip }) => {
+    if (!roleThatCan('manage', 'Document')) return skip(NOBODY_MANAGES)
     mount({
       [`POST /api/ai/documents/${DOC_B}/retry`]: errorResponse(
         409,
@@ -359,8 +388,12 @@ describe('Documents page', () => {
     )
   })
 
-  it('a member sees no Retry on someone else’s failed document', async () => {
-    mount({}, makeSession({ tenant: makeTenant({ role: 'member' }) }))
+  it('someone who updates only their own documents sees no Retry on someone else’s', async ({
+    skip,
+  }) => {
+    const role = roleWhere(a => !a.can('update', instanceOf('Document', DOCS.items[1] as never)))
+    if (!role) return skip('every role of this app updates anyone’s documents')
+    mount({}, makeSession({ tenant: makeTenant({ role }) }))
     await screen.findByRole('table', { name: 'Documents' })
     expect(screen.queryByRole('button', { name: 'Retry Release notes' })).not.toBeInTheDocument()
   })

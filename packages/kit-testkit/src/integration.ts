@@ -184,15 +184,24 @@ export {
 // ---- the role matrix ---------------------------------------------------------------------------
 
 /**
- * A test whose expectations are the KIT's default cells (a member reads every document, say) pins
- * them for its file with `withKitDefaultRoles()`, so it answers the same in an app that changed its
- * matrix; `withRoleMatrix(m)` runs a file over another matrix (restored after it). Without either,
- * every builder and route answers from the app's own matrix, the one the plugin is installed in.
- * `appRoleMatrix()` / `kitDefaultRoleMatrix()` read the two.
+ * A plugin's or domain's test runs under the app's matrix, the one it is installed in. One that acts
+ * as "someone who may" asks the matrix for that person's role (`roleThatCan`, `roleThatCannot`,
+ * `roleWhere`, `roleCan`, `tenantRoleKeys`) instead of naming `member` or `admin`, so it holds
+ * whatever cells the app chose; `withRoleMatrix(m)` runs a file over a fixture matrix (restored
+ * after it). `withKitDefaultRoles()` runs a file under the kit's default cells: right only for a
+ * test whose answers ARE the kit's cells, with the reason beside it. (A kit package's own tests
+ * run under the kit's cells by rule; `withAppRoleMatrix()` is their opt-out.) `appRoleMatrix()` /
+ * `kitDefaultRoleMatrix()` read the two.
  */
 export {
   appRoleMatrix,
   kitDefaultRoleMatrix,
+  roleCan,
+  roleThatCan,
+  roleThatCannot,
+  roleWhere,
+  tenantRoleKeys,
+  withAppRoleMatrix,
   withKitDefaultRoles,
   withRoleMatrix,
 } from './fixtures/roles'

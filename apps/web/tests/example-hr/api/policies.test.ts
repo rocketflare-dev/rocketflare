@@ -5,7 +5,6 @@
  * organisation. The kit's rule itself is pinned in `packages/kit-ai/tests/api/knowledge-unit-collections.test.ts`.
  */
 
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   EXAMPLE_HR_FLAG,
   EXAMPLE_HR_ID,
@@ -22,13 +21,17 @@ import {
   sessionCookieHeader,
   setupTestDatabase,
   stubs,
+  withKitDefaultRoles,
 } from '@testkit/integration'
 import { makeAgentToolContext } from '@testkit/unit'
 import { describe, expect, it } from 'vitest'
 import { exampleHrTools } from '@/example-hr/server/tools'
 import { allTables } from '@/plugins/api/peers'
 
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+// Under the kit's default cells, on purpose: an example domain is written against the kit's
+// default matrix (who reads its documents, prompts and leads is the kit's member, admin and owner),
+// and it ships to be read, then deleted (`pnpm examples remove`) or adopted. An app that adopts it
+// as its own domain writes these expectations to its own matrix and drops this line.
 withKitDefaultRoles()
 
 const db = setupTestDatabase()

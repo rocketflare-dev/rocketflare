@@ -3,8 +3,8 @@
  * chose. An app runs this after it narrows a role, widens one, turns a property off or adds a
  * role; it never edits it. Every expectation is derived from the matrix it is handed (kit-core's
  * unit in `units`) and from the app's role contracts — never from the kit's default cells, which
- * are the kit's own tests' business (`tests/kit-only/default-matrix.test.ts`, and the files that
- * pin `withKitDefaultRoles()`).
+ * are the kit's own tests' business (`tests/kit-only/default-matrix.test.ts`, and the kit packages'
+ * tests, which run under them by rule: `../setup/kit-roles.ts`).
  *
  * `checkMatrix` refuses most of these at start (the isolate never serves). The suite re-derives
  * them from the compiled abilities rather than calling it, so a matrix that reached the app past

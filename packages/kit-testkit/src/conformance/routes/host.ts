@@ -25,6 +25,7 @@ import {
   resolveSchema,
 } from '@rocketflare/kit-contracts/routes/contract'
 import { expect, it } from 'vitest'
+import type { Waivable } from '../waivers'
 
 /** Request headers that act as one person in one organisation (`Authorization`, a cookie…). */
 export type Credentials = Readonly<Record<string, string>>
@@ -61,8 +62,12 @@ export interface HostRequest {
   readonly raw?: string
 }
 
-/** What an app hands the route suites: its app behind every middleware, and the data they need. */
-export interface RouteHost {
+/**
+ * What an app hands the route suites: its app behind every middleware, and the data they need.
+ * `waive` names the cases the app changed on purpose, each with why (`../waivers.ts`; the case
+ * keys and what each guards: `./cases.ts`, `ROUTE-CASES.md`).
+ */
+export interface RouteHost extends Waivable {
   /** The implementation's name, in the suites' titles. */
   readonly name: string
   /** The app's contracts, for a contract whose schemas embed its agents or flags. */
@@ -353,7 +358,8 @@ export function itRequiresSignIn(
   route: AnyRouteContract,
   call: () => ContractCall | Promise<ContractCall> = () => ({})
 ): void {
-  it(`${route.id}: refuses a request with no credentials, 401`, async () => {
+  const meta = { meta: { conformanceCase: `${route.id}:sign-in` } }
+  it(`${route.id}: refuses a request with no credentials, 401`, meta, async () => {
     expect(['signed-in', 'session']).toContain(route.auth)
     const res = await callAs(host, route, undefined, await call())
     await expectRefusal(res, { status: 401, when: 'no credentials' })
@@ -367,7 +373,8 @@ export function itRefusesApiKeys(
   apiKey: () => Promise<Credentials>,
   call: () => ContractCall | Promise<ContractCall> = () => ({})
 ): void {
-  it(`${route.id}: takes the session cookie only; an API key is 401`, async () => {
+  const meta = { meta: { conformanceCase: `${route.id}:session-only` } }
+  it(`${route.id}: takes the session cookie only; an API key is 401`, meta, async () => {
     expect(route.auth).toBe('session')
     const res = await callAs(host, route, await apiKey(), await call())
     await expectRefusal(res, { status: 401, when: 'an API key' })

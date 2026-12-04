@@ -33,7 +33,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withSweepLock } from '@rocketflare/kit-testkit/internal/sweeps'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -48,9 +47,6 @@ import { claimRun, enqueueRun, getRun, parkRun } from '../../src/runs/internal/r
 import { settleOnRead } from '../../src/runs/run-reads'
 import { runSweepLostRuns, SWEEP_STALE_MS } from '../../src/runs/sweeps'
 import { sweepLostRunsTask } from '../../src/unit'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 

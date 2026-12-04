@@ -28,7 +28,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import type { AppAbility } from '@rocketflare/shared/permissions'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -45,9 +44,6 @@ import {
   listConversationsAs,
 } from '../../src/chat/conversations'
 import { conversations, messages } from '../../src/schema'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv({ CHAT_HISTORY_MAX_CHARS: '1000' })

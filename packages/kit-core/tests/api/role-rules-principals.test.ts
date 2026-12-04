@@ -42,7 +42,6 @@ import {
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
 import { contracts } from '@rocketflare/shared/contracts'
 import { Hono } from 'hono'
@@ -61,9 +60,6 @@ import type { MembershipRole } from '../../src/org/internal/tables/tenant-users'
 import { kitRoles } from '../../src/permissions/internal'
 import { accessScopeOf } from '../../src/permissions/internal/access'
 import { runRequester } from '../../src/permissions/internal/member-ability'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()

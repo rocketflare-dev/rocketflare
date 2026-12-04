@@ -5,16 +5,13 @@
  */
 
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
 import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/ui/App'
 import { makeSession, makeTenant, stubFetch, stubSessionFetch } from './helpers/renderWithProviders'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 vi.mock('@/plugins/ui', async () => {
   const { lazy } = await import('react')
@@ -143,15 +140,20 @@ describe('workspace plugin routes', () => {
     expect(screen.queryByTestId('plugin-page')).not.toBeInTheDocument()
   })
 
-  it('honours the guard: a member is sent home', async () => {
-    open('/fixture/guarded', makeSession({ tenant: makeTenant({ role: 'member' }) }))
+  // The `admin` guard is `manage TenantMember`: each case acts as a role that lacks or holds it in
+  // this app's matrix (`owner` always holds it).
+  it('honours the guard: a reader who does not manage members is sent home', async ({ skip }) => {
+    const role = roleThatCannot('manage', 'TenantMember')
+    if (!role) return skip('every role of this app manages members')
+    open('/fixture/guarded', makeSession({ tenant: makeTenant({ role }) }))
     expect(await screen.findByTestId('home')).toBeInTheDocument()
     expect(window.location.pathname).toBe('/')
     expect(screen.queryByTestId('plugin-page')).not.toBeInTheDocument()
   })
 
-  it('honours the guard: an admin opens the page inside Layout', async () => {
-    open('/fixture/guarded', makeSession({ tenant: makeTenant({ role: 'admin' }) }))
+  it('honours the guard: a member manager opens the page inside Layout', async () => {
+    const role = roleThatCan('manage', 'TenantMember') ?? 'owner'
+    open('/fixture/guarded', makeSession({ tenant: makeTenant({ role }) }))
     expect(await screen.findByTestId('plugin-page')).toHaveTextContent('guarded')
     expect(topBar()).toBeInTheDocument()
   })

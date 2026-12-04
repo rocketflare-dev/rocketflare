@@ -10,7 +10,6 @@
 
 import { allTables } from '@rocketflare/kit-sdk/db'
 import { provisionFor } from '@rocketflare/kit-sdk/identity'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   bearerHeader,
   createTestApiKey,
@@ -28,9 +27,6 @@ import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { EXAMPLE_FEATURE_FLAG } from '../../src/contracts/index'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

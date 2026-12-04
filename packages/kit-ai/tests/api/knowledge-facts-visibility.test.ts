@@ -40,7 +40,6 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { contracts } from '@rocketflare/shared/contracts'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
@@ -49,9 +48,6 @@ import { groupMembers, groups, groupTypes } from '@/db/schema'
 import { buildAgentTools } from '../../src/knowledge/tools'
 import type { SearchKnowledgeResult } from '../../src/knowledge/tools/search-knowledge'
 import { knowledgeFacts } from '../../src/schema'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const env = createTestEnv()

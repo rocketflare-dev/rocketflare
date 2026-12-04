@@ -28,7 +28,6 @@ import {
   seedEntity,
   seedFact,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { activityEvents } from '@/db/schema'
@@ -46,9 +45,6 @@ import {
   reviewFactAs,
   reviewReaderOf,
 } from '../../src/knowledge/facts/facts-admin'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 

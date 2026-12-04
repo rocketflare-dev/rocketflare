@@ -47,7 +47,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   type AgentRun,
   agentRunSchema,
@@ -65,9 +64,6 @@ import { listInterrupts } from '../../src/interrupts/internal/interrupts'
 import { enqueueRun, getRun, listEvents, requestCancel } from '../../src/runs/internal/runs'
 import { replayRun } from '../../src/runtime/internal/replay'
 import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const state: { client: ChatClient | null; asks: number } = { client: null, asks: 0 }
 

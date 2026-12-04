@@ -31,7 +31,6 @@ import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { itSweeps } from '@rocketflare/kit-testkit/internal/sweeps'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
@@ -52,9 +51,6 @@ import { askTiming, TIMEOUT_REJECTION_NOTE } from '../../src/interrupts/internal
 import { listInterrupts, requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'
 import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '../../src/runs/sweeps'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 // The two timeout cases backdate a park and sweep: one sweep at a time across files.

@@ -101,6 +101,24 @@ names the level, the module and the reason. Write no code here.
   tests are the app's: adapt or delete them. A patched package: give it back
   (`pnpm kit:own <package> release`) if the change can live elsewhere, or keep the failing tests
   until the planned `requires` skip.
+- **I changed a kit route's behaviour on purpose and its conformance case fails:** waive that
+  one case, never the suite. In `apps/web/tests/api/route-conformance.test.ts`, add the case's
+  key (the failing test's name starts with its id; the keys are in
+  `packages/kit-testkit/ROUTE-CASES.md`) to the host's `waive` with a reason a reviewer can check:
+  `waive: { 'route:documents D3': 'Uploads are versioned here, so the same text answers 201' }`.
+  The case is skipped with `waived: …` in the output and every other case keeps running; a waiver
+  that stops matching a case fails, so remove it when the case goes. A **permission** case (a
+  member's 403, a disabled feature's 404) also needs the app's own test of the new rule:
+  `{ reason, replacedBy: 'tests/api/<file>.test.ts' }`, the file naming the case key. An
+  **authentication** or **tenant-isolation** case (who is signed in, with which credential, in
+  which organisation; every `:sign-in` / `:session-only` case) is never waived: tell them the
+  route must keep that behaviour, and offer to keep it while making the change they wanted
+  another way.
+- **A test of the app names `member` or `admin` and fails after a role cell changed:** ask the
+  matrix for the role instead (`roleThatCan('manage', 'Document')`, `roleThatCannot`,
+  `roleWhere` from `@testkit/integration`) and skip the case when no role fits. The kit
+  packages' own tests run under the kit's default cells by rule, so they never need this
+  (`docs/ROLES.md`).
 - **Pin the app's own nav, Home or composition:** the kit's pins of its default nav are kit-only
   and never reach an app, so an app that wants its nav held writes its own scaffold test under
   `apps/web/tests/ui/` (model: `apps/web/tests/example-hr/ui/leave-nav.test.tsx`). An app test

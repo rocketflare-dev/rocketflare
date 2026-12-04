@@ -46,7 +46,6 @@ import {
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { agentListResponseSchema, agentRunSchema } from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
@@ -78,9 +77,6 @@ import type { AppEnv } from '../../src/http/types'
 import { jobDispatchOf, unitMayRun } from '../../src/jobs/internal/consumer'
 import type { ScheduledTask } from '../../src/jobs/internal/scheduled'
 import { runRequester } from '../../src/permissions/internal/member-ability'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const U = 'untouched-fixture'
 const SUBJECT = 'UntouchedFixture'
