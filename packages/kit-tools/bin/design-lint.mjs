@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * `pnpm design:lint [path…] [--json]` — the UI lint (`lib/ui-lint.mjs`) over the UI tree:
+ * `pnpm design:lint [path…] [--json]` — the UI lint (`src/design/ui-lint.mjs`) over the UI tree:
  * `apps/web/src/ui/**`, every plugin's `apps/web/src/plugins/<id>/ui/**`, every app domain's
  * `apps/web/src/<id>/ui/**`, and the UI of every workspace package (`packages/kit-ui/src/**`, a
  * plugin package's `src/ui/**`; `lib/source-roots.mjs`), or only the paths given. Bans are failures (exit 1); reflexes print as notes and never fail.

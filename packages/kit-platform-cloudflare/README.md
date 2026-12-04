@@ -19,9 +19,10 @@ shapes, local testing of the non-HTTP entry points): `.claude/rules/kit/cloudfla
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`,
 `@rocketflare/kit-agents`.
 
-Imported by: no other kit package. The app imports it: `apps/web/src/kit.ts` builds its platform
+Imported by: `@rocketflare/kit-testkit` and `@rocketflare/kit-evals` (its binding fakes and its
+platform under test). The app imports it: `apps/web/src/kit.ts` builds its platform
 with `cloudflarePlatform(env, config)`, and `apps/web/src/worker.ts` exports the handlers and
-declares the two classes. The test kit builds on its binding fakes.
+declares the two classes.
 
 The kit packages are ordered kit-contracts, kit-core, kit-ai, kit-agents, kit-mcp,
 kit-platform-cloudflare, kit-ui, kit-sdk, kit-cli. A package imports only packages earlier in that

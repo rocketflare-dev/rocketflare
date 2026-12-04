@@ -1,5 +1,5 @@
 /**
- * The platform conformance suites (`tests/kit/conformance/platform/*.ts`) are run by every runtime
+ * The platform conformance suites (`packages/kit-testkit/src/conformance/platform/*.ts`) are run by every runtime
  * that implements the platform, this one's Cloudflare implementation and in-memory fakes among
  * them. So a suite reaches nothing but the neutral interface it proves, the kit's contracts, the
  * neutral adapters a caller reads a hosted model through, the marker and the test libraries: no

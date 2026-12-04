@@ -78,7 +78,7 @@ The scorers are plain functions in `kit/scoring.ts`. An app's own judge is
 `{ name, assess(ctx), appliesTo? }`, where `ctx.input` is the case, `ctx.output` the answer,
 `ctx.toolCalls` the calls and `ctx.run` the whole transcript.
 
-## Targets (`apps/evals/kit/`)
+## Targets (`packages/kit-evals/src/`)
 
 | | How it runs | Transcript |
 |---|---|---|

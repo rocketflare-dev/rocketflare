@@ -15,7 +15,7 @@ works and its known gaps: `docs/CONCEPTS.md` §19. Writing a tool that MCP can s
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`,
 `@rocketflare/kit-agents`.
 
-Imported by: no other kit package. The app imports it: `apps/web/src/kit.ts` lists `kitMcpUnit`
+Imported by: `@rocketflare/kit-testkit` (its MCP fixture). The app imports it: `apps/web/src/kit.ts` lists `kitMcpUnit`
 among its units, and `apps/web/src/api/index.ts` mounts the two routers.
 
 The kit packages are ordered kit-contracts, kit-core, kit-ai, kit-agents, kit-mcp,

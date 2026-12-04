@@ -36,7 +36,7 @@ import { promptHash, tenantSpend } from './spend'
 export const SKILL_FEATURE = 'evals.skill'
 const PROMPT_KEY = 'chat'
 
-/** The repository root: `apps/evals/kit/` is three levels down. */
+/** The repository root: `packages/kit-evals/src/` is three levels down. */
 export const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 
 /** A document the skill reads: a whole file, or one `## ` section of it (by its heading's start). */

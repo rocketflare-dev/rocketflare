@@ -16,7 +16,9 @@ their registry (the app's `apps/web/src/api/services/agents/`); running eval sui
 
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`.
 
-Imported by: `@rocketflare/kit-mcp`, `@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`.
+Imported by: `@rocketflare/kit-mcp`, `@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`,
+and the tooling and the test and eval kits, `@rocketflare/kit-tools`, `@rocketflare/kit-testkit`,
+`@rocketflare/kit-evals`.
 
 The app imports it too: `apps/web/src/kit.ts` builds the agents unit with
 `createKitAgentsUnit(agentDirectory, AGENT_PROMPTS)`, the app's agent routes

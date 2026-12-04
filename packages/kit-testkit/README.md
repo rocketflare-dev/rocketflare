@@ -1,0 +1,97 @@
+# @rocketflare/kit-testkit
+
+What tests are written against: the two front doors a test imports (`@testkit/integration`, the
+harness over a real database and the real app; `@testkit/unit`, builders for the plugin context
+family), the conformance suites an app runs over its own composition, the fixtures the app's own
+tests build on, and the files vitest runs around the tests.
+
+**Not here:** the app under test. The test kit never imports the app: the app hands it in through
+`provideTestApp` (`apps/web/tests/test-app.ts`), with its kit, its units, its schema and its UI
+harness (`apps/web/tests/ui/helpers/renderWithProviders.tsx`, which renders with the app's own
+providers). The app's tests themselves stay in `apps/web/tests/`, and a plugin's beside its code.
+
+## Where it sits
+
+Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-contracts`,
+`@rocketflare/kit-core`, `@rocketflare/kit-mcp`, `@rocketflare/kit-platform-cloudflare`,
+`@rocketflare/kit-sdk`, `@rocketflare/kit-tools`, `@rocketflare/kit-ui`.
+
+Imported by: `@rocketflare/kit-evals` (the database and the app under test). The app's tests
+import it by name, and a plugin's tests through the `@testkit/*` alias, which resolves into this
+package's `src/` (`apps/web/tsconfig.json`, `apps/web/vitest.config.ts`) and is never in the
+production build's resolver.
+
+The test kit runs under vitest in Node. Nothing a Worker or a browser bundle loads imports it.
+
+## Folders
+
+| Folder | What lives there |
+|---|---|
+| (root) | the two front doors a test imports (`integration`, `unit`), the register of real database handles they hand out, and the UI assembly with no app that `integration` offers |
+| `conformance/` | the suites an app runs over its own composition: the database driver, the role matrix, the units’ hooks |
+| `fixtures/` | what the app’s own tests build on: the app under test, the database, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures |
+| `internal/` | what the kit's own tests share and an app's do not: agent runs and their directory stub, the database safety rules, events, OAuth, pins, sweeps, uploads, the startup error, the WebSocket relay |
+| `setup/` | what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard |
+
+Inside `conformance/`, `platform/` holds one suite per platform capability, run over the app's
+platform, and `routes/` one suite per route contract, run over the app's routes, with their host.
+
+## Public, kit-internal and private
+
+Every module has one of three tiers, and its path shows which:
+
+- **Public:** listed in `package.json` `exports` and not under an `internal/` folder: the front
+  doors (`@rocketflare/kit-testkit/integration`, `@rocketflare/kit-testkit/unit`), every
+  conformance suite, every fixture (`@rocketflare/kit-testkit/fixtures/db`) and the setup files the
+  app's vitest config names (`@rocketflare/kit-testkit/setup/setup`). A plugin imports the front
+  doors only, as `@testkit/integration` and `@testkit/unit`.
+- **Kit-internal:** listed in `exports` under `internal/`. The kit's own tests import them
+  (`@rocketflare/kit-testkit/internal/agent-directory`); an app's tests do not.
+- **Private:** not listed: `real-db.ts` and `kit-ui.ts`, reached through the front doors.
+
+## How it works
+
+`apps/web/tests/test-app.ts` calls `provideTestApp({ ... })` once; every fixture that needs the app
+reads it through `testApp()` (`fixtures/test-app.ts`): the kit and its platform, the units, the
+schema, the entry points. The UI harness is handed in the same way and loaded lazily
+(`testAppUi()`), so a test that renders calls `renderWithProviders` in a hook or a test, never at
+module scope.
+
+`fixtures/db.ts` creates the checkout's own test database on first use and migrates it; every
+handle it gives out is recorded (`real-db.ts`), and `@testkit/unit`'s builders refuse a database
+handle the harness did not give out, so a test that touches data runs on real Postgres.
+`@testkit/unit` builds its contexts on the app's platform (`testApp().kit.platform`), the same one
+`testHost.platform` and `testStorage` use.
+
+A conformance suite is a function of the implementation it proves, wrapped in
+`conformance('<id>', title, body)`; the app runs each over its own composition from its config and
+api tests.
+
+## Where a new thing goes
+
+- **A helper the app's tests need:** a module in `fixtures/`, exported; re-exported from
+  `integration.ts` when a plugin's test needs it too.
+- **A helper only the kit's own tests share:** `internal/`.
+- **A new contract's suite:** `conformance/` (a platform capability under `platform/`, a route
+  contract under `routes/`), declared in the kit's contract list and run by the app.
+- **Anything that needs the app's code:** not an import. Add it to what `provideTestApp` takes.
+
+## Rules you must not break
+
+- **Never import the app.** No `apps/web` path, no `@/` alias: the app is handed in.
+- **Never in a bundle.** `@testkit` resolves in the test configs only; a `src/` file importing it
+  fails the build.
+- **Data on real Postgres.** A context builder takes only a database handle the harness gave out.
+- **One registry per suite file group.** A setup that resets state does it after each file
+  (`setup/api-setup.ts`), and isolation lists which files share a module registry
+  (`setup/isolation.ts`).
+
+## Testing it
+
+The package has no tests of its own: the app's suites are its tests, since every one of them
+runs on it (`apps/web/tests/`, the `api`, `ui` and `config` projects), and the kit's own
+`kit-only` tests pin its alias and its plugin entries.
+
+- Everything: `pnpm test`.
+- One suite: `pnpm test api`, `pnpm test ui`.
+- The package alone: `pnpm --filter @rocketflare/kit-testkit typecheck`.

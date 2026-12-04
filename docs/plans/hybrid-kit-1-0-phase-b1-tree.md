@@ -1141,7 +1141,7 @@ The tooling a copy keeps: one command per pnpm script (`bin/`, beside `src/`) an
 | `plugins/internal/` | 4 | kit-internal modules of `plugins/` |
 | `provision/` | 11 | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | 18 | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
-| `seed/` | 3 | the seed library the app’s `scripts/seed.ts` hands its database and units to: demo data, features, run events |
+| `seed/` | 3 | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | 9 | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
 | `upgrade/` | 8 | the update check and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split |
 

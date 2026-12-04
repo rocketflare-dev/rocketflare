@@ -18,7 +18,8 @@ generated from source: `docs/plugin-api.md`.
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`,
 `@rocketflare/kit-agents`, `@rocketflare/kit-ui`.
 
-Imported by: no other kit package. The app imports it: the plugin API entries under
+Imported by: `@rocketflare/kit-tools` and `@rocketflare/kit-testkit` (the unit types the plugin
+checks and the fixtures read). The app imports it: the plugin API entries under
 `apps/web/src/plugins/api/` re-export it, and the app's unit lists (`apps/web/src/app.ts`,
 `app-ui.ts`, `plugins/server.ts`, `plugins/ui.ts`) take their types from `plugin-types`.
 

@@ -48,9 +48,9 @@ of a public module, so a name two modules export counts twice):
 | UI (`apps/web/src/ui`) | 650 | 566 |
 | the plugin API (`@/plugins/api` and siblings) | 390 | 391 |
 | CLI (`apps/cli/src`) | 136 | 111 |
-| tools (`scripts/`, `apps/web/scripts/`) | 9 | 6 |
-| test kit (`@testkit/*`) | 220 | 218 |
-| eval kit (`apps/evals/kit`) | 95 | 95 |
+| tools (`packages/kit-tools`) | 9 | 6 |
+| test kit (`packages/kit-testkit`, `@testkit/*`) | 220 | 218 |
+| eval kit (`packages/kit-evals`) | 95 | 95 |
 
 If an import of yours stopped resolving after an upgrade, the release's porting notes list what
 changed. Apply the first answer that fits:

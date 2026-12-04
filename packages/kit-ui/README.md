@@ -16,7 +16,8 @@ realtime, streaming, guards, the start-up bundle) are `.claude/rules/kit/ui.md`.
 
 Imports: `@rocketflare/kit-contracts`.
 
-Imported by: `@rocketflare/kit-sdk` (the plugin UI kit re-exports its blocks). The app imports
+Imported by: `@rocketflare/kit-sdk` (the plugin UI kit re-exports its blocks) and
+`@rocketflare/kit-testkit` (the UI assembly with no app). The app imports
 it: every page, `apps/web/src/ui/kit.ts` (the assembly, `createKitUi`), `App.tsx`, and
 `apps/web/src/ui/index.css` (`@rocketflare/kit-ui/styles.css`).
 

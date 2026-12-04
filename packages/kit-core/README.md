@@ -17,7 +17,8 @@ wraps much of this package). The app's routes, pages and composition stay in `ap
 Imports: `@rocketflare/kit-contracts`.
 
 Imported by: `@rocketflare/kit-ai`, `@rocketflare/kit-agents`, `@rocketflare/kit-mcp`,
-`@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`.
+`@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`, and the tooling and the test and
+eval kits, `@rocketflare/kit-tools`, `@rocketflare/kit-testkit`, `@rocketflare/kit-evals`.
 
 The app imports it too: `apps/web/src/kit.ts` lists kit-core's unit first and passes the role
 matrix to it, `apps/web/src/config.ts` composes its config slice, `apps/web/src/api/index.ts`

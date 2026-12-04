@@ -198,3 +198,17 @@ describe('the kit packages’ READMEs', () => {
     })
   }
 })
+
+describe('kit-tools’ README', () => {
+  it('lists every command in bin/, and only commands that are there', () => {
+    // A command is a file in bin/ (its types, `.d.mts`, are not one); the README's table names
+    // each as `bin/<file>`, with the scripts that run it.
+    const bin = readdirSync(path.join(REPO, 'packages/kit-tools/bin'))
+      .filter(f => !f.endsWith('.d.mts'))
+      .sort()
+    const text = read('packages/kit-tools/README.md')
+    const named = [...new Set([...text.matchAll(/`bin\/([\w.-]+)`/g)].map(m => m[1]))].sort()
+    expect(bin.length).toBeGreaterThan(25)
+    expect(named).toEqual(bin)
+  })
+})

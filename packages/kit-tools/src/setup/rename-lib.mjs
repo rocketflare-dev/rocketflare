@@ -80,7 +80,7 @@ export const KIT = Object.freeze({
    * - the kit's name itself (`KIT_NAME`, `@rocketflare/shared/kit/name`): the OTLP scope, and the
    *   word no plugin id may contain;
    * - the HKDF label of signed OAuth/SAML state (`plugins/api/secrets.ts`);
-   * - the eval targets (`apps/evals/kit/*`) and the skill eval's opening sentence;
+   * - the eval targets (`packages/kit-evals/src/*`) and the skill eval's opening sentence;
    * - the kit tooling's own switches (`ROCKETFLARE_GUARD` and the rest).
    *
    * The app's own names are not here: the jobs queue and the API-key prefix come from `APP_SLUG`,

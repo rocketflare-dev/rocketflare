@@ -969,7 +969,7 @@ export const LAYOUT = Object.freeze({
         'migrations, the database roles, SQL helpers, the migration check, and the `with:` rule a package’s queries keep',
       provision:
         'creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches',
-      seed: 'the seed library the app’s `scripts/seed.ts` hands its database and units to: demo data, features, run events',
+      seed: 'the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events',
       dev: 'local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call',
     },
     rules: [

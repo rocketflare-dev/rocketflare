@@ -218,9 +218,9 @@ This tool is kit-repository-only, so it is described here and not in `CLAUDE.md`
 
 **The kit holds itself to its future package boundaries** (kit repository only, every file
 `kitOnly`; the plan is `docs/plans/hybrid-kit-1-0.md` §6–§7): `pnpm kit:boundaries` places every
-file of `apps/web/src`, `apps/cli/src`, `packages/shared/src`, `apps/evals/kit` (and the app's eval
-suites, `apps/evals/suites`, as shell), the test support
-and the tooling in one of twelve future `packages/kit-*` packages (coarse on purpose: every
+file of `apps/web/src`, `apps/cli/src`, `packages/shared/src` and every `packages/kit-*` folder
+(and the app's eval suites, `apps/evals/suites`, its test setup and script entries, as shell)
+in one of the twelve `packages/kit-*` packages (coarse on purpose: every
 import across a package line becomes a public export to keep), the app's shell, a plugin's tree or a
 domain (the map, `scripts/lib/kit-packages.mjs`, with the files to split first), parses every
 import with `oxc-parser`, and fails a package importing the shell, a package listed after it, a
@@ -490,7 +490,7 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 **Adding a contract and its suite.** Declare the contract in
 `scripts/lib/kit-conformance-contracts.mjs` (`CONFORMANCE_CONTRACTS`: its package, id, what it
 promises, the names or route module it `offers`, its caller packages and status). Write the suite
-in `apps/web/tests/kit/conformance/` as a function of the implementation, wrapped in
+in `packages/kit-testkit/src/conformance/` as a function of the implementation, wrapped in
 `conformance('<id>', title, body)` from `@testkit/conformance`; it reaches only the neutral
 interface it proves (`tests/config/platform-conformance-imports.test.ts` holds the platform
 suites to that). Add a run file that hands it each implementation: `tests/config/` for a platform
