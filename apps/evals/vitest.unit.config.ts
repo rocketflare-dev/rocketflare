@@ -27,6 +27,8 @@ export default defineConfig({
   test: {
     name: 'evals-unit',
     environment: 'node',
+    // An app that owns no eval tests has none here: that is a pass.
+    passWithNoTests: true,
     include: [
       'tests/**/*.test.ts',
       ...packageTestDirs(path.resolve(import.meta.dirname, '../..'), 'evals').map(
