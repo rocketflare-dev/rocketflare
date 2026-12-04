@@ -893,7 +893,7 @@
     "kit-evals": {
       "name": "@rocketflare/kit-evals",
       "version": "0.52.3",
-      "digest": "2a8e103943bdca60cbbc676a45716d1966c0966e554b004220f8ef16da68edd7",
+      "digest": "7a9f4c8625f484afc28e59c5a345b952d89136195c912264751d96d991ac4160",
       "dependencies": {
         "@types/node": "26.6.6",
         "@types/react": "19.3.0",
@@ -906,7 +906,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "5df1bb971590886bbc95be232be1b1f28c23f5ab1d7471b73a56bd1353054878",
+        "README.md": "c6c670f5f051ad40d237c58b8dd6ca7faade227ca5647d55b52016b69ffcd48d",
         "package.json": "accf4789f050e263f64a75ed94bec1a2b2367015c973f269c0d48724ef842c3c",
         "src/agent-target.ts": "a9d80d43395626d79be64f6ed6c3c471e9d1d8c599a3c81eb484648723071651",
         "src/chat-target.ts": "5bbbc971fb70ca5238ed81e62d5957d9789b5c98d399ad61bad10f95fef80086",
