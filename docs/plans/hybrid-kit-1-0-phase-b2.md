@@ -2483,3 +2483,105 @@ Under machine load (load average 6–9) most cases took 0.4–0.9 s, and some re
   - `units.test.ts` fails, because `exampleIdsOf` decides that `example-feature` is the kit's
     vendored example by comparing its `source.repo` with `kit.repo`. An app that points
     `kit.repo` at an internal mirror loses the example exemption.
+
+## As built: review of ownership and the upgrader
+
+An independent review of `kit:own`, `kit:verify`, the guard's sealed tier and `kit:upgrade`,
+on `kit/b2-review`. Each attack was run against real scratch material: fixture kits and copies
+in local git (`tests/config/fixtures/upgrade-kit.ts`), a probe script driving the guard hook,
+a scratch pnpm workspace for the dependency pins, a CRLF clone of this checkout, and a SIGKILL
+during the write phase. Every finding fixed has a test that fails before the fix.
+
+**Verdict.** The design holds: a sealed package plus a byte manifest plus a git-clean
+precondition is a sound base, and git undoes an interrupted write (proved by SIGKILL after
+writes 0, 1, 2, 4, 6, 8 and 9 of 10: `git checkout -- . && git clean -fd` gave byte-identical
+trees and a clean `kit:verify` each time). The code had seven ways to damage or silently
+mis-write a tree and five wrong answers, all now fixed or refused.
+
+**Damaged a tree (fixed).**
+
+- A patch hunk whose context appeared twice landed on the other copy when a release moved the
+  lines, exit 0. `applyFilePatchAcross` (`unified-diff.mjs`) now maps the base file to the
+  target through a Myers edit script; every old-side line must be kept, in order.
+- A release renaming a file by case only (`beta.ts` → `Beta.ts`) lost the file on macOS: the
+  delete removed the only spelling. Refused at plan time (`caseOnlyRenames`), refused by
+  `--verify-release` within a tree, and refused by `kit:release` since the previous tag.
+- A release file at a path the app's `.gitignore` ignores escaped git's undo. Refused
+  (`ignoredWrites`).
+- A scaffold folder that became a file silently dropped the kit's file; a file that became a
+  folder was refused. Deletes now run first and the path check simulates them.
+- A read-only folder threw mid-write: a partial write. Refused before the first write.
+- `writeEntry` swallowed a failed removal and could then write through a symlink. It throws.
+- `kit:own copy-out --to` through a symlink wrote outside the repository. Refused.
+
+**Wrong answers (fixed).**
+
+- `kit:verify` missed an ignored file inside a sealed package (an ignored `x.js` beside `x.ts`
+  shadows it), and skipped a patch part whose path climbed out with `..`.
+- The guard was bypassed by `apps/../packages/…`, a symlink from the app into a package, and
+  `Packages/Kit-Core` on a case-insensitive disk. Paths are now resolved and real-pathed.
+- A release tag moved upstream was reported as "fetch failed — using the cached mirror". It is
+  refused, naming both commits (`ls-remote` against the mirror).
+- `kit:own release` of an ejected package gave advice that could not work ("git checkout a
+  commit where it was sealed"); `release --discard` now restores the release bytes.
+  `recoverAdvice` named a `v`-prefixed tag that does not exist.
+- `copy-out` silently left app files importing the module through a barrel on the package's
+  copy: a note now names them.
+
+**Owner's open items.**
+
+- *Dependency ranges.* Reported, not pinned: `kit:verify` prints, per version difference,
+  `pnpm --filter ./packages/<id> update <dep>@<ver> && git checkout -- packages/<id>/package.json
+  && pnpm install` (verified up and down in a scratch workspace) and the `pnpm.overrides`
+  alternative.
+- *`kit.repo` mirror.* `exampleIdsOf` also accepts an example whose repo name equals the
+  kit's name; `kit-manifest.test.ts` requires the GitHub URL only in the kit.
+- *The test database.* `--apply`'s gate migrates this checkout's test database, which git does
+  not undo; the undo line now says so once the gate ran.
+- *Timing.* Each upgrade test spends about 0.5 s per `upgrade()` call: 29 git processes take
+  200 ms of it. Alone at load 2.6, 0.14–0.85 s per test; at load 9, 1.1–2.8 s. Not a defect,
+  each call does a real fetch and two tree checks.
+
+**`.rocketflare.json` format.** `format: 1` is recorded; `kitManifestProblem` refuses a newer
+one in verify, upgrade, own and the guard (the guard stays silent rather than misread). An
+absent `format` reads as 1.
+
+**What 1.0.0 freezes.** What 1.0.0's code, which runs before it hands over, requires of every
+later release:
+
+1. Tags `X.Y.Z` in `kit.repo` that never move.
+2. A tree whose every path passes `repoPathProblem` and differs from every other by more than
+   case; no submodules or links out.
+3. `packages/kit-tools/release.json` that `verifyReleaseTree` accepts for that tree; a newer
+   `format` is now tolerated here and left to the release's own upgrader.
+4. `packages/kit-tools/bin/upgrade.mjs`, runnable by the app's Node with only `node:` and
+   relative imports, accepting `--to`, `--apply`, `--no-gate`, `--no-fetch` and
+   `KIT_UPGRADE_ROOT`, and reading the base's format-1 `release.json`, `.rocketflare.lock.json`
+   and the `.upgrade/<v>/tree` layout.
+5. The app's `patches/kit-tools.patch`, if any, must carry onto it.
+
+**Left, with reasons.**
+
+- The executable bit is not in `release.json`. A later `modes` key is possible: readers ignore
+  unknown keys.
+- Plan and apply are separate runs that re-derive everything; they are pinned by the mirror
+  refusing to clobber a tag and by the moved-tag check.
+- A plan hands over to the release's code too; the hand-over line now says so. Signed tags are
+  the owner's decision.
+- `.claude/settings.json` hooks and `.github/workflows` are ordinary scaffold. Recommend a
+  report section listing replaced files that run code.
+- `copy-out` does not detect a module with side effects at import.
+- An editor backup (`x.ts~`) inside a package is reported as an extra file: true, if noisy.
+  `.DS_Store` is skipped.
+
+**Confirmed working.** An app's ignored `.dev.vars` at a path the release adds is kept; a
+jump across two releases lists both porting notes and marks the manual one; a changed
+`kit.repo` refuses with "delete the mirror and re-run"; a CRLF checkout (`core.autocrlf`) is
+refused by `kit:verify` with the command that fixes it; a package added is written and locked;
+a package removed is deleted and leaves the lock, and one the app patched is refused naming
+`pnpm kit:own <pkg> release`; a scaffold file renamed by the release that the app had changed
+keeps the app's copy beside the new file.
+
+**Not attacked.** Windows paths beyond CRLF, two runs at once on one checkout, a network
+failure mid-fetch beyond the moved-tag case, a module with side effects copied out by
+`kit:own`, and `kit:own` on a package the app has patched across two upgrades.
