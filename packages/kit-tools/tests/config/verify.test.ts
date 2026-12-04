@@ -30,13 +30,14 @@ import { LOCKFILE, type SealedTree, sealedTree } from './fixtures/sealed-tree'
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const BIN = path.join(REPO_ROOT, 'packages/kit-tools/bin/verify.mjs')
 const ALPHA = 'packages/kit-alpha/src/alpha.ts'
+const PATCH = { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' }
 
 const differences = (report: VerifyReport) =>
   (report.packages ?? []).flatMap(p => p.differences.map(d => `${d.kind} ${d.path}`))
 
 /** `kit-alpha` patched by `edit`, with its patch recorded as `git diff` writes it. */
 function patched(edit: (t: SealedTree) => void): SealedTree {
-  const t = sealedTree({ ownership: { 'kit-alpha': { mode: 'patch', kind: 'fix', reason: 'r' } } })
+  const t = sealedTree({ ownership: { 'kit-alpha': PATCH } })
   edit(t)
   t.git('add', '-A', 'packages/kit-alpha')
   const patch = t.git('diff', '--cached', '--no-color', '--no-renames', '--', 'packages/kit-alpha')
@@ -87,6 +88,7 @@ describe('the tamper case', () => {
     )
     expect(text2).toContain('pnpm kit:own kit-alpha eject --reason "…"')
     expect(text2).toContain('docs/CONCEPTS.md §13')
+    expect(text2).toContain('add `--apply` to carry it out')
   })
 
   it('reports an untracked file added to a package, and a deleted one', () => {
@@ -186,6 +188,7 @@ describe('dependencies (check 4)', () => {
         expected: '4.13.16',
         actual: '4.14.0',
         kind: 'version',
+        group: 'dependencies',
       },
     ])
     expect(renderReport(report)).toContain('kit-alpha: hono 4.14.0, the release has 4.13.16')
@@ -195,6 +198,21 @@ describe('dependencies (check 4)', () => {
     const own = sealedTree({ overrides: { hono: { version: '4.14.0', reason: 'a fix' } } })
     own.write('pnpm-lock.yaml', moved)
     expect(verifyTree(own.root).exitCode).toBe(EXIT.clean)
+    // The override records the version the app chose: another one is a difference.
+    own.write('pnpm-lock.yaml', LOCKFILE.replace('version: 4.13.16', 'version: 4.15.0'))
+    const other = verifyTree(own.root)
+    expect(other.dependencies).toEqual([
+      {
+        package: 'kit-alpha',
+        name: 'hono',
+        expected: '4.14.0',
+        actual: '4.15.0',
+        kind: 'override',
+      },
+    ])
+    expect(renderReport(other)).toContain(
+      'kit-alpha: hono 4.15.0, but .rocketflare.json `overrides` records 4.14.0'
+    )
     const pnpm = sealedTree()
     pnpm.write('pnpm-lock.yaml', moved)
     pnpm.write(
@@ -202,6 +220,57 @@ describe('dependencies (check 4)', () => {
       "packages:\n  - 'packages/*'\noverrides:\n  'kit-alpha>hono': 4.14.0\n"
     )
     expect(verifyTree(pnpm.root).exitCode).toBe(EXIT.clean)
+  })
+})
+
+describe('dependencies: what an app must keep', () => {
+  const devMoved = LOCKFILE.replace('version: 5.0.5\n      zod', 'version: 5.1.0\n      zod')
+
+  it("ignores a sealed package's devDependencies (its tests do not run here), and checks its peers", () => {
+    const t = sealedTree()
+    t.write('pnpm-lock.yaml', devMoved)
+    expect(verifyTree(t.root).dependencies).toEqual([])
+    t.write('pnpm-lock.yaml', LOCKFILE.replace('4.6.7(typescript@6.0.3)', '4.7.0'))
+    expect(verifyTree(t.root).dependencies).toMatchObject([
+      { package: 'kit-alpha', name: 'zod', expected: '4.6.7', actual: '4.7.0', kind: 'version' },
+    ])
+  })
+
+  it("checks a patched package's devDependencies, which its tests run on, unless the patch owns its package.json", () => {
+    const t = patched(t => t.write(ALPHA, 'patched\n'))
+    t.write('pnpm-lock.yaml', devMoved)
+    const report = verifyTree(t.root)
+    expect(report.dependencies).toMatchObject([
+      {
+        package: 'kit-alpha',
+        name: 'vitest',
+        expected: '5.0.5',
+        actual: '5.1.0',
+        group: 'devDependencies',
+      },
+    ])
+    expect(renderReport(report)).toContain(
+      '(a devDependency: this patched package runs its tests here)'
+    )
+    const own = patched(t => {
+      t.write(
+        'packages/kit-alpha/package.json',
+        '{ "name": "@rocketflare/kit-alpha", "version": "1.0.0" }\n'
+      )
+    })
+    own.write('pnpm-lock.yaml', devMoved)
+    const skipped = verifyTree(own.root)
+    expect(skipped.dependencies).toEqual([])
+    expect(skipped.notes).toContain(
+      "kit-alpha's patch changes its package.json, so its dependencies are the app's: not checked"
+    )
+  })
+
+  it('refuses an overrides record of the wrong shape', () => {
+    const t = sealedTree({ overrides: { hono: '4.14.0' } })
+    const report = verifyTree(t.root)
+    expect(report.exitCode).toBe(EXIT.cannotVerify)
+    expect(renderReport(report)).toContain('overrides["hono"]: must be { version, reason }')
   })
 })
 
@@ -232,8 +301,26 @@ describe('ownership (checks 2 and 3)', () => {
     expect(renderReport(report)).toContain(
       'save the edits into the patch: pnpm kit:own kit-alpha patch --save'
     )
-    rmSync(path.join(t.root, 'patches/kit-alpha.patch'))
-    expect(differences(verifyTree(t.root))).toEqual(['patch-missing patches/kit-alpha.patch'])
+  })
+
+  it('a package opened for a patch and not saved yet: clean as shipped, then asks for --save, never a bare tamper', () => {
+    const t = sealedTree({ ownership: { 'kit-alpha': PATCH } })
+    const open = verifyTree(t.root)
+    expect(open.exitCode).toBe(EXIT.clean)
+    expect(open.packages?.find(p => p.id === 'kit-alpha')).toMatchObject({
+      state: 'patched',
+      patch: 'none',
+    })
+    expect(open.notes[0]).toContain('kit-alpha is open for a patch with nothing saved yet')
+    t.write(ALPHA, 'edited\n')
+    const edited = verifyTree(t.root)
+    expect(edited.exitCode).toBe(EXIT.differences)
+    expect(differences(edited)).toEqual([`changed ${ALPHA}`])
+    const text = renderReport(edited)
+    expect(text).toContain('kit-alpha is open for a patch, and these edits are not saved yet')
+    expect(text).toContain('save the edits into the patch: pnpm kit:own kit-alpha patch --save')
+    expect(text).toContain('or undo them: git checkout -- packages/kit-alpha')
+    expect(text).not.toContain('is sealed: every app has the same bytes')
   })
 
   it('refuses a patch that reaches outside its package', () => {
@@ -249,7 +336,9 @@ describe('ownership (checks 2 and 3)', () => {
   })
 
   it('skips an ejected package, and keeps checking the rest', () => {
-    const t = sealedTree({ ownership: { 'kit-alpha': { mode: 'eject', reason: 'r' } } })
+    const t = sealedTree({
+      ownership: { 'kit-alpha': { mode: 'eject', reason: 'r', since: '1.0.0' } },
+    })
     t.write(ALPHA, 'mine now\n')
     t.write('packages/kit-tools/bin/verify.mjs', 'edited\n')
     const report = verifyTree(t.root)
@@ -260,20 +349,38 @@ describe('ownership (checks 2 and 3)', () => {
 
   it('keeps a package with a copied-out file sealed', () => {
     const t = sealedTree({
-      ownership: { 'kit-alpha/src/alpha.ts': { mode: 'copy-out', to: 'apps/web/src/alpha.ts' } },
+      ownership: {
+        'kit-alpha/src/alpha.ts': { mode: 'copy-out', to: 'apps/web/src/alpha.ts', since: '1.0.0' },
+      },
     })
     expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
     t.write(ALPHA, 'edited\n')
     expect(differences(verifyTree(t.root))).toEqual([`changed ${ALPHA}`])
   })
 
-  it('notes an ownership record it does not understand, and checks that package as sealed', () => {
+  it('cannot verify with an ownership record it does not understand: it never guesses', () => {
     const t = sealedTree({ ownership: { 'kit-alpha': { mode: 'borrow' } } })
     const report = verifyTree(t.root)
-    expect(report.notes).toContain(
-      "ownership of kit-alpha: unknown mode 'borrow', checked as sealed"
+    expect(report.exitCode).toBe(EXIT.cannotVerify)
+    expect(renderReport(report)).toContain(
+      'ownership["kit-alpha"].mode: one of copy-out, patch, eject, got "borrow"'
     )
-    expect(report.packages?.find(p => p.id === 'kit-alpha')?.state).toBe('sealed')
+  })
+
+  it('takes an edited release manifest as the app’s once kit-tools is ejected, and --save records it', () => {
+    const t = sealedTree({
+      ownership: { 'kit-tools': { mode: 'eject', reason: 'r', since: '1.0.0' } },
+    })
+    const file = path.join(t.root, RELEASE_MANIFEST)
+    writeFileSync(
+      file,
+      readFileSync(file, 'utf8').replace('"format": 1', '"format": 1,\n  "mine": true')
+    )
+    const report = verifyTree(t.root)
+    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.notes.join('\n')).toContain('kit-tools is ejected, so it is the app')
+    expect(saveLock(t.root, report)).toEqual({ written: LOCK_FILE })
+    expect(verifyTree(t.root).notes.join('\n')).not.toContain('has changed since')
   })
 })
 

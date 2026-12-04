@@ -23,18 +23,20 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { OWNERSHIP_MODES, ownershipProblems, PACKAGE_MODES } from '../upgrade/ownership.mjs'
+import { SEALED_PACKAGE_RE } from '../upgrade/release-manifest.mjs'
+
+// The record's one schema lives with its reader and writer; these two stay exported here, where
+// the app's own tests first found them.
+export { OWNERSHIP_MODES, ownershipProblems }
 
 /** The variable that adds sealed packages' tests to one run: a comma list of ids, or `all`. */
 export const SEALED_TESTS_ENV = 'TEST_SEALED_PACKAGES'
 
-/** The three ways an app owns a piece of a kit package (`.rocketflare.json` `ownership`). */
-export const OWNERSHIP_MODES = Object.freeze(['copy-out', 'patch', 'eject'])
-
 /** The modes that make a package's tests the app's to run. */
-export const TESTED_MODES = Object.freeze(['patch', 'eject'])
+export const TESTED_MODES = PACKAGE_MODES
 
 const MANIFEST_FILE = '.rocketflare.json'
-const PACKAGE_ID = /^kit-[a-z0-9]+(?:-[a-z0-9]+)*$/
 
 /**
  * The programs that typecheck package tests, and the test kinds each holds. Every package test is
@@ -57,64 +59,9 @@ export function kitPackages(root) {
   const dir = path.join(root, 'packages')
   if (!existsSync(dir)) return []
   return readdirSync(dir, { withFileTypes: true })
-    .filter(e => e.isDirectory() && PACKAGE_ID.test(e.name))
+    .filter(e => e.isDirectory() && SEALED_PACKAGE_RE.test(e.name))
     .map(e => e.name)
     .sort()
-}
-
-/**
- * What is wrong with an `ownership` value, one line each; empty when it is well formed. A missing
- * or null value is no ownership. Keys are a package id (`kit-ai`) or a file inside one
- * (`kit-ui/src/components/Card.tsx`); fields this file does not read are left alone.
- * @param {unknown} ownership
- * @param {string[]} packages the kit packages that exist
- */
-export function ownershipProblems(ownership, packages) {
-  if (ownership == null) return []
-  if (typeof ownership !== 'object' || Array.isArray(ownership)) {
-    return ['`ownership` must be an object keyed by package id or package file']
-  }
-  const problems = []
-  for (const [key, record] of Object.entries(ownership)) {
-    const at = `ownership["${key}"]`
-    const [id, ...rest] = key.split('/')
-    const file = rest.join('/')
-    if (!PACKAGE_ID.test(id ?? '') || (rest.length > 0 && !file)) {
-      problems.push(`${at}: the key must be a package id (kit-ai) or a file in one (kit-ui/src/…)`)
-      continue
-    }
-    if (!packages.includes(id)) {
-      problems.push(`${at}: there is no package ${id} (packages: ${packages.join(', ')})`)
-      continue
-    }
-    if (record == null || typeof record !== 'object' || Array.isArray(record)) {
-      problems.push(`${at}: must be an object with a mode`)
-      continue
-    }
-    const { mode, kind, reason, since, to } = /** @type {Record<string, unknown>} */ (record)
-    if (typeof mode !== 'string' || !OWNERSHIP_MODES.includes(mode)) {
-      problems.push(`${at}.mode: one of ${OWNERSHIP_MODES.join(', ')}, got ${JSON.stringify(mode)}`)
-      continue
-    }
-    if (mode === 'copy-out' && !file) {
-      problems.push(`${at}: copy-out names one file of a package, not the package`)
-    }
-    if (mode !== 'copy-out' && file) {
-      problems.push(`${at}: ${mode} takes a whole package; for one file, copy it out`)
-    }
-    if (mode === 'copy-out' && typeof to !== 'string') {
-      problems.push(`${at}.to: copy-out records where the file was copied to`)
-    }
-    if (kind !== undefined && kind !== 'fix' && kind !== 'change') {
-      problems.push(`${at}.kind: fix or change, got ${JSON.stringify(kind)}`)
-    }
-    for (const [name, value] of Object.entries({ reason, since, to })) {
-      if (value !== undefined && typeof value !== 'string') {
-        problems.push(`${at}.${name}: must be a string`)
-      }
-    }
-  }
-  return problems
 }
 
 /**

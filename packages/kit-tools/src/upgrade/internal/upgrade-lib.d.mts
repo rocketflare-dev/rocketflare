@@ -6,10 +6,6 @@ import type { Names } from '../../setup/internal/rename-lib.d.mts'
 
 export function globToRegExp(glob: string): RegExp
 export function matchesAny(relPath: string, globs: readonly string[]): boolean
-export function localEditFor(
-  manifest: { localEdits?: unknown[] } | null | undefined,
-  relPath: string
-): { kind: string; reason: string } | null
 
 export type SurfaceKind = 'example' | 'optional-feature' | 'plugin'
 export interface PluginSource {
@@ -499,9 +495,4 @@ export function replantRefusal(args: {
   to: string
   newestOld?: string | null
 }): string[]
-export const MANIFEST_DEFAULT_KEYS: readonly string[]
-export function manifestDefaults(
-  local: Record<string, unknown> | null | undefined,
-  target: Record<string, unknown> | null | undefined
-): Record<string, unknown>
 export function exampleRecipes(local: unknown, target: unknown): Record<string, unknown>

@@ -1,34 +1,33 @@
 /**
- * The pure half of the Claude Code guard (`packages/kit-tools/bin/guard.mjs`): every decision the hook
- * makes, as functions of the hook payload, the manifest, the session state and the lint
+ * The pure half of the Claude Code guard (`packages/kit-tools/bin/guard.mjs`): every decision the
+ * hook makes, as functions of the hook payload, the manifest, the session state and the lint
  * findings. The hook does the I/O (stdin, git, the state file) and nothing else, so everything
  * here is unit-tested in `packages/kit-tools/tests/config/kit-guard-lib.test.ts`.
  *
  * Two jobs, one entry:
  *
- * - **The UI lint** (`lib/ui-lint.mjs`): findings reported after an edit to a UI file, and bans
- *   still present holding the Stop once. On wherever the guard is enabled, the kit included.
- * - **The core guard**: pause once, then record. The first edit to a kit-core file
- *   (`lib/kit-guard-rules.mjs`) in a session is refused once with the seam that usually serves
- *   better, and the retry goes through; an edit that stands is recorded in `.rocketflare.json`
- *   `localEdits`, so `/rf-upgrade` can show WHY a local line differs from the kit when a later
- *   release changes it. On in a copy (`app != null`) or with `ROCKETFLARE_GUARD=1`; generated
- *   files are always refused.
+ * - **The UI lint** (`../design/ui-lint.mjs`): findings reported after an edit to a UI file, and
+ *   bans still present holding the Stop once. On wherever the guard is enabled, the kit included.
+ * - **The core guard** (`./internal/kit-guard-rules.mjs`): a generated file is refused with the
+ *   command that regenerates it; a file of a sealed package is refused every time with the three
+ *   `pnpm kit:own` commands for it, unless `.rocketflare.json` `ownership` records the package as
+ *   patched or ejected; the first edit to a steered scaffold file in a session is paused once with
+ *   the seam that usually fits, and the retry goes through. At Stop, a sealed file changed by
+ *   other means (Bash) or an ownership record without a good reason holds the turn once. On in a
+ *   copy (`app != null`) or with `ROCKETFLARE_GUARD=1`.
  *
  * `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
  */
 
 import { formatFinding } from '../design/ui-lint.mjs'
 import { matchesAny } from '../upgrade/internal/upgrade-lib.mjs'
-import { GUARD_RULES, TIER_ORDER } from './internal/kit-guard-rules.mjs'
-
-/** Shortest `localEdits` reason accepted: long enough to say what and why. */
-export const REASON_MIN = 20
-
-const VAGUE_REASON =
-  /^\s*(?:(?:the\s+)?user\s+(?:asked|wanted|requested|said)|as\s+(?:asked|requested)|requested|asked\s+for|needed|required|per\s+(?:the\s+)?(?:user|request)|because\s+(?:i|we)\s+(?:had|needed)\s+to)\b/i
+import { ownershipProblems, PACKAGE_MODES, reasonProblems } from '../upgrade/ownership.mjs'
+import { GUARD_RULES, SEAM_ADVICE, TIER_ORDER } from './internal/kit-guard-rules.mjs'
 
 const STATE_VERSION = 1
+
+/** Where the seams are described, named in every refusal. */
+const SEAMS = 'docs/CONCEPTS.md §13'
 
 // ------------------------------------------------------------------ activation
 
@@ -60,8 +59,8 @@ export function toRepoPath(roots, filePath) {
 }
 
 /**
- * `{ tier, rule }` for a path. Sealed first, then open (which includes every path of an
- * `example` surface in the manifest), then steer; anything else is the app's own and open.
+ * `{ tier, rule }` for a path. Generated first, then sealed, then open (which includes every path
+ * of an `example` surface in the manifest), then steer; anything else is the app's own and open.
  */
 export function classifyGuardPath(rel, manifest = null, rules = GUARD_RULES) {
   for (const tier of TIER_ORDER) {
@@ -78,53 +77,50 @@ export function classifyGuardPath(rel, manifest = null, rules = GUARD_RULES) {
   return { tier: 'open', rule: null }
 }
 
-// ------------------------------------------------------------------ the ledger
+// ------------------------------------------------------------------ sealed packages
 
-/** The `localEdits` entries, whatever the manifest holds. */
-export const ledgerOf = manifest => (Array.isArray(manifest?.localEdits) ? manifest.localEdits : [])
-
-/** The entry recorded for a path (a glob entry counts), or null. */
-export function ledgerEntryFor(manifest, rel) {
-  return (
-    ledgerOf(manifest).find(
-      e => typeof e?.path === 'string' && (e.path === rel || matchesAny(rel, [e.path]))
-    ) ?? null
-  )
+/** `{ id, file }` for a path inside a sealed package folder (`packages/<id>/<file>`), else null. */
+export function sealedPieceOf(rel) {
+  const m = /^packages\/((?:kit|plugin)-[a-z0-9]+(?:-[a-z0-9]+)*)\/(.+)$/.exec(rel)
+  return m ? { id: m[1], file: m[2] } : null
 }
 
-/** What is wrong with one `localEdits` entry — empty when it is a good record. */
-export function ledgerProblems(entry) {
-  const problems = []
-  if (!entry || typeof entry !== 'object') return ['not an object']
-  if (typeof entry.path !== 'string' || entry.path === '') problems.push('`path` is missing')
-  if (entry.kind !== 'fix' && entry.kind !== 'change')
-    problems.push('`kind` must be "fix" or "change"')
-  const reason = typeof entry.reason === 'string' ? entry.reason.trim() : ''
-  if (reason.length < REASON_MIN) {
-    problems.push(`\`reason\` must say what changed and why, in at least ${REASON_MIN} characters`)
-  } else if (VAGUE_REASON.test(reason)) {
-    problems.push('`reason` must say why the change is needed, not who asked for it')
-  }
-  if (typeof entry.seamConsidered !== 'string' || entry.seamConsidered.trim() === '') {
-    problems.push('`seamConsidered` must name the seam you looked at (or "none exists")')
-  }
-  if (typeof entry.date !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(entry.date)) {
-    problems.push('`date` must be YYYY-MM-DD')
-  }
-  return problems
+/** True when `ownership` makes the package the app's to edit: patched (opened) or ejected. */
+export function ownsPackage(manifest, id) {
+  const record = manifest?.ownership?.[id]
+  return record != null && PACKAGE_MODES.includes(record.mode)
 }
 
-/** A good entry for the path, or null — a rejected entry does not count as recorded. */
-export function validLedgerEntry(manifest, rel) {
-  const entry = ledgerEntryFor(manifest, rel)
-  return entry && ledgerProblems(entry).length === 0 ? entry : null
+/** The seam advice for a path inside a sealed package: the first `SEAM_ADVICE` entry it matches. */
+export function seamAdviceFor(rel, advice = SEAM_ADVICE) {
+  return advice.find(a => matchesAny(rel, a.paths)) ?? null
 }
 
 // ------------------------------------------------------------------ the words
 
-const ledgerShape = rel =>
-  `{ "path": "${rel}", "kind": "change", "reason": "<what changed and why>", ` +
-  `"seamConsidered": "<the seam you looked at, or none exists>", "date": "<YYYY-MM-DD>" }`
+/** The sentence after every set of `kit:own` commands: each prints a plan until `--apply`. */
+export const APPLY_LINE = 'Each command prints its plan; add `--apply` to carry it out.'
+
+/** The PreToolUse refusal for a file of a sealed package, every time. */
+export function sealedReason(rel) {
+  const piece = sealedPieceOf(rel)
+  if (!piece) return `${rel} is part of a sealed package.`
+  const { id, file } = piece
+  const advice = seamAdviceFor(rel)
+  const ways = []
+  if (file.startsWith('src/')) {
+    ways.push(`copy the module into your app (\`pnpm kit:own ${id}/${file} copy-out\`)`)
+  }
+  ways.push(
+    `record a patch with a reason (\`pnpm kit:own ${id} patch --reason "…"\`, then edit, then \`pnpm kit:own ${id} patch --save\`)`,
+    `or take the whole package as yours (\`pnpm kit:own ${id} eject --reason "…"\`)`
+  )
+  return [
+    `${rel} is part of the sealed ${id} package: every app has the same bytes, and an upgrade replaces it whole.`,
+    `To change it, choose one: ${ways.join(', ')}. ${APPLY_LINE}`,
+    `First check whether a seam fits (${SEAMS}). ${advice ? advice.instead : ''}`.trimEnd(),
+  ].join('\n')
+}
 
 /** The sentence that ends every pause: the retry goes through. */
 export const RETRY_LINE =
@@ -138,22 +134,20 @@ export const RETRY_LINE =
 export function steerGuidance(rule, rel, { repo = null } = {}) {
   const upstream = repo ? ` (${repo.replace(/\.git$/, '')}/issues)` : ''
   return [
-    `${rel} is kit core — ${rule.why} Editing it is fine; it is also the line a later kit release`,
-    'is most likely to change under you, so before you make this edit:',
+    `${rel} is scaffold the kit ships: ${rule.why} It is your app's file, so editing it is fine and`,
+    'needs no record. It is also the file a later kit release is most likely to change: an upgrade',
+    "then keeps your version and reports the kit's change beside it. Before you make this edit:",
     `  1. The seam that usually fits: ${rule.instead}`,
-    '  2. If none does, a NEW file beside it (wired in with one line) keeps the kit file close to upstream.',
-    `  3. Otherwise go ahead, record it in .rocketflare.json \`localEdits\`: ${ledgerShape(rel)}`,
-    '     and show the entry in your final message.',
-    `A bug in the kit itself is \`"kind": "fix"\` — worth reporting upstream${upstream} so the entry can go`,
-    'once a release carries the fix.',
+    '  2. If none does, a NEW file beside it (wired in with one line) keeps this file close to the kit.',
+    `A bug in the kit itself is worth reporting upstream${upstream}.`,
     RETRY_LINE,
   ].join('\n')
 }
 
-/** The PreToolUse deny reason for a sealed path. */
-export function sealedReason(rule, rel) {
+/** The PreToolUse refusal for a generated file. */
+export function generatedReason(rule, rel) {
   return (
-    `${rel} is generated — ${rule.why} A hand edit is undone by the next run, so change its source ` +
+    `${rel} is generated: ${rule.why} A hand edit is undone by the next run, so change its source ` +
     `and run \`${rule.regenerate}\` instead.`
   )
 }
@@ -167,16 +161,14 @@ export function sessionStartText({ core }) {
   ]
   if (core) {
     lines.push(
-      'The kit packages (packages/kit-*) are sealed: extend them through their seams, never edit them.',
-      'Kit core is editable but steered: the first edit to a core file in a session is paused once',
-      'with the seam that usually fits (plugin slots in `@rocketflare/kit-sdk/plugin-types`,',
-      '`@/plugins/api`, theme tokens, docs/design/brand.css); make the edit again and it goes through.',
-      'Your own code, the examples, Home and the design docs are free, and need no record.',
-      'Only a file the guard flags (that pause, or the Stop check) needs an entry in .rocketflare.json',
-      '`localEdits` ({ path, kind: "fix"|"change", reason, seamConsidered, date }), and',
-      'only if the edit stands; /rf-upgrade shows',
-      'that reason when a kit release changes the same lines. Generated files are refused: the guard',
-      'names the command that regenerates each one.'
+      'The kit packages (packages/kit-*) are sealed: every app has the same bytes, and an edit to one',
+      'is refused every time. Extend them through their seams (unit slots, `@/plugins/api`, theme tokens,',
+      "docs/CONCEPTS.md §13). To change one anyway, `pnpm kit:own` takes a piece as the app's:",
+      '`<package>/<file> copy-out`, `<package> patch --reason "…"` (then edit, then `--save`) or',
+      '`<package> eject --reason "…"`, each recorded in .rocketflare.json `ownership`; `pnpm kit:verify`',
+      "checks the rest. Kit scaffold (the Worker entry, the API shell, the kit routes) is the app's:",
+      'the first edit to one in a session is paused once with the seam that usually fits, and the retry',
+      'goes through. Generated files are refused: the guard names the command that regenerates each one.'
     )
   }
   return lines.join('\n')
@@ -250,15 +242,13 @@ export function parsePorcelain(text) {
   return out
 }
 
-/** A tracked kit file this tree changed: modified, deleted or renamed — not new. */
-export const changesTrackedFile = status => !/^(?:\?\?|A.|.A)$/.test(status) && status !== '!!'
-
 // ------------------------------------------------------------------ the hook's decisions
 
 /**
  * PreToolUse for one edited path: `{ kind: 'deny', reason } | null`, and the next state. `exists`
- * is whether the file is already on disk — a NEW file under a core directory is the app's own, and
- * is left alone. A sealed path is always denied. A steer path is paused once: the first edit in a
+ * is whether the file is already on disk: a NEW file under a steered directory is the app's own,
+ * and is left alone. A generated path is always denied; so is a sealed one, unless `ownership`
+ * records its package as patched or ejected. A steer path is paused once: the first edit in a
  * session is denied with the seam guidance, and the path is recorded as steered in the returned
  * state, so the retry goes through (the hook must save that state before it answers).
  */
@@ -266,10 +256,14 @@ export function preToolDecision({ rel, manifest, state, settings, exists }) {
   const next = normaliseState(state)
   if (!settings.core || !rel) return { decision: null, state: next }
   const { tier, rule } = classifyGuardPath(rel, manifest)
-  if (tier === 'sealed')
-    return { decision: { kind: 'deny', reason: sealedReason(rule, rel) }, state: next }
+  if (tier === 'generated')
+    return { decision: { kind: 'deny', reason: generatedReason(rule, rel) }, state: next }
+  if (tier === 'sealed') {
+    const piece = sealedPieceOf(rel)
+    if (piece && ownsPackage(manifest, piece.id)) return { decision: null, state: next }
+    return { decision: { kind: 'deny', reason: sealedReason(rel) }, state: next }
+  }
   if (tier !== 'steer' || !exists) return { decision: null, state: next }
-  if (validLedgerEntry(manifest, rel)) return { decision: null, state: next }
   if (next.steered.includes(rel)) return { decision: null, state: next }
   next.steered.push(rel)
   const reason = steerGuidance(rule, rel, { repo: manifest?.kit?.repo ?? null })
@@ -290,11 +284,76 @@ export function postToolDecision({ rel, findings, state, settings }) {
 }
 
 /**
+ * The core half of the Stop check: `{ text, keys }`, `text` null when there is nothing to ask.
+ *
+ * - A sealed package file changed in this tree (modified, added, deleted) whose package
+ *   `ownership` does not open: name it, and the ways out `pnpm kit:verify` prints.
+ * - An `ownership` record that is malformed, or a patch or eject whose reason does not say what
+ *   and why: name it, and ask for the reason.
+ * - A `localEdits` key still present: `pnpm kit:own` converts it.
+ */
+export function coreStopProblems(changes, manifest) {
+  const keys = []
+  const sections = []
+  const sealed = []
+  for (const { status, path } of changes) {
+    if (status === '!!') continue
+    const piece = sealedPieceOf(path)
+    if (!piece || ownsPackage(manifest, piece.id)) continue
+    if (classifyGuardPath(path, manifest).tier !== 'sealed') continue
+    sealed.push(path)
+    keys.push(`sealed:${path}`)
+  }
+  if (sealed.length > 0) {
+    const ids = [...new Set(sealed.map(p => sealedPieceOf(p)?.id))]
+    sections.push(
+      [
+        'Sealed package files changed in this tree, in packages .rocketflare.json `ownership` does not open:',
+        ...sealed.map(p => `  ${p}`),
+        `Run \`pnpm kit:verify\`: it names the ways out for each (${ids.join(', ')}). Undo the change, or take`,
+        "the piece as the app's with `pnpm kit:own` (copy-out, patch or eject) and show the record to the person.",
+      ].join('\n')
+    )
+  }
+  const ownership = manifest?.ownership
+  const records = []
+  for (const problem of ownershipProblems(ownership)) records.push(`  ${problem}`)
+  if (ownership && typeof ownership === 'object' && !Array.isArray(ownership)) {
+    for (const [key, record] of Object.entries(ownership)) {
+      if (!record || !PACKAGE_MODES.includes(record.mode) || typeof record.reason !== 'string')
+        continue
+      for (const problem of reasonProblems(record.reason))
+        records.push(`  ownership["${key}"]: ${problem}`)
+    }
+  }
+  if (records.length > 0) {
+    keys.push(...records.map(r => `record:${r.trim()}`))
+    sections.push(
+      [
+        '.rocketflare.json `ownership` needs a better record:',
+        ...records,
+        'Write each reason from this conversation: what the app changed in the package and why',
+        '("user asked" is not a reason), and show the records to the person in your final message.',
+      ].join('\n')
+    )
+  }
+  if (Array.isArray(manifest?.localEdits)) {
+    keys.push('localEdits')
+    sections.push(
+      '.rocketflare.json still has `localEdits`, which the kit no longer reads: run `pnpm kit:own` to see it converted to `ownership`, then `pnpm kit:own --apply`.'
+    )
+  }
+  return { text: sections.length ? sections.join('\n\n') : null, keys }
+}
+
+/**
  * Stop: `{ block: reason | null, notice: text | null }` and the next state.
  *
  * - UI bans in changed files hold the Stop once (for a given set of bans).
- * - Changed core files with no good `localEdits` entry hold it once (for a given set of files),
- *   asking the agent to draft each entry and show it to the person.
+ * - Sealed package files changed in this tree (through Bash, which the PreToolUse refusal never
+ *   sees) in a package `ownership` does not open, and `ownership` records with no good reason,
+ *   hold it once (for a given set), asking the agent to choose a way out or write the reason and
+ *   show it to the person.
  * - Reflexes never hold it: they are asked once — inside a block that happens anyway, or as a
  *   notice in the transcript.
  */
@@ -318,31 +377,11 @@ export function stopDecision({ changes, manifest, findings, state, settings, sto
   }
 
   if (settings.core) {
-    const missing = []
-    for (const { status, path } of changes) {
-      if (!changesTrackedFile(status)) continue
-      if (classifyGuardPath(path, manifest).tier !== 'steer') continue
-      if (validLedgerEntry(manifest, path)) continue
-      const entry = ledgerEntryFor(manifest, path)
-      missing.push({ path, problems: entry ? ledgerProblems(entry) : null })
-    }
-    const coreFp = fingerprint(missing.map(m => `${m.path}:${(m.problems ?? []).join(',')}`))
-    if (missing.length > 0 && !next.stopBlocked.includes(`core\n${coreFp}`)) {
+    const core = coreStopProblems(changes, manifest)
+    const coreFp = fingerprint(core.keys)
+    if (core.text && !next.stopBlocked.includes(`core\n${coreFp}`)) {
       next.stopBlocked.push(`core\n${coreFp}`)
-      parts.push(
-        [
-          'Kit core changed in this tree without a `localEdits` record in .rocketflare.json:',
-          ...missing.map(m =>
-            m.problems
-              ? `  ${m.path} — its entry is not accepted: ${m.problems.join('; ')}`
-              : `  ${m.path}`
-          ),
-          'Draft one entry per file from this conversation — { path, kind: "fix"|"change", reason,',
-          'seamConsidered, date } — with a reason that says what changed and why',
-          `(${REASON_MIN}+ characters; "user asked" is not a reason), add it to \`localEdits\`, and show`,
-          'the entries to the person in your final message. If the edit should not stand, revert it instead.',
-        ].join('\n')
-      )
+      parts.push(core.text)
     }
   }
 

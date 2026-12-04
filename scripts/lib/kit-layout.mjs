@@ -959,9 +959,10 @@ export const LAYOUT = Object.freeze({
       plugins:
         'installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples',
       gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
-      guard: 'the edit guard the agent hooks run: its tiers, rules and advice',
+      guard:
+        'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives',
       upgrade:
-        'the update check, the release manifest, the lock file and `kit:verify`, the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
+        'the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
       design:
@@ -1130,6 +1131,12 @@ export const LAYOUT = Object.freeze({
       'upgrade/verify-lib.mjs':
         "`kit:verify`'s four checks, its report and the ways out it names, and `--save`",
       'upgrade/verify-lib.d.mts': 'with its module',
+      'upgrade/ownership.mjs':
+        'the ownership record: `.rocketflare.json` `ownership` and `overrides`, their one schema, reader and writer, and the conversion of a 0.x `localEdits`',
+      'upgrade/ownership.d.mts': 'with its module',
+      'upgrade/own-lib.mjs':
+        '`kit:own`: the plans for copy-out, patch, eject and release, carried out on `--apply`, and where the shipped bytes come from',
+      'upgrade/own-lib.d.mts': 'with its module',
     },
   },
 

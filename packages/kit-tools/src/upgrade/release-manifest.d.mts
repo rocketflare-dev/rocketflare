@@ -23,8 +23,10 @@ export interface ReleasePackage {
   version: string
   /** sha256 of the package's `<hash>  <path>\n` listing in byte order. */
   digest: string
-  /** Third-party name → resolved version, from `pnpm-lock.yaml`. */
+  /** What the package runs on in any app: its dependencies, optional and peer ones, name → resolved version (`pnpm-lock.yaml`). */
   dependencies: Record<string, string>
+  /** The rest of what its importer resolves: test runner, compiler, types. */
+  devDependencies: Record<string, string>
   files: FileHashes
   [key: string]: unknown
 }
@@ -73,11 +75,16 @@ export function isGitCheckout(root: string): boolean
 export function sealedPackageFolders(root: string): string[]
 export function listSealedFiles(root: string, options?: { lister?: 'git' | 'walk' }): Listing
 export function hashSealedFiles(root: string, listing: Listing): Record<string, FileHashes>
+export interface LockfileEntry {
+  version: string
+  section: 'dependencies' | 'devDependencies' | 'optionalDependencies'
+}
+export function lockfileEntries(root: string): Record<string, Record<string, LockfileEntry>> | null
 export function lockfileImporters(root: string): Record<string, Record<string, string>> | null
-export function dependencyCatalog(
-  importers: Record<string, Record<string, string>> | null,
-  ids: string[]
-): Record<string, Record<string, string>>
+export function splitDependencies(
+  entries: Record<string, LockfileEntry> | undefined,
+  peers?: string[]
+): { dependencies: Record<string, string>; devDependencies: Record<string, string> }
 export function buildReleaseManifest(
   root: string,
   options?: { lister?: 'git' | 'walk'; listing?: Listing }
@@ -98,6 +105,10 @@ export function buildLock(input: {
 export function shippedPackages(manifest: ReleaseManifest): Record<string, LockPackage>
 export function formatLock(lock: Lock): string
 export function readLock(root: string): { lock: Lock; text: string } | RecordError
+export function setLockPackages(
+  root: string,
+  changes: Record<string, { patched: string | null }>
+): { written: string | null } | RecordError
 export function bornLock(root: string): Lock
 export function readKitManifest(root: string): Record<string, unknown> | null
 export function isKitRepository(kitManifest: unknown): boolean

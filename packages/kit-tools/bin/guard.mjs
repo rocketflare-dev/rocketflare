@@ -2,18 +2,21 @@
 /**
  * The guard: one Claude Code hook entry (`.claude/settings.json`) for four events.
  *
- * - `SessionStart` — about ten lines on what the guard does and where the ledger is.
- * - `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit) — a generated file is refused, naming the
- *   command that regenerates it; the first edit to an existing kit-core file in a session is
- *   paused once (refused, with the seam that usually fits) and the retry goes through — an
- *   allowed edit's context would reach the model only after the edit landed. Silent once the
- *   path has a `localEdits` entry.
- * - `PostToolUse` (Edit/Write/MultiEdit) — a UI file is linted (`lib/ui-lint.mjs`) and its
+ * - `SessionStart`: about ten lines on what the guard does.
+ * - `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit): a generated file is refused, naming the
+ *   command that regenerates it; a file of a sealed package (`packages/kit-*`) is refused every
+ *   time, naming the three `pnpm kit:own` commands for it, unless `.rocketflare.json` `ownership`
+ *   records the package as patched or ejected; the first edit to an existing steered scaffold file
+ *   in a session is paused once (refused, with the seam that usually fits) and the retry goes
+ *   through. An allowed edit's context would reach the model only after the edit landed.
+ * - `PostToolUse` (Edit/Write/MultiEdit): a UI file is linted (`src/design/ui-lint.mjs`) and its
  *   findings are reported as a review, each with its fix.
- * - `Stop` — UI bans still present, or changed kit-core files with no `localEdits` entry, hold
- *   the turn ONCE; reflexes are asked once and never hold it. `stop_hook_active` is honoured.
+ * - `Stop`: UI bans still present, sealed files changed through Bash in a package the app does not
+ *   own, or `ownership` records without a good reason hold the turn ONCE; reflexes are asked once
+ *   and never hold it. `stop_hook_active` is honoured.
  *
- * Every decision is in `lib/kit-guard-lib.mjs`; the rules are `lib/kit-guard-rules.mjs`. The core
+ * Every decision is in `src/guard/kit-guard-lib.mjs`; the rules are
+ * `src/guard/internal/kit-guard-rules.mjs`. The core
  * half runs in a copy (`.rocketflare.json` `app != null`) or with `ROCKETFLARE_GUARD=1`; the UI
  * half wherever the guard is enabled. `guard.enabled: false` or `ROCKETFLARE_GUARD=0` turns both
  * off. Per-session state is `$TMPDIR/rocketflare-guard/<session_id>.json`.

@@ -13,7 +13,6 @@ import {
   buildLock,
   buildReleaseManifest,
   byteOrder,
-  dependencyCatalog,
   FORMAT,
   formatLock,
   formatReleaseManifest,
@@ -21,6 +20,7 @@ import {
   hashPath,
   LOCK_FILE,
   listSealedFiles,
+  lockfileEntries,
   lockfileImporters,
   packageDigest,
   RELEASE_MANIFEST,
@@ -127,10 +127,20 @@ describe('the dependency catalog', () => {
       zod: '4.6.7',
       vitest: '5.0.5',
     })
-    expect(dependencyCatalog(importers, ['kit-alpha', 'kit-none'])).toEqual({
-      'kit-alpha': { hono: '4.13.16', vitest: '5.0.5', zod: '4.6.7' },
-      'kit-none': {},
+    expect(lockfileEntries(t.root)?.['packages/kit-alpha']?.zod).toEqual({
+      version: '4.6.7',
+      section: 'devDependencies',
     })
+  })
+
+  it('splits what a package runs on (dependencies and peers) from what only its tests need', () => {
+    const t = sealedTree({ git: false })
+    const manifest = buildReleaseManifest(t.root)
+    // zod is a peer, installed as a devDependency in the workspace: the app runs the package on it.
+    expect(manifest.packages['kit-alpha']?.dependencies).toEqual({ hono: '4.13.16', zod: '4.6.7' })
+    expect(manifest.packages['kit-alpha']?.devDependencies).toEqual({ vitest: '5.0.5' })
+    expect(manifest.packages['kit-tools']?.dependencies).toEqual({ postgres: '4.0.1' })
+    expect(manifest.packages['kit-tools']?.devDependencies).toEqual({})
   })
 
   it('is null with no lockfile', () => {

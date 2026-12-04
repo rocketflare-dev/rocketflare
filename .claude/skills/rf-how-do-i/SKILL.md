@@ -80,8 +80,9 @@ OWN tables (`tenants`, `users`, `tenant_users`, `documents`…), to auth or tena
 cross-cutting middleware — the things a unit composes ON TOP of and must not redefine. That code
 lives in the sealed `packages/kit-*` packages: the app never edits them and an upgrade replaces
 them, so "core" means the app's scaffold files (`apps/web/src/kit.ts`, `api/index.ts`, the
-config) or, when no seam carries the change, a recorded local edit (`localEdits`, worth raising
-upstream) until copy-out and eject arrive; say so to the developer. A domain that needs another domain imports its
+config) or, when no seam carries the change, `pnpm kit:own`: copy one module out, record a patch
+on the package with a reason (a kit bug is `--kind fix`, worth raising upstream), or eject the
+package; say so to the developer. A domain that needs another domain imports its
 `public.ts` and lists it in `dependsOn`, or handles its event; `example-hr/` and `example-sales/`
 show both. A domain that reads from a plugin (its published entries or its tables) lists the
 plugin in `dependsOn` too.

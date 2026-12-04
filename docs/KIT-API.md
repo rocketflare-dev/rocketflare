@@ -61,8 +61,8 @@ changed. Apply the first answer that fits:
    read the route contract's `response` or `body` type (`RouteResponse<typeof route>`), or type
    the value where you use it. Never `Parameters<typeof fn>`: it changes when the function does.
 4. **The name was a module's own helper.** Copy it into your own code. If you would rather keep
-   the kit's, put `export` back in the kit file and record it as a local edit (`localEdits` in
-   `.rocketflare.json`, `docs/CONCEPTS.md` §13).
+   the kit's, record a patch that puts `export` back in the kit file (`pnpm kit:own <package>
+   patch --reason "…"`, `docs/CONCEPTS.md` §13).
 
 ### How a public name is retired
 

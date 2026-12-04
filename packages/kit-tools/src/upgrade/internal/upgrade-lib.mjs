@@ -56,20 +56,6 @@ export function matchesAny(relPath, globs) {
   return globs.some(g => globToRegExp(g).test(relPath))
 }
 
-/**
- * The `localEdits` entry (`.rocketflare.json`, written at the guard's asking —
- * `packages/kit-tools/bin/guard.mjs`) that explains why this copy differs from the kit at `relPath`, or
- * null. An entry's `path` may be a glob. The upgrade shows its reason beside every kit change to
- * the path, so the person deciding the hunk sees why the local line is what it is.
- */
-export function localEditFor(manifest, relPath) {
-  const entries = Array.isArray(manifest?.localEdits) ? manifest.localEdits : []
-  const entry = entries.find(
-    e => typeof e?.path === 'string' && (e.path === relPath || matchesAny(relPath, [e.path]))
-  )
-  return entry ? { kind: entry.kind ?? 'change', reason: String(entry.reason ?? '') } : null
-}
-
 // ---------------------------------------------------------------- manifest
 
 /** `app === null` means this checkout IS the kit, not a copy of it. */
@@ -244,24 +230,6 @@ export function replantRefusal({ from, to, newestOld = null }) {
     )
   }
   return lines
-}
-
-/** Top-level `.rocketflare.json` keys a stamp adds when a copy has never had them. */
-export const MANIFEST_DEFAULT_KEYS = Object.freeze(['$guard', 'guard', '$localEdits', 'localEdits'])
-
-/**
- * The `MANIFEST_DEFAULT_KEYS` the target release's manifest carries and this copy's lacks, with
- * the target's values (`localEdits` always empty: a copy's reasons are its own). The manifest is
- * never ported, so a copy made before a key existed would otherwise never get it.
- */
-export function manifestDefaults(local, target) {
-  const out = {}
-  if (!local || !target) return out
-  for (const k of MANIFEST_DEFAULT_KEYS) {
-    if (k in local || !(k in target)) continue
-    out[k] = k === 'localEdits' ? [] : structuredClone(target[k])
-  }
-  return out
 }
 
 /**

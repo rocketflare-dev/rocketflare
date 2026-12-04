@@ -18,12 +18,14 @@
     "example-dashboard-tenant-overview": "0.6.0"
   },
   "history": [],
-  "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and — in a copy — a note before an edit to kit core on the seam that usually fits, with generated files refused. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
+  "$guard": "The Claude Code guard (`packages/kit-tools/bin/guard.mjs`, docs/CONCEPTS.md §13): a UI review after every edit to a UI file, and, in a copy, generated files and the sealed packages (`packages/kit-*`) refused with the command to use instead, and a note before an edit to kit scaffold on the seam that usually fits. `enabled: false` turns it off for everyone; `ROCKETFLARE_GUARD=0` for one shell.",
   "guard": {
     "enabled": true
   },
-  "$localEdits": "Why this copy differs from the kit in a kit-core file: one { \"path\", \"kind\": \"fix\"|\"change\", \"reason\", \"seamConsidered\", \"capability\"?, \"date\" } per edit that stands. The guard asks for an entry at the end of a turn that changed core without one; `/rf-upgrade` shows the reason beside every kit hunk that lands on the path, and drops a `fix` entry once a kit release carries the fix. Empty in the kit.",
-  "localEdits": [],
+  "$ownership": "The pieces of the sealed kit packages (`packages/kit-*`) this app has taken as its own, written by `pnpm kit:own` (docs/CONCEPTS.md §13): `{ \"<package>\": { mode: \"patch\"|\"eject\", kind?, reason, since } }` for a whole package (a patch's diff is `patches/<package>.patch`), `{ \"<package>/<file>\": { mode: \"copy-out\", to, since } }` for one file copied into the app. `pnpm kit:verify` checks the rest is the release's; `kit:own <piece> release` gives a piece back.",
+  "ownership": {},
+  "$overrides": "Third-party versions this app resolves instead of the ones the kit release was tested with: `{ \"<dependency>\": { version, reason, since? } }`. `pnpm kit:verify` accepts exactly that version for that name, and an upgrade re-applies it.",
+  "overrides": {},
   "$guidance": "Who owns each agent guidance file (docs/CONCEPTS.md §13). `kit`: replaced WHOLE by `pnpm kit:upgrade` (the target release's text, translated), never merged; a copy's own text found in one is moved to the app's file beside it first, never lost. `app`: the copy's own; an upgrade creates a missing one from the kit's stub and never changes one that exists. A path under a surface is classified by the surface first, so a plugin's CLAUDE.md is the plugin's. `kit:upgrade` reads the TARGET release's lists, as it does `kitOnly`.",
   "guidance": {
     "kit": [

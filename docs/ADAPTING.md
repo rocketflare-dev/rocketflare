@@ -231,9 +231,10 @@ never a path with `/internal/`), never edits them, and an upgrade replaces them 
 Core column below names a package file, that is the kit's own list, shown so you know where the
 kit's entries live: your app adds its entry through the unit slot on the right (a domain) or
 through the app's scaffold files the column names (`apps/web/src/kit.ts`, `api/index.ts`,
-`App.tsx`, `cli.ts`…). A change no seam can carry is, for now, a recorded local edit
-(`localEdits` in `.rocketflare.json`, worth raising upstream); copying one module out or
-ejecting a package comes in a later release.
+`App.tsx`, `cli.ts`…). A change no seam can carry goes through `pnpm kit:own`: copy one module
+into the app (`<package>/<file> copy-out`), record a patch on the package with a reason
+(`<package> patch`, worth raising upstream when it fixes a kit bug), or eject the package
+(`docs/CONCEPTS.md` §13 "For an app").
 
 | Layer | Core location | The unit slot (a domain or a plugin) |
 |---|---|---|
@@ -416,7 +417,7 @@ old interval reports stale between runs. Local trigger:
 `curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=<expression, + for spaces>"`.
 
 **Adding a chat/embeddings provider** (D17) is a kit change: the files are in the sealed
-`kit-ai` package, so in an app it is a recorded local edit (and worth raising upstream). Append the value to `AI_PROVIDERS` in
+`kit-ai` package, so in an app it is a recorded patch (`pnpm kit:own kit-ai patch --reason "…"`, worth raising upstream). Append the value to `AI_PROVIDERS` in
 `packages/shared/src/ai/config.ts` (LAST — the DB column is a text enum, so no migration; mirror it in
 `AI_PROVIDER_VALUES` in `packages/kit-ai/src/models/tables/ai-configs.ts`) and a `DEFAULT_MODELS` entry → a
 `PROVIDERS` row in `packages/kit-ai/src/models/providers.ts` (`scopes` = the adapters you ship,
@@ -457,7 +458,7 @@ schema — in-flight messages of the old type must still parse. In a plugin it i
 (namespace the `type` with the plugin's id) and `ServerPlugin.jobHandlers`, which is checked to
 cover exactly the variants that plugin declared.
 
-**Adding a file scope** (D23) is a kit change (a recorded local edit in an app): add it to `FILE_SCOPES` in `packages/shared/src/files.ts` AND the
+**Adding a file scope** (D23) is a kit change (in an app, a recorded patch on `kit-core`, `pnpm kit:own kit-core patch`, plus the `packages/shared` edit): add it to `FILE_SCOPES` in `packages/shared/src/files.ts` AND the
 mirrored `FILE_SCOPES` in `packages/kit-core/src/files/internal/tables/files.ts` (a `text` enum — no migration for a new
 value, but `pnpm db:generate` should produce nothing), then give it a rule in `checkContentType`
 in `apps/web/src/api/routes/files.ts` if it needs a MIME allowlist like `avatars`. Per-scope size
@@ -488,7 +489,7 @@ limits are an app change (`MAX_UPLOAD_BYTES` is one constant today).
 - **Your roles and your dev accounts**: what each role may do, and any role of your own
   (`APP_ROLES`, with its own label), is `docs/ROLES.md` — app files only, no kit file. The built-in
   roles are stored as `owner` / `admin` / `member` / `support` and keep the kit's labels: no app
-  setting renames `admin` to "Manager" yet (a recorded local edit of `BUILT_IN_ROLE_CONTRACTS` in
+  setting renames `admin` to "Manager" yet (a local edit of `BUILT_IN_ROLE_CONTRACTS` in
   `packages/shared/src/kit/roles.ts` until one exists). The seeded accounts are
   `devAccounts(domain)` in `packages/kit-ui/src/components/identity/dev-accounts.ts` over the app's
   `devAccountDomain` (`apps/web/src/brand.ts`): one list, which `apps/web/scripts/seed.ts` hands to

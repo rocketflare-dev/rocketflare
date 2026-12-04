@@ -39,13 +39,13 @@ importers:
       hono:
         specifier: ^4.13.0
         version: 4.13.16
-      zod:
-        specifier: ^4.6.0
-        version: 4.6.7(typescript@6.0.3)
     devDependencies:
       vitest:
         specifier: ^5.0.5
         version: 5.0.5
+      zod:
+        specifier: ^4.6.0
+        version: 4.6.7(typescript@6.0.3)
 
   packages/kit-tools:
     dependencies:
@@ -60,7 +60,8 @@ packages:
 `
 
 export const FILES: Record<string, string> = {
-  'packages/kit-alpha/package.json': '{ "name": "@rocketflare/kit-alpha", "version": "1.0.0" }\n',
+  'packages/kit-alpha/package.json':
+    '{ "name": "@rocketflare/kit-alpha", "version": "1.0.0", "peerDependencies": { "zod": "^4.6.0" } }\n',
   'packages/kit-alpha/README.md': '# kit-alpha\n',
   'packages/kit-alpha/src/alpha.ts': "export const alpha = 'a'\nexport const beta = 'b'\n",
   'packages/kit-alpha/src/internal/gamma.ts': 'export const gamma = 3\n',
@@ -84,7 +85,8 @@ export interface SealedTree {
 
 /**
  * A fresh tree. `app` null makes it the kit repository (no lock); otherwise a renamed copy with
- * its lock. `ownership` and `overrides` go into `.rocketflare.json`.
+ * its lock. `ownership` and `overrides` go into `.rocketflare.json`; `files` are written with the
+ * rest (and replace a file of the same name).
  */
 export function sealedTree(
   options: {
@@ -93,6 +95,8 @@ export function sealedTree(
     lock?: boolean
     ownership?: Record<string, unknown>
     overrides?: Record<string, unknown>
+    /** More files, written before the manifest: they are part of the release when in a package. */
+    files?: Record<string, string | Buffer>
   } = {}
 ): SealedTree {
   const root = mkdtempSync(path.join(os.tmpdir(), 'rf-sealed-'))
@@ -113,7 +117,7 @@ export function sealedTree(
         GIT_CONFIG_NOSYSTEM: '1',
       },
     })
-  for (const [rel, text] of Object.entries(FILES)) write(rel, text)
+  for (const [rel, text] of Object.entries({ ...FILES, ...options.files })) write(rel, text)
   const app = options.app === undefined ? { slug: 'my-app' } : options.app
   write(
     '.rocketflare.json',

@@ -33,7 +33,14 @@
  */
 import { execFileSync } from 'node:child_process'
 import { createHash } from 'node:crypto'
-import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
+import {
+  existsSync,
+  lstatSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
 
@@ -252,19 +259,20 @@ function bareVersion(version) {
 const unquote = s => s.replace(/^'(.*)'$/, '$1').replace(/^"(.*)"$/, '$1')
 
 /**
- * The third-party versions `pnpm-lock.yaml` resolves for each importer under `packages/`:
- * `{ [importer path]: { [name]: version } }`, workspace links left out. Null when there is no
+ * The third-party entries `pnpm-lock.yaml` resolves for each importer under `packages/`:
+ * `{ [importer path]: { [name]: { version, section } } }`, `section` being `dependencies`,
+ * `devDependencies` or `optionalDependencies`, workspace links left out. Null when there is no
  * lockfile. A line scanner over the `importers:` block, which every pnpm 9 and 10 lockfile writes
  * in this shape; a full YAML parse of a 240 KB file would cost more than the rest of `kit:verify`.
  */
-export function lockfileImporters(root) {
+export function lockfileEntries(root) {
   const file = path.join(root, 'pnpm-lock.yaml')
   if (!existsSync(file)) return null
   const lines = readFileSync(file, 'utf8').split('\n')
   const importers = {}
   let inImporters = false
   let importer = null
-  let section = false
+  let section = null
   let name = null
   for (const line of lines) {
     if (!inImporters) {
@@ -278,27 +286,54 @@ export function lockfileImporters(root) {
     if (indent === 2) {
       importer = unquote(text.replace(/:$/, ''))
       importers[importer] ??= {}
-      section = false
+      section = null
     } else if (indent === 4) {
-      section = /^(dependencies|devDependencies|optionalDependencies):$/.test(text)
+      const m = /^(dependencies|devDependencies|optionalDependencies):$/.exec(text)
+      section = m ? m[1] : null
     } else if (indent === 6 && section) {
       name = unquote(text.replace(/:$/, ''))
     } else if (indent === 8 && section && name && text.startsWith('version: ')) {
       const version = unquote(text.slice('version: '.length).trim())
-      if (!/^(link|file|workspace):/.test(version)) importers[importer][name] = bareVersion(version)
+      if (!/^(link|file|workspace):/.test(version)) {
+        importers[importer][name] = { version: bareVersion(version), section }
+      }
     }
   }
   return importers
 }
 
-/** `{ [id]: { [name]: version } }` for the sealed packages `ids`, from the lockfile's importers. */
-export function dependencyCatalog(importers, ids) {
-  const out = {}
-  for (const id of ids) {
-    const deps = importers?.[`${PACKAGES_DIR}/${id}`] ?? {}
-    out[id] = sortedHashes(deps)
+/** `{ [importer path]: { [name]: version } }`: `lockfileEntries` without the sections. */
+export function lockfileImporters(root) {
+  const entries = lockfileEntries(root)
+  if (entries === null) return null
+  return Object.fromEntries(
+    Object.entries(entries).map(([importer, deps]) => [
+      importer,
+      Object.fromEntries(Object.entries(deps).map(([name, e]) => [name, e.version])),
+    ])
+  )
+}
+
+/**
+ * One package's resolved third-party versions, split the way `kit:verify` checks them:
+ * `dependencies` is what the package needs at run time in any app (its `dependencies`, its
+ * `optionalDependencies` and its `peerDependencies`, a peer at the version the release resolved and
+ * tested it with), `devDependencies` the rest (its test runner, its compiler, the types it builds
+ * with), which matter only where the app runs the package's own tests.
+ * @param {Record<string, { version: string, section: string }>} entries the package's importer
+ * @param {string[]} peers the names in its `package.json` `peerDependencies`
+ */
+export function splitDependencies(entries, peers = []) {
+  const dependencies = {}
+  const devDependencies = {}
+  for (const [name, entry] of Object.entries(entries ?? {})) {
+    const runtime = entry.section !== 'devDependencies' || peers.includes(name)
+    ;(runtime ? dependencies : devDependencies)[name] = entry.version
   }
-  return out
+  return {
+    dependencies: sortedHashes(dependencies),
+    devDependencies: sortedHashes(devDependencies),
+  }
 }
 
 // ------------------------------------------------------------------ the release manifest
@@ -317,18 +352,19 @@ export function buildReleaseManifest(root, options = {}) {
   const listing = options.listing ?? listSealedFiles(root, options)
   const hashes = hashSealedFiles(root, listing)
   const ids = Object.keys(hashes).sort(byteOrder)
-  const catalog = dependencyCatalog(lockfileImporters(root), ids)
+  const entries = lockfileEntries(root) ?? {}
   const packages = {}
   for (const id of ids) {
     const pkgJson = path.join(root, PACKAGES_DIR, id, 'package.json')
     if (!existsSync(pkgJson)) throw new Error(`${PACKAGES_DIR}/${id} has no package.json`)
     const pkg = readJson(pkgJson)
     const files = sortedHashes(hashes[id])
+    const peers = Object.keys(pkg.peerDependencies ?? {})
     packages[id] = {
       name: pkg.name,
       version: pkg.version,
       digest: packageDigest(files),
-      dependencies: catalog[id],
+      ...splitDependencies(entries[`${PACKAGES_DIR}/${id}`], peers),
       files,
     }
   }
@@ -466,6 +502,32 @@ export function readLock(root) {
   const read = readRecord(path.join(root, LOCK_FILE), LOCK_FILE)
   if ('error' in read) return read
   return { lock: read.value, text: read.text }
+}
+
+/**
+ * Rewrite the package half of the lock for the packages named, leaving the rest of the lock as it
+ * is: `{ [id]: { patched: digest } }` records a saved patch, `{ [id]: { patched: null } }` drops
+ * one. What `kit:own` writes after it saves or releases a patch; it never touches the manifest's
+ * hash or the scaffold half. `{ written }`, or `{ error, message }` (no lock: nothing written).
+ */
+export function setLockPackages(root, changes) {
+  const read = readLock(root)
+  if ('error' in read) return read
+  const packages = { ...(read.lock.packages ?? {}) }
+  for (const [id, change] of Object.entries(changes)) {
+    const next = { ...(packages[id] ?? {}) }
+    if (change.patched === null) delete next.patched
+    else if (typeof change.patched === 'string') next.patched = change.patched
+    packages[id] = next
+  }
+  const ordered = {}
+  for (const id of Object.keys(packages).sort(byteOrder)) {
+    const { shipped, patched, ...rest } = packages[id]
+    ordered[id] = { shipped, ...(patched ? { patched } : {}), ...rest }
+  }
+  const text = formatLock({ ...read.lock, packages: ordered })
+  if (text !== read.text) writeFileSync(path.join(root, LOCK_FILE), text)
+  return { written: text !== read.text ? LOCK_FILE : null }
 }
 
 /**
