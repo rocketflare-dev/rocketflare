@@ -667,3 +667,151 @@ the matrix change, ledgering plugins' own public API, signing.
   job types another way.
 - **Nothing in either plugin repository was changed**, and the fork was not read.
 - The scratch trees under `/tmp` were deleted after measuring.
+
+---
+
+## As built: P1, the context forms of the app-written members (`kit/b3-p1`, 2026-12-04)
+
+**What was built.** Every member of a declared plugin entry that the APP defines (rather than
+re-exports from a kit package) has a form in `@rocketflare/kit-sdk` that takes what it needs from
+the context. The app's members keep their names and signatures and are now thin adapters over the
+forms, each tagged `@deprecated Use \`<form>\` from \`@rocketflare/kit-sdk/<subpath>\`…`. The
+example plugin imports none of them. `APP_WRITTEN_MEMBERS`
+(`packages/kit-tools/src/plugins/internal/surface.mjs`) lists each with its form; `pnpm plugin
+check` warns `<id>:app-written:<entry>:<symbol>` with the form as its `fix` (from the source, so a
+copy with no ledger is told too; it replaces that member's `deprecated` warning); kit-only
+`apps/web/tests/kit-only/plugin-app-written.test.ts` holds the list to the entries (a new
+app-written member fails; each form must be a public kit-package export declared in a kit package;
+each member with a form must be deprecated in the ledger). Proved to bite: appending one exported
+function to `peers.ts` failed the first case naming `@/plugins/api/peers#newPeer`.
+
+**Measured** (scanner over each plugin's source, every static and dynamic import of a declared
+entry, classified with `createExportReader`: a member whose declaration is not under
+`packages/kit-*`). Before this slice there were 26 such members, not 21: the design's 21 plus
+`BindableAgent` (a type from `packages/shared`), `AllTables`, and `peers`/`ui` members it counted
+separately. Import sites in the nine public plugins and the example (58 in all):
+
+| Member | Defined in (app) | Closes over | Imported by (public plugins) |
+|---|---|---|---|
+| `toolCtx` | `plugins/api/index.ts` | app platform/units/contracts for a hand-built tool context | analytics, freeagent, guide, inbox, web-knowledge, example (1 each) |
+| `agentCtx` | index.ts | the app's agent registry (loop admission of a hand-built context) | issue-reports 1, example 1 |
+| `publicCtx` | index.ts | the app's platform | connectors 1, freeagent 1, example 2 |
+| `memberCan` | index.ts | the app's platform | connectors 1, freeagent 1 |
+| `identityFor` | index.ts | `units/sso.ts` (the app's SSO policy over its plugin list) | example 1 |
+| `provisionFor` | index.ts | the app's platform for a hand-built context | example 2 (tests) |
+| `ingestDocument` | index.ts | the app's platform | global-search 1 (test), inbox 1 |
+| `ingestDocumentFile` | index.ts | the app's platform | inbox 1 |
+| `deleteIngestedDocument` | index.ts | the app's platform | inbox 1 |
+| `ingestPlatformDocument` | index.ts | the app's platform | guide 1 |
+| `prunePlatformDocuments` | index.ts | the app's platform | guide 2 |
+| `searchKnowledge` | index.ts | the app's platform (guide's `GuideSearchCtx` has none) | global-search 1, guide 1 |
+| `chatModelAvailable` | index.ts | the app's platform | — |
+| `listAgents` | index.ts | the app's agent registry | global-search 2 |
+| `listBindableAgents` | index.ts | the app's agent registry | example 1 (test) |
+| `createStepRealtimeFor` | index.ts | Cloudflare `env` → the app's realtime | — |
+| `workflowCtx` | index.ts | Cloudflare step/env → the app's platform | — |
+| `BindableAgent` | `packages/shared/src/ai/agents.ts` | (a type) | — |
+| `extensions` | `plugins/api/peers.ts` | `serverUnits` (the barrel) | analytics, connectors, freeagent, global-search, inbox |
+| `extensionSources` | peers.ts | `serverUnits` | analytics, connectors, global-search |
+| `allTables` | peers.ts | the app's `@/db/schema` | analytics 1, connectors 3, freeagent 1, global-search 2, guide 1, inbox 2, example 7 |
+| `AllTables` | peers.ts | (a type of the app's schema) | — |
+| `uiExtensions` | `plugins/api/ui.ts` | the app's UI assembly | global-search 2 |
+| `uiExtensionSources` | ui.ts | the app's UI assembly | global-search 2 |
+| `navigationEntries` | ui.ts | the app's UI assembly | — |
+
+m365 imports none. The commercial repository (counts only): one plugin imports 4 of these
+members at 13 sites; the other imports 8 members at 23 static sites plus 5 dynamic imports of
+`@/plugins/api` and `@/plugins/api/ui`. issue-reports also imports `@rocketflare/shared/ai/agents`
+directly (an undeclared entry, out of this slice).
+
+**Per member** — (a) a function of the context, (b) a context property, (c) not needed, (d) the
+app's, received by injection:
+
+- (a), same name, kit-sdk form already existed or was completed: `toolCtx`, `agentCtx` (`/ai`),
+  `publicCtx`, `memberCan` (`/public`), `identityFor` (now asks the SSO policy of the request's own
+  units, `evaluateSsoPolicyForAll`, so the app binds nothing), `provisionFor` (`/identity`), the
+  five knowledge writes (`/knowledge`).
+- (a), renamed from the unreleased `…With` forms: `searchKnowledge` (was `searchKnowledgeWith`),
+  `chatModelAvailable` (was `chatModelAvailableWith`); both read `ctx.platform`.
+- (a), new: `listAgents(ctx)` (replaces the unreleased `listAgentsIn(directory)`),
+  `listBindableAgents(ctx, event)`, `extensions(ctx, key)`, `extensionSources(ctx, key)` (new
+  subpath `/units`), `allTables(db)` (`/db`, `db._.fullSchema`).
+- (a) on the UI: the hooks `useUiExtensions(key)` (existed in kit-ui), `useUiExtensionSources(key)`
+  (new in kit-ui), both re-exported from `/ui-kit`; `navigationEntries` → the existing
+  `useNavigationEntries()`.
+- (b): `ToolCtx.platform` (`Pick<PluginPlatform, 'ai' | 'storage'>`), so a tool can call
+  `searchKnowledge(ctx, …)`. `createStepRealtimeFor(env)` → the existing
+  `stepRealtime(ctx.platform.realtime)`.
+- (c): `BindableAgent` and `AllTables` are now pure re-exports of kit-sdk types, so no longer
+  app-written.
+- (d): `workflowCtx(step, env, config, logger)`, kept and not deprecated. A Workflow class is
+  constructed by the platform outside any context; a sealed plugin exports a class factory taking
+  the host, which its worker barrel line calls with the app's `kit` (as `createAgentRunWorkflow(kit)`
+  does), and builds its context with `workflowCtxOn`.
+
+**After this slice**: 22 app-written members remain on the surface, 21 deprecated adapters with a
+form and `workflowCtx` (d). App-written members without a kit form: **1**, `workflowCtx`, for the
+reason above.
+
+**Behaviour the forms change (old names unchanged).** The kit-sdk `toolCtx` throws on a tool
+context with no `platform`, `units` or `contracts` (naming `makeAgentToolContext`); the app's
+deprecated `toolCtx` still fills them in, which web-knowledge's own test needs (it passes a literal
+`{ db, cfg, env, scope }`). The kit-sdk `agentCtx` judges a context with no admission over
+`ctx.units` (trifecta, autonomy, audit) and, with no units, refuses the loop as
+`tool_loop_unadmitted`.
+
+**New public names** (each one is the form of an app-written member): kit-sdk `/units`
+`extensions`, `extensionSources`; `/db` `allTables`, `AllTables`; `/ai` `listBindableAgents`,
+`BindableAgent` (type re-export), `ToolCtx.platform`; `/ui-kit` `useUiExtensions`,
+`useUiExtensionSources`; kit-ui `useUiExtensionSources`. kit-tools internal: `APP_WRITTEN_MEMBERS`,
+`appWrittenAdvice`.
+
+**The example's engine files** (non-test, 21 files) import the app only through `@/plugins/api`
+(25 import lines, 35 symbols, every one a re-export of a kit package), `@/plugins/api/ui` (3 lines:
+`api`, `EmptyState`, `SectionPanel`, `SideNav`, `useAuth`, `usePermissions`, all kit-ui
+re-exports), `@/plugins/api/ui-wiring` (3, a one-line stub over kit-sdk) and `@/db/schema/kit` (1,
+a stub over kit-sdk's schema symbols). It imports kit-sdk directly at `/ai`, `/db`, `/identity`,
+`/public`. Its cli twin imports only `@rocketflare/shared` and its declared `../api`/`./types`; its
+shared twin only `zod`. `pnpm plugin check example-feature`: ok, 0 warnings.
+
+**Numbers** (worktree `kit/b3-p1`):
+
+- `pnpm gate` at `77278795`: exit 0 (web 6887 passed, 5 skipped; driver 2231 passed, 2 skipped;
+  cli 283; evals 50; packages 20). `pnpm test api apps/web/src/plugins/example-feature/tests
+  packages/kit-sdk/tests packages/kit-core/tests/api/{auth-sso-required,tenancy-single-identity}.test.ts`
+  16 files, 208 passed; new `packages/kit-sdk/tests/api/context-forms.test.ts`
+  6/6; `packages/kit-ui/tests/ui/kit-ui.test.tsx` 15/15; `plugin-uses-check.test.ts` 17/17 (2 new);
+  `plugin-app-written.test.ts` 3/3. `kit:ledger --check`, `--registries`, `kit:boundaries`,
+  `kit:thin-pages`, `plugin-api-doc --check`, `plugin check example-feature` (0 warnings),
+  `gitleaks git`: all exit 0.
+- Changed under the gate's eye: the deprecated `identityFor` keeps binding the app's
+  `units/sso` at call time (two kit-core tests replace that module with fixture policies); the
+  form asks the request's units. `allTables` takes `{ _: { fullSchema } }`, not `Database`, so
+  it adds no wide-parameter carrier. The barrel no longer imports the agent registry (it reads
+  `appUnits()`), so `agent-directory.test.ts` now allows no importer under `plugins/api/`.
+  `codemod-b1.test.ts` lets the example name `@rocketflare/kit-sdk/*` and no other kit package.
+- `release-check --unreleased --base kit/1.0-phase-a`: ok (fragment
+  `docs/upgrades/unreleased/plugin-api-context-forms.md` added regardless).
+- Scratch clones under `/tmp` with all nine public plugins installed from the plugins checkout
+  (`plugin add <path> --apply --allow-dirty`, `db:generate` after each, as CI does): every add exited
+  0 on both. `plugin check`, failures 0 on both; warnings before (`ed3bd072`) `deprecated` 10,
+  `shape` 3; after (`77278795`) `app-written` 35, `deprecated` 10, `shape` 3. The 35 by plugin:
+  global-search 8, inbox 6, connectors 5, freeagent 5, guide 5, analytics 4, issue-reports 1,
+  web-knowledge 1, m365 0. `pnpm gate` in the after clone: 7261 passed, 4 failed, 7 skipped; the
+  same 4 fail in the before clone (`ed3bd072`, the same nine plugins, run file by file): guide's
+  `the cron task enqueues guide.sync and never syncs inline`, and kit-only `ai-units-removal`,
+  `doc-references`, `example-recipes` (feature-knowledge recipe and a doc path, with plugins
+  installed). None is caused by this slice. Both scratch databases were dropped by name and the
+  clones deleted.
+
+**What was not verified.**
+
+- The commercial plugins were measured, not installed or run against this branch.
+- No published plugin was moved to the forms; whether each one's own tests pass on the forms (as
+  opposed to the deprecated adapters) is untested. guide's `GuideSearchCtx` has no `platform`, so
+  guide must widen it before it can call `searchKnowledge(ctx, …)`.
+- The scratch installs used the plugins checkout's working tree, not CI's pinned tags
+  (analytics-v3.18.0, web-knowledge-v3.18.0). The before clone's full gate was not run, only
+  the four files that failed after.
+- `workflowCtx`'s class-factory route is described, not built: no plugin ships a Workflow class
+  today.
