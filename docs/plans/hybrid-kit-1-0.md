@@ -2235,6 +2235,12 @@ shown, file by file, before the move (S2) runs.
   move; no case-only path twins, submodules or links out; a `release.json` the 1.0.0 verifier
   accepts; `packages/kit-tools/bin/upgrade.mjs` with today's four flags, `node:` and relative
   imports only, reading the format-1 manifest, lock and `.upgrade/<v>/tree`.
+- **Owner, 2026-12-04, on the review's open items:** signed releases "can come later with LTS
+  versions" (unsigned for 1.0, said so in the hand-over line and the known gaps); the upgrade
+  report lists replaced files that run code; file modes stay out of the manifest;
+  `kit:release`'s `app_steps` rule is dropped for 1.0. Docs' leftovers accepted as
+  recommended: older fragments stay until the replant guide is written (B4); `KIT.md` is
+  trimmed later. All built in the closing slice (`kit/b2-close`).
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
