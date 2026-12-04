@@ -348,7 +348,12 @@ export function sortProblems(pluginId, manifest, sources, { anchor = null } = {}
     if (CODE.test(f)) byModule.set(normaliseModulePath(f), f)
   }
   const sortClass = classify(m, files)
-  const underPaths = matcher(isStrArray(m.paths) ? m.paths : [])
+  // A package's manifest declares no `paths`: its files are the package and the scaffold folders
+  // its globs name (`pnpm plugin convert` records them on the surface), so nothing lies outside.
+  const underPaths =
+    typeof m.package === 'string' && !isStrArray(m.paths)
+      ? () => true
+      : matcher(isStrArray(m.paths) ? m.paths : [])
   const { files: scaffoldFiles, tests: scaffoldTests } = scaffoldGlobs(m)
 
   // 1. Every scaffold glob, mount and entry lies under `paths`, and every glob matches something.

@@ -27,6 +27,12 @@ export interface BuiltApiTable {
   counts: Record<string, number>
 }
 
+/** True when a plugin-entry row's shape reaches a declaration in an app file (no hash). */
+export function composesTheApp(
+  row: { refOrigins?: Record<string, string[]> },
+  entryFiles: ReadonlySet<string>
+): boolean
+
 export function isDeclaredPackageModule(
   pkg: string,
   subpath: string,

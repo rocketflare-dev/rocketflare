@@ -56,7 +56,12 @@ import {
 } from '../packages/kit-tools/src/plugins/internal/surface.mjs'
 import { movedFiles } from './codemod/layout.mjs'
 import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
-import { API_TABLE_FILE, buildApiTable, renderApiTable } from './lib/ledger-api-table.mjs'
+import {
+  API_TABLE_FILE,
+  buildApiTable,
+  composesTheApp,
+  renderApiTable,
+} from './lib/ledger-api-table.mjs'
 import {
   deprecationHistory,
   diffJson,
@@ -268,7 +273,10 @@ function pluginEntryRows({ registry, cache, modules }) {
  *   and the fixture's (a second pass);
  * - anywhere else (an app file: a composer in `packages/shared/src`, an app contract): no hash.
  *   Such a type is the APP's merged one — another plugin installed changes it — so a hash recorded
- *   in one host would read as a change in the next. Checked by name only.
+ *   in one host would read as a change in the next. Checked by name only;
+ * - and wherever it is declared, a row whose shape reaches an app file (`composesTheApp`:
+ *   `allTables`, every installed unit's tables) is the app's composition too: no hash
+ *   (`counts.composed`).
  *
  * A row the walk could not write canonically keeps no hash either (`counts.fallback`).
  */
@@ -281,12 +289,15 @@ export function generatePluginEntries({ cache = new Map(), packageRows, repoRoot
   const byOrigin = new Map()
   for (const r of packageRows) if (r.origin) byOrigin.set(r.origin, r.hash)
   const entryFiles = new Set(LEDGER_ENTRIES.map(e => e.file))
-  const counts = { package: 0, entry: 0, registry: 0, other: 0, fallback: 0 }
+  const counts = { package: 0, entry: 0, registry: 0, other: 0, fallback: 0, composed: 0 }
   const disagree = []
   const rows = app.map(r => {
     let hash = null
     const originFile = r.origin ? r.origin.slice(0, r.origin.lastIndexOf('#')) : null
+    const hashable =
+      (r.origin && byOrigin.has(r.origin)) || (originFile && entryFiles.has(originFile))
     if (r.fallbacks.length > 0) counts.fallback += 1
+    else if (hashable && composesTheApp(r, entryFiles)) counts.composed += 1
     else if (r.origin && byOrigin.has(r.origin)) {
       hash = r.hash
       counts.package += 1
@@ -495,7 +506,7 @@ function main(argv) {
   }
   outputs.push([PLUGIN_LEDGER_FILE, renderPluginEntries(plugin.rows)])
   const c = plugin.counts
-  const pluginLine = `plugin entries: ${plugin.modules} modules, ${plugin.rows.length} rows — hashed ${c.package} as their package row, ${c.entry} from a declared entry's own signature; no hash: ${c.other} declared in an app file, ${c.registry} registry-shaped, ${c.fallback} unwritable`
+  const pluginLine = `plugin entries: ${plugin.modules} modules, ${plugin.rows.length} rows — hashed ${c.package} as their package row, ${c.entry} from a declared entry's own signature; no hash: ${c.other} declared in an app file, ${c.composed} composing the app, ${c.registry} registry-shaped, ${c.fallback} unwritable`
   // The API table, from the same rows (its own block above).
   const api = apiTableOutput({
     pluginRows: plugin.rows,

@@ -1,7 +1,7 @@
 ---
 name: rf-plugin
 description: Install, upgrade, remove and audit Rocketflare plugins — a plugin is a git repository copied into this app, not an npm package. Use when someone asks to add a plugin, pull in a plugin's later releases, uninstall one, check the installed set, or author a plugin of their own.
-argument-hint: "[add [<id|repo|path>] | upgrade <id> | remove <id> | list [--available] | check]"
+argument-hint: "[add [<id|repo|path>] | upgrade <id> | remove <id> | list [--available] | check | convert <id>]"
 ---
 
 # /rf-plugin — the capabilities this app installs
@@ -347,6 +347,17 @@ the mount tuples and page lists into them, rename the engine's UI half `ui/engin
 --in-place`. Once converted, an engine file importing the scaffold fails `plugin check`. A
 protocol router (paths fixed by an outside specification) stays in the engine's own `mounts`.
 `example-feature/` is the worked example.
+
+**Turn a tree plugin into a package: `pnpm plugin convert <id>`.** Run it bare first: it prints
+where every file goes (engine → `packages/plugin-<id>/src/`, its tests → `tests/`, scaffold files
+stay at their app paths with a copy under `scaffold/`), the import counts, the dependencies, the
+new barrel lines and surface record, and every import it could not rewrite, by kind, with file and
+line. Show the person the plan and the left items, then `--apply` on a clean tree (undo:
+`git checkout -- . && git clean -fd`), `pnpm install`, and the package's own `typecheck` script.
+Each left kind names its fix: `engine-imports-scaffold` is the assembly above, done first;
+`app-written` names the kit form that takes the context; `crossing` wants the engine module
+exported through `./public` or `./testing`. The plugin's tests do not run until those are settled.
+Then fill the README's `TODO(author)` lines and release it as the next major.
 
 **Test only your own contributions to anything shared.** A test over a registry other plugins also
 write to (providers, tools, nav, events) asserts that the plugin's OWN entries are there —

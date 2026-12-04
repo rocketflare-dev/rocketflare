@@ -23,6 +23,8 @@
  * declared entries, and receives everything else as injected context.*
  */
 
+import type { AgentsConfig } from '@rocketflare/kit-agents/config'
+import type { AgentsSchema } from '@rocketflare/kit-agents/internal/database'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
@@ -31,6 +33,18 @@ import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+
+/**
+ * The kit's registrations for a package compiled on its own, in place of an app's `src/env.ts`:
+ * the kit tables a plugin's code can reach (`DatabaseRegistry.schema`, with the package's own
+ * tables beside them) and the kit config it reads (`ConfigRegistry.config`). A plugin package's
+ * `src/registry.test-d.ts` registers them (`pnpm plugin convert` writes it); an app never does, it
+ * registers its own composition.
+ */
+export type KitSchema = AgentsSchema
+
+/** The kit's config, for a package compiled on its own (`KitSchema`). */
+export type KitConfig = AgentsConfig
 
 /**
  * The five things every execution context carries, whatever invoked it.

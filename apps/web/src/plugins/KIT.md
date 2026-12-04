@@ -48,6 +48,19 @@ UI half is `ui/engine.ts` while both share the folder (`./ui` names the assembly
 an engine file importing the scaffold FAILS `plugin check`; a plugin still on `scaffold.mounts`
 loads as before with one `no-assembly` warning. `example-feature/` is the pattern.
 
+**Into a package: `pnpm plugin convert <id>`** (plan; `--apply` writes it on a clean tree, undo is
+git's). The engine moves to `packages/plugin-<id>/src/` (`index.ts` → `server.ts`, `db/schema/` →
+`schema/`, the shared tree → `contracts/`, `worker-exports.ts` → `worker.ts`), its tests to
+`tests/<project>/`; scaffold files stay at their app paths, with a copy under `scaffold/`. Every
+import becomes a kit package name, the package's own subpath (a scaffold file reaching `./server`,
+`./public`, `./ui`, `./contracts`, `./schema` or `./testing`) or a relative path; what cannot is
+listed by file, line and kind, and the conversion still completes. `plugin.json` moves to the
+package root without `paths`, `anchor`, `subdir`, `registries`, `entries`, gaining `package`; the
+barrel lines name `<package>/contracts|schema|worker` (an assembly file keeps its relative line);
+the package typechecks alone against the `registry.test-d.ts` it writes beside its source. Settle what it left before the app
+loads again: an engine still importing its routes (`engine-imports-scaffold`: turn it around as
+above) and members the app writes (`app-written`: use the kit form it names).
+
 ## Plugin or app domain?
 
 A **plugin** is a reusable capability that works across domains and across apps; this app's own

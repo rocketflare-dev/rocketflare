@@ -3347,6 +3347,14 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   tuple plus a widened list, so an empty kit still typechecks. **Opening a closed set** always
   follows one pattern: `X = [...CORE_X, ...plugins]`. `ServerPlugin<S>` checks handlers, agents and
   prompts exhaustively against the plugin's own keys.
+- **A tree plugin becomes a package with `pnpm plugin convert <id>`** (plan first, `--apply` on a
+  clean tree): the engine to `packages/plugin-<id>/src/`, the scaffold kept at its app paths, every
+  import rewritten to a kit package or the package's own subpaths, its manifest without the tree
+  keys, and the shared, schema and worker barrel lines naming the package. What it cannot rewrite
+  (an engine importing its routes, a member the app writes, a scaffold file reaching a private
+  engine module) is listed by file, line and kind for the author. `pnpm plugin check` reads a
+  package plugin's server code and contracts from the package. Gap: `add`, `upgrade` and `remove`
+  do not yet install a package.
 - **A plugin never edits a kit file; its dev wiring is the `dev` block.** What a plugin needs from
   the dev server and the build is declared in `plugin.json` and read at start-up from every
   installed plugin's manifest by one reader, `packages/kit-tools/src/plugins/plugin-dev.mjs` (`node:fs` and

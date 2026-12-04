@@ -13,6 +13,7 @@ import { API_TABLE_FILE, parseApiTable } from '@rocketflare/kit-tools/plugins/in
 import { describe, expect, it } from 'vitest'
 import {
   buildApiTable,
+  composesTheApp,
   type LedgerRowIn,
   renderApiTable,
 } from '../../../../scripts/lib/ledger-api-table.mjs'
@@ -194,6 +195,31 @@ describe('the API table generator', () => {
   })
 })
 
+describe('a member that composes the app', () => {
+  const entryFiles = new Set(['apps/web/src/plugins/api/peers.ts'])
+  it('is found by rule: its shape reaches a declaration in an app file', () => {
+    // `allTables`: declared in a declared entry, its type every installed unit's tables.
+    const allTables = {
+      refOrigins: {
+        exampleNotes: ['apps/web/src/plugins/example-feature/db/schema/index.ts#exampleNotes'],
+        users: ['packages/kit-core/src/db/schema/users.ts#users'],
+      },
+    }
+    expect(composesTheApp(allTables, entryFiles)).toBe(true)
+  })
+
+  it('is not a member whose shape reaches only the kit packages and the declared entries', () => {
+    const kitOnly = {
+      refOrigins: {
+        Database: ['packages/kit-core/src/db/client.ts#Database'],
+        PeerApi: ['apps/web/src/plugins/api/peers.ts#PeerApi'],
+      },
+    }
+    expect(composesTheApp(kitOnly, entryFiles)).toBe(false)
+    expect(composesTheApp({}, entryFiles)).toBe(false)
+  })
+})
+
 describe('the committed API table', () => {
   it('reads, covers the declared entries and the kit packages a plugin imports, and nothing kit-internal', () => {
     const table = parseApiTable(readFileSync(path.join(REPO_ROOT, API_TABLE_FILE), 'utf8')).table
@@ -220,5 +246,7 @@ describe('the committed API table', () => {
       row.refs.filter(ref => !table.row(ref)).map(ref => `${key} → ${ref}`)
     )
     expect(dangling).toEqual([])
+    // The app's composition is compared by name only: it is a member, with no hash.
+    expect(table.row('@/plugins/api/peers#allTables')?.hash ?? null).toBeNull()
   })
 })

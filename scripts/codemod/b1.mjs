@@ -41,6 +41,7 @@ import { parseSync } from 'oxc-parser'
 import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
 import { appDomainIds } from '../../packages/kit-tools/src/plugins/internal/units.mjs'
 import { UI_SHARED_LIBRARIES } from '../../packages/kit-tools/src/repository/source-roots.mjs'
+import { specifierLiterals } from '../../packages/kit-tools/src/repository/specifiers.mjs'
 import {
   checkoutScope,
   classifyFile,
@@ -108,18 +109,6 @@ const EXTRA_ROOTS = [
   'apps/cli/build.mjs',
 ]
 
-/** Call expressions whose first string argument is a module path. */
-const PATH_CALLS = new Set([
-  'vi.mock',
-  'vi.doMock',
-  'vi.unmock',
-  'vi.doUnmock',
-  'vi.importActual',
-  'vi.importMock',
-  'require',
-  'require.resolve',
-])
-
 // ---------------------------------------------------------------- reading the checkout
 
 function walkFiles(root, rel) {
@@ -139,61 +128,15 @@ function walkFiles(root, rel) {
 const lineCount = text =>
   text.length === 0 ? 0 : text.split('\n').length - (text.endsWith('\n') ? 1 : 0)
 
+// Every module-path literal of a file: kit-tools' rewriter, shared with `pnpm plugin convert`.
+export { specifierLiterals }
+
 const calleeName = c =>
   c.type === 'Identifier'
     ? c.name
     : c.type === 'MemberExpression' && !c.computed
       ? `${calleeName(c.object)}.${c.property.name}`
       : null
-
-/** Every module-path string literal in a source: `{ value, start, end, how }`, spans with quotes. */
-export function specifierLiterals(file, text) {
-  const { program, errors } = parseSync(file, text, { sourceType: 'module' })
-  if (errors.length > 0) throw new Error(`${file}: ${errors[0].message}`)
-  const out = []
-  const lit = (node, how) => {
-    if (node?.type === 'Literal' && typeof node.value === 'string') {
-      out.push({ value: node.value, start: node.start, end: node.end, how })
-    } else if (node?.type === 'TemplateLiteral' && node.expressions.length === 0) {
-      out.push({ value: node.quasis[0].value.cooked, start: node.start, end: node.end, how })
-    }
-  }
-  const visit = node => {
-    if (!node || typeof node.type !== 'string') return
-    switch (node.type) {
-      case 'ImportDeclaration':
-      case 'ExportAllDeclaration':
-      case 'ExportNamedDeclaration':
-        lit(node.source, 'static')
-        break
-      case 'ImportExpression':
-        lit(node.source, 'dynamic')
-        break
-      case 'TSImportType':
-        lit(node.source ?? node.argument?.literal ?? node.argument, 'import-type')
-        break
-      case 'TSExternalModuleReference':
-        lit(node.expression, 'import-equals')
-        break
-      case 'TSModuleDeclaration':
-        lit(node.id, 'declare-module')
-        break
-      case 'CallExpression': {
-        const name = calleeName(node.callee)
-        if (name && PATH_CALLS.has(name)) lit(node.arguments[0], name)
-        break
-      }
-    }
-    for (const key of Object.keys(node)) {
-      if (key === 'parent') continue
-      const v = node[key]
-      if (Array.isArray(v)) for (const c of v) visit(c)
-      else if (v && typeof v === 'object') visit(v)
-    }
-  }
-  visit(program)
-  return out
-}
 
 /** The calls that build a path from their arguments, in order. */
 const PATH_BUILDERS = new Set(['path.resolve', 'path.join', 'resolve', 'join', 'path.posix.join'])

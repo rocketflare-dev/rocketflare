@@ -53,6 +53,23 @@ function splitPackageKey(key) {
   }
 }
 
+/**
+ * True when a plugin-entry row's signature is the COMPOSITION of the app: a name its shape
+ * mentions is declared in an app file (`refOrigins` reaching outside the kit packages and the
+ * declared entry files themselves), as `allTables` reaches every installed unit's tables. Such a
+ * member changes with what the app installs, so it is compared by name only (no hash), whatever
+ * its own declaration's file. `entryFiles` is the set of `LEDGER_ENTRIES` files.
+ */
+export function composesTheApp(row, entryFiles) {
+  for (const origins of Object.values(row.refOrigins ?? {})) {
+    for (const origin of origins) {
+      const file = origin.slice(0, origin.lastIndexOf('#'))
+      if (!file.startsWith('packages/kit-') && !entryFiles.has(file)) return true
+    }
+  }
+  return false
+}
+
 /** True when a package row's module is one a plugin may import (`DECLARED_PACKAGE_ENTRIES`). */
 export function isDeclaredPackageModule(pkg, subpath, declared = DECLARED_PACKAGE_ENTRIES) {
   const file = `packages/${pkg}/src${subpath ? `/${subpath}` : ''}`

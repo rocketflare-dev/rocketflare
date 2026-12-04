@@ -15,12 +15,25 @@
 import path from 'node:path'
 import { pluginIdOfPath } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
 import { packageOfPath } from '../../packages/kit-tools/src/repository/source-roots.mjs'
+import {
+  isRelative,
+  packageSpecifier,
+  relativeSpecifier,
+} from '../../packages/kit-tools/src/repository/specifiers.mjs'
 import { entryTier, movedPathOf } from '../lib/kit-packages.mjs'
 
-const posix = path.posix
+// The specifier rewriter is kit-tools' (`pnpm plugin convert` uses it too); re-exported so this
+// module's callers keep their names.
+export {
+  applyReplacements,
+  isRelative,
+  MODULE_EXT,
+  packageSpecifier,
+  relativeSpecifier,
+  requote,
+} from '../../packages/kit-tools/src/repository/specifiers.mjs'
 
-/** The extensions a module file may carry, longest first so `.d.ts` wins over `.ts`. */
-export const MODULE_EXT = /\.(?:d\.mts|d\.ts|tsx|ts|mts|cts|mjs|cjs|jsx|js)$/
+const posix = path.posix
 
 /**
  * Where `file` (repo-relative, a file of package `id`) goes: `packages/<id>/src/<path>`, the map's
@@ -122,47 +135,6 @@ export function leavesStub(pkg, file) {
   return entryTier(pkg, file) === 'public'
 }
 
-/** True when a specifier names a path (relative or absolute), not a bare package or alias. */
-export const isRelative = s => s.startsWith('./') || s.startsWith('../') || s === '.' || s === '..'
-
-/**
- * The relative specifier from `fromFile` to `toFile` (both repo-relative), written the way the
- * original specifier was: with the target's extension when the original carried one (`.mjs`
- * scripts, `.ts` imports), as the folder when the original named a folder's `index`, else without
- * the extension. Always starts with `./` or `../`.
- */
-export function relativeSpecifier(fromFile, toFile, original) {
-  const orig = original.replace(/\?.*$/, '')
-  const query = original.slice(orig.length)
-  let target = toFile
-  const origHasExt = MODULE_EXT.test(orig) || /\.(?:css|json|svg|txt|md|html)$/.test(orig)
-  const origNamesIndex = /(^|\/)index(\.[a-z.]+)?$/.test(orig)
-  if (!origHasExt) {
-    target = target.replace(MODULE_EXT, '')
-    if (!origNamesIndex && /\/index$/.test(target)) target = target.slice(0, -'/index'.length)
-  } else if (/\.m?js$/.test(orig) && /\.m?ts$/.test(target)) {
-    // `./x.js` written for a `.ts` file (TypeScript's NodeNext spelling): keep the `.js` form.
-    target = target.replace(/\.(m?)ts$/, '.$1js')
-  }
-  let rel = posix.relative(posix.dirname(fromFile), target)
-  // A module beside a folder of its own name (`config.ts` and `config/`), imported from inside
-  // that folder: the path is the folder itself (`''`, `..`), which would name its index. Climb to
-  // the module's own folder and name it.
-  if (rel === '' || /^\.\.(?:\/\.\.)*$/.test(rel)) {
-    rel = posix.join(
-      posix.relative(posix.dirname(fromFile), posix.dirname(target)),
-      posix.basename(target)
-    )
-  }
-  if (!rel.startsWith('.')) rel = `./${rel}`
-  return `${rel}${query}`
-}
-
-/** `@rocketflare/<id>` plus the subpath (`.` is the package itself). */
-export function packageSpecifier(id, subpath, scope = '@rocketflare/') {
-  return subpath === '.' ? `${scope}${id}` : `${scope}${id}/${subpath.replace(/^\.\//, '')}`
-}
-
 /**
  * What one import becomes. `importer` and `target` are `{ file, dest, pkg }`: today's path, the
  * path after the move (equal to `file` for a file that stays) and its package id (null for the
@@ -207,25 +179,6 @@ export function rewriteImport({ importer, target, specifier, tierOf, subpathOf }
   const spec = relativeSpecifier(importer.dest, target.dest, specifier)
   return { specifier: spec, kind: spec === specifier ? 'unchanged' : 'relative' }
 }
-
-/**
- * Text with each `{ start, end, text }` replacement applied (spans of the original, end
- * exclusive, never overlapping). Applied from the end so earlier offsets stay valid.
- */
-export function applyReplacements(source, replacements) {
-  const sorted = [...replacements].sort((a, b) => b.start - a.start)
-  let out = source
-  let last = Number.POSITIVE_INFINITY
-  for (const r of sorted) {
-    if (r.end > last) throw new Error(`overlapping replacements at ${r.start}`)
-    out = `${out.slice(0, r.start)}${r.text}${out.slice(r.end)}`
-    last = r.start
-  }
-  return out
-}
-
-/** `"x"` → `"y"`, keeping the original quote character. */
-export const requote = (literal, value) => `${literal[0]}${value}${literal[literal.length - 1]}`
 
 // ---------------------------------------------------------------- the graph after the move
 
