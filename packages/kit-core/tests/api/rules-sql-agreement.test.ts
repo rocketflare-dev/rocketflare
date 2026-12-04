@@ -64,46 +64,57 @@ beforeAll(async () => {
   tenantId = (await createTestTenant(db)).id
   me = (await createTestUser(db)).id
   other = (await createTestUser(db)).id
-  for (const requestedByUserId of [me, other, null]) {
-    for (const agentKey of AGENTS) {
-      for (const domain of DOMAINS) {
-        const [row] = await db
-          .insert(agentRuns)
-          .values({
-            tenantId,
-            agentKey: agentKey as never,
-            status: 'succeeded',
-            input: {},
-            requestedByUserId,
-            domain,
-          })
-          .returning()
-        rows.AgentRun.push({ id: row?.id ?? '', fields: { agentKey, requestedByUserId, domain } })
-      }
-    }
-  }
-  for (const ownerUserId of [me, other, null]) {
-    const [doc] = await db
-      .insert(documents)
-      .values({ tenantId, title: 'd', content: 'x', status: 'indexed', ownerUserId })
-      .returning()
-    rows.Document.push({ id: doc?.id ?? '', fields: { ownerUserId } })
-  }
-  for (const ownerUserId of [me, other]) {
-    const [file] = await db
-      .insert(files)
-      .values({
+  const runFields = [me, other, null].flatMap(requestedByUserId =>
+    AGENTS.flatMap(agentKey => DOMAINS.map(domain => ({ agentKey, requestedByUserId, domain })))
+  )
+  // One insert per table; each row's fields are read back from what it returned.
+  const runRows = await db
+    .insert(agentRuns)
+    .values(
+      runFields.map(f => ({
+        tenantId,
+        agentKey: f.agentKey as never,
+        status: 'succeeded' as const,
+        input: {},
+        requestedByUserId: f.requestedByUserId,
+        domain: f.domain,
+      }))
+    )
+    .returning({
+      id: agentRuns.id,
+      agentKey: agentRuns.agentKey,
+      requestedByUserId: agentRuns.requestedByUserId,
+      domain: agentRuns.domain,
+    })
+  for (const { id, ...fields } of runRows) rows.AgentRun.push({ id, fields })
+  const docRows = await db
+    .insert(documents)
+    .values(
+      [me, other, null].map(ownerUserId => ({
+        tenantId,
+        title: 'd',
+        content: 'x',
+        status: 'indexed' as const,
+        ownerUserId,
+      }))
+    )
+    .returning({ id: documents.id, ownerUserId: documents.ownerUserId })
+  for (const { id, ownerUserId } of docRows) rows.Document.push({ id, fields: { ownerUserId } })
+  const fileRows = await db
+    .insert(files)
+    .values(
+      [me, other].map(ownerUserId => ({
         tenantId,
         ownerUserId,
-        scope: 'uploads',
+        scope: 'uploads' as const,
         key: `tenants/${tenantId}/uploads/${crypto.randomUUID()}-f.txt`,
         filename: 'f.txt',
         contentType: 'text/plain',
         sizeBytes: 1,
-      })
-      .returning()
-    rows.File.push({ id: file?.id ?? '', fields: { ownerUserId } })
-  }
+      }))
+    )
+    .returning({ id: files.id, ownerUserId: files.ownerUserId })
+  for (const { id, ownerUserId } of fileRows) rows.File.push({ id, fields: { ownerUserId } })
 })
 
 const TABLES = {
@@ -131,7 +142,9 @@ async function assertAgreement(
   actor: true | false | Actor = true
 ) {
   const units = unitsWith(matrix)
-  let compared = 0
+  // Every comparison is built first and its SQL read together: one after another, the round trips
+  // were nearly all of a case's time.
+  const comparisons: { label: string; bySql: Promise<string[]>; byInstance: string[] }[] = []
   // Every role the matrix holds: the kit's four, and any role an app added.
   for (const role of Object.keys(matrix.roles) as RegisteredRole[]) {
     for (const isGlobalAdmin of [false, true]) {
@@ -148,21 +161,23 @@ async function assertAgreement(
       for (const subject of Object.keys(TABLES) as ShapedSubjectType[]) {
         for (const action of CONDITIONAL_ACTIONS[subject] as Actions[]) {
           const where = rulesToSql(ability, action, subject, TABLES[subject].columns as never)
-          const bySql = await sqlIds(where, subject)
-          const byInstance = rows[subject]
-            .filter(r => ability.can(action, instanceOf(subject, r.fields as never)))
-            .map(r => r.id)
-            .sort()
-          expect(
-            bySql,
-            `${label}: ${role}${isGlobalAdmin ? '+ga' : ''} ${action} ${subject}`
-          ).toEqual(byInstance)
-          compared++
+          comparisons.push({
+            label: `${label}: ${role}${isGlobalAdmin ? '+ga' : ''} ${action} ${subject}`,
+            bySql: sqlIds(where, subject),
+            byInstance: rows[subject]
+              .filter(r => ability.can(action, instanceOf(subject, r.fields as never)))
+              .map(r => r.id)
+              .sort(),
+          })
         }
       }
     }
   }
-  return compared
+  const bySql = await Promise.all(comparisons.map(c => c.bySql))
+  comparisons.forEach((c, i) => {
+    expect(bySql[i], c.label).toEqual(c.byInstance)
+  })
+  return comparisons.length
 }
 
 /** A seeded generator, so a failure names a matrix that can be rebuilt. */

@@ -129,6 +129,14 @@ describe('public mount rate limit', () => {
     expect((await app.request('/api/hooks/tight/x', fromIp('203.0.113.3'), e)).status).toBe(429)
   })
 
+  it('counts a request to the mount’s own path once', async () => {
+    const e = env(new MemoryKV())
+    for (let i = 0; i < 2; i++) {
+      expect((await app.request('/api/hooks/tight', fromIp('203.0.113.6'), e)).status).toBe(200)
+    }
+    expect((await app.request('/api/hooks/tight', fromIp('203.0.113.6'), e)).status).toBe(429)
+  })
+
   it('is off for a mount that declares rateLimit: false', async () => {
     const kv = new MemoryKV()
     const e = env(kv)

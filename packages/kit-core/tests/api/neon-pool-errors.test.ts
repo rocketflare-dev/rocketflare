@@ -21,6 +21,8 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { createNeonPool, routeNeonThroughProxy } from '../../src/db/client'
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
+/** Between `waitForDatabase`'s attempts: what is under test is the retry, not its 1 s pause. */
+const RETRY_DELAY_MS = 10
 const relays: PgRelay[] = []
 afterEach(() => {
   for (const r of relays.splice(0)) r.close()
@@ -47,7 +49,7 @@ describe('createNeonPool', () => {
     } finally {
       await pool.end().catch(() => {})
     }
-  }, 30_000)
+  })
 })
 
 describe('the first connection is retried', () => {
@@ -55,18 +57,20 @@ describe('the first connection is retried', () => {
     const r = await relay(2)
     relays.push(r)
     const env = { DATABASE_DRIVER: 'neon', NEON_LOCAL_PROXY: r.url }
-    await waitForDatabase(process.env.DATABASE_URL ?? '', env, 5)
+    await waitForDatabase(process.env.DATABASE_URL ?? '', env, 5, undefined, RETRY_DELAY_MS)
     expect(r.upgrades()).toBe(3)
-  }, 30_000)
+  })
 
   it('…and gives up with a readable error, not an empty ErrorEvent', async () => {
     const r = await relay(1_000)
     relays.push(r)
     const env = { DATABASE_DRIVER: 'neon', NEON_LOCAL_PROXY: r.url }
-    await expect(waitForDatabase(process.env.DATABASE_URL ?? '', env, 2)).rejects.toThrow(
+    await expect(
+      waitForDatabase(process.env.DATABASE_URL ?? '', env, 2, undefined, RETRY_DELAY_MS)
+    ).rejects.toThrow(
       'Database not ready after 2 attempts: the WebSocket failed before Postgres answered'
     )
-  }, 30_000)
+  })
 
   it('applyDbRoles waits for the database before its first statement', async () => {
     const r = await relay(2)
@@ -77,8 +81,9 @@ describe('the first connection is retried', () => {
         phase: 'role',
         quiet: true,
         env: { DATABASE_DRIVER: 'neon', NEON_LOCAL_PROXY: r.url },
+        retryDelayMs: RETRY_DELAY_MS,
       })
     ).resolves.toMatchObject({ revoked: [] })
     expect(r.upgrades()).toBeGreaterThanOrEqual(3)
-  }, 30_000)
+  })
 })

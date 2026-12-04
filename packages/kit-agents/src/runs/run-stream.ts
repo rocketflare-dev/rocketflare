@@ -64,20 +64,23 @@ import { listArtifacts, toAgentArtifact } from './internal/artifacts'
 import { getRun, toAgentRun, toAgentRunEvent } from './internal/runs'
 
 /**
- * The clock, the wait and the duration cap, injected so the tests are not timer-bound — and not
- * latency-bound either: reaching the real 10-minute cap is ~320 ticks of real queries, which a test
- * over a slow link cannot afford, so the cap test lowers `maxMs` instead of raising its timeout.
+ * The clock, the wait and the two caps, injected so the tests are not timer-bound — and not
+ * latency-bound either: reaching the real 10-minute cap is ~320 ticks of real queries, and the
+ * 5-minute idle cap ~170, which a test over a slow link cannot afford, so a cap test lowers
+ * `maxMs` or `idleCapMs` instead of raising its timeout.
  */
 interface RunStreamDeps {
   now: () => number
   sleep: (ms: number) => Promise<void>
   maxMs: number
+  idleCapMs: number
 }
 
 const REAL_DEPS: RunStreamDeps = {
   now: () => Date.now(),
   sleep: ms => new Promise(resolve => setTimeout(resolve, ms)),
   maxMs: RUN_STREAM_MAX_MS,
+  idleCapMs: RUN_STREAM_IDLE_CAP_MS,
 }
 
 /** Where the bytes go. `aborted` is polled between ticks, so a closed tab stops the loop. */
@@ -148,7 +151,7 @@ export async function runStreamBody(
   sink: RunStreamSink,
   deps: Partial<RunStreamDeps> = {}
 ): Promise<RunStreamOutcome> {
-  const { now, sleep, maxMs } = { ...REAL_DEPS, ...deps }
+  const { now, sleep, maxMs, idleCapMs } = { ...REAL_DEPS, ...deps }
   const { db, tenantId } = params
   const runId = params.run.id
   const encoder = createAguiEncoder(params.accept)
@@ -230,7 +233,7 @@ export async function runStreamBody(
 
     const at = now()
     if (at >= deadline) return 'duration_cap'
-    if (at - lastRowAt >= RUN_STREAM_IDLE_CAP_MS) return 'idle_cap'
+    if (at - lastRowAt >= idleCapMs) return 'idle_cap'
     if (at - lastHeartbeat >= RUN_STREAM_HEARTBEAT_MS) {
       // SSE only. A comment frame is how the connection stays off an idle proxy's timeout; the
       // binary transport has no such thing and would be corrupted by one.

@@ -95,16 +95,18 @@ function neonSql(url: string, env: DriverEnv): ScriptSql {
 }
 
 /**
- * Wait until `url` answers `SELECT 1`: up to `maxAttempts` tries, 1 s apart, each on a fresh
- * connection. A Neon branch made seconds ago may still be starting its compute, and a connection
- * that fails before Postgres answers (a WebSocket the network dropped — Node reports it as an
- * `ErrorEvent` with no message) is worth another try; the error after the last one is thrown.
+ * Wait until `url` answers `SELECT 1`: up to `maxAttempts` tries, `retryDelayMs` (1 s) apart, each
+ * on a fresh connection. A Neon branch made seconds ago may still be starting its compute, and a
+ * connection that fails before Postgres answers (a WebSocket the network dropped — Node reports it
+ * as an `ErrorEvent` with no message) is worth another try; the error after the last one is thrown.
+ * A test of the retry passes a few milliseconds rather than waiting out real seconds.
  */
 export async function waitForDatabase(
   url: string,
   env: DriverEnv = process.env,
   maxAttempts = 30,
-  log: (s: string) => void = () => {}
+  log: (s: string) => void = () => {},
+  retryDelayMs = 1000
 ): Promise<void> {
   for (let attempt = 1; attempt <= maxAttempts; attempt++) {
     const sql = openScriptSql(url, env)
@@ -116,7 +118,7 @@ export async function waitForDatabase(
         throw new Error(`Database not ready after ${maxAttempts} attempts: ${describeError(error)}`)
       }
       if (attempt === 1) log('Waiting for database to be ready...')
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      await new Promise(resolve => setTimeout(resolve, retryDelayMs))
     } finally {
       await sql.end()
     }

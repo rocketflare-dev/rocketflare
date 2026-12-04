@@ -56,14 +56,20 @@ const SUBJECTS: readonly string[] = [
 ]
 
 type Check = (action: (typeof ACTIONS)[number], subject: never) => boolean | Promise<boolean>
+/**
+ * Every (subject, action) answer, asked together: `memberCan` reads the membership afresh for each
+ * check (that is what it promises), so one after another those reads were most of a case.
+ */
 async function answers(check: Check): Promise<Record<string, string>> {
-  const out: Record<string, string> = {}
-  for (const s of SUBJECTS) {
-    let bits = ''
-    for (const a of ACTIONS) bits += (await check(a, s as never)) ? '1' : '0'
-    out[s] = bits
-  }
-  return out
+  const rows = await Promise.all(
+    SUBJECTS.map(async s => {
+      const bits = await Promise.all(
+        ACTIONS.map(async a => ((await check(a, s as never)) ? '1' : '0'))
+      )
+      return [s, bits.join('')] as const
+    })
+  )
+  return Object.fromEntries(rows)
 }
 const of = (ability: AppAbility) => answers((a, s) => ability.can(a, s as never))
 

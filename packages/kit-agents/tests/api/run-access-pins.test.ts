@@ -92,17 +92,20 @@ async function buildOrg(): Promise<Org> {
     gaNone: null,
     unitAdmin: 'member',
   }
-  for (const account of ACCOUNTS) {
-    const ga = account === 'support' || account === 'gaMember' || account === 'gaNone'
-    const user = await createTestUser(db, { isGlobalAdmin: ga })
-    users[account] = user.id
-    const role = roleOf[account]
-    if (role) {
-      await linkUserToTenant(db, user.id, tenant.id, role)
-      key[account] = bearerHeader((await createTestApiKey(db, tenant.id, user.id)).key)
-    }
-    cookie[account] = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
-  }
+  // The accounts are independent of each other, so they are made together.
+  await Promise.all(
+    ACCOUNTS.map(async account => {
+      const ga = account === 'support' || account === 'gaMember' || account === 'gaNone'
+      const user = await createTestUser(db, { isGlobalAdmin: ga })
+      users[account] = user.id
+      const role = roleOf[account]
+      if (role) {
+        await linkUserToTenant(db, user.id, tenant.id, role)
+        key[account] = bearerHeader((await createTestApiKey(db, tenant.id, user.id)).key)
+      }
+      cookie[account] = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
+    })
+  )
   await linkUserToTenant(db, users.member, other.id, 'member')
   // The unit admin: a group holding `admin` of the fixture agents' unit.
   const [type] = await db
@@ -226,59 +229,59 @@ async function observe(account: Account, principal: Principal) {
   const headers = headersOf(account, principal)
   if (!headers) return 'no credential'
   const out: Record<string, unknown> = {}
-  out.list = await listNames(headers)
-  const reads: Record<string, number> = {}
-  for (const [id, name] of org.names) {
-    if (name.startsWith('fresh-')) continue
-    reads[name] = (await request(`/api/agents/runs/${id}?events=0`, { headers }, { env })).status
-  }
-  out.read = reads
-  out.inbox = await inbox(headers)
+  // The reads change nothing, and each answer and cancel acts on a run of its own: each group is
+  // sent together (one after another, a case's requests were nearly all of its time).
+  const fixed = [...org.names].filter(([, name]) => !name.startsWith('fresh-'))
+  const [list, readCodes, inboxed] = await Promise.all([
+    listNames(headers),
+    Promise.all(
+      fixed.map(
+        async ([id]) =>
+          (await request(`/api/agents/runs/${id}?events=0`, { headers }, { env })).status
+      )
+    ),
+    inbox(headers),
+  ])
+  out.list = list
+  out.read = Object.fromEntries(fixed.map(([, name], i) => [name, readCodes[i]]))
+  out.inbox = inboxed
   // Answer: a fresh ask on the first member's run, on the caller's own run, and under
   // `approvers: 'admin'`. Each a new run, so one answer never changes the next case.
-  const answers: Record<string, number> = {}
-  const theirs = await parked(`fresh-${account}-${principal}-a`, org.users.member)
-  answers.membersRun = (
-    await post(`/api/agents/runs/${theirs.run.id}/interrupts/${theirs.ask.id}`, headers, {
-      status: 'resolved',
-    })
-  ).status
-  const own = await parked(`fresh-${account}-${principal}-b`, org.users[account])
-  answers.ownRun = (
-    await post(`/api/agents/runs/${own.run.id}/interrupts/${own.ask.id}`, headers, {
-      status: 'resolved',
-    })
-  ).status
-  const adminOnly = await parked(
-    `fresh-${account}-${principal}-c`,
-    org.users[account],
-    FIXTURE_AGENT_B
-  )
-  answers.ownRunAdminApprovers = (
-    await post(`/api/agents/runs/${adminOnly.run.id}/interrupts/${adminOnly.ask.id}`, headers, {
-      status: 'resolved',
-    })
-  ).status
-  out.answer = answers
+  const [theirs, own, adminOnly] = await Promise.all([
+    parked(`fresh-${account}-${principal}-a`, org.users.member),
+    parked(`fresh-${account}-${principal}-b`, org.users[account]),
+    parked(`fresh-${account}-${principal}-c`, org.users[account], FIXTURE_AGENT_B),
+  ])
+  const answer = async (p: { run: { id: string }; ask: { id: string } }) =>
+    (
+      await post(`/api/agents/runs/${p.run.id}/interrupts/${p.ask.id}`, headers, {
+        status: 'resolved',
+      })
+    ).status
+  const [membersRun, ownRun, ownRunAdminApprovers] = await Promise.all([
+    answer(theirs),
+    answer(own),
+    answer(adminOnly),
+  ])
+  out.answer = { membersRun, ownRun, ownRunAdminApprovers }
   // Cancel: the first member's run, the caller's own, the other tenant's.
-  const cancels: Record<string, number> = {}
-  const c1 = await insertRun(`fresh-${account}-${principal}-d`, {
-    userId: org.users.member,
-    status: 'running',
-  })
-  cancels.membersRun = (await post(`/api/agents/runs/${c1.id}/cancel`, headers)).status
-  const c2 = await insertRun(`fresh-${account}-${principal}-e`, {
-    userId: org.users[account],
-    status: 'running',
-  })
-  cancels.ownRun = (await post(`/api/agents/runs/${c2.id}/cancel`, headers)).status
-  const c3 = await insertRun(`fresh-${account}-${principal}-f`, {
-    tenantId: org.otherTenantId,
-    userId: org.users[account],
-    status: 'running',
-  })
-  cancels.otherTenantOwnRun = (await post(`/api/agents/runs/${c3.id}/cancel`, headers)).status
-  out.cancel = cancels
+  const [c1, c2, c3] = await Promise.all([
+    insertRun(`fresh-${account}-${principal}-d`, { userId: org.users.member, status: 'running' }),
+    insertRun(`fresh-${account}-${principal}-e`, { userId: org.users[account], status: 'running' }),
+    insertRun(`fresh-${account}-${principal}-f`, {
+      tenantId: org.otherTenantId,
+      userId: org.users[account],
+      status: 'running',
+    }),
+  ])
+  const cancel = async (run: { id: string }) =>
+    (await post(`/api/agents/runs/${run.id}/cancel`, headers)).status
+  const [cancelMembers, cancelOwn, cancelOther] = await Promise.all([
+    cancel(c1),
+    cancel(c2),
+    cancel(c3),
+  ])
+  out.cancel = { membersRun: cancelMembers, ownRun: cancelOwn, otherTenantOwnRun: cancelOther }
   // Start: free the exclusive slot first, so every caller meets the same state.
   await db
     .update(agentRuns)
@@ -303,7 +306,10 @@ async function observe(account: Account, principal: Principal) {
       inputs: [{ text: 'one' }],
     })
   ).status
-  const agents = await request('/api/agents', { headers }, { env })
+  const [agents, stats] = await Promise.all([
+    request('/api/agents', { headers }, { env }),
+    request('/api/agents/stats', { headers }, { env }),
+  ])
   out.agents =
     agents.status === 200
       ? (await json<{ items: { key: string }[] }>(agents)).items
@@ -311,7 +317,6 @@ async function observe(account: Account, principal: Principal) {
           .filter(k => k === FIXTURE_AGENT || k === FIXTURE_AGENT_B)
           .sort()
       : agents.status
-  const stats = await request('/api/agents/stats', { headers }, { env })
   out.stats =
     stats.status === 200
       ? (await json<{ items: { agentKey: string; runs: number; active: number }[] }>(stats)).items
@@ -341,14 +346,16 @@ async function observeMcp(account: Account) {
   }
   const scope = { db, tenantId: org.tenantId, auth }
   const listed = await listRuns(scope, { page: 1, pageSize: 100 } as never)
-  const reads: Record<string, string> = {}
-  for (const [id, name] of org.names) {
-    if (name.startsWith('fresh-')) continue
-    reads[name] = await requireRun(scope, id).then(
-      () => 'ok',
-      (err: { statusCode?: number }) => String(err.statusCode)
+  const fixed = [...org.names].filter(([, name]) => !name.startsWith('fresh-'))
+  const outcomes = await Promise.all(
+    fixed.map(([id]) =>
+      requireRun(scope, id).then(
+        () => 'ok',
+        (err: { statusCode?: number }) => String(err.statusCode)
+      )
     )
-  }
+  )
+  const reads = Object.fromEntries(fixed.map(([, name], i) => [name, outcomes[i]]))
   return {
     list: listed.items
       .map(r => nameOf(r.id))

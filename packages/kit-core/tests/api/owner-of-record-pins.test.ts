@@ -75,67 +75,110 @@ async function buildOrg(): Promise<Org> {
     gaMember: 'member',
     gaNone: null,
   }
-  for (const account of ACCOUNTS) {
-    const ga = account === 'support' || account === 'gaMember' || account === 'gaNone'
-    const user = await createTestUser(db, { isGlobalAdmin: ga })
-    users[account] = user.id
-    const role = roleOf[account]
-    if (role) {
-      await linkUserToTenant(db, user.id, tenant.id, role)
-      // Every account is also a member of the other organisation, holding records there.
-      await linkUserToTenant(db, user.id, other.id, 'member')
-      headers.key[account] = bearerHeader((await createTestApiKey(db, tenant.id, user.id)).key)
-      headers.readKey[account] = bearerHeader(
-        (await createTestApiKey(db, tenant.id, user.id, { scopes: ['read'] })).key
-      )
-    }
-    headers.cookie[account] = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
-  }
+  // The accounts are independent of each other, so they are made together.
+  await Promise.all(
+    ACCOUNTS.map(async account => {
+      const ga = account === 'support' || account === 'gaMember' || account === 'gaNone'
+      const user = await createTestUser(db, { isGlobalAdmin: ga })
+      users[account] = user.id
+      const role = roleOf[account]
+      if (role) {
+        await linkUserToTenant(db, user.id, tenant.id, role)
+        // Every account is also a member of the other organisation, holding records there.
+        await linkUserToTenant(db, user.id, other.id, 'member')
+        headers.key[account] = bearerHeader((await createTestApiKey(db, tenant.id, user.id)).key)
+        headers.readKey[account] = bearerHeader(
+          (await createTestApiKey(db, tenant.id, user.id, { scopes: ['read'] })).key
+        )
+      }
+      headers.cookie[account] = sessionCookieHeader(await createTestSession(db, user.id, tenant.id))
+    })
+  )
   return { tenantId: tenant.id, otherTenantId: other.id, users, headers, names: new Map() }
 }
 
-async function doc(
-  name: string,
-  opts: {
-    ownerUserId: string | null
-    tenantId?: string
-    visibility?: 'tenant' | 'groups'
-    status?: 'indexed' | 'failed'
-  }
-) {
-  const [row] = await db
+interface DocOptions {
+  ownerUserId: string | null
+  tenantId?: string
+  visibility?: 'tenant' | 'groups'
+  status?: 'indexed' | 'failed'
+}
+
+async function doc(name: string, opts: DocOptions) {
+  const { only } = await docs({ only: [name, opts] })
+  return only
+}
+
+/** Several documents in one insert, each named (its title) and returned under its key. */
+async function docs<K extends string>(
+  wanted: Record<K, [string, DocOptions]>
+): Promise<Record<K, { id: string }>> {
+  const list = Object.entries(wanted) as [K, [string, DocOptions]][]
+  const inserted = await db
     .insert(documents)
-    .values({
-      tenantId: opts.tenantId ?? org.tenantId,
-      title: name,
-      content: `Text of ${name}.`,
-      status: opts.status ?? 'indexed',
-      ownerUserId: opts.ownerUserId,
-      visibility: opts.visibility ?? 'tenant',
-    })
-    .returning()
-  if (!row) throw new Error('no document')
-  org.names.set(row.id, name)
-  return row
+    .values(
+      list.map(([, [name, opts]]) => ({
+        tenantId: opts.tenantId ?? org.tenantId,
+        title: name,
+        content: `Text of ${name}.`,
+        status: opts.status ?? ('indexed' as const),
+        ownerUserId: opts.ownerUserId,
+        visibility: opts.visibility ?? ('tenant' as const),
+      }))
+    )
+    .returning({ id: documents.id, title: documents.title })
+  const byName = new Map(inserted.map(row => [row.title, row]))
+  const out = {} as Record<K, { id: string }>
+  for (const [key, [name]] of list) {
+    const row = byName.get(name)
+    if (!row) throw new Error(`no document ${name}`)
+    org.names.set(row.id, name)
+    out[key] = row
+  }
+  return out
 }
 
 async function file(name: string, ownerUserId: string, tenantId = org.tenantId) {
-  const key = `tenants/${tenantId}/uploads/${crypto.randomUUID()}-${name}.txt`
-  await storage.put(key, 'bytes', { contentType: 'text/plain' })
-  const [row] = await db
-    .insert(files)
-    .values({
-      tenantId,
+  const { only } = await storedFiles({ only: [name, ownerUserId, tenantId] })
+  return only
+}
+
+/** Several stored files in one insert, each returned under its key. */
+async function storedFiles<K extends string>(
+  wanted: Record<K, [name: string, ownerUserId: string, tenantId?: string]>
+): Promise<Record<K, { id: string }>> {
+  const list = (Object.entries(wanted) as [K, [string, string, string?]][]).map(
+    ([k, [name, ownerUserId, tenantId = org.tenantId]]) => ({
+      k,
+      name,
       ownerUserId,
-      scope: 'uploads',
-      filename: `${name}.txt`,
-      contentType: 'text/plain',
-      key,
-      sizeBytes: 5,
+      tenantId,
+      key: `tenants/${tenantId}/uploads/${crypto.randomUUID()}-${name}.txt`,
     })
-    .returning()
-  if (!row) throw new Error('no file')
-  return row
+  )
+  await Promise.all(list.map(f => storage.put(f.key, 'bytes', { contentType: 'text/plain' })))
+  const inserted = await db
+    .insert(files)
+    .values(
+      list.map(f => ({
+        tenantId: f.tenantId,
+        ownerUserId: f.ownerUserId,
+        scope: 'uploads' as const,
+        filename: `${f.name}.txt`,
+        contentType: 'text/plain',
+        key: f.key,
+        sizeBytes: 5,
+      }))
+    )
+    .returning({ id: files.id, key: files.key })
+  const byKey = new Map(inserted.map(row => [row.key, row]))
+  const out = {} as Record<K, { id: string }>
+  for (const f of list) {
+    const row = byKey.get(f.key)
+    if (!row) throw new Error(`no file ${f.name}`)
+    out[f.k] = row
+  }
+  return out
 }
 
 const nameOf = (id: string) => org.names.get(id) ?? 'unnamed'
@@ -143,14 +186,16 @@ const nameOf = (id: string) => org.names.get(id) ?? 'unnamed'
 beforeAll(async () => {
   storage = testStorage(env) as StorageService
   org = await buildOrg()
-  await doc('owner-doc', { ownerUserId: org.users.owner })
-  await doc('member-doc', { ownerUserId: org.users.member })
-  await doc('system-doc', { ownerUserId: null })
-  // Restricted to groups, shared with none: its owner and the admin bypass only.
-  await doc('member-private-doc', { ownerUserId: org.users.member, visibility: 'groups' })
-  await doc('member-other-tenant-doc', {
-    ownerUserId: org.users.member,
-    tenantId: org.otherTenantId,
+  await docs({
+    owner: ['owner-doc', { ownerUserId: org.users.owner }],
+    member: ['member-doc', { ownerUserId: org.users.member }],
+    system: ['system-doc', { ownerUserId: null }],
+    // Restricted to groups, shared with none: its owner and the admin bypass only.
+    private: ['member-private-doc', { ownerUserId: org.users.member, visibility: 'groups' }],
+    otherTenant: [
+      'member-other-tenant-doc',
+      { ownerUserId: org.users.member, tenantId: org.otherTenantId },
+    ],
   })
 })
 
@@ -167,64 +212,69 @@ async function listNames(headers: Record<string, string>) {
     .sort()
 }
 
+/** What each case asks, on rows of its own: every key's status, in the keys' order. */
+async function statuses(
+  targets: Record<string, { id: string }>,
+  ask: (id: string) => Promise<Response>
+): Promise<Record<string, number>> {
+  // Each request acts on its own row, so they are sent together: one after another, a case's
+  // twenty requests were nearly all of its time.
+  const entries = Object.entries(targets)
+  const codes = await Promise.all(entries.map(async ([, row]) => (await ask(row.id)).status))
+  return Object.fromEntries(entries.map(([k], i) => [k, codes[i]]))
+}
+
 async function observe(account: Account, principal: Principal) {
   const headers = org.headers[principal][account]
   if (!headers) return 'no credential'
   const tag = `fresh-${account}-${principal}`
   const me = org.users[account]
   const out: Record<string, unknown> = { list: await listNames(headers) }
-  const targets = async (suffix: string, status?: 'failed') => ({
-    own: await doc(`${tag}-${suffix}-own`, { ownerUserId: me, status }),
-    members: await doc(`${tag}-${suffix}-member`, { ownerUserId: org.users.member, status }),
-    system: await doc(`${tag}-${suffix}-system`, { ownerUserId: null, status }),
-    membersPrivate: await doc(`${tag}-${suffix}-private`, {
-      ownerUserId: org.users.member,
-      visibility: 'groups',
-      status,
-    }),
-    ownOtherTenant: await doc(`${tag}-${suffix}-other`, {
-      ownerUserId: me,
-      tenantId: org.otherTenantId,
-      status,
-    }),
+  // Every target of the case in one insert: five documents per action, and three files.
+  const kinds = (suffix: string, status?: 'failed') =>
+    ({
+      own: [`${tag}-${suffix}-own`, { ownerUserId: me, status }],
+      members: [`${tag}-${suffix}-member`, { ownerUserId: org.users.member, status }],
+      system: [`${tag}-${suffix}-system`, { ownerUserId: null, status }],
+      membersPrivate: [
+        `${tag}-${suffix}-private`,
+        { ownerUserId: org.users.member, visibility: 'groups', status },
+      ],
+      ownOtherTenant: [
+        `${tag}-${suffix}-other`,
+        { ownerUserId: me, tenantId: org.otherTenantId, status },
+      ],
+    }) satisfies Record<string, [string, DocOptions]>
+  const [del, vis, retry] = await Promise.all([
+    docs(kinds('del')),
+    docs(kinds('vis')),
+    docs(kinds('retry', 'failed')),
+  ])
+  const fileTargets = await storedFiles({
+    own: [`${tag}-own`, me],
+    members: [`${tag}-member`, org.users.member],
+    ownOtherTenant: [`${tag}-other`, me, org.otherTenantId],
   })
-  const del: Record<string, number> = {}
-  for (const [k, row] of Object.entries(await targets('del'))) {
-    del[k] = (
-      await request(`/api/ai/documents/${row.id}`, { method: 'DELETE', headers }, { env })
-    ).status
-  }
-  out.deleteDocument = del
-  const vis: Record<string, number> = {}
-  for (const [k, row] of Object.entries(await targets('vis'))) {
-    vis[k] = (
-      await request(
-        `/api/ai/documents/${row.id}/visibility`,
+  const [deleteDocument, setVisibility, retryDocument, deleteFile] = await Promise.all([
+    statuses(del, id => request(`/api/ai/documents/${id}`, { method: 'DELETE', headers }, { env })),
+    statuses(vis, id =>
+      request(
+        `/api/ai/documents/${id}/visibility`,
         { method: 'PUT', headers },
         { env, json: { visibility: 'tenant', groupIds: [] } }
       )
-    ).status
-  }
-  out.setVisibility = vis
-  const retry: Record<string, number> = {}
-  for (const [k, row] of Object.entries(await targets('retry', 'failed'))) {
-    retry[k] = (
-      await request(`/api/ai/documents/${row.id}/retry`, { method: 'POST', headers }, { env })
-    ).status
-  }
-  out.retryDocument = retry
-  const fileDel: Record<string, number> = {}
-  const fileTargets = {
-    own: await file(`${tag}-own`, me),
-    members: await file(`${tag}-member`, org.users.member),
-    ownOtherTenant: await file(`${tag}-other`, me, org.otherTenantId),
-  }
-  for (const [k, row] of Object.entries(fileTargets)) {
-    fileDel[k] = (
-      await request(`/api/files/${row.id}`, { method: 'DELETE', headers }, { env })
-    ).status
-  }
-  out.deleteFile = fileDel
+    ),
+    statuses(retry, id =>
+      request(`/api/ai/documents/${id}/retry`, { method: 'POST', headers }, { env })
+    ),
+    statuses(fileTargets, id =>
+      request(`/api/files/${id}`, { method: 'DELETE', headers }, { env })
+    ),
+  ])
+  out.deleteDocument = deleteDocument
+  out.setVisibility = setVisibility
+  out.retryDocument = retryDocument
+  out.deleteFile = deleteFile
   return out
 }
 

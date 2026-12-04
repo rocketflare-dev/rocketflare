@@ -4,7 +4,7 @@
   "shapeVersion": 1,
   "package": "kit-tools",
   "rows": {
-    "kit-tools/./database/db-roles#ApplyDbRolesOptions": { "kind": "interface", "tier": "public", "hash": "13923b73044a", "refs": ["DbRolesPhase"] },
+    "kit-tools/./database/db-roles#ApplyDbRolesOptions": { "kind": "interface", "tier": "public", "hash": "0d3cd0b8e3e9", "refs": ["DbRolesPhase"] },
     "kit-tools/./database/db-roles#ApplyDbRolesResult": { "kind": "interface", "tier": "public", "hash": "24a9baa85a19", "refs": [] },
     "kit-tools/./database/db-roles#DbRolesPhase": { "kind": "type", "tier": "public", "hash": "28c6d67d0caa", "refs": [] },
     "kit-tools/./database/db-roles#applyDbRoles": { "kind": "function", "tier": "public", "hash": "de879e4cb96f", "refs": ["ApplyDbRolesOptions","ApplyDbRolesResult"] },
@@ -17,7 +17,7 @@
     "kit-tools/./database/internal/sql#openScriptSql": { "kind": "function", "tier": "kit-internal", "hash": "a87081b862fe", "refs": ["ScriptSql","ScriptSqlOptions"] },
     "kit-tools/./database/internal/sql#scriptDriver": { "kind": "function", "tier": "kit-internal", "hash": "a1255c289436", "refs": ["DatabaseDriver"] },
     "kit-tools/./database/internal/sql#toDirectNeonHost": { "kind": "function", "tier": "kit-internal", "hash": "88e09c945565", "refs": [] },
-    "kit-tools/./database/internal/sql#waitForDatabase": { "kind": "function", "tier": "kit-internal", "hash": "a7d3de9d5fee", "refs": [] },
+    "kit-tools/./database/internal/sql#waitForDatabase": { "kind": "function", "tier": "kit-internal", "hash": "a33c62d27281", "refs": [] },
     "kit-tools/./database/migrate#RunMigrationsOptions": { "kind": "interface", "tier": "public", "hash": "15e9f1227301", "refs": [] },
     "kit-tools/./database/migrate#applySqlSupplements": { "kind": "function", "tier": "public", "hash": "fe59b6d6d51c", "refs": ["ComposedSqlSupplement","ScriptSql"] },
     "kit-tools/./database/migrate#isNeonUrl": { "kind": "function", "tier": "public", "hash": "6c2ad5efb37d", "refs": [] },

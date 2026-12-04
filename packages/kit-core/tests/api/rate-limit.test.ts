@@ -38,14 +38,21 @@ describe('authRateLimit on /auth/magic-link/request', () => {
   it('is a no-op without the KV binding', async () => {
     const env = createTestEnv({ RATE_LIMIT_KV: undefined })
     const headers = { 'cf-connecting-ip': '203.0.113.9' }
-    for (let i = 0; i < 12; i++) {
-      const res = await request(
-        '/auth/dev-login',
-        { method: 'POST', headers },
-        { json: { email: `nolimit_${uniqueId().toLowerCase()}@example.test` }, env }
+    // Nothing is counted, so the order cannot matter: the twelve sign-ins are sent together.
+    const answers = await Promise.all(
+      Array.from(
+        { length: 12 },
+        async () =>
+          (
+            await request(
+              '/auth/dev-login',
+              { method: 'POST', headers },
+              { json: { email: `nolimit_${uniqueId().toLowerCase()}@example.test` }, env }
+            )
+          ).status
       )
-      expect(res.status).toBe(200)
-    }
+    )
+    expect(answers).toEqual(Array(12).fill(200))
   })
 
   it('also guards dev-login and OAuth start', async () => {

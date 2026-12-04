@@ -550,6 +550,9 @@ export const describeRoles = conformance(
       }
 
       it('D1 for every role, the rules as SQL select exactly the rows the instance check passes', async () => {
+        // Every comparison is built first and its SQL read together: one after another, the
+        // round trips were nearly all of the case's time.
+        const comparisons: { label: string; bySql: Promise<string[]>; byInstance: string[] }[] = []
         for (const role of keys()) {
           for (const isGlobalAdmin of [false, true]) {
             const actor: Actor = { ...personAt(role, me.userId), tenantId } as Actor
@@ -560,18 +563,22 @@ export const describeRoles = conformance(
             for (const subject of probed) {
               for (const action of CONDITIONAL_ACTIONS[subject] as readonly Actions[]) {
                 const where = rulesToSql(a, action, subject, TABLES[subject].columns as never)
-                const byInstance = rows[subject]
-                  .filter(r => a.can(action, instanceOf(subject, r.fields as never)))
-                  .map(r => r.id)
-                  .sort()
-                expect(
-                  await sqlIds(where, subject),
-                  `${role}${isGlobalAdmin ? '+ga' : ''} ${action} ${subject}`
-                ).toEqual(byInstance)
+                comparisons.push({
+                  label: `${role}${isGlobalAdmin ? '+ga' : ''} ${action} ${subject}`,
+                  bySql: sqlIds(where, subject),
+                  byInstance: rows[subject]
+                    .filter(r => a.can(action, instanceOf(subject, r.fields as never)))
+                    .map(r => r.id)
+                    .sort(),
+                })
               }
             }
           }
         }
+        const bySql = await Promise.all(comparisons.map(c => c.bySql))
+        comparisons.forEach((c, i) => {
+          expect(bySql[i], c.label).toEqual(c.byInstance)
+        })
       })
 
       /** An organisation with its owner, a member and one person at `role`. */
