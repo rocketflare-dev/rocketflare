@@ -2179,6 +2179,16 @@ shown, file by file, before the move (S2) runs.
   plugins import only `@testkit/integration` and `@testkit/unit`, so none breaks. Nine modules
   no other package reaches became private. Two public widenings: `actorRef`/`ActorRef`
   (kit-core roles) and `toolProblems`/`ToolProblem` (kit-tools). Gate: 9,315 tests in 680 files.
+- **B2 S9, the exit proof, merged (2026-12-04, `kit/b2-exit`):** on a renamed copy,
+  `pnpm kit:own --all eject --apply` then the full gate is green in 94 s, running every
+  package's tests over the copy's app (7,955 tests). An app whose `ownership` ejects every
+  package has left the kit (`leftTheKit` in `ownership.mjs`): the guard stops steering, the
+  update check goes silent, `kit:verify` says so; generated files are still refused. New CI
+  job `exit`, "Gate on a renamed copy, every package ejected", on every push (about 5
+  runner-minutes). With chat and knowledge removed and everything ejected, 309 tests in 77
+  package files fail, every one on a removed unit: the accepted 1.0 limit. kit-ui alone and
+  kit-tools alone eject and gate green. Left for S8: the new upgrader's refusal when kit-tools
+  is ejected.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
