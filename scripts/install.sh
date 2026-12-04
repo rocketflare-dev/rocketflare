@@ -29,12 +29,16 @@ cd "$DIR"
 # Your history starts here (README / docs/ADAPTING.md §0). `packages/kit-tools/bin/detach.sh` records the kit
 # commit in `.rocketflare.json` and the first commit's message, then replaces the history with one
 # commit. It is the same script `/rf-start` and `/rf-setup` run, so every path detaches alike.
-bash packages/kit-tools/bin/detach.sh
+# The tooling's place: kit-tools' bin/ from 1.0, scripts/ in an earlier release.
+TOOLS=packages/kit-tools/bin
+[ -f "$TOOLS/detach.sh" ] || TOOLS=scripts
+BOOTSTRAP="$TOOLS/bootstrap.sh"
+bash "$TOOLS/detach.sh"
 
 if [ -r /dev/tty ]; then
-  exec bash packages/kit-tools/bin/bootstrap.sh ${1+"$@"} </dev/tty
+  exec bash "$BOOTSTRAP" ${1+"$@"} </dev/tty
 fi
-bash packages/kit-tools/bin/bootstrap.sh --no-dev --yes ${1+"$@"} </dev/null
+bash "$BOOTSTRAP" --no-dev --yes ${1+"$@"} </dev/null
 echo
 echo "Next, in $DIR:"
 echo "  pnpm dev                      # then http://localhost:3000/login?as=owner@example.test"

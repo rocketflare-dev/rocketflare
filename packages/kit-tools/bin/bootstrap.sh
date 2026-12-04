@@ -9,7 +9,7 @@ set -euo pipefail
 fail() { printf '✖ %s\n  fix: %s\n' "$1" "$2" >&2; exit 3; }
 ok() { printf '✔ %s\n' "$1"; }
 # WSL detection, Windows-PATH filtering and the platform fix lines (packages/kit-tools/src/setup/prereqs.sh).
-. "$(dirname "$0")/lib/prereqs.sh"
+. "$(dirname "$0")/../src/setup/prereqs.sh"
 
 WSL=0
 case "$(uname -s)" in
@@ -27,7 +27,7 @@ if [ "${EUID:-$(id -u)}" -eq 0 ] && [ "${ROCKETFLARE_ALLOW_ROOT:-}" != 1 ]; then
   fail "running as root" "run as your own user (no sudo); a container: ROCKETFLARE_ALLOW_ROOT=1"
 fi
 
-cd "$(dirname "$0")/.."
+cd "$(dirname "$0")/../../.."
 NODE_MAJOR="$(sed -n 's/^v\{0,1\}\([0-9][0-9]*\).*/\1/p' .nvmrc | head -1)"
 PNPM_VERSION="$(sed -n 's/.*"packageManager": *"pnpm@\([^"]*\)".*/\1/p' package.json)"
 

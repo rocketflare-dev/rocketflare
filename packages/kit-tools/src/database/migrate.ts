@@ -9,7 +9,6 @@
  * `DATABASE_DRIVER` (`packages/kit-tools/src/database/internal/sql.ts`): postgres.js over TCP, or a Neon `Pool` over WebSocket
  * where there is no TCP out (a coding sandbox on a Neon branch).
  */
-import { fileURLToPath } from 'node:url'
 import { createNeonPool } from '@rocketflare/kit-core/db/client'
 import { drizzle as drizzleNeon } from 'drizzle-orm/neon-serverless'
 import { migrate as migrateNeon } from 'drizzle-orm/neon-serverless/migrator'
@@ -95,7 +94,8 @@ export async function runMigrations(
   }
 }
 
-async function main() {
+/** `pnpm db:migrate` (`bin/migrate.ts`): DATABASE_URL's database, migrated; exits the process. */
+export async function migrateCli(): Promise<never> {
   const databaseUrl = process.env.DATABASE_URL
   if (!databaseUrl) {
     console.error('DATABASE_URL environment variable is required')
@@ -111,10 +111,4 @@ async function main() {
   // Exit explicitly, as db:check does: an egress interceptor that never ends a closed database
   // WebSocket's stream (Cloudflare containers) keeps Node alive after the pool has ended.
   process.exit(0)
-}
-
-// Only run as a CLI — packages/kit-testkit/src/fixtures/db.ts imports runMigrations directly.
-const invokedPath = process.argv[1]
-if (invokedPath && fileURLToPath(import.meta.url) === invokedPath) {
-  main()
 }

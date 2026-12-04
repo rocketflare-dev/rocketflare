@@ -1093,7 +1093,12 @@ async function cloudflarePhase(env: EnvName, flags: Flags): Promise<void> {
   // PLUGIN_RESOURCES travels the same way and holds nothing secret — names and binding names only.
   await run(
     'bash',
-    ['packages/kit-tools/bin/cf-provision.sh', env, '--apply', ...(flags.force ? ['--force'] : [])],
+    [
+      '../../packages/kit-tools/bin/cf-provision.sh',
+      env,
+      '--apply',
+      ...(flags.force ? ['--force'] : []),
+    ],
     {
       cwd: WEB_DIR,
       env: {

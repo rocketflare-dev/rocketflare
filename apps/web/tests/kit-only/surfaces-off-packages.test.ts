@@ -99,9 +99,7 @@ describe('surfaces and sealed packages', () => {
   it('leave nothing to split in a sealed package', () => {
     for (const id of SEALED) expect(KIT_PACKAGES.map(p => p.id)).toContain(id)
     const touching = SPLIT.filter(
-      s =>
-        s.into.some(p => SEALED.includes(p)) ||
-        SEALED.includes(packageOf(s.file) ?? 'shell')
+      s => s.into.some(p => SEALED.includes(p)) || SEALED.includes(packageOf(s.file) ?? 'shell')
     )
     expect(touching).toEqual([])
   })

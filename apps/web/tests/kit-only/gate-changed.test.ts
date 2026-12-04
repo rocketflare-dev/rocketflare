@@ -77,10 +77,7 @@ describe('the packages a change reaches', () => {
 
   it('the cli reaches only itself; root scripts are compiled by web', () => {
     expect(affectedPackages(['apps/cli/src/cli.ts'], PACKAGES)).toEqual(['apps/cli'])
-    expect(affectedPackages(['scripts/release.mjs'], PACKAGES)).toEqual([
-      'apps/evals',
-      'apps/web',
-    ])
+    expect(affectedPackages(['scripts/release.mjs'], PACKAGES)).toEqual(['apps/evals', 'apps/web'])
   })
 
   it('docs reach no package', () => {

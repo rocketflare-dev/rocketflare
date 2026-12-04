@@ -34,7 +34,6 @@
  * password) can still meet. The per-database grants can meet the same conflicts between two runs
  * on ONE database; the retry covers them too.
  */
-import { fileURLToPath } from 'node:url'
 import { pgErrorCode } from '@rocketflare/kit-core/db/client'
 import { APP_ROLE, RLS_REVOKED_TABLES } from '@rocketflare/kit-core/db/internal/rls'
 import { isNeonUrl, openScriptSql, toDirectNeonHost, waitForDatabase } from './internal/sql'
@@ -369,7 +368,8 @@ function parsePhaseArg(argv: string[]): DbRolesPhase {
   throw new Error(`Unknown --phase '${value}' (expected role, grants or all)`)
 }
 
-async function main() {
+/** `pnpm db:roles` (`bin/db-roles.ts`): the phase `--phase=` names, applied; exits the process. */
+export async function dbRolesCli(): Promise<never> {
   try {
     await applyDbRoles({ phase: parsePhaseArg(process.argv.slice(2)) })
   } catch (error) {
@@ -378,10 +378,4 @@ async function main() {
   }
   // Exit explicitly (see migrate.ts): a closed database WebSocket may never release the process.
   process.exit(0)
-}
-
-// Only run as a CLI — packages/kit-testkit/src/setup/setup.ts imports applyDbRoles directly.
-const invokedPath = process.argv[1]
-if (invokedPath && fileURLToPath(import.meta.url) === invokedPath) {
-  main()
 }

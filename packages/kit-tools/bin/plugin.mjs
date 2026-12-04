@@ -1238,7 +1238,14 @@ function writeDeclarations(m) {
   if (!existsSync(abs('packages/kit-tools/bin/provision.ts'))) return []
   const r = spawnSync(
     'pnpm',
-    ['--dir', 'apps/web', 'exec', 'tsx', 'packages/kit-tools/bin/provision.ts', 'declarations'],
+    [
+      '--dir',
+      'apps/web',
+      'exec',
+      'tsx',
+      '../../packages/kit-tools/bin/provision.ts',
+      'declarations',
+    ],
     {
       cwd: REPO_ROOT,
       stdio: ['ignore', 'pipe', 'pipe'],

@@ -418,7 +418,7 @@ async function stepDatabase(opts, plan) {
   // instead of colliding on 5432 or silently attaching to the first checkout's container.
   const up = await run(
     'node',
-    [path.join(WEB_DIR, 'packages/kit-tools/bin/dev-db.mjs'), 'up', '--json'],
+    [path.join(REPO_ROOT, 'packages/kit-tools/bin/dev-db.mjs'), 'up', '--json'],
     {
       cwd: WEB_DIR,
     }
@@ -826,7 +826,7 @@ async function check() {
     )
   }
   const status = await run('node', [
-    path.join(WEB_DIR, 'packages/kit-tools/bin/dev-server.mjs'),
+    path.join(REPO_ROOT, 'packages/kit-tools/bin/dev-server.mjs'),
     '--status',
   ])
   say(dim('— pnpm dev:status —'))
@@ -877,7 +877,7 @@ async function bootstrap(opts) {
   // dev-server's preflight, piped, so a foreign port holder is a clear exit 4 rather than a
   // child dying on the terminal; `pnpm dev` runs the same sweep again (idempotent) in a moment.
   const preflight = await run('node', [
-    path.join(WEB_DIR, 'packages/kit-tools/bin/dev-server.mjs'),
+    path.join(REPO_ROOT, 'packages/kit-tools/bin/dev-server.mjs'),
     '--preflight',
   ])
   if (preflight.code !== 0) {

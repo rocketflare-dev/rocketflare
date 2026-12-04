@@ -80,7 +80,7 @@ case "$ENV_NAME" in
 esac
 
 # apps/web — the package that owns the tomls and the wrangler devDependency (NOT the workspace root).
-WEB_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+WEB_DIR="$(cd "$(dirname "$0")/../../../apps/web" && pwd)"
 cd "$WEB_DIR"
 
 APP="${APP_ARG:-$(sed -n 's/^name *= *"\([^"]*\)".*/\1/p' wrangler.toml | head -1)}"
@@ -283,7 +283,7 @@ EOF
 if [ "$APPLY" = "1" ]; then
   FORCE_FLAG=""; [ "$FORCE" = "1" ] && FORCE_FLAG="--force"
   # shellcheck disable=SC2086
-  pnpm exec tsx packages/kit-tools/src/provision/patch-toml.ts "$TOML" ${PATCH_ARGS[@]+"${PATCH_ARGS[@]}"} $FORCE_FLAG
+  pnpm exec tsx ../../packages/kit-tools/src/provision/patch-toml.ts "$TOML" ${PATCH_ARGS[@]+"${PATCH_ARGS[@]}"} $FORCE_FLAG
 fi
 
 cat <<EOT
