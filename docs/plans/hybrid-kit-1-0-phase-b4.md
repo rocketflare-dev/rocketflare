@@ -1006,3 +1006,132 @@ The nav seams were checked in jsdom, not in a browser (no screenshots of the rai
 **Privacy check.** Everything written on this branch was searched for the words seen in the
 copies' edits (names, labels, routes, domains, organisations); none appears. Fixtures use neutral
 names (`orders`).
+
+---
+
+## As built: R1, the inventory as a tool
+
+Built on `kit/b4-r1`. Part 1's classifier is now `scripts/replant/inventory.mjs` (kitOnly), with
+its library beside it: `classify.mjs` (the rules, pure), `normalise.mjs` (the drift normaliser
+reborn from 0.52.3's `upgrade-drift.mjs`), `git-read.mjs` (the git reads), each typed by a
+`.d.mts`. It runs as `node scripts/replant/inventory.mjs <copy> [--json] [--pin <ref>] [--to <ref>]
+[--kit <dir>] [--out <dir>] [--plugin-source <dir>]…`; the replant command's `inventory`
+subcommand calls its `main(argv)`. Tests: `apps/web/tests/kit-only/replant-inventory.test.ts` (15
+tests, about 3.5 s, one fixture built per file). The how-to is `CONTRIBUTING.md`, "The replant
+inventory".
+
+**What it does.** Every tracked file of the copy at HEAD, and every kit file at the pin the copy no
+longer has, gets one class and an id `<class>-<10 hex>` (sha256 of class and path), so an id is the
+same on every run and survives commits that do not change the file's class:
+
+| Class | Rule |
+|---|---|
+| `carry` | Always for `apps/web/migrations/**`, the two tomls and the provenance file; for brand, theme, runtime-name and hooks files only when edited. Tagged with the seam (`migrations`, `tomls`, `provenance`, `brand`, `theme`, `runtime-names`, `hooks`) |
+| `plugin` | A file under an installed plugin's surface `paths`. The kit's own (`example-feature`) is compared with the kit; another with its repository at the recorded commit when a local clone is given (`--plugin-source`, matched by its `origin` URL), else `not-compared` with the reason; an app-owned one (no source repository) is `own` |
+| `own` | No kit file at the path at the pin, or a kit-only one; `kind` code, test, docs or config (assets count as code) |
+| `identical` | `via` `bytes` (equal blob ids), `translated`, `formatted` or `whitespace`, tried in that order |
+| `regenerated` | An edited generated file (`pnpm-lock.yaml`, `public-functions.json`, `worker-configuration.d.ts`, the plugin API docs, the ledgers) or machinery (`CHANGELOG.md`, `LICENSE`, `SECURITY.md`, `launch.kit.json`, `rf-*` skills, `scripts/**`, `docs/upgrades/**`, `.github/**`) |
+| `guidance` | An edited guidance file, with `separate()`'s split against the file at every release tag up to the pin (and the pin's commit when no tag names it), each translated with the pin's rename; `appFile` is where the copy's blocks go (`appFileFor`) |
+| `test` | An edited kit test, with its `test-homes.json` rows (two for a test cut in two) and the R11 disposition |
+| `edited` | Every other edited kit file: `area` code or config, its 1.0 `home` (scaffold; sealed with package, module and tier from 1.0's `exports`; plugin package; or gone), the kit's own line change to it from the pin to 1.0, `reappliesWithoutJudgement` (home exists and kit change ≤ 10 lines, added plus removed), and seam tags (Part 3.4's list) |
+| `deleted` | A kit file at the pin the copy lacks, kit-only files and the kit's provenance file excepted, with the surface its path falls in (`migrations` marked ignored) and `surfacesRemoved` for each surface whose anchor is gone |
+
+The report: a table like Part 1's for a person, `--json` with every file's class, id, home and
+evidence (both blob ids, both normalised texts' sha256, the comparison that decided, git's rename
+score), and a written report (`inventory.md`, `inventory.json`, `diffs/<id>.diff` of each edited
+file's normalised texts) under `--out`, by default the kit checkout's ignored
+`.upgrade/replant/<slug>/`. A report path inside the copy, or a tracked path of the kit, is refused.
+
+**Read-only.** The copy is read with `ls-tree`, `cat-file`, `rev-parse` and `status`, all with
+`GIT_OPTIONAL_LOCKS=0` (a plain `git status` rewrites a racily clean index: the test caught exactly
+that in its own helper). The test asserts HEAD, the status, the index's modification time and
+every file's modification time are unchanged by each run. HEAD is read; changed, untracked and
+unmerged paths are listed, never read. `*.rej` files, `.upgrade/decisions/` or unmerged paths mark
+the copy mid-upgrade.
+
+**The pin.** Found in the provenance file located by shape (`readProvenance`'s rule: a root
+`.<name>.json` with a `kit` block and an `app` key), so a provenance file renamed with the app is
+found (the fixture's is `.ivy.json`). `kit.commit`, else `kit.version`; a recorded commit this kit
+does not have falls back to the version's tag with a note; neither is an error. Below 0.51.0 the
+inventory runs and the report says the replant will refuse, and why. The pin's own `scripts/lib/`
+is read with `git archive` into a temporary directory outside both checkouts and imported: the
+translation is the pin's `applyReplacements` (or `renameKitManifest` for `launch.kit.json`), plus
+the other steps the pin's rename takes where the pin's library has them (kit-only wiring stripped
+from the two package files and the settings hooks, the root version restarted, the API-key handle
+lengths set for the app's prefix). Formatting is one Biome run over a temporary tree, this
+checkout's Biome and formatter settings, linter, VCS and file filters off, for both sides.
+
+**Measured.**
+- A scratch copy cloned from this branch at tag 0.51.4, renamed with that tag's own
+  `scripts/rename.mjs --skip-install ivy Ivy`, formatted with `biome check --write .` (the step
+  `--skip-install` leaves out), `kit.commit` recorded as `install.sh` would, then five hand edits
+  committed: a scaffold page (`ui/pages/Home.tsx`), a sealed file whose kit side is unchanged to 1.0
+  (`api/utils/core/mailbox.ts` → kit-core `./email/mailbox`), an own file, an own paragraph in
+  `.claude/rules/api.md`, and a changed kit test (`tests/api/health.test.ts`, app-homed).
+  `node scripts/replant/inventory.mjs /tmp/<scratch> --out /tmp/<report>`: 1,614 tracked files;
+  1,480 identical (732 by bytes, 704 by translation, 44 only after formatting, 0 by the whitespace
+  test); the five edits classed exactly as made; 96 carries (93 migrations, 2 tomls, the
+  provenance file); 31 `example-feature` files identical; 2 regenerated (`CHANGELOG.md` and
+  `SECURITY.md`, both rewritten by the rename itself). No other file is classed edited, so the
+  normaliser found no false edit. 2.2 to 3.9 s a run over several runs. The same at tag 0.40.0
+  (renamed `oak "Oak Works"`): 1,300 files, every one identical, carried or the same two
+  regenerated, and the refusal printed. Both scratch copies deleted.
+- Git's rename map (`-M40% -l0`, 0.51.4 to this branch) against the layout's prediction
+  (`kit-packages.mjs` `movedPathOf` over the `KIT_PACKAGES` claim, and `test-homes.json` for tests),
+  over every kit file at 0.51.4: 102 disagreements. **82 are trusted to the layout**, since its
+  path exists in 1.0: 42 where git keeps the old path because a deprecated stub, a guidance stub or
+  the app half of a split test still stands there, 37 rewritten or moved files git called deleted,
+  3 split files git paired with the other half (`workflows/agent-run.ts`, `LogoMark.tsx`,
+  `config/permissions.test.ts`). **20 are trusted to git**, since the layout names a path 1.0 does
+  not have: the 12 files of `agents/tools/` that moved on from kit-agents to kit-ai after the
+  layout was written (git found each at 64–97%), `LoginArt.tsx` (now the scaffold's
+  `ui/brand/`), and 7 files git calls deleted that 1.0 really retired (entity types, the app
+  handler list, the login panel, two CLI files, two `CLAUDE.md` files). The rule: the layout where
+  its path exists, else git; a file with two homes is recorded as `split`.
+
+**Where it differs from Part 1's text, and why.**
+1. A fourth identity test comes first: equal blob ids are `bytes`, with no read at all.
+2. The translation reproduces the rest of the pin's rename (above). Part 1.1 counted the two
+   handle-length edits as rename artefacts in every copy; reproduced, they compare identical, and
+   only a real edit of those files is reported (as a `runtime-names` carry).
+3. Biome's `files.includes` is dropped from the normaliser's config, so both sides of every
+   JS/TS/JSON/CSS file are formatted whatever its path (`.claude/`, migrations' JSON).
+4. Part 1's disposition put migrations under generated and the provenance file and settings under
+   machinery. Here they are `carry` (Part 2.3), as are edited brand, theme and runtime-name files
+   (Part 3.4's "mechanical writer" rows). `AuthCard.tsx` stays `edited` with a `brand` tag, since
+   its layout is an item (Part 3.4).
+5. A changed kit test with no `test-homes.json` row is `unknown-home`; a test cut in two has both
+   rows, and is kept when either half is app-homed.
+6. An installed plugin's edited `plugin.json` is counted as `manifest`, not as an edit (Part 5.1
+   subtracted it by hand). `example-feature` is class `plugin` with origin `kit`, compared with the
+   kit, so it is not in the identical count.
+7. The agent-item estimate counts code edits neither seam-tagged nor small on the kit side, guidance
+   files with the app's blocks (one item a file, not a block), and edited files of plugins compared
+   with an upstream. Own code's imports of kit internals (Part 1.3's third term) are R2's and are not
+   counted. The mechanical share is one minus agent items over the copy's files.
+8. Guidance carries `appFile` rather than a 1.0 home: git rarely pairs a split rule with its
+   `.claude/rules/kit/` successor (`.claude/rules/api.md` reads as deleted), and the replant writes
+   the copy's blocks to the app's file, not to the kit's.
+
+**For the later slices.**
+- R2 (the import rewriter): `home` per file (`path`, `source`, `split`, `tier`) and the
+  `disagreements` list are the path map; `kitLayoutHome()` is the layout lookup. The layout is stale
+  for `agents/tools/*` (it predicts kit-agents, 1.0 has them in kit-ai): fix the map or keep trusting
+  git there.
+- R3 (plant): ids are `<class>-<10 hex>`; a file whose class changes gets a new id. The `diffs/`
+  are between the two NORMALISED texts (translated with the pin's rename and formatted), so a
+  proposal or patch built from them starts from the normalised kit file, not the raw one.
+  `report.kit.pin.commit` is the pin to cut proposals from.
+- R6 (guidance and tests): `guidance.appBlocks` and `editedBlocks` come from `separate()`; R6
+  writes them with `appendSeparated` to `appFile`.
+- R8 (plugins): `origin: 'app'` is read from a surface with no `source.repo` (or `local`); a real
+  app-owned plugin's record should be checked against that guess. `not-upstream` marks a host file
+  the plugin's repository does not have at the recorded commit.
+
+**Not verified.** No real copy was read (the rule for this slice). No copy that reached 0.51 through
+several `kit:upgrade` hops, whose files carry each upgrader's formatting, was inventoried: the
+scratch copies were renamed straight from a tag. No real external plugin was compared (the scratch
+copies have none; the fixture's plugin repository covers the mechanism). A pin older than 0.40.0
+was not run, though every release from 0.15.0 has the rename library it loads. The seven
+git-deleted, layout-absent files were checked as retired by reading two of them (`entity-types`,
+`app-handlers`), the rest by name.
