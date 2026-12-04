@@ -2326,6 +2326,18 @@ shown, file by file, before the move (S2) runs.
   `leftTheKit` count kit packages only; the vendored example is the kit's and gets no
   `plugins` row. Proved on a fixture plugin only. Found: `agent-run-settled`'s depth-limit
   test takes 3.2 s alone.
+- **Slow tests fixed at the cause, merged (2026-12-04, `kit/b3-slow`):** a production bug found
+  by measuring: each mount's middleware was registered on both `prefix` and `prefix/*`, and
+  in Hono `/x/*` also matches `/x`, so a request to a mount's own path ran auth, the unit
+  door, the feature gate and a public mount's rate limit twice (9 queries where 6 are needed;
+  a rate limit counted double). Now registered once, held by
+  `apps/web/tests/api/mount-middleware-once.test.ts`. Tests: matrices that sent 20 to 150
+  independent requests in series now send them together; three tests that waited on real
+  pauses take an injected one (`retryDelayMs`, `idleCapMs`); the depth-limit test went from
+  3.2 s to about 190 ms alone. Ten touched files: 141.9 s to 41.4 s summed at load 18 to 20.
+  One of four gates still failed, at load 39, with 28 timeouts in one minute, cause not
+  proved; the suspect is a new Postgres connection per request in the test stand-in for
+  Hyperdrive. Reported, not changed: an agent run makes about 65 queries.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
