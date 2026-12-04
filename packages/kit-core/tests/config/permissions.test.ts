@@ -4,6 +4,7 @@
  * what must hold for any matrix is the roles conformance suite (`@testkit/conformance/roles`).
  */
 
+import { withAppRoleMatrix } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   type Actions,
   CORE_SUBJECTS,
@@ -23,6 +24,10 @@ import {
   roleProperties,
   unpackRules,
 } from '../../src/permissions/internal'
+
+// True under whatever matrix the app composed, so it runs under the app's: a copy that changed its
+// cells runs it over them (every other package test runs under the kit's default).
+withAppRoleMatrix()
 
 /** Every role the app registers: the kit's four and any its `APP_ROLES` adds. */
 const ROLES = kit.contracts.roles.keys

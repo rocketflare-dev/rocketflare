@@ -49,7 +49,6 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/fixture-events'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
@@ -58,9 +57,6 @@ import { loadConfig } from '@/config'
 import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
 import { kit } from '@/kit'
 import { eventCtx } from '../../src/emit'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
   (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsShared(

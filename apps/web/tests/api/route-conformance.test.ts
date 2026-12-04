@@ -80,7 +80,10 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { accessRequests, agentRuns, groups, groupTypes } from '@/db/schema'
 
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+// Under the kit's default cells, on purpose: the route suites act as an owner and a member and
+// expect the kit's answers for them (a member's 403 on the admin routes), so they prove the app's
+// routes enforce the matrix in force, with the kit's put in force for this file. What the app's own
+// matrix grants is the roles suite's (`roles-conformance.test.ts`), under the app's cells.
 withKitDefaultRoles()
 
 const db = setupTestDatabase()
@@ -408,6 +411,10 @@ const host: RouteHost = {
     batchable: { key: FIXTURE_AGENT_B, input: { topic: 'conformance' } },
   },
   upload: { target: 'uploads', name: 'notes.txt', contentType: 'text/plain', text: 'Hello.' },
+  // A case this app changed on purpose, by its key (`packages/kit-testkit/ROUTE-CASES.md`), with
+  // why: skipped with its reason, every other case still runs. Authentication and tenant-isolation
+  // cases are never waived; a permission case needs `{ reason, replacedBy }`, the app's own test.
+  waive: {},
 }
 
 describeAccessRoutes(host)

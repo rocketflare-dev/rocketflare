@@ -1,16 +1,17 @@
 /**
  * Home's documents section: each document with where it is, the drop zone when there are none,
  * and nothing for a reader who may not read documents. Removed with the knowledge feature.
+ *
+ * Under the app's matrix: the drop zone is shown to someone who may add documents, whichever role
+ * the app's cells give that to.
  */
 
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { roleThatCan } from '@rocketflare/kit-testkit/fixtures/roles'
 import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import HomeDocuments, { documentState } from '@/ui/pages/documents/HomeDocuments'
 import { DOC, DOC_ID, renderSection, summary } from './helpers/home-summary'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
+import { makeSession, makeTenant } from './helpers/renderWithProviders'
 
 describe('HomeDocuments', () => {
   it('lists documents with where each one is', async () => {
@@ -28,8 +29,14 @@ describe('HomeDocuments', () => {
     )
   })
 
-  it('is a drop zone when the organisation has no documents', async () => {
-    renderSection(<HomeDocuments />, summary({ knowledge: { recent: [], total: 0, pending: 0 } }))
+  it('is a drop zone when the organisation has no documents', async ({ skip }) => {
+    const role = roleThatCan('create', 'Document')
+    if (!role) return skip('no role of this app may add a document')
+    renderSection(
+      <HomeDocuments />,
+      summary({ knowledge: { recent: [], total: 0, pending: 0 } }),
+      makeSession({ tenant: makeTenant({ role }) })
+    )
     expect(
       await screen.findByRole('button', { name: /Drop a document here, or choose one/ })
     ).toBeInTheDocument()

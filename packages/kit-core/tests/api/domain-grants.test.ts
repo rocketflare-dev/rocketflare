@@ -31,7 +31,6 @@ import {
   testUnitsMiddleware,
 } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
@@ -47,9 +46,6 @@ import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/re
 import type { AppEnv } from '../../src/http/types'
 import { abilityFromPackedRules, buildAbility, packRules } from '../../src/permissions/internal'
 import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const A = 'grants-fixture-a'
 const B = 'grants-fixture-b'

@@ -142,7 +142,7 @@ export const describeAuthRoutes = conformance(
       await expectAnswer(host, devLoginRoute, res)
     })
 
-    it('U8 auth.dev-login: an address behind single sign-on is 403, naming the method', async () => {
+    it('U8b auth.dev-login: an address behind single sign-on is 403, naming the method', async () => {
       const email = required(host.ssoRequiredEmail, 'ssoRequiredEmail')
       const res = await callAs(host, devLoginRoute, undefined, { body: { email } })
       const body = (await res.clone().json()) as { details?: { method?: unknown } }
@@ -166,7 +166,7 @@ export const describeAuthRoutes = conformance(
       await expectAnswer(host, startOAuthRoute, res)
     })
 
-    it('U10 auth.oauth-start: a provider not configured is 404', async () => {
+    it('U10b auth.oauth-start: a provider not configured is 404', async () => {
       const res = await callAs(host, startOAuthRoute, undefined, {
         params: { provider: 'no-such-provider' },
       })

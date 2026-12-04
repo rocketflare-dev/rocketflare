@@ -82,7 +82,6 @@
       "usePermissions"
     ],
     "@rocketflare/kit-sdk/ui-wiring": ["featureGuard", "NavGuard", "UiPlugin", "withPages"],
-    "@rocketflare/kit-testkit/fixtures/roles": ["withKitDefaultRoles"],
     "@rocketflare/kit-testkit/integration": [
       "bearerHeader",
       "callMcpTool",
@@ -487,7 +486,6 @@
     "@rocketflare/kit-testkit/fixtures/bindings#TestEnv": "58039c1d250f",
     "@rocketflare/kit-testkit/fixtures/mcp#McpToolCallResult": "7d198e387dec",
     "@rocketflare/kit-testkit/fixtures/request#RequestOptions": "08892211cf7a",
-    "@rocketflare/kit-testkit/fixtures/roles#withKitDefaultRoles": "89aacd29a2c4",
     "@rocketflare/kit-testkit/fixtures/ui#ProviderOptions": "f230a8377c49",
     "@rocketflare/kit-testkit/integration#EventDelivery": "4b2cf76b46ff",
     "@rocketflare/kit-testkit/integration#bearerHeader": "00196341856a",

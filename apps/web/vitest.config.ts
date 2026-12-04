@@ -149,6 +149,12 @@ function splitTestFiles(kind: 'ui' | 'config', isolated: boolean): string[] {
   )
 }
 
+/**
+ * Last in every project's `setupFiles`: a kit package's test runs under the kit's default role
+ * matrix, an app's own under the app's (`packages/kit-testkit/src/setup/kit-roles.ts`).
+ */
+const KIT_ROLES_SETUP = '../../packages/kit-testkit/src/setup/kit-roles.ts'
+
 const uiProject = (name: 'ui' | 'ui-isolated' | 'kit-only-ui') => ({
   extends: true as const,
   // A file in a workspace package may not reach the app (`@/…`, `@testkit/…`, or a relative
@@ -159,7 +165,7 @@ const uiProject = (name: 'ui' | 'ui-isolated' | 'kit-only-ui') => ({
     name,
     environment: 'jsdom' as const,
     isolate: name === 'ui-isolated',
-    setupFiles: ['./tests/test-app.ts', './tests/ui/setup.ts'],
+    setupFiles: ['./tests/test-app.ts', './tests/ui/setup.ts', KIT_ROLES_SETUP],
     include:
       name === 'kit-only-ui'
         ? ['tests/kit-only/ui/**/*.{test,spec}.{ts,tsx}']
@@ -182,6 +188,7 @@ const configProject = (name: 'config' | 'config-isolated') => ({
       './tests/test-app.ts',
       './tests/config/setup.ts',
       ...(name === 'config' ? ['./tests/shared-setup.ts'] : []),
+      KIT_ROLES_SETUP,
     ],
     include: splitTestFiles('config', name === 'config-isolated'),
   },
@@ -223,6 +230,7 @@ export default defineConfig({
             './tests/test-app.ts',
             '../../packages/kit-testkit/src/setup/api-setup.ts',
             './tests/shared-setup.ts',
+            KIT_ROLES_SETUP,
           ],
           include: apiTestFiles('api'),
         },
@@ -235,7 +243,11 @@ export default defineConfig({
           name: 'api-isolated',
           environment: 'node',
           globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
-          setupFiles: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/api-setup.ts'],
+          setupFiles: [
+            './tests/test-app.ts',
+            '../../packages/kit-testkit/src/setup/api-setup.ts',
+            KIT_ROLES_SETUP,
+          ],
           include: apiTestFiles('api-isolated'),
         },
         resolve: { alias },
@@ -254,6 +266,7 @@ export default defineConfig({
             './tests/test-app.ts',
             '../../packages/kit-testkit/src/setup/api-setup.ts',
             './tests/shared-setup.ts',
+            KIT_ROLES_SETUP,
           ],
           include: apiTestFiles('api-fixtures'),
         },

@@ -20,7 +20,6 @@ import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import type { ShapedSubjectType } from '@rocketflare/kit-contracts/registry/subjects'
 import { createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { agentRuns, files } from '@/db/schema'
@@ -49,9 +48,6 @@ import {
 import { systemActor } from '../../src/permissions/internal/system-actor'
 import { createKitCoreUnit } from '../../src/unit'
 import { KIT_UNIT_IDS } from '../../src/units/units'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 

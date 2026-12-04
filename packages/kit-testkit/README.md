@@ -81,6 +81,56 @@ A conformance suite is a function of the implementation it proves, wrapped in
 `conformance('<id>', title, body)`; the app runs each over its own composition from its config and
 api tests.
 
+**Which role matrix a test runs under follows from where it lives.** A kit package's test
+(`packages/kit-*/tests/`, `packages/plugin-*/tests/`) runs under the kit's default cells with no
+line in the file: `setup/kit-roles.ts`, named last in every web project's `setupFiles`, swaps
+kit-core's unit's matrix for `kitRoles` (from kit-core, never the app's `@/kit`; a role the app
+adds is copied from its base) and puts it back when the file ends (`file-roles.ts` does the swap).
+So a package test answers the same in an app that changed a cell or added a role. A package test
+about the app's own composed matrix opts out with `withAppRoleMatrix()` at the top (two do:
+kit-core's `role-matrix` and `permissions` config tests). Any file may still run over a fixture
+matrix with `withRoleMatrix(m)`, which wins over the default.
+
+The app's own tests run under the app's matrix. One that acts as "someone who may" or "someone who
+may not" asks the matrix in force for that role instead of naming `member` or `admin`:
+`roleThatCan(action, subject)` (the highest-ranked tenant role holding it), `roleThatCannot`
+(the lowest-ranked lacking it), `roleWhere(ability => …)` for a condition, `roleCan` and
+`tenantRoleKeys()`; each returns null when no role fits, and the test skips with its reason.
+`withKitDefaultRoles()` in an app test is the rare exception, with the reason beside the call.
+
+**An app may waive one route conformance case** it changed on purpose
+(`conformance/waivers.ts`, the case table `conformance/routes/cases.ts`, listed for an app in
+[`ROUTE-CASES.md`](ROUTE-CASES.md)). The route host carries `waive`, a map from
+`'<contract> <case id>'` to why:
+
+```ts
+describeDocumentsRoutes({
+  ...host,
+  waive: {
+    'route:documents D3': 'Uploads are versioned in this app, so the same name answers 201 again',
+  },
+})
+```
+
+- The case is skipped, `waived: <reason>` in the output; every other case runs.
+- Refused before any test runs: a key that names no case; a reason under 30 characters or five
+  words; a `permission` case waived with a bare reason (it takes `{ reason, replacedBy }`, where
+  `replacedBy` is the app's own test file that proves the route's new rule and names the case key);
+  any `authentication` or `tenant-isolation` case, generated sign-in cases included. The refusal
+  says what to do instead: restore the route's behaviour; access across organisations, a public
+  route or another credential is a route of the app's own with its own tests, never a change to
+  the kit's route.
+- A waiver no case matched fails the file after its tests (the case was renamed or removed, or its
+  unit is not composed), so a waiver cannot outlive its case.
+- Case ids are public names. A renamed case keeps its old key for a release through
+  `ROUTE_CASE_ALIASES` (the waiver resolves, with a warning naming the new key).
+- Only the route suites take waivers. The platform, driver, roles and unit-hooks suites prove what
+  the kit's sealed code relies on: one of theirs that fails is a defect, not a choice.
+
+`tests/config/route-cases.test.ts` keeps the table equal to the suites (every case listed, none
+marked weaker than its test shows: a 401 is authentication at least, a 403 a permission) and
+`ROUTE-CASES.md` fresh (`ROUTE_CASES_WRITE=1` rewrites it).
+
 **An app's tests follow the units it composes.** A copy may leave chat or knowledge out, so a test
 the app keeps asserts over what the app composes, never over a list of what the kit ships:
 

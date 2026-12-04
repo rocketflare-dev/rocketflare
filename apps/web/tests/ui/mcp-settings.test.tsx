@@ -7,7 +7,7 @@
  */
 
 import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { roleThatCan, roleThatCannot } from '@rocketflare/kit-testkit/fixtures/roles'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import McpSettingsPage, { cliServerName, DescriptionText } from '@/ui/pages/settings/Mcp'
@@ -21,9 +21,6 @@ import {
   rulesFor,
   stubFetch,
 } from './helpers/renderWithProviders'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const settings = (over: Record<string, unknown> = {}) => ({
   enabled: false,
@@ -104,24 +101,39 @@ function stubMcp(over: Record<string, unknown> = {}, extra: Record<string, unkno
 describe('Settings → MCP', () => {
   afterEach(() => vi.unstubAllGlobals())
 
-  it('shows the tab only where the deployment ships mcp and the reader manages it', async () => {
+  // Under the app's matrix: the reader who manages MCP is whichever role the app's cells say.
+  it('shows the tab only where the deployment ships mcp and the reader manages it', async ({
+    skip,
+  }) => {
+    const role = roleThatCan('manage', 'McpSettings')
+    if (!role) return skip('no role of this app manages MCP')
     stubMcp()
-    const off = renderWithProviders(<SettingsLayout />, { session: makeSession() })
+    const off = renderWithProviders(<SettingsLayout />, {
+      session: makeSession({ tenant: makeTenant({ role }), permissions: rulesFor(role) }),
+    })
     await screen.findByRole('tab', { name: /general/i })
     expect(screen.queryByRole('tab', { name: 'MCP' })).toBeNull()
     off.unmount()
 
     renderWithProviders(<SettingsLayout />, {
-      session: makeSession({ features: ['mcp'], permissions: rulesFor('owner', false, ['mcp']) }),
+      session: makeSession({
+        tenant: makeTenant({ role }),
+        features: ['mcp'],
+        permissions: rulesFor(role, false, ['mcp']),
+      }),
     })
     expect(await screen.findByRole('tab', { name: 'MCP' })).toBeInTheDocument()
   })
 
-  it('hides the tab from a member even when the flag is on', async () => {
+  it('hides the tab from a reader who does not manage MCP, even when the flag is on', async ({
+    skip,
+  }) => {
+    const role = roleThatCannot('manage', 'McpSettings')
+    if (!role) return skip('every role of this app manages MCP')
     stubMcp()
-    const tenant = makeTenant({ role: 'member' })
+    const tenant = makeTenant({ role })
     renderWithProviders(<SettingsLayout />, {
-      session: makeSession({ tenant, features: ['mcp'], permissions: rulesFor('member') }),
+      session: makeSession({ tenant, features: ['mcp'], permissions: rulesFor(role) }),
     })
     await screen.findByRole('tab', { name: /general/i })
     expect(screen.queryByRole('tab', { name: 'MCP' })).toBeNull()

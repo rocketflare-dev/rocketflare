@@ -74,7 +74,7 @@ export const describeUploadsRoutes = conformance(
       await expectAnswer(host, createUploadRoute, res)
     })
 
-    it('L1 uploads.create: an unknown target is 400; a size over the limit is 413', async () => {
+    it('L1b uploads.create: an unknown target is 400; a size over the limit is 413', async () => {
       const { member } = await org()
       await expectRefusal(
         await callAs(host, createUploadRoute, member, {

@@ -33,7 +33,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, asc, eq, sql } from 'drizzle-orm'
@@ -47,9 +46,6 @@ import { contextualizeDocument } from '../../src/knowledge/documents/internal/co
 import { AiNotConfiguredError } from '../../src/models/internal/errors'
 import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
 import { chunks, documents } from '../../src/schema'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const state: { client: FakeChatClient | null } = { client: null }
 

@@ -2123,3 +2123,158 @@ copies only). The variants combined into one copy (each matrix was its own copy;
 combined brand, config, roles, domain and plugin). The `ROLE_PINS_WRITE` writer on a pins file
 Biome had reflowed by hand in some other way than the three kit files. The symlink tests on Linux
 (macOS only).
+
+## As built: default roles in package tests, and the conformance waiver (`kit/kitfix2`, 2026-12-04)
+
+Two follow-ups to the replant rehearsal's fixes, before 1.0.0 freezes the test kit.
+
+### Part 1: package tests run under the kit's default roles by rule
+
+The "setup-level default, not taken" above is now taken. Every file collected from
+`packages/kit-*/tests/` or `packages/plugin-*/tests/` runs with kit-core's unit carrying the kit's
+default matrix: `withAppRoles(kitRoles, contracts.roles)`, read from kit-core (never the app's
+`@/kit`), so a role the app adds is still present as a copy of its base. The swap is the per-file
+setup `packages/kit-testkit/src/setup/kit-roles.ts`, named last in `setupFiles` of the `api`,
+`api-isolated`, `api-fixtures`, `config`, `config-isolated`, `ui` and `ui-isolated` projects
+(not `driver`, not `kit-only`); the swap itself is the private `file-roles.ts`, which
+`withRoleMatrix` and `withKitDefaultRoles` also use. A `beforeAll` takes the file path from the
+suite (`({}, file) => file.file.filepath`: vitest 5 reads a hook's first parameter as fixtures),
+loads the app, swaps, and an `afterAll` restores. `withRoleMatrix(m)` registers after it and wins.
+
+- **Per-file lines removed** from 117 package test files (the rehearsal's 72 plus those added
+  since).
+- **Opt-outs, `withAppRoleMatrix()`** (new), two files:
+  - `kit-core/tests/config/role-matrix.test.ts` asserts that the matrix the app composed rides on
+    kit-core's unit (`roleMatrixOf(kit.units)` is `kit.roles`). Under the default it would compare
+    a copy; it is about the app's matrix by definition.
+  - `kit-core/tests/config/permissions.test.ts` states what holds "under whatever matrix the app
+    composed" (owner backstops, the platform role's support row). It is run over the app's matrix
+    on purpose, so it proves the app's matrix keeps the invariants.
+- **Left alone**, because they build their own fixture matrix with `withRoleMatrix` or a unit of
+  their own: `admin-member-count`, kit-mcp `mcp`, `role-rules-backstops`, `roles-added-role`,
+  `roles-fixture-app`, `roles-administer-without-reading`, `units-grants`.
+- New tests: `kit-testkit/tests/config/kit-roles-default.test.ts` (the default is in force for a
+  package file, is a copy rather than `kit.roles`, its built-in cells equal `kitRoles`, an added
+  role is kept, `withRoleMatrix` wins, the path rule) and `kit-roles-app-matrix.test.ts` (the
+  opt-out puts `kit.roles` itself in force).
+
+**The scaffold tests** (the ten the rehearsal pinned, plus `agent-runs` and `documents-page`,
+which the heavy matrix below also failed) were each placed. None moved into a package: each tests
+an app page or route as the app composes it.
+
+| Test | Placement |
+|---|---|
+| `api/agent-runs` | acts as `roleThatCan('create', 'AgentRun')`; skips when none |
+| `api/inventory-public-functions` | `roleThatCan('manage', 'Group')` |
+| `ui/api-keys` | a keeper from `roleThatCan('manage', 'ApiKey')`, the hidden case from `roleThatCannot` |
+| `ui/home-documents` | `roleThatCan('create', 'Document')` |
+| `ui/mcp-settings` | tab cases from `roleThatCan` / `roleThatCannot` on `manage McpSettings` |
+| `ui/search-page` | the four member/admin cases from `roleThatCan` / `roleThatCannot` on `manage Document` |
+| `ui/plugin-route-tiers` | the `admin` guard is `manage TenantMember`: `roleThatCannot` / `roleThatCan` |
+| `ui/run-page` | the answerer and requester from `roleWhere` over conditions (`update` on an own run only); the approver from `manage TenantMember` |
+| `ui/documents-page` | a manager, an own-only deleter (`roleWhere`), the groups column per `tenantRoleKeys()` with `roleCan` |
+| `api/route-conformance` | **keeps `withKitDefaultRoles()`**: the route suites act as owner and member and expect the kit's answers, so they prove enforcement; the app's matrix is the roles suite's business |
+| `example-hr/api/policies`, `example-sales/api/example-sales`, `example-sales/api/prompt-visibility` | **keep it**: an example is written against the kit's cells and is deleted or adopted; an app that adopts one rewrites these to its matrix |
+| `ui/people`, `ui/members-access`, `ui/roles-added-role` | **keep it**: tables of the built-in roles' screens (what a role may do to whom), over a stubbed server, so they test the page's code; the app's matrix is the roles suite's, and kit-ui's `member-access-rules` holds the rules per permission |
+
+`withKitDefaultRoles()` therefore stays exported (seven justified app callers). New public helpers in
+`fixtures/roles` (re-exported from `@testkit/integration`): `roleThatCan`, `roleThatCannot`,
+`roleWhere`, `roleCan`, `tenantRoleKeys`, `withAppRoleMatrix`. Tenant roles are ranked by the
+contracts' role order, platform roles left out; `roleThatCan` takes the highest, `roleThatCannot`
+the lowest.
+
+**Proof**, two renamed, fully ejected copies made as `kit.yml` makes one (clone, `rename.mjs my-app
+--domain example.com`, `--lock`, `kit:own --all eject --apply`), from this branch:
+
+| Copy | api | ui | config | driver | cli | typecheck |
+|---|---|---|---|---|---|---|
+| (i) untouched | 254 files, 3508 passed, 2 skipped | 109, 1046 passed, 1 skipped | 231, 3436 passed, 3 skipped | 3, 20 | 18, 285 | green |
+| (ii) heavy matrix | 254 files, 3512 passed, 2 skipped | 109, 1041 passed, 6 skipped | 231, 3438 passed, 3 skipped | 3, 20 | 18, 285 | green |
+
+Copy (ii): member, admin and owner cells changed through `withCells` (member loses `Group`,
+`Invitation`, `AiConfig`, `Prompt`, `Feedback` and keeps only `read` on `Document`, `AgentRun`,
+`Trace`, `KnowledgeFact`; admin reads `ApiKey`, `Group`, `AiConfig`, `Prompt`, `ActivityEvent`
+only, loses `McpSettings` and `Trace`, `Document: read, create`; owner reads only `ApiKey`,
+`McpSettings`, `Document`, loses `Trace`, `AgentRun: read, create`), admin `seesAllRows: false`,
+two added roles (`dispatcher` like member, `auditor` like admin, each with its own cells), and a
+`shipments` domain granting its own subject to four roles with a route. Zero failures. The five
+extra ui skips are cases no role of that app fits, each with its reason (no role manages API keys,
+deletes only its own documents, or answers only its own runs). Before the scaffold tests were
+placed, the same copy failed 9 api tests in 5 files and 21 ui tests in 7.
+
+The package test files that name a built-in role and never carried a per-file line (188 by
+`git grep` of `member|admin|owner` over the package tests at the base, scaffold templates left out;
+the rehearsal's count of 165 used a pattern not recorded; this set is the broadest reading of it)
+were run alone under (ii): api 95 files, 1010 passed; config 70, 1436; ui 16, 228; cli 6, 197;
+evals 1, 4 passed and 1 skipped. Zero failures.
+
+### Part 2: waiving one route conformance case
+
+`RouteHost.waive?: Waivers`, `Readonly<Record<string, Waiver>>` keyed `'<contract> <case id>'`,
+where `Waiver = string | { reason: string; replacedBy: string }` (`conformance/waivers.ts`).
+`conformance()` handles it for any implementation that carries `waive` (`Waivable`), so it is one
+mechanism; only the route suites have a case catalogue. The platform, driver, roles and unit-hooks
+suites prove what the sealed code relies on, so a failure of theirs is a defect, never a choice,
+and a waiver handed to one is refused.
+
+- Checked at registration (the file fails before any test runs), every problem at once: a key that
+  names no case; a reason under 30 characters or five words; the guard rules below.
+- A matched case is skipped with `ctx.skip('waived: <reason>')`, so the reporter prints the reason.
+- A waiver that matched no test fails the suite in `afterAll`; one on a suite whose unit is not
+  composed fails the file.
+- Case ids: the leading token of each written test's name. Four ids two tests shared were split
+  before they become public, so no alias was needed: `route:agents G17b`, `route:auth U8b`,
+  `U10b`, `route:uploads L1b`. The five direct cases without an id were the generated sign-in and
+  API-key cases. They carry `meta.conformanceCase`, `<route id>:sign-in` and
+  `<route id>:session-only`.
+- **Classification** (`conformance/routes/cases.ts`, 134 written cases in 26 contracts): behaviour
+  74, permission 47, authentication 12, tenant isolation 1 (`route:auth U4`, another
+  organisation's session); plus every generated case (175 tests in this app), authentication. A
+  config test fails when a case is marked weaker than its test shows (a 401 at least
+  authentication, a 403 or `feature_disabled` at least permission).
+- **Waivable**: behaviour, with a reason. Permission, only `{ reason, replacedBy }`, where
+  `replacedBy` is an app test file that exists and names the case key. A one-line reason cannot
+  drop an enforcement check, while an app that deliberately widens a route (members may re-embed)
+  can still record it with its proof. Authentication and tenant isolation are refused outright. No
+  reason makes a wrong answer about who is signed in or which organisation they act in safe, and
+  the alternative is a route of the app's own. The refusal says what to do instead.
+- **Public names**: `packages/kit-testkit/ROUTE-CASES.md`, generated by
+  `tests/config/route-cases.test.ts` (`ROUTE_CASES_WRITE=1`), which also keeps the table equal to
+  the suites. Renames go through `ROUTE_CASE_ALIASES` (old key → new key, resolved with a warning
+  for one release), tested with a fixture catalogue. The table starts empty.
+- Tests (`kit-testkit/tests/config/waivers.test.ts`, 11): a waived case is skipped with its reason
+  and the other case runs; an unmatched waiver fails. Both run a fixture suite in a vitest of its
+  own, written under the package's `node_modules/.cache`, because a marker in the tree that no app
+  test runs fails `kit:boundaries`. Also: a short reason is refused; a tenant-isolation,
+  authentication and generated case is refused; a permission case without, with a wrong, and with
+  a real replacement; every problem named at once; an alias resolves.
+
+**Proof in copy (ii).** `PATCH /api/me` changed to ignore a rename (the name from the identity
+provider). `route-conformance.test.ts` failed: `Y2 me.update: the person renamed`, 1 failed, 317
+passed. With
+`waive: { 'route:me Y2': 'Names come from the identity provider: PATCH /api/me ignores a rename and answers the profile' }`
+it is green, 317 passed, 1 skipped, the line reading
+`↓ … Y2 me.update: the person renamed [waived: Names come from the identity provider: …]`, and
+Y1, Y3 and the four sign-in cases of `route:me` still ran. Adding `'route:auth U4'` and a bare
+`'route:members M2'` failed the file before any test ran: `"route:auth U4" proves tenant-isolation
+and is never waived: restore the route so a person acts only in an organisation they belong to. …`
+and `"route:members M2" proves permission enforcement: restore the route's check, or waive it with
+{ reason, replacedBy } …`.
+
+**Freezes at 1.0.0:** `RouteHost.waive`, `Waiver`, `Waivers`, `Waivable` and their rules; every
+case key in `ROUTE-CASES.md` and its guard (a rename only through an alias, a guard only
+tightened); `roleThatCan`, `roleThatCannot`, `roleWhere`, `roleCan`, `tenantRoleKeys`,
+`withAppRoleMatrix`; the rule that a kit package's test runs under the kit's default cells;
+`withKitDefaultRoles()` (kept, for an app's test whose answers are the kit's cells).
+
+**Checks**, at the final commit: `pnpm gate` green (web 7430 passed, 5 skipped; driver 2240, 2
+skipped; driver under neon 20; cli 285; evals 50); `kit:ledger --check` and `--registries`,
+`kit:boundaries`, `kit:thin-pages`, `plugin-api-doc --check`, `release-check --unreleased --base
+kit/1.0-phase-a`, `plugin check example-feature`, `kit:manifest --check` and `gitleaks git` clean.
+Porting notes: `docs/upgrades/unreleased/package-tests-run-under-kit-roles.md` and
+`route-conformance-waivers.md`; `package-tests-hold-in-any-app.md` now points at the first.
+
+**Not verified.** kit.yml's renamed-copy job on this branch (run locally only). A 1.x plugin's
+own tests in a host under a changed matrix (they run under the app's matrix, as before). A
+case's guard is checked against its test only by the 401/403 floor, not by reading what it means.
+U4 was classed by reading its body.

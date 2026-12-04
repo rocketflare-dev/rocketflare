@@ -1,4 +1,3 @@
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   makeSession,
   makeTenant,
@@ -8,9 +7,6 @@ import {
 import { screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { type NavGuard, useNavGuard } from '../../src/hooks/useNavGuard'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const GUARDS: Record<string, NavGuard | undefined> = {
   none: undefined,

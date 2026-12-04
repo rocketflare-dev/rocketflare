@@ -14,8 +14,10 @@
  *   `['agent-run-agui']` — the key the stream owns — untouched.
  */
 
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { roleThatCan, roleThatCannot, roleWhere } from '@rocketflare/kit-testkit/fixtures/roles'
+import { instanceOf } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import { formatDuration, runWaitMs } from '@rocketflare/kit-ui/display/format'
@@ -30,15 +32,13 @@ import {
   fakeRealtimeSocket,
   IDS,
   makeSession,
+  makeTenant,
   paged,
   type RouteTable,
   renderWithProviders,
   requestBody,
   stubFetch,
 } from './helpers/renderWithProviders'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 // The kit's query families as the app's UI assembly merges them: the app's view of the keys.
 const { queryKeys } = kitUi
@@ -196,6 +196,9 @@ function mount(routes: RouteTable = {}, options: { socket?: boolean; session?: o
   return { fetchMock, queryClient }
 }
 
+/** The page mounted as the file's other suites mount it; the action panel's mounts through this. */
+const mountRun = mount
+
 const detailCalls = (fetchMock: ReturnType<typeof stubFetch>) =>
   fetchMock.mock.calls.filter(([input]) => String(input).endsWith(`/api/agents/runs/${RUN_ID}`))
     .length
@@ -326,10 +329,10 @@ describe('RunPage', () => {
     expect(screen.getByText('model turn 0')).toBeInTheDocument()
     expect(screen.getByText('+2.0s')).toBeInTheDocument()
     cleanup()
-    mount(
-      {},
-      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'member' } } }
-    )
+    // Administrator-level is `manage TenantMember`: whoever lacks it in this app's matrix.
+    const reader = roleThatCannot('manage', 'TenantMember')
+    if (!reader) return
+    mount({}, { session: { tenant: makeTenant({ role: reader }) } })
     await screen.findByRole('tab', { name: /Usage/ })
     expect(screen.queryByRole('tab', { name: /Inspect/ })).toBeNull()
   })
@@ -534,8 +537,25 @@ describe('RunPage', () => {
 })
 
 describe('the action panel', () => {
+  /**
+   * Under the app's matrix: the panel's tests act as someone who may answer the run they
+   * requested (`useMayAnswer`), whichever role the app's cells give that to; the two cases about
+   * the requester policy act as someone who may answer their own runs and nobody else's.
+   */
+  const own = (by: string) =>
+    instanceOf('AgentRun', { agentKey: FIXTURE_AGENT, requestedByUserId: by, domain: 'core' })
+  let answerer: RegisteredRole | null = null
+  const mount = (routes: RouteTable = {}, options: { session?: object } = {}) =>
+    mountRun(routes, {
+      session: options.session ?? { tenant: makeTenant(answerer ? { role: answerer } : {}) },
+    })
+  const requesterOnly = () =>
+    roleWhere(a => a.can('update', own(IDS.user)) && !a.can('update', own(IDS.otherUser)))
+
   let restoreSocket = () => {}
-  beforeEach(async () => {
+  beforeEach(async ({ skip }) => {
+    answerer = roleWhere(a => a.can('update', own(IDS.user)))
+    if (!answerer) skip('no role of this app may answer a run it requested')
     restoreSocket = await fakeRealtimeSocket(url => new FakeSocket(url) as unknown as WebSocket)
   })
   afterEach(() => {
@@ -676,13 +696,16 @@ describe('the action panel', () => {
     expect(useToastStore.getState().toasts).toHaveLength(0)
   })
 
-  it('shows a non-approver one sentence, not disabled buttons', async () => {
+  it('shows a non-approver one sentence, not disabled buttons', async ({ skip }) => {
+    // Administrator-level is `manage TenantMember`: whoever lacks it in this app's matrix.
+    const role = roleThatCannot('manage', 'TenantMember')
+    if (!role) return skip('every role of this app is administrator-level')
     mount(
       {
         '/api/agents': agents({ approvers: 'admin' }),
         ...parked(APPROVAL),
       },
-      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'member' } } }
+      { session: { tenant: makeTenant({ role }) } }
     )
     expect(await screen.findByText('Waiting for an administrator to answer.')).toBeInTheDocument()
     // A disabled control with a tooltip is how you tell a member they are second-class.
@@ -694,26 +717,34 @@ describe('the action panel', () => {
   })
 
   it('shows an administrator the form when the agent wants an administrator', async () => {
+    // `owner` always manages its people, so some role of every app is administrator-level.
+    const role = roleThatCan('manage', 'TenantMember') ?? 'owner'
     mount(
       { '/api/agents': agents({ approvers: 'admin' }), ...parked(APPROVAL) },
-      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'admin' } } }
+      { session: { tenant: makeTenant({ role }) } }
     )
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
     expect(screen.queryByText('Waiting for an administrator to answer.')).not.toBeInTheDocument()
   })
 
-  it('shows a member the form when the requester may answer', async () => {
+  it('shows the requester the form when the requester may answer', async ({ skip }) => {
+    const role = requesterOnly()
+    if (!role) return skip('no role of this app answers its own runs and only those')
     mount(
       { '/api/agents': agents({ approvers: 'requester' }), ...parked(APPROVAL) },
-      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'member' } } }
+      { session: { tenant: makeTenant({ role }) } }
     )
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
   })
 
-  it("shows a member the form when the run's agent is no longer listed (the requester policy)", async () => {
+  it("shows the requester the form when the run's agent is no longer listed (the requester policy)", async ({
+    skip,
+  }) => {
+    const role = requesterOnly()
+    if (!role) return skip('no role of this app answers its own runs and only those')
     mount(
       { '/api/agents': { items: [] }, ...parked(APPROVAL) },
-      { session: { tenant: { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'member' } } }
+      { session: { tenant: makeTenant({ role }) } }
     )
     expect(await screen.findByRole('button', { name: 'Approve' })).toBeInTheDocument()
   })

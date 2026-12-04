@@ -222,9 +222,10 @@ checks a raw id with `requireUuid` after it. UI: kit-ui's `AbilityProvider` rebu
 Tests: `apps/web/tests/kit-only/default-matrix.test.ts` asserts every cell above (the kit's own: a
 copy has no kit-only tests); change the table and the test together. What holds under any matrix
 is the roles conformance suite (`@testkit/conformance/roles`, `packages/kit-testkit/src/conformance/roles.ts`),
-which an app runs over its own (`apps/web/tests/api/roles-conformance.test.ts`); a database-backed
-test whose answers are the kit's cells pins them with `withKitDefaultRoles()`
-(`packages/kit-testkit/src/fixtures/roles.ts`). The app's matrix as a table is `docs/roles-table.md`
+which an app runs over its own (`apps/web/tests/api/roles-conformance.test.ts`); every kit package's
+test runs under the kit's cells by rule (`packages/kit-testkit/src/setup/kit-roles.ts`), and an
+app's test asks the matrix for the role that may act (`roleThatCan`,
+`packages/kit-testkit/src/fixtures/roles.ts`). The app's matrix as a table is `docs/roles-table.md`
 (`rolesTable`, `roles-table.ts`; `pnpm web roles:table` writes it, and a config test fails when it
 is stale).
 

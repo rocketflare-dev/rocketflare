@@ -116,9 +116,15 @@ suites on vitest 4, §9 — never part of the gate).
   suite (`@testkit/conformance/roles`, run over the app's matrix by
   `tests/api/roles-conformance.test.ts`) checks what holds under ANY matrix and derives every
   expectation from the matrix it is handed; the kit's default cells are pinned in
-  `tests/kit-only/default-matrix.test.ts`, and a DB-backed kit test whose answers are the kit's
-  cells calls `withKitDefaultRoles()`, so an app that changes a cell or adds a role edits no kit
-  test. The app's matrix is committed as a table (`docs/roles-table.md`, `pnpm web roles:table`;
+  `tests/kit-only/default-matrix.test.ts`, and **every kit package's test runs under the kit's
+  default cells by rule** (`packages/kit-testkit/src/setup/kit-roles.ts`, named in every web
+  project's setup files; the matrix is `kitRoles` from kit-core, never the app's), so an app that
+  changes a cell or adds a role edits no kit test. A package test about the app's own matrix opts
+  out by name (`withAppRoleMatrix()`). The app's own tests run under the app's matrix: one that
+  acts as "someone who may" asks the matrix for the role (`roleThatCan`, `roleThatCannot`,
+  `roleWhere` in `@testkit/integration`) and skips a case no role of the app fits;
+  `withKitDefaultRoles()` in an app test is the exception, with its reason beside it (the
+  examples, the route conformance file, three screen tables of the built-in roles). The app's matrix is committed as a table (`docs/roles-table.md`, `pnpm web roles:table`;
   a config test fails when it is stale). The test kit's builders compile through `buildAbility`
   over the app's units, take any registered `role`, and carry an actor by default (the person on a
   request, the run's requester or the unit's system actor elsewhere). Known gaps: a plugin cannot
@@ -127,9 +133,9 @@ suites on vitest 4, §9 — never part of the gate).
   `isAdmin`) ignores an added role there, and the vendored example plugin's SSO route accepts only
   `admin | member`; the built-in roles' labels and tones are fixed (no app setting renames
   `admin`); the CLI prints the raw key; the kit's route conformance suites assume the kit's
-  default member and run pinned to the kit's cells, and 51 DB-backed kit test files pin the
-  default cells the same way (`withKitDefaultRoles()`), so they test the kit, never the app's
-  matrix — an app's own routes need their own tests; the unit-hooks conformance suite states
+  default member and run under the kit's cells (`withKitDefaultRoles()` in the app's
+  `route-conformance.test.ts`), so they prove enforcement, never the app's matrix — an app's own
+  routes need their own tests; the unit-hooks conformance suite states
   `onJobDropped` and the seed hooks without driving them; a kit release that adds a core subject
   gives it to a narrowed or added role by the kit's default (the planned fail-closed upgrade rule,
   `reviewedAt`, is not built); "administer without reading" is not checked on the kit's admin
@@ -4762,6 +4768,17 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
   `tests/config/platform-*-conformance.test.ts`, `tests/api/{route,roles,units-hooks}-conformance.test.ts`).
   A route the CLI or the UI calls is a `defineRoute` contract (§12); the clients are built from it
   (`callRoute`, `routeUrl`), and a route an app edits must still answer it.
+- **Waiving one route case.** An app that changed a scaffold route's behaviour on purpose waives
+  that one case, never the suite: `RouteHost.waive` maps `'<contract> <case id>'` (the public case
+  names, listed in `packages/kit-testkit/ROUTE-CASES.md`) to a reason. The case is skipped with
+  `waived: <reason>` in the output and every other case runs. A key that names no case, a reason
+  under five words, and a waiver no case matched (renamed, removed, its unit not composed) fail
+  the file. What a case guards decides the rest: a `behaviour` case takes a reason; a `permission`
+  case only `{ reason, replacedBy }`, naming the app's own test that proves the new rule and names
+  the case; an `authentication` or `tenant-isolation` case (every generated sign-in case among
+  them) is refused, the message saying to keep the behaviour. A renamed case keeps its old key for
+  a release (`ROUTE_CASE_ALIASES`). Only the route suites take waivers: the platform, driver,
+  roles and unit-hooks suites prove what the kit's own code relies on.
 
 **Known gaps:** an app cannot read a module's tier (the lists and the ledger are the kit
 repository's); only domains and plugins are checked for what they import; the upgrader does not

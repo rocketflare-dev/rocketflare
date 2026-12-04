@@ -302,7 +302,7 @@ export const describeAgentsRoutes = conformance(
       expect(events.length).toBeGreaterThan(0)
     })
 
-    it('G17 agents.runs.agui.stream: unknown run 404, bad cursor 400, before a frame', async () => {
+    it('G17b agents.runs.agui.stream: unknown run 404, bad cursor 400, before a frame', async () => {
       const { owner } = await org()
       const { id } = await settled()
       await expectRefusal(

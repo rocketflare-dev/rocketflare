@@ -22,13 +22,7 @@ import {
 import { instanceOf } from '@rocketflare/kit-core/permissions/internal/subjects'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { describe, expect, it } from 'vitest'
-import {
-  createTestEnv,
-  setupTestDatabase,
-  stubs,
-  withKitDefaultRoles,
-  withRoleMatrix,
-} from '../../src/integration'
+import { createTestEnv, setupTestDatabase, stubs, withRoleMatrix } from '../../src/integration'
 import {
   makeAgentToolContext,
   makeCronCtx,
@@ -39,8 +33,6 @@ import {
 } from '../../src/unit'
 
 const db = setupTestDatabase()
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 const TENANT = '11111111-1111-4111-8111-111111111111'
 const GROUP = '22222222-2222-4222-8222-222222222222'
 

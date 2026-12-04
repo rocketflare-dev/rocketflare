@@ -30,16 +30,12 @@ import {
   toolJson,
 } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { groupMembers, groups, groupTypes } from '@/db/schema'
 import { defineTool, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const tool = (name: string, extra: object = {}) =>
   defineTool({

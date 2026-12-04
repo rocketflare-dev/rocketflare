@@ -22,15 +22,20 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   `pnpm db:generate --name replant` early when that blocks an item's test (the database item
   then checks and commits it).
 - **The first patch of a package brings all its tests into the gate.** They pin the kit's
-  behaviour; one may pin something the app changed elsewhere (a role cell through `withCells`, a
-  scaffold route, its `appConfig` slice). Right after `kit:own <package> patch --apply`, run the
+  behaviour; one may pin something the app changed elsewhere (a scaffold route, its `appConfig`
+  slice; not a role cell: package tests run under the kit's default cells by rule). Right after `kit:own <package> patch --apply`, run the
   package's tests (`pnpm test api|config packages/<package>/tests`), and carry each failure's
   intent into that package's patch (a role pin re-recorded only for the answers the app changed).
 - **A change of behaviour in a scaffold route** (who may read it, what it answers) also meets the
   route's conformance suite (`apps/web/tests/api/route-conformance.test.ts` runs the test kit's)
   and kit-core's role pins (`packages/kit-core/tests/api/__pins__/`): run both. A conformance case
-  the app no longer meets is the whole suite taken out of the app's run, with its intent kept in an
-  app test (the response shape included).
+  the app no longer meets on purpose is waived, that one case, never the suite: add
+  `'<contract> <case id>': '<what the app changed and why>'` to the host's `waive` in
+  `route-conformance.test.ts` (the keys: `packages/kit-testkit/ROUTE-CASES.md`); every other case
+  keeps running. A `permission` case takes `{ reason, replacedBy: '<the app test proving the new
+  rule, naming the case key>' }`. An `authentication` or `tenant-isolation` case (every
+  `:sign-in` / `:session-only` case among them) cannot be waived: the route keeps that behaviour,
+  so carry the app's change some other way, or stop and ask the person.
 - A role cell changed (`withCells`) regenerates `docs/roles-table.md`: `pnpm web roles:table`. A
   nav item or badge: a UI test that renders the shell (a key the shell refuses fails only there).
 - A carried theme can fail 1.0's contrast floors (`tests/ui/kit-tokens.test.ts`): run it after

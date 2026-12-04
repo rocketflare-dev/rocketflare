@@ -46,7 +46,6 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { agentRunSchema, agentRunWithEventsSchema } from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
@@ -60,9 +59,6 @@ import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
 import { listInterrupts, requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { upsertArtifact } from '../../src/runs/internal/artifacts'
 import { enqueueRun, getRun, listEvents, parkRun } from '../../src/runs/internal/runs'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

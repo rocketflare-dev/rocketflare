@@ -28,7 +28,6 @@ import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { connectMcp, enableMcp, mcpClient, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
@@ -40,9 +39,6 @@ import type { AnyServerPlugin } from '@/plugins/server'
 import type { AgentToolContext } from '../../src/knowledge/tools'
 import { AiNotConfiguredError } from '../../src/models/internal/errors'
 import { overrideResolveChatForTests } from '../../src/models/internal/resolve'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

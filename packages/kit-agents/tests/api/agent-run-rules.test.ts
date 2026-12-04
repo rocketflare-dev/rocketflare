@@ -28,7 +28,6 @@ import {
 } from '@rocketflare/kit-testkit/fixtures/auth'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { eq } from 'drizzle-orm'
@@ -65,9 +64,6 @@ import {
 } from '../../src/runs/run-reads'
 import { resolveStreamCursor } from '../../src/runs/run-stream'
 import { agentStats } from '../../src/runs/stats'
-
-// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
-withKitDefaultRoles()
 
 const db = setupTestDatabase()
 

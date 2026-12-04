@@ -12,7 +12,7 @@ manual: false
 The kit packages' own tests now pass in an app that rebranded, added config keys, changed role cells or added a role, a CLI test helper entry is published, and every kit script runs when started through a symlinked path.
 
 - **Package tests hold in any app.** A sealed package's tests run in an app only when it patches or ejects that package (`TEST_SEALED_PACKAGES`), and some asserted what is true only in the kit repository. Each such assertion went one of three ways:
-  - a package test that expects the kit's default cells now says so with `withKitDefaultRoles()` (`@rocketflare/kit-testkit/fixtures/roles`), so it runs under the kit's matrix whatever the app's is (72 files across kit-agents, kit-ai, kit-core, kit-mcp, kit-ui and plugin-example-feature);
+  - a package test that expects the kit's default cells runs under the kit's matrix whatever the app's is: by rule, with no line in the file (the `package-tests-run-under-kit-roles` note);
   - `packages/kit-core/tests/config/units-grants.test.ts` builds its kit-core unit from a fixture matrix (`createKitCoreUnit(withCells(kitDefaultRoleMatrix(), …))`), not from the app's `@/kit`;
   - `packages/kit-core/tests/config/config-builder.test.ts` now checks that `AppConfig` is the composed config and holds the four package slices (`toExtend`). The exact equality, which only holds while the app's own slice is empty, moved to the kit-only `apps/web/tests/kit-only/config-type.test.ts`;
   - `packages/kit-tools/tests/config/brand-look.test.ts` and `keep-look.test.ts` read the look's hue from the token files instead of assuming the kit's 35. The kit's own hue is pinned in the kit-only `brand-values.test.ts`.
@@ -24,14 +24,13 @@ The kit packages' own tests now pass in an app that rebranded, added config keys
 
 ## How to apply
 
-- Take the kit packages as released. An app that patched or ejected a package keeps its own copy of the changed test files and reapplies the `withKitDefaultRoles()` line where it diverged.
+- Take the kit packages as released. An app that patched or ejected a package keeps its own copy of the changed test files.
 - Take `apps/cli/src/example-sales/index.test.ts` if the app still has the `example-sales` example. Add `"@rocketflare/kit-testkit": "workspace:*"` to `apps/cli/package.json` `devDependencies` and run `pnpm install`. A domain's own CLI test can switch from copied helpers to `@rocketflare/kit-testkit/fixtures/cli`.
 - An app script of its own that guards its `main` by comparing `process.argv[1]` with `import.meta.url` as text has the same defect: compare real paths instead (`isEntry` in `packages/kit-tools/src/repository/repo-paths.mjs` is four lines).
 
 ## Conflicts to expect
 
 - `packages/kit-ui/src/styles/kit.css` → one line, the `--flare` fallback → take the kit's line unless the app tuned it.
-- A package test the app patched → its `withKitDefaultRoles()` line and import → keep the app's edits, add the two lines.
 
 ## Verify
 

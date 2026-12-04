@@ -1271,6 +1271,14 @@ export const LAYOUT = Object.freeze({
         'the direct-upload route table the upload screens’ tests stub, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
       'internal/agent-keys.ts':
         'the closed agent-key type the kit’s own type tests assert against, in three packages: kit-internal, where it was an app test helper',
+      'file-roles.ts':
+        'the one role-matrix swap a test file runs under (the package default and the per-file forms) and the kit’s default matrix, read from kit-core: private, reached through `fixtures/roles` and its setup file',
+      'setup/kit-roles.ts':
+        'the per-file setup that runs every kit package test under the kit’s default role matrix by rule, named last in each web project’s setup files',
+      'conformance/waivers.ts':
+        'waiving one conformance case an app changed on purpose: the waiver’s shape, its checks (a real reason, never a security case) and the stale-waiver failure',
+      'conformance/routes/cases.ts':
+        'every route conformance case by contract and id, with what it guards: the public case names an app waives by, and their aliases after a rename',
     },
   },
 
