@@ -124,12 +124,13 @@ export const KIT = Object.freeze({
   fixedPatterns: [
     /(?<![\w.@/-])rocketflare\.(?!(?:dev|local|json|git|example)\b)(?=[a-z_$])/g,
     /**
-     * The sealed packages' scope, and the contracts package they name: `@rocketflare/kit-*` and
-     * `@rocketflare/shared`. A sealed package is never renamed (its bytes are the same in every
+     * The sealed packages' scope, and the contracts package they name: `@rocketflare/kit-*`,
+     * a plugin built as a package (`@rocketflare/plugin-*`) and `@rocketflare/shared`. A sealed
+     * package is never renamed (its bytes are the same in every
      * app), so the app's imports of it, its `package.json` dependencies and the plugins it
      * installs keep the kit's scope. The app's own packages (`web`, `cli`, `evals`) take its name.
      */
-    /@rocketflare\/(?=kit-[a-z]|shared(?![\w-]))/g,
+    /@rocketflare\/(?=kit-[a-z]|plugin-[a-z]|shared(?![\w-]))/g,
     /**
      * The security-audit runs folder, `~/.rocketflare/security-runs`: the sandbox command (sealed)
      * and the audit's own tools (the app's) must name one folder.

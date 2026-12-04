@@ -1219,7 +1219,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "46fa50ca2e1c93582d088311ece44d2f1ea09b102f7fa01796d610d80b8be7f9",
+      "digest": "ba2715fca8482fb8a889ffa3d97c8f3da7ee7fc4db124d49184abda017dbd6bb",
       "dependencies": {
         "@iarna/toml": "2.2.5",
         "@types/node": "26.6.6",
@@ -1382,7 +1382,7 @@
         "src/setup/dev-ports.d.mts": "47dde9656fb7efaf5c2afdb77c76d7727ede132ba6b8e4b6e4e837a8ec36731c",
         "src/setup/dev-ports.mjs": "dde0cfde3a1d8e8d5f2ad01bed58707efb8a7f4e2e2bb8ccf9bc284d34b98956",
         "src/setup/internal/rename-lib.d.mts": "2839c84db0175d275d285337a9ba11865f72362cf4ffa7e47b61b1986a0bfde8",
-        "src/setup/internal/rename-lib.mjs": "48b9ccb525962d84254a95592d2704da3558f58e087134ada75d48c88b8f9838",
+        "src/setup/internal/rename-lib.mjs": "f8c40b9e3fde9cb625ea9c484b218ec3f0d53ca616eeb64a235e5af0f401d57a",
         "src/setup/prereqs.sh": "83a03ee2fdbe882c6f3b65e4ff787a8f431df6a9fbfc761a6866f15fa6c8f8db",
         "src/upgrade/guidance-split.d.mts": "5d1a1386c6507145e8944ad8da099e4fa090cf5f91f7e9ffa8cb611a382d581a",
         "src/upgrade/guidance-split.mjs": "abdaa4ebb397d19ad91b5be03545f3176ac59829417b64fc30267fe33c5489b7",

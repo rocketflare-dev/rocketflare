@@ -286,6 +286,15 @@ describe('applyReplacements', () => {
     ])
   })
 
+  it('keeps the scope of every sealed package, a plugin package included, and moves the app’s own', () => {
+    const input =
+      "'@rocketflare/kit-core/x' '@rocketflare/plugin-orders/ui' '@rocketflare/shared/errors' '@rocketflare/web' '@rocketflare/plugins'"
+    const { text } = applyReplacements(input, deriveNames('my-app', 'My App'))
+    expect(text).toBe(
+      "'@rocketflare/kit-core/x' '@rocketflare/plugin-orders/ui' '@rocketflare/shared/errors' '@my-app/web' '@my-app/plugins'"
+    )
+  })
+
   it('never rewrites the published plugin catalogue page, while the app domain still moves', () => {
     const input = 'Browse https://rocketflare.dev/plugins; the app is https://app.rocketflare.dev'
     const { text } = applyReplacements(input, deriveNames('acme', 'Acme'))
