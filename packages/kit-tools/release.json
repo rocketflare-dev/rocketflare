@@ -1258,7 +1258,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "df8977a34e1f9645f66f427ca258bc4992ed9883695ef000660361439e5d10a1",
+      "digest": "b32b51322765b40a2fa04a2b23eee9010d87cf892d77fb2d0fd216bfc2c315ec",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1387,7 +1387,7 @@
         "src/plugins/internal/units.d.mts": "b1d7e4671a218fd99bc5b57adf47e063f16ed1570dd8584248e6879e0805929f",
         "src/plugins/internal/units.mjs": "905b30cb9c45d1f8e37442497bcdc8a5110421b8b8e48860ff003cd66f5d4255",
         "src/plugins/package/plugin-package.d.mts": "6eec8388091ab506296c34029eef82ae5a828e10afd104230fd0f059ea3297a6",
-        "src/plugins/package/plugin-package.mjs": "c20aa59e80eaaef31abb6d60fd4d526957665ee25fab64d06a53de837987026d",
+        "src/plugins/package/plugin-package.mjs": "dfd5252e1098eefc174550225ba535d9efff184812de5c724f1229edaa539072",
         "src/plugins/plugin-dev.d.mts": "c24f506a54b2a097c9a245b1e39fbdfb97a2b6351eb9bde303c4659c0df965c2",
         "src/plugins/plugin-dev.mjs": "4b597708dbb0674dae5ec04d2f80b33955ef7dca37807fd934a51ff77b6f2bd5",
         "src/plugins/plugin-shape.d.mts": "b177bed5c87b6427e35d45b4847f61080ad4efad1859a808767bfa5390d39a65",
@@ -1520,7 +1520,7 @@
         "tests/config/plugin-convert.test.ts": "a225a0fc755780bf16550cbdc1e8ba56ef6e147085de27538bd95f6408e8264b",
         "tests/config/plugin-dev.test.ts": "bc8866a4e36401c879d19f625b27bd7347b00cd1af2bbb64408de0bf45cb8211",
         "tests/config/plugin-lib.test.ts": "4d85ee24090e74a7af529ec7a7c7d9cab8dc18e4f2259ddc44b89218c02b27c6",
-        "tests/config/plugin-package-attacks.test.ts": "88d4cce544c0c6be93cb4df0a367e831301e846d6ad03ae5593617b632b9da6a",
+        "tests/config/plugin-package-attacks.test.ts": "b6ab008af7144824c6d37bc32be6d2be33c3abf1d64fce622ebb3753fbcee353",
         "tests/config/plugin-package-commands.test.ts": "54ddad14c5d2cd8ab3fd09082a97e8e3f048d38047a3c779cc702c604df44e5b",
         "tests/config/plugin-packages.test.ts": "23659ba2e225942def99547c2f5996e9ea8a8c06370be093da72724b464413b1",
         "tests/config/plugin-path-containment.test.ts": "a84797b7357adb5eb7d287f999aece4590ac147501e14c9824ed7dfc16b02b59",

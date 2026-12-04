@@ -26,6 +26,7 @@ import {
 } from '../../src/plugins/package/plugin-package.mjs'
 import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
+import type { PluginReleaseManifest } from '../../src/upgrade/release-manifest.mjs'
 import {
   FORMAT,
   formatReleaseManifest,
@@ -120,7 +121,11 @@ function forgeRepo() {
       scaffold: sortedHashes(scaffold),
     }
     edit(manifest)
-    writeFileSync(path.join(dir, 'release.json'), formatReleaseManifest(manifest))
+    // Forged on purpose: an attack may set any value, so the type is the reader's to refuse.
+    writeFileSync(
+      path.join(dir, 'release.json'),
+      formatReleaseManifest(manifest as unknown as PluginReleaseManifest)
+    )
     git('add', '-A')
     git('commit', '-q', '-m', `orders ${version}`)
     git('tag', '-f', `orders-v${version}`)
@@ -221,7 +226,7 @@ describe('a hostile release: where its scaffold may land', () => {
     '.github/workflows/evil.yml',
     '.claude/hooks/evil.sh',
     'scripts/evil.mjs',
-    'apps/web/src/example-hr/evil.ts',
+    'apps/web/src/billing/evil.ts',
     'apps/web/src/plugins/billing/evil.ts',
     'apps/web/src/plugins/orders-x/evil.ts',
     'apps/web/src/worker-evil.ts',
@@ -504,7 +509,7 @@ describe('a patch carried across a plugin release', () => {
     })
     expect(plan.refusals).toEqual([])
     const w = plan.writes.find((x: any) => x.path === `${PKG}/src/server.ts`)
-    const text = Buffer.from(w.bytes).toString('utf8')
+    const text = Buffer.from(w?.bytes ?? '').toString('utf8')
     // The copy keeps 5; the original line carries the app's 50.
     expect(text.indexOf('f5 = 5\n')).toBeLessThan(text.indexOf('f5 = 50'))
     expect(text.match(/f5 = 50/g)).toHaveLength(1)
@@ -718,5 +723,41 @@ describe('a tree plugin whose next release is a package: the read-only report', 
       path: 'packages/plugin-orders/src/contracts/index.ts',
       guessed: false,
     })
+  })
+})
+
+describe('what a later plugin release may add and still install here', () => {
+  it('an unlisted signatures/ folder beside the package is excused and never installed', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    writeFileSync(path.join(repo.root, SUBDIR, 'release.json.sig'), 'x')
+    mkdirSync(path.join(repo.root, SUBDIR, 'signatures'), { recursive: true })
+    writeFileSync(path.join(repo.root, SUBDIR, 'signatures/release.sig'), 'sig\n')
+    rmSync(path.join(repo.root, SUBDIR, 'release.json.sig'))
+    repo.git('add', '-A')
+    repo.git('commit', '-q', '-m', 'sign')
+    repo.git('tag', '-f', 'orders-v1.0.0')
+    const t = app()
+    const plan = planAdd(t, repo)
+    expect(plan.refusals).toEqual([])
+    expect(plan.writes.some((w: any) => w.path.includes('signatures'))).toBe(false)
+  })
+
+  it('an export subpath this kit does not know is a warning, not a failure', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', {
+      ...V100,
+      'package.json': withPkg({
+        exports: {
+          ...JSON.parse(V100['package.json'] as string).exports,
+          './mcp': './src/server.ts',
+        },
+      }),
+    })
+    const t = app()
+    install(t, repo)
+    const findings = packageFindings(t.root, ID)
+    expect(findings.filter(f => f.severity === 'fail')).toEqual([])
+    expect(findings.some(f => f.problem.includes('./mcp'))).toBe(true)
   })
 })

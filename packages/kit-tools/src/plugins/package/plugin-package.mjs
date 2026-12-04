@@ -128,6 +128,11 @@ export const PLUGIN_PACKAGE_EXPORTS = Object.freeze([
 ])
 /** Inside a plugin's folder in its repository, the release notes: beside the package, never installed. */
 const NOTES_DIR = 'docs/upgrades/'
+/**
+ * Reserved beside the package for a later kit's release signatures: excused when unlisted, never
+ * installed, so a release that adds one still installs in an app on this kit.
+ */
+const SIGNATURES_DIR = 'signatures/'
 /** The value an app's `package.json` names an installed plugin package with. */
 export const WORKSPACE_RANGE = 'workspace:*'
 /** How every write of a plugin command is undone: git, since every target is tracked or untracked-not-ignored. */
@@ -306,7 +311,7 @@ export function readPackageRelease(source, { id, version = null }) {
     version,
     label: `${into}/${PLUGIN_RELEASE_FILE}`,
     read: () => readPluginReleaseManifest(source.dir, pkgId),
-    ignore: rel => rel.startsWith(notesAt),
+    ignore: rel => rel.startsWith(notesAt) || rel.startsWith(`${into}/${SIGNATURES_DIR}`),
   })
   problems.push(...checked.problems)
   const out = { id, dir: source.dir, source, manifest: checked.manifest, text: checked.text }
@@ -1980,12 +1985,14 @@ export function packageFindings(root, id, { appOwned = false } = {}) {
     )
   for (const [sub, target] of Object.entries(packageJson.exports ?? {})) {
     const file = typeof target === 'string' ? target : (target?.default ?? target?.types ?? '')
+    // A subpath this kit does not know is a later kit's (or a mistake): never wired, so a warning,
+    // and a release that adds one still checks in an app on this kit.
     if (!PLUGIN_PACKAGE_EXPORTS.includes(sub))
       f(
-        'fail',
+        'warn',
         'export',
         `${into}/package.json`,
-        `exports ${sub}, which is not a plugin subpath`,
+        `exports ${sub}, which is not a subpath this kit wires (nothing imports it)`,
         `one of ${PLUGIN_PACKAGE_EXPORTS.join(', ')}`
       )
     else if (!/^\.\/src\//.test(file) || /\/internal\//.test(file))

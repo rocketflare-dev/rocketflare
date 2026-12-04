@@ -2828,9 +2828,8 @@ agent: `/rf-upgrade`.
   kit's is keyed `kit`) and the lock's `plugins.<id>` row (version, source, the manifest's hash,
   the digest as shipped and as patched, the scaffold as born). `kit:verify`, `kit:own plugin-<id>`
   and the guard treat it as they treat a kit package; a kit upgrade never writes it (13.7). A
-  `packages/plugin-*` folder with neither a release manifest nor a lock row is the app's own
-  plugin: not sealed, not checked. Known gap: `plugin add` does not yet write the manifest and the
-  row, and a kit upgrade cannot yet tell whether a plugin fits the target (13.7).
+  `packages/plugin-*` folder with neither a release manifest, a lock row nor a surface recording it
+  as installed from a release is the app's own plugin: not sealed, not checked.
 
 ### 13.2 `kit:verify`: the seal
 
@@ -4137,7 +4136,13 @@ no `rocketflare-plugin.json`) is a sealed package, handled by
 `packages/kit-tools/src/plugins/package/plugin-package.mjs` through the same `pnpm plugin` commands.
 `add` fetches the folder into the mirror (`.upgrade/plugins/`), checks it against its own
 `release.json` (every file hashes; nothing extra but `docs/upgrades/`; no path that escapes, is a
-case twin, a symlink or ignored), checks the API table, and plans every write before the first: the
+case twin, a symlink, ignored or holds a control character), holds what the release names to the
+plugin's own places (its scaffold only under `apps/web/src/plugins/<id>/`,
+`apps/web/tests/plugins/<id>/` and `apps/cli/src/plugins/<id>/`; its package name
+`@<scope>/plugin-<id>`, equal to its `release.json`'s and no name the workspace or the app's
+dependencies already have; its `scaffold.assembly` files plain paths it ships there; `plugin.json`
+format 1 and no control character in any string), checks the API table against what its code
+imports as well as what its `uses` declares, and plans every write before the first: the
 package byte for byte at `packages/plugin-<id>/`, its `scaffold/` translated and formatted into the
 app (a path the app holds with other bytes refuses, exit 7), one barrel line per subpath it exports
 or file `scaffold.assembly` names (`@rocketflare/plugin-<id>/server`, `…/contracts`, `…/schema`,
@@ -4145,17 +4150,27 @@ or file `scaffold.assembly` names (`@rocketflare/plugin-<id>/server`, `…/contr
 `package.json`, the surface (`anchor` the package's `plugin.json`, `package` its package name) and the
 lock row (`.rocketflare.lock` `plugins.<id>`, its `scaffold` the hashes of the files as written in
 this app). `--apply` writes them deletes-first and records last, so a run killed between two is
-undone by `git checkout -- . && git clean -fd`; then `pnpm install`, the test tiers, the toml
+undone by `git checkout -- . && git clean -fd`. The plan says a release is its author's code (its
+package runs in the Worker, its scaffold tests and its `package.json` install scripts on this
+machine: pnpm runs a workspace package's `postinstall`), shows each script, and lists the
+third-party dependencies it brings (fetched at the install; `release.json` does not cover them).
+Then `pnpm install`, the test tiers, the toml
 declarations, the generated docs and `plugin check`. `upgrade` replaces the package whole, carries
 a `kit:own plugin-<id> patch` with `patchTarget` (refusing, naming hunks), refuses an ejected one,
 and treats the scaffold as `kit:upgrade` does. `remove` deletes the package and the scaffold files
-still as born, unwires, drops the surface and lock row, leaves tables and toml blocks; a file the
+still as born (and lists any git-ignored file deleted with the folder), unwires, drops the surface
+and lock row, leaves tables and toml blocks; a file the
 app changed or added in the plugin's folders, or a patched or ejected package, needs
 `--force-app-owned` (a plugin folder with no surface fails the app's checks). An app's own package (`pnpm plugin add packages/plugin-<id>`)
 has nothing to fetch or verify (`source.repo` `.`, no lock row); `remove` deletes it only with `--force-app-owned`.
 `plugin export <dir> [--check]` writes a package's `uses`/`hashes` and `release.json`.
-**Package known gaps:** a plugin copied as files is not upgraded to its package major (refused, with
-the manual steps: remove, add, `db:generate` expecting nothing); `--local`, `--rehearse`,
+A sealed plugin stays sealed while any of its release manifest, its lock row or a surface recording
+it as installed from a release remains. **Package known gaps:** a plugin copied as files is not
+upgraded to its package major in one step (refused: the refusal lists the tree's files the app
+changed since its release, each diff under `.upgrade/plugins/<id>/to-package/` and its home in the
+package, and whether the package's tables are the tree's, then the steps: remove, add,
+`db:generate`); `--accept-changed` accepts every changed member, not named ones; two plugin commands
+at once on one checkout are not locked against each other; `--local`, `--rehearse`,
 `--continue`, `hostFiles`, `claudeHooks` and `coreEdits` are refused for a package; a lockstep tag is
 read only when it holds `rocketflare-plugin.json` (a package plugin is tagged `<id>-vX.Y.Z`); the
 scaffold is never merged (a changed file gets the release's diff); releases are not signed; the
