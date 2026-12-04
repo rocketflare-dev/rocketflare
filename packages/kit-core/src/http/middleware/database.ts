@@ -13,7 +13,7 @@
  *
  * Test mechanism (no hooks in src/): tests call `app.request(path, init, env, ctx)` with a real
  * `ExecutionContext` mock (@rocketflare/kit-platform-cloudflare/testing/internal/bindings) whose
- * `waitUntil` collects promises, and `tests/helpers/request.ts` awaits them — the production close
+ * `waitUntil` collects promises, and `packages/kit-testkit/src/fixtures/request.ts` awaits them — the production close
  * path runs verbatim. If no ExecutionContext is available (Hono's `executionCtx` getter throws) the
  * close is awaited inline, still after the deferred work.
  *

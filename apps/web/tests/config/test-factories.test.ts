@@ -6,7 +6,7 @@
  */
 import { SLUG_RE, slugify } from '@rocketflare/kit-contracts/org/tenants'
 import { describe, expect, it } from 'vitest'
-import { testTenantSlug, uniqueId } from '../helpers/auth'
+import { testTenantSlug, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
 
 describe('test factory ids', () => {
   it('a factory tenant slug passes SLUG_RE and is slug-stable, every time', () => {

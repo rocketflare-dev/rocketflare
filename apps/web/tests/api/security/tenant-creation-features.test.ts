@@ -25,10 +25,10 @@ import {
   createTestTenantWithUser,
   createTestUser,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testHost } from '../../helpers/entry-points'
-import { RecordingJobsQueue } from '../../helpers/platform'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

@@ -10,7 +10,7 @@
  *
  * Two honest limits. It only fires inside a Claude Code session — a commit typed in a terminal
  * never sees it — and it is advisory: it prints and exits 0. The gate is CI; the hard stop is the
- * tag (`scripts/release-check.mjs`). Change the final `exit 0` to `exit 2` to make it blocking.
+ * tag (`packages/kit-tools/bin/release-check.mjs`). Change the final `exit 0` to `exit 2` to make it blocking.
  *
  * It exits silently in an app rather than the kit: `.rocketflare.json` with an `app` block means
  * somebody's product, and the kit's release discipline is none of its business. It DOES fire in a
@@ -24,10 +24,10 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { MANIFEST_FILE } from './lib/manifest.mjs'
+import { MANIFEST_FILE } from '../packages/kit-tools/src/repository/manifest.mjs'
 import { hookJson } from './lib/nudge-lib.mjs'
-import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
-import { behaviourFiles, recordsPortingNote } from './lib/upgrade-lib.mjs'
+import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
+import { behaviourFiles, recordsPortingNote } from '../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const NOTE = 'docs/upgrades/unreleased.md'
@@ -78,7 +78,7 @@ function main() {
     : staged
 
   if (recordsPortingNote(all)) return
-  // The same predicate `scripts/release-check.mjs --unreleased` applies in CI: this hook exists to
+  // The same predicate `packages/kit-tools/bin/release-check.mjs --unreleased` applies in CI: this hook exists to
   // catch the note BEFORE the gate does, which it can only do by agreeing with it exactly.
   const behaviour = behaviourFiles(all)
   if (behaviour.length === 0) return

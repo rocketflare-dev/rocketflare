@@ -17,10 +17,10 @@ import {
   createTestTenantWithUser,
   sessionCookieHeader,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testPlatform } from '../../helpers/platform'
-import { request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const TWO_LINES = 'Acme\r\nSecond line'

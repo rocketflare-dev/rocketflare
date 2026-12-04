@@ -26,9 +26,9 @@ import {
   REPLANT_RELEASE,
   recordsPortingNote,
   replantNotice,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { listItems, mergeNotes } from '../../../../scripts/release.mjs'
-import { listFragments, unreleasedVerdict } from '../../../../scripts/release-check.mjs'
+import { listFragments, unreleasedVerdict } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

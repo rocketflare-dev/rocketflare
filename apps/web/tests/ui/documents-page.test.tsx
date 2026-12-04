@@ -17,7 +17,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
 import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
-import { withKitDefaultRoles } from '../helpers/roles'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   errorResponse,
   IDS,

@@ -48,8 +48,8 @@ import { loadConfig } from '@/config'
 import { magicLinkTokens, oauthProviders, userSessions, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { issueMagicLinkToken } from '../../../../packages/kit-core/src/identity/sign-in/magic-link'
-import { createTestTenant, createTestUser, uniqueId } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const logger = createLogger({ level: 'silent' })

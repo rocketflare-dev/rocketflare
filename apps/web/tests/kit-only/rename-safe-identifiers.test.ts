@@ -1,5 +1,5 @@
 /**
- * `scripts/rename.mjs` turns every bare kit word into the app's slug, and a slug may be hyphenated
+ * `packages/kit-tools/bin/rename.mjs` turns every bare kit word into the app's slug, and a slug may be hyphenated
  * (`my-app`). In prose and strings that is harmless; as an identifier it is not — `report.my-app =`
  * does not parse, and `report.my-app ?? x` parses as a subtraction and throws at run time. So no
  * kit code may use the kit's name as a property after a dot or as a declared name: use the bracket
@@ -15,8 +15,8 @@ import { execFileSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { isExcluded, KIT } from '../../../../scripts/lib/rename-lib.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { isExcluded, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const CODE = /\.(?:[cm]?[jt]s|tsx)$/
@@ -62,7 +62,7 @@ describe('the kit name is never an identifier in code (a hyphenated slug would n
 /**
  * Source files where a bare kit-name literal is right — renamed to the slug, or kept as the kit's
  * own name — and why. A moving kit package's file is named by package and subpath
- * (`scripts/lib/kit-files.mjs`).
+ * (`packages/kit-tools/src/repository/kit-files.mjs`).
  */
 const BARE_LITERAL_ALLOWED: Record<string, string> = {
   'apps/cli/src/cli.ts': 'the CLI’s command name (`NAMES.bin`) — a bin may be `my-app`',
@@ -70,7 +70,7 @@ const BARE_LITERAL_ALLOWED: Record<string, string> = {
   'apps/web/src/brand.ts': 'the app’s slug (`BRAND.slug`, `APP_SLUG`) — `my-app` by design',
   [kitFile('kit-contracts/registry/internal/name')]:
     'the kit’s own name, fixed in every app (`KIT.fixed`): never renamed',
-  'scripts/plugin.mjs': "the diff translator's fallback names, passed to deriveNames(slug)",
+  'packages/kit-tools/bin/plugin.mjs': "the diff translator's fallback names, passed to deriveNames(slug)",
 }
 
 describe('a bare kit-name string literal in source is a slug, never a snake prefix', () => {

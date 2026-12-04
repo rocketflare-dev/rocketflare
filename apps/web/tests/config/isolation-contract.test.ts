@@ -7,7 +7,7 @@ import {
   isMarkedIsolated,
   looksLikeItNeedsIsolation,
   testDirs,
-} from '../helpers/isolation'
+} from '@rocketflare/kit-testkit/setup/isolation'
 
 /**
  * A file that mocks a module would leak that fake into every later file sharing the `api`

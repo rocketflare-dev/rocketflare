@@ -20,9 +20,9 @@ import {
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { analyse, classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { importTarget, kitFile, kitFiles, kitKeyOf } from '../../../../scripts/lib/kit-files.mjs'
-import { createExportReader } from '../../../../scripts/lib/module-exports.mjs'
-import { resolveSpecifier } from '../../../../scripts/lib/surface.mjs'
+import { importTarget, kitFile, kitFiles, kitKeyOf } from '@rocketflare/kit-tools/repository/kit-files'
+import { createExportReader } from '../../../../packages/kit-tools/src/repository/module-exports.mjs'
+import { resolveSpecifier } from '@rocketflare/kit-tools/plugins/internal/surface'
 import { addedPluginSchemaFiles } from './added-plugins'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')

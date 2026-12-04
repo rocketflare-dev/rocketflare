@@ -9,7 +9,7 @@
  * - a caller's `enqueueRun({ concurrencyKey })` narrows the slot to one active run per key, for
  *   either kind of agent.
  *
- * The fixture agent (`tests/helpers/fixture-agents.ts`) is made non-exclusive here by swapping its
+ * The fixture agent (`packages/kit-testkit/src/fixtures/fixture-agents.ts`) is made non-exclusive here by swapping its
  * `AGENTS` entry for the file, and putting it back after.
  */
 
@@ -25,12 +25,12 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
+import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

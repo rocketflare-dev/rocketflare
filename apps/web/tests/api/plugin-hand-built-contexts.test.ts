@@ -35,11 +35,11 @@ import { loadConfig } from '@/config'
 import { auditEvents, autonomyLimits } from '@/db/schema'
 import { agentCtx, memberCan, type PluginContext, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { FakeChatClient } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT, FIXTURE_FLAG } from '../helpers/fixture-agents'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_FLAG } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 
 const db = setupTestDatabase()
 const originalAgent = AGENTS[FIXTURE_AGENT]

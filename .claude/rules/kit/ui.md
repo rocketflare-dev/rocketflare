@@ -10,8 +10,8 @@ paths:
 
 React 19 + Vite, DaisyUI 5 on Tailwind v4, React Router 7, TanStack Query 5; served as Workers
 Static Assets (SPA fallback). Dev: Vite :3000 proxies `/api`, `/auth`, `/ws` (+ each installed
-plugin's prefixes and aliases, read from its manifest's `dev` block by `scripts/lib/plugin-dev.mjs`) to `wrangler dev` :3001;
-`DEV_UI_PORT` / `DEV_API_PORT` / `DEV_ALLOWED_HOSTS` (`scripts/lib/dev-ports.mjs`). Map,
+plugin's prefixes and aliases, read from its manifest's `dev` block by `packages/kit-tools/src/plugins/plugin-dev.mjs`) to `wrangler dev` :3001;
+`DEV_UI_PORT` / `DEV_API_PORT` / `DEV_ALLOWED_HOSTS` (`packages/kit-tools/src/setup/dev-ports.mjs`). Map,
 providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 
 ## Design tokens, not raw colours
@@ -51,7 +51,7 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
 ## Visual quality
 
 **Before UI work, read `docs/design/DESIGN.md` if it exists** — the app's own visual system wins
-over the defaults below. `pnpm design:lint` checks what a heuristic can see (`scripts/lib/ui-lint.mjs`),
+over the defaults below. `pnpm design:lint` checks what a heuristic can see (`packages/kit-tools/src/design/ui-lint.mjs`),
 and the guard reports it after every edit under `ui/**` or `plugins/*/ui/**`. An earned exception
 is `// ui-allow <rule>: <reason>` on the line above; an allow with no reason is itself a finding.
 
@@ -233,7 +233,7 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
 - kit-ui's `components/chat/` (`Markdown`, `ChatBubble`, `StatRows`) is NOT in the eager `components/shared`
   barrel. Import it by path ONLY from `pages/chat/**`, `pages/agents/**`, `components/agents/**` (reached
   only from those lazy pages) and `pages/documents/DocumentViewPage.tsx`; nothing under `components/shared` may import a markdown
-  renderer (`tests/config/ui-bundle.test.ts` checks the source, and `scripts/check-ui-bundle.mjs`
+  renderer (`tests/config/ui-bundle.test.ts` checks the source, and `packages/kit-tools/bin/check-ui-bundle.mjs`
   checks the built chunks after every `build:ui`). `Markdown` shows images as links
   (`MarkdownImageLink`, also for a plugin's own renderer): text from a model or document must not make the
   browser fetch anything by itself. Model output renders through `Markdown`
@@ -245,13 +245,13 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
   `vite.config.ts` groups what the entry imports statically (`$initial`) into the entry, a
   `vendor` chunk and a `plugins` chunk (each plugin's eager `ui/index.ts` and the contracts it
   reads), so no lazy page joins them, the entry stays the app's, and the count does not move with
-  the import graph. `scripts/check-ui-bundle.mjs` fails above the app's ceilings
+  the import graph. `packages/kit-tools/bin/check-ui-bundle.mjs` fails above the app's ceilings
   (`uiBuildReport({ startUp, views })` in `vite.config.ts`: files and gzip bytes of JavaScript for
   a first visit, and for Home's lazy sections beyond it; a plugin's share and its chunk are not
   counted, nor the stylesheet), on a start-up module only a lazy import reaches, on a plugin's
   module in the entry chunk, and on a second copy of a shared library among the bundle's modules.
   Raise a ceiling only with the reason in the commit. One copy is held at resolution too: a
-  library the app and a UI package share (`UI_SHARED_LIBRARIES`, `scripts/lib/source-roots.mjs`)
+  library the app and a UI package share (`UI_SHARED_LIBRARIES`, `packages/kit-tools/src/repository/source-roots.mjs`)
   is the package's `peerDependency`, and `tests/config/ui-single-copy.test.ts` fails a package
   that resolves its own copy
 - **Visibility (D29)**: `AccessPicker` / `AccessBadge` / `VisibilityModal` are the ONE wording of

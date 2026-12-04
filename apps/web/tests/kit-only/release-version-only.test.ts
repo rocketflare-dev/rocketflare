@@ -13,7 +13,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { versionOnly, versionOnlyProblems } from '../../../../scripts/release-check.mjs'
+import { versionOnly, versionOnlyProblems } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const PARENT = 'b'.repeat(40)
@@ -148,7 +148,7 @@ describe('versionOnly and --version-only, against git', () => {
     spawnSync(
       'node',
       [
-        path.join(REPO_ROOT, 'scripts/release-check.mjs'),
+        path.join(REPO_ROOT, 'packages/kit-tools/bin/release-check.mjs'),
         '--version-only',
         parent,
         '--repo-root',
@@ -223,7 +223,7 @@ describe('versionOnly and --version-only, against git', () => {
   it('needs a commit to compare with (exit 2)', () => {
     const r = spawnSync(
       'node',
-      [path.join(REPO_ROOT, 'scripts/release-check.mjs'), '--version-only'],
+      [path.join(REPO_ROOT, 'packages/kit-tools/bin/release-check.mjs'), '--version-only'],
       {
         encoding: 'utf8',
       }

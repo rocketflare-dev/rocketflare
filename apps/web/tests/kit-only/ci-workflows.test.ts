@@ -12,7 +12,7 @@
  *
  * There is no YAML parser in the workspace, so the jobs are read by indentation (two spaces under
  * `jobs:`), which is all these files use. The `gated` job's decision is `gatedDecision` in
- * `scripts/release-check.mjs`, driven here with a fake API and once for real against a stub `gh`
+ * `packages/kit-tools/bin/release-check.mjs`, driven here with a fake API and once for real against a stub `gh`
  * and a scratch git repository, because its failure mode is the security property: any doubt must
  * mean "gate here". `--version-only` itself is `tests/kit-only/release-version-only.test.ts`.
  * The kit's OWN workflow (kit.yml) is pinned by `tests/kit-only/kit-workflow.test.ts`: a copy has
@@ -24,7 +24,7 @@ import { chmodSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { gatedDecision, successfulCiRuns } from '../../../../scripts/release-check.mjs'
+import { gatedDecision, successfulCiRuns } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const read = (f: string) => readFileSync(path.join(REPO_ROOT, '.github/workflows', f), 'utf8')
@@ -132,7 +132,7 @@ describe('deploy.yml', () => {
 
   it('keeps the kit’s “Anything to deploy?” guard in front of both deploy jobs', () => {
     expect(key(job(DEPLOY, 'guard'), 'name')).toBe('Anything to deploy?')
-    expect(job(DEPLOY, 'guard').join('\n')).toContain('node scripts/release-check.mjs --deployable')
+    expect(job(DEPLOY, 'guard').join('\n')).toContain('node packages/kit-tools/bin/release-check.mjs --deployable')
     expect(key(job(DEPLOY, 'staging'), 'if')).toContain("needs.guard.outputs.deployable == 'true'")
     expect(key(job(DEPLOY, 'production'), 'if')).toContain(
       "needs.guard.outputs.deployable == 'true'"
@@ -148,7 +148,7 @@ describe('deploy.yml', () => {
     expect(gated.join('\n')).toMatch(
       /actions\/checkout@[^\n]+\n\s+with:\n(?:\s+[\w-]+: [^\n]*\n)*\s+fetch-depth: 2/
     )
-    expect(commands(gated)).toEqual(['node scripts/release-check.mjs --gated "$GITHUB_SHA"'])
+    expect(commands(gated)).toEqual(['node packages/kit-tools/bin/release-check.mjs --gated "$GITHUB_SHA"'])
   })
 
   it('calls ci.yml only when there is something to deploy and the commit is not yet gated', () => {
@@ -371,7 +371,7 @@ describe('deploy.yml `gated` step, for real', () => {
     writeFileSync(output, '')
     const p = spawnSync(
       'node',
-      [path.join(REPO_ROOT, 'scripts/release-check.mjs'), '--gated', r.head, '--repo-root', r.dir],
+      [path.join(REPO_ROOT, 'packages/kit-tools/bin/release-check.mjs'), '--gated', r.head, '--repo-root', r.dir],
       {
         cwd: r.dir,
         env: {
@@ -413,7 +413,7 @@ describe('deploy.yml `gated` step, for real', () => {
 })
 
 /**
- * Build once (deployer path, docs/DEPLOYER.md → Build once). `scripts/bundle.mjs` and its tests
+ * Build once (deployer path, docs/DEPLOYER.md → Build once). `packages/kit-tools/bin/bundle.mjs` and its tests
  * (`bundle.test.ts`, `bundle-lib.test.ts`) hold the logic; these pin the wiring that only YAML has.
  */
 describe('deploy.yml build once', () => {
@@ -441,8 +441,8 @@ describe('deploy.yml build once', () => {
     expect(attach.join('\n')).toMatch(/permissions:\n\s+contents: write/)
     const run = commands(attach).filter(c => !c.startsWith('echo '))
     expect(run).toEqual([
-      'node scripts/bundle.mjs attach "bundle/launch-bundle-$BUNDLE_TAG.tgz"',
-      'node scripts/bundle.mjs prune',
+      'node packages/kit-tools/bin/bundle.mjs attach "bundle/launch-bundle-$BUNDLE_TAG.tgz"',
+      'node packages/kit-tools/bin/bundle.mjs prune',
     ])
   })
 
@@ -505,7 +505,7 @@ describe('deploy.yml build once', () => {
 
   it("production's upload tells the deployer whether it sends the bundle's bytes", () => {
     const upload = step(job(DEPLOY, 'production'), 'Hand the build to the deployer')
-    expect(upload).toContain('run: node scripts/deployer.mjs upload')
+    expect(upload).toContain('run: node packages/kit-tools/bin/deployer.mjs upload')
     expect(upload).toContain(`DEPLOYER_SOURCE: ${expr('steps.bundle.outputs.source')}`)
     // Staging always builds: its upload says nothing, so the deployer defaults to `build`.
     const staging = step(job(DEPLOY, 'staging'), 'Hand the build to the deployer')

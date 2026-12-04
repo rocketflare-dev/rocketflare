@@ -16,7 +16,7 @@ import {
   magicLinkEmail,
   sendEmail,
 } from '../../../../packages/kit-core/src/email/outbound'
-import { testPlatform } from '../helpers/platform'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const logger = () => ({ info: vi.fn(), warn: vi.fn(), error: vi.fn() })
 

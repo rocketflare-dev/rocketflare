@@ -24,8 +24,8 @@ import {
   createTestUser,
   linkUserToTenant,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const logger = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never

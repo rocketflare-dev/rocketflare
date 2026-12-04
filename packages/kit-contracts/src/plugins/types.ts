@@ -127,7 +127,7 @@ export const EVENT_NAME_RE = /^[a-z][a-z0-9-]*(\.[a-z0-9][a-z0-9_-]*)+$/
 /**
  * `null` when `name` is an event `pluginId` may declare, else the sentence saying why not: it must
  * be `<pluginId>.<something>`, well formed, and never in the core `kit.` namespace. The same rule
- * `pnpm plugin check` applies to a manifest's `events` (`scripts/lib/plugin-lib.mjs`).
+ * `pnpm plugin check` applies to a manifest's `events` (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`).
  */
 export function eventNameProblem(pluginId: string, name: string): string | null {
   if (name.startsWith('kit.')) return `'${name}' is in the core kit. namespace`

@@ -18,10 +18,10 @@ import {
   requestInterrupt,
   resolveInterrupt,
 } from '../../../../../packages/kit-agents/src/interrupts/interrupts'
-import { ADMIT_ALL, FakeChatClient } from '../../helpers/ai'
-import { createTestTenantWithUser } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 
 const db = setupTestDatabase()
 

@@ -45,9 +45,9 @@ import {
   fragmentProblems,
   noteProblems,
   parseNote,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { releaseLedger } from '../../../../scripts/release.mjs'
-import { checkUnreleasedExports } from '../../../../scripts/release-check.mjs'
+import { checkUnreleasedExports } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const FX = path.join(REPO_ROOT, 'apps/web/tests/kit-only/__ledger_diff_fixture__')

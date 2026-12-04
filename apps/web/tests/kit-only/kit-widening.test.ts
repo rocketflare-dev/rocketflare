@@ -18,13 +18,13 @@ import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
 import { analyse } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { KIT_PACKAGES } from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const WIDE = new Set(['Database', 'AppConfig'])
 /**
- * The two widenings and the egress stub, by file (package and subpath, `scripts/lib/kit-files.mjs`):
+ * The two widenings and the egress stub, by file (package and subpath, `packages/kit-tools/src/repository/kit-files.mjs`):
  * the assertion inside each is the only one allowed.
  */
 const CLIENT = kitFile('kit-core/db/client')
@@ -154,9 +154,9 @@ describe('widenings in the retyped kit packages', () => {
       export function platform(cfg: CoreConfig) { return app.platform(env, cfg as AppConfig) }
     `
     for (const file of [
-      'apps/web/tests/helpers/db.ts',
-      'apps/web/scripts/lib/seed.ts',
-      'apps/evals/kit/providers.ts',
+      'packages/kit-testkit/src/fixtures/db.ts',
+      'packages/kit-tools/src/seed/seed.ts',
+      'packages/kit-evals/src/providers.ts',
       'apps/web/src/platform/cloudflare/platform.ts',
       'apps/web/src/plugins/api/secrets.ts',
     ]) {

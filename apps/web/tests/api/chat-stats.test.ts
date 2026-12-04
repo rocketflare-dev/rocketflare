@@ -14,9 +14,9 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { summariseByModel } from '../../../../packages/kit-ai/src/chat/chat-stats'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 

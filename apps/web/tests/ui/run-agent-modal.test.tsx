@@ -18,7 +18,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { formFor } from '@/ui/pages/agents/forms'
 import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import {
   errorResponse,
   IDS,
@@ -30,7 +30,7 @@ import {
 } from './helpers/renderWithProviders'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(await importOriginal())
 )
 
 /** A plugin's hand-written form for the second fixture agent: one text box, posted as `{ topic }`. */

@@ -18,8 +18,8 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
-import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
+import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
 
 const REPO = path.join(import.meta.dirname, '../../../..')
 const SRC = path.join(REPO, 'apps/web/src')
@@ -33,7 +33,7 @@ interface Allowed {
 
 /**
  * `file: role` → how many comparisons with that name the file holds, why each stays. A kit file is
- * named by package and subpath (`scripts/lib/kit-files.mjs`), so an entry holds wherever it is.
+ * named by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`), so an entry holds wherever it is.
  */
 const ALLOWED: Record<string, Allowed> = {
   'kit-core/http/middleware/internal/permissions: owner': {

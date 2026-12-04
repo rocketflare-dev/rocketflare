@@ -1,6 +1,6 @@
 # Adapt — the rows that need a person
 
-`scripts/rename.mjs` prints these as "Careful rows (a)–(f)" and fixes what is mechanical. Walk
+`packages/kit-tools/bin/rename.mjs` prints these as "Careful rows (a)–(f)" and fixes what is mechanical. Walk
 them in order after the rename has run, then (g) — which the script does not print — when this app
 has a plugin installed. Paths are repository-relative; `<slug>` / `<snake>` /
 `<UPPER>` are the names the script printed on its first line (`my-app` / `my_app` / `MY_APP`).
@@ -168,7 +168,7 @@ names go in `apps/web/.dev.vars`.
 
 **What to check.** A plugin is a git repository copied into this app, and it is written in the
 **kit's** vocabulary — `@rocketflare/shared`, `rocketflare_app`, the kit's own name in strings and
-comments. `scripts/rename.mjs` walks every tracked file, so a plugin's three directories are
+comments. `packages/kit-tools/bin/rename.mjs` walks every tracked file, so a plugin's three directories are
 renamed exactly like core code; the dry-run table shows them as ordinary file rows under
 `apps/web/src/plugins/<id>/`, not as a group of their own. What matters here is that it actually
 reached them, because a missed import is a `typecheck` failure with a confusing message

@@ -13,7 +13,7 @@
  */
 import { describe, it } from 'vitest'
 import { describeEval } from 'vitest-evals'
-import { evalEmbeddings, judgeHarness, listCorpora, loadCorpus, skipEvals } from '../../kit'
+import { evalEmbeddings, judgeHarness, listCorpora, loadCorpus, skipEvals } from '@rocketflare/kit-evals'
 import {
   ConflictsCaught,
   type FactsCase,
@@ -22,7 +22,7 @@ import {
   Precision,
   Recall,
   WinnerAccuracy,
-} from '../../kit/facts'
+} from '@rocketflare/kit-evals/facts'
 
 const corpora = listCorpora()
   .map(name => loadCorpus(name))

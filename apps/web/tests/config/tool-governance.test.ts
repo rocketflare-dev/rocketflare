@@ -41,8 +41,8 @@ import {
   governanceProblems,
   staticTrifectaFindings,
   unitToolDeclarations,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { testHost } from '../helpers/entry-points'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const tool = (name: string, extra: Partial<Tool> = {}): Tool =>
   ({

@@ -44,11 +44,11 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { analyse, classifyFile, compileMap } from './kit-boundaries.mjs'
-import { kitFile } from './kit-files.mjs'
+import { kitFile } from '../../packages/kit-tools/src/repository/kit-files.mjs'
 import { subpathOf } from './kit-packages.mjs'
 import { packageEntries } from './ledger-entries.mjs'
 import { createProgram, loadTypeScript } from './ledger-hash.mjs'
-import { LEDGER_ENTRIES } from './surface.mjs'
+import { LEDGER_ENTRIES } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 

@@ -7,7 +7,7 @@
 
 import { MAX_JSON_BODY_BYTES } from '@rocketflare/kit-core/http/middleware/body-limit'
 import { describe, expect, it, vi } from 'vitest'
-import { request } from '../../helpers/request'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 vi.mock('@/plugins/server', async importOriginal => {
   const actual = await importOriginal<typeof import('@/plugins/server')>()

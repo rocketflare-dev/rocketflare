@@ -1,5 +1,5 @@
 /**
- * The demo seed's run timelines (`scripts/lib/seed-run-events.ts`), read through the REAL timeline
+ * The demo seed's run timelines (`packages/kit-tools/src/seed/seed-run-events.ts`), read through the REAL timeline
  * model: a seeded run must show the steps its output claims, in the shapes the runtime records,
  * and a failed or cancelled one must stop where it stopped — never a bare Started → Finished.
  */
@@ -16,7 +16,7 @@ import {
   pastRunEvents,
   type SeedRunEvent,
   seedEvent,
-} from '../../scripts/lib/seed-run-events'
+} from '../../../../packages/kit-tools/src/seed/seed-run-events'
 
 const START = Date.UTC(2026, 0, 1)
 const toTimeline = (events: SeedRunEvent[]): TimelineEvent[] =>

@@ -60,8 +60,8 @@ import { SERVER_PLUGINS, serverPlugins } from '@/plugins/server'
 import { UI_PLUGINS, uiPlugins } from '@/plugins/ui'
 import { serverUnits } from '@/units/server'
 import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
-import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
+import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { pluginSurfaces, readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import {
   DECLARED_ENTRIES,
   deepImportIssue,
@@ -86,7 +86,7 @@ import {
   uploadLimitIssues,
   uploadPathIssues,
   uploadTargetIssues,
-} from '../helpers/plugins'
+} from '@rocketflare/kit-testkit/fixtures/plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

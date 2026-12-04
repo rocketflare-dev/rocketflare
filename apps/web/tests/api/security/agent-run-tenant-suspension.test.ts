@@ -32,11 +32,11 @@ import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testHost } from '../../helpers/entry-points'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
-import { json, request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

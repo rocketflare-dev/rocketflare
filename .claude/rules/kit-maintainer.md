@@ -42,7 +42,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   `scripts/lib/kit-layout.mjs` gives the file; `movedPathOf` is the one lookup). A new
   module meant for callers joins its package's list in its group, in the same commit as its first
   importer from outside. A plugin imports only the declared plugin entries; a published plugin's
-  known deep import is recorded in `PUBLISHED_PLUGIN_CROSSINGS` (`scripts/lib/surface.mjs`) with
+  known deep import is recorded in `PUBLISHED_PLUGIN_CROSSINGS` (`packages/kit-tools/src/plugins/internal/surface.mjs`) with
   its reason and the release it is recorded `through`, never in a baseline. After a change to a
   plugin entry, run `pnpm kit:ledger` (it also writes `docs/ledger/plugin-entries.json`) and then
   `pnpm plugin export example-feature --in-place`: the reference manifest's `hashes` are pinned.
@@ -75,7 +75,7 @@ move the work into kit-ui (`packages/kit-ui/src/hooks/`, `components/` or `displ
   keep an import out of the lint hides the dependency and is not accepted.
 - The package map is `scripts/lib/kit-packages.mjs`. Moving a file between packages usually means
   changing the map, not the path.
-- Where source lives is `scripts/lib/source-roots.mjs`, and every guard reads it: a new guard that
+- Where source lives is `packages/kit-tools/src/repository/source-roots.mjs`, and every guard reads it: a new guard that
   scans source takes its roots from there (`sourceRoots()`, or `sourceFiles()` in tests) and
   proves the package case on a fixture tree, never a hard-coded `apps/web/src`.
 - A package file never imports `@/`, `@testkit` or a path out of its package: the lint reports it
@@ -104,7 +104,7 @@ module, the generated files and their commands, and each `kit:boundaries` line:
 - `docs/plans/hybrid-kit-1-0-step-5.md` holds the platform and units design with an "as built"
   note per slice.
 - A slice that touches the platform seam is verified on the real artefact as well as by tests:
-  `pnpm seed` under plain Node, and `node scripts/wrangler-dev.mjs` on a free port. The test
+  `pnpm seed` under plain Node, and `node packages/kit-tools/bin/wrangler-dev.mjs` on a free port. The test
   runner aliases `cloudflare:workers`, so an import mistake passes every test.
 - A change to access-control code proves its tests with mutations and reports the table.
 

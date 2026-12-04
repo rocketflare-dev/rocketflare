@@ -8,7 +8,7 @@
  */
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { packageEntries } from '../../../../scripts/lib/ledger-entries.mjs'
 import {
   createLedgerHasher,

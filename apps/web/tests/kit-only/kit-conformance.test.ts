@@ -25,7 +25,7 @@ import {
   updatedBaseline,
 } from '../../../../scripts/lib/kit-conformance.mjs'
 import type { ContractDeclaration } from '../../../../scripts/lib/kit-conformance-contracts.d.mts'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 /** A template literal's hole, as a route literal is written. */
@@ -47,7 +47,7 @@ describe('the conformance rule over this checkout', () => {
     const suites = run.markers.filter(m => m.id === 'database:driver')
     expect(suites).toHaveLength(3)
     for (const s of suites) {
-      expect(s.file).toBe('apps/web/tests/kit/conformance/database.ts')
+      expect(s.file).toBe('packages/kit-testkit/src/conformance/database.ts')
       expect(s.runBy.length).toBeGreaterThan(0)
       for (const f of s.runBy) expect(f).toMatch(/^apps\/web\/tests\/driver\/.+\.test\.ts$/)
     }

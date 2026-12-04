@@ -12,7 +12,7 @@ import {
   ciPluginEntries,
   readCiPlugins,
 } from '../../../../scripts/default-plugins.mjs'
-import { defaultPluginEntryProblems } from '../../../../scripts/lib/upgrade-lib.mjs'
+import { defaultPluginEntryProblems } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))

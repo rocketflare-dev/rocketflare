@@ -18,10 +18,10 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { createApp } from '@/api/index'
 import { kit } from '@/kit'
-import { aguiFrames, FakeChatClient } from '../helpers/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

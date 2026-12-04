@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/units.mjs` — the boundary check over plugins and domains — against fixture trees,
+ * `packages/kit-tools/src/plugins/units.mjs` — the boundary check over plugins and domains — against fixture trees,
  * one fault each: an internal import across domains, an undeclared dependency (a failure on a
  * domain, a warning on a plugin), dependsOn naming a plugin, a cycle, direct
  * table use (a warning), id and table collisions between a plugin and a domain, the examples'
@@ -23,7 +23,7 @@ import {
   unitFindings,
   unitIdProblem,
   unwrappedPublicExports,
-} from '../../../../scripts/lib/units.mjs'
+} from '../../../../packages/kit-tools/src/plugins/units.mjs'
 
 const roots: string[] = []
 afterEach(() => {

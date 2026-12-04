@@ -12,9 +12,9 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { oauthProviders } from '@/db/schema'
-import { createTestSession, createTestTenantWithUser, uniqueId } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { request } from '../../helpers/request'
+import { createTestSession, createTestTenantWithUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const realFetch = globalThis.fetch

@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/bundle-lib.mjs` — build once, deploy twice (docs/DEPLOYER.md → Build once): the
+ * `packages/kit-tools/src/deploy/bundle-lib.mjs` — build once, deploy twice (docs/DEPLOYER.md → Build once): the
  * bundle the staging job packs, the checks the production job runs before deploying its bytes, and
  * the two workflow decisions (where production's build comes from; what staging does with the
  * tag's release). The `config` project: no database, no network.
@@ -32,7 +32,7 @@ import {
   unpackBundle,
   untar,
   verifyBundle,
-} from '../../../../scripts/lib/bundle-lib.mjs'
+} from '../../../../packages/kit-tools/src/deploy/bundle-lib.mjs'
 
 const TOML = [
   'name = "app-staging"',
@@ -158,7 +158,7 @@ describe('bundleDigest', () => {
 
 describe('payloadDigest', () => {
   const b64 = (bytes: Buffer) => bytes.toString('base64')
-  /** The upload body `scripts/deployer.mjs` builds from the same two build outputs. */
+  /** The upload body `packages/kit-tools/bin/deployer.mjs` builds from the same two build outputs. */
   const payload = () => ({
     modules: Object.fromEntries(
       Object.entries(worker())

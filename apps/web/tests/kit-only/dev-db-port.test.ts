@@ -1,5 +1,5 @@
 /**
- * `apps/web/scripts/dev-db.mjs up` and the port it publishes the dev database on, run for real
+ * `packages/kit-tools/bin/dev-db.mjs up` and the port it publishes the dev database on, run for real
  * against a throwaway tree with a fake `docker` on PATH. A field report: `.dev.vars` carried
  * :5682, which the old scan (5432–5451 only) never probed, so it read as "taken by something
  * else" and the database moved, silently, onto :5432 — another project's container. A chosen port
@@ -41,8 +41,8 @@ function makeTree(port: number | null, published = '') {
   cpSync(path.join(REPO_ROOT, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true })
   mkdirSync(path.join(root, 'apps/web/scripts'), { recursive: true })
   cpSync(
-    path.join(REPO_ROOT, 'apps/web/scripts/dev-db.mjs'),
-    path.join(root, 'apps/web/scripts/dev-db.mjs')
+    path.join(REPO_ROOT, 'packages/kit-tools/bin/dev-db.mjs'),
+    path.join(root, 'packages/kit-tools/bin/dev-db.mjs')
   )
   writeFileSync(path.join(root, 'apps/web/docker-compose.dev.yml'), 'services: {}\n')
   writeFileSync(path.join(root, 'apps/web/.dev.vars.example'), `DATABASE_URL=${url(5432)}\n`)
@@ -68,7 +68,7 @@ function up(
   return new Promise<{ status: number; out: string }>(resolve => {
     const child = spawn(
       process.execPath,
-      [path.join(tree.root, 'apps/web/scripts/dev-db.mjs'), 'up', '--json', ...args],
+      [path.join(tree.root, 'packages/kit-tools/bin/dev-db.mjs'), 'up', '--json', ...args],
       {
         cwd: path.join(tree.root, 'apps/web'),
         env: { ...process.env, DEV_DB_PORT: '', ...env, PATH: `${tree.bin}:${process.env.PATH}` },

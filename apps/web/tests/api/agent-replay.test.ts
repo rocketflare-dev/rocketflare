@@ -51,11 +51,11 @@ import {
   aiUsage,
 } from '@/db/schema'
 import { effectKey } from '../../../../packages/kit-agents/src/runtime/keys'
-import { FakeChatClient, type FakeScript } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
+import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 

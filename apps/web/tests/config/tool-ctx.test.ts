@@ -10,7 +10,7 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { toolCtx } from '@/plugins/api'
-import { testPlatform } from '../helpers/platform'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const env = createTestEnv()
 const cfg = loadConfig(env)

@@ -16,9 +16,9 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testPlatform } from '../helpers/platform'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const db = setupTestDatabase()
 

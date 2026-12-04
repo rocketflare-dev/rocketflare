@@ -24,7 +24,7 @@ import { MemoryRouter } from 'react-router'
 import { vi } from 'vitest'
 import { kit } from '@/kit'
 import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
-import { needTestKitUi, testAppKitUi } from '../../helpers/test-app'
+import { needTestKitUi, testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
 import {
   createTestQueryClient,
   type FetchLike,
@@ -34,11 +34,11 @@ import {
   notFoundResponse,
   type ProviderOptions,
   stubSessionFetch,
-} from '../../helpers/ui'
+} from '@rocketflare/kit-testkit/fixtures/ui'
 
 // The fixtures that need no app are the test kit's; this file re-exports them, so a test imports
 // the whole harness from one place.
-export * from '../../helpers/ui'
+export * from '@rocketflare/kit-testkit/fixtures/ui'
 
 // The app's UI assembly is what every render mounts: load it before the file's tests run.
 needTestKitUi()

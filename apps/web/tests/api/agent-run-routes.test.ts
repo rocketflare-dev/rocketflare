@@ -1,6 +1,6 @@
 // @vitest-fixture-agents
 /**
- * `/api/agents` for any agent, on the fixture agent (`tests/helpers/fixture-agents.ts`): the
+ * `/api/agents` for any agent, on the fixture agent (`packages/kit-testkit/src/fixtures/fixture-agents.ts`): the
  * enqueue handoff — 202 + a `queued` row + a Workflow instance recorded on the stub binding (id =
  * run id, params `{ runId, tenantId }`); exclusive dedupe (same run back with
  * `deduplicated: true`, 409 `agent_run_active` only with `?strict=1`); input validated against the
@@ -34,11 +34,11 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

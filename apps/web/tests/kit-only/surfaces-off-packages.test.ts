@@ -18,9 +18,9 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { classifyFile, compileMap } from '../../../../scripts/lib/kit-boundaries.mjs'
 import { KIT_PACKAGES, SPLIT } from '../../../../scripts/lib/kit-packages.mjs'
-import { readManifest } from '../../../../scripts/lib/manifest.mjs'
-import { appDomainIds } from '../../../../scripts/lib/units.mjs'
-import { matchesAny } from '../../../../scripts/lib/upgrade-lib.mjs'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/units.mjs'
+import { matchesAny } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
@@ -96,12 +96,12 @@ describe('surfaces and sealed packages', () => {
 
   it('name only these files of the packages that move later (a list that only shrinks)', () => {
     expect(lines).toEqual([
-      'feature-agents paths apps/web/scripts/lib/agent-replay.ts -> kit-tools',
-      'feature-evals anchor apps/evals/kit/index.ts -> kit-evals',
+      'feature-agents paths packages/kit-tools/src/dev/agent-replay.ts -> kit-tools',
+      'feature-evals anchor packages/kit-evals/src/index.ts -> kit-evals',
       'feature-evals paths apps/evals/** -> kit-evals',
-      'demo-seed anchor apps/web/scripts/lib/seed.ts -> kit-tools',
-      'demo-seed paths apps/web/scripts/lib/seed.ts -> kit-tools',
-      'demo-seed registries apps/web/scripts/lib/seed.ts#seedDemo -> kit-tools',
+      'demo-seed anchor packages/kit-tools/src/seed/seed.ts -> kit-tools',
+      'demo-seed paths packages/kit-tools/src/seed/seed.ts -> kit-tools',
+      'demo-seed registries packages/kit-tools/src/seed/seed.ts#seedDemo -> kit-tools',
     ])
   })
 

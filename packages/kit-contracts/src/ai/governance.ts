@@ -125,7 +125,7 @@ export type InventoryAgent = z.infer<typeof inventoryAgentSchema>
 /**
  * One function a unit publishes to the others (`definePublic`, in a domain's `public.ts` or a
  * plugin's server entry), and the units whose code imports it. Read from source by the boundary
- * check's parser (`scripts/unit-doors.mjs`), so it is exactly what the gate saw.
+ * check's parser (`packages/kit-tools/bin/unit-doors.mjs`), so it is exactly what the gate saw.
  */
 const inventoryPublicFunctionSchema = z.object({
   name: z.string(),

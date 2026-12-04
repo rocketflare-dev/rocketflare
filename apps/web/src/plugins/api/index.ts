@@ -4,7 +4,7 @@
  * `import { requestCtx, createRouter, validate } from '@/plugins/api'` and that is the whole of it.
  * Everything a plugin needs at RUNTIME arrives through an injected context; everything it needs to
  * NAME (a `Database` in its own service signature, a `Tool`, an `AccessScope`) is a type re-exported
- * here. The enforcement rule in `tests/helpers/plugins.ts` is the sentence this file makes true:
+ * here. The enforcement rule in `packages/kit-testkit/src/fixtures/plugins.ts` is the sentence this file makes true:
  * *a plugin imports only from declared entries, and receives everything else as injected context.*
  *
  * **This file is the APP's (shell), over the plugin SDK** (every other `plugins/api/*` file, whose

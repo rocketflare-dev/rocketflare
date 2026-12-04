@@ -16,10 +16,10 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { connectMcp, mcpClient, mcpTestEnv } from '../helpers/mcp'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { connectMcp, mcpClient, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

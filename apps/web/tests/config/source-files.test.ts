@@ -1,5 +1,5 @@
 /**
- * `sourceFiles()` (`tests/helpers/source-files.ts`) — the list every source scanner reads, the
+ * `sourceFiles()` (`packages/kit-testkit/src/fixtures/source-files.ts`) — the list every source scanner reads, the
  * tenant-query scanner among them. A new file nobody has `git add`ed yet must be in it (it was
  * silently skipped), an ignored one must not, and a file deleted on disk but still in the index
  * must not either; and a file that moved into a workspace package (`packages/kit-*`,
@@ -10,7 +10,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { sourceFiles } from '../helpers/source-files'
+import { sourceFiles } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 const root = mkdtempSync(path.join(tmpdir(), 'source-files-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))

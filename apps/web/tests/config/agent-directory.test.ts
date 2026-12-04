@@ -34,8 +34,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { approversFor } from '../../../../packages/kit-agents/src/runs/visibility'
-import { importTarget, kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
-import { testHost } from '../helpers/entry-points'
+import { importTarget, kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const SUBMITTED = 'handmade.form.submitted'
 
@@ -150,7 +150,7 @@ const BARREL = path.join(SRC, 'plugins/api/index.ts')
 /** Each allowed importer of the registry, with why. Nothing else under the trees scanned may. */
 const ALLOWED = new Map([[BARREL, 'the shell barrel: the zero-context plugin API members']])
 
-/** Absolute paths of a kit folder's files (`scripts/lib/kit-files.mjs`), in place or moved. */
+/** Absolute paths of a kit folder's files (`packages/kit-tools/src/repository/kit-files.mjs`), in place or moved. */
 const kitTree = (key: string | string[]) =>
   kitFiles(key, { match: /\.tsx?$/ }).map(f => path.join(REPO, f))
 

@@ -45,9 +45,9 @@ import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { activityEvents, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
+import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const db = setupTestDatabase()
 

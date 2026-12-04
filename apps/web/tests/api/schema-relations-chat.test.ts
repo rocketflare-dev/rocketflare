@@ -8,8 +8,8 @@ import { type ConversationRow, conversations } from '@rocketflare/kit-ai/schema'
 import { eq } from 'drizzle-orm'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { tenants, users } from '@/db/schema'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 

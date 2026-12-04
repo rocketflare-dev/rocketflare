@@ -1,7 +1,7 @@
 /**
  * The app's brand as plain data: what the kit shows before the deployment's `[vars]` answer, and
  * the domain of the seeded development accounts. The app's own file, written by the rename
- * (`scripts/rename.mjs`) and edited by hand after it; nothing else names these values.
+ * (`packages/kit-tools/bin/rename.mjs`) and edited by hand after it; nothing else names these values.
  *
  * - `slug` is the app's machine name, the one the rename was given. The server reads it as
  *   `APP_SLUG` (`src/config.ts`) and derives two names from it: the jobs queue it consumes

@@ -31,17 +31,17 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { type AgentRunRow, agentRunEvents, agentRuns } from '@/db/schema'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { splitSseFrames } from '../helpers/ai'
+import { splitSseFrames } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 

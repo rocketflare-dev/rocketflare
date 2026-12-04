@@ -12,10 +12,10 @@ import { domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
 import { perTenantTask } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { createTestTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { runCron, SCHEDULED_TASKS } from '../helpers/entry-points'
-import { withServerPlugins } from '../helpers/server-plugins'
+import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { runCron, SCHEDULED_TASKS } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 /**
  * A fixture unit with tasks on an expression nothing else registers, so a tick of it runs only

@@ -3,7 +3,7 @@
  * gate's `typecheck` step, with no app alias and no ambient app types. The step is
  * `pnpm typecheck`, the root script `pnpm -r typecheck`: it runs every package's own `typecheck`
  * script and silently skips a package that has none, so `packageTypecheckProblems`
- * (`scripts/lib/source-roots.mjs`) holds each package to a script and a `tsconfig.json` that stand
+ * (`packages/kit-tools/src/repository/source-roots.mjs`) holds each package to a script and a `tsconfig.json` that stand
  * alone. A checkout with no packages (every app so far) has nothing to hold. The proof that the
  * gate's own command then fails a package importing `@/db/client`, which the app's typecheck lets
  * through, is the kit's (`tests/kit-only/package-typecheck-gate.test.ts`).
@@ -17,7 +17,7 @@ import {
   allPackageTypecheckProblems,
   packageOfPath,
   packageTypecheckProblems,
-} from '../../../../scripts/lib/source-roots.mjs'
+} from '@rocketflare/kit-tools/repository/source-roots'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const roots: string[] = []

@@ -1,6 +1,6 @@
 /**
- * The suite runs on this checkout's own database (`scripts/lib/test-db.mjs`): `vitest.config.ts`
- * pointed `DATABASE_URL` at it and `tests/setup.ts` created it, labelled with the checkout's path
+ * The suite runs on this checkout's own database (`packages/kit-tools/src/gate/test-db.mjs`): `vitest.config.ts`
+ * pointed `DATABASE_URL` at it and `packages/kit-testkit/src/setup/setup.ts` created it, labelled with the checkout's path
  * for `pnpm test:db:prune`. A remote target (a Neon gate branch), or a `DATABASE_URL` naming another
  * database than `.env.test`'s, is the database as given, and this file says so instead.
  */
@@ -14,8 +14,8 @@ import {
   checkoutPath,
   ENV_TEST_FILE,
   envTestDatabaseName,
-} from '../../../../scripts/lib/test-db.mjs'
-import { setupTestDatabase } from '../helpers/db'
+} from '@rocketflare/kit-tools/gate/test-db'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const remote = process.env.TEST_DATABASE_EPHEMERAL === '1'

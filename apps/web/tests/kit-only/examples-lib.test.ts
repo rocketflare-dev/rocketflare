@@ -1,5 +1,5 @@
 /**
- * `pnpm examples` (`scripts/lib/examples-lib.mjs`): which examples a checkout has and what needs
+ * `pnpm examples` (`packages/kit-tools/src/plugins/examples-lib.mjs`): which examples a checkout has and what needs
  * what, the removal plan (refused whole when a dependent would be left behind, a kept surface is
  * named or an id is unknown; an optional feature with a recipe by name only), and the six edit
  * kinds applied to source — each idempotent, each
@@ -23,8 +23,8 @@ import {
   renderPlan,
   translateEdit,
   writePlan,
-} from '../../../../scripts/lib/examples-lib.mjs'
-import { deriveNames, KIT } from '../../../../scripts/lib/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/plugins/examples-lib.mjs'
+import { deriveNames, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const roots: string[] = []
 afterEach(() => {

@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/dev-ports.mjs` — the one reader of the local dev ports that Vite, the dev
+ * `packages/kit-tools/src/setup/dev-ports.mjs` — the one reader of the local dev ports that Vite, the dev
  * supervisor, the bootstrap and the seed share. Unset means the kit's :3000 (UI) / :3001 (API), so
  * an existing checkout behaves exactly as before; the shell beats `apps/web/.dev.vars`; a value
  * that is not a port throws rather than silently landing on a default.
@@ -13,7 +13,7 @@ import {
   devPorts,
   resolveDevAllowedHosts,
   resolveDevPorts,
-} from '../../../../scripts/lib/dev-ports.mjs'
+} from '@rocketflare/kit-tools/setup/dev-ports'
 
 describe('resolveDevPorts', () => {
   it('defaults to 3000 / 3001 when nothing is set', () => {

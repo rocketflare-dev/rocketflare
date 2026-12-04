@@ -220,6 +220,6 @@ describe('the gate step (a floor kit may predate `pnpm gate`)', () => {
   it("takes the database from the cloned kit's compose file, and audits the plugin either way", () => {
     expect(WORKFLOW).not.toMatch(/^\s+services:/m)
     expect(WORKFLOW).toContain('docker compose -f apps/web/docker-compose.test.yml')
-    expect(WORKFLOW).toContain('node scripts/plugin.mjs check')
+    expect(WORKFLOW).toContain('node packages/kit-tools/bin/plugin.mjs check')
   })
 })

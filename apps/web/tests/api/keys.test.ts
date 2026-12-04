@@ -13,9 +13,9 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 /** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
 const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS
@@ -115,7 +115,7 @@ describe('/api/keys', () => {
     const o = await actor('owner')
     const member = await createTestUser(db)
     await linkUserToTenant(db, member.id, o.tenant.id, 'member')
-    const { createTestApiKey } = await import('../helpers/auth')
+    const { createTestApiKey } = await import('@rocketflare/kit-testkit/fixtures/auth')
     const { key } = await createTestApiKey(db, o.tenant.id, member.id)
     expect(
       (

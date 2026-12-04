@@ -31,8 +31,8 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { serverUnits } from '@/units/server'
-import { egressProblems, unitToolDeclarations } from '../../../../scripts/lib/plugin-lib.mjs'
-import { testHost } from '../helpers/entry-points'
+import { egressProblems, unitToolDeclarations } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const WEB = fileURLToPath(new URL('../..', import.meta.url))
 const REPO = fileURLToPath(new URL('../../../..', import.meta.url))

@@ -7,7 +7,7 @@
 import { rows as resultRows } from '@rocketflare/kit-core/db/client'
 import { sql } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { setupTestDatabase } from '../helpers/db'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 

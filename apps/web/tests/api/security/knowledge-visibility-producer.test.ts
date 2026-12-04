@@ -40,19 +40,19 @@ import type {
   KnowledgeJudge,
   ValueQuestion,
 } from '../../../../../packages/kit-ai/src/knowledge/facts/judge'
-import { FakeChatClient } from '../../helpers/ai'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testHost } from '../../helpers/entry-points'
-import { seedDocument, seedEntity, seedFact } from '../../helpers/knowledge-facts'
-import { testPlatform } from '../../helpers/platform'
-import { json, request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { seedDocument, seedEntity, seedFact } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state: { client: FakeChatClient | null; types: EntityTypeRegistration[] } = {
   client: null,

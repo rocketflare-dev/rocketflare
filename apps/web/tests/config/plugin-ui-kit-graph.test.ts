@@ -13,7 +13,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const REPO = path.resolve(__dirname, '../../../..')
 /** Repo-relative: the shell's UI barrel, and kit-sdk's wiring wherever kit-sdk is. */

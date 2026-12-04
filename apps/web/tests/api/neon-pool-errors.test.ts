@@ -9,16 +9,16 @@
  *   never an uncaught exception. Without its listeners, pg-pool's `error` on the pool (an idle
  *   client dropped) and a checked-out client's own `error` (a transaction's) are unhandled — the
  *   process dies, which vitest reports as an "Unhandled Error" failing this file.
- * - `waitForDatabase` (`scripts/lib/sql.ts`) rides out connections that fail before Postgres
+ * - `waitForDatabase` (`packages/kit-tools/src/database/internal/sql.ts`) rides out connections that fail before Postgres
  *   answers — the driver's message-less `ErrorEvent` — and `applyDbRoles`, the FIRST connection
- *   tests/setup.ts makes, now waits on it too.
+ *   packages/kit-testkit/src/setup/setup.ts makes, now waits on it too.
  */
 
 import { createNeonPool, routeNeonThroughProxy } from '@rocketflare/kit-core/db/client'
 import { afterEach, describe, expect, it } from 'vitest'
-import { applyDbRoles } from '../../scripts/db-roles'
-import { waitForDatabase } from '../../scripts/lib/sql'
-import { type PgRelay, relay } from '../helpers/ws-pg-relay'
+import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
+import { waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
+import { type PgRelay, relay } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
 
 const pause = (ms: number) => new Promise(resolve => setTimeout(resolve, ms))
 const relays: PgRelay[] = []

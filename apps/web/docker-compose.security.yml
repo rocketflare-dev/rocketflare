@@ -1,4 +1,4 @@
-# The sandbox for security audits: `scripts/security-sandbox.mjs` is the only caller.
+# The sandbox for security audits: `packages/kit-tools/bin/security-sandbox.mjs` is the only caller.
 #
 # The runner shares the database container's network namespace, and that container sits only on an
 # `internal` network, so the runner reaches Postgres on localhost at the port `.env.test` already

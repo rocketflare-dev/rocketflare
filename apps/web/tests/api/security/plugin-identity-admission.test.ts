@@ -13,9 +13,9 @@ import { loadConfig } from '@/config'
 import { oauthProviders, tenants, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api'
-import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { request } from '../../helpers/request'
+import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

@@ -32,9 +32,9 @@ import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { registeredSchema as appSchema } from '@/db/registered-schema'
-import { setupTestDatabase } from '../helpers/db'
-import { testPlatform } from '../helpers/platform'
-import { request } from '../helpers/request'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 setupTestDatabase()
 

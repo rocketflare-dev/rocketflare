@@ -38,8 +38,8 @@ import {
   createTestTenant,
   createTestUser,
   linkUserToTenant,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 

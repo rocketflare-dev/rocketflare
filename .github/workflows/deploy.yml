@@ -52,13 +52,13 @@ name: Deploy
 # Deploying through an external deployer (docs/DEPLOYER.md, off by default): set the repository
 # variable DEPLOYER_URL (and optionally DEPLOYER_AUDIENCE) and both jobs take the second path. The
 # job then needs NO Cloudflare token and NO DATABASE_URL secret: it proves who it is with GitHub's
-# OIDC token (`id-token: write`) and `scripts/deployer.mjs` runs start (wait for approval) → build
+# OIDC token (`id-token: write`) and `packages/kit-tools/bin/deployer.mjs` runs start (wait for approval) → build
 # (`wrangler deploy --dry-run --outdir`, no credentials) → upload (the deployer checks the build and
 # returns short-lived migration credentials) → `pnpm db:migrate:ci` with them → activate → finish
 # (always). With DEPLOYER_URL unset nothing below changes: migrate → build UI → `wrangler deploy`.
 #
 # Build once (deployer path only, docs/DEPLOYER.md → Build once): on a tag, staging packs what it
-# built into `launch-bundle-<tag>.tgz` (`scripts/bundle.mjs pack`) and `release-bundle` attaches it
+# built into `launch-bundle-<tag>.tgz` (`packages/kit-tools/bin/bundle.mjs pack`) and `release-bundle` attaches it
 # to a DRAFT GitHub Release for the tag. A draft fires no `release: published`, so nothing reaches
 # production until somebody publishes it — and then production verifies the bundle against the
 # checked-out tag and deploys THOSE bytes, skipping `build:ui` and the dry run. A tag whose release
@@ -103,7 +103,7 @@ jobs:
         with:
           persist-credentials: false
       - id: check
-        run: node scripts/release-check.mjs --deployable
+        run: node packages/kit-tools/bin/release-check.mjs --deployable
 
   # Has this exact commit already passed CI? A deploy is usually of a commit that was pushed to
   # main a minute earlier (a tag on the release commit), and gating it again here was the whole
@@ -122,7 +122,7 @@ jobs:
   # the PARENT has a completed, successful CI run on its exact sha. That is a `release: X.Y.Z`
   # commit, whose own CI is still running (or `[skip ci]`) when the tag deploys; the gate would
   # re-test code its parent's run already passed. In-progress still does not count, for either.
-  # The decision is `gatedDecision` in scripts/release-check.mjs, tested in the kit.
+  # The decision is `gatedDecision` in packages/kit-tools/bin/release-check.mjs, tested in the kit.
   gated:
     name: Already gated?
     needs: guard
@@ -147,7 +147,7 @@ jobs:
       - id: check
         env:
           GH_TOKEN: ${{ github.token }}
-        run: node scripts/release-check.mjs --gated "$GITHUB_SHA"
+        run: node packages/kit-tools/bin/release-check.mjs --gated "$GITHUB_SHA"
 
   # Step 1 of the dance: a tag has not necessarily been through a PR, so the gate runs here —
   # unless `gated` found a green CI run on this commit. `!cancelled()` so a FAILED `gated` job
@@ -223,7 +223,7 @@ jobs:
       # version and has no note of its own.
       - name: Kit release facts (kit repository only; a no-op in an app)
         if: github.ref_type == 'tag'
-        run: node scripts/release-check.mjs --tag "${{ steps.version.outputs.version }}"
+        run: node packages/kit-tools/bin/release-check.mjs --tag "${{ steps.version.outputs.version }}"
 
       - run: pnpm install --frozen-lockfile
 
@@ -247,7 +247,7 @@ jobs:
       # `start` exports DEPLOYER_TICKET for the later deployer steps.
       - name: Ask the deployer to deploy (waits for approval)
         if: vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs start
+        run: node packages/kit-tools/bin/deployer.mjs start
 
       # Both paths. It must precede the dry run below: wrangler refuses a missing `[assets]
       # directory`, and the upload sends what it built.
@@ -263,7 +263,7 @@ jobs:
       - name: Pack the build for production (build once)
         id: bundle
         if: vars.DEPLOYER_URL != '' && github.ref_type == 'tag'
-        run: node scripts/bundle.mjs pack
+        run: node packages/kit-tools/bin/bundle.mjs pack
         env:
           BUNDLE_TAG: ${{ github.ref_name }}
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
@@ -272,7 +272,7 @@ jobs:
       # short-lived migration credentials, exported masked as MIGRATOR_URL.
       - name: Hand the build to the deployer
         if: vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs upload
+        run: node packages/kit-tools/bin/deployer.mjs upload
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
 
@@ -284,7 +284,7 @@ jobs:
 
       - name: "Deploy: activate the uploaded version"
         if: vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs activate
+        run: node packages/kit-tools/bin/deployer.mjs activate
 
       # Only once staging is live on these bytes; `release-bundle` attaches it to the release.
       - name: Keep the bundle for the release
@@ -309,7 +309,7 @@ jobs:
       # credentials and closes the ticket. A no-op when `start` never opened one.
       - name: Tell the deployer the deploy is over
         if: always() && vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs finish
+        run: node packages/kit-tools/bin/deployer.mjs finish
 
   # Build once, deployer path: attach the bundle staging deployed to a DRAFT release for the tag.
   # Its own job so `contents: write` is never held by a job that runs `pnpm install` and builds
@@ -353,7 +353,7 @@ jobs:
         id: attach
         if: steps.download.outcome == 'success'
         continue-on-error: true
-        run: node scripts/bundle.mjs attach "bundle/launch-bundle-$BUNDLE_TAG.tgz"
+        run: node packages/kit-tools/bin/bundle.mjs attach "bundle/launch-bundle-$BUNDLE_TAG.tgz"
         env:
           GITHUB_TOKEN: ${{ github.token }}
       - name: Production will build from the tag (the bundle was not attached)
@@ -365,7 +365,7 @@ jobs:
         id: prune
         if: steps.attach.outcome == 'success'
         continue-on-error: true
-        run: node scripts/bundle.mjs prune
+        run: node packages/kit-tools/bin/bundle.mjs prune
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BUNDLE_KEEP_DRAFTS: ${{ vars.BUNDLE_KEEP_DRAFTS }}
@@ -422,7 +422,7 @@ jobs:
       # `workflow_dispatch` ships `<branch>-<sha>`, which is not an X.Y.Z version.
       - name: Kit release facts (kit repository only; a no-op in an app)
         if: github.event_name == 'release'
-        run: node scripts/release-check.mjs --tag "${{ steps.version.outputs.version }}"
+        run: node packages/kit-tools/bin/release-check.mjs --tag "${{ steps.version.outputs.version }}"
 
       # Build once (deployer path): the release's `launch-bundle-<tag>.tgz`, verified against this
       # checkout (digest, tag, commit, tree, toml), unpacked into dist/deploy and dist/ui —
@@ -431,7 +431,7 @@ jobs:
       - name: Use the staging bundle when the release carries one
         id: bundle
         if: vars.DEPLOYER_URL != ''
-        run: node scripts/bundle.mjs fetch
+        run: node packages/kit-tools/bin/bundle.mjs fetch
         env:
           GITHUB_TOKEN: ${{ github.token }}
           BUNDLE_TAG: ${{ github.event_name == 'release' && github.event.release.tag_name || (github.ref_type == 'tag' && github.ref_name || '') }}
@@ -454,7 +454,7 @@ jobs:
 
       - name: Ask the deployer to deploy (waits for approval)
         if: vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs start
+        run: node packages/kit-tools/bin/deployer.mjs start
 
       - name: Build UI
         if: vars.DEPLOYER_URL == '' || steps.bundle.outputs.source != 'bundle'
@@ -468,7 +468,7 @@ jobs:
       # digest that differs from the staging deploy's (with a 409); `build` is only warned about.
       - name: Hand the build to the deployer
         if: vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs upload
+        run: node packages/kit-tools/bin/deployer.mjs upload
         env:
           RELEASE_VERSION: ${{ steps.version.outputs.version }}
           DEPLOYER_SOURCE: ${{ steps.bundle.outputs.source }}
@@ -481,7 +481,7 @@ jobs:
 
       - name: "Deploy: activate the uploaded version"
         if: vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs activate
+        run: node packages/kit-tools/bin/deployer.mjs activate
 
       - name: Deploy with wrangler (no deployer)
         if: vars.DEPLOYER_URL == ''
@@ -492,4 +492,4 @@ jobs:
 
       - name: Tell the deployer the deploy is over
         if: always() && vars.DEPLOYER_URL != ''
-        run: node scripts/deployer.mjs finish
+        run: node packages/kit-tools/bin/deployer.mjs finish

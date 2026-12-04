@@ -16,8 +16,8 @@ import {
   AGENTS_SQL_SUPPLEMENTS,
   AI_USAGE_AGENT_RUN_FK,
 } from '../../../../packages/kit-agents/src/supplements'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const MIGRATIONS = path.resolve(import.meta.dirname, '../../migrations')

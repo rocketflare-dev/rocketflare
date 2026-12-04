@@ -10,7 +10,7 @@
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { sharedUnits } from '@rocketflare/shared/units'
-import { KIT_CRONS, manifestCrons } from '../../../../scripts/lib/plugin-lib.mjs'
+import { KIT_CRONS, manifestCrons } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 

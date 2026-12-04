@@ -10,9 +10,9 @@ import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { magicLinkTokens } from '@/db/schema'
-import { createTestTenantWithUser, SESSION_COOKIE_NAME } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { json, request } from '../../helpers/request'
+import { createTestTenantWithUser, SESSION_COOKIE_NAME } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const APP = 'https://app.example'

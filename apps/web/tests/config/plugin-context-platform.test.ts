@@ -28,8 +28,8 @@ import { cronCtx, jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
-import { RecordingJobsQueue } from '../helpers/platform'
+import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const ping = {
   type: 'email.send' as const,

@@ -24,8 +24,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { staticImports } from '../helpers/plugins'
-import { sourceFiles } from '../helpers/source-files'
+import { staticImports } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { sourceFiles } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 const WEB_ROOT = path.resolve(__dirname, '../..')
 const read = (rel: string) => readFileSync(path.join(WEB_ROOT, rel), 'utf8')
@@ -47,7 +47,7 @@ describe('the @testkit alias', () => {
   })
 
   it('names two entries that exist', () => {
-    for (const entry of ['tests/kit/integration.ts', 'tests/kit/unit.ts']) {
+    for (const entry of ['packages/kit-testkit/src/integration.ts', 'packages/kit-testkit/src/unit.ts']) {
       expect(existsSync(path.join(WEB_ROOT, entry)), entry).toBe(true)
     }
   })

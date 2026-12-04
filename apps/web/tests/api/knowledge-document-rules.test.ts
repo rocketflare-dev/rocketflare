@@ -50,11 +50,11 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, files, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform, testStorage } from '../helpers/platform'
-import { withKitDefaultRoles } from '../helpers/roles'
+import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform, testStorage } from '@rocketflare/kit-testkit/fixtures/platform'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

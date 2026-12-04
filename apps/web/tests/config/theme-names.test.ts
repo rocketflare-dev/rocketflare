@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { THEMES } from '../../../../packages/kit-ui/src/components/shell/ThemeToggle'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
 
 /**
  * The two theme names are fixed: `THEMES` (`ui/components/ThemeToggle.tsx`) is the one list, the

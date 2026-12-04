@@ -1,6 +1,6 @@
 /**
  * One copy of each library the app and its UI packages share (`UI_SHARED_LIBRARIES` in
- * `scripts/lib/source-roots.mjs`): for every workspace package that declares one, it resolves from
+ * `packages/kit-tools/src/repository/source-roots.mjs`): for every workspace package that declares one, it resolves from
  * the package's folder to the same installed folder as from the app's, and a UI package declares it
  * as a peer. Over this checkout (the contracts package declares `zod`, `@casl/ability` and
  * `@ag-ui/core` today; a UI package joins when one exists), and over fixture trees laid out as pnpm
@@ -21,7 +21,7 @@ import {
   PACKAGES_DIR,
   singleCopyProblems,
   UI_SHARED_LIBRARIES,
-} from '../../../../scripts/lib/source-roots.mjs'
+} from '@rocketflare/kit-tools/repository/source-roots'
 
 const REPO = path.resolve(import.meta.dirname, '../../../..')
 

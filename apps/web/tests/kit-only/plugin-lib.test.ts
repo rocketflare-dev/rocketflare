@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/plugin-lib.mjs` and the `scripts/plugin.mjs` round trip.
+ * `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` and the `packages/kit-tools/bin/plugin.mjs` round trip.
  *
  * Almost everything here is a rule about a plugin THIS checkout does not have installed, so almost
  * everything is exercised against a fixture. The two that are not: the barrel writer is checked
@@ -27,7 +27,7 @@ import {
   pluginSurfaces,
   readManifest,
   SIDECAR_FILE,
-} from '../../../../scripts/lib/manifest.mjs'
+} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 import {
   addBarrelLine,
   addedByPlugins,
@@ -99,10 +99,10 @@ import {
   unsupportedForKit,
   withoutDependencies,
   workerExportNames,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { applyReplacements, deriveNames, KIT } from '../../../../scripts/lib/rename-lib.mjs'
-import type { Surface } from '../../../../scripts/lib/upgrade-lib.d.mts'
-import { SUPPORTED_PLUGIN_BINDING_TYPES as PROVISION_TYPES } from '../../scripts/provision/plugin-resources'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { applyReplacements, deriveNames, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+import type { Surface } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+import { SUPPORTED_PLUGIN_BINDING_TYPES as PROVISION_TYPES } from '../../../../packages/kit-tools/src/provision/plugin-resources'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')
@@ -308,7 +308,7 @@ describe('the barrel writer', () => {
 })
 
 /**
- * Why `scripts/plugin.mjs` runs biome over the files it just wrote.
+ * Why `packages/kit-tools/bin/plugin.mjs` runs biome over the files it just wrote.
  *
  * A plugin is authored in the KIT's vocabulary and translated on the way in, and translation moves
  * a package scope in the alphabet: `@heroicons/react` sorts AFTER `@acme/shared` and BEFORE
@@ -557,7 +557,7 @@ describe('what a plugin may bring', () => {
       // `pnpm plugin:release`, so cutting a release means having them. They belong to that
       // repository and never to a host, where `scripts/` is the kit's own.
       'scripts/release.mjs',
-      'scripts/lib/upgrade-lib.mjs',
+      'packages/kit-tools/src/upgrade/upgrade-lib.mjs',
       // A pending porting-note fragment: the plugin's next release folds it into a released note,
       // which is all a host ever reads.
       'docs/upgrades/unreleased/new-cube.md',
@@ -1070,7 +1070,7 @@ const plugin = (args: string[], cwd = REPO_ROOT) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(REPO_ROOT, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(REPO_ROOT, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],
@@ -1082,7 +1082,7 @@ const plugin = (args: string[], cwd = REPO_ROOT) => {
   }
 }
 
-describe('scripts/plugin.mjs, end to end', () => {
+describe('packages/kit-tools/bin/plugin.mjs, end to end', () => {
   it.skipIf(!subject)(
     'exports a plugin, adds it back under a fresh id, and writes nothing without --apply',
     () => {

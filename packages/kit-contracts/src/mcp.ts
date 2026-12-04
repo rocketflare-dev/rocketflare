@@ -15,7 +15,7 @@ export type McpScope = z.infer<typeof mcpScopeSchema>
  * A tool name every surface accepts: 1–64 of `A–Z a–z 0–9 _ -`. MCP allows 128 characters and `.`,
  * but the same tool goes to the chat models, whose APIs refuse a dot and anything past 64 — so the
  * name is the intersection. A kit or plugin tool is snake_case anyway. `pnpm plugin check` and the
- * tool builder both enforce it (`scripts/lib/plugin-lib.mjs` keeps a copy, pinned equal by a test).
+ * tool builder both enforce it (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs` keeps a copy, pinned equal by a test).
  */
 export const MCP_TOOL_NAME_PATTERN = /^[A-Za-z0-9_-]{1,64}$/
 

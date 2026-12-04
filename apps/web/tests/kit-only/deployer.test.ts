@@ -1,5 +1,5 @@
 /**
- * `scripts/deployer.mjs` — the deploy job's side of the external-deployer protocol
+ * `packages/kit-tools/bin/deployer.mjs` — the deploy job's side of the external-deployer protocol
  * (docs/DEPLOYER.md, v1).
  *
  * Runs the real script as a child process against a `node:http` fake that plays both the deployer
@@ -15,9 +15,9 @@ import type { AddressInfo } from 'node:net'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
-import { collectEntries, makeManifest } from '../../../../scripts/lib/bundle-lib.mjs'
+import { collectEntries, makeManifest } from '../../../../packages/kit-tools/src/deploy/bundle-lib.mjs'
 
-const SCRIPT = path.resolve(__dirname, '../../../../scripts/deployer.mjs')
+const SCRIPT = path.resolve(__dirname, '../../../../packages/kit-tools/bin/deployer.mjs')
 const REQUEST_TOKEN = 'actions-request-token'
 const MIGRATOR_URL = 'postgresql://migrator:s3cr%2Ft@db.example.test:5432/app?sslmode=require'
 
@@ -208,7 +208,7 @@ function launchDigest(body: { modules: Record<string, string>; assets: Record<st
 const deployerCalls = () => seen.filter(s => s.url.startsWith('/deployer/'))
 const b64 = (s: string | Buffer) => Buffer.from(s).toString('base64')
 
-describe('scripts/deployer.mjs', () => {
+describe('packages/kit-tools/bin/deployer.mjs', () => {
   it('runs start → upload → activate → finish with a fresh bearer token per call', async () => {
     script.startStatus = 'pending'
     script.polls = ['pending', 'approved']
@@ -289,7 +289,7 @@ describe('scripts/deployer.mjs', () => {
       source: string
     }
     expect(body.source).toBe('bundle')
-    // The bundle `scripts/bundle.mjs pack` would make of the same two build outputs.
+    // The bundle `packages/kit-tools/bin/bundle.mjs pack` would make of the same two build outputs.
     const read = (rel: string) => readFileSync(path.join(dir, 'web/dist', rel))
     const worker = Object.fromEntries(
       [

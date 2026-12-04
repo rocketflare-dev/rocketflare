@@ -2,7 +2,7 @@
 import { render, screen } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { IfCan, IfCannot } from '../../../../packages/kit-ui/src/components/permissions'
-import { withKitDefaultRoles } from '../helpers/roles'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { makeSession, makeTenant, renderWithProviders } from './helpers/renderWithProviders'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.

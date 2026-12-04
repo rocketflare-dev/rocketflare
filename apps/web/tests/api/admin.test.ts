@@ -25,9 +25,9 @@ import {
   createTestUser,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -54,7 +54,7 @@ describe('globalAdminMiddleware', () => {
     const res = await request('/api/admin/users', { headers: cookie })
     expect(res.status).toBe(403)
     expect(await json(res)).toMatchObject({ statusCode: 403, code: 'forbidden' })
-    const { createTestApiKey } = await import('../helpers/auth')
+    const { createTestApiKey } = await import('@rocketflare/kit-testkit/fixtures/auth')
     const { key } = await createTestApiKey(db, tenant.id, user.id)
     expect(
       (await request('/api/admin/users', { headers: { Authorization: `Bearer ${key}` } })).status

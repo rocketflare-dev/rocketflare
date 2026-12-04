@@ -19,7 +19,7 @@ import {
   RubricJudge,
   SchemaJudge,
   TrajectoryJudge,
-} from '../../kit'
+} from '@rocketflare/kit-evals'
 
 describeCases('agent · triage-research', {
   harness: agentHarness('triage-research', agentDirectory),

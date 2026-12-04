@@ -55,7 +55,7 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
 - `main.tsx` is the entry. What it imports statically is the start-up set, which `vite.config.ts`
   groups into the entry, a `vendor` chunk and a `plugins` chunk (`.claude/rules/kit/ui.md`, chunk
   discipline);
-  `apps/web/scripts/check-ui-bundle.mjs` holds it to the ceilings in `vite.config.ts`.
+  `packages/kit-tools/bin/check-ui-bundle.mjs` holds it to the ceilings in `vite.config.ts`.
 - `pages/` — route components, lazy except Home/Login/NotFound: layout and choices (`.claude/rules/kit/ui.md`
   → Conventions), their logic in kit-ui's hooks and components. Home lays out
   `home-sections.ts` (each feature's area: `chat/HomeComposer`, `agents/HomeRuns`,

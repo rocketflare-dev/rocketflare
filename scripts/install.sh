@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Canonical file: scripts/install.sh in https://github.com/rocketflare-dev/rocketflare — a byte
 # copy is served from https://rocketflare.dev/install.sh. It does nothing the README's clone path
-# does not: clone, detach the kit's history (scripts/detach.sh) (README / docs/ADAPTING.md §0), then hand over to
-# scripts/bootstrap.sh. No sudo, no version-manager downloads, no writes outside the target dir.
+# does not: clone, detach the kit's history (packages/kit-tools/bin/detach.sh) (README / docs/ADAPTING.md §0), then hand over to
+# packages/kit-tools/bin/bootstrap.sh. No sudo, no version-manager downloads, no writes outside the target dir.
 #
 #   curl -fsSL https://rocketflare.dev/install.sh | bash -s -- [dir] [bootstrap options]
 #
@@ -26,15 +26,15 @@ fi
 echo "Cloning Rocketflare into $DIR …"
 git clone --depth 1 "$REPO" "$DIR"
 cd "$DIR"
-# Your history starts here (README / docs/ADAPTING.md §0). `scripts/detach.sh` records the kit
+# Your history starts here (README / docs/ADAPTING.md §0). `packages/kit-tools/bin/detach.sh` records the kit
 # commit in `.rocketflare.json` and the first commit's message, then replaces the history with one
 # commit. It is the same script `/rf-start` and `/rf-setup` run, so every path detaches alike.
-bash scripts/detach.sh
+bash packages/kit-tools/bin/detach.sh
 
 if [ -r /dev/tty ]; then
-  exec bash scripts/bootstrap.sh ${1+"$@"} </dev/tty
+  exec bash packages/kit-tools/bin/bootstrap.sh ${1+"$@"} </dev/tty
 fi
-bash scripts/bootstrap.sh --no-dev --yes ${1+"$@"} </dev/null
+bash packages/kit-tools/bin/bootstrap.sh --no-dev --yes ${1+"$@"} </dev/null
 echo
 echo "Next, in $DIR:"
 echo "  pnpm dev                      # then http://localhost:3000/login?as=owner@example.test"

@@ -1,11 +1,11 @@
-/** `scripts/detach.sh` run against throwaway clones built with `git fast-import`. */
+/** `packages/kit-tools/bin/detach.sh` run against throwaway clones built with `git fast-import`. */
 import { spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const SCRIPT = resolve(__dirname, '../../../../scripts/detach.sh')
+const SCRIPT = resolve(__dirname, '../../../../packages/kit-tools/bin/detach.sh')
 const KIT_ORIGIN = 'https://github.com/rocketflare-dev/rocketflare.git'
 const MANIFEST = `${JSON.stringify(
   { kit: { version: '0.0.0', commit: null }, surfaces: [{ source: { commit: null } }] },
@@ -87,7 +87,7 @@ function globalConfigIgnoring(pattern: string) {
   return config
 }
 
-describe('scripts/detach.sh', () => {
+describe('packages/kit-tools/bin/detach.sh', () => {
   it('replaces a long history with one commit and records the kit commit once', () => {
     const dir = clone({ commits: LONG_HISTORY })
     const kitCommit = git(dir, 'rev-parse', 'HEAD')

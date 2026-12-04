@@ -27,12 +27,12 @@ import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiSpans } from '@/db/schema'
-import { aguiFrames, aguiTypes, customEvent, FakeChatClient, type FakeScript } from '../helpers/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
+import { aguiFrames, aguiTypes, customEvent, FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state: {
   client: FakeChatClient | null

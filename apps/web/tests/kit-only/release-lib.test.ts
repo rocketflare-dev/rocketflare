@@ -16,17 +16,17 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { pluginReleaseTag, releaseCandidates } from '../../../../scripts/lib/git-lib.mjs'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { MANIFEST_FILE, readManifest } from '../../../../scripts/lib/manifest.mjs'
-import type { DefaultPluginEntry, Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+import { pluginReleaseTag, releaseCandidates } from '../../../../packages/kit-tools/src/repository/git-lib.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { MANIFEST_FILE, readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import type { DefaultPluginEntry, Manifest } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 import {
   behaviourFiles,
   changelogSection,
   defaultPluginEntries,
   defaultPluginProblems,
   prependChangelogSection,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import type { MirrorReader } from '../../../../scripts/release.d.mts'
 import {
   auditCadenceGlobs,

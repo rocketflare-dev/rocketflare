@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { checkCorpus, listCorpora, loadCorpus, parseFrontMatter } from '../kit/corpus'
+import { checkCorpus, listCorpora, loadCorpus, parseFrontMatter } from '../../../packages/kit-evals/src/corpus'
 
 describe('corpora', () => {
   for (const name of listCorpora()) {

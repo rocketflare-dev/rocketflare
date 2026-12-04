@@ -45,8 +45,8 @@ import { beforeAll, describe, expect, it } from 'vitest'
 import { agentRuns, files } from '@/db/schema'
 import { kit } from '@/kit'
 import { AGENT_RUN_COLUMNS } from '../../../../packages/kit-agents/src/runs/visibility'
-import { createTestTenant, createTestUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import { createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 

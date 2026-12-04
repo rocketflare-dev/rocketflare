@@ -11,15 +11,15 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { aguiFrames, FakeChatClient } from '../../helpers/ai'
+import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { json, request } from '../../helpers/request'
-import { withServerPlugins } from '../../helpers/server-plugins'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 const handlers = {
   always: vi.fn(async () => 'written'),

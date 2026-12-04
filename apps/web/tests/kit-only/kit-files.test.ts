@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/kit-files.mjs` finds a kit package's file by package and subpath, in place or moved.
+ * `packages/kit-tools/src/repository/kit-files.mjs` finds a kit package's file by package and subpath, in place or moved.
  * It ships to copies, which have no package map, so it carries where the files of the packages
  * that have not moved sit today itself: folder roots. This test holds them to the map: with the
  * moved packages' folders they place every package file where the map does, and every key a test
@@ -29,14 +29,14 @@ import {
   kitKeyOf,
   kitPackageMoved,
   parseKitKey,
-} from '../../../../scripts/lib/kit-files.mjs'
+} from '@rocketflare/kit-tools/repository/kit-files'
 import {
   KIT_PACKAGES,
   PACKAGE_ROOTS,
   placeInPackage,
   subpathOf,
 } from '../../../../scripts/lib/kit-packages.mjs'
-import { appDomainIds } from '../../../../scripts/lib/units.mjs'
+import { appDomainIds } from '../../../../packages/kit-tools/src/plugins/units.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 // The map of this checkout: a moved package's old paths hold only stubs, placed as the shell's.
@@ -116,7 +116,7 @@ const callerFiles = () =>
     .split('\n')
     .filter(f => /\.(ts|tsx|mts|mjs)$/.test(f))
     .filter(
-      f => !['apps/web/tests/kit-only/kit-files.test.ts', 'scripts/lib/kit-files.mjs'].includes(f)
+      f => !['apps/web/tests/kit-only/kit-files.test.ts', 'packages/kit-tools/src/repository/kit-files.mjs'].includes(f)
     )
     .filter(f => /kit-files/.test(readFileSync(path.join(REPO, f), 'utf8')))
 
@@ -231,15 +231,15 @@ describe('kit-files on a fixture', () => {
     withTree(
       {
         'apps/web/tests/kit/helpers/a.ts': '',
-        'apps/web/tests/helpers/db.ts': '',
+        'packages/kit-testkit/src/fixtures/db.ts': '',
       },
       repoRoot => {
         expect(() => kitFile('kit-core/db/nothing', { repoRoot })).toThrow(/names no file/)
         expect(() => kitFile('kit-nothing/x', { repoRoot })).toThrow(/names no kit package/)
         // Folder roots: the longest that holds the folder wins.
         expect(kitDir('kit-testkit/helpers', { repoRoot })).toBe('apps/web/tests/kit/helpers')
-        expect(kitFile('kit-testkit/helpers/db', { repoRoot })).toBe('apps/web/tests/helpers/db.ts')
-        expect(kitKeyOf('apps/web/tests/helpers/db.ts', { repoRoot })).toBe(
+        expect(kitFile('kit-testkit/helpers/db', { repoRoot })).toBe('packages/kit-testkit/src/fixtures/db.ts')
+        expect(kitKeyOf('packages/kit-testkit/src/fixtures/db.ts', { repoRoot })).toBe(
           'kit-testkit/helpers/db.ts'
         )
       }

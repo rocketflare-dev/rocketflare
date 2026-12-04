@@ -37,7 +37,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { globToRegExp } from './gate-changed.mjs'
+import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
 import { besideDestination, LAYOUT, layoutDestination, layoutSubpath } from './kit-layout.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
@@ -1594,7 +1594,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
  * `pnpm kit:boundaries` lists an installed plugin's crossings and marks those recorded. Defined in
  * `./surface.mjs`, which ships to copies with `pnpm plugin check`; this file is the kit's only.
  */
-export { PUBLISHED_PLUGIN_CROSSINGS } from './surface.mjs'
+export { PUBLISHED_PLUGIN_CROSSINGS } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
 
 /** An entry as a subpath: `'components/shared'` is `'./components/shared'`; `'.'` stays. */
 export const entrySubpath = entry => (entry === '.' ? '.' : `./${entry}`)

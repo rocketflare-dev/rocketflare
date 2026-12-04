@@ -36,8 +36,8 @@ import { spawnSync } from 'node:child_process'
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { BIOME_FILE_RE, runBiome } from './lib/biome-run.mjs'
-import { applyReplacements, deriveNames, isExcluded } from './lib/rename-lib.mjs'
+import { BIOME_FILE_RE, runBiome } from '../packages/kit-tools/src/gate/biome-run.mjs'
+import { applyReplacements, deriveNames, isExcluded } from '../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const KIT_ROOT = path.resolve(import.meta.dirname, '..')
 const SKIP_DIRS = new Set(['node_modules', '.git', '.upgrade', 'dist', '.wrangler', '.turbo'])

@@ -3,7 +3,7 @@
 # STAGING Worker config — standalone copy of wrangler.toml (the production file) — keep the
 # two files in sync: same bindings/classes/limits, differing ONLY in name, routes, [vars]
 # URLs/APP_ENV, and resource ids. tests/config/wrangler-parity.test.ts enforces this and
-# fails while any <PLACEHOLDER> remains. See docs/DEPLOY.md and scripts/cf-provision.sh.
+# fails while any <PLACEHOLDER> remains. See docs/DEPLOY.md and packages/kit-tools/bin/cf-provision.sh.
 #
 # ADAPTING: rename `rocketflare` → your app (worker name, queue/workflow names, buckets).
 

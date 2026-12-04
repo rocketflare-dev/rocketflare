@@ -33,10 +33,10 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { activityEvents } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
+import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { seedDocument, seedEntity, seedFact } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 
 const db = setupTestDatabase()
 

@@ -1,5 +1,5 @@
 /**
- * The brand's reach over the default look (`scripts/lib/brand.mjs`): one hue turning the whole
+ * The brand's reach over the default look (`packages/kit-tools/src/design/brand.mjs`): one hue turning the whole
  * palette (`applyHue`, behind brand.css `--brand-hue` and the rename's `--colour`), the shape,
  * depth, font and series tokens a brand.css may set, the shell's contrast pairs, and
  * `pnpm design:docs --adopt-default-look` — the kit's default token files taken by a copy, from a
@@ -21,17 +21,17 @@ import {
   brandHue,
   hueOf,
   topLevelRules,
-} from '../../../../scripts/lib/brand.mjs'
+} from '../../../../packages/kit-tools/src/design/brand.mjs'
 import {
   checkTheme,
   contrastPairs,
   SHELL_PAIRS,
   themeTokens,
-} from '../../../../scripts/lib/contrast.mjs'
-import { applyReplacements, deriveNames } from '../../../../scripts/lib/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/design/contrast.mjs'
+import { applyReplacements, deriveNames } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const SCRIPT = path.join(REPO, 'scripts/design-docs.mjs')
+const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
 const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'

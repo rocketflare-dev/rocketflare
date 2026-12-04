@@ -46,11 +46,11 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testDatabaseMiddleware, testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testDatabaseMiddleware, testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import(

@@ -51,9 +51,9 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { featureFlags, tenantFeatureOverrides, tenants, type User, users } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestGlobalAdmin, createTestTenant, createTestUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { RecordingJobsQueue } from '../helpers/platform'
+import { createTestGlobalAdmin, createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

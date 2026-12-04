@@ -1,9 +1,9 @@
 /**
- * `scripts/provision/redact.ts` — the one redaction seam of the provisioning tooling (config
+ * `packages/kit-tools/src/provision/redact.ts` — the one redaction seam of the provisioning tooling (config
  * project). Fixture values are obviously fake and low-entropy on purpose.
  */
 import { describe, expect, it } from 'vitest'
-import { redact, safeJson } from '../../scripts/provision/redact'
+import { redact, safeJson } from '../../../../packages/kit-tools/src/provision/redact'
 
 const HEX64 = 'deadbeef'.repeat(8) // 64 hex — an OAUTH_ENCRYPTION_KEY shape
 const HEX32 = 'abcdef12'.repeat(4) // 32 hex — a Hyperdrive / KV id, must survive

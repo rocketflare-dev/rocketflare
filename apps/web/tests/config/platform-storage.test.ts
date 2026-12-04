@@ -35,7 +35,7 @@ import {
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 
 const SIGNING = {
   R2_ACCOUNT_ID: 'acct123',
@@ -182,7 +182,7 @@ describe('the neutral side names no R2', () => {
     'kit-core/org/tenant-purge',
     'kit-ai/knowledge/documents/document-convert',
   ]
-  /** A kit key's or an app path's text (`scripts/lib/kit-files.mjs`), wherever the file is. */
+  /** A kit key's or an app path's text (`packages/kit-tools/src/repository/kit-files.mjs`), wherever the file is. */
   const source = (file: string) =>
     readFileSync(fileURLToPath(new URL(`../../../../${fileOf(file)}`, import.meta.url)), 'utf8')
 

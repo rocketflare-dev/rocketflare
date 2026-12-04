@@ -38,7 +38,7 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
-import { globToRegExp } from '../lib/gate-changed.mjs'
+import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
 import {
   checkoutScope,
   classifyFile,
@@ -55,8 +55,8 @@ import {
   MAINTAINER,
   subpathOf,
 } from '../lib/kit-packages.mjs'
-import { UI_SHARED_LIBRARIES } from '../lib/source-roots.mjs'
-import { appDomainIds } from '../lib/units.mjs'
+import { UI_SHARED_LIBRARIES } from '../../packages/kit-tools/src/repository/source-roots.mjs'
+import { appDomainIds } from '../../packages/kit-tools/src/plugins/units.mjs'
 import {
   ALONE_REGISTRY_FILE,
   aloneRegistrationsOf,

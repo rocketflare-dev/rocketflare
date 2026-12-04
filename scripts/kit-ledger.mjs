@@ -70,7 +70,7 @@ import {
   LEDGER_ENTRIES,
   PLUGIN_LEDGER_FILE,
   pluginIdOfPath,
-} from './lib/surface.mjs'
+} from '../packages/kit-tools/src/plugins/internal/surface.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 

@@ -18,8 +18,8 @@ import {
   resolveToken,
   stripComments,
   themeTokens,
-} from '../../../../scripts/lib/contrast.mjs'
-import { importTarget, kitFile, kitFiles, readKitFile } from '../../../../scripts/lib/kit-files.mjs'
+} from '../../../../packages/kit-tools/src/design/contrast.mjs'
+import { importTarget, kitFile, kitFiles, readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SRC = path.resolve(__dirname, '../../src')

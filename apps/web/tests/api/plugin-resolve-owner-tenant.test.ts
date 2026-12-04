@@ -10,8 +10,8 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import type { Tenant } from '@/db/schema'
 import { resolveOwnerTenant } from '@/plugins/api'
-import { createTestTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const single = loadConfig(createTestEnv({ TENANCY_MODE: 'single' }))

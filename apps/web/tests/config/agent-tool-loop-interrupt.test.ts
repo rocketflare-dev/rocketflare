@@ -26,7 +26,7 @@ import {
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { ADMIT_ALL, FakeChatClient, type FakeScript, type FakeTurn } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient, type FakeScript, type FakeTurn } from '@rocketflare/kit-testkit/fixtures/ai'
 
 /**
  * `FakeChatClient` records `params` BY REFERENCE, and `runToolLoop` keeps pushing onto the same

@@ -41,7 +41,7 @@ import {
   providerInfo,
   WORKERS_AI_TOOL_CHOICE_MODELS,
 } from '../../../../packages/kit-ai/src/models/providers'
-import { sseResponse } from '../helpers/ai'
+import { sseResponse } from '@rocketflare/kit-testkit/fixtures/ai'
 
 interface Captured {
   url: string

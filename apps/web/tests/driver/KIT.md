@@ -4,7 +4,7 @@ This directory proves the driver seam (`packages/kit-core/src/db/README.md`): ap
 `postgres` and `neon`. `pnpm test` runs it twice on a local target (postgres, then neon through the
 local proxy) and once under neon on a remote Neon gate branch. It ships to every copy.
 
-- **The tests live in the test kit**, `tests/kit/conformance/database.ts`
+- **The tests live in the test kit**, `packages/kit-testkit/src/conformance/database.ts`
   (`@testkit/conformance/database`): suites marked `conformance('database:driver', …)`, each a
   function of a `DatabaseImplementation`. This directory runs them: `implementation.ts` hands in
   `openDatabase` under the driver the environment selects, and each `*.test.ts` calls one suite.

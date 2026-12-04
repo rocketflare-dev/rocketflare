@@ -1,12 +1,12 @@
 /**
  * `pnpm plugin check` over the manifest's engine / scaffold sort (`sortProblems` in
- * `scripts/lib/plugin-sort.mjs`), on a fixture plugin. The TYPES of the two keys fail like any
+ * `packages/kit-tools/src/plugins/plugin-sort.mjs`), on a fixture plugin. The TYPES of the two keys fail like any
  * manifest field; everything they claim only WARNS, so this pins what each check sees and what it
  * leaves alone. Kit tooling, so kit-only.
  */
 import { createHash } from 'node:crypto'
 import { describe, expect, it } from 'vitest'
-import { pluginManifestProblems } from '../../../../scripts/lib/plugin-lib.mjs'
+import { pluginManifestProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import {
   classify,
   isTestSupport,
@@ -16,7 +16,7 @@ import {
   sortManifestProblems,
   sortProblems,
   withScaffoldHashes,
-} from '../../../../scripts/lib/plugin-sort.mjs'
+} from '../../../../packages/kit-tools/src/plugins/plugin-sort.mjs'
 
 const P = 'apps/web/src/plugins/gamma'
 const S = 'packages/shared/src/plugins/gamma'

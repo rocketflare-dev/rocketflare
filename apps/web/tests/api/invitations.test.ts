@@ -18,10 +18,10 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { RecordingJobsQueue } from '../helpers/platform'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

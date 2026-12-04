@@ -30,7 +30,7 @@ import {
   SOURCE_ROOT,
   valueImports,
   walkFiles,
-} from './thin-rules.mjs'
+} from '../../packages/kit-tools/src/plugins/thin-rules.mjs'
 
 // The rules themselves are shared with `pnpm plugin check` (`./thin-rules.mjs`, shipped to every
 // copy); this file is the kit's own measure over them: the baseline, the report.
@@ -41,7 +41,7 @@ export {
   REASONS,
   ROUTE_TABLE,
   SOURCE_ROOT,
-} from './thin-rules.mjs'
+} from '../../packages/kit-tools/src/plugins/thin-rules.mjs'
 
 export const BASELINE_FILE = 'scripts/kit-thin-pages-baseline.txt'
 

@@ -20,9 +20,9 @@ import {
   listCorpora,
   loadCorpus,
   RubricJudge,
-} from '../../kit'
-import { conflictChatCases } from '../../kit/conflict-chat'
-import { factsRun } from '../../kit/facts'
+} from '@rocketflare/kit-evals'
+import { conflictChatCases } from '@rocketflare/kit-evals/conflict-chat'
+import { factsRun } from '@rocketflare/kit-evals/facts'
 
 const corpora = listCorpora()
   .map(name => loadCorpus(name))

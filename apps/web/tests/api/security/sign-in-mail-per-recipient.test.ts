@@ -9,9 +9,9 @@ import { inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { magicLinkTokens } from '@/db/schema'
 import { canonicalMailbox } from '../../../../../packages/kit-core/src/email/mailbox'
-import { uniqueId } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { json, request } from '../../helpers/request'
+import { uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const recipient = () => `recipient_${uniqueId().toLowerCase()}@example.test`

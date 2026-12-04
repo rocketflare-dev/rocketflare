@@ -1,5 +1,5 @@
 /**
- * Pure helpers behind `scripts/bootstrap.mjs` (the one-shot first run), no database: the `.nvmrc`
+ * Pure helpers behind `packages/kit-tools/bin/bootstrap.mjs` (the one-shot first run), no database: the `.nvmrc`
  * / version parsers, `fillDevVars` (never overwrites a value a person typed), `toggleAiBlock` (the
  * `[ai]` block of BOTH real tomls round-trips byte-identically and, once off, parses with no `ai`
  * table so the parity test stays green), and the two stdout parsers (`pnpm seed`, `wrangler whoami`).
@@ -41,8 +41,8 @@ import {
   upsertDevVar,
   versionAtLeast,
   withDatabaseUrlPort,
-} from '../../../../scripts/lib/bootstrap-lib.mjs'
-import { readManifest } from '../../../../scripts/lib/manifest.mjs'
+} from '../../../../packages/kit-tools/src/setup/bootstrap-lib.mjs'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 
 const WEB_DIR = path.resolve(__dirname, '../..')
 const readWeb = (file: string) => fs.readFileSync(path.join(WEB_DIR, file), 'utf8')
@@ -324,7 +324,7 @@ describe('parseWhoami', () => {
 
 /**
  * The dev database's port is chosen, not fixed: a second checkout on one machine used to be
- * unable to start Postgres at all (5432 taken, `container_name` pinned). `scripts/dev-db.mjs`
+ * unable to start Postgres at all (5432 taken, `container_name` pinned). `packages/kit-tools/bin/dev-db.mjs`
  * composes these four helpers; the docker side is exercised by running the bootstrap.
  */
 describe('chooseDevDbPort', () => {
@@ -752,7 +752,7 @@ describe('parseBootstrapSkip', () => {
 })
 
 describe('bootstrap.mjs with steps skipped', () => {
-  const BOOTSTRAP = path.resolve(WEB_DIR, '../../scripts/bootstrap.mjs')
+  const BOOTSTRAP = path.resolve(WEB_DIR, '../../packages/kit-tools/bin/bootstrap.mjs')
   // The child allows root: a coding sandbox may run this suite as uid 0, and
   // the root refusal is not what these runs are about. The refusal has its own tests below.
   const runBootstrap = (args: string[], env: Record<string, string>, nodeArgs: string[] = []) =>

@@ -9,7 +9,7 @@
  * the same set of `entry :: kind :: name` rows — so a barrel shape the parser misreads (a default
  * re-export, an `export *`, a merged declaration) fails here by name rather than silently dropping a
  * member from every plugin's compatibility check. `typescript6` stays a dev dependency regardless —
- * the `tests/config` source guards and `plugin check` (`scripts/lib/plugin-lib.mjs`, whose
+ * the `tests/config` source guards and `plugin check` (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`, whose
  * unresolved-import audit needs TypeScript's own module resolution) still use it — so this keeps
  * the real checker rather than a pinned fixture; it goes when `typescript6` does.
  *
@@ -20,13 +20,13 @@ import os from 'node:os'
 import path from 'node:path'
 import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
-import { createExportReader } from '../../../../scripts/lib/module-exports.mjs'
+import { createExportReader } from '../../../../packages/kit-tools/src/repository/module-exports.mjs'
 import {
   expands,
   readDeclaredSurface,
   renderSurfaceJson,
-} from '../../../../scripts/lib/plugin-surface.mjs'
-import type { Ledger } from '../../../../scripts/lib/surface.d.mts'
+} from '../../../../packages/kit-tools/src/plugins/plugin-surface.mjs'
+import type { Ledger } from '@rocketflare/kit-tools/plugins/internal/surface'
 import {
   LEDGER_ENTRIES,
   ledgerEntryOfModule,
@@ -34,7 +34,7 @@ import {
   readLedger,
   resolveSpecifier,
   SURFACE_ALIASES,
-} from '../../../../scripts/lib/surface.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/surface'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const temporary: string[] = []

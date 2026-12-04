@@ -32,7 +32,7 @@ import {
   cloudflareRuns,
   cloudflareVersionId,
 } from '../../../../packages/kit-platform-cloudflare/src/runs'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 
 describe('Cloudflare: the platform builder, runs and versionId', () => {
   it('yields runs from the Workflow binding, and runs is the binding itself', async () => {

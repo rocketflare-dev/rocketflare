@@ -43,8 +43,8 @@ import { ZodError } from 'zod'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { cloudflareJobs } from '../../../../packages/kit-platform-cloudflare/src/jobs'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const ping = (n: number) => ({
   type: 'email.send' as const,
@@ -179,7 +179,7 @@ const REPO = path.resolve(__dirname, '../../../..')
 
 /**
  * What `queueHandler` (the Cloudflare entry) calls, and every producer that takes a queue:
- * repo-relative, by package and subpath (`scripts/lib/kit-files.mjs`).
+ * repo-relative, by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`).
  */
 const NEUTRAL_FILES = [
   kitFile('kit-core/platform/types'),

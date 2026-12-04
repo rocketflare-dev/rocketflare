@@ -5,7 +5,7 @@
  */
 import path from 'node:path'
 import { defineConfig } from 'vitest/config'
-import { kitFile } from '../../scripts/lib/kit-files.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const web = path.resolve(import.meta.dirname, '../web')
 

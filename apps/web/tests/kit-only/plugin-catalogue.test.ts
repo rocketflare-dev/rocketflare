@@ -3,7 +3,7 @@
  * repositories at the newest release tag.
  *
  * Two halves, like `plugin-skills.test.ts`. The parsing and printing are pure functions over
- * fixture trees. The command runs the real `scripts/plugin.mjs` in a throwaway host against
+ * fixture trees. The command runs the real `packages/kit-tools/bin/plugin.mjs` in a throwaway host against
  * LOCAL bare repositories (`PLUGIN_CATALOGUES` points it at them), so nothing here reaches the
  * network — including the failure cases, which delete the repository the mirror was cloned from.
  */
@@ -23,8 +23,8 @@ import {
   readmeLede,
   renderCatalogue,
   repoDisplayName,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import type { Surface } from '../../../../scripts/lib/upgrade-lib.d.mts'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import type { Surface } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -298,7 +298,7 @@ function mixedRepo() {
 
 const run = (host: string, args: string[], sources: { repo: string; commercial?: boolean }[]) => {
   try {
-    const out = execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+    const out = execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
       cwd: host,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'pipe'],

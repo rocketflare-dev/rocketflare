@@ -33,7 +33,7 @@ import { createHash } from 'node:crypto'
 import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
-import { kitFile } from './kit-files.mjs'
+import { kitFile } from '../../packages/kit-tools/src/repository/kit-files.mjs'
 
 const require = createRequire(import.meta.url)
 

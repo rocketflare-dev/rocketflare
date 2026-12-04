@@ -15,8 +15,8 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import os from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { scaffoldHashes } from '../../../../scripts/lib/plugin-sort.mjs'
-import type { Ledger } from '../../../../scripts/lib/surface.d.mts'
+import { scaffoldHashes } from '../../../../packages/kit-tools/src/plugins/plugin-sort.mjs'
+import type { Ledger } from '@rocketflare/kit-tools/plugins/internal/surface'
 import {
   canonicalSpecifier,
   hashDrift,
@@ -36,7 +36,7 @@ import {
   usesDrift,
   usesHashes,
   usesOf,
-} from '../../../../scripts/lib/surface.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/surface'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

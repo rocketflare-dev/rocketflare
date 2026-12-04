@@ -19,8 +19,8 @@ import {
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
 import { ZodError, z } from 'zod'
-import { RecordingJobsQueue, testPlatform } from '../helpers/platform'
-import { testApp } from '../helpers/test-app'
+import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { testApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 
 const TENANT = '7d8f8a1e-4a8b-4c7e-9d3f-0a1b2c3d4e5f'
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/

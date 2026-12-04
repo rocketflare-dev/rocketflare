@@ -41,8 +41,8 @@ import {
   createTracer,
   type RecordedSpan,
 } from '../../../../packages/kit-core/src/observability/recorder'
-import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
-import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 
 function recordingFetch(status = 200) {
   const posts: { url: string; headers: Headers; body: unknown }[] = []

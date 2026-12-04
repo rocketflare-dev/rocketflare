@@ -25,11 +25,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { handleChatCompact } from '../../../../packages/kit-ai/src/chat/chat-compact'
-import { aguiFrames, customEvent, FakeChatClient } from '../helpers/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testPlatform } from '../helpers/platform'
-import { request } from '../helpers/request'
+import { aguiFrames, customEvent, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state: { client: FakeChatClient | null } = { client: null }
 

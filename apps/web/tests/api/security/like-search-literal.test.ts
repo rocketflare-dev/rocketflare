@@ -15,8 +15,8 @@ import * as sdkDb from '@rocketflare/kit-sdk/db'
 import { describe, expect, it } from 'vitest'
 import { accessRequests } from '@/db/schema'
 import * as pluginApi from '@/plugins/api'
-import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
+import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const page = { page: 1, pageSize: 50 } as const

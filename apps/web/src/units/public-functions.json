@@ -1,5 +1,5 @@
 {
-  "generatedBy": "node scripts/unit-doors.mjs",
+  "generatedBy": "node packages/kit-tools/bin/unit-doors.mjs",
   "units": [
     {
       "unit": "example-hr",

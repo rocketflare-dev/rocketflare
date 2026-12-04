@@ -15,16 +15,16 @@ import {
   resolveOAuthClient,
 } from '../../../../../packages/kit-mcp/src/cimd'
 import { runPruneMcp } from '../../../../../packages/kit-mcp/src/retention'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { connectMcp, mcpTestEnv } from '../../helpers/mcp'
+import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { connectMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import {
   authorizePath,
   browserGet,
   CLAUDE_LIKE_REDIRECT,
   seedOAuthClient,
   validAuthorize,
-} from '../../helpers/oauth'
+} from '@rocketflare/kit-testkit/internal/oauth'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

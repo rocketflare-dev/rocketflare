@@ -31,10 +31,10 @@ import { loadConfig } from '@/config'
 import { agentRunEffects, aiSpans, aiUsage, auditEvents } from '@/db/schema'
 import { kit } from '@/kit'
 import { runTimeline } from '../../../../packages/kit-agents/src/runs/timeline'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 

@@ -1,5 +1,5 @@
 /**
- * `pnpm gate --changed` (scripts/lib/gate-changed.mjs): which paths force the full gate, which
+ * `pnpm gate --changed` (packages/kit-tools/src/gate/gate-changed.mjs): which paths force the full gate, which
  * packages a change reaches, and which web test files run. The rule under test everywhere: when
  * the selection cannot see a dependency, it runs more, never less.
  */
@@ -10,9 +10,9 @@ import {
   planChanged,
   readsFiles,
   selectTests,
-} from '../../../../scripts/lib/gate-changed.mjs'
-import { parseGateArgs } from '../../../../scripts/lib/gate-lib.mjs'
-import { planSelectedTests } from '../../../../scripts/lib/test-plan.mjs'
+} from '../../../../packages/kit-tools/src/gate/gate-changed.mjs'
+import { parseGateArgs } from '../../../../packages/kit-tools/src/gate/gate-lib.mjs'
+import { planSelectedTests } from '../../../../packages/kit-tools/src/gate/test-plan.mjs'
 
 const PACKAGES = [
   { dir: 'apps/cli', name: '@k/cli', deps: ['@k/shared'], scripts: ['build', 'typecheck', 'test'] },
@@ -48,10 +48,10 @@ describe('the full-gate triggers', () => {
     'apps/web/vitest.config.ts',
     'apps/web/wrangler.staging.toml',
     'apps/web/migrations/0042_x.sql',
-    'apps/web/tests/helpers/db.ts',
-    'apps/web/tests/setup.ts',
-    'scripts/lib/gate-changed.mjs',
-    'scripts/test.mjs',
+    'packages/kit-testkit/src/fixtures/db.ts',
+    'packages/kit-testkit/src/setup/setup.ts',
+    'packages/kit-tools/src/gate/gate-changed.mjs',
+    'packages/kit-tools/bin/test.mjs',
   ])('%s runs the full gate', file => {
     expect(plan(['apps/web/src/x.ts', file])).toEqual({ full: `${file} changed` })
   })
@@ -77,7 +77,7 @@ describe('the packages a change reaches', () => {
 
   it('the cli reaches only itself; root scripts are compiled by web', () => {
     expect(affectedPackages(['apps/cli/src/cli.ts'], PACKAGES)).toEqual(['apps/cli'])
-    expect(affectedPackages(['scripts/plugin.mjs'], PACKAGES)).toEqual(['apps/evals', 'apps/web'])
+    expect(affectedPackages(['packages/kit-tools/bin/plugin.mjs'], PACKAGES)).toEqual(['apps/evals', 'apps/web'])
   })
 
   it('docs reach no package', () => {

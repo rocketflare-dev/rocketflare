@@ -26,18 +26,18 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { FakeChatClient } from '../../helpers/ai'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testHost } from '../../helpers/entry-points'
-import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
-import { testPlatform } from '../../helpers/platform'
-import { json, request } from '../../helpers/request'
-import { withServerPlugins } from '../../helpers/server-plugins'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

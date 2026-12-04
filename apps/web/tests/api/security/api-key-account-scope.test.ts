@@ -16,11 +16,11 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { connectMcp, mcpTestEnv } from '../../helpers/mcp'
-import { seedOAuthClient } from '../../helpers/oauth'
-import { json, request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { connectMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { seedOAuthClient } from '@rocketflare/kit-testkit/internal/oauth'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 

@@ -24,7 +24,7 @@ import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { guardMcpEgress } from '../../../../packages/kit-ai/src/tool-loop/surface-limits'
-import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '@rocketflare/kit-testkit/fixtures/ai'
 
 const SEARCHED = 'https://news.example/story'
 const TYPED = 'https://docs.example/guide'

@@ -3,7 +3,7 @@
  * them in `"skills"`, and `pnpm plugin` installs them at `.claude/skills/<dir>/`.
  *
  * Two halves. The RULES are pure functions over strings and are driven with fixtures. The
- * LIFECYCLE — add, check, upgrade, remove — runs the real `scripts/plugin.mjs` against a throwaway
+ * LIFECYCLE — add, check, upgrade, remove — runs the real `packages/kit-tools/bin/plugin.mjs` against a throwaway
  * host: a temp git repository holding a copy of `scripts/` and the handful of files the script
  * reads, so an install can really be applied and undone without touching this checkout. The
  * same harness, with a fake `pnpm` on PATH, drives `upgrade`'s dependency half at the end. The
@@ -45,7 +45,7 @@ import {
   skillTarget,
   surfaceDirectories,
   undeclaredSkillDirs,
-} from '../../../../scripts/lib/plugin-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -349,7 +349,7 @@ const run = (host: string, args: string[], env?: NodeJS.ProcessEnv) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd: host,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

@@ -4,7 +4,7 @@
  * them is ever the app's to govern: not grantable, not restricted, not turned off, never in a list
  * an admin sees, never among the units a person may open. Each assertion runs through the real
  * app, whose request carries the whole list, kit units included. In the `api-fixtures` project, so
- * the fixture unit (`tests/helpers/fixture-agents.ts`) is a governed unit beside them even in an
+ * the fixture unit (`packages/kit-testkit/src/fixtures/fixture-agents.ts`) is a governed unit beside them even in an
  * app that has removed every example.
  */
 
@@ -39,10 +39,10 @@ import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const KIT_IDS: string[] = Object.values(KIT_UNIT_IDS)

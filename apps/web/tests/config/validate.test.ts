@@ -4,7 +4,7 @@ import { createRouter } from '@rocketflare/kit-core/http/router'
 import { validate } from '@rocketflare/kit-core/http/validate'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { json, request } from '../helpers/request'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const router = createRouter()
 router.onError(errorHandler)

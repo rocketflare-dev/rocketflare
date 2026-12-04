@@ -3,7 +3,7 @@ paths:
   - apps/web/wrangler*.toml
   - apps/web/src/worker.ts
   - apps/web/src/kit.ts
-  - apps/web/scripts/cf-provision.sh
+  - packages/kit-tools/bin/cf-provision.sh
   - apps/web/.dev.vars.example
   - packages/kit-platform-cloudflare/**
   - packages/kit-core/src/platform/**
@@ -275,7 +275,7 @@ instances against the other environment's database, with nothing erroring — so
 `-staging` exactly as `<app>-agent-run-staging` does. A Durable Object binding has no
 account-scoped name at all and is byte-identical in both files. `binding` and `class_name` stay
 identical everywhere, because no application code — a plugin's included — is environment-aware. The
-naming rule lives in ONE place, `scripts/provision/plugin-resources.ts`, and it is a wire format:
+naming rule lives in ONE place, `packages/kit-tools/src/provision/plugin-resources.ts`, and it is a wire format:
 rename a resource and the next provision run creates a second one beside the live one and points
 the toml at it.
 
@@ -312,9 +312,9 @@ the check `tsc` cannot do — run it before pushing a new dependency.
 the database from `.dev.vars` (`DATABASE_DRIVER=postgres` + `DATABASE_URL`, or `neon` +
 `NEON_LOCAL_PROXY` after `pnpm dev:db:up --neon`; a copy with a `[[hyperdrive]]` block also gets its
 `localConnectionString`). **Start and stop the stack through the scripts, never by
-killing a pid**: `pnpm dev` runs `scripts/dev-server.mjs --preflight` first (clears this repo's
+killing a pid**: `pnpm dev` runs `packages/kit-tools/bin/dev-server.mjs --preflight` first (clears this repo's
 leftovers, then refuses to start — exit 1, naming the pid — if anything else holds :3000/:3001,
-or `DEV_UI_PORT`/`DEV_API_PORT` when set in the shell or `.dev.vars` — `scripts/lib/dev-ports.mjs`
+or `DEV_UI_PORT`/`DEV_API_PORT` when set in the shell or `.dev.vars` — `packages/kit-tools/src/setup/dev-ports.mjs`
 is the one reader, and `APP_URL` must follow the UI port by hand because the Worker cannot read the
 shell; outside production CORS/CSRF also allow the loopback twin of `APP_URL` and of the request's
 own loopback origin, so nothing else changes),
@@ -360,17 +360,17 @@ pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocket
 # real). Tests never touch it — `RecordingAi` answers deterministic vectors (.claude/rules/kit/testing.md).
 # Offline switch: `DEV_WORKERS_AI=off` in .dev.vars (`pnpm bootstrap --offline`; `--online` sets `on`).
 # Every local wrangler dev launch then runs from apps/web/.wrangler.offline.toml, a git-ignored copy of
-# wrangler.toml without [ai] (scripts/lib/dev-ai.mjs). The tracked tomls and worker-configuration.d.ts
+# wrangler.toml without [ai] (packages/kit-tools/src/setup/dev-ai.mjs). The tracked tomls and worker-configuration.d.ts
 # never change for it — never comment the [ai] block out to go offline.
 ```
 
 `pnpm --filter @rocketflare/web exec wrangler tail [-c wrangler.staging.toml]` streams deployed logs; `[observability.logs]` is on.
 
-## Provisioning (`apps/web/scripts/provision.ts`, `scripts/cf-provision.sh`)
+## Provisioning (`packages/kit-tools/bin/provision.ts`, `packages/kit-tools/bin/cf-provision.sh`)
 
 The tomls are patched at the **string level only**: `wrangler --update-config` refuses the
 commented TOML the kit ships and re-serialising through a TOML library drops every comment, so
-`scripts/provision/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
+`packages/kit-tools/src/provision/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
 different existing id refused unless `--force`) is the one writer of ids, `APP_URL`, `EMAIL_FROM`,
 the `routes` line and the database driver (`DATABASE_DRIVER` plus the `[[hyperdrive]]` block, added
 under `postgres` and removed under `neon`, in BOTH tomls — `pnpm provision cloudflare <env> --driver
@@ -383,5 +383,5 @@ over stdin (`wrangler secret put NAME` reads stdin when it is not a TTY — neve
 and `deploy`; `--rotate` re-puts it where `postgres` updates the Hyperdrive config); the vendor tokens are read from the environment first, then `apps/web/.provision.env`
 (git-ignored, 0600, written by `pnpm provision tokens` — TTY only, hidden input, verified per vendor —
 never `.dev.vars`, which `wrangler dev` loads into the Worker); every printed line passes the
-ONE `redact()` in `scripts/provision/redact.ts` (connection strings, `re_*`, `napi_*`, bearer tokens,
+ONE `redact()` in `packages/kit-tools/src/provision/redact.ts` (connection strings, `re_*`, `napi_*`, bearer tokens,
 40+ hex — the 32-hex resource ids stay readable on purpose).

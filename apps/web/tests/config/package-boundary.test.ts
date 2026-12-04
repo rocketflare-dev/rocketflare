@@ -1,5 +1,5 @@
 /**
- * Where source lives (`scripts/lib/source-roots.mjs`) and the rule that keeps a workspace package
+ * Where source lives (`packages/kit-tools/src/repository/source-roots.mjs`) and the rule that keeps a workspace package
  * standing alone: no app alias (`@/…`, `@testkit/…`, `@rf/…`) and no relative path out of the
  * package. Proven on fixture trees in the OS temp directory, the resolution half by a real Vite
  * build with the plugin `vite.config.ts` and `vitest.config.ts` install. A checkout with no
@@ -19,7 +19,7 @@ import {
   packageOfPath,
   packageSpecifierTarget,
   sourceRoots,
-} from '../../../../scripts/lib/source-roots.mjs'
+} from '@rocketflare/kit-tools/repository/source-roots'
 
 const WEB = path.resolve(__dirname, '../..')
 const roots: string[] = []

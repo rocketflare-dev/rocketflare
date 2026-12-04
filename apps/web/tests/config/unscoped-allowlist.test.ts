@@ -30,8 +30,8 @@ import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { serverPlugins } from '@/plugins/server'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 /** A repo-relative path as `sourceFiles` lists it: relative to `apps/web`. */
 const webRelative = (repoRelative: string) =>
@@ -43,7 +43,7 @@ const webRelative = (repoRelative: string) =>
 /**
  * Files with a query on a tenant table inside a function that never names a tenant, and why each
  * is correct. Adding an entry is a design decision — say so in the PR; it is not a refactor.
- * Keyed by package and subpath (`scripts/lib/kit-files.mjs`), so an entry names its file wherever
+ * Keyed by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`), so an entry names its file wherever
  * the package is.
  */
 const CORE_UNSCOPED_ALLOWLIST: Record<string, string> = {

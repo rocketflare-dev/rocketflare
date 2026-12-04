@@ -63,7 +63,7 @@ beforeAll(() => {
   before = failures(copy).lines
   rename = spawnSync(
     process.execPath,
-    ['scripts/rename.mjs', '--force', '--skip-install', 'acme-hotel', 'Acme Hotel'],
+    ['packages/kit-tools/bin/rename.mjs', '--force', '--skip-install', 'acme-hotel', 'Acme Hotel'],
     { cwd: copy, encoding: 'utf8' }
   )
 }, 120_000)

@@ -44,7 +44,7 @@
 
 `"tools": [], "toolsMatch": "strict"` means "call no tool at all" (the greeting case).
 
-## Judges (`apps/evals/kit/judges.ts`)
+## Judges (`packages/kit-evals/src/judges.ts`)
 
 A judge is attached to a case only when the case declares something for it (`appliesTo`), because
 vitest-evals averages a `null` score as 0. A case passes when the mean of its judges reaches the

@@ -102,7 +102,7 @@ resolved here.
   and the only decrypt; the platform tier is `platformChat(cfg, platform)`. Never re-derive the
   chain in a route. No client means `AiNotConfiguredError`, thrown before any row is written or
   any stream opens. Tests hand in a fake chat client through `overrideResolveChatForTests` /
-  `overrideResolveDecisionsForTests` (tests only, reset by `apps/web/tests/api-setup.ts` after each
+  `overrideResolveDecisionsForTests` (tests only, reset by `packages/kit-testkit/src/setup/api-setup.ts` after each
   file), not `vi.mock`.
 - **Credentials never leave the server.** Rows leave as `hasCredential`; every provider failure
   goes through `normalizeAiError` to an `AiError { code }` with a `redactSecrets`'d message; the

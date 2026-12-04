@@ -18,10 +18,10 @@ import {
   createTestTenantWithUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
-import { withServerPlugins } from '../helpers/server-plugins'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 const KEY = 'unit-deployment-fixture' as unknown as FeatureName
 const FIXTURE: FeatureDefinition = {

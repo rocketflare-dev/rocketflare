@@ -10,8 +10,8 @@ import {
   testLocks,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { describe, expect, it } from 'vitest'
-import { uniqueId } from '../helpers/auth'
-import { json, request } from '../helpers/request'
+import { uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 describe('authRateLimit on /auth/magic-link/request', () => {
   it('allows 10 per minute per IP, then 429 rate_limited with Retry-After', async () => {

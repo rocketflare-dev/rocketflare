@@ -30,7 +30,7 @@ import {
   createTypesafeClient,
   TYPESAFE_BASE_URL,
 } from '../../../../packages/kit-ai/src/decisions/typesafe'
-import { FakeChatClient } from '../helpers/ai'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 
 const noul = { type: 'noul' as const, instructions: 'Is it a greeting?' }
 const choice = {

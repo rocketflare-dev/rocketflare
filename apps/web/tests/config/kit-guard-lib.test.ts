@@ -1,5 +1,5 @@
 /**
- * The guard's decisions (`scripts/lib/kit-guard-lib.mjs`, rules in `kit-guard-rules.mjs`): which
+ * The guard's decisions (`packages/kit-tools/src/guard/kit-guard-lib.mjs`, rules in `kit-guard-rules.mjs`): which
  * paths are sealed, steered or open, what a `localEdits` entry must say, and when a session's
  * Stop is held. Every case is built from fixtures — a manifest, a state, a finding list — so the
  * suite never judges the checkout it runs in and travels into every copy. The end-to-end run of
@@ -9,7 +9,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import {
   classifyGuardPath,
   guardSettings,
@@ -23,9 +23,9 @@ import {
   stateName,
   stopDecision,
   toRepoPath,
-} from '../../../../scripts/lib/kit-guard-lib.mjs'
-import { GUARD_RULES } from '../../../../scripts/lib/kit-guard-rules.mjs'
-import type { UiFinding } from '../../../../scripts/lib/ui-lint.d.mts'
+} from '../../../../packages/kit-tools/src/guard/kit-guard-lib.mjs'
+import { GUARD_RULES } from '../../../../packages/kit-tools/src/guard/kit-guard-rules.mjs'
+import type { UiFinding } from '../../../../packages/kit-tools/src/design/ui-lint.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const COPY = {
@@ -87,7 +87,7 @@ describe('the rules', () => {
     expect(classifyGuardPath('apps/web/src/api/index.ts').tier).toBe('steer')
     expect(classifyGuardPath('apps/web/src/api/middleware/csrf.ts').tier).toBe('steer')
     expect(classifyGuardPath('apps/web/src/db/client.ts').tier).toBe('steer')
-    expect(classifyGuardPath('scripts/lib/upgrade-lib.mjs').tier).toBe('steer')
+    expect(classifyGuardPath('packages/kit-tools/src/upgrade/upgrade-lib.mjs').tier).toBe('steer')
     expect(classifyGuardPath('apps/web/src/billing/service.ts').tier).toBe('open')
   })
 
@@ -235,7 +235,7 @@ describe('PreToolUse', () => {
     })
     expect(decision?.kind).toBe('deny')
     expect(decision?.steer).toBeUndefined()
-    expect(decision?.reason ?? '').toContain('node scripts/plugin-api-doc.mjs')
+    expect(decision?.reason ?? '').toContain('node packages/kit-tools/bin/plugin-api-doc.mjs')
   })
 
   it('denies a sealed path every time, even after a pause', () => {

@@ -20,8 +20,8 @@ import {
   type McpServerContext,
   runMcpToolCall,
 } from '../../../../../packages/kit-mcp/src/server'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
+import { createTestTenant, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import {
   connectMcp,
   enableMcp,
@@ -30,7 +30,7 @@ import {
   mcpTestEnv,
   type TestMcpConnection,
   toolJson,
-} from '../../helpers/mcp'
+} from '@rocketflare/kit-testkit/fixtures/mcp'
 
 const db = setupTestDatabase()
 

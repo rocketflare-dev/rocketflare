@@ -16,9 +16,9 @@ import {
   PREFIXED_ENTITY_TYPE_RE,
   renameEntityTypesSql,
 } from '../../../../scripts/lib/replant-entity-types.mjs'
-import { runMigrations } from '../../scripts/migrate'
-import { testDatabaseUrl } from '../helpers/db'
-import { isEphemeralTestRun } from '../helpers/db-safety'
+import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
+import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
+import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
 
 /** Skipped on a remote target: it needs TCP to the server and the right to CREATE DATABASE. */
 const EPHEMERAL = isEphemeralTestRun(process.env)

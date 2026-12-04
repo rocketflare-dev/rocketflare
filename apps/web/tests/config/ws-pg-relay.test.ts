@@ -1,5 +1,5 @@
 /**
- * `tests/helpers/ws-pg-relay.ts` negotiates TLS with its upstream the way libpq does, so the Neon
+ * `packages/kit-testkit/src/internal/ws-pg-relay.ts` negotiates TLS with its upstream the way libpq does, so the Neon
  * relay tests (`tests/api/neon-pool-errors.test.ts`) reach a real Neon gate branch — which refuses
  * plaintext ("connection is insecure") and routes by SNI ("Endpoint ID is not specified") — as
  * well as the local test Postgres. A fake upstream on loopback answers the SSLRequest with `S` and
@@ -9,7 +9,7 @@
 import { createServer, type Server, type Socket } from 'node:net'
 import { TLSSocket } from 'node:tls'
 import { afterEach, describe, expect, it } from 'vitest'
-import { type PgRelay, relay, SSL_REQUEST } from '../helpers/ws-pg-relay'
+import { type PgRelay, relay, SSL_REQUEST } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
 
 const opened: Array<{ close: () => void }> = []
 afterEach(() => {

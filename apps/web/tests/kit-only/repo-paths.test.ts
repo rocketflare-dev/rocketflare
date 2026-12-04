@@ -3,14 +3,14 @@ import { mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { makeWriter } from '../../../../scripts/lib/git-lib.mjs'
-import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
-import { manifestPathProblems } from '../../../../scripts/lib/plugin-lib.mjs'
+import { makeWriter } from '../../../../packages/kit-tools/src/repository/git-lib.mjs'
+import { pluginSurfaces, readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import { manifestPathProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import {
   containedPath,
   repoPathProblem,
   writePathProblem,
-} from '../../../../scripts/lib/repo-paths.mjs'
+} from '../../../../packages/kit-tools/src/repository/repo-paths.mjs'
 
 const root = mkdtempSync(path.join(tmpdir(), 'rf-repo-paths-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))

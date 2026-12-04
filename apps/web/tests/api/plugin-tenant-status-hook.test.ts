@@ -20,10 +20,10 @@ import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { request } from '../helpers/request'
-import { withServerPlugins } from '../helpers/server-plugins'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 const heard: { tenantId: string; status: string; stored: string | undefined; hasKv: boolean }[] = []
 

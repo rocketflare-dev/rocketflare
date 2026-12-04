@@ -6,12 +6,12 @@
  * Only the two testable seams are declared. `main` is deliberately absent: it is the CLI, guarded
  * by `import.meta.url === process.argv[1]`, and nothing should be importing it.
  */
-import type { Mirror } from './lib/git-lib.d.mts'
+import type { Mirror } from '../packages/kit-tools/src/repository/git-lib.d.mts'
 import type {
   DefaultPluginEntry,
   Manifest,
   ResolvedDefaultPlugin,
-} from './lib/upgrade-lib.d.mts'
+} from '../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 
 export const USAGE: string
 

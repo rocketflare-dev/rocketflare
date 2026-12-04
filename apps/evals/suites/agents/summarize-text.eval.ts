@@ -14,7 +14,7 @@ import {
   loadDataset,
   RubricJudge,
   SchemaJudge,
-} from '../../kit'
+} from '@rocketflare/kit-evals'
 
 describeCases('agent · summarize-text', {
   harness: agentHarness('summarize-text', agentDirectory),

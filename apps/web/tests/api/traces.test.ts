@@ -20,11 +20,11 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { FakeChatClient } from '../helpers/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { json, request } from '../helpers/request'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv({ OBSERVABILITY_CAPTURE_CONTENT: 'true' }))

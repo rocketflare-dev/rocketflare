@@ -35,7 +35,7 @@ import { BRAND } from '../src/brand'
 import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
 import { serverUnits } from '../src/units/server'
-import { runSeed } from './lib/seed'
+import { runSeed } from '@rocketflare/kit-tools/seed/seed'
 
 // The app's entry: its database over its whole schema (plugins' and domains' tables included) and
 // its installed plugins and domains, whose tenant and seed hooks run, its contracts (the flag

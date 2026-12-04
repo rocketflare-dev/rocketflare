@@ -23,8 +23,8 @@ import {
   type UserSession,
   users,
 } from '@/db/schema'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const PROBE = 'schema-relations-probe' as AgentKey

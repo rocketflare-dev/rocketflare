@@ -69,9 +69,9 @@ import {
   users,
 } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { RecordingJobsQueue } from '../helpers/platform'
+import { createTestTenant, createTestUser, linkUserToTenant, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

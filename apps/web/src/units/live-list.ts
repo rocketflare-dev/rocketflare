@@ -7,7 +7,7 @@
  * that because its consumers read the live binding at CALL time. A list joined at module scope
  * would read one of the two barrels while it is still evaluating and crash at import with
  * `undefined.map`. Joining on access keeps the barrels' live-binding behaviour exactly, including
- * for a test that swaps the installed set (`tests/helpers/server-plugins.ts`).
+ * for a test that swaps the installed set (`packages/kit-testkit/src/fixtures/server-plugins.ts`).
  *
  * Every array read works — iteration, spread, `length`, index access and the methods — because the
  * proxy forwards to the joined array. Nothing may write to it. The join is a handful of objects;

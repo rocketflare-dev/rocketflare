@@ -1,5 +1,5 @@
 /**
- * The `with:` rule for kit packages (`scripts/lib/kit-with.mjs`): a package's `db.query` may name,
+ * The `with:` rule for kit packages (`packages/kit-tools/src/database/kit-with.mjs`): a package's `db.query` may name,
  * at every depth of `with:`, only a relation a `relations()` call declares in its own package or a
  * lower one. On a package's view any other relation compiles and comes back typed `never`
  * (`kit-database.test.ts` pins that), so the compiler cannot catch it and this does.
@@ -9,7 +9,7 @@
  * `packages/` carries its own order.
  */
 import { describe, expect, it } from 'vitest'
-import { declaredRelations, withUses, withViolations } from '../../../../scripts/lib/kit-with.mjs'
+import { declaredRelations, withUses, withViolations } from '../../../../packages/kit-tools/src/database/kit-with.mjs'
 
 const CORE = 1
 const AI = 2

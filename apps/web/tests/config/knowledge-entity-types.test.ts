@@ -29,7 +29,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { serverUnits } from '@/units/server'
 import { valueRefOf } from '../../../../packages/kit-ai/src/knowledge/facts/values'
-import { testHost } from '../helpers/entry-points'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const widgets = pgTable('fixture_widgets', {
   id: uuid('id').primaryKey(),

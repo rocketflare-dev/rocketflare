@@ -15,7 +15,7 @@ describe('wrangler dev launches', () => {
   it('every package script running wrangler dev keeps the real local origin', () => {
     const launches = ['package.json', 'apps/web/package.json'].flatMap(rel =>
       Object.values(JSON.parse(read(rel)).scripts as Record<string, string>).filter(script =>
-        // `scripts/wrangler-dev.mjs` is `wrangler dev` behind the local Workers AI switch.
+        // `packages/kit-tools/bin/wrangler-dev.mjs` is `wrangler dev` behind the local Workers AI switch.
         /wrangler dev|wrangler-dev\.mjs/.test(script)
       )
     )
@@ -25,7 +25,7 @@ describe('wrangler dev launches', () => {
 
   it('the supervised dev stack does too', () => {
     const launch = /launch\('api', 'wrangler', \[([\s\S]*?)\]\)/.exec(
-      read('apps/web/scripts/dev-server.mjs')
+      read('packages/kit-tools/bin/dev-server.mjs')
     )
     expect(launch?.[1]).toContain(`'${FLAG}'`)
   })

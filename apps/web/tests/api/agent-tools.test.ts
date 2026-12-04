@@ -42,11 +42,11 @@ import {
   type ListDocumentsResult,
   listDocumentsTool,
 } from '../../../../packages/kit-ai/src/knowledge/tools/list-documents'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { makeAgentToolContext } from '../kit/unit'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { makeAgentToolContext } from '@rocketflare/kit-testkit/unit'
 
 const db = setupTestDatabase()
 

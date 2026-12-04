@@ -23,8 +23,8 @@ import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { bumpPublicSiteSwitch } from '../../../../packages/kit-core/src/org/public-site-switch'
-import { testPlatform } from '../helpers/platform'
-import { request } from '../helpers/request'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const state = vi.hoisted(() => ({
   hosts: ['www.example.test'] as readonly string[] | null,

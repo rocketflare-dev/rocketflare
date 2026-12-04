@@ -20,10 +20,10 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { KIT_NAME } from '../helpers/kit-name'
-import { enableMcp, mcpPost, mcpTestEnv } from '../helpers/mcp'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
+import { enableMcp, mcpPost, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import {
   authorizePath,
   browserGet,
@@ -34,8 +34,8 @@ import {
   seedOAuthClient,
   tokenPost,
   validAuthorize,
-} from '../helpers/oauth'
-import { request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/internal/oauth'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

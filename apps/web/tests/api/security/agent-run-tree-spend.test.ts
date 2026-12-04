@@ -19,9 +19,9 @@ import {
   type RunBudget,
 } from '../../../../../packages/kit-agents/src/budgets/meter'
 import { runTimeline } from '../../../../../packages/kit-agents/src/runs/timeline'
-import { createTestTenantWithUser } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

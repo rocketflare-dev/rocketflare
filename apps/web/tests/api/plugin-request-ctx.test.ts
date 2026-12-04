@@ -29,14 +29,14 @@ import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import {
   testContractsMiddleware,
   testDatabaseMiddleware,
   testUnitsMiddleware,
-} from '../helpers/entry-points'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 

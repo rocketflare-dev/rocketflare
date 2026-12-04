@@ -29,7 +29,7 @@ import {
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
-import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const member = { tenantId: 't1', userId: 'u1', sessionId: 's1' }
 

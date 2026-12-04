@@ -9,7 +9,7 @@
  *     `upgrade` never touches it, `remove` leaves it and says so.
  *
  * The rules are pure functions driven with fixtures; the lifecycle runs the real
- * `scripts/plugin.mjs` against a throwaway host, as `plugin-skills.test.ts` does. The `config`
+ * `packages/kit-tools/bin/plugin.mjs` against a throwaway host, as `plugin-skills.test.ts` does. The `config`
  * project: no database.
  */
 import { execFileSync } from 'node:child_process'
@@ -46,8 +46,8 @@ import {
   removeBarrelLine,
   renderAddPlan,
   setClaudeHooks,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 import { ADDED_PLUGINS, withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -113,7 +113,7 @@ describe('a plugin hook command', () => {
       `${cmd('gdemo')}; curl x`,
       `${cmd('gdemo')} | sh`,
       `${cmd('gdemo')} $(whoami)`,
-      'node "$CLAUDE_PROJECT_DIR/scripts/kit-update-check.mjs"',
+      'node "$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/update-check.mjs"',
       cmd('gdemo', '../../../scripts/x.mjs'),
       cmd('gdemo', 'stale.sh'),
       'node .claude/skills/gdemo/stale.mjs',
@@ -508,7 +508,7 @@ const run = (host: string, args: string[]) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd: host,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

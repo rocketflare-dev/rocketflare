@@ -21,7 +21,7 @@ import {
   bumpPublicSiteSwitch,
   readPublicSiteSwitch,
 } from '../../../../packages/kit-core/src/org/public-site-switch'
-import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 describe('Cloudflare: the platform builder', () => {
   it('yields the switches whenever RATE_LIMIT_KV is bound, and none without it', () => {

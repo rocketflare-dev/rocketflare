@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 /**
- * Cut a release — the mechanical half, so `scripts/release-check.mjs` passes by construction.
+ * Cut a release — the mechanical half, so `packages/kit-tools/bin/release-check.mjs` passes by construction.
  *
  *   node scripts/release.mjs <X.Y.Z> [--date YYYY-MM-DD] [--dry-run] [--skip-plugin-check]
  *
@@ -51,7 +51,7 @@
  * 1.0.0) is no baseline: nothing to hold, and this release's ledger becomes the first.
  *
  * In the KIT it refuses a `breaking: true` part that names no `app_steps` — except in the REPLANT
- * release (`REPLANT_RELEASE`, `scripts/lib/upgrade-lib.mjs`): a fragment saying `replant: true`
+ * release (`REPLANT_RELEASE`, `packages/kit-tools/src/upgrade/upgrade-lib.mjs`): a fragment saying `replant: true`
  * marks it, the note gains `replant: true` and opens with the notice that a copy below it replants
  * rather than ports, and the field is refused on any other version.
  *
@@ -65,12 +65,12 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
-import { globToRegExp } from './lib/gate-changed.mjs'
-import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from './lib/git-lib.mjs'
-import { kitDir, kitFile, kitFiles, kitKeyOf } from './lib/kit-files.mjs'
+import { globToRegExp } from '../packages/kit-tools/src/gate/gate-changed.mjs'
+import { ensureMirror, mirrorDirFor, PLUGIN_MIRROR_ROOT } from '../packages/kit-tools/src/repository/git-lib.mjs'
+import { kitDir, kitFile, kitFiles, kitKeyOf } from '../packages/kit-tools/src/repository/kit-files.mjs'
 import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
-import { MANIFEST_FILE, readManifest } from './lib/manifest.mjs'
-import { PLUGIN_MANIFEST_FILE } from './lib/plugin-lib.mjs'
+import { MANIFEST_FILE, readManifest } from '../packages/kit-tools/src/repository/manifest.mjs'
+import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
 import {
   breakingWithoutAppStep,
   changelogSection,
@@ -91,7 +91,7 @@ import {
   replantNotice,
   sectionOf,
   VERSION_RE,
-} from './lib/upgrade-lib.mjs'
+} from '../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { jobVerdicts } from './plugin-matrix.mjs'
 import {
   findPluginManifests,
@@ -99,7 +99,7 @@ import {
   listFragments,
   releaseNotes,
   resolveRepoRoot,
-} from './release-check.mjs'
+} from '../packages/kit-tools/bin/release-check.mjs'
 
 /** Where this SCRIPT lives — the last resort, and what the exported seams default to. */
 const SCRIPT_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
@@ -426,7 +426,7 @@ function lsRemoteResolves(repo, ref, root = SCRIPT_ROOT) {
   }
 }
 
-/** The blobless bare mirror `scripts/plugin.mjs` would use for the same repository. */
+/** The blobless bare mirror `packages/kit-tools/bin/plugin.mjs` would use for the same repository. */
 function openPluginMirror(repo, root = SCRIPT_ROOT) {
   return ensureMirror(repo, mirrorDirFor(repo, abs(root, PLUGIN_MIRROR_ROOT)), {
     cwd: root,
@@ -993,7 +993,7 @@ async function main(argv) {
         target.kind !== 'kit'
           ? "replanting is the kit's: a plugin release is never one"
           : version !== REPLANT_RELEASE
-            ? `the replant release is ${REPLANT_RELEASE} (REPLANT_RELEASE in scripts/lib/upgrade-lib.mjs), not ${version}`
+            ? `the replant release is ${REPLANT_RELEASE} (REPLANT_RELEASE in packages/kit-tools/src/upgrade/upgrade-lib.mjs), not ${version}`
             : replantParts.some(p => p.name === unreleasedPath)
               ? `say it in a fragment, not ${unreleasedPath}`
               : null
@@ -1023,7 +1023,7 @@ async function main(argv) {
           '',
           'App code is invisible to the plugin matrix, so a contract change ships a mechanical step',
           'in `kit:upgrade` and the note names it (`app_steps: [decision:<id>]` or `[codemod:<id>]`,',
-          'APP_STEPS in scripts/lib/upgrade-lib.mjs) — or the change is not breaking.'
+          'APP_STEPS in packages/kit-tools/src/upgrade/upgrade-lib.mjs) — or the change is not breaking.'
         )
         return 1
       }
@@ -1135,7 +1135,7 @@ async function main(argv) {
   // Patch each version in place rather than re-serialising the JSON: `JSON.stringify` loses the
   // formatting Biome wants (short arrays on one line), so a re-serialised file fails the repo's own
   // `pnpm lint` and the release cannot produce a commit that passes the gate. Same byte-preserving
-  // discipline as `scripts/provision/patch-toml.ts`.
+  // discipline as `packages/kit-tools/src/provision/patch-toml.ts`.
   //
   // The list is deduplicated across targets because a monorepo's contexts each name EVERY manifest
   // in the repository — releasing two plugins must stamp each file once, not twice.
@@ -1218,7 +1218,7 @@ async function main(argv) {
     ...stamped.map(s => `✔ ${pad(s.file)}${s.label} ${version}`),
     '',
     'Verify:',
-    `  node scripts/release-check.mjs --tag ${version}`,
+    `  node packages/kit-tools/bin/release-check.mjs --tag ${version}`,
     `  pnpm gate`,
     '',
     // `-a` stages tracked files only: without the `git add`, the new note was left out of the tag.

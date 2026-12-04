@@ -1,5 +1,5 @@
 /**
- * `scripts/bundle.mjs` — the staging job packs its build and attaches it to a DRAFT release; the
+ * `packages/kit-tools/bin/bundle.mjs` — the staging job packs its build and attaches it to a DRAFT release; the
  * production job deploys that bundle instead of rebuilding (docs/DEPLOYER.md → Build once).
  *
  * Runs the real script as a child process in a throwaway git repository (the bundle is bound to
@@ -22,7 +22,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 
-const SCRIPT = path.resolve(__dirname, '../../../../scripts/bundle.mjs')
+const SCRIPT = path.resolve(__dirname, '../../../../packages/kit-tools/bin/bundle.mjs')
 const REPO = 'acme/app'
 const TAG = '1.2.3'
 const ASSET = `launch-bundle-${TAG}.tgz`
@@ -261,7 +261,7 @@ function publish() {
   for (const r of releases) if (r.tag_name === TAG) r.draft = false
 }
 
-describe('scripts/bundle.mjs', () => {
+describe('packages/kit-tools/bin/bundle.mjs', () => {
   it('pack writes the bundle and its digest to $GITHUB_OUTPUT', async () => {
     const pack = await run(['pack'])
     expect(pack.code, pack.stderr).toBe(0)

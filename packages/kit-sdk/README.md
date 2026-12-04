@@ -128,7 +128,7 @@ same slots through `defineDomain`.
 
 - **A unit imports the host only through a declared entry, and receives everything else as
   injected context.** Changing a member of a declared entry changes the plugin API: regenerate
-  `docs/plugin-api.md` and `docs/plugin-surface.json` (`node scripts/plugin-api-doc.mjs`). Tests:
+  `docs/plugin-api.md` and `docs/plugin-surface.json` (`node packages/kit-tools/bin/plugin-api-doc.mjs`). Tests:
   `apps/web/tests/config/plugins.test.ts`, `apps/web/tests/config/plugin-api-load-order.test.ts`.
 - **The SDK imports nothing of the platform.** Its files take the neutral `Platform` from the
   context; the app's `@/plugins/api` is where the Cloudflare objects are accepted. Test:

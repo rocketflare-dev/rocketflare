@@ -9,8 +9,8 @@ import { runPruneAiSpans, runPruneExpired } from '@rocketflare/kit-core/jobs/int
 import { eq, inArray } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { aiSpans, magicLinkTokens, teamInvitations, userSessions } from '@/db/schema'
-import { createTestSession, createTestTenantWithUser, createTestUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import { createTestSession, createTestTenantWithUser, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 
 const db = setupTestDatabase()
 const DAY = 86_400_000

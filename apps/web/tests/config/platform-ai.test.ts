@@ -51,7 +51,7 @@ import {
   cloudflareConverter,
   WORKERS_AI_CONVERTER_TYPES,
 } from '../../../../packages/kit-platform-cloudflare/src/ai'
-import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
 
 describe('Cloudflare: the platform builder, ai and converter', () => {
   it('yields both from the AI binding, and ai is the binding itself', async () => {
@@ -186,7 +186,7 @@ const CORE_JOB_HANDLERS = [
 
 /**
  * Every kit file that reads the hosted models or the converter, or hands them on, repo-relative:
- * kit files by package and subpath (`scripts/lib/kit-files.mjs`), the app's routes by path.
+ * kit files by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`), the app's routes by path.
  */
 const NEUTRAL_FILES = [
   kitFile('kit-core/platform/types'),

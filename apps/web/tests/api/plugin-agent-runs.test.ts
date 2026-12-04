@@ -30,10 +30,10 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { AGENTS } from '@/api/services/agents/registry'
 import { activityEvents, agentRuns } from '@/db/schema'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const db = setupTestDatabase()
 

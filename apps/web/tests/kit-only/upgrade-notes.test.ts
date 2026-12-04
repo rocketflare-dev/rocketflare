@@ -21,7 +21,7 @@ import {
   parseNote,
   VERSION_RE,
 } from '../../../../scripts/lib/upgrade-lib.mjs'
-import { fragmentCheckOptions, listFragments } from '../../../../scripts/release-check.mjs'
+import { fragmentCheckOptions, listFragments } from '../../../../packages/kit-tools/bin/release-check.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const manifest = rawManifest as unknown as Manifest

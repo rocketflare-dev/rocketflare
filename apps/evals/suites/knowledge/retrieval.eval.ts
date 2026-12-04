@@ -19,7 +19,7 @@ import {
   RecallAtK,
   retrievalHarness,
   skipEvals,
-} from '../../kit'
+} from '@rocketflare/kit-evals'
 
 const corpora = listCorpora()
   .map(name => loadCorpus(name))

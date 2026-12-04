@@ -15,7 +15,7 @@ import { act, renderHook, waitFor } from '@testing-library/react'
 import type { ReactNode } from 'react'
 import { expect, it, vi } from 'vitest'
 import { useToastStore } from '../../../../../packages/kit-ui/src/components/shared/Toast'
-import { testAppKitUi } from '../../helpers/test-app'
+import { testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
 import { createTestQueryClient, type FetchLike, jsonResponse } from './renderWithProviders'
 
 /** One request as `fetch` received it. */

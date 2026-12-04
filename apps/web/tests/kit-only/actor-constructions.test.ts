@@ -11,14 +11,14 @@ import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
-import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
+import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
 
 const REPO_ROOT = path.resolve(WEB_ROOT, '../..')
 
 /**
  * Who may name each constructor: a kit file by its key (`<package>/<subpath>`,
- * `scripts/lib/kit-files.mjs`), wherever its package is.
+ * `packages/kit-tools/src/repository/kit-files.mjs`), wherever its package is.
  */
 const ALLOWED_KEYS: Record<string, readonly string[]> = {
   systemActor: [

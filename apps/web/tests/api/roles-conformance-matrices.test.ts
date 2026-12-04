@@ -21,7 +21,7 @@ import {
   withProperties,
 } from '@rocketflare/kit-core/permissions/internal'
 import { describeRoles } from '@testkit/conformance/roles'
-import { testHost } from '../helpers/entry-points'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { rolesImplementation } from './roles-host'
 
 const me = actorRef('userId')

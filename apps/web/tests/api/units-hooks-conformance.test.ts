@@ -5,7 +5,7 @@
  */
 import { describeUnitHooks } from '@testkit/conformance/units-hooks'
 import { createTestEnv, createTestUser, setupTestDatabase } from '@testkit/integration'
-import { testHost } from '../helpers/entry-points'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

@@ -720,7 +720,7 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   and success bodies are bare.
 - **Routes are thin** and never run long work (§5).
 - **Local dev ports**: Vite :3000 proxies to `wrangler dev` :3001, both `strictPort`, unless
-  `DEV_UI_PORT` / `DEV_API_PORT` are set (shell, then `.dev.vars`; `scripts/lib/dev-ports.mjs` is the
+  `DEV_UI_PORT` / `DEV_API_PORT` are set (shell, then `.dev.vars`; `packages/kit-tools/src/setup/dev-ports.mjs` is the
   one reader). `APP_URL` follows the UI port by hand — the Worker cannot read the shell — and
   outside production CORS/CSRF also allow the loopback twin of `APP_URL` and of the request's own
   loopback origin. `SETUP.md` 1.6.
@@ -728,15 +728,15 @@ signed-in account is not checked, and the host trusts the plugin's word that it 
   --offline` writes it, `--online` sets it `on`) makes every local `wrangler dev` launch —
   `pnpm dev`, `pnpm dev:api`, `pnpm dev:tunnel` — run from `apps/web/.wrangler.offline.toml`, a
   git-ignored copy of `wrangler.toml` with `[ai]` commented out, regenerated at each launch
-  (`scripts/lib/dev-ai.mjs`). The Worker then has no `AI` at all, so the resolver falls through
+  (`packages/kit-tools/src/setup/dev-ai.mjs`). The Worker then has no `AI` at all, so the resolver falls through
   exactly as on a Worker deployed without the binding. The tracked tomls and
   `worker-configuration.d.ts` are identical online or offline, so an offline copy stays clean for
   commits and `kit:upgrade`. Not `wrangler dev --local`: that keeps an `env.AI` stub that throws
   when called. Any bootstrap run restores an `[ai]` block an older release commented out of the
   tomls, carrying the offline choice into `.dev.vars`. `SETUP.md` 1.6.
 
-- **Tunnel**: `pnpm dev:tunnel` runs cfld through `apps/web/scripts/cfld.mjs`. That script
-  downloads cloudflared (pinned in `scripts/lib/cloudflared.mjs`) the first time there is no
+- **Tunnel**: `pnpm dev:tunnel` runs cfld through `packages/kit-tools/bin/cfld.mjs`. That script
+  downloads cloudflared (pinned in `packages/kit-tools/src/dev/cloudflared.mjs`) the first time there is no
   override, no PATH binary and no managed copy. `pnpm install` never builds the package.
   `SETUP.md` 1.10.
 
@@ -792,7 +792,7 @@ path); no per-PR previews.
   deployed driver on the local database. Time limits scale by one latency factor per target
   (`vitest.config.ts`: 1 local `postgres`, 4 through the proxy, 12 on a real Neon branch); no test
   carries a budget of its own.
-- **The gate** (`pnpm gate`, `scripts/lib/gate-lib.mjs`): lint → typecheck → test → build,
+- **The gate** (`pnpm gate`, `packages/kit-tools/src/gate/gate-lib.mjs`): lint → typecheck → test → build,
   stopping at the first failure (`--keep-going` runs all; `pnpm gate <step…>` and `--skip` are for
   iterating locally — no workflow passes `--skip`). It is the pre-commit gate and a copy's one CI
   job. `pnpm gate --list --json` is the contract a step-by-step runner reads:
@@ -803,7 +803,7 @@ path); no per-PR previews.
   plugin API diff (`docs/plugin-surface.json`, `docs/plugin-api.md`) is the kit's own check
   (`kit.yml`), since a copy publishes no plugin API; `pnpm plugin check` runs at the end of `plugin add|upgrade --apply` (exit 8 when the written
   tree fails it) and in `plugin-ci.yml`.
-- **`pnpm gate --changed[=<ref>]`, the local inner loop** (`scripts/lib/gate-changed.mjs`, a pure
+- **`pnpm gate --changed[=<ref>]`, the local inner loop** (`packages/kit-tools/src/gate/gate-changed.mjs`, a pure
   plan over the changed paths): everything that differs from the merge base with `origin/main`
   (or `<ref>`), committed, staged, modified or untracked. Lint checks those files; typecheck,
   test and build run only in the packages they reach, following workspace dependencies; the web
@@ -817,13 +817,13 @@ path); no per-PR previews.
   unset, GitHub's hosted runners; set (repository or organisation variable), any runner label —
   Blacksmith, larger runners, self-hosted. A called workflow reads the caller's `vars`, so a plugin
   repository calling `plugin-ci.yml` picks its own (docs/DEPLOY.md "CI runners").
-- **`pnpm test` picks its target from the environment** (`scripts/lib/test-plan.mjs`), never by
+- **`pnpm test` picks its target from the environment** (`packages/kit-tools/src/gate/test-plan.mjs`), never by
   probing, and prints it first. **Local** (the default): it starts the compose test Postgres and
   Neon proxy itself (`docker compose … --profile neon up -d --wait`; Docker down is a failure that
   names both fixes, never a skip), then every package, the web suite under `postgres`, and the
   `driver` project under `neon`. `pnpm test <suite…> [file…]` (`api|ui|config|driver`, the
   `pnpm web test:*` aliases) is the inner loop: `postgres`, no compose management.
-- **One test database per checkout** (`scripts/lib/test-db.mjs`). Every checkout on a machine —
+- **One test database per checkout** (`packages/kit-tools/src/gate/test-db.mjs`). Every checkout on a machine —
   the main one, each worktree, each copy — reaches the same test Postgres on :5433, and global
   setup truncates every table, so a shared database meant one checkout's truncate landing in
   another's run (lock queues, `deadlock detected`) and one branch's tables failing another's
@@ -831,7 +831,7 @@ path); no per-PR previews.
   plus 8 hex of SHA-256 over the checkout's real path — `rocketflare_test_1a2b3c4d`, independent
   of the cwd and of the Node version. `apps/web/vitest.config.ts` (and `pnpm eval`) rewrite
   `DATABASE_URL` / `APP_DATABASE_URL` to it before anything connects; global setup creates it on
-  first use over TCP (`ensureTestDatabase`, `tests/helpers/db.ts`), labels it
+  first use over TCP (`ensureTestDatabase`, `packages/kit-testkit/src/fixtures/db.ts`), labels it
   `COMMENT ON DATABASE … 'rocketflare-test-checkout:<path>'`, then runs role → migrate → grants as
   before (the role is cluster-wide, the grants per database; the Neon proxy reaches whichever
   database the client names). Because the role is cluster-wide, every checkout's setup runs its
@@ -849,7 +849,7 @@ path); no per-PR previews.
   connection string. The runner sets `TEST_DATABASE_EPHEMERAL=1`, `DATABASE_DRIVER=neon`, an empty
   `APP_DATABASE_URL` (the app role stays NOLOGIN) and runs every web project; the postgres half of
   the conformance pass is skipped (no TCP) and said so. `TEST_DATABASE_EPHEMERAL=1` without a
-  branch, or `GATE_SUITE_DRIVER=postgres` with one, is refused. `safetyCheck()` (`tests/helpers/db-safety.ts`) still
+  branch, or `GATE_SUITE_DRIVER=postgres` with one, is refused. `safetyCheck()` (`packages/kit-testkit/src/internal/db-safety.ts`) still
   refuses any non-local `DATABASE_URL` unless ALL hold: that profile, the `neon` driver, a
   `*.neon.tech` host, `TEST_DATABASE_BRANCH` matching `^gate-[a-z0-9]+-\d+$`, and
   `TEST_DATABASE_ENDPOINT` equal to the `ep-…` id in the URL. The branch name is not in a Neon
@@ -858,10 +858,10 @@ path); no per-PR previews.
   (`TEST_MAX_WORKERS` overrides; a small Neon compute allows ~100 connections, the local sizing
   assumes 300), a 60 s test and 120 s hook limit (the factor of 12: real round trips, a
   cold-starting compute; `TEST_LATENCY_FACTOR` raises the factor on any target — a slow sandbox
-  machine running a test by hand — and never lowers it, `tests/helpers/latency.ts`), and
+  machine running a test by hand — and never lowers it, `packages/kit-testkit/src/setup/latency.ts`), and
   skips `db-roles.test.ts` (postgres.js over TCP, and a superuser to make owner roles). Global setup
   is unchanged: role → migrate → grants → truncate → seed, as the connecting role; its FIRST
-  connection (`db-roles`) waits for the database (`waitForDatabase`, `scripts/lib/sql.ts`) exactly
+  connection (`db-roles`) waits for the database (`waitForDatabase`, `packages/kit-tools/src/database/internal/sql.ts`) exactly
   as the migrator does, because the neon driver reports a WebSocket that failed before Postgres
   answered as an `ErrorEvent` with no message, and one such failure used to fail the whole run.
   Every Neon `Pool` comes from `createNeonPool` (`packages/kit-core/src/db/client.ts`), whose `error` listeners turn a
@@ -872,7 +872,7 @@ path); no per-PR previews.
 - **Conventions**: one file per table, `tenantRef()` + `timestamps()` (`timestamptz`), append-only
   enums, `vector(1024)` (a new dimension means a new table). `migrate.ts` creates the `vector`
   extension first. Detail: `.claude/rules/kit/database.md`.
-- **Local port is chosen** (`scripts/dev-db.mjs`): each checkout gets its own compose project and
+- **Local port is chosen** (`packages/kit-tools/bin/dev-db.mjs`): each checkout gets its own compose project and
   port, written back to `DATABASE_URL`, so two copies never share a database. A chosen port
   (`--port`, `DEV_DB_PORT`, or a non-default `.dev.vars` port) is kept or refused with its holder
   named, never moved; "held" means any running container publishes it or a bind/connect test fails.
@@ -1217,7 +1217,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   `-active-text`, `-focus-ring`), five chart series (`--series-1…5`, for categories; a state uses
   the state colours) and `--selection-surface`. The state colours are hex and `--flare` (the logo's
   gold: the sign-in drawing's flame, never text or a state) keeps its own hue, so a rebrand that turns
-  the hue (`applyHue` in `scripts/lib/brand.mjs`: the rename's `--colour`, brand.css
+  the hue (`applyHue` in `packages/kit-tools/src/design/brand.mjs`: the rename's `--colour`, brand.css
   `--brand-hue`) keeps every lightness, and with it the contrast floors. Shape is in `@theme`
   (`--radius-control` 8px, `--radius-panel` 14px, `--radius-popover` 12px → `rounded-control`
   …); depth is `--shadow-panel` / `--shadow-popover`, light only, a shadow or a border and never
@@ -1230,7 +1230,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   every app domain's the `../*/ui/**` line (so a new domain needs no edit), and precompiled
   dependency CSS gets none; the dev server watches the same UI folders
   (`uiWatchIgnored` in `vite.config.ts`), and `tests/config/ui-sources.test.ts` holds both. The floors and pairs live in
-  `scripts/lib/contrast.mjs` — text on every surface, the semantic fills, and the shell's
+  `packages/kit-tools/src/design/contrast.mjs` — text on every surface, the semantic fills, and the shell's
   `SHELL_PAIRS` (rail text on the rail and its hover and active fills, the rail focus ring, each
   series ≥3:1 on a panel, ink on the selection and the active row, the flare on the rail) —
   which the test and the design pages share.
@@ -1291,7 +1291,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   leaves the bundled icon in place. The tagline is neutral in the kit; the rename
   sets `APP_TAGLINE` in both tomls from `docs/design/design.json` `app.tagline`. The tab title
   and the meta description are the one part set at build, not at run time: the Vite build
-  (`pageIdentityPlugin` in `vite.config.ts`, `scripts/lib/page-identity.mjs`) fills `index.html`'s
+  (`pageIdentityPlugin` in `vite.config.ts`, `packages/kit-tools/src/design/page-identity.mjs`) fills `index.html`'s
   `<title>` from `APP_NAME` and its description from `APP_TAGLINE` (the name when there is no
   tagline), read from `[vars]` in `wrangler.toml`. So the first paint, a bookmark and a link
   preview carry the name with no request and no Worker in front of the page, and changing the
@@ -1332,15 +1332,15 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   Chat answers (`ChatBubble`), `Markdown` document links (`DocumentLink` renders through
   `ProvenanceLink`), agent outputs (`hooks/useCitationSources.ts`), the run timeline's
   tool results and Knowledge facts all use it. A plugin imports it from `@/plugins/api/ui`.
-- **Design pages** (`pnpm design:docs`, `scripts/design-docs.mjs`): renders `docs/design/*.md` (a
+- **Design pages** (`pnpm design:docs`, `packages/kit-tools/bin/design-docs.mjs`): renders `docs/design/*.md` (a
   numeric prefix orders them; the first is `index.html`) and inlines `docs/design/diagrams/*.svg`
   into `docs/design/html/`: static HTML pages in the app's own tokens, light and dark, committed
   with the design. `/rf-design` writes the markdown and runs it. The markdown is untrusted: the
-  renderer (`scripts/lib/markdown-lite.mjs`) knows a fixed subset and escapes everything else, and an
-  SVG is re-serialised through an allowlist (`scripts/lib/svg-sanitize.mjs`). A brand being tried
+  renderer (`packages/kit-tools/src/design/markdown-lite.mjs`) knows a fixed subset and escapes everything else, and an
+  SVG is re-serialised through an allowlist (`packages/kit-tools/src/design/svg-sanitize.mjs`). A brand being tried
   goes in `docs/design/brand.css`, written in the token files' own block shapes (`@theme`,
   `@plugin "daisyui/theme"`, `[data-theme]`, matched by the `-light`/`-dark` suffix) and holding
-  only what it changes. `scripts/lib/brand.mjs` layers it per property over `theme-tokens.css`
+  only what it changes. `packages/kit-tools/src/design/brand.mjs` layers it per property over `theme-tokens.css`
   and `theme.css`: the pages' stylesheet, `--contrast` (the gate's floors, failing pairs printed per
   theme) and `--apply-brand` (writes each property into whichever file defines it, plus
   `<meta name="theme-color">`) all read that one result, and each warns about a derived tone
@@ -1370,7 +1370,7 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   it — with the import and the `pnpm --filter ./apps/web add <pkg>@<version>` to run, the version
   read from the kit's own `package.json` (`fontLoading`); they never write either file. The script
   works on `--root <dir>`, else the checkout it sits in, so a newer kit's script runs on a copy
-  whose own is older as `node <kit>/scripts/design-docs.mjs --root <copy> --from <kit> …`; run
+  whose own is older as `node <kit>/packages/kit-tools/bin/design-docs.mjs --root <copy> --from <kit> …`; run
   from inside another checkout without `--root` it exits 2 naming the flag, and a `--from` that
   is the checkout being worked on is refused. `/rf-design` also
   writes `docs/design/DESIGN.md`, the visual system in one page, which `.claude/rules/kit/ui.md` sends
@@ -1568,7 +1568,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   the loop has a journal, so a loop built without it does not compile, and one that dodges the
   type (`as any`, or an object shaped like one) is refused before the model is asked anything:
   event code `tool_loop_unadmitted`, never retried. A test of the loop alone passes
-  `ADMIT_ALL` (`tests/helpers/ai.ts`); a replay judges nothing again. The trifecta is **refused** (since 0.51): an agent loop fails before its first turn
+  `ADMIT_ALL` (`packages/kit-testkit/src/fixtures/ai.ts`); a replay judges nothing again. The trifecta is **refused** (since 0.51): an agent loop fails before its first turn
   (`AgentTrifectaError`, event code `trifecta_refused`, never retried); chat's set is judged in
   `toolsFor('chat')` and each unanswered egress tool stays listed but answers `{ error:
   'trifecta_refused' }`; the gate (`tests/config/tool-governance.test.ts`) and `pnpm plugin
@@ -1608,8 +1608,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `email`, `mcp`), each set judged — shown in Settings → Domains → Agents and tools and in each
   unit's view, and by `rocketflare agents inventory [--json]`. The public functions come from
   SOURCE: a bundled function does not know the name it was exported under, so
-  `node scripts/unit-doors.mjs` writes them with the boundary check's parser
-  (`publicFunctions` in `scripts/lib/units.mjs`) to `apps/web/src/units/public-functions.json`,
+  `node packages/kit-tools/bin/unit-doors.mjs` writes them with the boundary check's parser
+  (`publicFunctions` in `packages/kit-tools/src/plugins/units.mjs`) to `apps/web/src/units/public-functions.json`,
   which the inventory serves and `tests/config/units.test.ts` fails on when stale (run it after
   changing a `public.ts`, an import of one, or the installed plugins; `kit:upgrade --apply` runs it
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
@@ -1704,7 +1704,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   unknown: a test passes the app's (`testHost.units`, what every `@testkit` builder uses). The
   zero-context plugin API members (`listAgents()`, `listBindableAgents()`) have no unit list and
   read the registry from the app's own `plugins/api/index.ts`. A test builds its own directory
-  with `createAgentDirectory` (`tests/helpers/agent-directory.ts`). Each service entry point asserts its own CASL
+  with `createAgentDirectory` (`packages/kit-testkit/src/internal/agent-directory.ts`). Each service entry point asserts its own CASL
   action first (`assertCan`, `packages/kit-core/src/permissions/internal/assert-can.ts` — the same 403 `guardPermission` throws),
   then a path id's shape (`requireUuid`), so the 403-before-404 order holds. Who sees a run, who may
   start, cancel, steer or answer, answer validation, the list queries and the stream cursor live in
@@ -1973,7 +1973,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   not a disclosure (#116). A stage that closed and opens again (a resumed run re-entering `run()`)
   is a new row, never stretched across the park; a run that waited on a person reads "Ran 12s ·
   Waited 18h 2m" (`runWaitMs` over its asks), and durations roll into hours and days. The demo
-  seed writes its runs in these same shapes (`apps/web/scripts/lib/seed-run-events.ts`): model
+  seed writes its runs in these same shapes (`packages/kit-tools/src/seed/seed-run-events.ts`): model
   rows, tool rows under the model's call ids, and past runs derived from them.
 - **Knowledge (D18)**: `documents` + `chunks` (pgvector HNSW). Text is ingested inline or by job;
   uploads go to R2, then `AI.toMarkdown`, then the same indexer. Every text write strips NUL and
@@ -2118,7 +2118,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   review never blocks retrieval); `SOURCE_TRUST` `person > upload > agent > integration`
   (`trustRank`), which only decides which side of a conflict an answer leads with — both are
   kept and cited; the fact, entity-card, review-action, possible-match and `factHitSchema` shapes.
-  **Tables** (migration `0028`, which with `scripts/migrate.ts` creates `pg_trgm`):
+  **Tables** (migration `0028`, which with `packages/kit-tools/src/database/migrate.ts` creates `pg_trgm`):
   `knowledge_entities` — staging entities (`type`, `name`, `aliases text[]`, `promoted_type` /
   `promoted_id`, `merged_into`, an embedding of name + aliases, `possible_matches` jsonb = an open
   "same as …?" item and its `reviewer_user_id`), a GIN trigram index on `name` and a
@@ -2619,12 +2619,12 @@ the account into it, so a CI job holding one can reach other apps' data. With th
 variable `DEPLOYER_URL` set, `deploy.yml` holds no Cloudflare token and no database credential: it
 proves who it is with a GitHub OIDC token and hands the dry-run build to a deployer that checks the
 bindings, stores an undeployed version, issues short-lived migration credentials, then activates
-(`scripts/deployer.mjs`; the v1 contract is `docs/DEPLOYER.md`). Unset, the default path is unchanged.
+(`packages/kit-tools/bin/deployer.mjs`; the v1 contract is `docs/DEPLOYER.md`). Unset, the default path is unchanged.
 
 **Build once (deployer path).** Production used to rebuild the tag, so Live never ran the bytes
 Staging validated. Now staging packs its build into `launch-bundle-<tag>.tgz` and attaches it to a
 DRAFT GitHub Release (a draft fires no `release: published`, so nothing promotes early); publishing
-the draft deploys exactly those bytes after `scripts/bundle.mjs` checks the digest, tag, commit and
+the draft deploys exactly those bytes after `packages/kit-tools/bin/bundle.mjs` checks the digest, tag, commit and
 tree against the checkout. The bundle is environment-neutral — every binding and var comes from
 the toml the deployer receives — and GitHub Releases stay the external record. No asset → today's
 build (`docs/DEPLOYER.md` → Build once).
@@ -2772,7 +2772,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   Existing copies stay on a pre-1.0 maintenance line (security and serious fixes) and cross to
   1.0 by a **replant** (re-created on 1.0, their own code carried over), not by `kit:upgrade`.
 - **1.0.0 is exempt from upgrading** (decided 2026-12-03). `REPLANT_RELEASE`
-  (`scripts/lib/upgrade-lib.mjs`) names it, and its porting note says `replant: true`, written by
+  (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`) names it, and its porting note says `replant: true`, written by
   the release from a fragment carrying it, with a notice at its top that an app on 0.x
   replants rather than ports it (`replantNotice`; the one place naming the replant guide is
   `REPLANT_GUIDE`, still the plan's name `/rf-replant`). That release alone is exempt from the
@@ -2835,7 +2835,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   `example` surface also carries its `remove` recipe — the lines it owns in files it does
   not (`edits`), the commands run after (`run`), the steps left to a person (`steps`), or `keep`
   with the reason it is never removed — which `pnpm examples remove <id…>|--all [--apply]`
-  (`scripts/lib/examples-lib.mjs`) carries out after printing the plan, refusing an example a
+  (`packages/kit-tools/src/plugins/examples-lib.mjs`) carries out after printing the plan, refusing an example a
   remaining one `requires`; `kit:upgrade` writes the target's recipes into a copy's manifest at
   the stamp, since the manifest is never ported. Every other path is `neverPort`, `kitOnly`, `manual` or `core`; the kit's own
   `tests/kit-only/kit-manifest.test.ts` requires 100% coverage — an app's new paths never appear in
@@ -2850,7 +2850,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   workflows (`kit.yml`, `plugin-ci.yml`, `plugin-matrix.yml`); its maintainer scripts
   (`release.mjs`, `plugin-matrix.mjs`, the two nudges and `nudge-lib`, `default-plugins.mjs`, `install.sh`); and its
   project files (`CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, the pending porting notes
-  `docs/upgrades/unreleased.md` and the fragments in `docs/upgrades/unreleased/`). `scripts/rename.mjs` deletes them when a
+  `docs/upgrades/unreleased.md` and the fragments in `docs/upgrades/unreleased/`). `packages/kit-tools/bin/rename.mjs` deletes them when a
   copy is born, and with them every package.json script (`kit:release`) and `.claude/settings.json`
   hook that names one (`stripKitOnlyWiring`, `stripKitOnlyHooks`); it also writes the app its own
   `SECURITY.md`, drops `retiredSurfaces` and records the scripts it removed as `kitOnlyScripts`,
@@ -2874,7 +2874,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   every `CLAUDE.md` is the kit's stub: the import and an ownership comment (the root adds a
   `## This app` heading, which `/rf-adapt` fills). `kit:upgrade` classes a changed kit-owned
   file `replaced` (written whole, never patched) after moving the copy's own text out of it into
-  the app's file beside it (`scripts/lib/guidance-split.mjs`: blocks equal to any kit release's are
+  the app's file beside it (`packages/kit-tools/src/upgrade/guidance-split.mjs`: blocks equal to any kit release's are
   the kit's; the rest is loaded app text, or, when it resembles a kit line, kept in an HTML comment
   for a person); an app-owned file is `skipped-app-owned`, and only created, from the kit's stub,
   when missing in a directory the copy has. The release that splits a copy is `guidance-split`.
@@ -2914,7 +2914,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   version and tagging. **A breaking change ships an app-side step**: app code is invisible to the
   plugin matrix, so a contract change (a field becoming required, a removal) comes with a
   mechanical step in `kit:upgrade` — a manual decision `decision:<id>` or a codemod
-  `codemod:<id>`, registered in `APP_STEPS` (`scripts/lib/upgrade-lib.mjs`) — and the fragment
+  `codemod:<id>`, registered in `APP_STEPS` (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`) — and the fragment
   names it in `app_steps: [...]` beside `breaking: true`. `pnpm kit:release` refuses a release
   with a breaking part that names none, or names one `kit:upgrade` does not have — except the
   replant release (1.0.0, above), which no copy ports.
@@ -2929,7 +2929,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   question per item and ONE confirmation that writes every answer, then Biome; without one (an
   agent's run) it writes the proposals to `.upgrade/decisions/<id>.json` for the person to
   confirm, and `--decide <id> --apply` writes them. The one today is `tool-egress`
-  (`scripts/lib/egress-decision.mjs`): every app-owned tool without an `egress` answer — its
+  (`packages/kit-tools/src/upgrade/egress-decision.mjs`): every app-owned tool without an `egress` answer — its
   domains, core it appended to, any plugin not owned by a repository of its own; never a terminal
   tool — with an answer proposed from a static read of the handler and the functions it calls
   (fetch, email, a webhook, an outside URL, a publish or a remote MCP call → `true`; only the
@@ -2978,7 +2978,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   hop instead of refusing. `pnpm plugin upgrade <id> --continue` is the
   same finish for a plugin. Every release path is checked
   before anything is written, a plan run included: one that is not a plain path inside the
-  repository (`scripts/lib/repo-paths.mjs`), is under `.git/`, or reaches an added file through a
+  repository (`packages/kit-tools/src/repository/repo-paths.mjs`), is under `.git/`, or reaches an added file through a
   symlink stops the run.
 - **What the upgrade repairs and protects.** A copy below 0.44.0 runs its OWN upgrader, so no
   code from the target ever runs there: the only channel to it is the porting notes, which its
@@ -3003,12 +3003,12 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   outside it land, and a token the release added that the app does not declare is derived from
   the app's palette into them (`keepOwnLookTokens`, the same `addMissingTokens` as
   `pnpm design:docs --add-missing-tokens`), or listed as failing contrast and left out. Every file the apply writes goes through the copy's own
-  Biome (`scripts/lib/biome-run.mjs`, shared with `pnpm plugin`), since a translated name moves
+  Biome (`packages/kit-tools/src/gate/biome-run.mjs`, shared with `pnpm plugin`), since a translated name moves
   line lengths and import order. After an apply, a copy whose `scripts/upgrade.mjs` still cannot
   hand over is warned, because its next upgrade would plan without every fix since.
 - **A copy starts with a design**:
   - `/rf-start` is the one entry point the website's prompt names. It runs, in order:
-    1. `scripts/detach.sh`, which records the kit commit in `.rocketflare.json` and replaces the
+    1. `packages/kit-tools/bin/detach.sh`, which records the kit commit in `.rocketflare.json` and replaces the
        history. `install.sh` and `/rf-setup` §0 run the same script. It refuses a copy that is already detached, so it and `/rf-start` stay in copies harmlessly, as `/rf-adapt` does.
     2. setup (`/rf-setup`);
     3. `/rf-design`;
@@ -3027,7 +3027,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   - Known gaps: the shape questions are a conversation, so nothing checks that a later stage
     stayed inside the design. That is the end-of-stage review's job, which doesn't exist yet.
 - **A copy hears about releases on its own**: a Claude Code `SessionStart` hook
-  (`scripts/kit-update-check.mjs`, in `.claude/settings.json`) compares `kit.version` with the
+  (`packages/kit-tools/bin/update-check.mjs`, in `.claude/settings.json`) compares `kit.version` with the
   newest tag at `kit.repo` (`git ls-remote`, cached a day in the git-ignored
   `.claude/kit-update-check.json`; a failed check an hour) and hands Claude one message to relay
   once per session, with the CHANGELOG summaries and a pointer to `/rf-upgrade`. Copies only, a
@@ -3044,7 +3044,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   (`~/.<slug>/security-runs`) and the guard hook with it. `docs/THREAT-MODEL.md` is the copy's
   own: the `threat-model` surface, and `manual` as well, so `kit:upgrade` shows the kit's diff to it
   and never applies one, and never recreates it once deleted.
-- **A copy is paused once, then recorded, when it changes kit core** (`scripts/kit-guard.mjs`, one
+- **A copy is paused once, then recorded, when it changes kit core** (`packages/kit-tools/bin/guard.mjs`, one
   Claude Code hook entry for `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`; decisions in
   `lib/kit-guard-lib.mjs`, the map in `lib/kit-guard-rules.mjs`, kit-owned and ported like any
   `scripts/lib/` file). The map has three tiers: `sealed` (generated files — the worker types,
@@ -3109,7 +3109,7 @@ ledger).
 
 ## 14. Definition of done for the kit
 
-Kit repository only — the bar the kit itself is held to before a release. A fresh agent can clone and run `bash scripts/bootstrap.sh` with zero credentials and land signed in
+Kit repository only — the bar the kit itself is held to before a release. A fresh agent can clone and run `bash packages/kit-tools/bin/bootstrap.sh` with zero credentials and land signed in
 on a populated demo workspace. From there it must be able to:
 
 - rename the copy (`/rf-adapt`)
@@ -3188,7 +3188,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   through the real dispatcher, narrowed by a scope (`{ unit, tasks, tenants }`) to one unit's tasks
   and the test's own organisations (every other organisation is treated as off);
   `makeAgentToolContext` builds what `tools(ctx)` is handed, with fakes and `overrides`.
-  `tests/helpers/plugins.ts` enforces all of this, and every
+  `packages/kit-testkit/src/fixtures/plugins.ts` enforces all of this, and every
   diagnostic names the replacement import.
 - **Every context carries the app's units** (`PluginContext.units: PluginUnits`, the list its
   entry point holds — the request's `unitsOf(c)`, the job's, the run's): `ctx.emit`, `memberCan`,
@@ -3213,9 +3213,9 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   prompts exhaustively against the plugin's own keys.
 - **A plugin never edits a kit file; its dev wiring is the `dev` block.** What a plugin needs from
   the dev server and the build is declared in `plugin.json` and read at start-up from every
-  installed plugin's manifest by one reader, `scripts/lib/plugin-dev.mjs` (`node:fs` and
-  `node:path` only), which `vite.config.ts`, `scripts/dev-server.mjs`, `scripts/lib/tunnel-dev.mjs`
-  and `scripts/plugin-builds.mjs` all use. Paths are relative to the plugin's directory:
+  installed plugin's manifest by one reader, `packages/kit-tools/src/plugins/plugin-dev.mjs` (`node:fs` and
+  `node:path` only), which `vite.config.ts`, `packages/kit-tools/bin/dev-server.mjs`, `packages/kit-tools/src/dev/tunnel-dev.mjs`
+  and `packages/kit-tools/bin/plugin-builds.mjs` all use. Paths are relative to the plugin's directory:
   ```json
   "dev": {
     "proxy": ["/site-assets"],
@@ -3267,14 +3267,14 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **Compatibility is OBSERVED (decision 5c)**: the kit emits its plugin API as
   `docs/plugin-surface.json` (#182: every declared entry's exported names and kinds, the expanded
   context members, the moved-symbol map, and the `@rf/*` alias of `@/plugins/api/*`), generated by
-  `node scripts/plugin-api-doc.mjs` with a parser (`oxc-parser`, `scripts/lib/module-exports.mjs`),
+  `node packages/kit-tools/bin/plugin-api-doc.mjs` with a parser (`oxc-parser`, `packages/kit-tools/src/repository/module-exports.mjs`),
   no type checker and no signatures; `kit.yml` diff-checks it. It is the only plugin API list: `readLedger`
   reads the JSON alone (the `## Surface ledger` block `docs/plugin-api.md` carried until 0.48 is
   gone, and a host older than 0.47.0, which has only that, reads as no ledger), and
   `docs/plugin-api.md` is the human-readable page of entries. A plugin's `uses` is **derived** from
   its imports (parsed with `oxc-parser`, like the plugin API) by `pnpm plugin export`, and compatibility is the set difference `uses \ ledger`, checked before
   any file is copied. The one surviving number is a top-level `minKit` floor, compared with the
-  HOST's kit version (`hostKitVersion` in `scripts/lib/manifest.mjs`): `.rocketflare.json`
+  HOST's kit version (`hostKitVersion` in `packages/kit-tools/src/repository/manifest.mjs`): `.rocketflare.json`
   `kit.version` in a copy, whose root `package.json` is the app's own, and the root `package.json`
   version only in the kit itself. `requires.kit` /
   `requires.pluginApi` are refused by name. CI proves both ends: `kit.yml` runs the gate with
@@ -3285,8 +3285,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 - **`uses` is re-derived at every check, and carries hashes.** `pnpm plugin check` does not trust
   the recorded `uses`: it re-derives it from the plugin's source (`usesOf`) and reads every module
   specifier its files name (a `typeof import('…')` included). One rule, `pluginImportFindings` in
-  `scripts/lib/plugin-lib.mjs` (also the host's `tests/config/plugins.test.ts`), over
-  `isDeclaredForPlugins` (`scripts/lib/surface.mjs`: under `@/plugins/api/` only the entries,
+  `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` (also the host's `tests/config/plugins.test.ts`), over
+  `isDeclaredForPlugins` (`packages/kit-tools/src/plugins/internal/surface.mjs`: under `@/plugins/api/` only the entries,
   never the SDK file behind them; the app's scripts are host too): an import past the declared
   entries FAILS, except a published crossing recorded for that release (`PUBLISHED_PLUGIN_CROSSINGS`,
   each reported, not failed, up to its `through` release). A symbol used and not recorded fails a
@@ -3342,7 +3342,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   A plugin's newest release is the higher version of its own newest tag and the newest lockstep
   tag that holds it, its own on a tie; another plugin's tag never counts. `add` and `upgrade` with
   no ref, `list --available`, the matrix and `kit:release`'s CI-plugin check all resolve it that
-  way (`releaseCandidates` in `scripts/lib/git-lib.mjs`; the self-contained matrix script repeats
+  way (`releaseCandidates` in `packages/kit-tools/src/repository/git-lib.mjs`; the self-contained matrix script repeats
   it), and a typed bare `X.Y.Z` (`add analytics@3.15.0`, `upgrade analytics --to 3.15.0`, a
   `ref` in `.github/ci-plugins.json` or `defaultPlugins`) means `<id>-vX.Y.Z` when that tag exists,
   else the lockstep tag. The id is the plugin's directory name (else its manifest's `id` on the
@@ -3364,7 +3364,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   bare id through the same catalogue — the first-party repository, else the commercial one, at
   its newest release tag (or the one typed), with `--subdir` where the catalogue found it — and
   prints what it resolved to; an id in neither is exit 1, the open repository unreachable exit 3.
-- **Lifecycle** (`scripts/plugin.mjs`): `add` (plan, then `--apply`), `upgrade`, `remove`
+- **Lifecycle** (`packages/kit-tools/bin/plugin.mjs`): `add` (plan, then `--apply`), `upgrade`, `remove`
   (`--archive`), `list` (`--available`), `check`, `export`. Every plan step is **declarative, agent (with its
   assertion) or human** — a printed instruction is not a mechanism. The host generates the
   migration (`db:generate --name plugin-<id>-<version>`). `pnpm provision cloudflare <env>` writes
@@ -3402,11 +3402,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   end of `plugin add|upgrade --apply` (exit 8 when the tree it wrote fails), in the plugin's own CI
   (`plugin-ci.yml`) and in `kit.yml` — not in an app's `pnpm gate`, because an undeclared import
   compiles and passes the tests and only breaks at the next upgrade, where the check stops it first.
-- **The shape before the split** (`scripts/lib/plugin-shape.mjs`): `plugin check` also WARNS,
+- **The shape before the split** (`packages/kit-tools/src/plugins/plugin-shape.mjs`): `plugin check` also WARNS,
   under `<id>:shape:<rule>:<file>`, about what a plugin must change before plugins become sealed
   packages with a copied scaffold. The rules are:
   - `fat-route`: the thin-route rule of `.claude/rules/kit/api.md` as code (`routeReasons` in
-    `scripts/lib/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
+    `packages/kit-tools/src/plugins/thin-rules.mjs`). A route that queries, guards, or decides by role itself, keeps
     helpers, or runs long. A handler is found whatever its path is written as (a string, a
     template literal, a constant, `on(method, path, …)`), and the warning counts the fat handlers
     of all of them;
@@ -3429,7 +3429,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
 
   Test files are never judged, and the exit code is unchanged. The `pnpm plugin check --json`
   warning count the plugin matrix reports includes these, so read the `shape:` keys apart.
-- **The engine / scaffold sort** (`scripts/lib/plugin-sort.mjs`): two optional manifest keys say
+- **The engine / scaffold sort** (`packages/kit-tools/src/plugins/plugin-sort.mjs`): two optional manifest keys say
   which files become the plugin's sealed package (the ENGINE) and which are copied into the app
   as an app domain (the SCAFFOLD) when plugins move into packages. `scaffold { files, tests,
   mounts { server, ui }, hashes }` and `entries { server, ui, contracts, cli }`. Every file under
@@ -3864,7 +3864,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   release adds; `remove` leaves them and lists them. The surface records them in `hostFiles`,
   outside `paths`, so the kit's file classification knows whose they are and `remove` deletes none.
   A plugin imports its own `apps/web/src/host/<id>/` as `@/host/<id>/…` (the existing `@/*` alias),
-  and only its own id's (`tests/helpers/plugins.ts`). **Known gap:** `plugin export` does not write
+  and only its own id's (`packages/kit-testkit/src/fixtures/plugins.ts`). **Known gap:** `plugin export` does not write
   host files back to `from` — they are the app's content, not the plugin's.
 - **Hooks** (`onTenantCreated`, `onTenantDeleted`, `onTenantStatusChanged`, `seed`, `seedDemo`) run
   post-commit, are idempotent, and are try/caught. `onTenantCreated`'s `features` are the new
@@ -3873,7 +3873,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   for reference data a plugin needs to be usable, `seedDemo` only with `--demo`; both get
   `ctx.setFeature(key, enabled?, tenantId?)`, a per-organisation override (unknown key throws), and
   `pnpm seed --feature <key>[=on|off][@<slug>]` writes the same row afterwards
-  (`apps/web/scripts/lib/seed-features.ts`). DO state is purgeable only through instance
+  (`packages/kit-tools/src/seed/seed-features.ts`). DO state is purgeable only through instance
   names **derived** from the tenant id. `onTenantStatusChanged(db, tenantId, status, env)` runs
   after a global admin suspends (`'suspended'`) or reactivates (`'active'`) a tenant, from
   `setTenantSuspended` (`runTenantStatusChangedHooks`, after the kit's own suspension work), each
@@ -4295,7 +4295,7 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   domain's calls into the plugin's published functions refuse the same way: the boundary check
   fails a plugin's server-entry function that is not `definePublic`, as it does a domain's. A
   direct read of the plugin's tables still runs.
-- **The boundary check** (`scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and
+- **The boundary check** (`packages/kit-tools/src/plugins/units.mjs`, run by `tests/config/units.test.ts` and
   `pnpm plugin check`; `plugin add` runs its id/table half before copying anything) fails: a domain
   importing the kit outside the declared entries, another domain's internals, or a domain not in
   its `dependsOn` (a PLUGIN it imports but does not list is a warning, not a failure: copies made

@@ -17,7 +17,7 @@ pnpm dev:status
 pnpm plugin list && pnpm plugin check
 ```
 
-`pnpm preflight` (= `node scripts/bootstrap.mjs --check`) runs four of the bootstrap's ten
+`pnpm preflight` (= `node packages/kit-tools/bin/bootstrap.mjs --check`) runs four of the bootstrap's ten
 steps read-only — `1/10 toolchain`, `3/10 secrets`, `4/10 database`, `8/10 cloudflare` — printing
 `✔ n/10 <name> <what it verified>` or `✖ n/10 <name> <message>` plus a `fix:` hint, then one
 informational `· tracing …` line (D32 — the local `ai_spans` store is always on; the line says

@@ -20,7 +20,7 @@ declare global {
      * `worker-configuration.d.ts` with no `AI`, and every `c.env` handed to `cloudflareAi` would
      * then fail TypeScript's weak-type check (TS2559). With `[ai]` present the two declarations are
      * identical and merge. The runtime value is absent there, and locally under
-     * `DEV_WORKERS_AI=off` (`scripts/lib/dev-ai.mjs`) — read it only in `platform/cloudflare/ai.ts`
+     * `DEV_WORKERS_AI=off` (`packages/kit-tools/src/setup/dev-ai.mjs`) — read it only in `platform/cloudflare/ai.ts`
      * (`AI?`); kit code holds `platform.ai` / `platform.converter`, null without it.
      */
     interface Env {

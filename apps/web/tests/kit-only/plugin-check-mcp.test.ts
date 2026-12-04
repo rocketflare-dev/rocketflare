@@ -1,5 +1,5 @@
 /**
- * `pnpm plugin check` over a plugin's MCP surface (`scripts/lib/plugin-lib.mjs`), on fixture
+ * `pnpm plugin check` over a plugin's MCP surface (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`), on fixture
  * sources: the tool names it reads out of `defineTool` calls, the problems it reports, and the
  * mounts it refuses on the paths the MCP server owns. Kit tooling, so kit-only; the host half is
  * `tests/config/mcp-plugin-seam.test.ts`.
@@ -11,7 +11,7 @@ import {
   reservedMountPaths,
   stringConstants,
   toolProblems,
-} from '../../../../scripts/lib/plugin-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 
 describe('plugin check — tools', () => {
   const src = `

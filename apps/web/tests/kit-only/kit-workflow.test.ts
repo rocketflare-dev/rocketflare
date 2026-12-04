@@ -31,17 +31,17 @@ describe('kit.yml', () => {
 
   it('kit-checks: the porting note, the published plugin API, the plugin audit, the CI plugins', () => {
     const checks = job('kit-checks')
-    expect(checks).toContain('node scripts/release-check.mjs --unreleased')
+    expect(checks).toContain('node packages/kit-tools/bin/release-check.mjs --unreleased')
     expect(checks).toMatch(
       /node scripts\/plugin-api-doc\.mjs\n\s+git diff --exit-code -- docs\/plugin-api\.md docs\/plugin-surface\.json/
     )
-    expect(checks).toContain('node scripts/plugin.mjs check')
+    expect(checks).toContain('node packages/kit-tools/bin/plugin.mjs check')
     expect(checks).toContain('node scripts/default-plugins.mjs --ci --github-output')
   })
 
   it('renamed: renames to a hyphenated slug, proves the kit-only files are gone, runs pnpm gate', () => {
     const renamed = job('renamed')
-    expect(renamed).toContain('node scripts/rename.mjs my-app')
+    expect(renamed).toContain('node packages/kit-tools/bin/rename.mjs my-app')
     // Every kitOnly path, read from the manifest in the job itself, plus the wiring that calls one.
     expect(renamed).toContain('require("./.rocketflare.json").kitOnly')
     expect(renamed).toMatch(/changelog-nudge\|release-site-nudge/)
@@ -51,7 +51,7 @@ describe('kit.yml', () => {
 
   it('examples-removed: renames, removes every example with one command, migrates, runs pnpm gate', () => {
     const removed = job('examples-removed')
-    expect(removed).toContain('node scripts/rename.mjs my-app')
+    expect(removed).toContain('node packages/kit-tools/bin/rename.mjs my-app')
     expect(removed).toContain('pnpm examples remove --all --apply')
     expect(removed).toContain('pnpm db:generate --name remove-examples')
     expect(removed).toMatch(/- run: pnpm gate\s*$/)

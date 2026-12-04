@@ -20,7 +20,7 @@ import {
   mcpInstructions,
   untrustedNotice,
 } from '../../../../packages/kit-mcp/src/server'
-import { KIT_NAME } from '../helpers/kit-name'
+import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 
 const cfg = loadConfig(createTestEnv({ APP_NAME: 'Acme Tools' } as never))
 

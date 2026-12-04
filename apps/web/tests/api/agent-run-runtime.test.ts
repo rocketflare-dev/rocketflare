@@ -2,7 +2,7 @@
 /**
  * The agent runtime, for any agent: `AgentRunWorkflow` driven end to end under Node with a fake
  * `step` (runs callbacks inline, records names/config) and test bindings against the real database,
- * on the fixture agent (`tests/helpers/fixture-agents.ts`) with a body written here — one forced
+ * on the fixture agent (`packages/kit-testkit/src/fixtures/fixture-agents.ts`) with a body written here — one forced
  * tool call answered by a `FakeChatClient`. claim → execute → finish → events in order → row
  * `succeeded` with the output → `ai_usage` row → nudges → one trace; cancellation between turns →
  * `cancelled`; a non-retryable provider error → `failed` with a redacted sentence; a retryable one
@@ -64,12 +64,12 @@ import {
   listInterrupts,
   resolveInterrupt,
 } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { FakeChatClient, type FakeScript } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
+import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

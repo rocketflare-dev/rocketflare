@@ -122,7 +122,7 @@ describe('resolving a specifier', () => {
       [`${SRC}/low/dir/index.ts`]: '',
       [`${SRC}/high/b.tsx`]: '',
       [`${SRC}/plugins/api/peers.ts`]: '',
-      'apps/web/tests/kit/unit.ts': '',
+      'packages/kit-testkit/src/unit.ts': '',
       'scripts/lib/tool.mjs': '',
     })
 
@@ -132,7 +132,7 @@ describe('resolving a specifier', () => {
     expect(resolve(from, '@/low/a')).toEqual({ file: `${SRC}/low/a.ts` })
     expect(resolve(from, '@/low/dir')).toEqual({ file: `${SRC}/low/dir/index.ts` })
     expect(resolve(from, '@rf/peers')).toEqual({ file: `${SRC}/plugins/api/peers.ts` })
-    expect(resolve(from, '@testkit/unit')).toEqual({ file: 'apps/web/tests/kit/unit.ts' })
+    expect(resolve(from, '@testkit/unit')).toEqual({ file: 'packages/kit-testkit/src/unit.ts' })
     expect(resolve(from, '@rocketflare/shared')).toEqual({ file: 'packages/shared/src/index.ts' })
     expect(resolve(from, '@rocketflare/shared/jobs')).toEqual({
       file: 'packages/shared/src/jobs.ts',
@@ -280,7 +280,7 @@ describe('the edges', () => {
     [`${SRC}/low/uses-platform.ts`]: "import { hub } from '@/platform/hub'\nexport const u = hub",
     [`${SRC}/low/edge.ts`]:
       "import type { WorkflowStep } from 'cloudflare:workers'\nlet b: R2Bucket",
-    'apps/web/tests/kit/unit.ts': "import { a } from '@/low/a'\nexport const unit = a",
+    'packages/kit-testkit/src/unit.ts': "import { a } from '@/low/a'\nexport const unit = a",
   }
 
   it('flags package → later package, package → shell, the plugin rules and the platform rule', () => {
@@ -307,7 +307,7 @@ describe('the edges', () => {
         `${SRC}/high/ours.ts -> ${SRC}/low/a.ts`,
         `${SRC}/app.ts -> ${SRC}/high/b.ts`,
         `${SRC}/low/a.ts -> packages/shared/src/jobs.ts`,
-        'apps/web/tests/kit/unit.ts -> apps/web/src/low/a.ts',
+        'packages/kit-testkit/src/unit.ts -> apps/web/src/low/a.ts',
       ])
     )
   })
@@ -1313,17 +1313,17 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
       ],
       ['kit-cli', 'apps/cli/src/commands/agents.ts', './commands/agents'],
       // kit-tools, kit-testkit and kit-evals: the layout too; a module's types share its subpath.
-      ['kit-tools', 'scripts/lib/surface.mjs', './plugins/internal/surface'],
-      ['kit-tools', 'scripts/lib/surface.d.mts', './plugins/internal/surface'],
-      ['kit-tools', 'apps/web/scripts/migrate.ts', './database/migrate'],
-      ['kit-testkit', 'apps/web/tests/kit/unit.ts', './unit'],
-      ['kit-testkit', 'apps/web/tests/helpers/db.ts', './fixtures/db'],
-      ['kit-testkit', 'apps/web/tests/helpers/oauth.ts', './internal/oauth'],
+      ['kit-tools', 'packages/kit-tools/src/plugins/internal/surface.mjs', './plugins/internal/surface'],
+      ['kit-tools', 'packages/kit-tools/src/plugins/internal/surface.d.mts', './plugins/internal/surface'],
+      ['kit-tools', 'packages/kit-tools/src/database/migrate.ts', './database/migrate'],
+      ['kit-testkit', 'packages/kit-testkit/src/unit.ts', './unit'],
+      ['kit-testkit', 'packages/kit-testkit/src/fixtures/db.ts', './fixtures/db'],
+      ['kit-testkit', 'packages/kit-testkit/src/internal/oauth.ts', './internal/oauth'],
       // A command sits beside `src/` (`bin/`): run by path, it has no subpath.
-      ['kit-tools', 'scripts/kit-guard.mjs', null],
-      ['kit-tools', 'apps/web/scripts/dev-db.mjs', null],
+      ['kit-tools', 'packages/kit-tools/bin/guard.mjs', null],
+      ['kit-tools', 'packages/kit-tools/bin/dev-db.mjs', null],
       // The package root.
-      ['kit-evals', 'apps/evals/kit/index.ts', '.'],
+      ['kit-evals', 'packages/kit-evals/src/index.ts', '.'],
       // A file already moved is at its subpath in its package folder.
       ['kit-core', 'packages/kit-core/src/org/members.ts', './org/members'],
       ['kit-core', 'packages/kit-core/src/index.ts', '.'],
@@ -1342,9 +1342,9 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
   it('reads back each listed module with its tier and file, and stops on one that names no file', () => {
     const rows = packageEntries('kit-evals')
     expect(rows.map(r => [r.subpath, r.tier, r.file])).toEqual([
-      ['.', 'public', 'apps/evals/kit/index.ts'],
-      ['./conflict-chat', 'public', 'apps/evals/kit/conflict-chat.ts'],
-      ['./facts', 'public', 'apps/evals/kit/facts.ts'],
+      ['.', 'public', 'packages/kit-evals/src/index.ts'],
+      ['./conflict-chat', 'public', 'packages/kit-evals/src/conflict-chat.ts'],
+      ['./facts', 'public', 'packages/kit-evals/src/facts.ts'],
     ])
     // A moved package's entries are read from its folder.
     expect(packageEntries('kit-mcp').find(r => r.subpath === './internal/tokens')).toEqual({

@@ -3,7 +3,7 @@ import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { parseEmailList } from '@/ui/pages/settings/InviteModal'
 import People from '@/ui/pages/settings/People'
-import { withKitDefaultRoles } from '../helpers/roles'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   IDS,
   makeSession,

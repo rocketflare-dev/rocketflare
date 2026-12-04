@@ -10,7 +10,7 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { globToRegExp } from '../../../../scripts/lib/gate-changed.mjs'
+import { globToRegExp } from '../../../../packages/kit-tools/src/gate/gate-changed.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const files = execFileSync('git', ['ls-files', '-co', '--exclude-standard'], {

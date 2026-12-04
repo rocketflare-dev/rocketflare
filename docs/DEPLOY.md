@@ -5,7 +5,7 @@ how a release moves, and how it comes back. Procedure lives in `SETUP.md` Part 3
 reference it points at.
 
 **Workspace shape.** Everything Cloudflare lives in `apps/web`: `wrangler.toml`,
-`wrangler.staging.toml`, `worker-configuration.d.ts`, `scripts/cf-provision.sh`, the parity test.
+`wrangler.staging.toml`, `worker-configuration.d.ts`, `packages/kit-tools/bin/cf-provision.sh`, the parity test.
 `wrangler` is a devDependency of that package, so every wrangler command runs **in `apps/web`** —
 either `pnpm --filter @rocketflare/web exec wrangler …` from the root (shorthand `pnpm web exec wrangler …`)
 or the root scripts that delegate there (`pnpm run deploy`, `pnpm run deploy:staging` — `run`, because a bare `pnpm deploy` is pnpm's own
@@ -152,20 +152,20 @@ in both files (one local database).
 | Plugin Workflow / Durable Object (D31) | whatever the plugin declares (`ORDERS_SYNC`, `ORDERS_HUB`…) | workflow `<app>-<id>-<name>[-staging]`; a DO binding has no account-scoped name | **no create step** — `pnpm provision cloudflare <env>` writes `[[workflows]]` / `[[durable_objects.bindings]]` (+ a `plugin-<id>-v1` `[[migrations]]` tag) into both tomls and `wrangler deploy` registers them. The `class_name` resolves through the sixth barrel, `apps/web/src/plugins/worker-exports.ts` |
 
 `pnpm web provision:cloudflare <staging|production> [app] [--apply] [--force]` (the `apps/web`
-script → `scripts/cf-provision.sh`, which `cd`s to `apps/web` itself so it also works as
-`bash apps/web/scripts/cf-provision.sh …`) creates a RESOURCE LIST idempotently — the kit's own
+script → `packages/kit-tools/bin/cf-provision.sh`, which `cd`s to `apps/web` itself so it also works as
+`bash packages/kit-tools/bin/cf-provision.sh …`) creates a RESOURCE LIST idempotently — the kit's own
 ones, KV, the jobs Queue and its dead-letter queue, and R2 (plus Hyperdrive when `DATABASE_DRIVER` — from the environment, else the
 toml — is `postgres`), are the default list, each found by name and reused when it exists, and `PLUGIN_RESOURCES` (a JSON array of `{ type, name, binding }`, set by
 `pnpm provision cloudflare <env>` from the installed plugins' manifests) appends to it — and either
 prints the Hyperdrive/KV ids
 with a `sed` line per toml, or with `--apply` writes them into that toml through
-`scripts/provision/patch-toml.ts` (a DIFFERENT existing id is refused unless `--force`). Under `postgres` it needs
+`packages/kit-tools/src/provision/patch-toml.ts` (a DIFFERENT existing id is refused unless `--force`). Under `postgres` it needs
 `NEON_DATABASE_URL` (direct host); both drivers need an authenticated wrangler (`wrangler login`, or
 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`); the connection string is an argument of the one
 `wrangler hyperdrive create` process and is redacted from every echoed line.
 **Plugin resources (D31, Decision 12).** A plugin ships no toml — the two files are the host's,
 always — so its `plugin.json` DECLARES what the account has to provide and `pnpm provision
-cloudflare <env>` applies it. `scripts/provision/plugin-resources.ts` owns the naming rule
+cloudflare <env>` applies it. `packages/kit-tools/src/provision/plugin-resources.ts` owns the naming rule
 (`<app>-<id>-<name>[-staging]` for a queue, bucket or Workflow, `<APP>_<ID>_<NAME>[_STAGING]` for a
 KV namespace, mirroring the kit's own `<APP>_RATE_LIMIT[_STAGING]`) and the refusal: a `type`
 outside `kv | queue | r2 | workflow | durable_object | images` names itself in the error rather than being
@@ -198,7 +198,7 @@ because the ordinary parity test compares binding names, `[vars]` keys, crons an
 `<KV_RATE_LIMIT_ID>` behaves. A `var` marked `"secret": true` is a Worker secret offered by
 `pnpm provision secrets <env>`, never a `[vars]` key.
 
-`pnpm provision <phase> [env]` (`apps/web/scripts/provision.ts`, driven by the `/rf-provision` skill) is
+`pnpm provision <phase> [env]` (`packages/kit-tools/bin/provision.ts`, driven by the `/rf-provision` skill) is
 the orchestrator around it — phases `tokens` (TTY only: hidden prompts → `apps/web/.provision.env`) · `preflight` · `email create|status|verify` · `neon` ·
 `cloudflare <env>` (this script with `--apply`) · `migrate <env>` · `github <env>` · `urls` ·
 `deploy <env>` · `secrets <env>` · `all` — each idempotent, each ending in one `Verify:` line;
@@ -441,10 +441,10 @@ A `neon` Worker holds nothing else: `loadConfig` fails at startup without `DATAB
   its own HTTP queries and at most one WebSocket transaction, so Neon's pooler is what bounds the
   connection count. `set_config(…, true)` / `SET LOCAL` are transaction-local, so the
   transaction-mode pooler is safe for RLS enforce and retrieval.
-- **Migrations use the direct host too.** `apps/web/scripts/migrate.ts` strips `-pooler` from any Neon host it
+- **Migrations use the direct host too.** `packages/kit-tools/src/database/migrate.ts` strips `-pooler` from any Neon host it
   is given, so the CI `DATABASE_URL` secret may be either form. A pooled backend can carry a stale
   `default_transaction_read_only` GUC that blocks DDL; the source app hit exactly that.
-- `apps/web/scripts/db-roles.ts` (RLS role) also needs the direct host — `ALTER DEFAULT PRIVILEGES` and `CREATE ROLE`
+- `packages/kit-tools/src/database/db-roles.ts` (RLS role) also needs the direct host — `ALTER DEFAULT PRIVILEGES` and `CREATE ROLE`
   are session-level DDL.
 - Neon's owner role (`neondb_owner`) is **not a superuser** — it has `CREATEROLE` and is a
   `neon_superuser` member. Postgres lets only a superuser name `SUPERUSER`, `BYPASSRLS` or
@@ -453,7 +453,7 @@ A `neon` Worker holds nothing else: `loadConfig` fails at startup without `DATAB
   Its post-check still fails the run if `rocketflare_app` ends with `rolsuper` or `rolbypassrls`.
   Before 0.14.0 this step failed on Neon with `permission denied to alter role`.
 - Tests never use a real Neon database except a throwaway GATE branch the caller names
-  (`TEST_DATABASE_BRANCH`, checked by `tests/helpers/db-safety.ts`); locally the `neon` runs talk to
+  (`TEST_DATABASE_BRANCH`, checked by `packages/kit-testkit/src/internal/db-safety.ts`); locally the `neon` runs talk to
   the proxy in front of the test Postgres, which `pnpm test` starts itself. `PREVIEW_DATABASE_URL`
   is an inert hook for per-PR Neon branches if previews are ever reinstated.
 
@@ -513,7 +513,7 @@ gate only on the first deploy after a push and never waits on a run that may be 
 doubt (the API errors, the answer is not a count) means "gate here".
 
 **A version-only bump rides its parent's run.** `gated` is also true when the commit has exactly
-one parent, `node scripts/release-check.mjs --version-only HEAD^` passes — the diff touches only
+one parent, `node packages/kit-tools/bin/release-check.mjs --version-only HEAD^` passes — the diff touches only
 the root `package.json`, and in it only the top-level `"version"` value, byte for byte (a reformat,
 any other key or any other file fails) — and that PARENT has a completed, successful `CI` run on
 its exact sha. That is a release commit (`release: X.Y.Z` straight to main, then the tag):
@@ -521,7 +521,7 @@ its own CI is still running, or skipped (`[skip ci]`), when the tag's deploy ask
 deploys is the parent's plus one version string. The job checks out with `fetch-depth: 2` for the
 diff; a parent whose CI is still running counts as none, so the deploy gates itself. A person's own
 bump commit still gets its CI run as before — this only removes a redundant re-gate, and still
-requires a green parent. The decision is `gatedDecision` in `scripts/release-check.mjs`. One
+requires a green parent. The decision is `gatedDecision` in `packages/kit-tools/bin/release-check.mjs`. One
 caveat for a `[skip ci]` bump: GitHub drops EVERY `push`-triggered run whose head commit carries it,
 tag pushes included, so a tag on that commit never starts this workflow — dispatch it on the tag
 ref instead (`gh workflow run deploy.yml --ref X.Y.Z -f environment=staging`), where `gated`
@@ -563,7 +563,7 @@ back. Checkouts stay `actions/checkout` pinned to a commit, which works on any r
 
 Set the repository variable **`DEPLOYER_URL`** (optionally `DEPLOYER_AUDIENCE`) and both jobs take
 a second path with **no `CLOUDFLARE_API_TOKEN` and no `DATABASE_URL` secret**: the job authenticates
-with a GitHub OIDC token (`permissions: id-token: write`) and `scripts/deployer.mjs` runs
+with a GitHub OIDC token (`permissions: id-token: write`) and `packages/kit-tools/bin/deployer.mjs` runs
 
 ```
 start (ticket; waits for approval) → build:ui → wrangler deploy --dry-run --outdir dist/deploy
@@ -578,11 +578,11 @@ contract a deployer implements — endpoints, payload, OIDC claims to check, wha
 able to do — is **`docs/DEPLOYER.md`** (protocol v1).
 
 **Build once.** On this path a tag is built ONCE, by staging. The staging job packs the outdir and
-`dist/ui` it uploaded into `launch-bundle-<tag>.tgz` (`scripts/bundle.mjs pack`, a manifest binding
+`dist/ui` it uploaded into `launch-bundle-<tag>.tgz` (`packages/kit-tools/bin/bundle.mjs pack`, a manifest binding
 it to the tag, commit and tree), and the `release-bundle` job — the only one with `contents: write`,
 and it installs nothing — attaches it to a **draft** GitHub Release for the tag. Publishing that
 draft is the promotion: `release: published` starts `production`, which downloads the asset,
-verifies it against its own checkout (`scripts/bundle.mjs fetch`) and deploys those bytes,
+verifies it against its own checkout (`packages/kit-tools/bin/bundle.mjs fetch`) and deploys those bytes,
 skipping `build:ui` and the dry run (it still installs, for the parity test and the migrations). A
 release without the asset — an older tag, or a release created anew instead of publishing the
 draft — builds from the tag as before; an asset that fails verification fails the job. The plain
@@ -596,7 +596,7 @@ draft — builds from the tag as before; an asset that fails verification fails 
 
 ### Plugins in CI, and the template a plugin repository calls (D31, decision 5)
 
-The gate's steps live in ONE place, `pnpm gate` (`scripts/lib/gate-lib.mjs`), and every workflow
+The gate's steps live in ONE place, `pnpm gate` (`packages/kit-tools/src/gate/gate-lib.mjs`), and every workflow
 runs that command rather than restating it: a copy's `ci.yml` once, and in the kit `kit.yml` twice
 more — renamed to a hyphenated slug, and with every CI plugin installed. The CI plugins are `defaultPlugins` (what a fresh clone
 installs — empty in the kit, where analytics is opt-in) plus the kit-only `.github/ci-plugins.json`
@@ -705,12 +705,12 @@ chunk.
 **Deploy guard.** A `guard` job runs first and the two deploy jobs are conditional on it. It skips
 only the kit's own repository, which keeps `<PLACEHOLDER>` ids in both tomls on purpose — an app
 (`app` set in `.rocketflare.json`) always deploys and still fails loudly at the parity check if it
-was never provisioned. `isDeployable` (`scripts/lib/upgrade-lib.mjs`, unit-tested) deploys in every
+was never provisioned. `isDeployable` (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`, unit-tested) deploys in every
 ambiguous case, because a false skip is a release quietly not happening.
 
 **Version rule.** The git tag must equal `version` in the **root** `package.json`; the job fails
 otherwise. In an app that is the whole rule: bump the root version, commit, tag.
-*Kit repository only:* the same step (`scripts/release-check.mjs --tag`, a no-op in an app) also
+*Kit repository only:* the same step (`packages/kit-tools/bin/release-check.mjs --tag`, a no-op in an app) also
 fails without `docs/upgrades/<tag>.md`, its `CHANGELOG.md` section and a matching
 `.rocketflare.json` `kit.version` — a kit release with no porting note is a permanent gap in the
 chain `/rf-upgrade` walks, and every copy has to step over it. `pnpm kit:release <version>` writes

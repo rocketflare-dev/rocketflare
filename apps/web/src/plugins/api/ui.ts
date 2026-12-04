@@ -3,7 +3,7 @@
  *
  * `./ui-wiring` is what the UI entry may import, because that file ships in the main bundle for
  * every reader. This module is what a lazy PAGE imports, because a page ships in its own chunk and
- * only for the people who open it. `uiEntryIssues` in `tests/helpers/plugins.ts` enforces the line.
+ * only for the people who open it. `uiEntryIssues` in `packages/kit-testkit/src/fixtures/plugins.ts` enforces the line.
  *
  * **This file is the APP's (shell), over the plugin SDK** (`./ui-kit`, whose members it re-exports
  * one by one, unchanged), as `./index.ts` is on the server. What is written here reads the app's UI

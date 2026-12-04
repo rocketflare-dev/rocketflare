@@ -16,7 +16,7 @@ import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
 import { BRAND } from '@/brand'
 import { kitUi } from '@/ui/kit'
-import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 
 const ACME = devAccounts('acme.example.com')
 

@@ -21,7 +21,7 @@ import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inter
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { z } from 'zod'
 import { type AppConfig, type ComposedConfig, ConfigError, loadConfig } from '@/config'
-import { testHost } from '../helpers/entry-points'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const low = configSlice(
   { LOW_NAME: z.string().default('low'), LOW_ON: z.enum(['yes', 'no']).default('no') },

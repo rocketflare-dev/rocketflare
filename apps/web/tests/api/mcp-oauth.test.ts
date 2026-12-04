@@ -4,7 +4,7 @@
  * redirect, single use, sixty seconds), refresh rotation with its retry grace and reuse
  * detection, revocation, the connection's idle and absolute limits — end to end through `/mcp`.
  *
- * The client's metadata document is seeded in the cache (`tests/helpers/oauth.ts`); the fetch and
+ * The client's metadata document is seeded in the cache (`packages/kit-testkit/src/internal/oauth.ts`); the fetch and
  * its guard are unit-tested in `tests/config/mcp-cimd.test.ts`.
  */
 
@@ -20,9 +20,9 @@ import {
   createTestTenant,
   createTestUser,
   linkUserToTenant,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { enableMcp, mcpClient, mcpPost, mcpTestEnv } from '../helpers/mcp'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { enableMcp, mcpClient, mcpPost, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
 import {
   authorizeAndApprove,
   authorizePath,
@@ -38,8 +38,8 @@ import {
   seedOAuthClient,
   tokenPost,
   validAuthorize,
-} from '../helpers/oauth'
-import { request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/internal/oauth'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

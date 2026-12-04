@@ -25,13 +25,13 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testHost } from '../../helpers/entry-points'
-import { seedEntity, seedFact } from '../../helpers/knowledge-facts'
-import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '../../helpers/mcp'
-import { testPlatform } from '../../helpers/platform'
-import { json, request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { seedEntity, seedFact } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
+import { connectMcp, enableMcp, mcpClient, mcpTestEnv, toolJson } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 

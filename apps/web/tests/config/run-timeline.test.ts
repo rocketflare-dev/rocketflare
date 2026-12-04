@@ -29,7 +29,7 @@ import {
   summariseInput,
 } from '../../../../packages/kit-ui/src/components/agents/inputSummary'
 import { expiryState } from '../../../../packages/kit-ui/src/components/agents/interrupts/expiry'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 
 const at = (s: number) => new Date(`2025-06-01T00:00:${String(s).padStart(2, '0')}Z`)
 const eid = (n: number) => `${String(n).padStart(8, '0')}-0000-4000-8000-000000000000`

@@ -30,7 +30,7 @@ import {
   attemptKeys,
   EffectKeyConflictError,
 } from '../../../../packages/kit-agents/src/runtime/keys'
-import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 
 /** One store across attempts; `attempt()` is a fresh journal over it, as `executeRun` builds one. */
 function memoryStore() {

@@ -23,9 +23,9 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { agentModels, aiConfigs } from '@/db/schema'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 const db = setupTestDatabase()
 

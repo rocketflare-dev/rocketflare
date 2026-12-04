@@ -1,5 +1,5 @@
 /**
- * The guard hook (`scripts/kit-guard.mjs`) end to end, as Claude Code drives it: JSON on stdin,
+ * The guard hook (`packages/kit-tools/bin/guard.mjs`) end to end, as Claude Code drives it: JSON on stdin,
  * JSON on stdout, in a throwaway git repository shaped like a RENAMED copy (`app != null`) — the
  * kit's own checkout has `app: null`, so its core half is off here. The decisions themselves are
  * unit-tested in `tests/config/kit-guard-lib.test.ts`; this proves the wiring: the state file
@@ -10,7 +10,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { GUARD_RULES } from '../../../../scripts/lib/kit-guard-rules.mjs'
+import { GUARD_RULES } from '../../../../packages/kit-tools/src/guard/kit-guard-rules.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -33,7 +33,7 @@ const write = (rel: string, text: string) => {
 function hook(payload: Record<string, unknown>) {
   const env: NodeJS.ProcessEnv = { ...process.env, TMPDIR: stateDir }
   delete env.ROCKETFLARE_GUARD
-  const result = spawnSync(process.execPath, [path.join(copy, 'scripts/kit-guard.mjs')], {
+  const result = spawnSync(process.execPath, [path.join(copy, 'packages/kit-tools/bin/guard.mjs')], {
     input: JSON.stringify({ session_id: 'e2e', cwd: copy, ...payload }),
     encoding: 'utf8',
     env,
@@ -52,7 +52,7 @@ const edit = (event: 'PreToolUse' | 'PostToolUse', rel: string) =>
 beforeAll(() => {
   copy = mkdtempSync(path.join(tmpdir(), 'kit-guard-copy-'))
   stateDir = mkdtempSync(path.join(tmpdir(), 'kit-guard-state-'))
-  cpSync(path.join(REPO_ROOT, 'scripts/kit-guard.mjs'), path.join(copy, 'scripts/kit-guard.mjs'))
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools/bin/guard.mjs'), path.join(copy, 'packages/kit-tools/bin/guard.mjs'))
   cpSync(path.join(REPO_ROOT, 'scripts/lib'), path.join(copy, 'scripts/lib'), { recursive: true })
   write(
     '.rocketflare.json',
@@ -144,7 +144,7 @@ describe('the guard in a renamed copy', () => {
   })
 
   it('fails open on input it cannot read', () => {
-    const result = spawnSync(process.execPath, [path.join(copy, 'scripts/kit-guard.mjs')], {
+    const result = spawnSync(process.execPath, [path.join(copy, 'packages/kit-tools/bin/guard.mjs')], {
       input: 'not json',
       encoding: 'utf8',
       env: { ...process.env, TMPDIR: stateDir },

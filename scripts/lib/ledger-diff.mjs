@@ -33,7 +33,7 @@ import { existsSync, readdirSync } from 'node:fs'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { LEDGER_DIR } from './ledger-hash.mjs'
-import { compareVersions, FRAGMENT_EXPORT_CHANGES, VERSION_RE } from './upgrade-lib.mjs'
+import { compareVersions, FRAGMENT_EXPORT_CHANGES, VERSION_RE } from '../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 export { LEDGER_DIR }
 

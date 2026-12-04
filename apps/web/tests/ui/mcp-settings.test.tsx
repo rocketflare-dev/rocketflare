@@ -9,7 +9,7 @@ import { fireEvent, render, screen, waitFor, within } from '@testing-library/rea
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import McpSettingsPage, { cliServerName, DescriptionText } from '@/ui/pages/settings/Mcp'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
-import { KIT_NAME } from '../helpers/kit-name'
+import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { mcpConnection as connection } from './helpers/mcp'
 import {
   makeSession,

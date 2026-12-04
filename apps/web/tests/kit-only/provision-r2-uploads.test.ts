@@ -1,5 +1,5 @@
 /**
- * `scripts/provision/r2-uploads.ts` pure helpers (no network): the buckets a toml binds, the two
+ * `packages/kit-tools/src/provision/r2-uploads.ts` pure helpers (no network): the buckets a toml binds, the two
  * `[vars]` the Worker presigns with, and the CORS policy every bucket gets — in R2's
  * `{ rules: [{ allowed }] }` shape, which `wrangler r2 bucket cors set` reads (S3's `CORSRules`
  * shape is refused).
@@ -7,7 +7,7 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { r2BucketBlocks, uploadCorsPolicy, uploadVars } from '../../scripts/provision/r2-uploads'
+import { r2BucketBlocks, uploadCorsPolicy, uploadVars } from '../../../../packages/kit-tools/src/provision/r2-uploads'
 
 const fixture = (name: string) => fs.readFileSync(path.join(__dirname, 'fixtures', name), 'utf8')
 

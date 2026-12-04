@@ -1,5 +1,5 @@
 {
-  "generatedBy": "node scripts/plugin-api-doc.mjs",
+  "generatedBy": "node packages/kit-tools/bin/plugin-api-doc.mjs",
   "schemaVersion": 1,
   "aliases": {
     "@rf": "@/plugins/api",
@@ -15,8 +15,8 @@
     { "import": "@rocketflare/shared/plugins/api", "file": "packages/shared/src/plugins/api.ts" },
     { "import": "'../api' (apps/cli/src/plugins/api.ts)", "file": "apps/cli/src/plugins/api.ts" },
     { "import": "'./types' (apps/cli/src/plugins/types.ts)", "file": "apps/cli/src/plugins/types.ts" },
-    { "import": "@testkit/integration", "file": "apps/web/tests/kit/integration.ts" },
-    { "import": "@testkit/unit", "file": "apps/web/tests/kit/unit.ts" }
+    { "import": "@testkit/integration", "file": "packages/kit-testkit/src/integration.ts" },
+    { "import": "@testkit/unit", "file": "packages/kit-testkit/src/unit.ts" }
   ],
   "members": [
     { "entry": "@/plugins/api", "kind": "type", "name": "AbilityCheck" },

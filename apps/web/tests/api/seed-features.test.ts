@@ -18,10 +18,10 @@ import {
   applySeedFeatures,
   runPluginSeedHooks,
   seedFeatureSetter,
-} from '../../scripts/lib/seed-features'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
+} from '../../../../packages/kit-tools/src/seed/seed-features'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

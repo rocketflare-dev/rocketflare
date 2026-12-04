@@ -16,9 +16,9 @@ import { and, eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { files, groups, groupTypes } from '@/db/schema'
 import { deleteIngestedDocument, ingestDocument, ingestDocumentFile } from '@/plugins/api'
-import { createTestTenant, createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { makeJobCtx } from '../kit/unit'
+import { createTestTenant, createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { makeJobCtx } from '@rocketflare/kit-testkit/unit'
 
 const db = setupTestDatabase()
 

@@ -35,10 +35,10 @@ import { magicLinkTokens, oauthProviders, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor } from '@/plugins/api'
 import { ssoDecisionFor } from '@/units/sso'
-import { createTestUser, uniqueId } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testDatabaseMiddleware } from '../helpers/entry-points'
-import { json, request } from '../helpers/request'
+import { createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testDatabaseMiddleware } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import(

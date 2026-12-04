@@ -11,7 +11,7 @@ argument-hint: "[--driver neon|postgres] [--deploy staging|both] [--skip-email] 
 it creates paid cloud resources and its `tokens` phase needs a TTY for hidden prompts. Asked
 to deploy, tell the user to run `/rf-provision` themselves rather than attempting it.
 
-You are driving `pnpm provision` (`apps/web/scripts/provision.ts`) for a person who may never have
+You are driving `pnpm provision` (`packages/kit-tools/bin/provision.ts`) for a person who may never have
 deployed anything. Explain each step in one plain sentence before you run it, show the `Verify:`
 line it ends with, and stop at the first failure. Reference material (API docs, token scopes,
 known risks, the manual path) is in `reference.md` next to this file.

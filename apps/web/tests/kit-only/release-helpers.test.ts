@@ -8,10 +8,10 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { MANIFEST_FILE, SIDECAR_FILE } from '../../../../scripts/lib/manifest.mjs'
-import { PLUGIN_MANIFEST_FILE } from '../../../../scripts/lib/plugin-lib.mjs'
-import { applyReplacements, deriveNames, KIT } from '../../../../scripts/lib/rename-lib.mjs'
-import { behaviourFiles, hasChangelogSection } from '../../../../scripts/lib/upgrade-lib.mjs'
+import { MANIFEST_FILE, SIDECAR_FILE } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import { PLUGIN_MANIFEST_FILE } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { applyReplacements, deriveNames, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+import { behaviourFiles, hasChangelogSection } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 describe('behaviourFiles', () => {
   // The porting-note predicate, shared by the CI gate (`release-check --unreleased`) and the
@@ -58,7 +58,7 @@ describe('hasChangelogSection', () => {
  * copy. `.rocketflare.json` is on the rename's exclusion list by design (it describes the kit), and
  * a plugin repository ships one filename for the whole ecosystem.
  *
- * Written as literals, `scripts/rename.mjs` rewrote all three: a copy renamed to `acme` looked for
+ * Written as literals, `packages/kit-tools/bin/rename.mjs` rewrote all three: a copy renamed to `acme` looked for
  * `.acme.json`, found nothing, and every `pnpm plugin` command died with "not found" against a file
  * sitting in the root. Nothing in the kit's own suite could see it, because in the kit the two
  * spellings are the same string. Building them from `KIT.slug` — which lives in a file the rename
@@ -77,7 +77,7 @@ describe('the fixed filenames survive a rename', () => {
   })
 
   it('are not written as literals the rename can rewrite', () => {
-    for (const rel of ['scripts/lib/manifest.mjs', 'scripts/lib/plugin-lib.mjs']) {
+    for (const rel of ['packages/kit-tools/src/repository/manifest.mjs', 'packages/kit-tools/src/plugins/internal/plugin-lib.mjs']) {
       const renamed = translate(rel)
       // Quoted, so a prose mention in a JSDoc block (which the rename also rewrites, harmlessly)
       // is not what this is about — only a STRING the code would then go looking for.

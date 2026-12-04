@@ -23,7 +23,7 @@ import {
   kitOnlyGlobs,
   matchesAny,
   stripKitOnlyWiring,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO = path.resolve(__dirname, '../../../..')

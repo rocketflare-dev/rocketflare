@@ -28,8 +28,8 @@ import {
   BARRELS,
   PLUGIN_MANIFEST_FILE,
   removeBarrelLine,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { PLUGIN_LEDGER_FILE } from '../../../../scripts/lib/surface.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { PLUGIN_LEDGER_FILE } from '@rocketflare/kit-tools/plugins/internal/surface'
 import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -163,7 +163,7 @@ const run = (host: string, args: string[]) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd: host,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

@@ -48,7 +48,7 @@ Node 26 (`.nvmrc`), pnpm 10 (`corepack enable` reads `packageManager`), Docker; 
 
 ```bash
 git clone https://github.com/rocketflare-dev/rocketflare.git && cd rocketflare
-bash scripts/bootstrap.sh        # toolchain → install → .dev.vars → Postgres → migrate → seed --demo → pnpm dev, signed in
+bash packages/kit-tools/bin/bootstrap.sh        # toolchain → install → .dev.vars → Postgres → migrate → seed --demo → pnpm dev, signed in
 pnpm test:db:up && pnpm test     # the full suite against a throwaway Postgres on :5433
 ```
 
@@ -56,7 +56,7 @@ The bootstrap is [`SETUP.md`](SETUP.md) Part 1 as one re-runnable command — ev
 `✔ n/9` verification line; the numbered steps there are what it runs, for doing it by hand or
 debugging one step (`pnpm preflight` is the read-only check). No external credentials are needed:
 magic links are logged; chat, agents and embeddings run on Workers AI through a logged-in Cloudflare
-account, or answer 503 with `bash scripts/bootstrap.sh --offline` (`DEV_WORKERS_AI=off` in `.dev.vars`; no
+account, or answer 503 with `bash packages/kit-tools/bin/bootstrap.sh --offline` (`DEV_WORKERS_AI=off` in `.dev.vars`; no
 tracked file changes) until a key exists. If you are working somewhere Docker cannot run, `pnpm web test:config` and
 `pnpm --filter @rocketflare/cli test` need no database; the `api`, `api-isolated` and `ui` projects do.
 
@@ -170,7 +170,7 @@ the approval. Enqueue email.send instead — the consumer retries with backoff.
 Maintainers only. `SETUP.md` 3.7 is the release dance every copy of the kit deploys with; the kit
 adds one step, because rocketflare.dev keeps its own copy of the release list.
 
-1. `pnpm kit:release X.Y.Z`, then `node scripts/release-check.mjs --tag X.Y.Z` and the gate. If it
+1. `pnpm kit:release X.Y.Z`, then `node packages/kit-tools/bin/release-check.mjs --tag X.Y.Z` and the gate. If it
    warns that the changes touch auth, tenancy/RLS, the identity or plugin seams or AI tool binding,
    run a diff-scoped `standard` audit first (`/rf-security standard <previous>..HEAD`,
    [`docs/SECURITY-AUDIT.md`](docs/SECURITY-AUDIT.md) "Cadence"); it is a warning, never a failure.
@@ -182,7 +182,7 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    that release alone, and the note opens with the notice that says so, which is also its
    `CHANGELOG.md` line and so the one line an old copy's update check shows. `replant: true` on any
    other version is refused, and every release after 1.0.0 is held to the rule again. When the
-   replant skill ships, update `REPLANT_GUIDE` (`scripts/lib/upgrade-lib.mjs`), the one place
+   replant skill ships, update `REPLANT_GUIDE` (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`), the one place
    that points at it.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
@@ -326,12 +326,12 @@ every route through a contract (`CONTRACT_ONLY_CALLER_PACKAGES`): any path liter
 `tests/kit-only/kit-conformance.test.ts` has the fixtures.
 
 **Every guard already reads `packages/kit-*` and `packages/plugin-*`**, so moving a file into a
-package never takes it out of a check. Where source lives is one list, `scripts/lib/source-roots.mjs`
+package never takes it out of a check. Where source lives is one list, `packages/kit-tools/src/repository/source-roots.mjs`
 (`APP_SOURCE`, the package prefixes, `CONTRACT_PACKAGES`, `UI_PACKAGES`, `sourceRoots()`), and the
 guards read it rather than spelling paths: `pnpm kit:boundaries` (a package file belongs to its
 package by its directory, and an import that leaves its package — the app alias `@/`, `@testkit`,
 or a relative climb out — is an error of its own, never baselined), the source scans in
-`tests/config/` through `tests/helpers/source-files.ts` (the driver seam, the tenant-query scan, the
+`tests/config/` through `packages/kit-testkit/src/fixtures/source-files.ts` (the driver seam, the tenant-query scan, the
 `@testkit` scan; `shared-imports` holds `kit-contracts` to the contract allow-list), the plugin
 surface parser and `pnpm plugin check` (`surface.mjs`, `units.mjs`), `pnpm design:lint` and the edit
 guard (`packages/kit-*/**` is steered like core), and `.rocketflare.json` (`packages/kit-*/**` is
@@ -433,7 +433,7 @@ commit the regenerated `docs/ledger/*.json` with the change. Then:
 
 This was rehearsed in a scratch clone tagged `1.0.0` (so the rule has a baseline), adding an
 optional `hint` to `RouteError` in `packages/shared/src/routes/contract.ts`. Without a fragment,
-`node scripts/release-check.mjs --unreleased --base 1.0.0 --ledger-ref 1.0.0` failed:
+`node packages/kit-tools/bin/release-check.mjs --unreleased --base 1.0.0 --ledger-ref 1.0.0` failed:
 
 ```
 kit-contracts/./routes/contract#RouteError changed shape since 1.0.0, and no fragment declares it: add to the fragment's front matter `exports:` an entry `- row: kit-contracts/./routes/contract#RouteError` with `change: compatible` (or 'breaking')
@@ -470,7 +470,7 @@ kit packages only), in its group, in the same commit as that first importer. Wha
 - `pnpm kit:ledger --check`: the new module's rows are not in the committed ledger.
 
 A plugin can still import only the declared plugin entries (`surface.mjs`); a new name a plugin
-needs goes through `@/plugins/api` or a sibling entry, then `node scripts/plugin-api-doc.mjs`.
+needs goes through `@/plugins/api` or a sibling entry, then `node packages/kit-tools/bin/plugin-api-doc.mjs`.
 
 **Generated files and the command that writes them.** Never edit one by hand, and never
 hand-merge one: resolve the source, run the command, commit what it writes.
@@ -479,7 +479,7 @@ hand-merge one: resolve the source, run the command, commit what it writes.
 |---|---|
 | `docs/ledger/<package>.json`, `docs/ledger/plugin-entries.json` | `pnpm kit:ledger` |
 | `apps/web/src/plugins/example-feature/plugin.json` (`uses`, `hashes`) | `pnpm plugin export example-feature --in-place`, after `pnpm kit:ledger` |
-| `docs/plugin-surface.json`, `docs/plugin-api.md` | `node scripts/plugin-api-doc.mjs` |
+| `docs/plugin-surface.json`, `docs/plugin-api.md` | `node packages/kit-tools/bin/plugin-api-doc.mjs` |
 | `scripts/kit-boundaries-baseline.txt`, `-bindings-`, `-contexts-`, `-internal-baseline.txt`, `scripts/kit-conformance-baseline.txt`, `scripts/kit-actor-baseline.txt` | `pnpm kit:boundaries --update` (each only shrinks) |
 | `scripts/kit-thin-pages-baseline.txt` | `pnpm kit:thin-pages --update` |
 | `docs/roles-table.md` | `pnpm web roles:table` |

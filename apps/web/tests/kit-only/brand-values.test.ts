@@ -8,7 +8,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { BRAND } from '@/brand'
-import { kitFiles } from '../../../../scripts/lib/kit-files.mjs'
+import { kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
 
 const REPO = path.resolve(__dirname, '../../../..')
 

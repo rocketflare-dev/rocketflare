@@ -8,8 +8,8 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { gateListSchema } from '../../../../packages/kit-contracts/src/gate'
-import { GATE_STEPS, gateList, parseGateArgs } from '../../../../scripts/lib/gate-lib.mjs'
-import type { TestPlan } from '../../../../scripts/lib/test-plan.d.mts'
+import { GATE_STEPS, gateList, parseGateArgs } from '../../../../packages/kit-tools/src/gate/gate-lib.mjs'
+import type { TestPlan } from '../../../../packages/kit-tools/src/gate/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
   envTestDatabasePort,
@@ -19,7 +19,7 @@ import {
   planTests,
   resolveTarget,
   testPorts,
-} from '../../../../scripts/lib/test-plan.mjs'
+} from '../../../../packages/kit-tools/src/gate/test-plan.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const GATE_BRANCH = {
@@ -90,8 +90,8 @@ describe('pnpm gate', () => {
 
   it('is wired: the root scripts run the gate and the test runner', () => {
     const scripts = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8')).scripts
-    expect(scripts.gate).toBe('node scripts/gate.mjs')
-    expect(scripts.test).toBe('node scripts/test.mjs')
+    expect(scripts.gate).toBe('node packages/kit-tools/bin/gate.mjs')
+    expect(scripts.test).toBe('node packages/kit-tools/bin/test.mjs')
     // One test command: the profiles it replaced are gone, with no aliases.
     expect(scripts['test:neon']).toBeUndefined()
     expect(scripts['test:ephemeral']).toBeUndefined()
@@ -186,7 +186,7 @@ describe('pnpm test: the plan', () => {
       'api-isolated+api-fixtures+driver+ui+ui-isolated+config+config-isolated+kit-only @ postgres'
     )
     expect(webRuns(plan({}, false)).join('\n')).not.toMatch(/kit-only/)
-    expect(existsSync(path.join(REPO, 'scripts/test.mjs'))).toBe(true)
+    expect(existsSync(path.join(REPO, 'packages/kit-tools/bin/test.mjs'))).toBe(true)
   })
 })
 

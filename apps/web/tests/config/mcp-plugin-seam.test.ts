@@ -2,7 +2,7 @@
  * The plugin half of the MCP seam, statically and at runtime: a plugin's tool names are unique
  * across core and every plugin and are ones every surface accepts; a plugin never mounts on the
  * paths the MCP server and its authorization server own; and the kit's name never reaches a client
- * through a tool's text. `pnpm plugin check` reads the source (`scripts/lib/plugin-lib.mjs`), the
+ * through a tool's text. `pnpm plugin check` reads the source (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`), the
  * tool builder enforces the names again on what was actually built. These pin the runtime half and
  * the script's copies of the rules to this app's TypeScript originals; what `pnpm plugin check`
  * reads out of a plugin's source is the kit's tooling, `tests/kit-only/plugin-check-mcp.test.ts`.
@@ -19,7 +19,7 @@ import {
   isReservedPluginPath,
   CORE_TOOL_NAMES as LIB_CORE_TOOL_NAMES,
   TOOL_NAME_RE,
-} from '../../../../scripts/lib/plugin-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 
 const tool = (name: string): Tool => ({
   name,

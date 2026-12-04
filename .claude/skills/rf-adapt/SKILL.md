@@ -6,7 +6,7 @@ argument-hint: "<slug> [\"Display Name\"] [--domain example.com] [--colour #hex|
 
 # Adapt — rename the kit to your app
 
-`docs/ADAPTING.md` §1 is a 20-row find/replace table. `scripts/rename.mjs` does the mechanical
+`docs/ADAPTING.md` §1 is a 20-row find/replace table. `packages/kit-tools/bin/rename.mjs` does the mechanical
 rows in one pass and reports the six that need a person; `checklist.md` beside this file walks
 those six, plus a seventh — (g) — when a plugin is installed. You drive both. Every step ends with
 what the user should see.
@@ -36,7 +36,7 @@ the compose file names a different container and this one can only be removed by
 ## 2. Dry run — show the table, ask before writing
 
 ```
-node scripts/rename.mjs --dry-run $ARGUMENTS
+node packages/kit-tools/bin/rename.mjs --dry-run $ARGUMENTS
 ```
 
 Expect exit 0, a table of `file → replacements per token class` ending in a `TOTAL` row, then the
@@ -56,14 +56,14 @@ a non-zero count: a plugin is written in the kit's vocabulary and this pass is w
 ## 3. Apply
 
 ```
-node scripts/rename.mjs $ARGUMENTS
+node packages/kit-tools/bin/rename.mjs $ARGUMENTS
 ```
 
 Use a 10-minute timeout: the script runs `pnpm install` (relinks `@<slug>/*`, rewrites the
-lockfile), `node scripts/plugin-api-doc.mjs` and `pnpm lint:fix` (the new name re-wraps some
+lockfile), `node packages/kit-tools/bin/plugin-api-doc.mjs` and `pnpm lint:fix` (the new name re-wraps some
 lines) at the end. Expect `wrote N files.`, the install and biome output, then the verify line. If
 `pnpm install` fails (offline), re-run with `--skip-install` and tell the user to run
-`pnpm install && node scripts/plugin-api-doc.mjs && pnpm lint:fix` later.
+`pnpm install && node packages/kit-tools/bin/plugin-api-doc.mjs && pnpm lint:fix` later.
 
 ## 4. Walk the checklist
 

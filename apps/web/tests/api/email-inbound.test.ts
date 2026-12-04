@@ -20,7 +20,7 @@ import {
 import { describe, expect, it, vi } from 'vitest'
 import { kit } from '@/kit'
 import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
-import { receiveEmail } from '../helpers/entry-points'
+import { receiveEmail } from '@rocketflare/kit-testkit/fixtures/entry-points'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
 function fakeMessage(to: string, from = 'sender@example.com') {

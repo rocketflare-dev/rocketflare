@@ -26,10 +26,10 @@ import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/inte
 import { describe, expect, it, vi } from 'vitest'
 import { agentDirectory, getAgent, isAgentKey } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 
 const db = setupTestDatabase()
 const DIR = join(__dirname, '..', 'agent-recordings')

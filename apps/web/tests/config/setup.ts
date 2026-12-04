@@ -7,8 +7,8 @@
  * undo a file's `vi.stubGlobal` / `vi.stubEnv` when it ends, so the next file starts clean.
  */
 import { afterAll, beforeAll, vi } from 'vitest'
-import { installNetworkGuard } from '../helpers/network-guard'
-import { preloadTestApp } from '../helpers/test-app'
+import { installNetworkGuard } from '@rocketflare/kit-testkit/setup/network-guard'
+import { preloadTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 
 installNetworkGuard()
 

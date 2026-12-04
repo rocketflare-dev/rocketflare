@@ -9,7 +9,7 @@
  *
  * - the workspace package scope `@rocketflare/` (the packages' names, settled in Phase B);
  * - a name the rename keeps — `KIT.preserved`, its upstream and site patterns, `KIT.fixed` and
- *   `KIT.fixedPatterns` (`scripts/lib/rename-lib.mjs`) — each with its reason in `FIXED` below,
+ *   `KIT.fixedPatterns` (`packages/kit-tools/src/setup/rename-lib.mjs`) — each with its reason in `FIXED` below,
  *   which a test holds to `KIT.fixed` and `KIT.fixedPatterns` in both directions;
  * - a STOPPED name: one the rename still translates, because a copy holds data under its own
  *   spelling and no migration path is in place yet (each with that reason);
@@ -27,8 +27,8 @@ import {
   compileMap,
   scopeFiles,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { applyReplacements, deriveNames, KIT } from '../../../../scripts/lib/rename-lib.mjs'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { applyReplacements, deriveNames, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
@@ -70,19 +70,19 @@ const STOPPED: readonly { file: string; text: string; reason: string }[] = [
       'and `db:migrate` creates the fixed role before any rename supplement could run',
   },
   {
-    file: 'apps/web/scripts/db-roles.ts',
+    file: 'packages/kit-tools/src/database/db-roles.ts',
     text: 'rocketflare_app',
     reason: 'names the RLS role in its doc comment; stopped with it',
   },
   {
-    file: 'apps/web/scripts/lib/seed.ts',
+    file: 'packages/kit-tools/src/seed/seed.ts',
     text: 'rocketflare-demo:',
     reason:
       'the salt of the demo seed’s stable ids; a new spelling would seed every demo row again ' +
       'beside the ones a copy’s dev database already holds',
   },
   {
-    file: 'scripts/lib/test-db.mjs',
+    file: 'packages/kit-tools/src/gate/test-db.mjs',
     text: 'rocketflare-test-checkout:',
     reason:
       'the comment stamped on each checkout’s test database; a new spelling would orphan the ' +
@@ -92,55 +92,55 @@ const STOPPED: readonly { file: string; text: string; reason: string }[] = [
 
 /**
  * Files whose every mention of the kit is allowed, and why: repo paths, a moving kit package's
- * file by package and subpath (`scripts/lib/kit-files.mjs`).
+ * file by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`).
  */
 const FILES: Record<string, string> = {
   // The kit tooling names the kit it manages, its repository, its manifest and its rename.
-  'scripts/rename.mjs': 'the rename: names the kit it renames from',
-  'scripts/lib/rename-lib.mjs': 'the rename’s tokens are the kit’s names',
-  'scripts/lib/rename-lib.d.mts': 'the rename’s tokens are the kit’s names',
-  'scripts/detach.sh': 'detaches a copy from the kit’s repository',
+  'packages/kit-tools/bin/rename.mjs': 'the rename: names the kit it renames from',
+  'packages/kit-tools/src/setup/rename-lib.mjs': 'the rename’s tokens are the kit’s names',
+  'packages/kit-tools/src/setup/rename-lib.d.mts': 'the rename’s tokens are the kit’s names',
+  'packages/kit-tools/bin/detach.sh': 'detaches a copy from the kit’s repository',
   'scripts/install.sh': 'the kit’s installer',
   'scripts/upgrade.mjs': 'ports kit releases: names the kit and its manifest',
-  'scripts/lib/upgrade-lib.mjs': 'ports kit releases: names the kit and its manifest',
-  'scripts/lib/upgrade-lib.d.mts': 'ports kit releases',
+  'packages/kit-tools/src/upgrade/upgrade-lib.mjs': 'ports kit releases: names the kit and its manifest',
+  'packages/kit-tools/src/upgrade/upgrade-lib.d.mts': 'ports kit releases',
   'scripts/upgrade-drift.mjs': 'compares a copy to the kit',
   'scripts/release.mjs': 'the kit’s release',
-  'scripts/release-check.mjs': 'the kit’s release gates',
+  'packages/kit-tools/bin/release-check.mjs': 'the kit’s release gates',
   'scripts/release-site-nudge.mjs': 'the kit maintainers’ site nudge',
   'scripts/changelog-nudge.mjs': 'the kit maintainers’ changelog nudge',
   'scripts/lib/nudge-lib.mjs': 'the kit maintainers’ nudges',
-  'scripts/bootstrap.mjs': 'the kit’s bootstrap: names the kit in its output',
-  'scripts/bootstrap.sh': 'the kit’s bootstrap',
-  'scripts/lib/bootstrap-lib.mjs': 'the kit’s bootstrap',
-  'scripts/lib/bootstrap-lib.d.mts': 'the kit’s bootstrap',
-  'scripts/plugin.mjs': 'the plugin installer: the ecosystem’s manifest names the kit',
-  'scripts/lib/plugin-lib.mjs': 'the plugin installer',
+  'packages/kit-tools/bin/bootstrap.mjs': 'the kit’s bootstrap: names the kit in its output',
+  'packages/kit-tools/bin/bootstrap.sh': 'the kit’s bootstrap',
+  'packages/kit-tools/src/setup/bootstrap-lib.mjs': 'the kit’s bootstrap',
+  'packages/kit-tools/src/setup/bootstrap-lib.d.mts': 'the kit’s bootstrap',
+  'packages/kit-tools/bin/plugin.mjs': 'the plugin installer: the ecosystem’s manifest names the kit',
+  'packages/kit-tools/src/plugins/internal/plugin-lib.mjs': 'the plugin installer',
   'scripts/plugin-matrix.mjs': 'the kit’s plugin matrix',
   'scripts/default-plugins.mjs': 'installs the kit’s default plugins',
-  'scripts/design-docs.mjs': 'the design docs name the kit they build on',
-  'scripts/lib/design-docs-lib.mjs': 'the design docs name the kit they build on',
-  'scripts/kit-guard.mjs': 'the kit-core guard',
-  'scripts/lib/kit-guard-lib.mjs': 'the kit-core guard',
-  'scripts/lib/kit-guard-lib.d.mts': 'the kit-core guard',
-  'scripts/lib/kit-guard-rules.mjs': 'the kit-core guard',
-  'scripts/kit-update-check.mjs': 'tells a copy about a newer kit release',
-  'scripts/lib/update-check-lib.mjs': 'tells a copy about a newer kit release',
-  'scripts/lib/manifest.mjs': 'reads the kit manifest (`.rocketflare.json`)',
-  'scripts/lib/manifest.d.mts': 'reads the kit manifest',
-  'scripts/security-sandbox.mjs': 'the kit’s security-audit sandbox',
+  'packages/kit-tools/bin/design-docs.mjs': 'the design docs name the kit they build on',
+  'packages/kit-tools/src/design/design-docs-lib.mjs': 'the design docs name the kit they build on',
+  'packages/kit-tools/bin/guard.mjs': 'the kit-core guard',
+  'packages/kit-tools/src/guard/kit-guard-lib.mjs': 'the kit-core guard',
+  'packages/kit-tools/src/guard/kit-guard-lib.d.mts': 'the kit-core guard',
+  'packages/kit-tools/src/guard/kit-guard-rules.mjs': 'the kit-core guard',
+  'packages/kit-tools/bin/update-check.mjs': 'tells a copy about a newer kit release',
+  'packages/kit-tools/src/upgrade/update-check-lib.mjs': 'tells a copy about a newer kit release',
+  'packages/kit-tools/src/repository/manifest.mjs': 'reads the kit manifest (`.rocketflare.json`)',
+  'packages/kit-tools/src/repository/manifest.d.mts': 'reads the kit manifest',
+  'packages/kit-tools/bin/security-sandbox.mjs': 'the kit’s security-audit sandbox',
   'scripts/lib/kit-packages.mjs': 'the kit’s package map',
-  'scripts/lib/units.mjs': 'the unit boundary check names the kit’s own units',
-  'scripts/lib/source-roots.mjs': 'kit tooling',
-  'scripts/lib/git-lib.mjs': 'kit tooling',
-  'scripts/lib/json-format.mjs': 'kit tooling',
-  'scripts/lib/biome-run.mjs': 'kit tooling',
-  'scripts/lib/brand.mjs': 'the brand tooling names the kit’s palette',
-  'scripts/lib/contrast.mjs': 'kit tooling',
-  'scripts/lib/prereqs.sh': 'kit tooling',
-  'apps/web/scripts/dev-db.mjs': 'the dev database tooling names the kit’s containers',
-  'apps/web/scripts/provision/cloudflare-dns.ts': 'provisioning tooling',
-  'apps/web/scripts/provision/patch-toml.ts': 'provisioning tooling',
+  'packages/kit-tools/src/plugins/units.mjs': 'the unit boundary check names the kit’s own units',
+  'packages/kit-tools/src/repository/source-roots.mjs': 'kit tooling',
+  'packages/kit-tools/src/repository/git-lib.mjs': 'kit tooling',
+  'packages/kit-tools/src/repository/json-format.mjs': 'kit tooling',
+  'packages/kit-tools/src/gate/biome-run.mjs': 'kit tooling',
+  'packages/kit-tools/src/design/brand.mjs': 'the brand tooling names the kit’s palette',
+  'packages/kit-tools/src/design/contrast.mjs': 'kit tooling',
+  'packages/kit-tools/src/setup/prereqs.sh': 'kit tooling',
+  'packages/kit-tools/bin/dev-db.mjs': 'the dev database tooling names the kit’s containers',
+  'packages/kit-tools/src/provision/cloudflare-dns.ts': 'provisioning tooling',
+  'packages/kit-tools/src/provision/patch-toml.ts': 'provisioning tooling',
 }
 
 interface Allow {

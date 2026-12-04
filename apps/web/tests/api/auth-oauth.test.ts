@@ -19,9 +19,9 @@ import {
   createTestUser,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -412,7 +412,7 @@ describe('GET /auth/:provider/callback', () => {
   it('link mode attaches the provider to the signed-in user; GET/DELETE /auth/providers manage it', async () => {
     const user = await createTestUser(db)
     const other = await createTestUser(db)
-    const { createTestSession } = await import('../helpers/auth')
+    const { createTestSession } = await import('@rocketflare/kit-testkit/fixtures/auth')
     const token = await createTestSession(db, user.id)
     profile = { sub: `link_${uniqueId()}`, email: other.email, email_verified: true }
     const startRes = await request('/auth/google?link=1&redirectTo=/settings/profile', {

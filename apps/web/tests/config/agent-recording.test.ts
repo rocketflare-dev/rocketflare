@@ -25,7 +25,7 @@ import {
   RECORDED_INPUT_CHARS,
   recordingChatClient,
 } from '../../../../packages/kit-agents/src/runtime/recording'
-import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 
 function recorder() {
   const events: AgentEvent[] = []

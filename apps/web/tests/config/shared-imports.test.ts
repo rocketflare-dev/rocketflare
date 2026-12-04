@@ -1,7 +1,7 @@
 /**
  * `packages/shared` may import only zod, its own siblings, type-only `@casl/ability` and
  * `@ag-ui/core` — and so may the kit package its contracts move into (`CONTRACT_PACKAGES` in
- * `scripts/lib/source-roots.mjs`: `packages/kit-contracts`), once it exists. The reason is that this package bundles into the browser AND loads in the CLI, so
+ * `packages/kit-tools/src/repository/source-roots.mjs`: `packages/kit-contracts`), once it exists. The reason is that this package bundles into the browser AND loads in the CLI, so
  * anything with a platform API in it — a driver, a server framework, a React runtime — breaks one
  * of the two consumers. It was documentation-only; this is the check.
  *
@@ -35,12 +35,12 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import {
   CONTRACT_PACKAGES,
   listPackages,
   PACKAGE_SCOPE,
-} from '../../../../scripts/lib/source-roots.mjs'
+} from '@rocketflare/kit-tools/repository/source-roots'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const SHARED_ROOT = path.join(REPO_ROOT, 'packages/shared')

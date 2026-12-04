@@ -35,12 +35,12 @@ import { loadConfig } from '@/config'
 import { activityEvents, mcpGrants, tenants, tenantUsers, users } from '@/db/schema'
 import { kit } from '@/kit'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { createTestTenantWithUser, createTestUser, linkUserToTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
-import { withServerPlugins } from '../helpers/server-plugins'
+import { createTestTenantWithUser, createTestUser, linkUserToTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

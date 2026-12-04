@@ -99,7 +99,7 @@ let typesOverride: KnowledgeEntityTypesOverride | null = null
  * **Tests only.** Answers `knowledgeEntityTypes` (and so `knowledgeEntityType`) from `fn` until it
  * is reset with `null`, so a test can register fixture types without `vi.mock` and its file can
  * share the `api` project's module registry. `fn` is called on every read, so a test may change
- * what it returns between cases; nothing validates it. `tests/api-setup.ts` resets it after every
+ * what it returns between cases; nothing validates it. `packages/kit-testkit/src/setup/api-setup.ts` resets it after every
  * file. Nothing in `src/` calls it.
  */
 export function overrideKnowledgeEntityTypesForTests(

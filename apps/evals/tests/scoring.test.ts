@@ -21,7 +21,7 @@ import {
   schemaScore,
   trajectoryScore,
   valuesMatch,
-} from '../kit/scoring'
+} from '../../../packages/kit-evals/src/scoring'
 
 describe('trajectoryScore', () => {
   const s = (actual: string[], expected: string[], mode: Parameters<typeof trajectoryScore>[2]) =>
