@@ -929,6 +929,10 @@ export const LAYOUT = Object.freeze({
       '': 'one module per member of the context family, named as a plugin writes it (`ctx.knowledge` → `kit-sdk/knowledge`); a folder per group would hide the one-to-one map',
     },
     single: {},
+    added: {
+      'units.ts':
+        '`ctx.units` as a unit reads it, public: `extensions(ctx, key)` and `extensionSources(ctx, key)`, the forms of the app-written `@/plugins/api/peers` members a sealed plugin cannot import',
+    },
   },
 
   'kit-cli': {

@@ -31,6 +31,16 @@ export {
   notifyUnauthorized,
   setUnauthorizedHandler,
 } from '@rocketflare/kit-ui/api/api-client'
+/**
+ * The UI half of the cross-unit registries (`UiPlugin.extensions`), mirroring `extensions(ctx,
+ * key)` on the server: every unit's entries under a key, from the mounted app (the installed
+ * plugins in barrel order, then the app's domains), unparsed: the unit owning the key narrows
+ * them, and names the contributors of what does not parse from `useUiExtensionSources(key)`.
+ */
+export {
+  useUiExtensionSources,
+  useUiExtensions,
+} from '@rocketflare/kit-ui/components/plugins/plugin-extensions'
 export type {
   AccessPickerProps,
   Breadcrumb,
@@ -114,7 +124,7 @@ export { useGroups, useGroupTypes, useMyGroups } from '@rocketflare/kit-ui/hooks
 /**
  * Every destination the reader may open — the composed side nav, the settings tabs (core and
  * plugin) and the Home quick links — each already filtered by `useNavGuard`. For a "go to"
- * surface; `navigationEntries` on `@/plugins/api/ui` is the pure half, for tests.
+ * surface.
  */
 export type {
   NavigationChecks,

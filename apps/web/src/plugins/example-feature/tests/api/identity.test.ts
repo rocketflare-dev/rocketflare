@@ -7,6 +7,9 @@
  * plugin's behalf — a user, a provider link under `plugin:example-feature`, an `idp` membership —
  * none of which the plugin touches itself.
  */
+
+import { allTables } from '@rocketflare/kit-sdk/db'
+import { provisionFor } from '@rocketflare/kit-sdk/identity'
 import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
 import {
   bearerHeader,
@@ -24,8 +27,6 @@ import {
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { provisionFor } from '@/plugins/api'
-import { allTables } from '@/plugins/api/peers'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -38,7 +39,7 @@ let tenantId: string
 let ownerCookie: Record<string, string>
 
 async function setFlagFor(tenant: string, enabled: boolean) {
-  const { featureFlags, tenantFeatureOverrides } = allTables()
+  const { featureFlags, tenantFeatureOverrides } = allTables(db)
   await db
     .insert(featureFlags)
     .values({ key: EXAMPLE_FEATURE_FLAG, state: 'off' })
@@ -57,19 +58,19 @@ function newEmail() {
 }
 
 async function userByEmail(email: string) {
-  const { users } = allTables()
+  const { users } = allTables(db)
   return db.query.users.findFirst({ where: sql`lower(${users.email}) = ${email}` })
 }
 
 async function membership(userId: string, tenant = tenantId) {
-  const { tenantUsers } = allTables()
+  const { tenantUsers } = allTables(db)
   return db.query.tenantUsers.findFirst({
     where: and(eq(tenantUsers.tenantId, tenant), eq(tenantUsers.userId, userId)),
   })
 }
 
 async function linksOf(userId: string) {
-  const { oauthProviders } = allTables()
+  const { oauthProviders } = allTables(db)
   return db
     .select({ provider: oauthProviders.provider, subject: oauthProviders.providerUserId })
     .from(oauthProviders)
@@ -85,7 +86,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  const { tenantFeatureOverrides } = allTables()
+  const { tenantFeatureOverrides } = allTables(db)
   await db
     .delete(tenantFeatureOverrides)
     .where(
@@ -112,7 +113,7 @@ describe('provisionFor', () => {
     expect(await provision().findUser({ subject: `scim|${email}` })).toEqual(created)
     expect(await provision().findUser({ email: email.toUpperCase() })).toEqual(created)
     expect(await linksOf(created.id)).toEqual([{ provider: PROVIDER, subject: `scim|${email}` }])
-    const { userSessions } = allTables()
+    const { userSessions } = allTables(db)
     const sessions = await db.select().from(userSessions).where(eq(userSessions.userId, created.id))
     expect(sessions).toHaveLength(0)
 
@@ -248,7 +249,7 @@ describe('provisionFor', () => {
 
     expect(await membership(person.id)).toBeUndefined()
     expect(await membership(person.id, other.id)).toMatchObject({ source: 'manual' })
-    const { userSessions } = allTables()
+    const { userSessions } = allTables(db)
     const left = await db
       .select({ selected: userSessions.selectedTenantId })
       .from(userSessions)
@@ -286,7 +287,7 @@ describe('provisionFor', () => {
       blocked: false,
     })
     expect(await membership(manual.id)).toMatchObject({ role: 'admin', source: 'manual' })
-    const { userSessions } = allTables()
+    const { userSessions } = allTables(db)
     const sessions = await db.select().from(userSessions).where(eq(userSessions.userId, manual.id))
     expect(sessions).toHaveLength(1)
 

@@ -5,11 +5,12 @@
  * every reader. This module is what a lazy PAGE imports, because a page ships in its own chunk and
  * only for the people who open it. `uiEntryIssues` in `packages/kit-testkit/src/fixtures/plugins.ts` enforces the line.
  *
- * **This file is the APP's (shell), over the plugin SDK** (`./ui-kit`, whose members it re-exports
- * one by one, unchanged), as `./index.ts` is on the server. What is written here reads the app's UI
- * assembly (`ui/kit.ts`): `uiExtensions` and `uiExtensionSources` over its units, and
- * `navigationEntries` defaulting to its nav, links and tabs. They stay plain functions on purpose:
- * a plugin reads the extensions outside React (a command palette parses them once, on first open).
+ * **This file is the APP's (shell), over the plugin SDK** (`@rocketflare/kit-sdk/ui-kit`, whose
+ * members it re-exports one by one, unchanged), as `./index.ts` is on the server. What is written
+ * here reads the app's UI assembly (`ui/kit.ts`) and is DEPRECATED: `uiExtensions` and
+ * `uiExtensionSources` over its units (their forms are the hooks `useUiExtensions(key)` and
+ * `useUiExtensionSources(key)`, over the mounted app), and `navigationEntries` defaulting to its
+ * nav, links and tabs (its form is `useNavigationEntries()`).
  *
  * Named re-exports, not `export *`: a plugin module evaluated inside an import cycle sees only what
  * is bound when it runs, and a star re-export binds nothing until the whole module has loaded.
@@ -94,6 +95,8 @@ export {
   usePermissions,
   useTenancyMode,
   useToastStore,
+  useUiExtensionSources,
+  useUiExtensions,
   VisibilityModal,
 } from '@rocketflare/kit-sdk/ui-kit'
 
@@ -113,15 +116,22 @@ import {
 import { kitUi } from '../../ui/kit'
 
 /**
- * The UI twin of `extensions()` in `@/plugins/api/peers`: every unit's `UiPlugin.extensions[key]`
- * (the installed plugins in barrel order, then the app's domains), unparsed — the plugin owning the
- * key narrows them.
+ * Every unit's `UiPlugin.extensions[key]` (the installed plugins in barrel order, then the app's
+ * domains), unparsed — the plugin owning the key narrows them.
+ *
+ * @deprecated Use `useUiExtensions(key)` from `@rocketflare/kit-sdk/ui-kit`: the same entries, from
+ * the mounted app, read where the component renders.
  */
 export function uiExtensions(key: string): readonly unknown[] {
   return uiExtensionsOf(kitUi.units, key)
 }
 
-/** Which units contributed under a key — for the error message when one of them does not parse. */
+/**
+ * Which units contributed under a key — for the error message when one of them does not parse.
+ *
+ * @deprecated Use `useUiExtensionSources(key)` from `@rocketflare/kit-sdk/ui-kit`: the same ids, from
+ * the mounted app.
+ */
 export function uiExtensionSources(key: string): readonly string[] {
   return uiExtensionSourcesOf(kitUi.units, key)
 }
@@ -130,6 +140,9 @@ export function uiExtensionSources(key: string): readonly string[] {
  * The navigation list, pure: the units and the checks are passed in. The kit's entries (the app's
  * nav, its core settings tabs and quick links) come from the app's assembly unless `sources` names
  * others.
+ *
+ * @deprecated Use `useNavigationEntries()` from `@rocketflare/kit-sdk/ui-kit`: the list for the
+ * signed-in reader, from the mounted app.
  */
 export function navigationEntries(
   plugins: readonly NavigationUnit[],

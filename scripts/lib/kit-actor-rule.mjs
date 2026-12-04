@@ -149,7 +149,7 @@ export const ACTOR_EXEMPT = Object.freeze([
   }),
   Object.freeze({
     file: 'kit-sdk/ai',
-    name: 'chatModelAvailableWith',
+    name: 'chatModelAvailable',
     kind: 'read-only',
     reason:
       'its answer is the organisation’s configuration (is a chat model set up?): the same for every caller',
@@ -159,7 +159,7 @@ export const ACTOR_EXEMPT = Object.freeze([
     file: 'apps/web/src/plugins/api/index.ts',
     name: 'chatModelAvailable',
     kind: 'read-only',
-    reason: 'the published form of `chatModelAvailableWith`, over the app’s platform: as it',
+    reason: 'the deprecated form of kit-sdk’s `chatModelAvailable`, over the app’s platform: as it',
   }),
 ])
 

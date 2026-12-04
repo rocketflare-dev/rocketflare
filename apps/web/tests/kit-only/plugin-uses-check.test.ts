@@ -371,6 +371,48 @@ describe('recorded hashes against the plugin ledger', () => {
     expect(checked.out.match(/which is deprecated/g)).toHaveLength(1)
   })
 
+  const APP_WRITTEN_SOURCE =
+    "import { requestCtx, toolCtx } from '@/plugins/api'\nexport const ordersServer = { requestCtx, toolCtx }\n"
+  const APP_WRITTEN =
+    /warn: .*uses toolCtx from @\/plugins\/api, which the app writes: a plugin package cannot import it[\s\S]*use `toolCtx\(ctx\)` from `@rocketflare\/kit-sdk\/ai`/
+
+  it('warns on a member the app writes, naming its kit-package form, in a copy with no ledger', () => {
+    const host = makeHost({ ledger: false })
+    write(
+      host,
+      'apps/web/src/plugins/api/index.ts',
+      'export const requestCtx = 1\nexport const toolCtx = 1\n'
+    )
+    git(host, ['commit', '-qam', 'toolCtx'])
+    installThenEdit(host, makePlugin({}, APP_WRITTEN_SOURCE))
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toMatch(APP_WRITTEN)
+  })
+
+  it('says it once, as app-written, where the ledger also deprecates the member', () => {
+    const host = makeHost()
+    write(
+      host,
+      'apps/web/src/plugins/api/index.ts',
+      'export const requestCtx = 1\nexport const toolCtx = 1\n'
+    )
+    const ledger = JSON.parse(readFileSync(path.join(host, PLUGIN_LEDGER_FILE), 'utf8'))
+    ledger.rows['@/plugins/api#toolCtx'] = {
+      kind: 'function',
+      hash: 'ffffffffffff',
+      refs: [],
+      deprecated: { use: 'toolCtx' },
+    }
+    write(host, PLUGIN_LEDGER_FILE, JSON.stringify(ledger))
+    git(host, ['commit', '-qam', 'toolCtx'])
+    installThenEdit(host, makePlugin({}, APP_WRITTEN_SOURCE))
+    const checked = run(host, ['check'])
+    expect(checked.status, checked.out).toBe(0)
+    expect(checked.out).toMatch(APP_WRITTEN)
+    expect(checked.out).not.toMatch(/toolCtx from @\/plugins\/api, which is deprecated/)
+  })
+
   it('compares names only in a copy, which has no plugin ledger', () => {
     const host = makeHost({ ledger: false })
     installThenEdit(

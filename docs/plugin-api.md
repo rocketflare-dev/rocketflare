@@ -23,7 +23,7 @@ promised to keep.
 | Import | File | For |
 |---|---|---|
 | `@/plugins/api` | `apps/web/src/plugins/api/index.ts` | The server surface: the context family, and the types a plugin must be able to name. |
-| `@/plugins/api/peers` | `apps/web/src/plugins/api/peers.ts` | The two escape hatches that read the whole installed set. Not on the barrel, on purpose. |
+| `@/plugins/api/peers` | `apps/web/src/plugins/api/peers.ts` | The two escape hatches that read the whole installed set, deprecated: their forms take the context (`@rocketflare/kit-sdk/units`, `@rocketflare/kit-sdk/db`). |
 | `@/plugins/api/ui-wiring` | `apps/web/src/plugins/api/ui-wiring.ts` | The only host module a plugin's `ui/index.ts` may import — it ships in the main bundle. |
 | `@/plugins/api/ui` | `apps/web/src/plugins/api/ui.ts` | Components and hooks, for a lazy PAGE. Never for the UI entry. |
 | `@/plugins/types` | `apps/web/src/plugins/types.ts` | `ServerPlugin` and `UiPlugin` — the slots a plugin fills. |

@@ -5,8 +5,8 @@
  * on purpose — the unit that OWNS the key narrows them with its own schema and refuses what does
  * not parse; the host never learns what an entry means.
  *
- * Pure over a unit list, plus a hook over the assembly. `uiExtensions(key)` on `@/plugins/api/ui`
- * is these bound to the app's units: a plain function, because a plugin reads it outside React.
+ * Pure over a unit list, plus the two hooks over the mounted assembly, `useUiExtensions(key)` and
+ * `useUiExtensionSources(key)`: what a unit's page reads (`@rocketflare/kit-sdk/ui-kit`).
  */
 import type { KitUiUnit } from '../../kit-ui'
 import { useKitUi } from '../../kit-ui'
@@ -28,4 +28,9 @@ export function uiExtensionSourcesOf(
 /** Every unit's entries under `key`, from the mounted assembly. */
 export function useUiExtensions(key: string): readonly unknown[] {
   return uiExtensionsOf(useKitUi().units, key)
+}
+
+/** Which units contributed under `key`, from the mounted assembly. */
+export function useUiExtensionSources(key: string): readonly string[] {
+  return uiExtensionSourcesOf(useKitUi().units, key)
 }
