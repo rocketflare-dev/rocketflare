@@ -223,17 +223,19 @@ own files, read after the kit's.
 
 ## Changing the core
 
-**The kit packages (`packages/kit-*`) are sealed:** an app does not edit them; it extends them
-through their seams (a domain's or a plugin's slots, `@rocketflare/kit-sdk`, the public subpaths,
-theme tokens), and an upgrade replaces them whole. The rest of the kit's code in a copy (the routes,
-pages and wiring under `apps/web/src`, `apps/cli/src`, `scripts/`) is the app's scaffold, editable
-but steered (`packages/kit-tools/bin/guard.mjs`, CONCEPTS §13): the first edit to a core file in a session is
-refused once with the seam that fits, and made again it goes through. Today the guard steers an edit
-to a package file the same way. The existing seam first, then a new file wired in with one line,
-then a recorded local edit. Only a file the guard flags needs a `.rocketflare.json` `localEdits`
-entry: one with a real reason, shown to the user in your final message (a kit bug is
-`kind: "fix"`, worth reporting upstream; a change to a package always is).
-Generated files are refused: run the command named. UI work passes `pnpm design:lint`.
+**The kit packages (`packages/kit-*`) are sealed:** every app has the same bytes, an upgrade
+replaces them whole, and `pnpm kit:verify` (the gate's first step) checks them against the release.
+Extend them through their seams (a domain's or a plugin's slots, `@rocketflare/kit-sdk`, the public
+subpaths, theme tokens). The guard (`packages/kit-tools/bin/guard.mjs`, CONCEPTS §13) refuses an
+edit to a package file every time, naming the three ways to own it with `pnpm kit:own`: copy one
+module into the app (`<package>/<file> copy-out`), record a patch (`<package> patch --reason "…"`,
+edit, then `--save`, kept in `patches/<package>.patch`), or eject the package (`<package> eject
+--reason "…"`). Each prints its plan; `--apply` writes it and the record in `.rocketflare.json`
+`ownership`, whose reason you show the user in your final message (a kit bug is `--kind fix`, worth
+reporting upstream); `<piece> release` gives it back. The rest of the kit's code in a copy (the
+routes, pages and wiring under `apps/web/src`, `apps/cli/src`) is the app's scaffold: the first
+edit to a steered file in a session is refused once with the seam that fits, and made again it goes
+through, with no record. Generated files are refused: run the command named. UI work passes `pnpm design:lint`.
 
 ## Non-Negotiables
 

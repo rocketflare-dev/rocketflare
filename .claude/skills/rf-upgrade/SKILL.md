@@ -104,8 +104,8 @@ route around:
   `<path> — <plugin ids>`) — the kit changed a file an installed plugin also writes a line into. The six barrels are shared, so the kit CAN move ground under a plugin. **Apply the kit
   change, then check the plugin's line survived it** (`pnpm plugin check` is the fastest proof).
 - **`local-edit`** (an annotation, listed as `<path> — <kind>: <reason>`) — the kit changed a file
-  this copy recorded a reason for in `.rocketflare.json` `localEdits` (the guard asks for one when
-  a session changes kit core). **Show the user that reason beside the hunk** before deciding it:
+  this copy recorded a reason for in `.rocketflare.json` `localEdits` (the 0.x line's record; the
+  guard asks for one when a session changes kit core). **Show the user that reason beside the hunk** before deciding it:
   it is why their line differs, and usually decides whether theirs or the kit's wins. For a
   `kind: "fix"` entry, check whether this release carries the same fix (the note, the kit's
   hunk): if it does, take the kit side and **delete the entry**; if it does not, keep both.
@@ -334,7 +334,8 @@ after an upgrade are: **run it** (`pnpm dev`), **upgrade the plugins** (step 6, 
   upgrade starts from (a version is changed by hand only through `--adopt`). The rest of the file
   is this app's own configuration, which `kit:upgrade` never ports, so edit it by hand exactly when
   a porting note's step says to: `surfaces` (a new surface, or new paths on one), `manual`,
-  `neverPort`, `kitOnlyScripts`, `guard`, `defaultPlugins`. And `localEdits`: drop a `fix` entry the
-  release made redundant, and update the reason of any entry whose hunk you re-decided. Keep it
+  `neverPort`, `kitOnlyScripts`, `guard`, `defaultPlugins`. And, on the 0.x line, `localEdits`: drop
+  a `fix` entry the release made redundant, and update the reason of any entry whose hunk you
+  re-decided (from 1.0 `ownership` replaces it, written only by `pnpm kit:own`). Keep it
   valid JSON (`pnpm lint:fix` formats it) and stage it with the upgrade.
 - `rm -rf .upgrade` is always safe — it is a cache.

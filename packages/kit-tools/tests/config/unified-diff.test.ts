@@ -8,7 +8,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { applyFilePatch, parsePatch, splitLines } from '../../src/upgrade/unified-diff.mjs'
+import {
+  applyFilePatch,
+  createFilePatch,
+  formatPatch,
+  isBinary,
+  parsePatch,
+  splitLines,
+} from '../../src/upgrade/unified-diff.mjs'
 
 /** `git diff` from `before` to `after` (file → text, null for absent), as a recorded patch is. */
 function gitDiff(before: Record<string, string>, after: Record<string, string | null>): string {
@@ -133,5 +140,110 @@ describe('parsePatch and applyFilePatch over git diff output', () => {
     expect(splitLines('a\nb')).toEqual(['a\n', 'b'])
     expect(splitLines('a\n\n')).toEqual(['a\n', '\n'])
     expect(splitLines('')).toEqual([])
+  })
+})
+
+describe('writing a patch (kit:own <package> patch --save)', () => {
+  /** Write `before` into a scratch git repository, apply `patch` with `git apply`, read `rel` back. */
+  function gitApply(before: Record<string, string>, patch: string): Record<string, string | null> {
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'rf-apply-'))
+    for (const [rel, text] of Object.entries(before)) {
+      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+      writeFileSync(path.join(dir, rel), Buffer.from(text, 'latin1'))
+    }
+    writeFileSync(path.join(dir, 'x.patch'), Buffer.from(patch, 'latin1'))
+    execFileSync('git', ['init', '-q'], { cwd: dir })
+    execFileSync('git', ['apply', 'x.patch'], { cwd: dir })
+    const read = (rel: string) => {
+      try {
+        return execFileSync('cat', [rel], { cwd: dir, encoding: 'latin1' })
+      } catch {
+        return null
+      }
+    }
+    return Object.fromEntries(
+      ['packages/kit-x/a.ts', 'packages/kit-x/b.ts', 'packages/kit-x/c.ts'].map(r => [r, read(r)])
+    )
+  }
+
+  const cases: [string, string | null, string | null][] = [
+    ['an edit in the middle', 'a\nb\nc\nd\ne\nf\ng\nh\n', 'a\nb\nc\nD\ne\nf\ng\nh\n'],
+    [
+      'edits far apart (two hunks)',
+      `${'x\n'.repeat(5)}a\n${'y\n'.repeat(12)}b\n`,
+      `${'x\n'.repeat(5)}A\n${'y\n'.repeat(12)}B\n`,
+    ],
+    ['an added file', null, 'export const a = 1\nexport const b = 2\n'],
+    ['a deleted file', 'export const a = 1\n', null],
+    ['a file losing its final newline', 'a\nb\n', 'a\nb'],
+    ['a file gaining one', 'a\nb', 'a\nb\n'],
+    ['neither side with one', 'a\nb', 'a\nc'],
+    ['CRLF lines and non-ASCII bytes', 'a\r\n\u00e9\r\n', 'a\r\n\u00e8\r\nz\r\n'],
+    ['an empty file added', null, ''],
+    ['everything replaced', 'one\ntwo\n', 'three\n'],
+  ]
+
+  for (const [name, before, after] of cases) {
+    it(`round-trips ${name}: applies forwards and in reverse, here and with git apply`, () => {
+      const rel = 'packages/kit-x/a.ts'
+      const patch = createFilePatch(rel, before, after)
+      const parsed = parsePatch(patch)
+      if ('error' in parsed) throw new Error(parsed.error)
+      expect(parsed.files).toHaveLength(1)
+      const part = parsed.files[0]
+      if (!part) throw new Error('no part')
+      expect(applyFilePatch(before ?? '', part)).toEqual({ text: after ?? '' })
+      expect(applyFilePatch(after ?? '', part, { reverse: true })).toEqual({ text: before ?? '' })
+      if (after !== '') {
+        expect(gitApply(before === null ? {} : { [rel]: before }, patch)[rel]).toBe(after)
+      }
+    })
+  }
+
+  it('is empty for equal texts, and joins file parts in order', () => {
+    expect(createFilePatch('packages/kit-x/a.ts', 'a\n', 'a\n')).toBe('')
+    const both = formatPatch([
+      createFilePatch('packages/kit-x/a.ts', 'a\n', 'b\n'),
+      '',
+      createFilePatch('packages/kit-x/b.ts', null, 'c\n'),
+    ])
+    const parsed = parsePatch(both)
+    if ('error' in parsed) throw new Error(parsed.error)
+    expect(parsed.files.map(f => f.newPath)).toEqual(['packages/kit-x/a.ts', 'packages/kit-x/b.ts'])
+    expect(gitApply({ 'packages/kit-x/a.ts': 'a\n' }, both)).toMatchObject({
+      'packages/kit-x/a.ts': 'b\n',
+      'packages/kit-x/b.ts': 'c\n',
+    })
+  })
+
+  it('round-trips 500 random edits exactly', () => {
+    let seed = 7
+    const rand = (n: number) => {
+      seed = (seed * 1103515245 + 12345) % 2 ** 31
+      return seed % n
+    }
+    const text = (n: number) => Array.from({ length: n }, () => `${'abcdef'[rand(6)]}\n`).join('')
+    for (let i = 0; i < 500; i += 1) {
+      let a: string | null = text(rand(25))
+      let b: string | null = text(rand(25))
+      if (rand(4) === 0) a = a.slice(0, -1)
+      if (rand(4) === 0) b = b.slice(0, -1)
+      const absent = rand(10)
+      if (absent === 0) a = null
+      else if (absent === 1) b = null
+      if (a === b || (a === null && b === null)) continue
+      const parsed = parsePatch(createFilePatch('packages/kit-x/f.ts', a, b))
+      if ('error' in parsed) throw new Error(parsed.error)
+      const part = parsed.files[0]
+      if (!part) throw new Error('no part')
+      expect(applyFilePatch(a ?? '', part)).toEqual({ text: b ?? '' })
+      expect(applyFilePatch(b ?? '', part, { reverse: true })).toEqual({ text: a ?? '' })
+    }
+  })
+
+  it('calls a file binary by git’s rule: a NUL byte in its first 8,000 bytes', () => {
+    expect(isBinary(Buffer.from('text\n'))).toBe(false)
+    expect(isBinary(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x00, 0x01]))).toBe(true)
+    expect(isBinary(Buffer.concat([Buffer.alloc(9000, 0x61), Buffer.from([0])]))).toBe(false)
   })
 })

@@ -322,7 +322,7 @@ is logged at start (`[roles] unit "<id>" grants …`), not yet refused.
   by the name `owner`, or derive an audience from `isAdmin`; the vendored example plugin's SSO
   route accepts only `admin | member`. None fails with an added role.
 - **The built-in roles' labels and tones are fixed.** An app that says "Manager" for `admin`
-  declares no label for it; changing one is a recorded local edit of `BUILT_IN_ROLE_CONTRACTS`
+  declares no label for it; changing one is a local edit of `BUILT_IN_ROLE_CONTRACTS`
   (`@rocketflare/shared/kit/roles`), and the login page's dev-account buttons still read the
   deprecated `roleLabel`.
 - **Conditions** are limited to the three subjects in step 2, and to the person's id. "A member

@@ -14,9 +14,11 @@
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -140,14 +142,16 @@
       "digest": "881d81c38f201bfe3f95e724f77c366bfce72f526078514d1a6982445bf606e7",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
-        "@ag-ui/proto": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
-        "@casl/ability": "7.1.1",
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "@ag-ui/proto": "1.0.4",
+        "@casl/ability": "7.1.1",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -360,13 +364,15 @@
       "version": "0.52.3",
       "digest": "f3639e7da408a1df0ab45e6fb95c8dc5c678b6d83bc7f58f308fe53e7946f1f4",
       "dependencies": {
-        "@types/node": "26.6.6",
         "chalk": "6.0.1",
         "commander": "15.0.0",
         "open": "11.0.4",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "@types/node": "26.6.6",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -428,9 +434,11 @@
       "dependencies": {
         "@ag-ui/core": "1.0.4",
         "@casl/ability": "7.1.1",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -554,9 +562,11 @@
         "openid-client": "6.8.9",
         "pino": "10.4.0",
         "postgres": "4.0.0",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -885,14 +895,16 @@
       "version": "0.52.3",
       "digest": "ea2564e115381b25d61fb6b42f4787d8a8137b962dc3c0143f2c0b5cbbb4709d",
       "dependencies": {
-        "@types/node": "26.6.6",
-        "@types/react": "19.3.0",
-        "@types/react-dom": "19.3.0",
         "drizzle-orm": "0.45.4",
-        "typescript": "7.0.2",
         "vitest": "4.1.12",
         "vitest-evals": "0.17.0",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "@types/node": "26.6.6",
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+        "typescript": "7.0.2"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -935,9 +947,11 @@
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
         "hono-pino": "0.10.3",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -982,7 +996,8 @@
       "name": "@rocketflare/kit-platform-cloudflare",
       "version": "0.52.3",
       "digest": "7b044ff0713386f4fdc14eb7d980fb52568fe7f46fc134bc0785e3c429679a49",
-      "dependencies": {
+      "dependencies": {},
+      "devDependencies": {
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
         "typescript": "7.0.2",
@@ -1040,15 +1055,17 @@
       "version": "0.52.3",
       "digest": "accb07b6086ceaa66e92689d393ccc60eff880f251ab9d13b541a71986574bf0",
       "dependencies": {
-        "@testing-library/react": "16.3.3",
-        "@types/react": "19.3.0",
-        "@types/react-dom": "19.3.0",
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
         "react": "19.3.1",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -1104,16 +1121,18 @@
         "@modelcontextprotocol/client": "2.4.0",
         "@tanstack/react-query": "5.105.1",
         "@testing-library/react": "16.3.3",
-        "@types/node": "26.6.6",
-        "@types/react": "19.3.0",
-        "@types/react-dom": "19.3.0",
         "drizzle-orm": "0.45.4",
         "hono": "4.13.16",
         "hono-pino": "0.10.3",
         "react": "19.3.1",
-        "typescript": "7.0.2",
         "vitest": "5.0.5",
         "zod": "4.6.7"
+      },
+      "devDependencies": {
+        "@types/node": "26.6.6",
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+        "typescript": "7.0.2"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
@@ -1219,25 +1238,27 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "ba2715fca8482fb8a889ffa3d97c8f3da7ee7fc4db124d49184abda017dbd6bb",
+      "digest": "7c17a53dce9be73041843c970f13bbfa8e1dd1e319995fa0aad5e6dc1679664a",
       "dependencies": {
+        "drizzle-orm": "0.45.4",
+        "oxc-parser": "0.160.0",
+        "postgres": "4.0.0",
+        "typescript6": "typescript@6.0.3",
+        "vite": "8.3.5",
+        "wrangler": "4.156.0"
+      },
+      "devDependencies": {
         "@iarna/toml": "2.2.5",
         "@types/node": "26.6.6",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",
-        "drizzle-orm": "0.45.4",
-        "oxc-parser": "0.160.0",
-        "postgres": "4.0.0",
         "typescript": "7.0.2",
-        "typescript6": "typescript@6.0.3",
-        "vite": "8.3.5",
         "vitest": "5.0.5",
-        "wrangler": "4.156.0",
         "zod": "4.6.7"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "ba59b262a4669fe09d3c18af747a86b501e5f329dc0c2825be465346238029e6",
+        "README.md": "252a6ad70088481823175f607d4c31715d6da8cec981081e48d69538e484679e",
         "bin/bootstrap.mjs": "ddd1c9df938b438b8638d3655760843f81e16c29834d7e544de126ba92720fa8",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "9b99330b7de11f4a6de1393fcd045ebed8ba2bc1d0f8549dea89a6c4a21916c6",
@@ -1256,8 +1277,9 @@
         "bin/dev-server.mjs": "cdfa3c05f08adbbb8b1de06d3743b911ac0bc82320fcf7456fc31f88bcde1247",
         "bin/examples.mjs": "d20e5df3c7ea715956b43d6b837cf2480f9849d9801cfcc649a0a7d13c883604",
         "bin/gate.mjs": "4dd07f14e70247841d83de32313e3257998935894e4c06394697a00590672d7b",
-        "bin/guard.mjs": "8095f2901553f776b9338138432f9add3947f4c4a2054e71d8d345dc3ab7ce3f",
+        "bin/guard.mjs": "5078cdd25007bcc6d8750f888b115cd5dc323a216949297bd3cef2ee2109f38d",
         "bin/migrate.ts": "7d251d83c014277386e66627d803d435c64921af264e541e034667e9f52708c5",
+        "bin/own.mjs": "d65c8b661949dc59c9efd4378ae6599653d62bca63c77704d5619b8eb17fb16e",
         "bin/plugin-api-doc.mjs": "af530121c4d35f4b654e5577b3729c60d7a7a8ae4bfd31348aba346d2957dbad",
         "bin/plugin-builds.mjs": "7a68a6c173b2e20a45eb84116decf3fdd4d6e964e562af962d01bc5e6f1de522",
         "bin/plugin.mjs": "41038d90ba8a79e6fb5c3e8543a584f9b40aca82ac6131e7b4e52961bd4f764c",
@@ -1319,11 +1341,11 @@
         "src/gate/test-db.d.mts": "c067f46e1fc6c41a1a5a3ce96bb618a538a0b9065911cd39bc7cd7dac0b23d1d",
         "src/gate/test-db.mjs": "080efed8e8fdaca994eb0b2d8ea1b7030d9da219ff210e17a9d5fde6627cafd4",
         "src/gate/test-tiers.d.mts": "2be0be172e3fe66ee57770066e7483f79dc6b14caf970047a06551540bf0bf9f",
-        "src/gate/test-tiers.mjs": "2e73ab0598ff4a26796b372510aa9921a905aa429bb242054191a7a365341897",
-        "src/guard/internal/kit-guard-rules.d.mts": "b794cc13d2cfba52384fe99969c824569159c7ea2f367c12219c58b01019c80f",
-        "src/guard/internal/kit-guard-rules.mjs": "b3bbeeaf5efabebb6d743c9fb0dffb903cf2bf9e79a85dc797009a213036eeb1",
-        "src/guard/kit-guard-lib.d.mts": "67b5f1eb71350cba6fe6cf4b119dd7166f29f67dfa2ebc7cbe1569fd82b56d57",
-        "src/guard/kit-guard-lib.mjs": "14eec48bf517cfe214189b56ed0e6c9ca1482a64d3658e8bf3aa9662277d2e8a",
+        "src/gate/test-tiers.mjs": "c818ab7ca08bdd12e9f9cdf2fa2e86a2ec9ff2ad4ae6765b05874bdcd61d8d11",
+        "src/guard/internal/kit-guard-rules.d.mts": "628856c20aca18a88639b42507fa50c872ee3d9423233048c04226dc4bcd9206",
+        "src/guard/internal/kit-guard-rules.mjs": "02b2ef43033624e4488f9d898ef10c34e9414cc388adcd57bb0877ca0994f5d2",
+        "src/guard/kit-guard-lib.d.mts": "e91198598aa950d4f06326543231fb257e86d5c1f2cf075512e056f45dbf2689",
+        "src/guard/kit-guard-lib.mjs": "08769f3806730dd143e2d29845684f6f9392766ccd9821efa1dd0252b42e9b84",
         "src/plugins/binding-reads.mjs": "40904412164810529f29f755cb51a60b19d42582d4e40c0812cb4373750ab746",
         "src/plugins/internal/examples-lib.d.mts": "fd16e6e6b12659d470afa17212fe6c9bf0c8e7a5a20f5f7499ea04310c55da39",
         "src/plugins/internal/examples-lib.mjs": "aa7e4ed487ade35c40ea4bf03a3fa03db87dc45f13599a16db5243a999c992de",
@@ -1332,7 +1354,7 @@
         "src/plugins/internal/surface.d.mts": "85e4d9e09de9c05ef008d74ffc39ba8e5d48418c22eaf157f6db5ff810fa221a",
         "src/plugins/internal/surface.mjs": "4473da702b10b4e295a8fa7a85907cf8705500616fb615efa9f8ebff0a75fc03",
         "src/plugins/internal/units.d.mts": "8e07c73789ea2ff4833acde08ae91ed9637bfbbc17aeb22d9f53fa7dc3c274a2",
-        "src/plugins/internal/units.mjs": "0078490c34146baff0653c4f81498ba119eff446020944305b5b106568837877",
+        "src/plugins/internal/units.mjs": "5842328fdebdf3e67328fbc9e36baefaa371d928701310c63cdc7621837b57a2",
         "src/plugins/plugin-dev.d.mts": "c24f506a54b2a097c9a245b1e39fbdfb97a2b6351eb9bde303c4659c0df965c2",
         "src/plugins/plugin-dev.mjs": "4b597708dbb0674dae5ec04d2f80b33955ef7dca37807fd934a51ff77b6f2bd5",
         "src/plugins/plugin-shape.d.mts": "b177bed5c87b6427e35d45b4847f61080ad4efad1859a808767bfa5390d39a65",
@@ -1386,16 +1408,20 @@
         "src/setup/prereqs.sh": "83a03ee2fdbe882c6f3b65e4ff787a8f431df6a9fbfc761a6866f15fa6c8f8db",
         "src/upgrade/guidance-split.d.mts": "5d1a1386c6507145e8944ad8da099e4fa090cf5f91f7e9ffa8cb611a382d581a",
         "src/upgrade/guidance-split.mjs": "abdaa4ebb397d19ad91b5be03545f3176ac59829417b64fc30267fe33c5489b7",
-        "src/upgrade/internal/upgrade-lib.d.mts": "0020b3288dc09be5430173d6d8589c9327f674cd726bae6332e49cf987f63a07",
-        "src/upgrade/internal/upgrade-lib.mjs": "6fa2b9d233fc66d962f95901849b4c449bfbbf4c99d193ad00c1a92c1c92d5b0",
-        "src/upgrade/release-manifest.d.mts": "709344d2c8b0245fdd6d5bf89a6aae0091f0b35d128b56bd7aa7e84a5d789f23",
-        "src/upgrade/release-manifest.mjs": "f8e635723fdf9f8de699320afabbfe07be2401d6ede3d2cc3086882b8ea99f23",
-        "src/upgrade/unified-diff.d.mts": "a7d26cc4d04c6c0d22d4562dda1b0229bc89c71dce48ce55695769e29bd523e9",
-        "src/upgrade/unified-diff.mjs": "db0c36eb36cee74a5c0f09e3d8329def73ca169ed87304c54fb38229ec49bde5",
+        "src/upgrade/internal/upgrade-lib.d.mts": "cee07361b8fb83a37809f814c6a42514efd72da78c0a39e5b3fd6e7fce4c637f",
+        "src/upgrade/internal/upgrade-lib.mjs": "50febb0e2f2aa866f636f6c596d3aaf5d59b884fd42e8dbc2e420d7bde761ead",
+        "src/upgrade/own-lib.d.mts": "0d7be55fa3b44d6ea829e6290e0798ebb3c75271f3d290286b5f9c81f9ccdf4f",
+        "src/upgrade/own-lib.mjs": "170b1cc6d6853e8e0d296e4d445c940f9a92d8ae555832d82f5e83c02165fc09",
+        "src/upgrade/ownership.d.mts": "e9be295d40e52ed66915ff40a2c769f2f5b69b334f3fbaa3259658c1891bb0d3",
+        "src/upgrade/ownership.mjs": "2beae9d7a503bee64288685d87cab4862e3e6fd1d86670ad56ba8933761420bc",
+        "src/upgrade/release-manifest.d.mts": "82056aff5380135bccc403b4221df7ced0fc755f5424984451bfa145580eceef",
+        "src/upgrade/release-manifest.mjs": "3dbd2872a5e42b8bbbad55d0181c0ab7beca79fd332855eb8295c058846a2b9c",
+        "src/upgrade/unified-diff.d.mts": "13becc20044500d10183d21da54a0cacb3884ab2ed76101e2b01f7c69e6c6cf6",
+        "src/upgrade/unified-diff.mjs": "b5d8bba176fdc20e9a3079578c5ccdd4012cc3a40ed233fd484f4fb1fa1a72ae",
         "src/upgrade/update-check-lib.d.mts": "bff096ebd80dee05550f47a9cadb6b0e582ef8482e416ecab777b2bf3ac99db1",
         "src/upgrade/update-check-lib.mjs": "64fa75ffb3d791f40af746e759ad8547e67794c6cd9ca8426a3e554040ec6a5f",
-        "src/upgrade/verify-lib.d.mts": "64e52335b83efa8ff828fd02b1d4349107e5c19772379ca8e45015a5e8127d93",
-        "src/upgrade/verify-lib.mjs": "03b4e4adbffd02da99fcca12acaf1d6819bb6436c1c89d6125b6778badfecbce",
+        "src/upgrade/verify-lib.d.mts": "020baab7d12fbf0aa8df23c179e115482604cae57a4fbe7d8ebf89f275a9cb67",
+        "src/upgrade/verify-lib.mjs": "103b7f00f84e46dcac2982734f65783f2376fffe118ccbab1e8ba4c96df38f4b",
         "tests/api/db-roles-concurrency.test.ts": "cfb40ca2c7799ac73bcff92cb5282919858dd7b966e8c9affe1bdad8aab138c3",
         "tests/api/db-roles.test.ts": "343b37da048f9e1f6a0364f8dbc5b154ec5c6d7567e463f4e995b6f2bc12e1ab",
         "tests/api/seed-features.test.ts": "7c83817a1ec4db9e8fc8e9c7b33a7e7fd2a283f09a14f394fd4bd3eacc72d960",
@@ -1412,7 +1438,7 @@
         "tests/config/dev-ports.test.ts": "a4c3527858a65f2617470c47143e916e8f408aa25b712a4b913d818c09e5cc3d",
         "tests/config/dev-wrangler-launch.test.ts": "40aa954faefe791a8b3472e430176f45928353e6f8a90dbd8bcf5ad7bf8c8355",
         "tests/config/examples-lib.test.ts": "9a117bb2efc8ac63c2437a49498be79c4b83e58436b4fd705100798e4c6ad774",
-        "tests/config/fixtures/sealed-tree.ts": "0b5f41c2294ef3a7b95f27be1aa40a8d4724ceaf901f2fa02f1cb8d426e8d820",
+        "tests/config/fixtures/sealed-tree.ts": "cb4064218eb1be2270045b661b8f49675d845d6cf7244777c8af6bb087a87776",
         "tests/config/fixtures/wrangler.staging.toml": "5b45881f4adff2742cfb9ac6ec7e5707e0b125f645692947e24d49a28a5795b1",
         "tests/config/fixtures/wrangler.toml": "4b1f8cd97e58177e14024e3cf968a403c231299cf6e875e4bf8b6528e58c10d3",
         "tests/config/gate-changed.test.ts": "338950cf0a327bbef8068390de47818265ad361dafe3961a69fe0b35096ac9ca",
@@ -1420,13 +1446,15 @@
         "tests/config/guidance-split-lib.test.ts": "7c2b790d1fb7a68ad9c4050265a3f06892825b4e834be85c451cf597117ebd7f",
         "tests/config/json-format.test.ts": "c1052963b1079a577c8847eae084bbcb9fb1f6a0d07094bd71639f47389ba66a",
         "tests/config/keep-look.test.ts": "c0dd198aaaa780cf9c868ccd86164effce6c42312bfd7ff29838c822719fc63b",
-        "tests/config/kit-guard-hook.test.ts": "0868a4dcd55188290e64d1861e36f61b7f07be8535e187a29ff284951f19e2f9",
-        "tests/config/kit-guard-lib.test.ts": "e23570f732930a7b62ba4b200f0db758208b64bacc16ef1baabdf2b52b468c15",
+        "tests/config/kit-guard-hook.test.ts": "d3fa78536c549e7b84c1b075b3a7afff24609d9894238a96a9fe9cf5e236354c",
+        "tests/config/kit-guard-lib.test.ts": "c13868c00e92f347b960de2d60924f204168458f2b9091b242ad32ef3fc0dbcd",
         "tests/config/kit-with.test.ts": "c0e70cba2ecb8f82e4e5530636dfb41da8d834f77377da7d5be6217bdb589481",
         "tests/config/lite-parsers.test.ts": "f45994ddc389a9f7b0d0b501b8f42bd2f5098be2e6ccc3355544d4364bbf54ac",
         "tests/config/manifest-lib.test.ts": "d3d1ef84efd59993f4c1ad3676f3f997de23976a4d71d8a3041cfe299698e5f7",
         "tests/config/mcp-plugin-seam.test.ts": "44209f16ef0dbdcfe4ab43b0265c6a9b45cadb4e9b10d88abcc467ad0044b26b",
         "tests/config/migration-check.test.ts": "ebb7baef315ee38bf7bd327d9f1c935d35aaf5a40c630d0cdf50562d62c3c6e7",
+        "tests/config/own.test.ts": "512cc7ff274247d4a081ac2344edfa7581087164919b2df00a39da35766e2809",
+        "tests/config/ownership.test.ts": "ec69bc4d63a190817c886a83452b7428a5dab290e768962a6468c6345254c038",
         "tests/config/package-boundary.test.ts": "d5655bfd107b0600ffc9f65d80d3b5367e052f6195a87161eb844a62f11cb4cb",
         "tests/config/package-typecheck.test.ts": "88ccd22326ebac17b8be6c554604ec84e53b5b26bec2ea679af3fde44936334c",
         "tests/config/page-identity.test.ts": "97fce7f3bf25517cc0081b22af942ad5b50cb1fb712de95b4e12a6a8b0800642",
@@ -1448,7 +1476,7 @@
         "tests/config/provision-tokens.test.ts": "221d31b3f7d7f3fa21fc99014f389b8036f7fe8cf1b6c69db7947fccfde8f2b3",
         "tests/config/provision-zone.test.ts": "b7047f48ef5853ed562884a2757baed711f212665762a5d99dbfbd6d823a6c17",
         "tests/config/release-ai-binding.test.ts": "d1ac2b507dbbb0503bb96de89405738d2ad2d7925241c6ac30fbcba790c6b79a",
-        "tests/config/release-manifest.test.ts": "0cc30f28232c4266780af1a00462c9820697af88a87bd57fabc30487bf20d455",
+        "tests/config/release-manifest.test.ts": "bd9f7b9bd52403871e15ed8949935ef8e7e84d8c214e0ee92b70f9e1ca48929a",
         "tests/config/release-version-only.test.ts": "7735654beb387b1a3e74c5570ef5bcaf519dea7baf4c0a37efb806801d776eb4",
         "tests/config/repo-paths.test.ts": "572556c9c1b9088098ed923c74767dec7009953fb6cae825307227341b26f051",
         "tests/config/seed-features.test.ts": "a924793e2e4e35b79178e5d06f9d826eca9f2b9fa3a1c01fa1a9ddfa92ffcca8",
@@ -1456,15 +1484,15 @@
         "tests/config/suggested-entry.test.ts": "9581997040186f8a26754fc69a0bc34efa35449a50c4f341ef047415829553ed",
         "tests/config/surface.test.ts": "d589241f119f476cf03d2b917428f314efb77a2b5e2897d401734c0f81d23e27",
         "tests/config/test-db.test.ts": "8593820ca7faf020510927a9d22113cdb184416e2d2bb97dfbe2dbb5a0aa75ca",
-        "tests/config/test-tiers.test.ts": "47d9dce4b867686e9b1b93aea2cddec02b0dd5bcbbd3b2b7aa8d358847bd38d8",
+        "tests/config/test-tiers.test.ts": "6c6c0f0d4ed51f936ea494a927611cc1bb16fab27d9da968657b093cde528a80",
         "tests/config/tunnel-dev.test.ts": "daab91a7eb756920040d8fb4db82df25df238a83731489977d45b14b06f0efa8",
         "tests/config/ui-bundle-check.test.ts": "a07c6830db11de80a54c9840ae50fdca055d4175645cdbbfba83c9e4951c3ffc",
         "tests/config/ui-lint-lib.test.ts": "b7d54d8d65bc76761b07bffaaddc7f5c7fd3d14e183dda344f9734c99fae7c03",
-        "tests/config/unified-diff.test.ts": "1aea8bdd8656cfa178863b99420b25e25436c596930ad4d8f53bb4d743b9fc05",
+        "tests/config/unified-diff.test.ts": "c5581609bf820ac126f7cd73b69046ddf371d3b2bb2a3409f4f0ac2a2bde9470",
         "tests/config/units-lib.test.ts": "950077ef856d6812f6dad6b43e19c7ed9d29188f265177f106d77273cb8b2223",
         "tests/config/update-check-lib.test.ts": "a3a58aeac7f5c0440850a2761d7c9b01f5a64e7e0befc14426d0d14f0f11410d",
         "tests/config/upgrade-lib.test.ts": "47e079c9c537ec3a29f95a2e2e121b53b22b39ea8f5bf4948e7af22e18cf0066",
-        "tests/config/verify.test.ts": "0db563b8ab95137cc5f4253c240ba407e4afe599e3a34558441b327b5c74186f",
+        "tests/config/verify.test.ts": "18fc1556f6fb13368e2451e1a054904cabcc7084f172c51e1b68573eaf64a039",
         "tsconfig.json": "bf98871be9cab6e2b927696bfc55c137ca15a69c4cbade9d659805f458a031b8"
       }
     },
@@ -1476,19 +1504,21 @@
         "@casl/ability": "7.1.1",
         "@heroicons/react": "2.2.0",
         "@tanstack/react-query": "5.105.1",
-        "@testing-library/react": "16.3.3",
-        "@types/react": "19.3.0",
-        "@types/react-dom": "19.3.0",
         "date-fns": "4.4.0",
         "react": "19.3.1",
         "react-dom": "19.3.1",
         "react-markdown": "10.1.0",
         "react-router": "7.18.5",
         "remark-gfm": "4.0.1",
-        "typescript": "7.0.2",
-        "vitest": "5.0.5",
         "zod": "4.6.7",
         "zustand": "5.0.16"
+      },
+      "devDependencies": {
+        "@testing-library/react": "16.3.3",
+        "@types/react": "19.3.0",
+        "@types/react-dom": "19.3.0",
+        "typescript": "7.0.2",
+        "vitest": "5.0.5"
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",

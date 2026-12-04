@@ -89,6 +89,8 @@ export const KIT_ROOT_NAMES = Object.freeze([
   'host',
   // `src/kit-config/`, the config builder and kit-core's slice
   'kit-config',
+  // `src/own/<package>/`, where `pnpm kit:own … copy-out` puts a module by default
+  'own',
   'permissions',
   'platform',
   'plugins',

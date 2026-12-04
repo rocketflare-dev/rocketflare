@@ -2795,8 +2795,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   assembles the app. The public API has a ledger and a deprecation rule (§21,
   `docs/KIT-API.md`). Kit guidance is split from the app's (`KIT.md` beside each `CLAUDE.md`,
   below). The role matrix is app data (`docs/ROLES.md`). A plugin manifest sorts its files into
-  engine and `scaffold` (§16). **Not built:** copy-out, patch and eject as commands (`kit:own`),
-  the new upgrader, and the replant. Until the new upgrader is built the kit has none:
+  engine and `scaffold` (§16). **Not built:** the new upgrader and the replant. Until the new upgrader is built the kit has none:
   `scripts/upgrade.mjs` is the 0.x refuser (below), and the upgrader the rest of this section
   describes is the 0.x line's, which 0.x copies run.
 - **The seal: `release.json`, the lock and `kit:verify`.** `packages/kit-tools/release.json` is
@@ -2813,16 +2812,51 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   (2) a package `.rocketflare.json` `ownership` records as patched is the release plus
   `patches/<package>.patch`, applied in memory; (3) an ejected one is skipped; (4)
   `pnpm-lock.yaml` resolves each package's dependencies to the release's versions, unless the app
-  overrides the name. It exits 1 on a difference, naming each file and the ways out (undo, copy
-  the file out, record a patch, eject: the `kit:own` commands), and 2 when it cannot verify (no
-  manifest, a newer format, line endings git rewrote). It needs no git. In the kit repository it
+  overrides the name with exactly the version `overrides` records (`{ "<name>": { version,
+  reason } }`). The versions checked are what the package runs on (`dependencies`, optional and
+  peer), plus `devDependencies` for a patched package, whose tests run in the app's gate (unless
+  its patch changes its `package.json`). A package opened for a patch with nothing saved
+  (`patches/<package>.patch` absent) is checked as sealed: clean with a note, and an edit asks
+  for `--save`. It exits 1 on a difference, naming each file and the ways out (undo, copy the
+  file out, record a patch, eject: the `kit:own` commands, each with `--apply` to carry it out),
+  and 2 when it cannot verify (no manifest, a newer format, line endings git rewrote, an
+  `ownership` or `overrides` it cannot read). It needs no git. In the kit repository it
   holds the tree to the committed manifest, so a package edit regenerates it (CONTRIBUTING.md).
-  Formats and rules: `packages/kit-tools/README.md`. **Gaps:** `kit:own` (the commands it names)
-  is not built; the scaffold half of the lock is written but nothing reads it yet; overrides'
-  shape in `.rocketflare.json` is provisional; a 0.x copy has no lock and is not sealed.
+  Formats and rules: `packages/kit-tools/README.md`. **Gaps:** the scaffold half of the lock is
+  written but nothing reads it yet; a 0.x copy has no lock and is not sealed. The lock pins the
+  hash of `release.json`, which only a release (or `--save` with kit-tools ejected) changes:
+  `kit:own` writes the lock's package half and never that hash, so no `kit:own` command can
+  strand an app on a manifest it no longer has.
 - **For an app.** The scaffold is yours to edit, rewrite or delete. A block is used through its
-  public API. When a block does not fit, the plan gives four levels: use it, copy one piece out,
-  record a patch, or eject the whole package (it stops being swapped). Migrations stay in the
+  public API. When a block does not fit, there are four levels: use it, copy one piece out,
+  record a patch, or eject the whole package (it stops being swapped). `pnpm kit:own`
+  (`packages/kit-tools/bin/own.mjs`) does the last three, and `<piece> release` undoes each. Every
+  command prints its plan and writes nothing; `--apply` carries it out, `--json` prints the plan
+  as data, a second run is a no-op, and in the kit repository it refuses.
+  `kit:own <package>/<file> copy-out [--to <path>]` copies one public `src/` module into the app
+  (default `<home>/<package>/<file less src/>`: `apps/web/src/own` for server and shared modules,
+  `apps/web/src/ui/own` for `kit-ui`, `apps/cli/src/own`, `apps/evals/own`, `apps/web/tests/own`
+  for the test kit, `apps/web/scripts/own` for kit-tools), rewrites its relative imports to the
+  package's public names and the app's importers to the copy, and records
+  `{ mode: "copy-out", to, since }`; the package stays sealed. It refuses a module whose
+  identity matters (a class, which `instanceof` checks; a top-level `let` or `Map`/`Set`, a
+  registry; a `declare module`/`global`), a private or kit-internal one, and one that leans on
+  those, naming patch instead. `kit:own <package> patch --reason "…" [--kind fix|change]` opens a
+  whole package for edits (the guard goes silent there); `patch --save` writes
+  `patches/<package>.patch` (a git-style diff, text files only: a binary change is refused) and
+  the patched digest in the lock. `kit:own <package> eject --reason "…"` (or `--all eject`) makes
+  the package the app's: verify skips it, its tests join the app's gate (the test tiers write
+  the tsconfig and Biome lists), and an upgrade no longer replaces it. `release` gives a piece
+  back: a patch is reversed to the shipped bytes (from the tree if it matches, else the saved
+  patch reversed, git's history, or the upgrade mirror; refused with a recovery line if none
+  holds them, and refused while edits are unsaved unless `--discard`); an eject is re-sealed only
+  if its tree is still the release's, else refused with the diff; a copy-out drops only the
+  record, the copy stays the app's. The record lives in `.rocketflare.json` `ownership` (its one
+  schema, reader and writer: `packages/kit-tools/src/upgrade/ownership.mjs`; a malformed one
+  stops verify, the guard and `kit:own` alike, none guesses). A 0.x copy's `localEdits` is
+  converted on the first `kit:own` run: an entry inside a package becomes an opened patch with
+  no patch file (verify passes while the package is the release's, so the edit is re-made and
+  saved), an entry on scaffold is dropped with its reason shown, scaffold needing no record. Migrations stay in the
   app's one journal; a kit release adds SQL supplements for what `db:generate` cannot write.
   Existing copies stay on a pre-1.0 maintenance line (security and serious fixes) and cross to
   1.0 by a **replant** (re-created on 1.0, their own code carried over), not by `kit:upgrade`.
@@ -3019,8 +3053,8 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   deletion, removed under `--apply-deletes`. The blobs of both ends are fetched in one round trip before the
   plan reads them (`prefetchTrees`, missing blobs only); fetched lazily, one request each, a
   first plan took minutes. `--continue` resolves a `kit.commit` of null (or a tag) to the commit
-  the plan run resolved, and the stamp adds the top-level manifest keys a copy older than them
-  lacks (`guard`, `localEdits` and their notes — `manifestDefaults`).
+  the plan run resolved, and the 0.x line's stamp adds the top-level manifest keys a copy older than them
+  lacks (`guard`, `localEdits` and their notes); from 1.0 `ownership` replaces `localEdits`.
   **The target release's upgrader plans the jump**: when its `scripts/upgrade.mjs` differs from
   the copy's, the copy's extracts it and `scripts/lib/` from the mirror into `.upgrade/tool/<v>/`
   (translated as the rename translated the copy's) and runs that, pointed back at the checkout by
@@ -3108,28 +3142,30 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
 - **A copy is paused once, then recorded, when it changes kit core** (`packages/kit-tools/bin/guard.mjs`, one
   Claude Code hook entry for `SessionStart`, `PreToolUse`, `PostToolUse` and `Stop`; decisions in
   `lib/kit-guard-lib.mjs`, the map in `lib/kit-guard-rules.mjs`, kit-owned and ported like any
-  `scripts/lib/` file). The map has three tiers: `sealed` (generated files — the worker types,
-  `docs/plugin-api.md`, the migration journal, the lockfile, the six plugin barrels: the one deny,
-  naming the regenerate command), `open` (the examples and every `example` surface's paths, Home and
-  its registries, the theme tokens, `LogoMark`, `ui/public/`, `docs/design/`, and every path the
-  map does not name — the app's own code), and `steer` (the Worker entry, `api/index.ts`,
-  middleware, auth, the tenancy/driver seam, permissions, the plugin types and `plugins/api`, the
-  queue dispatcher, the route files the kit ships in `api/routes/` — listed by name, so an app's
-  own `api/routes/<feature>.ts` stays open —, observability, `scripts/**`, `tests/config/**`,
-  `packages/kit-ui/src/styles/**`, the kit's stylesheet; `ui/index.css` and `ui/theme.css` are open). The first edit of an EXISTING steer file in a session is PAUSED: refused once
-  with the guidance — the existing seam (each rule's `instead` names one that exists, or says
-  there is none), a new file wired in with one line, or a recorded local edit (a ledger entry
-  shown in the final message) — and "make it again; it will go through". The path is recorded as steered in the
+  `scripts/lib/` file). The map has four tiers, checked in this order: `generated` (the worker types,
+  `docs/plugin-api.md`, the migration journal, the lockfile, `release.json`, the plugin barrels:
+  refused every time, naming the regenerate command); `sealed` (every file under
+  `packages/kit-*/` and `packages/plugin-*/`, their `CLAUDE.md` and `README.md` included, by rule:
+  refused every time with the three `kit:own` commands for the path and the seam advice looked up
+  for it, silent once `ownership` records the package as patched or ejected; a copy-out leaves the
+  package sealed and the app's copy open); `open` (the examples and every `example` surface's
+  paths, Home and its registries, the theme tokens, `LogoMark`, `ui/public/`, `docs/design/`,
+  and every path the map does not name, the app's own code); and `steer` (the app's scaffold
+  the kit ships: the Worker entry, `api/index.ts`, `kit.ts`, the auth routes, the plugin seam
+  files, the route files the kit ships in `api/routes/`, listed by name so an app's own
+  `api/routes/<feature>.ts` stays open, `scripts/**`, `tests/config/**`, the kit's guidance). The
+  first edit of an EXISTING steer file in a session is PAUSED: refused once with the seam that
+  fits, a new file wired in with one line, or the edit itself, which needs no record (the file is
+  the app's), and "make it again; it will go through". The path is recorded as steered in the
   session state before the refusal is returned, so the retry passes silently, and through the
   person's own permission prompt (no `allow` is ever set). It is a refusal rather than an allowed
   edit with context because Claude Code hands an allowed edit's `additionalContext` to the model
-  only with the tool result, after the edit has landed. Nothing at all once the path is
-  ledgered; a sealed path is refused every time. At `Stop`, a tracked steer file changed in the working tree with
-  no acceptable `.rocketflare.json` `localEdits` entry (`{ path, kind: "fix"|"change", reason,
-  seamConsidered, date }`; a reason under 20 characters or "user asked" is rejected)
-  holds the turn once and the agent drafts the entry and shows it to the person. `kit:upgrade`
-  prints an entry's reason beside every kit change to its path (`localEditFor`), and `/rf-upgrade`
-  drops a `fix` entry once the release carries the fix. The same hook runs the **UI lint**
+  only with the tool result, after the edit has landed. At `Stop`, a sealed file changed in the
+  working tree (modified, new or deleted, so an edit made through Bash too) in a package the app
+  does not own holds the turn once, naming `pnpm kit:verify` and `kit:own`; so does an
+  `ownership` record that is malformed or has a thin reason (under 20 characters, or "user
+  asked"), and a `localEdits` key left to convert, and the agent shows the records to the
+  person. The same hook runs the **UI lint**
   (`lib/ui-lint.mjs`, `pnpm design:lint`, the rules in `.claude/rules/kit/ui.md` "Visual quality"): a
   review after each edit to a UI file, and bans still in a changed UI file hold the `Stop` once;
   reflexes are asked once, as a transcript notice, and never hold it. `stop_hook_active` is
@@ -3157,16 +3193,16 @@ named in a warning; a mistranslated bare mention of the site (no page path) is n
 look check compares only the look files, so a look built elsewhere (a component's own colours)
 still takes the kit's hunks; the formatted comparison needs Biome installed in the copy (without
 `node_modules` it compares the raw texts, as before). The guard is
-Claude Code only (an editor, a terminal or another agent never sees it, and no gate step checks the
-ledger); an edit made through Bash is seen only at `Stop`, through `git status`, so it is never
-paused; the pause costs one refused tool call per steer path per session, and an agent that retries
+Claude Code only (an editor, a terminal or another agent never sees it; `kit:verify` in the gate
+is what holds the seal for them); an edit made through Bash is seen only at `Stop`, through `git
+status`, so it is never refused; the pause costs one refused tool call per steer path per session, and an agent that retries
 without reading the reason passes it (the `Stop` check still asks for the record); a route file the
 kit adds in a later release is open until `kit:upgrade` ports the rule naming it; `Stop` reads the whole working tree, so in a checkout shared by two sessions one can be
 held for the other's change; core edits committed before a session are not asked about; the UI
 lint is text heuristics (a JSX tag stack it cannot balance reports no nested card), so it misses
 what it cannot see and an earned exception costs a `ui-allow`; `.rocketflare.json` is never ported,
-so an upgraded copy adds `guard` and `localEdits` by hand (absent, the guard runs with an empty
-ledger).
+so an upgraded 0.x copy adds `guard` by hand (absent, the guard runs with defaults); a 1.0 copy's
+`ownership` is written by `kit:own` alone.
 
 ## 14. Definition of done for the kit
 

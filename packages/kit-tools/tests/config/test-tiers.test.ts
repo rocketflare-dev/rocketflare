@@ -25,6 +25,9 @@ const PACKAGES = ['kit-ai', 'kit-cli', 'kit-core', 'kit-mcp']
 const KIT = { app: null }
 const APP = { app: { slug: 'my-app' } }
 const app = (ownership: unknown) => ({ ...APP, ownership })
+const REASON = 'A reason that says what the app changed and why'
+const patch = { mode: 'patch', kind: 'fix', reason: REASON, since: '1.0.0' }
+const eject = { mode: 'eject', reason: REASON, since: '1.0.0' }
 
 let root: string
 const write = (rel: string, text: string) => {
@@ -73,9 +76,9 @@ describe('which packages', () => {
     const tiers = testTiers(root, {
       env: {},
       manifest: app({
-        'kit-mcp': { mode: 'patch', kind: 'fix', reason: 'r', since: '1.0.0' },
-        'kit-ai': { mode: 'eject', reason: 'r' },
-        'kit-core/src/x.ts': { mode: 'copy-out', to: 'apps/web/src/x.ts' },
+        'kit-mcp': patch,
+        'kit-ai': eject,
+        'kit-core/src/x.ts': { mode: 'copy-out', to: 'apps/web/src/x.ts', since: '1.0.0' },
       }),
     })
     expect(tiers.owned).toEqual([
@@ -87,7 +90,7 @@ describe('which packages', () => {
   })
 
   it('the variable adds sealed packages for one run: a list, or all', () => {
-    const manifest = app({ 'kit-mcp': { mode: 'patch' } })
+    const manifest = app({ 'kit-mcp': patch })
     const listed = testTiers(root, { env: { [SEALED_TESTS_ENV]: ' kit-core, kit-mcp ' }, manifest })
     expect(listed.forced).toEqual(['kit-core'])
     expect(listed.collected).toEqual(['kit-core', 'kit-mcp'])
@@ -106,35 +109,8 @@ describe('which packages', () => {
 })
 
 describe('a malformed ownership record', () => {
-  it('names every problem, and testTiers refuses rather than guess', () => {
-    const problems = ownershipProblems(
-      {
-        'kit-ai': { mode: 'fork' },
-        'kit-zz': { mode: 'patch' },
-        'kit-core/src/x.ts': { mode: 'eject' },
-        'kit-mcp': { mode: 'copy-out' },
-        'kit-cli': 'patch',
-        'Kit-ai': { mode: 'patch' },
-        'kit-core/src/y.ts': { mode: 'copy-out' },
-        'kit-core/src/z.ts': { mode: 'copy-out', to: 'a', kind: 'bug', reason: 3 },
-      },
-      PACKAGES
-    )
-    expect(problems).toEqual([
-      expect.stringMatching(/kit-ai"\]\.mode: one of copy-out, patch, eject, got "fork"/),
-      expect.stringMatching(/kit-zz"\]: there is no package kit-zz/),
-      expect.stringMatching(/kit-core\/src\/x.ts"\]: eject takes a whole package/),
-      expect.stringMatching(/kit-mcp"\]: copy-out names one file/),
-      expect.stringMatching(/kit-mcp"\]\.to: copy-out records where/),
-      expect.stringMatching(/kit-cli"\]: must be an object/),
-      expect.stringMatching(/Kit-ai"\]: the key must be a package id/),
-      expect.stringMatching(/y.ts"\]\.to: copy-out records where/),
-      expect.stringMatching(/z.ts"\]\.kind: fix or change/),
-      expect.stringMatching(/z.ts"\]\.reason: must be a string/),
-    ])
-    expect(ownershipProblems(['kit-ai'], PACKAGES)).toEqual([
-      '`ownership` must be an object keyed by package id or package file',
-    ])
+  it('testTiers refuses rather than guess, naming every problem', () => {
+    // The schema itself is `src/upgrade/ownership.mjs`'s, tested in `ownership.test.ts`.
     expect(ownershipProblems(null, PACKAGES)).toEqual([])
     expect(() => testTiers(root, { env: {}, manifest: app({ 'kit-ai': {} }) })).toThrow(
       /ownership is malformed:\n {2}ownership\["kit-ai"\]\.mode/
@@ -152,7 +128,7 @@ describe('what it prints', () => {
     )
     expect(
       tiersLine(
-        tiers(app({ 'kit-mcp': { mode: 'patch' }, 'kit-ai': { mode: 'eject' } }), {
+        tiers(app({ 'kit-mcp': patch, 'kit-ai': eject }), {
           [SEALED_TESTS_ENV]: 'kit-core',
         })
       )
@@ -171,7 +147,7 @@ describe('the folders the projects collect', () => {
       path.join(root, 'packages/kit-ai/tests/api'),
       path.join(root, 'packages/kit-mcp/tests/api'),
     ])
-    const owned = testTiers(root, { env: {}, manifest: app({ 'kit-mcp': { mode: 'patch' } }) })
+    const owned = testTiers(root, { env: {}, manifest: app({ 'kit-mcp': patch }) })
     expect(packageTestDirs(root, 'api', owned)).toEqual([
       path.join(root, 'packages/kit-mcp/tests/api'),
     ])
@@ -194,7 +170,7 @@ describe('the written forms', () => {
     // The variable never reaches a file in git.
     const owned = testTiers(root, {
       env: { [SEALED_TESTS_ENV]: 'all' },
-      manifest: app({ 'kit-ai': { mode: 'patch' } }),
+      manifest: app({ 'kit-ai': patch }),
     })
     expect(typecheckIncludes(root, WEB, owned)).toEqual([
       '../../packages/kit-ai/tests/api/**/*',
@@ -240,7 +216,7 @@ describe('the written forms', () => {
 }
 `
     )
-    const tiers = testTiers(root, { env: {}, manifest: app({ 'kit-mcp': { mode: 'eject' } }) })
+    const tiers = testTiers(root, { env: {}, manifest: app({ 'kit-mcp': eject }) })
     const edits = writtenFormEdits(root, tiers)
     expect(edits.map(e => e.file)).toEqual([
       'apps/web/tsconfig.json',
@@ -288,7 +264,7 @@ describe('the written forms', () => {
     const repo = path.resolve(import.meta.dirname, '../../../..')
     copyFileSync(path.join(repo, 'biome.json'), path.join(root, 'biome.json'))
     spawnSync('git', ['init', '-q'], { cwd: root })
-    const tiers = testTiers(root, { env: {}, manifest: app({ 'kit-mcp': { mode: 'eject' } }) })
+    const tiers = testTiers(root, { env: {}, manifest: app({ 'kit-mcp': eject }) })
     for (const e of writtenFormEdits(root, tiers)) writeFileSync(path.join(root, e.file), e.text)
     const unused = 'let unused = 1\nexport {}\n'
     write('apps/web/src/a.ts', unused)

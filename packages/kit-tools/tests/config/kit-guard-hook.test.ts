@@ -1,7 +1,8 @@
 /**
  * The guard hook (`packages/kit-tools/bin/guard.mjs`) end to end, as Claude Code drives it: JSON on stdin,
- * JSON on stdout, in a throwaway git repository shaped like a RENAMED copy (`app != null`) — the
- * kit's own checkout has `app: null`, so its core half is off here. The decisions themselves are
+ * JSON on stdout, in a throwaway git repository shaped like a RENAMED copy (`app != null`): the
+ * kit's own checkout has `app: null`, so its core half is off there. The payloads are the ones
+ * Claude Code sends for an `Edit` tool call. The decisions themselves are
  * unit-tested in `tests/config/kit-guard-lib.test.ts`; this proves the wiring: the state file
  * between calls, `git status` at Stop, the lint reading the file from disk.
  */
@@ -14,12 +15,13 @@ import { GUARD_RULES } from '../../src/guard/internal/kit-guard-rules.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
-const LEDGERED = {
-  path: 'apps/web/src/api/routes/tenant.ts',
-  kind: 'change',
-  reason: 'Adds the tenant region field the billing proxy reads',
-  seamConsidered: 'ServerPlugin.mounts — the route is the kit one, not a new prefix',
-  date: '2026-11-25',
+const OWNERSHIP = {
+  'kit-mcp': {
+    mode: 'patch',
+    kind: 'fix',
+    reason: 'Fixes the tool list the MCP client reads on reconnect',
+    since: '1.0.0',
+  },
 }
 
 let copy: string
@@ -46,11 +48,19 @@ function hook(payload: Record<string, unknown>) {
   return result.stdout.trim() === '' ? null : JSON.parse(result.stdout)
 }
 
+/** What Claude Code sends for an `Edit` tool call. */
 const edit = (event: 'PreToolUse' | 'PostToolUse', rel: string) =>
   hook({
     hook_event_name: event,
+    transcript_path: path.join(stateDir, 'transcript.jsonl'),
+    permission_mode: 'default',
     tool_name: 'Edit',
-    tool_input: { file_path: path.join(copy, rel) },
+    tool_input: {
+      file_path: path.join(copy, rel),
+      old_string: 'export const',
+      new_string: 'export const',
+      replace_all: false,
+    },
   })
 
 beforeAll(() => {
@@ -62,10 +72,11 @@ beforeAll(() => {
   })
   write(
     '.rocketflare.json',
-    `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, localEdits: [LEDGERED], surfaces: [] }, null, 2)}\n`
+    `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, ownership: OWNERSHIP, surfaces: [] }, null, 2)}\n`
   )
   write('apps/web/src/api/index.ts', 'export const app = 1\n')
-  write('apps/web/src/db/client.ts', 'export const db = 1\n')
+  write('packages/kit-core/src/db/client.ts', 'export const db = 1\n')
+  write('packages/kit-mcp/src/tools.ts', 'export const tools = 1\n')
   write('apps/web/src/api/routes/members.ts', 'export const members = 1\n')
   write('apps/web/src/api/routes/tenant.ts', 'export const tenant = 1\n')
   write('docs/plugin-api.md', '# generated\n')
@@ -88,21 +99,34 @@ describe('the guard in a renamed copy', () => {
   it('tells the session what it does', () => {
     const out = hook({ hook_event_name: 'SessionStart', source: 'startup' })
     expect(out.hookSpecificOutput.hookEventName).toBe('SessionStart')
-    expect(out.hookSpecificOutput.additionalContext).toContain('localEdits')
+    expect(out.hookSpecificOutput.additionalContext).toContain('pnpm kit:own')
   })
 
-  it('pauses the first edit to core with the seam, then lets the retry through silently', () => {
-    const first = edit('PreToolUse', 'apps/web/src/db/client.ts')
+  it('refuses an edit to a sealed package every time, with the three commands for the path', () => {
+    const rel = 'packages/kit-core/src/db/client.ts'
+    for (const attempt of [1, 2]) {
+      const out = edit('PreToolUse', rel)
+      expect(out.hookSpecificOutput.permissionDecision, `attempt ${attempt}`).toBe('deny')
+      const reason = out.hookSpecificOutput.permissionDecisionReason
+      expect(reason).toContain(`${rel} is part of the sealed kit-core package`)
+      expect(reason).toContain('pnpm kit:own kit-core/src/db/client.ts copy-out')
+      expect(reason).toContain('pnpm kit:own kit-core patch --reason "…"')
+      expect(reason).toContain('pnpm kit:own kit-core eject --reason "…"')
+      expect(reason).toContain('tenantIsolation()')
+    }
+  })
+
+  it('is silent for a package ownership opens for a patch', () => {
+    expect(edit('PreToolUse', 'packages/kit-mcp/src/tools.ts')).toBeNull()
+  })
+
+  it('pauses the first edit to steered scaffold with the seam, then lets the retry through', () => {
+    const first = edit('PreToolUse', 'apps/web/src/api/index.ts')
     expect(first.hookSpecificOutput.permissionDecision).toBe('deny')
     const reason = first.hookSpecificOutput.permissionDecisionReason
-    expect(reason).toContain('before you make this edit')
-    expect(reason).toContain('tenantIsolation()')
+    expect(reason).toContain('Before you make this edit')
     expect(reason).toContain('make it again; it will go through')
-    expect(edit('PreToolUse', 'apps/web/src/db/client.ts')).toBeNull()
-  })
-
-  it('is silent for a ledgered core path', () => {
-    expect(edit('PreToolUse', 'apps/web/src/api/routes/tenant.ts')).toBeNull()
+    expect(edit('PreToolUse', 'apps/web/src/api/index.ts')).toBeNull()
   })
 
   it("pauses an edit to a kit route file, and leaves an app's own new route alone", () => {
@@ -129,13 +153,16 @@ describe('the guard in a renamed copy', () => {
     expect(out.hookSpecificOutput.additionalContext).toContain('palette-utility')
   })
 
-  it('holds the Stop once for the ban and the unledgered core change, then lets it go', () => {
-    write('apps/web/src/db/client.ts', 'export const db = 2\n')
+  it('holds the Stop once for the ban and a sealed file changed through Bash, then lets it go', () => {
+    write('packages/kit-core/src/db/client.ts', 'export const db = 2\n')
+    write('packages/kit-mcp/src/tools.ts', 'export const tools = 2\n')
     const first = hook({ hook_event_name: 'Stop', stop_hook_active: false })
     expect(first.decision).toBe('block')
     expect(first.reason).toContain('palette-utility')
-    expect(first.reason).toContain('apps/web/src/db/client.ts')
-    expect(first.reason).toContain('localEdits')
+    expect(first.reason).toContain('packages/kit-core/src/db/client.ts')
+    expect(first.reason).toContain('pnpm kit:verify')
+    // The patched package is the app's to edit.
+    expect(first.reason).not.toContain('packages/kit-mcp/src/tools.ts')
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: true })).toBeNull()
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: false })).toBeNull()
   })

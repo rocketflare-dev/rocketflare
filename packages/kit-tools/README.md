@@ -35,13 +35,13 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `design/` | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
 | `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
 | `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
-| `guard/` | the edit guard the agent hooks run: its tiers, rules and advice |
+| `guard/` | the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives |
 | `plugins/` | installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
 | `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
-| `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
+| `upgrade/` | the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
 
 The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported
 by name. Every command, and the scripts that run it:
@@ -65,6 +65,7 @@ by name. Every command, and the scripts that run it:
 | `bin/examples.mjs` | `pnpm examples` |
 | `bin/gate.mjs` | `pnpm gate` |
 | `bin/guard.mjs` | the Claude Code hooks in `.claude/settings.json` |
+| `bin/own.mjs` | `pnpm kit:own`: copy a module out, record a patch, eject a package, or release one, each planned first and carried out with `--apply` |
 | `bin/migrate.ts` | the migration step of `db:migrate` and `db:migrate:ci`: the app's migrations, then the SQL supplements its schema barrel exports, on every run |
 | `bin/plugin-api-doc.mjs` | after a change to the plugin surface; CI runs it with a diff check |
 | `bin/plugin-builds.mjs` | `build:ui`, after the UI bundle check |
@@ -139,14 +140,81 @@ package is the app's and is skipped; (4) `pnpm-lock.yaml` resolves each sealed p
 dependencies to the release's versions, except a name the app overrides. It exits 0 when clean, 1
 on a difference (naming each file and the ways out: undo it, copy the file out, record a patch, or
 eject the package), and 2 when it cannot verify (no manifest, a newer format, or line endings git
-rewrote). `--json` prints the report; `--save` records the tree in the lock. It needs no git:
-without it, it walks the folders.
+rewrote, or an `ownership` or `overrides` it cannot read). `--json` prints the report; `--save`
+records the tree in the lock. It needs no git: without it, it walks the folders. A sealed
+package's versions checked are its `dependencies` (optional and peer included: the app runs the
+package on them); a patched package's `devDependencies` are checked too, because its tests run in
+the app's gate, unless its patch changes its `package.json`. A package opened for a patch with no
+`patches/<package>.patch` yet is checked as sealed, with a note, and an edit in it asks for
+`kit:own <package> patch --save`.
+
+### The ownership record and `kit:own`
+
+`.rocketflare.json` `ownership` is what the app has taken from the sealed packages, and
+`overrides` the third-party versions it resolves instead of the release's. One module holds their
+schema, reader and writer (`src/upgrade/ownership.mjs`); `kit:verify`, the test tiers, the guard
+and `kit:own` all read through it, and a malformed record stops each of them rather than being
+guessed at:
+
+```json
+{
+  "ownership": {
+    "kit-mcp": { "mode": "patch", "kind": "fix", "reason": "…at least 20 characters, why…", "since": "1.0.0" },
+    "kit-ai": { "mode": "eject", "reason": "…", "since": "1.0.0" },
+    "kit-ui/src/components/PageHeader.tsx": { "mode": "copy-out", "to": "apps/web/src/ui/own/kit-ui/components/PageHeader.tsx", "since": "1.0.0" }
+  },
+  "overrides": { "hono": { "version": "4.14.0", "reason": "…", "since": "1.0.0" } }
+}
+```
+
+A key is a package id (patch, eject: the whole package, never part of one) or `<package>/<file>`
+(copy-out). `since` is the kit version the record was made on; `kind` is `fix` (a kit bug, worth
+reporting upstream) or `change`. Unknown fields are kept.
+
+`pnpm kit:own` (`bin/own.mjs` over `src/upgrade/own-lib.mjs`): `<package>/<file> copy-out [--to
+<path>]`, `<package> patch --reason "…" [--kind fix|change]` then `<package> patch --save`,
+`<package>|--all eject --reason "…"`, and `<piece> release [--discard]`. With no piece it lists the
+records. Every mode prints its plan and writes nothing until `--apply` (the convention of `pnpm
+plugin` and `pnpm examples`), `--json` prints the plan as data (`format: 1`), a second run of the
+same command is a no-op, and in the kit repository it refuses. Exit codes: 0 planned, applied or
+nothing to do; 1 refused (the reason and what to run instead); 2 a usage error. An applied plan
+writes its files, the record, the lock's package half, the test tiers (`gate/test-tiers.mjs`,
+for patch and eject), formats what it wrote with Biome, and runs `kit:verify`.
+
+- **copy-out** copies a public `src/` module to `<home>/own/<package>/<file less src/>`, the
+  home being `apps/web/src` for server and shared code, `apps/web/src/ui` for kit-ui,
+  `apps/cli/src` for kit-cli, `apps/evals` for kit-evals, `apps/web/tests` for the test kit
+  and `apps/web/scripts` for kit-tools, its relative imports rewritten to the package's public
+  names, and the app's importers of it pointed at the copy (importers in another workspace are
+  refused). It refuses a module whose identity matters (a class, a top-level `let`, a top-level
+  `Map`/`Set`, a `declare module`/`global`: a second copy would be a second identity), a private
+  or kit-internal one, and one importing those, naming patch instead.
+- **patch** opens the package (the guard goes silent there); `--save` diffs it against the shipped
+  bytes into `patches/<package>.patch` (git's format, `src/upgrade/unified-diff.mjs`; text only,
+  a binary change is refused) and records the patched digest in the lock. No edits left deletes
+  the patch file.
+- **eject** records the package as the app's; a patch file it had is deleted (its edits stay in
+  the tree). Ejecting `kit-tools` is allowed, but then `kit:upgrade` will refuse.
+- **release** gives the piece back. A patch's shipped bytes come, offline, from the tree when it
+  matches, else the saved patch reversed, else git's index or history (each with the patch
+  reversed too), else the upgrade mirror (`.upgrade/<version>/`); with none it refuses, naming how
+  to recover. Unsaved edits are refused unless `--discard`. An eject is re-sealed only when its
+  tree is still the release's, else refused with the diff. A copy-out drops the record only: the
+  copy stays the app's file.
+
+A 0.x copy's `localEdits` is converted on the first `kit:own` run (any mode, the plan shows it):
+an entry inside a package becomes a patch record, opened with no patch file; an entry on scaffold
+is dropped, its reason shown, because scaffold needs no record. `kit:own` never writes the lock's
+manifest hash, so it cannot leave the lock pointing at a manifest the app does not have.
 
 ## Where a new thing goes
 
 - **A new command:** `bin/<name>.mjs` (or `.ts`, run with `tsx`), a few lines over a library in
   the `src/` folder of its concern; a pnpm script that runs it, under the same name; a row in the
   table above (the kit-only `package-readmes` test checks the table against `bin/`).
+- **A new way to own a piece:** a mode in `src/upgrade/own-lib.mjs` (its plan, then the apply),
+  its record shape in `src/upgrade/ownership.mjs`, and the guard's and `kit:verify`'s wording,
+  which name its command.
 - **A helper several commands share:** the module of its concern under `src/`; exported only when
   the app or another kit package imports it, under `internal/` when only the kit does.
 - **Anything a deployed Worker or the browser runs:** not here. That is a server or UI package.
@@ -172,7 +240,7 @@ package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
 `tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
 database (`pnpm test` starts it).
 
-`tests/config/` (58 files: the gate and its `--changed` selection, provisioning, the rename,
+`tests/config/` (60 files: the gate and its `--changed` selection, provisioning, the rename,
 the bootstrap, the plugin tool, the package boundary) and `tests/api/` (3: the database roles,
 the seed's features). They ship with the copy, as the package does. The kit repository's
 tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay

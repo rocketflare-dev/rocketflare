@@ -1833,3 +1833,171 @@ app's slug and name from config instead of the kit's.
   regenerated manifest with the same file hashes (a reworded `$purpose`) fails the check, and
   `--save` refuses to record a failing tree: only the writer of a new manifest (the upgrader) may
   rewrite the lock. Hashing the parsed packages instead would be looser; it is a format choice.
+
+## As built: `kit:own`, the guard's sealed tier and `ownership` (S6)
+
+Built on `kit/b2-own`, from `kit/1.0-phase-b` at `a582f10c`.
+
+**What was built.**
+
+- **`pnpm kit:own`** (`packages/kit-tools/bin/own.mjs` over `src/upgrade/own-lib.mjs`, 1,270
+  lines): `<package>/<file> copy-out [--to]`, `<package> patch --reason --kind` then `patch
+  --save`, `<package>|--all eject --reason`, `<piece> release [--discard]`, and no arguments to
+  list the records. Every mode is a plan until `--apply` (the `pnpm plugin` / `pnpm examples`
+  convention; the guard's and verify's texts name the command without `--apply` and add one line
+  saying to add it), `--json` prints the plan (`format: 1`), a second run is `unchanged`, the kit
+  repository is refused. Exit 0 planned/applied/unchanged, 1 refused, 2 usage. An applied plan
+  writes files, `.rocketflare.json`, the lock's package half (`setLockPackages`, never the
+  manifest hash), the test tiers (patch and eject), runs Biome's formatter over what it wrote
+  (and over an ejected package), then runs `kit:verify` and prints its verdict.
+- **The record** (`src/upgrade/ownership.mjs`, the one schema, reader and writer; `kit:verify`,
+  the test tiers, the guard and `kit:own` all read it; malformed → verify exits 2, the guard's
+  Stop names the problem, `kit:own` refuses).
+- **The guard**: tier `sealed` renamed `generated`; a new `sealed` tier from
+  `SEALED_PACKAGE_GLOBS` (`packages/kit-*/**`, `packages/plugin-*/**`, built from
+  `PACKAGE_KINDS`, so each package's CLAUDE.md and README.md are sealed too); the Part 4 refusal
+  with seam advice looked up per path (`SEAM_ADVICE`: the advice of the removed middleware,
+  tenancy, permissions, observability, UI-styles and queue rules re-keyed to the package folders,
+  plus a default for every package file); silent for a package recorded as patch or eject and
+  for the app's copy-out file (a copy-out leaves the package sealed). The steer rules
+  `middleware`, `tenancy-seam`, `permissions`, `observability`, `ui-primitives`,
+  `queue-dispatch` and `kit-packages` are gone (their files are in packages); `auth` narrowed to
+  `auth-routes`; `plugin-seam` gained `db/schema/kit.ts`. Steer pauses once and needs no record.
+  Stop holds once for sealed files changed (modified, new, deleted) in a package the app does not
+  own, for a malformed record or a thin reason, and for a leftover `localEdits`. Off in the kit
+  repository unless `ROCKETFLARE_GUARD=1`.
+- **`kit:verify`**: dependencies split in `release.json` into `dependencies` (runtime, optional
+  and peer: what the app runs the package on) and `devDependencies`; a sealed package is checked
+  on the first only, a patched one on both unless its patch changes its `package.json` (then a
+  note). `overrides` is `{ name: { version, reason, since? } }` and the version must match what
+  the lockfile resolves (kind `override`). A package opened for a patch with no patch file is
+  compared as sealed: clean with a note, and an edit is "not saved yet" with `--save`, undo and
+  release as the ways out (never the sealed text). `'patch-missing'` is gone.
+- **`unified-diff.mjs`** gained the writer: `createFilePatch` (Myers edit script, 3 lines of
+  context, git headers incl. `new file mode`, `deleted file mode`, `\ No newline at end of file`),
+  `formatPatch`, `isBinary` (git's rule: a NUL in the first 8,000 bytes).
+- **`localEdits` → `ownership`**: converted on the first `kit:own` run (any mode; the plan shows
+  it). Readers moved: the guard, `.rocketflare.json` (`$ownership`/`ownership: {}`,
+  `$overrides`/`overrides: {}`, `$guard` reworded), `KIT.md` "Changing the core" (the root
+  `CLAUDE.md` imports it), CONCEPTS §13 (seal, For an app, the guard, gaps), the kit-tools
+  README, ADAPTING (3 places), KIT-API, ROLES, `rf-how-do-i`, `rf-upgrade` (its 0.x
+  annotation kept, marked 0.x). The dead 0.x readers `localEditFor` and `manifestDefaults` left
+  `upgrade-lib.mjs`. The rename never read `localEdits`. Count: 0 `localEdits` entries in the kit
+  manifest (`[]`); 46 lines still say `localEdits` outside `docs/plans` and `docs/upgrades`, all in the
+  converter, the guard's Stop check, their tests, the layout note and the rf-upgrade skill's 0.x
+  wording (`grep -rn localEdits
+  --exclude-dir=node_modules --exclude-dir=upgrades --exclude-dir=plans .`).
+
+**The record, as frozen.**
+
+```jsonc
+"ownership": {
+  "<package>":        { "mode": "patch", "kind": "fix"|"change", "reason": "≥20 chars, why", "since": "<kit version>" },
+  "<package>":        { "mode": "eject", "reason": "…", "since": "…" },
+  "<package>/<file>": { "mode": "copy-out", "to": "<app path>", "since": "…", "reason"?: "…" }
+},
+"overrides": { "<dependency>": { "version": "x.y.z", "reason": "…", "since"?: "…" } }
+```
+
+Field order as written: `mode, kind, reason, since, to`; unknown fields kept. Real examples from
+the proofs below (scratch copy, kit 0.52.3):
+
+```json
+"kit-mcp": {"mode":"patch","kind":"fix","reason":"Fixes the listing order the MCP client shows after a reconnect","since":"0.52.3"}
+"kit-mcp": {"mode":"eject","reason":"The MCP server is reshaped for this app's own client registry","since":"0.52.3"}
+"kit-core/src/http/middleware/cors.ts": {"mode":"copy-out","since":"0.52.3","to":"apps/web/src/own/kit-core/http/middleware/cors.ts"}
+```
+
+Lock after `--save`: `"kit-mcp": {"shipped":"b510564a559c…","patched":"20cca20f87fd…"}`; after
+release, `{"shipped":"b510564a559c…"}`.
+
+**Decisions taken here** (the owner may overrule):
+
+- **Default copy-out home**: `<home>/own/<package>/<file less src/>`, home `apps/web/src` (server
+  and shared), `apps/web/src/ui` (kit-ui), `apps/cli/src` (kit-cli), `apps/evals` (kit-evals),
+  `apps/web/tests` (kit-testkit), `apps/web/scripts` (kit-tools). `--to` overrides.
+- **Identity rule** for copy-out, a source scan rather than a list: a class, a top-level `let`, a
+  top-level `new Map/Set/WeakMap/WeakSet`, `declare module`/`declare global`. Private (not in
+  `exports`) and kit-internal modules are refused, and so is a module importing one. Refusal
+  names patch. Importers in another workspace than the copy are refused.
+- **A patch record with no patch file** (the converted state, and the state between `patch` and
+  `--save`) is legal: checked as sealed. So a converted 0.x `localEdits` entry is green until the
+  edit is re-made, and B4's replant must re-apply the edit and `--save`.
+- **Shipped bytes, offline**, in order: the file on disk when its hash matches; the saved patch
+  reversed; the git index, then `HEAD` and history (each also with the patch reversed); the
+  upgrade mirror `.upgrade/<version>/`. None → refused with the recovery line.
+- **Binary**: `--save` refuses a binary change (a patch holds text only; eject instead).
+- **Lock stranding**: `kit:own` never writes the manifest hash. The only way to change
+  `release.json` in a copy is a release (or a hand edit the guard refuses as generated). Ejected
+  kit-tools turns a manifest-hash mismatch into a note that `--save` records. Otherwise the
+  advice is to restore `release.json` from git. So no `kit:own` command can strand an app.
+- **Eject of a patched package** deletes the patch file and clears `patched`; eject of kit-tools
+  is allowed with a note that `kit:upgrade` will refuse.
+
+**Numbers.**
+
+- Guard per call (`/tmp/rf-b2own-guardtime.sh <root> <rel> 20`, mean of 20 PreToolUse calls,
+  load ≈ 5.6): before 37.5 ms; after 37.7 and 37.0 ms. Bare `node -e ''` ≈ 26 ms. No change.
+- `kit:own` on the scratch copy: a plan 0.3–0.6 s; `--all eject --apply` 0.64 s wall
+  (`/usr/bin/time -p pnpm -s kit:own --all eject --reason "…" --apply`), most of it the verify.
+- Tests added: `own.test.ts` 17, `ownership.test.ts` 11, `unified-diff.test.ts` +13 (10 cases
+  round-tripped through `git apply` too, 500 random edits), `verify.test.ts` +6,
+  `kit-guard-lib.test.ts` rewritten (27), `kit-guard-hook.test.ts` (10, real `Edit` payloads).
+  `pnpm test config packages/kit-tools/tests/config`: 65 files, 1,153 tests.
+- The kit's `pnpm gate`: green, 265 s (`verify 0s · lint 1s · typecheck 12s · test 246s · build 6s`).
+
+**Proofs**, on `/private/tmp/rf-b2own-copy` (this branch cloned and renamed `my-app` as kit.yml's
+`renamed` job does, 2,358 files): see the S6 report for the full output.
+
+- (a) `listing.ts` tampered: `pnpm kit:verify` exit 1 naming the file and the four ways out; the
+  guard fed Claude Code's `Edit` payload refused twice with the Part 4 text.
+- (b) `kit:own kit-mcp patch --kind fix --reason … --apply` → the hook allows the edit → verify
+  exit 1 "not saved yet" → `patch --save --apply` writes a 1-file patch, verify clean, a second
+  `--save` is "nothing to do" → the copy's gate: verify, lint, typecheck green, kit-mcp's tests
+  collected (11 files, 132 tests pass), ONE failure, see below → `release --apply` restores the
+  bytes, deletes the patch, verify clean.
+- (c) copy-out of `kit-ui/src/components/agents/RunStatusBadge.tsx` (3 importers rewritten) and
+  `kit-core/src/http/middleware/cors.ts` (2): verify, lint, typecheck green; the importers'
+  tests pass (health 24, agents UI 53); the guard is silent on the copy; `errors.ts` refused
+  (a class); each `release --apply` drops the record, the copy stays.
+- (d) `eject kit-mcp`: guard silent, verify "ejected, the app's own (not checked)", kit-mcp's tests
+  collected; `release` on the edited tree refused with the diff; untouched, re-sealed.
+- (e) `--all eject --apply` (0.64 s): verify, lint and typecheck green; every package's tests
+  collected. The copy's `pnpm gate`, 81 s: 5,365 web tests, the CLI's 283 and the eval kit's 47
+  pass; 4 fail. Two were this slice's and are fixed on the branch: `units-lib` flagged the
+  copy-out home `apps/web/src/own` (left by proof (c)) as a stray root (`own` joins
+  `KIT_ROOT_NAMES`), and `verify.test.ts` "over this checkout" demanded 1,000 checked files with
+  everything ejected (it now expects the files of the packages not ejected); both re-run green in
+  the copy. Two are not this slice's: the `plugins.test.ts` one below, and kit-core's
+  `env-schema.test.ts` expecting `APP_NAME` to default to `Rocketflare` where the renamed app's is
+  `My App` (a sealed package's test that names the kit's brand cannot pass in an app that ejects
+  it).
+
+**Found, not fixed (another slice's file):** in a renamed copy,
+`apps/web/tests/config/plugins.test.ts` "is the same plugin, reached only through its entries"
+fails: the rename rewrites the test's `@rocketflare/plugin-orders` to `@my-app/plugin-orders`,
+but `deepImportIssue` lives in the sealed, unrenamed `kit-testkit`
+(`src/fixtures/plugins.ts`) and still matches `@rocketflare/`. Independent of `kit:own`; the CI
+`renamed` job should show it too.
+
+**Not verified.**
+
+- The upgrader's half: an upgrade over a patch (re-apply on the new release), over an eject
+  (report the kit's diff) and over a copy-out (report the module's change). The plan texts promise
+  these; S8 must deliver them or the texts must change.
+- `release` finding shipped bytes from the `.upgrade/<version>/` mirror (no mirror exists yet).
+- A copy-out whose module imports a sibling that the destination workspace does not depend on in
+  a real app (refused by the fixture test only).
+- Windows paths and CRLF in a patch.
+
+**For later slices.**
+
+- **S8 (the upgrader)** reads `ownership` through `readOwnership`, writes it through
+  `withOwnership`/`writeKitManifestFile`, applies a patch with `unified-diff.mjs`, and must write
+  the lock's manifest hash itself (`kit:own` never does). A patch that fails to re-apply on a new
+  release needs a state; there is none yet.
+- **B4 (the replant)** calls `convertLocalEdits(localEdits, { since, packageOf, existing })`
+  with `packageOf` mapping a 0.x path to the package it moved into, then re-makes each edit and
+  runs `kit:own <package> patch --save --apply`.
+- A plugin package (`packages/plugin-*`) is sealed by the guard already; `kit:own` and verify know
+  only `kit-*` packages until the plugin engines move.

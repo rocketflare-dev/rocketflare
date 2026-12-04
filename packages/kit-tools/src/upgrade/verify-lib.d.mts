@@ -4,22 +4,12 @@ import type { ReleaseManifest } from './release-manifest.d.mts'
 export const REPORT_FORMAT: number
 export const EXIT: { readonly clean: 0; readonly differences: 1; readonly cannotVerify: 2 }
 export const OWNERSHIP_MODES: readonly ['copy-out', 'patch', 'eject']
+export const OWN_APPLY_LINE: string
 
-export interface OwnershipRecord {
-  mode: 'copy-out' | 'patch' | 'eject'
-  kind?: 'fix' | 'change'
-  reason?: string
-  since?: string
-  to?: string
-  [key: string]: unknown
-}
-
-export function readOwnership(kitManifest: unknown): {
-  packages: Record<string, OwnershipRecord>
-  files: Record<string, OwnershipRecord>
-  notes: string[]
-}
-export function overriddenNames(root: string, kitManifest: unknown): Set<string>
+export function appOverrides(
+  root: string,
+  overrides: Record<string, { version: string }> | null | undefined
+): { recorded: Record<string, string>; pnpm: Set<string> }
 
 export type DifferenceKind =
   | 'changed'
@@ -28,7 +18,6 @@ export type DifferenceKind =
   | 'line-endings'
   | 'package-missing'
   | 'unknown-package'
-  | 'patch-missing'
   | 'patch-unreadable'
 
 export interface Difference {
@@ -40,6 +29,8 @@ export interface Difference {
 export interface PackageReport {
   id: string
   state: 'sealed' | 'patched' | 'ejected' | 'missing' | 'unknown'
+  /** A patched package: its patch is saved (`patches/<id>.patch`), or opened and not yet saved. */
+  patch?: 'saved' | 'none'
   files: number
   differences: Difference[]
 }
@@ -49,7 +40,9 @@ export interface DependencyDifference {
   name: string | null
   expected: string | null
   actual: string | null
-  kind: 'version' | 'lockfile-missing'
+  /** `version`: not the release's; `override`: not the version `.rocketflare.json` `overrides` records. */
+  kind: 'version' | 'override' | 'lockfile-missing'
+  group?: 'dependencies' | 'devDependencies'
 }
 
 export interface VerifyReport {
@@ -67,7 +60,7 @@ export interface VerifyReport {
   manifest?: { path: string; ok: boolean; expected: string | null; actual: string } | null
   ms?: number
   /** Not enumerable: what `saveLock` needs. */
-  readonly patchedDigests?: Record<string, string>
+  readonly patchedDigests?: Record<string, string | null>
   readonly manifestText?: string
   readonly releaseManifest?: ReleaseManifest
 }

@@ -119,6 +119,8 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/bin/design-docs.mjs': 'the design docs name the kit they build on',
   'packages/kit-tools/src/design/design-docs-lib.mjs': 'the design docs name the kit they build on',
   'packages/kit-tools/bin/guard.mjs': 'the kit-core guard',
+  'packages/kit-tools/src/upgrade/own-lib.mjs':
+    '`kit:own` rewrites imports to the kit packages’ public names',
   'packages/kit-tools/src/guard/kit-guard-lib.mjs': 'the kit-core guard',
   'packages/kit-tools/src/guard/kit-guard-lib.d.mts': 'the kit-core guard',
   'packages/kit-tools/src/guard/internal/kit-guard-rules.mjs': 'the kit-core guard',

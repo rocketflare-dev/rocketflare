@@ -23,6 +23,7 @@
     "examples": "node packages/kit-tools/bin/examples.mjs",
     "kit:upgrade": "node scripts/upgrade.mjs",
     "kit:verify": "node packages/kit-tools/bin/verify.mjs",
+    "kit:own": "node packages/kit-tools/bin/own.mjs",
     "kit:release": "node scripts/release.mjs",
     "kit:boundaries": "node scripts/kit-boundaries.mjs",
     "kit:thin-pages": "node scripts/kit-thin-pages.mjs",

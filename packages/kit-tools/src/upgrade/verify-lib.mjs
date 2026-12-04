@@ -27,6 +27,7 @@
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseYaml } from '../repository/yaml-lite.mjs'
+import { OWNERSHIP_MODES, readOwnership } from './ownership.mjs'
 import {
   buildLock,
   byteOrder,
@@ -36,7 +37,7 @@ import {
   isKitRepository,
   LOCK_FILE,
   listSealedFiles,
-  lockfileImporters,
+  lockfileEntries,
   PACKAGES_DIR,
   PATCHES_DIR,
   packageDigest,
@@ -47,66 +48,48 @@ import {
 } from './release-manifest.mjs'
 import { applyFilePatch, parsePatch } from './unified-diff.mjs'
 
+export { OWNERSHIP_MODES }
+
 /** The JSON report's own format; it rises only when an existing field changes meaning. */
 export const REPORT_FORMAT = 1
 
 export const EXIT = Object.freeze({ clean: 0, differences: 1, cannotVerify: 2 })
 
-/** The ownership modes this kit-tools knows (`.rocketflare.json` `ownership`). */
-export const OWNERSHIP_MODES = Object.freeze(['copy-out', 'patch', 'eject'])
-
 /** Where seam advice lives, named in every set of ways out. */
 const SEAMS = 'docs/CONCEPTS.md §13'
 
+/** Said after every `kit:own` command the report names: they print a plan until `--apply`. */
+export const OWN_APPLY_LINE =
+  'A `pnpm kit:own` command prints its plan and writes nothing; add `--apply` to carry it out.'
+
 const latin1 = abs => readFileSync(abs).toString('latin1')
 
-/** `{ packages: { [id]: record }, files: { [key]: record }, notes }` from `ownership`. */
-export function readOwnership(kitManifest) {
-  const raw = kitManifest?.ownership
-  const out = { packages: {}, files: {}, notes: [] }
-  if (raw === undefined || raw === null) return out
-  if (typeof raw !== 'object' || Array.isArray(raw)) {
-    out.notes.push(
-      '.rocketflare.json `ownership` is not an object: every package checked as sealed'
-    )
-    return out
-  }
-  for (const [key, record] of Object.entries(raw)) {
-    const mode = record?.mode
-    if (!OWNERSHIP_MODES.includes(mode)) {
-      out.notes.push(`ownership of ${key}: unknown mode '${mode}', checked as sealed`)
-      continue
-    }
-    if (key.includes('/')) out.files[key] = record
-    else out.packages[key] = record
-  }
-  return out
-}
-
-/** The dependency names the app overrides, from `.rocketflare.json` and `pnpm-workspace.yaml`. */
-export function overriddenNames(root, kitManifest) {
-  const names = new Set()
-  const add = selector => {
-    // pnpm selectors: `name`, `name@range`, `parent>name`, `@scope/name@range`.
-    const last = selector.split('>').at(-1) ?? selector
-    const at = last.lastIndexOf('@')
-    names.add(at > 0 ? last.slice(0, at) : last)
-  }
-  const own = kitManifest?.overrides
-  if (own && typeof own === 'object' && !Array.isArray(own))
-    for (const key of Object.keys(own)) add(key)
+/**
+ * What the app overrides: `{ recorded: { [name]: version }, pnpm: Set<name> }`. `recorded` is
+ * `.rocketflare.json` `overrides` (the version the app chose, with its reason); `pnpm` the names in
+ * pnpm's own `overrides` (`pnpm-workspace.yaml`), which pnpm itself enforces.
+ */
+export function appOverrides(root, overrides) {
+  const recorded = {}
+  for (const [name, record] of Object.entries(overrides ?? {})) recorded[name] = record.version
+  const pnpm = new Set()
   const workspace = path.join(root, 'pnpm-workspace.yaml')
   if (existsSync(workspace)) {
     try {
       const doc = parseYaml(readFileSync(workspace, 'utf8'))
       if (doc?.overrides && typeof doc.overrides === 'object') {
-        for (const key of Object.keys(doc.overrides)) add(key)
+        for (const selector of Object.keys(doc.overrides)) {
+          // pnpm selectors: `name`, `name@range`, `parent>name`, `@scope/name@range`.
+          const last = selector.split('>').at(-1) ?? selector
+          const at = last.lastIndexOf('@')
+          pnpm.add(at > 0 ? last.slice(0, at) : last)
+        }
       }
     } catch {
       // An unreadable workspace file is pnpm's to report; nothing here depends on it.
     }
   }
-  return names
+  return { recorded, pnpm }
 }
 
 /** A file that differs only by `\r\n` where the release has `\n`: git rewrote its line endings. */
@@ -141,13 +124,15 @@ function compareSealed(root, id, shipped, tree) {
   return differences.sort((a, b) => byteOrder(a.path, b.path))
 }
 
-/** Check 2: one patched package against the shipped package plus its patch. */
+/**
+ * Check 2: one patched package against the shipped package plus its patch. A package opened for a
+ * patch whose patch is not saved yet (`patches/<id>.patch` absent) is compared as sealed: equal to
+ * the release, it is clean; edited, each difference is an edit the patch does not hold yet.
+ */
 function comparePatched(root, id, shipped, tree) {
   const patchRel = `${PATCHES_DIR}/${id}.patch`
   const patchAbs = path.join(root, patchRel)
-  if (!existsSync(patchAbs)) {
-    return [{ path: patchRel, kind: 'patch-missing', detail: `${id} is recorded as patched` }]
-  }
+  if (!existsSync(patchAbs)) return compareSealed(root, id, shipped, tree)
   const parsed = parsePatch(latin1(patchAbs))
   if ('error' in parsed) return [{ path: patchRel, kind: 'patch-unreadable', detail: parsed.error }]
   const prefix = `${PACKAGES_DIR}/${id}/`
@@ -246,8 +231,17 @@ export function verifyTree(root, options = {}) {
     }
   }
   const { manifest, text: manifestText } = read
-  const ownership = readOwnership(kitManifest)
-  base.notes.push(...ownership.notes)
+  const ownership = readOwnership(kitManifest, {
+    packages: mode === 'kit' ? null : Object.keys(manifest.packages),
+  })
+  if (ownership.problems.length > 0) {
+    return {
+      ...base,
+      status: 'cannot-verify',
+      exitCode: EXIT.cannotVerify,
+      error: `.rocketflare.json \`ownership\` or \`overrides\` is malformed, so what the app owns is unknown:\n  ${ownership.problems.join('\n  ')}`,
+    }
+  }
   const listing = listSealedFiles(root, options)
   const hashes = hashSealedFiles(root, listing)
   const packages = []
@@ -265,7 +259,7 @@ export function verifyTree(root, options = {}) {
     if (!(id in hashes)) {
       packages.push({
         id,
-        state: 'missing',
+        state: state === 'patched' ? 'patched' : 'missing',
         files: 0,
         differences: [{ path: `${PACKAGES_DIR}/${id}`, kind: 'package-missing' }],
       })
@@ -273,12 +267,23 @@ export function verifyTree(root, options = {}) {
     }
     const tree = hashes[id]
     files += Object.keys(tree).length
-    const differences =
+    const entry = { id, state, files: Object.keys(tree).length }
+    if (state === 'patched') {
+      entry.patch = existsSync(path.join(root, PATCHES_DIR, `${id}.patch`)) ? 'saved' : 'none'
+    }
+    entry.differences =
       state === 'patched'
         ? comparePatched(root, id, shipped, tree)
         : compareSealed(root, id, shipped, tree)
-    if (state === 'patched' && differences.length === 0) patchedDigests[id] = packageDigest(tree)
-    packages.push({ id, state, files: Object.keys(tree).length, differences })
+    if (state === 'patched' && entry.differences.length === 0) {
+      patchedDigests[id] = entry.patch === 'saved' ? packageDigest(tree) : null
+      if (entry.patch === 'none') {
+        base.notes.push(
+          `${id} is open for a patch with nothing saved yet: it is still the release's bytes. Edit it, then \`pnpm kit:own ${id} patch --save\`, or give it back with \`pnpm kit:own ${id} release\`.`
+        )
+      }
+    }
+    packages.push(entry)
   }
   for (const id of Object.keys(hashes)) {
     if (id in manifest.packages) continue
@@ -295,49 +300,18 @@ export function verifyTree(root, options = {}) {
       ],
     })
   }
-  for (const key of Object.keys(ownership.files)) {
-    const id = key.split('/')[0]
-    if (!(id in manifest.packages))
-      base.notes.push(`ownership of ${key}: no package ${id} in this release`)
-  }
-  for (const id of Object.keys(ownership.packages)) {
-    if (!(id in manifest.packages))
-      base.notes.push(`ownership of ${id}: no such package in this release`)
-  }
-
-  // Check 4: the resolved third-party versions.
-  const dependencies = []
-  const importers = lockfileImporters(root)
-  if (importers === null) {
-    dependencies.push({
-      package: null,
-      name: null,
-      expected: null,
-      actual: null,
-      kind: 'lockfile-missing',
-    })
-  } else {
-    const overridden = overriddenNames(root, kitManifest)
-    for (const pkg of packages) {
-      if (pkg.state !== 'sealed') continue
-      const expected = manifest.packages[pkg.id].dependencies ?? {}
-      const actual = importers[`${PACKAGES_DIR}/${pkg.id}`] ?? {}
-      for (const name of [...new Set([...Object.keys(expected), ...Object.keys(actual)])].sort(
-        byteOrder
-      )) {
-        if (expected[name] === actual[name] || overridden.has(name)) continue
-        dependencies.push({
-          package: pkg.id,
-          name,
-          expected: expected[name] ?? null,
-          actual: actual[name] ?? null,
-          kind: 'version',
-        })
-      }
+  if (mode === 'kit') {
+    for (const key of Object.keys(ownership.records)) {
+      if (!(key.split('/')[0] in manifest.packages))
+        base.notes.push(`ownership of ${key}: no such package in this release`)
     }
   }
 
-  // The manifest's own integrity, in a copy: the lock recorded its hash.
+  // Check 4: the resolved third-party versions.
+  const dependencies = checkDependencies(root, manifest, packages, ownership.overrides, base.notes)
+
+  // The manifest's own integrity, in a copy: the lock recorded its hash. Once kit-tools is ejected
+  // the manifest is the app's own file, so a new hash is a note, and `--save` records it.
   let manifestCheck = null
   if (mode === 'app') {
     const lock = readLock(root)
@@ -353,11 +327,17 @@ export function verifyTree(root, options = {}) {
         }
     } else {
       const now = hashBytes(Buffer.from(manifestText, 'utf8'))
+      const owned = ownership.packages['kit-tools']?.mode === 'eject'
       manifestCheck = {
         path: RELEASE_MANIFEST,
-        ok: lock.lock.manifest === now,
+        ok: lock.lock.manifest === now || owned,
         expected: lock.lock.manifest ?? null,
         actual: now,
+      }
+      if (owned && lock.lock.manifest !== now) {
+        base.notes.push(
+          `${RELEASE_MANIFEST} has changed since ${LOCK_FILE} was written, and kit-tools is ejected, so it is the app's: \`pnpm kit:verify --save\` records it.`
+        )
       }
     }
   }
@@ -387,6 +367,77 @@ export function verifyTree(root, options = {}) {
   return report
 }
 
+/**
+ * Check 4. A sealed package's run-time dependencies (its `dependencies`, optional and peer ones,
+ * as the manifest's `dependencies` records them) must resolve to the release's versions: they are
+ * what its code runs on in this app. Its `devDependencies` (test runner, compiler, types) are not
+ * checked, since a sealed package's tests do not run here; a patched package's are, because they
+ * do, unless the patch changes its `package.json`, which makes its dependencies the app's. An
+ * ejected package is the app's. A name `.rocketflare.json` `overrides` records passes at exactly
+ * the version recorded; a name in pnpm's own `overrides` passes at whatever pnpm resolves.
+ */
+function checkDependencies(root, manifest, packages, overrides, notes) {
+  const entries = lockfileEntries(root)
+  if (entries === null) {
+    return [{ package: null, name: null, expected: null, actual: null, kind: 'lockfile-missing' }]
+  }
+  const { recorded, pnpm } = appOverrides(root, overrides)
+  const out = []
+  for (const pkg of packages) {
+    if (pkg.state !== 'sealed' && pkg.state !== 'patched') continue
+    const shipped = manifest.packages[pkg.id]
+    const resolved = entries[`${PACKAGES_DIR}/${pkg.id}`] ?? {}
+    const groups = [['dependencies', shipped.dependencies ?? {}]]
+    if (pkg.state === 'patched') {
+      if (patchTouches(root, pkg.id, 'package.json')) {
+        notes.push(
+          `${pkg.id}'s patch changes its package.json, so its dependencies are the app's: not checked`
+        )
+        continue
+      }
+      groups.push(['devDependencies', shipped.devDependencies ?? {}])
+    }
+    for (const [group, expected] of groups) {
+      const runtime = group === 'dependencies'
+      const names = new Set(Object.keys(expected))
+      for (const [name, entry] of Object.entries(resolved)) {
+        // A dependency the tree resolves that the release had in the other group is that group's.
+        if (name in (runtime ? (shipped.devDependencies ?? {}) : (shipped.dependencies ?? {})))
+          continue
+        if ((entry.section !== 'devDependencies') === runtime) names.add(name)
+      }
+      for (const name of [...names].sort(byteOrder)) {
+        const actual = resolved[name]?.version ?? null
+        const want = expected[name] ?? null
+        if (actual === want || pnpm.has(name)) continue
+        if (name in recorded) {
+          if (actual === recorded[name]) continue
+          out.push({
+            package: pkg.id,
+            name,
+            expected: recorded[name],
+            actual,
+            kind: 'override',
+          })
+          continue
+        }
+        out.push({ package: pkg.id, name, expected: want, actual, kind: 'version', group })
+      }
+    }
+  }
+  return out
+}
+
+/** True when `patches/<id>.patch` exists and changes `<file>` of the package. */
+function patchTouches(root, id, file) {
+  const abs = path.join(root, PATCHES_DIR, `${id}.patch`)
+  if (!existsSync(abs)) return false
+  const parsed = parsePatch(latin1(abs))
+  if ('error' in parsed) return false
+  const target = `${PACKAGES_DIR}/${id}/${file}`
+  return parsed.files.some(f => f.newPath === target || f.oldPath === target)
+}
+
 // ------------------------------------------------------------------ ways out
 
 /** The commands that keep or undo a difference in one package, as `{ way, command }` lines. */
@@ -408,12 +459,17 @@ export function waysOut(pkg) {
     ]
   }
   if (pkg.state === 'patched') {
+    const saved = pkg.patch === 'saved'
+    const undo = saved
+      ? `git checkout -- ${PACKAGES_DIR}/${id} ${PATCHES_DIR}/${id}.patch`
+      : `git checkout -- ${PACKAGES_DIR}/${id}`
     return [
       { way: 'save the edits into the patch', command: `pnpm kit:own ${id} patch --save` },
       {
-        way: 'or undo them',
-        command: `git checkout -- ${PACKAGES_DIR}/${id} ${PATCHES_DIR}/${id}.patch`,
+        way: saved ? 'or undo the edits since the patch was saved' : 'or undo them',
+        command: kinds.has('extra') ? `${undo} && git clean -f -d -- ${PACKAGES_DIR}/${id}` : undo,
       },
+      { way: 'or give the package back to the release', command: `pnpm kit:own ${id} release` },
     ]
   }
   const restore = `git checkout -- ${PACKAGES_DIR}/${id}`
@@ -460,7 +516,6 @@ const KIND_LABEL = {
   'line-endings': 'CRLF',
   'package-missing': 'removed',
   'unknown-package': 'unknown',
-  'patch-missing': 'no patch',
   'patch-unreadable': 'bad patch',
 }
 
@@ -521,12 +576,17 @@ export function renderReport(report) {
         `  ${pkg.id} is sealed: every app has the same bytes, and an upgrade replaces it whole.`,
         `  First check whether a seam fits (${SEAMS}). Then choose one:`
       )
+    } else if (pkg.state === 'patched' && pkg.patch === 'none') {
+      lines.push(
+        `  ${pkg.id} is open for a patch, and these edits are not saved yet: ${PATCHES_DIR}/${pkg.id}.patch does not exist.`
+      )
     } else if (pkg.state === 'patched') {
       lines.push(
         `  ${pkg.id} is patched: it must equal the shipped package plus ${PATCHES_DIR}/${pkg.id}.patch.`
       )
     }
     for (const way of waysOut(pkg)) lines.push(`    ${way.way}: ${way.command}`)
+    if (pkg.state !== 'unknown') lines.push(`  ${OWN_APPLY_LINE}`)
   }
   if (report.manifest && !report.manifest.ok) {
     lines.push(
@@ -542,14 +602,25 @@ export function renderReport(report) {
         lines.push('  pnpm-lock.yaml is missing: run `pnpm install` and commit the lockfile')
         continue
       }
+      if (d.kind === 'override') {
+        lines.push(
+          `  ${d.package}: ${d.name} ${d.actual ?? '(absent)'}, but .rocketflare.json \`overrides\` records ${d.expected}`
+        )
+        continue
+      }
+      const dev =
+        d.group === 'devDependencies'
+          ? ' (a devDependency: this patched package runs its tests here)'
+          : ''
       lines.push(
-        `  ${d.package}: ${d.name} ${d.actual ?? '(absent)'}, the release has ${d.expected ?? '(none)'}`
+        `  ${d.package}: ${d.name} ${d.actual ?? '(absent)'}, the release has ${d.expected ?? '(none)'}${dev}`
       )
     }
     if (report.dependencies.some(d => d.kind === 'version')) {
       lines.push(
         '  The release was tested with its versions. Put them back (git checkout -- pnpm-lock.yaml, then',
-        '  pnpm install), or record the override with its reason in .rocketflare.json `overrides`.'
+        '  pnpm install), or record the override in .rocketflare.json `overrides`:',
+        '  { "<name>": { "version": "<the version you chose>", "reason": "<why>" } }.'
       )
     }
   }
