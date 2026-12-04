@@ -2273,6 +2273,13 @@ shown, file by file, before the move (S2) runs.
   plugins; 0 failures before and after); a kit-only test fails on any new app-written member.
   The example imports none. Surface: 892 members. Not run: the commercial plugins against
   this branch; any published plugin on the new forms.
+- **B3 and B4 decisions settled (2026-12-04):** the owner: "all as recommended, we can ignore
+  rocketpod for now". B3 Q1 to Q17 stand as recommended; Q18 (the fork) is set aside. Read as
+  also covering B4's R1 to R15 and the missing seams to build for 1.0.0: nav badges from
+  units, user-menu items from units, response headers from config, a document filter on
+  knowledge search, and the richer side nav model; the sign-in frame and the rest wait for the
+  pilot. Started: B3 P2 (assembly helpers), P3 (plugin packages sealed and owned), P4 (the API
+  hash table), and the five seams.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**

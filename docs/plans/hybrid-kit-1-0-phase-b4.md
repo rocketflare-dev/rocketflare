@@ -33,6 +33,9 @@ script that produced it. Read-only on the copies: `git ls-tree`, `git cat-file -
 
 ## Part 0. Decisions for the owner
 
+**Settled on 2026-12-04:** the owner agreed the recommendation in every row (R1 to R15; for R14 the seams to build for 1.0.0 are nav badges, user-menu items, response headers, the knowledge document filter and the richer side nav model). Read each
+Recommendation cell as the decision.
+
 Each decision can be answered in one line. All are measured unless marked *judged*.
 
 | # | Decision | Options | What was measured | Recommendation |

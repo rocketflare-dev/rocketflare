@@ -33,6 +33,9 @@ only. This document names nothing inside it; the two commercial plugins appear a
 
 ## Part 0. Decisions for the owner
 
+**Settled on 2026-12-04:** the owner agreed the recommendation in every row (Q1 to Q17; Q18, the fork, is set aside for now). Read each
+Recommendation cell as the decision.
+
 Each row is answerable in one line. Measurements name their command in the part that cites them.
 
 | # | Decision | Options | What was measured | Recommendation |
