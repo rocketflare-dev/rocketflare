@@ -23,7 +23,6 @@
     "./plugins/internal/surface": "./src/plugins/internal/surface.mjs",
     "./plugins/internal/units": "./src/plugins/internal/units.mjs",
     "./plugins/plugin-dev": "./src/plugins/plugin-dev.mjs",
-    "./provision/internal/patch-toml": "./src/provision/internal/patch-toml.ts",
     "./provision/internal/plugin-resources": "./src/provision/internal/plugin-resources.ts",
     "./repository/internal/manifest": "./src/repository/internal/manifest.mjs",
     "./repository/internal/toml-lite": "./src/repository/internal/toml-lite.mjs",

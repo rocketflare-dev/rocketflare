@@ -3,7 +3,7 @@
  * commented TOML this repo ships, and re-serialising through a TOML library would drop every
  * comment, so the ids, URLs and the routes line are patched with anchored regexes and every
  * other byte is preserved. Pure: `patchToml(text, patch)` → new text; the CLI wrapper at the
- * bottom (`tsx packages/kit-tools/src/provision/internal/patch-toml.ts <file> --hyperdrive-id … --kv-id …`) is what
+ * bottom (`tsx packages/kit-tools/src/provision/patch-toml.ts <file> --hyperdrive-id … --kv-id …`) is what
  * `cf-provision.sh --apply` calls.
  *
  * Idempotent: writing the value already present is a no-op. A DIFFERENT existing (non-placeholder)
@@ -23,7 +23,7 @@ import {
   settleReprovision,
   tomlArrayExtent,
   workerFirstPatterns,
-} from '../../plugins/internal/plugin-lib.mjs'
+} from '../plugins/internal/plugin-lib.mjs'
 
 export type DatabaseDriver = 'neon' | 'postgres'
 
@@ -643,7 +643,7 @@ export function patchTomlFile(file: string, patch: TomlPatch): boolean {
 
 function usage(): never {
   console.error(
-    'usage: tsx packages/kit-tools/src/provision/internal/patch-toml.ts <toml> [--database-driver neon|postgres [--local-connection-string URL]] [--hyperdrive-id ID] [--kv-id ID] [--app-url URL] [--email-from "Name <a@b>"] [--route-host HOST] [--binding \'{"type":"kv","binding":"X","id":"…"}\']… [--force]'
+    'usage: tsx packages/kit-tools/src/provision/patch-toml.ts <toml> [--database-driver neon|postgres [--local-connection-string URL]] [--hyperdrive-id ID] [--kv-id ID] [--app-url URL] [--email-from "Name <a@b>"] [--route-host HOST] [--binding \'{"type":"kv","binding":"X","id":"…"}\']… [--force]'
   )
   process.exit(2)
 }

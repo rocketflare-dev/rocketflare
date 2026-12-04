@@ -20,7 +20,6 @@ import {
   kindAttributes,
   spanNameFor,
 } from '../../src/observability/internal/genai-attributes'
-import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '../../src/observability/internal/otlp-fetch'
 import { createTracer, type RecordedSpan } from '../../src/observability/internal/recorder'
 import {
   isSpanId,
@@ -35,6 +34,7 @@ import {
   tracerFor,
   withAgentTrace,
 } from '../../src/observability/internal/tracing'
+import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '../../src/observability/otlp-fetch'
 import { encodeOtlpProtobuf } from '../../src/observability/otlp-protobuf'
 
 function recordingFetch(status = 200) {

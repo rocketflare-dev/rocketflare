@@ -1201,6 +1201,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'fixtures/agent-runs.ts':
+        'a run of a real agent step by step (start, continue, answer, read back): the public door an app’s agent tests use, where they reached the run engine’s internals',
       'fixtures/bindings.ts':
         'the Worker bindings’ in-memory fakes an app test builds its env from, re-exported from the Cloudflare package’s kit-internal module: the public door an app’s tests use',
       'fixtures/composition.ts':

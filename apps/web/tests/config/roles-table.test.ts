@@ -10,12 +10,11 @@ import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
 import {
   actorRef,
   kitRoles,
-  ROLES_TABLE_FILE,
-  rolesTable,
   withAppRoles,
   withCells,
   withProperties,
-} from '@rocketflare/kit-core/permissions/internal'
+} from '@rocketflare/kit-core/permissions/roles'
+import { ROLES_TABLE_FILE, rolesTable } from '@rocketflare/kit-core/permissions/roles-table'
 import { describe, expect, it } from 'vitest'
 import { kit } from '@/kit'
 

@@ -159,7 +159,7 @@ toml — is `postgres`), are the default list, each found by name and reused whe
 `pnpm provision cloudflare <env>` from the installed plugins' manifests) appends to it — and either
 prints the Hyperdrive/KV ids
 with a `sed` line per toml, or with `--apply` writes them into that toml through
-`packages/kit-tools/src/provision/internal/patch-toml.ts` (a DIFFERENT existing id is refused unless `--force`). Under `postgres` it needs
+`packages/kit-tools/src/provision/patch-toml.ts` (a DIFFERENT existing id is refused unless `--force`). Under `postgres` it needs
 `NEON_DATABASE_URL` (direct host); both drivers need an authenticated wrangler (`wrangler login`, or
 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`); the connection string is an argument of the one
 `wrangler hyperdrive create` process and is redacted from every echoed line.

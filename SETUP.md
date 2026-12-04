@@ -977,7 +977,7 @@ namespace `<APP>_RATE_LIMIT[_STAGING]`, the Queue `<app>-jobs[-staging]`, the R2
 `postgres` only, the Hyperdrive config `<app>-<env>`. Switching the driver (the var and the
 `[[hyperdrive]]` block, in both tomls) is `pnpm provision cloudflare <env> --driver neon|postgres`.
 `--apply` writes the KV (and Hyperdrive) ids into the toml through
-`packages/kit-tools/src/provision/internal/patch-toml.ts` (byte-preserving; a DIFFERENT existing id is refused unless
+`packages/kit-tools/src/provision/patch-toml.ts` (byte-preserving; a DIFFERENT existing id is refused unless
 `--force`); without it the script prints the ids and a `sed` line to run yourself. The Workflow
 (`[[workflows]]` `AGENT_RUN_WORKFLOW`), the Workers AI binding (`[ai]`) and the DO need no create
 step — `wrangler deploy` registers them — but the Workflow `name` is account-scoped: staging MUST be

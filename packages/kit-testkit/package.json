@@ -47,6 +47,7 @@
     "./conformance/routes/traces": "./src/conformance/routes/traces.ts",
     "./conformance/routes/uploads": "./src/conformance/routes/uploads.ts",
     "./conformance/units-hooks": "./src/conformance/units-hooks.ts",
+    "./fixtures/agent-runs": "./src/fixtures/agent-runs.ts",
     "./fixtures/ai": "./src/fixtures/ai.ts",
     "./fixtures/auth": "./src/fixtures/auth.ts",
     "./fixtures/bindings": "./src/fixtures/bindings.ts",

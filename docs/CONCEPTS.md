@@ -918,7 +918,7 @@ path); no per-PR previews.
   reaches the database with no migration, and a unit removed from the barrel takes its
   supplements with it. A failure fails the run, naming unit and supplement, and applies none.
   Today there is one, kit-agents' `ai_usage.agent_run_id` foreign key
-  (`tests/api/schema-supplements.test.ts`; the authoring rule is `.claude/rules/kit/database.md`).
+  (`packages/kit-core/tests/api/schema-supplements.test.ts`; the authoring rule is `.claude/rules/kit/database.md`).
 - **Cross-tenant allow-list**: `tests/config/unscoped-allowlist.test.ts` fails a function that
   queries a `tenant_id` table without naming a tenant. Each exception carries a reason. It does
   not prove `admin.ts` is the only cross-tenant surface.
@@ -4332,7 +4332,7 @@ after the status write and before the activity row and every `onTenantStatusChan
 to read them fails the suspension, one run's failure is logged) and `onMembershipEnded` (the kit's
 MCP server revokes the person's connections inside the transaction that removed the membership or
 set the block; a throw rolls it back). The org services take the list as a required argument and
-run its hooks in list order (`packages/kit-core/src/units/internal/unit-hooks.ts`), so kit-core never imports the agents or
+run its hooks in list order (`packages/kit-core/src/units/unit-hooks.ts`), so kit-core never imports the agents or
 MCP code it triggers. Dispatch
 derives its tables from the list on every batch, tick or message, never at import, and an entry
 still `undefined` when the list is read (an import cycle: a module imported a plugin or domain

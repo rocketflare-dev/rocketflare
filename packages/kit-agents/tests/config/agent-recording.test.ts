@@ -19,7 +19,7 @@ import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import type { AgentEvent } from '../../src/definition'
-import { attemptKeys } from '../../src/runtime/internal/keys'
+import { attemptKeys } from '../../src/runtime/keys'
 import {
   answerShape,
   loopEventSink,

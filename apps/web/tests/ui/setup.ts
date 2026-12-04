@@ -17,21 +17,15 @@ beforeAll(preloadTestApp)
 
 // The `ui` project shares one module registry per worker (vitest.config.ts), so the app's
 // module-level state outlives a file: reset each singleton, or the next file sees this one's
-// toasts, socket state and cached queries. Imported inside the hook, as `packages/kit-testkit/src/setup/api-setup.ts`
-// explains: a static import here would load them before a test file's `vi.mock` exists.
+// toasts, socket state and cached queries (`resetKitUiState` imports them inside the call, as
+// `packages/kit-testkit/src/setup/api-setup.ts` explains: a static import here would load them
+// before a test file's `vi.mock` exists).
 afterEach(async () => {
   cleanup()
   await (await import('./helpers/renderWithProviders')).settleTestQueryClients()
   localStorage.clear()
   sessionStorage.clear()
-  const [{ queryClient }, { useToastStore }, { useWebSocketStore }] = await Promise.all([
-    import('@rocketflare/kit-ui/api/queryClient'),
-    import('@rocketflare/kit-ui/components/shared'),
-    import('@rocketflare/kit-ui/streams/internal/websocketStore'),
-  ])
-  queryClient.clear()
-  useToastStore.setState(useToastStore.getInitialState(), true)
-  useWebSocketStore.setState(useWebSocketStore.getInitialState(), true)
+  await (await import('@rocketflare/kit-testkit/fixtures/ui')).resetKitUiState()
 })
 
 // Vitest restores spies after every file even in a shared registry, but not `vi.stubGlobal` or `vi.stubEnv`. Undo

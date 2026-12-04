@@ -8,6 +8,8 @@
  * the default state.
  */
 
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
 import { eventNameProblem } from '@rocketflare/kit-contracts/plugins/types'
 import { KIT_EVENTS } from '@rocketflare/kit-contracts/registry/agents'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
@@ -39,6 +41,13 @@ import {
   resolveSpecifier,
   staticImports,
 } from '@rocketflare/kit-tools/plugins/internal/surface'
+import {
+  type PluginResources,
+  pluginParityIssues,
+  readPluginResources,
+} from '@rocketflare/kit-tools/provision/internal/plugin-resources'
+import { pluginSurfaces, readManifest } from '@rocketflare/kit-tools/repository/internal/manifest'
+import { parseToml } from '@rocketflare/kit-tools/repository/internal/toml-lite'
 
 export type { StaticImport } from '@rocketflare/kit-tools/plugins/internal/surface'
 /**
@@ -513,3 +522,45 @@ export {
  * exactly what it costs.
  */
 export const PLUGIN_IMPORT_ENFORCEMENT: 'warn' | 'fail' = 'fail'
+
+/**
+ * Each plugin this checkout has installed (the manifest, with its git-ignored sidecar for a
+ * `--local` install) and the platform resources its `plugin.json` declares: bindings, vars, API
+ * prefixes, public sites.
+ */
+export function installedPlugins(repoRoot: string): PluginResources[] {
+  return readPluginResources(repoRoot, installedSurfaces(repoRoot))
+}
+
+/** Each installed plugin's release, by id, as the manifest records it (null for a local one). */
+export function installedPluginVersions(repoRoot: string): Map<string, string | null> {
+  return new Map(installedSurfaces(repoRoot).map(s => [s.id, s.source?.version ?? null]))
+}
+
+/**
+ * What the gate's plugin rule finds in the app's two tomls for the installed plugins: a binding or
+ * var a plugin declares that a toml lacks, account-scoped names that do not differ by environment,
+ * and, with `requireProvisioned`, every placeholder still left. Empty when they agree.
+ */
+export function installedPluginTomlIssues(
+  repoRoot: string,
+  options: { requireProvisioned?: boolean } = {}
+): string[] {
+  const read = (file: string) =>
+    parseToml(readFileSync(path.join(repoRoot, 'apps/web', file), 'utf8')) as Record<
+      string,
+      unknown
+    >
+  const production = read('wrangler.toml')
+  const staging = read('wrangler.staging.toml')
+  return pluginParityIssues(
+    String(production.name),
+    installedPlugins(repoRoot),
+    { production, staging },
+    options
+  )
+}
+
+type InstalledSurface = { id: string; kind: string; anchor: string; source?: { version?: string } }
+const installedSurfaces = (repoRoot: string) =>
+  pluginSurfaces(readManifest(repoRoot).manifest) as InstalledSurface[]

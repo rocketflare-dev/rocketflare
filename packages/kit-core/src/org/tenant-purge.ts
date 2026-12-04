@@ -14,9 +14,9 @@
  * hook promises the same, so a retry is free and a half-finished run resumes rather than restarts.
  */
 import type { JobOf } from '@rocketflare/kit-contracts/registry/jobs'
-import { purgeTenantObjects } from '../../files/internal/storage'
-import type { JobContext } from '../../jobs/internal/consumer'
-import { runTenantDeletedHooks } from './tenant-creation'
+import { purgeTenantObjects } from '../files/internal/storage'
+import type { JobContext } from '../jobs/internal/consumer'
+import { runTenantDeletedHooks } from './internal/tenant-creation'
 
 export async function handleTenantPurge(
   job: JobOf<'tenant.purge'>,

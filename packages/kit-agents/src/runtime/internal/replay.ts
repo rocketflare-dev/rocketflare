@@ -119,10 +119,10 @@ import {
   agentRunTurns,
 } from '../../schema'
 import { withFanout } from '../fanout'
+import { attemptKeys, effectKey } from '../keys'
 import { loopEventSink } from '../recording'
 import { groupRunTurns, type LoopRows } from '../turns'
 import { type Decision, decideWithShapes, questionsHash, toDecision } from './decisions'
-import { attemptKeys, effectKey } from './keys'
 import type { RuntimeEnv } from './runtime'
 
 /** `strict`: the record or nothing. `live`: what the record cannot answer is asked for real. */

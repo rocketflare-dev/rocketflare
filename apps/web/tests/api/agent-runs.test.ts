@@ -15,7 +15,6 @@ import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
-import { fieldsFromJsonSchema } from '@rocketflare/kit-ui/components/agents/fields/internal/schemaFields'
 import {
   agentListResponseSchema,
   createAgentRunResponseSchema,
@@ -55,9 +54,12 @@ describe('summarize-text through /api/agents', () => {
         title: expect.any(String),
       })
     )
-    expect(fieldsFromJsonSchema(summarize?.inputJsonSchema)).toEqual(
-      expect.arrayContaining([expect.objectContaining({ name: 'text', required: true })])
-    )
+    // The schema the run form is built from: `text` is a required string field.
+    expect(summarize?.inputJsonSchema).toMatchObject({
+      type: 'object',
+      properties: { text: { type: 'string' } },
+      required: expect.arrayContaining(['text']),
+    })
   })
 
   it('stores the input with its defaults applied', async () => {

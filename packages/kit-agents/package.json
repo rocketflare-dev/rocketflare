@@ -36,7 +36,6 @@
     "./runtime/fanout": "./src/runtime/fanout.ts",
     "./runtime/internal/agent-run-body": "./src/runtime/internal/agent-run-body.ts",
     "./runtime/internal/decisions": "./src/runtime/internal/decisions.ts",
-    "./runtime/internal/keys": "./src/runtime/internal/keys.ts",
     "./runtime/internal/replay": "./src/runtime/internal/replay.ts",
     "./runtime/internal/runtime": "./src/runtime/internal/runtime.ts",
     "./schema": "./src/schema.ts",

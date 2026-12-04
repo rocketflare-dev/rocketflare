@@ -3,7 +3,7 @@
  * skill as it stands on disk, and an answer's placement is read from its last `Placement:` line.
  */
 import { describe, expect, it } from 'vitest'
-import { loadDataset } from '../../src/internal/dataset'
+import { loadDataset } from '../../src/dataset'
 import { PLACEMENTS, parsePlacement, placementScore } from '../../src/scoring'
 import { markdownSection, skillPrompt, stripFrontMatter } from '../../src/skill-target'
 

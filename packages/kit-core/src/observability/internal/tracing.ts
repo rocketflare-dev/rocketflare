@@ -9,8 +9,8 @@
  */
 import type { CoreConfig } from '../../config'
 import type { Logger } from '../logger'
+import { createOtlpExporter, type OtlpProtocol } from '../otlp-fetch'
 import { withActiveSpan } from './context'
-import { createOtlpExporter, type OtlpProtocol } from './otlp-fetch'
 import { createTracer, type SpanSink } from './recorder'
 import { noopTracer, type TraceHandle, type TraceParams, type Tracer } from './tracer'
 

@@ -1,7 +1,11 @@
 /** Every committed dataset parses with the shared `EvalCase` schema, and bad lines say where. */
 import { readdirSync } from 'node:fs'
-import { DATASETS_DIR, loadDataset, parseDataset } from '@rocketflare/kit-evals/internal/dataset'
+import path from 'node:path'
+import { loadDataset, parseDataset } from '@rocketflare/kit-evals'
 import { describe, expect, it } from 'vitest'
+
+/** This app's datasets, where `loadDataset` reads them by default. */
+const DATASETS_DIR = path.resolve(import.meta.dirname, '../datasets')
 
 describe('datasets', () => {
   const names = readdirSync(DATASETS_DIR)

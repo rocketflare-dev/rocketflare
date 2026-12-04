@@ -17,9 +17,18 @@ Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-con
 `@rocketflare/kit-sdk`, `@rocketflare/kit-tools`, `@rocketflare/kit-ui`.
 
 Imported by: `@rocketflare/kit-evals` (the database and the app under test). The app's tests
-import it by name, and a plugin's tests through the `@testkit/*` alias, which resolves into this
-package's `src/` (`apps/web/tsconfig.json`, `apps/web/vitest.config.ts`) and is never in the
-production build's resolver.
+import it by name, and a plugin's tests through the `@testkit/*` alias, which resolves only this
+package's public entries (`integration`, `unit`, `conformance/…`, `fixtures/…`, `setup/…`:
+`apps/web/tsconfig.json`, `apps/web/vitest.config.ts`) and is never in the production build's
+resolver. `@testkit/internal/…` resolves to nothing, and plugin check refuses it.
+
+Its kit-internal edges, deliberate and the only ones: it imports the Cloudflare package's binding
+fakes (`@rocketflare/kit-platform-cloudflare/testing/internal/bindings` and
+`…/cloudflare-workers`) and the invocation context (`…/internal/invocation`), each a kit-internal
+entry of that package, and re-exports the fakes an app's test needs from `fixtures/bindings` and
+`unit`; and it reads the engine internals its public fixtures wrap (the agent run steps and
+readers, the model overrides, the knowledge search, the span store, the feature overrides, the
+plugin manifest readers). An app's test reaches those only through the fixtures below.
 
 The test kit runs under vitest in Node. Nothing a Worker or a browser bundle loads imports it.
 
@@ -83,6 +92,30 @@ the app keeps asserts over what the app composes, never over a list of what the 
   `restrictTo` answers `false` when nothing a group controls is composed).
 - A pin of the kit's own makeup (a tool's name, the platform-read tables, a prompt key) belongs in
   the kit repository's own tests (`apps/web/tests/kit-only/`), never in a test a copy runs.
+
+**What an app's test drives the kit's engines with.** Each is a fixture, so an app's test never
+imports a kit-internal module (the kit-only `test-imports` check holds it to that):
+
+- `fixtures/agent-runs`: a run of a real agent step by step. `startRun` queues and claims it (or
+  only queues it, `claim: false`, for a test that drives the app's Workflow class), `continueRun`
+  runs the execute step once, `answerRun` answers what a parked run waits on and un-parks it,
+  `parkOnAsk` parks a run on an ask without a model, `readRun` reads back the row, events,
+  artifacts, asks and decisions, and `recordingVersionProblem` replays a recorded run and says
+  whether its agent's version must be bumped. `runAgent` (`integration`) is the one-call form.
+- `fixtures/ai`: `scriptChatClient` and `scriptDecisions` answer every chat model and every typed
+  decision the code under test resolves, for the rest of the file; `AiError` is what a scripted
+  turn throws; `seedChatTrace` stores a finished chat trace.
+- `fixtures/auth`: `createTestInvitation` and `setTestFeature` beside the users, organisations,
+  sessions and keys.
+- `fixtures/knowledge-facts`: `searchOrganisation` (an organisation's full-access search) and
+  `useKnowledgeEntityTypes` beside the seeds.
+- `fixtures/bindings` and `unit`: every binding fake by name (the Workflow step, the inbound and
+  forwardable email, the R2 bucket, the hub, the AI binding) for the platform conformance runners.
+- `fixtures/plugins`: `installedPlugins`, `installedPluginVersions` and `installedPluginTomlIssues`
+  read what this checkout has installed.
+- `fixtures/ui`: `sessionPermissions` packs a session's rules the way the server does,
+  `resetKitUiState` clears the kit UI's stores between tests, and `fakeRealtimeSocket` hands the
+  realtime client a socket.
 
 ## Where a new thing goes
 

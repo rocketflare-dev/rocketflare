@@ -5,7 +5,10 @@
  * covers.
  */
 
+import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import type { AiKnowledgeDatabase } from '@rocketflare/kit-ai/knowledge/internal/database'
+import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
 import {
   documentGroups,
   documents,
@@ -17,7 +20,11 @@ import type {
   PossibleMatchCandidate,
   SourceKind,
 } from '@rocketflare/kit-contracts/ai/knowledge-facts'
+import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { and, eq } from 'drizzle-orm'
+import { testHost } from './entry-points'
+import { testPlatform } from './platform'
 
 export async function seedDocument(
   db: AiKnowledgeDatabase,
@@ -134,4 +141,31 @@ export async function linkConflict(
       .set({ state: 'conflicting', conflictsWith: ids.filter(other => other !== id) })
       .where(and(eq(knowledgeFacts.tenantId, tenantId), eq(knowledgeFacts.id, id)))
   }
+}
+
+/**
+ * What a search of one organisation's knowledge finds with nothing withheld (every group's
+ * documents, as a global admin's search sees them): the hits in rank order. For a test proving
+ * that something it stored is searchable, and searchable only in its own organisation.
+ */
+export function searchOrganisation(
+  db: AiKnowledgeDatabase,
+  env: TestEnv,
+  tenantId: string,
+  query: string,
+  limit = 5
+) {
+  return searchChunks(db, testHost.config(env), testPlatform(env), fullAccessScope(tenantId), {
+    query,
+    limit,
+  })
+}
+
+/**
+ * The knowledge entity types the code under test reads are `types` (a test's own, in place of the
+ * units' declarations), until `null` puts the units' back. The test kit's api setup puts them back
+ * after every file.
+ */
+export function useKnowledgeEntityTypes(types: readonly EntityTypeRegistration[] | null): void {
+  overrideKnowledgeEntityTypesForTests(types ? () => types : null)
 }

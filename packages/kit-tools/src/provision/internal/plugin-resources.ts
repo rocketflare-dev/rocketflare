@@ -64,8 +64,8 @@ import {
   publicSitesProblems,
   SUPPORTED_PLUGIN_BINDING_TYPES,
 } from '../../plugins/internal/plugin-lib.mjs'
-import type { BindingBlock, MigrationBlock } from './patch-toml'
-import { readTomlString } from './patch-toml'
+import type { BindingBlock, MigrationBlock } from '../patch-toml'
+import { readTomlString } from '../patch-toml'
 
 /**
  * `images` is the third kind: DECLARED only, like the class bindings, but with no class. The Images

@@ -26,7 +26,7 @@ import {
 import { and, eq, sql } from 'drizzle-orm'
 import type { AgentsDatabase } from '../internal/database'
 import { type AgentRunTurnContent, type AgentRunTurnRow, agentRunTurns } from '../schema'
-import { attemptKeys } from './internal/keys'
+import { attemptKeys } from './keys'
 
 /** The rows of one loop, as lookups. Shared with replay, which reads the same rows. */
 export interface LoopRows {

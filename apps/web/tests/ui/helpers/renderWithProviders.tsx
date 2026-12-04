@@ -12,7 +12,6 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
-import { buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
 import { needTestKitUi, testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
 import {
   createTestQueryClient,
@@ -22,6 +21,7 @@ import {
   makeUser,
   notFoundResponse,
   type ProviderOptions,
+  sessionPermissions,
   stubSessionFetch,
 } from '@rocketflare/kit-testkit/fixtures/ui'
 import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
@@ -118,17 +118,7 @@ export function rulesFor(
   features: string[] = [],
   userId: string = IDS.user
 ) {
-  return packRules(
-    buildAbility(
-      {
-        role,
-        isGlobalAdmin,
-        features,
-        actor: { kind: 'person', via: 'session', userId, tenantId: IDS.tenant, role, groupIds: [] },
-      },
-      kit.units
-    )
-  )
+  return sessionPermissions(kit.units, { role, isGlobalAdmin, features, userId })
 }
 
 /**

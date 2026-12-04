@@ -1,43 +1,32 @@
-import {
-  listInterrupts,
-  resolveInterrupt,
-} from '@rocketflare/kit-agents/interrupts/internal/interrupts'
-import { listArtifacts } from '@rocketflare/kit-agents/runs/internal/artifacts'
-import {
-  enqueueRun,
-  getRun,
-  listEvents,
-  resumeRun,
-} from '@rocketflare/kit-agents/runs/internal/runs'
-import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
-import { searchChunks } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
-import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
-import { overrideResolveChatForTests } from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient, ChatParams } from '@rocketflare/kit-ai/models/types'
 import { chunks, documents } from '@rocketflare/kit-ai/schema'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import {
-  createFakeWorkflowStep,
-  type FakeWorkflowStepOptions,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
-import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+  answerRun,
+  continueRun,
+  readRun,
+  startRun,
+} from '@rocketflare/kit-testkit/fixtures/agent-runs'
+import {
+  AiError,
+  FakeChatClient,
+  type FakeScript,
+  scriptChatClient,
+} from '@rocketflare/kit-testkit/fixtures/ai'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
 import {
   createExecutionContext,
+  createFakeWorkflowStep,
   createTestEnv,
+  type FakeWorkflowStepOptions,
   type TestEnv,
-  testRuns,
 } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
-import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { searchOrganisation } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
 
@@ -46,17 +35,7 @@ class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}
 
 const state: { client: ChatClient | null } = { client: null }
 
-overrideResolveChatForTests(async () => {
-  if (!state.client) throw new AiError('auth', 'anthropic_compatible', 'no client scripted')
-  return {
-    client: state.client,
-    provider: 'anthropic_compatible',
-    model: 'fake-model',
-    source: 'tenant',
-    billedToPlatform: false,
-    maxOutputTokens: 2048,
-  }
-})
+scriptChatClient(() => state.client)
 
 const db = setupTestDatabase()
 
@@ -83,16 +62,17 @@ function script(s: FakeScript) {
 
 async function queuedRun(
   env: TestEnv,
-  input: Record<string, unknown> = { text: 'Volcanoes erupt.' }
+  input: Record<string, unknown> = { text: 'Volcanoes erupt.' },
+  claim = false
 ) {
   const { user, tenant } = await createTestTenantWithUser(db, 'member')
-  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
-    units: testHost.units,
+  const { run } = await startRun(env, db, {
     agents: agentDirectory,
     tenantId: tenant.id,
     agentKey: 'summarize-text',
     input,
     userId: user.id,
+    claim,
   })
   return { run, user, tenant }
 }
@@ -134,18 +114,7 @@ function approveOnWait(tenantId: string, runId: string, userId: string) {
 
 /** Answer everything this run is waiting on, then un-park it — what the resolve route does. */
 async function answerAndResume(tenantId: string, runId: string, userId: string) {
-  for (const row of await listInterrupts(db, tenantId, runId, 'pending')) {
-    await resolveInterrupt(db, {
-      tenantId,
-      runId,
-      interruptId: row.id,
-      status: 'resolved',
-      payload: { approved: true },
-      resolvedByUserId: userId,
-      resolvedBy: null,
-    })
-  }
-  await resumeRun(db, tenantId, runId)
+  await answerRun(db, { tenantId, runId, userId, payload: { approved: true } })
 }
 
 beforeEach(() => {
@@ -161,14 +130,14 @@ describe('AgentRunWorkflow', () => {
     const { outcome } = await drive(env, run.id, tenant.id)
 
     expect(outcome).toEqual({ runId: run.id, status: 'succeeded', error: undefined })
-    const row = await getRun(db, tenant.id, run.id)
+    const row = (await readRun(db, tenant.id, run.id)).run
     expect(row).toMatchObject({
       status: 'succeeded',
       output: { summary: 'Volcanoes are mountains that erupt.', keyPoints: ['Erupt', 'Mountains'] },
       error: null,
     })
 
-    const events = await listEvents(db, tenant.id, run.id)
+    const events = (await readRun(db, tenant.id, run.id)).events
     const summary = (e: { type: string; data: unknown }) => {
       const d = e.data as Record<string, unknown>
       return e.type === 'step' ? [e.type, d.key, d.status] : [e.type, d.status ?? d.name]
@@ -239,11 +208,11 @@ describe('AgentRunWorkflow', () => {
     expect(waits.map(w => w.name)).toEqual(['resume#0'])
     // ONE model call across both attempts: the summarise phase is behind `ctx.once`, so a park is
     // not a second bill. (`script([TOOL_TURN])` would have thrown on a second call.)
-    const interrupts = await listInterrupts(db, tenant.id, run.id)
+    const interrupts = (await readRun(db, tenant.id, run.id)).interrupts
     expect(interrupts.map(i => [i.key, i.kind, i.status])).toEqual([
       ['approve-index', 'approval', 'resolved'],
     ])
-    const row = await getRun(db, tenant.id, run.id)
+    const row = (await readRun(db, tenant.id, run.id)).run
     const documentId = (row?.output as { documentId?: string } | null)?.documentId
     expect(documentId).toMatch(/^[0-9a-f-]{36}$/)
     const [doc] = await db
@@ -265,7 +234,7 @@ describe('AgentRunWorkflow', () => {
         .from(chunks)
         .where(and(eq(chunks.documentId, documentId as string), eq(chunks.tenantId, tenant.id)))
     ).toHaveLength(1)
-    const events = await listEvents(db, tenant.id, run.id)
+    const events = (await readRun(db, tenant.id, run.id)).events
     expect(
       events.filter(e => e.type === 'step' && (e.data as { key: string }).key === 'index')
     ).toHaveLength(2)
@@ -274,26 +243,17 @@ describe('AgentRunWorkflow', () => {
     expect(
       events.filter(e => e.type === 'artifact').map(e => (e.data as { key: string }).key)
     ).toEqual(['summary', 'summary-document'])
-    const artifacts = await listArtifacts(db, tenant.id, run.id)
+    const artifacts = (await readRun(db, tenant.id, run.id)).artifacts
     expect(artifacts.map(a => [a.key, a.kind])).toEqual([
       ['summary', 'markdown'],
       ['summary-document', 'document'],
     ])
 
-    const cfg = loadConfig(env)
-    const hits = await searchChunks(db, cfg, testPlatform(env), fullAccessScope(tenant.id), {
-      query: 'volcanoes erupt',
-      limit: 5,
-    })
+    const hits = await searchOrganisation(db, env, tenant.id, 'volcanoes erupt')
     expect(hits[0]).toMatchObject({ documentId, rank: 1 })
     expect(hits[0]?.text).toContain('Volcanoes are mountains that erupt.')
     const other = await createTestTenantWithUser(db, 'owner')
-    expect(
-      await searchChunks(db, cfg, testPlatform(env), fullAccessScope(other.tenant.id), {
-        query: 'volcanoes erupt',
-        limit: 5,
-      })
-    ).toEqual([])
+    expect(await searchOrganisation(db, env, other.tenant.id, 'volcanoes erupt')).toEqual([])
   })
 
   it('a declined approval cancels the run with error NULL and indexes nothing', async () => {
@@ -302,18 +262,13 @@ describe('AgentRunWorkflow', () => {
     const { run, tenant, user } = await queuedRun(env, { text: 'Volcanoes erupt.', index: true })
     const { outcome } = await drive(env, run.id, tenant.id, {
       onWait: async () => {
-        for (const row of await listInterrupts(db, tenant.id, run.id, 'pending')) {
-          await resolveInterrupt(db, {
-            tenantId: tenant.id,
-            runId: run.id,
-            interruptId: row.id,
-            status: 'cancelled',
-            payload: { note: 'Not for the knowledge base' },
-            resolvedByUserId: user.id,
-            resolvedBy: null,
-          })
-        }
-        await resumeRun(db, tenant.id, run.id)
+        await answerRun(db, {
+          tenantId: tenant.id,
+          runId: run.id,
+          userId: user.id,
+          status: 'cancelled',
+          payload: { note: 'Not for the knowledge base' },
+        })
         return { interruptId: 'declined' }
       },
     })
@@ -321,11 +276,11 @@ describe('AgentRunWorkflow', () => {
     // `approval` rejects as `cancel_run`, so `ctx.interrupt` throws `InterruptDeclinedError` and
     // the runtime settles the run. A refusal is a STATUS, not a fault: `error` stays NULL.
     expect(outcome.status).toBe('cancelled')
-    const row = await getRun(db, tenant.id, run.id)
+    const row = (await readRun(db, tenant.id, run.id)).run
     expect(row).toMatchObject({ status: 'cancelled', error: null })
     expect(await db.select().from(documents).where(eq(documents.tenantId, tenant.id))).toEqual([])
     // The summary was still produced and is still readable — only the WRITE was refused.
-    expect((await listArtifacts(db, tenant.id, run.id)).map(a => a.key)).toEqual(['summary'])
+    expect((await readRun(db, tenant.id, run.id)).artifacts.map(a => a.key)).toEqual(['summary'])
   })
 
   it('a retry after the ingest does not index the summary twice (ctx.once)', async () => {
@@ -337,7 +292,8 @@ describe('AgentRunWorkflow', () => {
     })
     expect(outcome.status).toBe('succeeded')
     const documentIdOf = async () =>
-      ((await getRun(db, tenant.id, run.id))?.output as { documentId?: string } | null)?.documentId
+      ((await readRun(db, tenant.id, run.id)).run?.output as { documentId?: string } | null)
+        ?.documentId
     const firstDocumentId = await documentIdOf()
     expect(firstDocumentId).toMatch(/^[0-9a-f-]{36}$/)
 
@@ -349,21 +305,14 @@ describe('AgentRunWorkflow', () => {
       .set({ status: 'running', output: null, finishedAt: null })
       .where(eq(agentRuns.id, run.id))
 
-    const second = await executeRun(
-      db,
-      loadConfig(env),
+    const second = await continueRun(
       env,
-      fakeLogger(),
+      db,
       {
         runId: run.id,
         tenantId: tenant.id,
       },
-      {
-        units: testHost.units,
-        contracts: testHost.contracts,
-        platform: testPlatform(env),
-        agents: agentDirectory,
-      }
+      { agents: agentDirectory, logger: fakeLogger() }
     )
     expect(second.status).toBe('succeeded')
 
@@ -385,7 +334,7 @@ describe('AgentRunWorkflow', () => {
 
     // A served `ctx.once` makes no model call, so it writes no model row: one call, one pair,
     // across the park, the resume and the retry.
-    const modelStarts = (await listEvents(db, tenant.id, run.id)).filter(
+    const modelStarts = (await readRun(db, tenant.id, run.id)).events.filter(
       e => e.type === 'tool.start' && (e.data as { kind?: string }).kind === 'model'
     )
     expect(modelStarts).toHaveLength(1)
@@ -394,31 +343,17 @@ describe('AgentRunWorkflow', () => {
   it('a model call that fails closes its row as an error; the retry records its own', async () => {
     const env = createTestEnv()
     script([{ error: new AiError('unavailable', 'anthropic_compatible', 'overloaded') }, TOOL_TURN])
-    const { run, tenant } = await queuedRun(env)
-    const cfg = loadConfig(env)
+    const { run, tenant } = await queuedRun(env, undefined, true)
     const params = { runId: run.id, tenantId: tenant.id }
-    await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })
     // The step retry, as Workflows runs it: the same round again, `run.attempt` unchanged.
     await expect(
-      executeRun(db, cfg, env, fakeLogger(), params, {
-        units: testHost.units,
-        contracts: testHost.contracts,
-        platform: testPlatform(env),
-        agents: agentDirectory,
-      })
+      continueRun(env, db, params, { agents: agentDirectory, logger: fakeLogger() })
     ).rejects.toThrow('overloaded')
     expect(
-      (
-        await executeRun(db, cfg, env, fakeLogger(), params, {
-          units: testHost.units,
-          contracts: testHost.contracts,
-          platform: testPlatform(env),
-          agents: agentDirectory,
-        })
-      ).status
+      (await continueRun(env, db, params, { agents: agentDirectory, logger: fakeLogger() })).status
     ).toBe('succeeded')
 
-    const rows = (await listEvents(db, tenant.id, run.id))
+    const rows = (await readRun(db, tenant.id, run.id)).events
       .filter(
         e =>
           (e.type === 'tool.start' || e.type === 'tool.end') &&

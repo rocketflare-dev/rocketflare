@@ -6,26 +6,21 @@
  * `agent-decisions.test.ts`.
  */
 
-import { listArtifacts } from '@rocketflare/kit-agents/runs/internal/artifacts'
-import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
-import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
 import { ingestText } from '@rocketflare/kit-ai/knowledge/documents/ingest'
-import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
-import {
-  overrideResolveChatForTests,
-  overrideResolveDecisionsForTests,
-} from '@rocketflare/kit-ai/models/internal/resolve'
 import type { ChatClient } from '@rocketflare/kit-ai/models/types'
-import type {
-  DecisionAnswers,
-  DecisionRequest,
-} from '@rocketflare/kit-contracts/ai/internal/decisions'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
-import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
-import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+import { continueRun, readRun, startRun } from '@rocketflare/kit-testkit/fixtures/agent-runs'
+import {
+  AiError,
+  type DecisionAnswers,
+  type DecisionRequest,
+  FakeChatClient,
+  type FakeScript,
+  scriptChatClient,
+  scriptDecisions,
+} from '@rocketflare/kit-testkit/fixtures/ai'
 import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
-import { createTestEnv, type TestEnv, testRuns } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { createTestEnv, type TestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
@@ -43,41 +38,17 @@ const state: { client: ChatClient | null; decide: Decider | null; asks: number }
   asks: 0,
 }
 
-overrideResolveChatForTests(async () => {
-  if (!state.client) throw new AiError('auth', 'anthropic_compatible', 'no client scripted')
-  return {
-    client: state.client,
-    provider: 'anthropic_compatible' as const,
-    model: 'fake-model',
-    source: 'tenant' as const,
-    billedToPlatform: false,
-    maxOutputTokens: 2048,
-  }
-})
+scriptChatClient(() => state.client)
 
-overrideResolveDecisionsForTests(async () => ({
-  client: {
-    provider: 'typesafe' as const,
-    method: 'typesafe' as const,
-    ask: async (req: DecisionRequest) => {
-      state.asks += 1
-      if (!state.decide) throw new AiError('auth', 'typesafe', 'no decider scripted')
-      return {
-        answers: state.decide(req),
-        usage: { inputTokens: 40, outputTokens: 4 },
-        model: 'jev-1.13.0',
-      }
-    },
-  },
-  provider: 'typesafe' as const,
-  model: 'jev-latest',
-  method: 'typesafe' as const,
-  source: 'platform' as const,
-}))
+scriptDecisions(request => {
+  state.asks += 1
+  if (!state.decide) throw new AiError('auth', 'typesafe', 'no decider scripted')
+  return state.decide(request)
+})
 
 const db = setupTestDatabase()
 
-function fakeLogger() {
+function _fakeLogger() {
   const log = { info: vi.fn(), warn: vi.fn(), error: vi.fn(), debug: vi.fn(), child: () => log }
   return log as unknown as Logger & typeof log
 }
@@ -121,24 +92,14 @@ async function startFor(
   agentKey: 'triage-research',
   input: unknown
 ) {
-  const { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
-    units: testHost.units,
+  const { run, ref } = await startRun(env, db, {
     agents: agentDirectory,
     tenantId,
     agentKey,
     input,
     userId,
   })
-  const params = { runId: run.id, tenantId }
-  expect(await claimStep(db, testPlatform(env), fakeLogger(), params, { roles: kitRoles })).toBe(
-    true
-  )
-  const outcome = await executeRun(db, loadConfig(env), env, fakeLogger(), params, {
-    units: testHost.units,
-    contracts: testHost.contracts,
-    platform: testPlatform(env),
-    agents: agentDirectory,
-  })
+  const outcome = await continueRun(env, db, ref, { agents: agentDirectory })
   return { outcome, runId: run.id, tenantId, userId }
 }
 
@@ -188,7 +149,7 @@ describe('triage-research', () => {
       question: QUESTION,
     })
     expect(outcome.status).toBe('succeeded')
-    const output = (await getRun(db, tenant.id, runId))?.output
+    const output = (await readRun(db, tenant.id, runId)).run?.output
     expect(output).toMatchObject({
       route: 'answered',
       answer: 'Two working days.',
@@ -197,11 +158,13 @@ describe('triage-research', () => {
     })
     expect(client.calls).toHaveLength(1)
     // Two decisions: the screen (one request for every passage) and the triage.
-    expect((await listDecisions(db, tenant.id, runId)).map(d => d.key)).toEqual([
+    expect((await readRun(db, tenant.id, runId)).decisions.map(d => d.key)).toEqual([
       'relevant',
       'answerable',
     ])
-    expect((await listArtifacts(db, tenant.id, runId)).map(a => a.key)).toEqual(['triage:screen'])
+    expect((await readRun(db, tenant.id, runId)).artifacts.map(a => a.key)).toEqual([
+      'triage:screen',
+    ])
   })
 
   it('not covered: a screen that keeps nothing answers honestly with no model call', async () => {
@@ -212,7 +175,7 @@ describe('triage-research', () => {
     const { runId } = await startFor(env, tenant.id, user.id, 'triage-research', {
       question: 'What is the office wifi password?',
     })
-    expect((await getRun(db, tenant.id, runId))?.output).toMatchObject({
+    expect((await readRun(db, tenant.id, runId)).run?.output).toMatchObject({
       route: 'not_covered',
       citations: [],
       kept: 0,
@@ -247,7 +210,7 @@ describe('triage-research', () => {
       question: QUESTION,
     })
     expect(outcome.status).toBe('succeeded')
-    expect((await getRun(db, tenant.id, runId))?.output).toMatchObject({
+    expect((await readRun(db, tenant.id, runId)).run?.output).toMatchObject({
       route: 'escalated',
       answer: 'Within two working days.',
     })

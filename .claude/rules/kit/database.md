@@ -408,7 +408,7 @@ unit and the supplement, and none of them is applied. `runMigrations({ schema: f
   tenant table (the owner bypasses row-level security). A policy names the role through `APP_ROLE`.
 - **Retiring one** leaves its object in every database that ran it: the release that retires it
   replaces it with a supplement that drops the object `IF EXISTS`.
-- `apps/web/tests/api/schema-supplements.test.ts` proves the composed list, that the migrated
+- `packages/kit-core/tests/api/schema-supplements.test.ts` proves the composed list, that the migrated
   database holds each object, that migrating again changes nothing in the catalogue, and that a
   failure is named and rolled back. The migration that took the foreign key out of drizzle's
   snapshot (`0046`) runs the same statement in place of the `DROP` drizzle-kit wrote; a copy that

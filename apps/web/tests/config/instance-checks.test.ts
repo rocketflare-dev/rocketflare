@@ -11,7 +11,7 @@
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
-import { CONDITIONAL_ACTIONS } from '@rocketflare/kit-core/permissions/internal'
+import { CONDITIONAL_ACTIONS } from '@rocketflare/kit-core/permissions/roles'
 import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'

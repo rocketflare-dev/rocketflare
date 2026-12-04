@@ -3,7 +3,15 @@
   "compilerOptions": {
     "jsx": "react-jsx",
     "types": ["vite/client", "node"],
-    "paths": { "@/*": ["./src/*"], "@testkit/*": ["../../packages/kit-testkit/src/*"] }
+    "paths": {
+      "@/*": ["./src/*"],
+      "@testkit/integration": ["../../packages/kit-testkit/src/integration.ts"],
+      "@testkit/unit": ["../../packages/kit-testkit/src/unit.ts"],
+      "@testkit/conformance": ["../../packages/kit-testkit/src/conformance/index.ts"],
+      "@testkit/conformance/*": ["../../packages/kit-testkit/src/conformance/*"],
+      "@testkit/fixtures/*": ["../../packages/kit-testkit/src/fixtures/*"],
+      "@testkit/setup/*": ["../../packages/kit-testkit/src/setup/*"]
+    }
   },
   "include": [
     "src/**/*",

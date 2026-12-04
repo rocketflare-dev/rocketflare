@@ -171,7 +171,7 @@ describe('the neutral side names no R2', () => {
     'apps/web/src/api/routes/files.ts',
     'apps/web/src/api/routes/ai-documents.ts',
     'apps/web/src/api/routes/uploads.ts',
-    'kit-core/org/internal/tenant-purge',
+    'kit-core/org/tenant-purge',
     'kit-ai/knowledge/documents/document-convert',
   ]
   /** A kit key's or an app path's text (`packages/kit-tools/src/repository/kit-files.mjs`), wherever the file is. */

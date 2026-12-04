@@ -147,11 +147,11 @@ import {
   wakeParent,
 } from '../children'
 import { withFanout } from '../fanout'
+import { attemptKeys, EffectKeyConflictError, effectKey } from '../keys'
 import { loopEventSink, recordingChatClient } from '../recording'
 import { createTurnJournal } from '../turns'
 import { checkRunVersion } from '../versions'
 import { createDecide } from './decisions'
-import { attemptKeys, EffectKeyConflictError, effectKey } from './keys'
 
 /** `step.do('execute', { retries: { limit } })` — the runtime counts attempts against the same number. */
 export const EXECUTE_RETRIES = 2

@@ -1360,6 +1360,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'conformance/units-hooks',
   // What the app's own tests build on (docs/plans/hybrid-kit-1-0-phase-b2.md, Q15): the app
   // under test as the setup files hand it in, the harness and every fixture they import.
+  'fixtures/agent-runs',
   'fixtures/ai',
   'fixtures/auth',
   'fixtures/bindings',
@@ -1515,13 +1516,9 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'testing/internal/storage',
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
-    'events/internal/event-deliver',
-    'observability/internal/otlp-fetch',
     'observability/internal/recorder',
     'org/internal/public-site-switch',
-    'org/internal/tenant-purge',
     'testing/internal/public-site-switches',
-    'units/internal/unit-hooks',
   ]),
   'kit-ai': Object.freeze([
     // The context database views kit-agents and the eval and test kits type against.
@@ -1588,7 +1585,6 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'runs/internal/artifacts',
     'runs/internal/subject',
     'runs/internal/visibility',
-    'runtime/internal/keys',
   ]),
   'kit-mcp': Object.freeze([
     // What the test kit's MCP and OAuth helpers seed.
@@ -1615,8 +1611,6 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
     'components/agents/fields/internal/schemaFields',
-    'components/agents/internal/inputSummary',
-    'components/agents/interrupts/internal/expiry',
     'components/shell/internal/ThemeToggle',
     'streams/internal/websocketClient',
     'streams/internal/websocketStore',
@@ -1637,7 +1631,6 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'guard/internal/kit-guard-rules',
     'plugins/internal/examples-lib',
     'plugins/internal/units',
-    'provision/internal/patch-toml',
     'provision/internal/plugin-resources',
     'repository/internal/manifest',
     'repository/internal/toml-lite',
@@ -1661,7 +1654,6 @@ export const INTERNAL_ENTRIES = Object.freeze({
   'kit-evals': Object.freeze([
     // What the kit's own tests reach across packages, and the app's conformance and scaffold
     // tests: kit-internal rather than private, never public (tests in their packages).
-    'internal/dataset',
   ]),
 })
 

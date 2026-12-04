@@ -8,8 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./conflict-chat": "./src/conflict-chat.ts",
-    "./facts": "./src/facts.ts",
-    "./internal/dataset": "./src/internal/dataset.ts"
+    "./facts": "./src/facts.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

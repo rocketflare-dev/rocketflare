@@ -171,6 +171,10 @@ export const KIT_ONLY = Object.freeze({
 export const SUBJECT = Object.freeze({
   // Drives routes only: the package whose routes and services it asserts.
   [`${T}/api/access-requests.test.ts`]: ['kit-core', 'access requests (org)'],
+  [`${T}/api/schema-supplements.test.ts`]: [
+    'kit-core',
+    'the SQL supplements, applied by the migrator',
+  ],
   [`${T}/api/activity.test.ts`]: ['kit-core', 'the activity feed'],
   [`${T}/api/ai-config-test-limit.test.ts`]: ['kit-ai', 'the model-config test route'],
   [`${T}/api/feature-flags.test.ts`]: ['kit-core', 'feature flags'],
@@ -352,13 +356,10 @@ export const KIT_TOOLS_FROM_KIT_ONLY = Object.freeze(
 )
 
 /**
- * Left where it is by this move: another slice moves it (`schema-supplements`, with the SQL
- * supplements' runner, to kit-core).
+ * Left where it is by this move: another slice moves it. Empty since the SQL supplements' test
+ * went to kit-core with its runner (`SUBJECT`).
  */
-export const LEFT = Object.freeze({
-  [`${T}/api/schema-supplements.test.ts`]:
-    'left for the SQL supplements slice, which owns this test and its module',
-})
+export const LEFT = Object.freeze({})
 
 /** Imports that are the harness, not the subject (rule 7). */
 export function isHarnessImport(target) {

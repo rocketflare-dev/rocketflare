@@ -44,13 +44,17 @@ to a kit rule: route and role conformance, RLS coverage, wrangler parity, the pl
 conformance runners, the driver suite), its **scaffold** tests (its own pages, assembly,
 registries, recordings and datasets) and its **examples'** tests (listed in their surfaces). An
 app's test imports the test kit only through its public entries (`@testkit/integration`,
-`@testkit/unit`, the conformance suites, `fixtures/`), never `internal/`. Every placement and its
+`@testkit/unit`, the conformance suites, `fixtures/`, `setup/`), never `internal/`: the `@testkit`
+alias resolves nothing else. Every placement and its
 rule is a row of `scripts/lib/test-homes.json` (kit repository only);
 `tests/kit-only/test-imports.test.ts` holds the import rule over every test, and holds every file
 under `apps/` (source too) to importing no kit-internal module of any package (a shrinking
-baseline, `tests/kit-only/fixtures/app-internal-imports-baseline.json`, lists the rest): an app
-reaches a package through its public entries, the bindings' fakes through
-`@rocketflare/kit-testkit/fixtures/bindings`.
+baseline, `tests/kit-only/fixtures/app-internal-imports-baseline.json`, names each remaining file
+with its reason): an app reaches a package through its public entries, the bindings' fakes through
+`@rocketflare/kit-testkit/fixtures/bindings`, an agent run step by step through
+`fixtures/agent-runs`, scripted models through `fixtures/ai` (`scriptChatClient`,
+`scriptDecisions`). A test whose subject is a package's own behaviour moves to that package; the
+app keeps the half about its own files.
 
 **Which packages' tests run.** In the kit repository, every package's. In an app, only the
 packages `.rocketflare.json` `ownership` records as patched or ejected (a copied-out file does

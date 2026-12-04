@@ -6,6 +6,9 @@
  * (`./test-app.ts`) and re-exported by `@testkit/integration`.
  */
 import type { SessionResponse, TenantSummary, User } from '@rocketflare/kit-contracts/identity/auth'
+import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
+import { buildAbility, packRules } from '@rocketflare/kit-core/permissions/internal'
+import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { KitUi } from '@rocketflare/kit-ui/kit-ui'
 import { QueryClient } from '@tanstack/react-query'
 import type { RenderOptions } from '@testing-library/react'
@@ -155,6 +158,78 @@ export function makeUser(overrides: Partial<User> = {}): User {
 
 export function makeTenant(overrides: Partial<TenantSummary> = {}): TenantSummary {
   return { id: IDS.tenant, name: 'Acme', slug: 'acme', role: 'owner', ...overrides }
+}
+
+/** What {@link sessionPermissions} packs: one person's place in the test tenant. */
+export interface SessionPermissionsOptions {
+  /** The tenant role; `null` for a person with no tenant. */
+  role: RegisteredRole | null
+  isGlobalAdmin?: boolean
+  /** The feature flags on for the session. */
+  features?: string[]
+  /** Default {@link IDS}`.user`. */
+  userId?: string
+}
+
+/**
+ * The packed permissions a session carries (`SessionResponse['permissions']`) for one person in the
+ * test tenant ({@link IDS}`.tenant`): compiled from `units`' role matrix and grants and packed, as
+ * the server packs them for `/auth/session`. Pass the app's units (`kit.units`): the session then
+ * holds what the app's own matrix gives that role.
+ */
+export function sessionPermissions(
+  units: readonly CoreUnit[],
+  { role, isGlobalAdmin = false, features = [], userId = IDS.user }: SessionPermissionsOptions
+): SessionResponse['permissions'] {
+  return packRules(
+    buildAbility(
+      {
+        role,
+        isGlobalAdmin,
+        features,
+        actor: { kind: 'person', via: 'session', userId, tenantId: IDS.tenant, role, groupIds: [] },
+      },
+      units
+    )
+  )
+}
+
+// ------------------------------------------------------------------ module state
+
+/**
+ * Put the kit UI's module-level state back as a fresh page has it: the query cache, the toasts,
+ * the realtime socket's state. The `ui` project shares one module registry per worker, so a file's
+ * toasts and socket state would otherwise reach the next file: call it in the ui setup's
+ * `afterEach`. Imports inside the call, so a test file's `vi.mock` applies first.
+ */
+export async function resetKitUiState(): Promise<void> {
+  const [{ queryClient }, { useToastStore }, { useWebSocketStore }] = await Promise.all([
+    import('@rocketflare/kit-ui/api/queryClient'),
+    import('@rocketflare/kit-ui/components/shared'),
+    import('@rocketflare/kit-ui/streams/internal/websocketStore'),
+  ])
+  queryClient.clear()
+  useToastStore.setState(useToastStore.getInitialState(), true)
+  useWebSocketStore.setState(useWebSocketStore.getInitialState(), true)
+}
+
+/**
+ * Hand the kit's realtime client a socket of the test's own (`factory`, called with the URL it
+ * would open) in place of the browser's `WebSocket`, for a page that subscribes to live updates.
+ * Returns the undo: it closes the client, gives it back the real `WebSocket` and resets the
+ * connection state. Call it in a `beforeEach`, and the undo in the `afterEach`.
+ */
+export async function fakeRealtimeSocket(factory: (url: string) => WebSocket): Promise<() => void> {
+  const [{ websocketClient }, { useWebSocketStore }] = await Promise.all([
+    import('@rocketflare/kit-ui/streams/internal/websocketClient'),
+    import('@rocketflare/kit-ui/streams/internal/websocketStore'),
+  ])
+  websocketClient.setFactory(factory)
+  return () => {
+    websocketClient.disconnect()
+    websocketClient.setFactory(null)
+    useWebSocketStore.getState().reset()
+  }
 }
 
 /** `{ items, pagination }` for a one-page list response. */

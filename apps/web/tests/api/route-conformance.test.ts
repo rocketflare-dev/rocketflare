@@ -14,37 +14,32 @@
  * seeds that write a unit's tables follow the same list (`composes`).
  */
 
-import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
-import { enqueueRun, parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
-import { overrideKnowledgeEntityTypesForTests } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import type { EntityTypeRegistration } from '@rocketflare/kit-ai/knowledge/facts/types'
 import { conversations, documentGroups, documents, messages } from '@rocketflare/kit-ai/schema'
-import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
-import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
-import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
-import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
-import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
-import { scriptPlatformChat } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { parkOnAsk, startRun } from '@rocketflare/kit-testkit/fixtures/agent-runs'
+import { scriptPlatformChat, seedChatTrace } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   bearerHeader,
   createTestApiKey,
   createTestGlobalAdmin,
+  createTestInvitation,
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
+  setTestFeature,
 } from '@rocketflare/kit-testkit/fixtures/auth'
-import { createTestEnv, testRuns } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { composes } from '@rocketflare/kit-testkit/fixtures/composition'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
-import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import {
   seedDocument,
   seedEntity,
   seedFact,
+  useKnowledgeEntityTypes,
 } from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
 import { connectMcp } from '@rocketflare/kit-testkit/fixtures/mcp'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
@@ -83,7 +78,7 @@ import { afterAll, beforeAll } from 'vitest'
 import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
-import { accessRequests, agentRuns, groups, groupTypes, teamInvitations } from '@/db/schema'
+import { accessRequests, agentRuns, groups, groupTypes } from '@/db/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()
@@ -130,8 +125,8 @@ const promotableTeam: EntityTypeRegistration = {
   labelColumn: groups.name,
   facts: z.object({ size: z.number() }),
 }
-beforeAll(() => overrideKnowledgeEntityTypesForTests(() => [promotableTeam]))
-afterAll(() => overrideKnowledgeEntityTypesForTests(null))
+beforeAll(() => useKnowledgeEntityTypes([promotableTeam]))
+afterAll(() => useKnowledgeEntityTypes(null))
 
 const original = AGENTS[FIXTURE_AGENT_B]
 beforeAll(() => {
@@ -185,17 +180,7 @@ const host: RouteHost = {
   ssoRequiredEmail: `someone@${SSO_DOMAIN}`,
   seed: {
     async trace(org) {
-      const tracer = tracerFor(cfg, { store: databaseSpanStore(db) })
-      let traceId = ''
-      await withAgentTrace(
-        'chat',
-        { tracer, tenantId: org.id, userId: owners.get(org.id), input: 'hi' },
-        async trace => {
-          traceId = trace.traceId
-        }
-      )
-      await tracer.flush()
-      return traceId
+      return seedChatTrace(db, env, { tenantId: org.id, userId: owners.get(org.id) })
     },
     async failedDocument(org) {
       const doc = await seedDocument(db, {
@@ -228,7 +213,7 @@ const host: RouteHost = {
     async knowledgeFacts(org, on) {
       const ownerId = owners.get(org.id)
       if (!ownerId) throw new Error('not an organisation of this host')
-      await setTenantOverride(db, contracts, 'knowledge-facts', org.id, on, ownerId)
+      await setTestFeature(db, 'knowledge-facts', org.id, on, ownerId)
     },
     async fact(org) {
       const ownerId = owners.get(org.id) ?? null
@@ -250,22 +235,12 @@ const host: RouteHost = {
     },
     async invitation(org) {
       const invitee = await createTestUser(db)
-      const token = randomToken(32)
-      const [row] = await db
-        .insert(teamInvitations)
-        .values({
-          tenantId: org.id,
-          email: invitee.email.toLowerCase(),
-          role: 'member',
-          tokenHash: await hashToken(token),
-          invitedByUserId: owners.get(org.id) ?? '',
-          expiresAt: new Date(Date.now() + 24 * 60 * 60 * 1000),
-          // Sent an hour ago: out of the resend cool-down.
-          lastSentAt: new Date(Date.now() - 60 * 60 * 1000),
-        })
-        .returning()
-      if (!row) throw new Error('no invitation')
-      return { id: row.id, token, invitee: await sessionFor(invitee.id) }
+      const { id, token } = await createTestInvitation(db, {
+        tenantId: org.id,
+        email: invitee.email,
+        invitedByUserId: owners.get(org.id) ?? '',
+      })
+      return { id, token, invitee: await sessionFor(invitee.id) }
     },
     async accessRequest() {
       const user = await createTestUser(db)
@@ -343,7 +318,7 @@ const host: RouteHost = {
     async knowledgeContext(org, on) {
       const ownerId = owners.get(org.id)
       if (!ownerId) throw new Error('not an organisation of this host')
-      await setTenantOverride(db, contracts, 'knowledge-context', org.id, on, ownerId)
+      await setTestFeature(db, 'knowledge-context', org.id, on, ownerId)
     },
     async entities(org) {
       const ownerId = owners.get(org.id) ?? null
@@ -398,23 +373,20 @@ const host: RouteHost = {
     async pendingAsk(org) {
       const userId = owners.get(org.id)
       if (!userId) throw new Error('not an organisation of this host')
-      const { run } = await enqueueRun(db, cfg, testRuns(env), {
-        units: testHost.units,
+      const { ref } = await startRun(env, db, {
         agents: agentDirectory,
         tenantId: org.id,
         agentKey: FIXTURE_AGENT_B,
         input: { topic: 'conformance' },
         userId,
+        claim: false,
       })
-      await db.update(agentRuns).set({ status: 'running' }).where(eq(agentRuns.id, run.id))
-      const ask = await requestInterrupt(db, {
-        tenantId: org.id,
-        runId: run.id,
+      const ask = await parkOnAsk(db, {
+        ...ref,
         key: 'go-ahead',
         spec: { kind: 'approval', message: 'Go ahead?' },
       })
-      if (!(await parkRun(db, org.id, run.id))) throw new Error('the run did not park')
-      return { runId: run.id, interruptId: ask.id }
+      return { runId: ref.runId, interruptId: ask.id }
     },
     async pastTheWindow(org, conversationId) {
       const long = 'x'.repeat(cfg.CHAT_HISTORY_MAX_CHARS)

@@ -2001,3 +2001,125 @@ but `deepImportIssue` lives in the sealed, unrenamed `kit-testkit`
   runs `kit:own <package> patch --save --apply`.
 - A plugin package (`packages/plugin-*`) is sealed by the guard already; `kit:own` and verify know
   only `kit-*` packages until the plugin engines move.
+
+---
+
+## As built: the app's kit-internal imports, and `@testkit` narrowed
+
+Built on `kit/b2-imports`, from `kit/1.0-phase-b` at `a582f10c`.
+
+**The baseline, 148 imports in 41 files, is now 17 in 7.** Each import was fixed one of four ways.
+
+- **The test moved, or split, to the package it tests.** The app kept the half about its own
+  files. Fourteen package tests are new or moved:
+  - `schema-supplements` moved to kit-core.
+  - Split to kit-core: the dispatch contexts' bindings, the runtime names (expectations now
+    derived from the slug), the units' import order, and a plugin's login methods.
+  - Split to kit-ai: tool egress and tool governance. Plugin check's governance findings went to
+    kit-tools.
+  - Split to kit-tools: the toml rules for a plugin's resources, over fixture plugins.
+  - Split to kit-ui: the run pages' field helpers.
+  - Split to kit-agents: a hand-built agent directory, the version-bump rule, and replay's pure
+    half.
+  - `scripts/lib/test-homes.json` records each as a `split` row. `LEFT` is now empty.
+- **A public test-kit fixture.**
+  - `fixtures/agent-runs` (new): `startRun`, `continueRun`, `answerRun`, `parkOnAsk`, `readRun`,
+    `recordingVersionProblem`.
+  - `fixtures/ai`: `scriptChatClient`, `scriptDecisions`, `AiError`, `seedChatTrace`, and the
+    decision types.
+  - `fixtures/auth`: `createTestInvitation`, `setTestFeature`.
+  - `fixtures/knowledge-facts`: `searchOrganisation`, `useKnowledgeEntityTypes`.
+  - `fixtures/plugins`: `installedPlugins`, `installedPluginVersions`, `installedPluginTomlIssues`.
+  - `fixtures/ui`: `sessionPermissions`, `resetKitUiState`, `fakeRealtimeSocket`.
+  - `fixtures/bindings` and `unit`: every binding fake by name, and the Workflow step fake.
+- **A public widening.** There are two:
+  - `actorRef` / `ActorRef` from `@rocketflare/kit-core/permissions/roles`.
+  - `toolProblems` / `ToolProblem` in `@rocketflare/kit-tools/dev/tool-egress`, which is what
+    the app's egress and governance checks now call.
+- **An unneeded import removed.** Examples: `KIT_NAME` and `APP_ROLE` were moved to their
+  package tests. `agent-runs.test` now asserts the schema itself, not the kit-ui conversion.
+
+**The 17 that remain** are named in
+`apps/web/tests/kit-only/fixtures/app-internal-imports-baseline.json`, each file with its reason.
+The cap is 17 imports in 7 files, and it may only fall.
+
+- `guidance-split`: the guard's rules. That is the guard slice's call.
+- `kit-manifest` (5): the rename, upgrader, recipe and test-plan internals over this checkout's
+  manifest.
+- `units` (5): the unit source scanner.
+- `contrast` and `kit-tokens` (3): the design contrast check and `KIT_TOKENS`.
+- `theme-names`: `THEMES`.
+- `agent-replay` (2): the example's own test, so it cannot move. It needs the replay engine and
+  `decideWithShapes`.
+
+Each is released by one public entry. Whether to add it is the owner's decision.
+
+**`@testkit` resolves only the test kit's public entries:** `integration`, `unit`,
+`conformance(/…)`, `fixtures/…` and `setup/…`.
+
+- This is set in four places: the app's tsconfig paths, its vitest alias (one anchored pattern),
+  and plugin check's `DECLARED_ENTRIES` / `DECLARED_PACKAGE_ENTRIES` (`TESTKIT_PUBLIC_ENTRIES`).
+- `testkit-alias.test.ts` pins both halves, and shows that `@testkit/internal/…` resolves to
+  nothing.
+- Measured before narrowing:
+  - The public plugins repository imports only `@testkit/integration` (59) and `@testkit/unit`
+    (29).
+  - The private one imports only those two as well (73).
+  - Neither uses a relative path into the test kit. No published plugin breaks.
+
+**The test kit's kit-internal edges.** It imports
+`kit-platform-cloudflare/testing/internal/{bindings,cloudflare-workers}` and `internal/invocation`.
+These were already kit-internal entries of that package. It also reads the engine internals its
+public fixtures wrap. Its README now lists both.
+
+**Nine modules became private.** These are kit-core's `event-deliver`, `otlp-fetch`,
+`tenant-purge` and `unit-hooks`, kit-agents' `keys`, kit-ui's `inputSummary` and `expiry`,
+kit-tools' `patch-toml`, and kit-evals' `dataset`.
+
+- The boundary rule drops a kit-internal entry that no other package reaches. Once their tests
+  moved home, nothing outside reached these nine.
+- Each left its `internal/` folder, and the layout writes the exports.
+- `cf-provision.sh` and `SETUP.md` name `patch-toml`'s new path.
+- `units:hooks` now lists kit-testkit as a caller.
+
+**Per-file test counts**, from the JSON reporters, before and after:
+
+- Totals went from 9,311 tests in 668 files to 9,315 in 680. Every moved test is accounted for.
+- The four new tests are:
+  - every tool the composed units offer is read (kit-ai egress);
+  - the inventory pins `core` first and `refuse` (kit-ai governance);
+  - the kit's module list now includes `@/kit` (kit-core import order);
+  - the dispatch-bindings type test.
+- The one red file in the after run was `package-readmes`: kit-evals' README still named
+  `internal/`. It was fixed in `f58dff15`.
+
+**Proofs.**
+
+- On this branch, `pnpm gate` is green, and so are each of the following:
+  - `kit:ledger --check`
+  - `--registries`
+  - `kit:boundaries`
+  - `kit:thin-pages`
+  - the plugin-api doc check
+  - `release-check --unreleased --base kit/1.0-phase-a`, which asked for no porting note
+  - `plugin check example-feature`, plus the example plugin's own tests: 54 api, 13 config and
+    8 ui
+  - gitleaks
+- A renamed scratch copy under `/tmp`, made as `kit.yml` makes one (`my-app`), failed one test.
+  That failure was already in the base, not caused by this slice:
+  - In `tests/config/plugins.test.ts`, `deepImportIssue('…', '@my-app/plugin-orders/api/routes')`
+    returns null.
+  - The rename rewrites the test's scope, but the sealed `source-roots.mjs` keeps
+    `PACKAGE_SCOPE = '@rocketflare/'`.
+  - Restoring the base `surface.mjs` in the copy did not change the result.
+  - With that literal put back in the scratch copy only, its gate was green.
+  - It stayed green after `pnpm examples remove` of feature-chat and feature-knowledge, with the
+    five examples that need them (the command refuses less), and `db:generate`: 0 failures.
+- The copy's test database (`my_app_test_fa7d0759`) was dropped by name, and the copy deleted.
+
+**For the owner.**
+
+- The two public widenings above.
+- Whether to give the seven survivors their public entries: a unit-check and a contrast-check
+  entry in kit-tools, `THEMES`, a replay helper in the test kit, and the manifest checks.
+- The renamed copy's plugin-scope bug in `source-roots.mjs`, which this slice did not fix.
