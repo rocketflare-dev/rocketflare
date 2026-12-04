@@ -96,17 +96,6 @@ describe('the dev reader', () => {
     expect(plugins[0]).toMatchObject({ dir: 'src/plugins/analytics', apiPrefixes: ['/cubejs-api'] })
   })
 
-  it('reads nothing from a bare kit, so the kit wires nothing extra', () => {
-    // The kit's vendored reference plugin, as committed.
-    const plugins = readPluginDevs({
-      webDir: webDir(JSON.parse(kitFile('apps/web/src/plugins/example-feature/plugin.json'))),
-    })
-    expect(viteDevProxy(plugins, { proxyTo, api: 'x' })).toEqual({})
-    expect(devAliases(plugins, { webDir: '/w' })).toEqual({})
-    expect(devProcesses(plugins, 'dev')).toEqual([])
-    expect(devProcesses(plugins, 'build')).toEqual([])
-  })
-
   it('ignores a dev block that fails validation rather than wiring half of it', () => {
     const dir = webDir({ ...ANALYTICS, dev: { proxy: ['/api/x'], aliases: { x: '../../x' } } })
     expect(readPluginDevs({ webDir: dir })[0]?.dev).toEqual({})

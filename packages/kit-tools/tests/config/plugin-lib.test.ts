@@ -1321,8 +1321,6 @@ describe('the plan as JSON', () => {
  * finding carries the edit.
  */
 describe('the audit', () => {
-  const anchorFile = 'apps/web/src/plugins/example-feature/plugin.json'
-
   it('renders a finding as file, place, problem and the exact edit', () => {
     expect(
       renderDiagnostic({
@@ -1343,12 +1341,9 @@ describe('the audit', () => {
     const nested = ['{', '  "tables": "decoy",', '  "schema": {', '    "tables": []', '  }', '}']
     // The decoy is what a naive search for `"tables"` would answer, and it is the wrong line.
     expect(jsonKeyLine(nested.join('\n'), 'schema.tables')).toBe(4)
-    expect(jsonKeyLine(read(anchorFile), 'id')).toBe(2)
-    expect(jsonKeyLine(read(anchorFile), 'nope')).toBeNull()
-  })
-
-  it("passes the kit's own reference manifest", () => {
-    expect(pluginManifestProblems(JSON.parse(read(anchorFile)))).toEqual([])
+    const manifest = '{\n  "id": "orders",\n  "version": "0.1.0"\n}'
+    expect(jsonKeyLine(manifest, 'id')).toBe(2)
+    expect(jsonKeyLine(manifest, 'nope')).toBeNull()
   })
 
   it('names the FIELD and its legal values, never "invalid manifest"', () => {
@@ -1425,9 +1420,8 @@ describe('the audit', () => {
    * cannot*. Neither `plugins.test.ts` nor `helpers/plugins.ts` mentioned isolation at all, so the
    * one area the kit treats as non-negotiable had no enforcement whatsoever.
    */
-  it("accepts the reference plugin's isolation test and refuses a stub", () => {
-    const real = read('apps/web/src/plugins/example-feature/tests/api/routes/notes.test.ts')
-    expect(isolationEvidence(real).ok).toBe(true)
+  it('refuses a stub isolation test', () => {
+    // The reference plugin's own test passes it (`tests/kit-only/reference-plugin-manifest.test.ts`).
     // Two signals, because either alone is noise. Naming the property proves nothing on its own…
     expect(isolationEvidence("describe('tenant isolation', () => {})").ok).toBe(false)
     // …and creating two organisations proves nothing without a case that contrasts them.
@@ -2253,8 +2247,8 @@ describe('the audit', () => {
       )
     }
     const problems = pluginManifestProblems({
-      ...JSON.parse(read(anchorFile)),
       id: 'sites',
+      version: '0.1.0',
       events: ['sites.form.submitted', 'kit.agent.started', 'crm.lead', 'sites.form.submitted'],
     })
       .filter(p => p.field === 'events')
