@@ -125,7 +125,9 @@ A kit package's tests live in it, `packages/<id>/tests/{api,ui,config}`, and run
 projects beside the app's (kit-cli's run in `apps/cli`, kit-evals' in `apps/evals`). A test
 reaches its own package by a relative path and another package only by its public or `internal/`
 entries; `tests/kit-only/test-imports.test.ts` holds that. Each package README's "Testing it"
-names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`.
+names its commands, e.g. `pnpm test api config packages/kit-mcp/tests`. Here every package's
+tests run; a copy collects only the packages it patched or ejected (`gate/test-tiers` in
+kit-tools, `docs/CONCEPTS.md` §4), so the "Gate on a renamed copy" jobs run the app's tests alone.
 
 ```bash
 pnpm test                       # every package
