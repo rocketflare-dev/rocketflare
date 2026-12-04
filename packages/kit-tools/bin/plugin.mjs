@@ -4301,7 +4301,7 @@ function withActualUses(pj, dir, id) {
   if (existsSync(dir)) walkCode('')
   let actual = {}
   try {
-    actual = usesOfSources(sources)
+    actual = usesOfSources(sources, { packages: true })
   } catch {}
   const declared = pj?.uses && typeof pj.uses === 'object' ? pj.uses : {}
   const uses = {}
