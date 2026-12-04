@@ -350,21 +350,55 @@ describe('the loop guard', () => {
     }
     define(FIXTURE_AGENT, originalA, async () => ({ ok: true }), [followsItself])
     define(FIXTURE_AGENT_B, originalB, async () => ({ ok: true }))
-    let run = await start(env, o.tenantId, o.memberId)
+    // The chain joined one link below the limit: the settle that started the first run here is
+    // recorded at depth MAX - 2, as the earlier links (each one deeper; the test above shows the
+    // first is 0) would have left it. Driving every link from 0 repeated the same hop nine times
+    // where two runs hold the rule: one deeper than its trigger, and the one at the limit stops.
+    const [earlier] = await db
+      .insert(pluginEvents)
+      .values({
+        tenantId: o.tenantId,
+        name: KIT_RUN_SETTLED_EVENT,
+        source: 'kit',
+        payload: {
+          runId: crypto.randomUUID(),
+          agentKey: FIXTURE_AGENT,
+          domain: 'fixture',
+          status: 'succeeded',
+          requestedByUserId: o.memberId,
+          subject: LEAD,
+          parentRunId: null,
+          trigger: null,
+          depth: RUN_FOLLOW_UP_MAX_DEPTH - 2,
+        },
+      })
+      .returning()
+    if (!earlier) throw new Error('no event')
+    let { run } = await enqueueRun(db, loadConfig(env), testRuns(env), {
+      units: testHost.units,
+      agents: agentDirectory,
+      tenantId: o.tenantId,
+      agentKey: FIXTURE_AGENT,
+      input: { text: 'again' },
+      userId: o.memberId,
+      subject: LEAD,
+      trigger: { event: KIT_RUN_SETTLED_EVENT, eventId: earlier.id },
+    })
     const chain = [run.id]
-    for (let i = 0; i <= RUN_FOLLOW_UP_MAX_DEPTH + 1; i++) {
+    const depths: unknown[] = []
+    for (let i = 0; i <= 2; i++) {
       await drive(env, run.id, o.tenantId)
       const [event] = await settledEvents(o.tenantId, run.id)
+      depths.push((event?.payload as { depth?: number } | undefined)?.depth)
       await deliverEvents(env, db)
       const [next] = await followUps(o.tenantId, event?.id ?? '')
       if (!next) break
       chain.push(next.id)
       run = next
     }
-    // Depths 0 … MAX: the run at the limit settles and starts nothing.
-    expect(chain).toHaveLength(RUN_FOLLOW_UP_MAX_DEPTH + 1)
-    const [last] = await settledEvents(o.tenantId, chain.at(-1) ?? '')
-    expect(last?.payload).toMatchObject({ depth: RUN_FOLLOW_UP_MAX_DEPTH })
+    // MAX - 1 starts its follow-up at MAX, which settles and starts nothing.
+    expect(chain).toHaveLength(2)
+    expect(depths).toEqual([RUN_FOLLOW_UP_MAX_DEPTH - 1, RUN_FOLLOW_UP_MAX_DEPTH])
   })
 })
 

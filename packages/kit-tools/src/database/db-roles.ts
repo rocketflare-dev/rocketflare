@@ -96,6 +96,8 @@ export interface ApplyDbRolesOptions {
    * starting, or one dropped connection, must not fail the whole run.
    */
   maxAttempts?: number
+  /** The pause between those attempts (default 1 s). Tests only: a few ms, never real seconds. */
+  retryDelayMs?: number
   /**
    * The role to create (default `APP_ROLE`). Tests only: a throwaway name, so a test that races
    * first-ever runs never alters the role every other checkout on the server is using.
@@ -163,7 +165,7 @@ export async function applyDbRoles(options: ApplyDbRolesOptions = {}): Promise<A
 
   const url = directHost(databaseUrl)
   const env = options.env ?? process.env
-  await waitForDatabase(url, env, options.maxAttempts ?? 15, log)
+  await waitForDatabase(url, env, options.maxAttempts ?? 15, log, options.retryDelayMs)
   const loginWorks =
     wantsRole && appDatabaseUrl ? await credentialWorks(directHost(appDatabaseUrl), env) : false
   const sql = openScriptSql(url, env)

@@ -123,6 +123,12 @@ function recorder() {
 }
 
 /** A clock the loop cannot outrun: every `sleep` advances it, so the caps are reached in ticks. */
+/**
+ * The idle cap the silence tests run to: past two heartbeats, as the real five minutes are, in ~35
+ * ticks of real tail queries rather than ~170 (the behaviour is what happens AT the cap).
+ */
+const IDLE_CAP_MS = 2 * RUN_STREAM_HEARTBEAT_MS + RUN_STREAM_POLL_MS
+
 function fakeClock(start = 0) {
   let t = start
   return {
@@ -357,11 +363,10 @@ describe('the loop', () => {
     const run = await makeRun(db, a.tenant.id, a.user.id, 'running')
     const rec = recorder()
     const clock = fakeClock()
-    const outcome = await runStreamBody(
-      { db, tenantId: a.tenant.id, run, afterSeq: 0 },
-      rec.sink,
-      clock
-    )
+    const outcome = await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, {
+      ...clock,
+      idleCapMs: IDLE_CAP_MS,
+    })
     expect(outcome).toBe('idle_cap')
     expect(rec.events().map(e => e.type)).toEqual(['RUN_STARTED', 'STATE_SNAPSHOT'])
     expect(rec.text).not.toContain('RUN_ERROR')
@@ -434,11 +439,14 @@ describe('the loop', () => {
     const run = await makeRun(db, a.tenant.id, a.user.id, 'running')
     const rec = recorder()
     const clock = fakeClock()
-    await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, clock)
+    await runStreamBody({ db, tenantId: a.tenant.id, run, afterSeq: 0 }, rec.sink, {
+      ...clock,
+      idleCapMs: IDLE_CAP_MS,
+    })
     expect(rec.text).toContain(': ping')
     // One every RUN_STREAM_HEARTBEAT_MS of silence, not one per tick.
     const pings = rec.text.split(': ping').length - 1
-    expect(pings).toBeLessThanOrEqual(Math.ceil(RUN_STREAM_IDLE_CAP_MS / RUN_STREAM_HEARTBEAT_MS))
+    expect(pings).toBeLessThanOrEqual(Math.ceil(IDLE_CAP_MS / RUN_STREAM_HEARTBEAT_MS))
     expect(pings).toBeGreaterThan(0)
   })
 
@@ -470,7 +478,7 @@ describe('the loop', () => {
     const outcome = await runStreamBody(
       { db, tenantId: a.tenant.id, run, afterSeq: 0, accept: PROTO_ACCEPT },
       rec.sink,
-      fakeClock()
+      { ...fakeClock(), idleCapMs: IDLE_CAP_MS }
     )
     expect(outcome).toBe('idle_cap')
     // A protobuf payload may well contain a `:` byte; what must never appear is the COMMENT frame.

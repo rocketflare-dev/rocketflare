@@ -283,17 +283,23 @@ describe('the AI, budget and MCP routes', () => {
   })
 
   it("answer another tenant's id exactly as an absent one", async () => {
-    for (const role of ROLES) {
-      const c = cookies[role]
-      expect(await answer(get(`/api/chat/conversations/${foreignConversationId}`), c)).toBe(NF)
-      expect(await answer(del(`/api/chat/conversations/${foreignConversationId}`), c)).toBe(NF)
-      expect(
-        await answer(
-          post(`/api/chat/conversations/${foreignConversationId}/messages`, { content: 'hi' }),
-          c
+    // Every probe is refused and changes nothing, so they are asked together.
+    const foreign = [
+      get(`/api/chat/conversations/${foreignConversationId}`),
+      del(`/api/chat/conversations/${foreignConversationId}`),
+      post(`/api/chat/conversations/${foreignConversationId}/messages`, { content: 'hi' }),
+    ]
+    const seen = await Promise.all(
+      ROLES.flatMap(role =>
+        foreign.map(
+          async probe =>
+            `[${role}] ${probe.method} ${probe.path} ${await answer(probe, cookies[role])}`
         )
-      ).toBe(NF)
-    }
+      )
+    )
+    expect(seen).toEqual(
+      ROLES.flatMap(role => foreign.map(probe => `[${role}] ${probe.method} ${probe.path} ${NF}`))
+    )
     expect(
       await answer(
         put('/api/ai/agent-models/chat', { aiConfigId: foreignChatConfigId }),
@@ -306,14 +312,20 @@ describe('the AI, budget and MCP routes', () => {
   })
 
   it('are dark, for every role and before any ability, where the feature is off', async () => {
-    for (const cookie of darkCookies) {
-      for (const probe of DARK) expect(await answer(probe, cookie)).toBe('404 feature_disabled')
-    }
+    // Every probe is refused before it reads anything, so they are asked together.
     const off = createTestEnv()
-    for (const role of ROLES) {
-      for (const probe of DARK_MCP) {
-        expect(await answer(probe, cookies[role], off)).toBe('404 feature_disabled')
-      }
-    }
+    const asks = [
+      ...darkCookies.flatMap((cookie, i) =>
+        DARK.map(probe => ({ who: `dark #${i + 1}`, probe, cookie, env }))
+      ),
+      ...ROLES.flatMap(role =>
+        DARK_MCP.map(probe => ({ who: role, probe, cookie: cookies[role], env: off }))
+      ),
+    ]
+    const label = (a: (typeof asks)[number]) => `[${a.who}] ${a.probe.method} ${a.probe.path}`
+    const seen = await Promise.all(
+      asks.map(async a => `${label(a)} ${await answer(a.probe, a.cookie, a.env)}`)
+    )
+    expect(seen).toEqual(asks.map(a => `${label(a)} 404 feature_disabled`))
   })
 })
