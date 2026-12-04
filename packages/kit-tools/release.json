@@ -1261,7 +1261,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "3619d19c95791dd89e36bc8f21cd60c8ae23cb18d841ca4abf6479d19d4bf771",
+      "digest": "602e583e30f9139b062bab0973126167e15af28748d6e493b15be91507378422",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1497,7 +1497,7 @@
         "tests/config/fixtures/plugin-package.ts": "48f10731c9d3426585c3e2f27ab4751ee526207d230ec3d0009ab46df88ae78e",
         "tests/config/fixtures/plugin-repo.ts": "85b6c3ae31d250bcd61e2e91d0ff5cecca9dcefa6fba557d41df9ce2fa53bd15",
         "tests/config/fixtures/sealed-tree.ts": "cb4064218eb1be2270045b661b8f49675d845d6cf7244777c8af6bb087a87776",
-        "tests/config/fixtures/upgrade-kit.ts": "aac6f142457adca9964352c47b2c1f9123c23f3d4fe50a36685032f456ab2885",
+        "tests/config/fixtures/upgrade-kit.ts": "6d2ac4db84894795cf5edddf5a5e878ed280773a305ef650421925e7a36b5422",
         "tests/config/fixtures/upgrade-run.ts": "4bf66f4ff1706a7f3ca79a6f33335e27bbe31df5613655265b26019761094920",
         "tests/config/fixtures/wrangler.staging.toml": "7bcad30d8832157ac13d72caf2ba10f726b08d6885eef71b202d19d7c3e654f0",
         "tests/config/fixtures/wrangler.toml": "4dac64d9cd70b49b3299e8dafd4bdacdf9f7a841c0fe66cbd509e2f698bd70cf",
