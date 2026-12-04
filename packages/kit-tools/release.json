@@ -142,7 +142,7 @@
     "kit-ai": {
       "name": "@rocketflare/kit-ai",
       "version": "0.52.3",
-      "digest": "aaaeb10e0b0c7af33fa49527388e2edd4f61d11c5cca7562292f1fdaf1d66896",
+      "digest": "bb67888a3a5f545b508dda9593761f8f59eb031302c8f94de65007ee40948f15",
       "dependencies": {
         "@ag-ui/encoder": "1.0.4",
         "@anthropic-ai/sdk": "1.3.0",
@@ -286,7 +286,7 @@
         "tests/api/agent-tools.test.ts": "1b4d492e539faa0915669d07b1c556304314f3ed3689a423a45dc37b5d30c0a0",
         "tests/api/agui-run.test.ts": "2a6a209d6e5c71a88b0f94424dd2d20e3d573c6982ea730686078ef1a3d54e46",
         "tests/api/ai-config-rules.test.ts": "c24fa26e8b438f6f18af87cdf04855173c6db41c075cf92f043a4248fea00101",
-        "tests/api/ai-config-test-limit.test.ts": "24abcb326cdc48855b8db5a6810fbcefc41b2f2b03a4f7790dc68acab74243bf",
+        "tests/api/ai-config-test-limit.test.ts": "c04565fd96a34e4ba74c7f081eccd0b480419c210b1b197f0b416603404ba138",
         "tests/api/ai-config.test.ts": "59900898d50112b5ba11326e4ad9e40c3e6bc19155960c864c386e8fd6861590",
         "tests/api/ai-prompt-models-rules.test.ts": "a1df83242749504a52b8fc23587856d9960695fe6360436c04f15956c8066b40",
         "tests/api/ai-prompts.test.ts": "7e7730acb65584ed3a451e6b49e9858eade3b913ae357154b778ab15b6518166",
@@ -556,7 +556,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "70210f2f4e71e4a876b804bf584050b027c93effa57a76073471742932abb212",
+      "digest": "60b38d7b3190e449897de8758869b563bc200ccc4f36a758c3ea28a817c275a8",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -819,7 +819,7 @@
         "tests/api/plugin-request-ctx.test.ts": "8fdad1e0efb341a0bfb80b5bc21c163e4d23d7fc67612690c251ce8143350c2c",
         "tests/api/plugin-resolve-owner-tenant.test.ts": "40251bc69b7aaaff02a0e57b901aad8e7fceca515affae94501a40b4ea3996a5",
         "tests/api/plugin-tenant-status-hook.test.ts": "a2d4b96492b4afd9d9af7bfced55e5bfa7303daaea71db5d42a17e77bd741e19",
-        "tests/api/rate-limit.test.ts": "78b33402e6d79434c3b32f63942fe47bd7ca34a0eacbe2f1aa3ae3561214f0b3",
+        "tests/api/rate-limit.test.ts": "49621952a9c7cd8a176a5d5c4632c287d0ac70f45a564c4e35a2ecbad1ff1d00",
         "tests/api/realtime-nudges.test.ts": "912286a4c31351904374f736adb6c8e41b2810f09b7bc8a669046a1599a29cc7",
         "tests/api/role-rules-authority.test.ts": "80c0a91cd51804e677aeea11c58873534eec2ba98a3c28cb2b048e34cd140d44",
         "tests/api/role-rules-backstops.test.ts": "ef500271d397c904f5c21b6e7f3b47526b9f0a2d56c02179f0317bb4e135c4b2",

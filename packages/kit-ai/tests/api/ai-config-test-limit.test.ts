@@ -66,8 +66,10 @@ describe('POST /api/ai/config/test rate limit', () => {
   it('limits nothing without the KV binding', async () => {
     const env = createTestEnv({ RATE_LIMIT_KV: undefined })
     const { cookie } = await admin()
-    for (let i = 0; i < 12; i++) {
-      expect((await probe(cookie, '198.51.100.23', env)).status).toBe(404)
-    }
+    // Nothing is counted, so the order cannot matter: the twelve are sent together.
+    const answers = await Promise.all(
+      Array.from({ length: 12 }, async () => (await probe(cookie, '198.51.100.23', env)).status)
+    )
+    expect(answers).toEqual(Array(12).fill(404))
   })
 })

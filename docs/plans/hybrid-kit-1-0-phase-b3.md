@@ -1345,3 +1345,66 @@ under 600 ms. `kit:verify` took 45 ms over the fixture. The `config` project has
   manifest lists the plugin folder" was proved on the fixture only.
 - No copy was upgraded across a real kit release with a plugin installed; only the fixture's
   local kit releases were.
+
+## As built: slow api tests (`kit/b3-slow`, 2026-12-04)
+
+**What was found.** Every slow api test was busy, not idle, except three kinds of real waiting.
+A request through the test app costs about 16 ms on a quiet machine: a fresh Postgres connection
+(about 7 ms: the `HYPERDRIVE` stub hands postgres.js a direct URL, so every request forks a
+backend, where Hyperdrive would hand out a pooled one), about six queries and about 5 ms of CPU.
+The slow tests were matrices that sent 20 to 150 such requests or reads one after another.
+
+- **A production defect, fixed.** Hono's `/x/*` also matches `/x`, and `apps/web/src/api/index.ts`
+  registered each mount's middleware on both, so a request to a mount's own path (every list
+  route) ran auth twice: 9 queries where 6 do (an API key: 17 where 10 do), and the unit door, the
+  feature gate, a public mount's rate limit (`mountPublicRoutes`) and `/oauth/consent`'s limit
+  twice. Now `${prefix}/*` alone; `tests/api/mount-middleware-once.test.ts` asks the router
+  whether any middleware matches twice; porting note `mount-middleware-once.md`.
+- **Real waiting, replaced by an injected limit** (the pattern `testing.md` names):
+  `waitForDatabase(…, retryDelayMs)` and `applyDbRoles({ retryDelayMs })` (the retry tests slept
+  5 s); `runStreamBody`'s `idleCapMs` (the idle-cap and heartbeat tests walked ~170 real polls to
+  the 5-minute cap; now ~35). Both default to the production value.
+- **The depth-limit test** drove nine full runs (about 65 queries and three connections each:
+  claim, execute, finish, the subject nudges, the settled event, its delivery) from depth 0. It now
+  seeds the settled event that started the chain at `RUN_FOLLOW_UP_MAX_DEPTH - 2` and drives two
+  runs: the first starts its follow-up one deeper, the one at the limit starts nothing. Checked by
+  mutation: `>=` changed to `>` in `startFollowUp` fails it. That depth 0 is where a chain starts
+  is asserted by the first test of the file.
+- **Matrices send independent work together**: `roles-surfaces` (`memberCan` reads the membership
+  afresh per check: 144 serial reads a case), `rules-sql-agreement` and the roles conformance
+  suite's D1 (one SQL read per role, action and subject), the owner-of-record and run-access pins
+  (each case's requests act on rows of their own), `ai-routes-guards`' refusals, and the two
+  "no limit without KV" tests. Seeds there are one insert per table.
+
+**Measured** (vitest JSON reporter, `apps/web`, `vitest run --project api --project api-isolated
+--project api-fixtures <files>`, the base and this branch run back to back). The ten touched files,
+load 18 to 20: summed 141.9 s → 41.4 s, and the base TIMED OUT `roles-surfaces` "owner" (5 s);
+the same case after: 665 ms. Again at load 15 to 18: 56.7 s → 33.5 s. Per test at load 18 to 20,
+before → after: roles-surfaces owner 5003 → 665 ms, run-access-pins owner/cookie 3672 → 701,
+owner-of-record owner/cookie 3478 → 329, depth limit 3348 → 692, idle cap 2922 → 219,
+`applyDbRoles waits` 2578 → 253, `waitForDatabase rides out` 2050 → 43, ai-routes-guards dark
+1323 → 171, rules-sql generated matrix 3 1372 → 44. Whole api project: 46 s wall, 299 s summed at
+load 12 (base); the back-to-back pair at load 14 rising to 20 was 40 s / 304 s (base) and 49 s /
+369 s (this branch) — the load rose during the second run, so that pair says nothing either way.
+
+**Gates.** Three `pnpm gate` runs while the two other agents were gating: green at load 11 to 20;
+red at load 17 rising to 39 (28 tests in nine files timed out in the same minute, among them a
+case that takes 66 ms alone); green at load 19 to 35. A fourth, after the last two test changes, green at load 15 to 25. Every failed test, timed alone at load 22,
+took 66 to 506 ms.
+
+**What later slices must know.**
+
+- The gate-2 stall is not explained: it hit every file at once; the Postgres log for that minute shows no connection refusal and no
+  error beyond the suites' expected ones (lock waits are not logged). The best remaining lever is the connection per request: a
+  local pooler in front of the test Postgres (what Hyperdrive is in production) for the
+  `HYPERDRIVE` stub's URL. Not built: it is a compose, CI and porting change of its own.
+- Not fixed, because the suite calls the host's own callbacks and running them concurrently would
+  change what a host may assume: the roles conformance suite's D2 and D3 (one organisation per
+  role, 0.5 to 2.5 s under load) and route conformance's X7.
+- Still over 1 s under load 19, busy rather than idle: multi-step scenarios (knowledge extraction,
+  MCP OAuth flows, agent replay, the example agents). A run costs about 65 queries: the subject
+  nudge re-reads the run's audience (about four queries) on every state change, and budget and
+  requester checks re-read the feature flags about six times a run. Reported, not changed.
+- In `config` and `kit-only`, only the child-process tests are over 1 s (up to 11 s, under the
+  20 s `PROCESS_TEST_TIMEOUT`), and in `ui` two first-in-file tests (1.5 s and 2 s at load 15,
+  module import).
