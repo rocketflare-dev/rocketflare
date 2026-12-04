@@ -14,6 +14,9 @@ export const UNDO_TEST_DATABASE: string
 export const AUTHENTICATION: string
 export const RUNS_CODE_HEADING: string
 export const RUNS_CODE_INTRO: string
+export const PLUGINS_HEADING: string
+export const PLUGINS_INTRO: string
+export function pluginLines(plan: Pick<UpgradePlan, 'plugins' | 'to'>): string[]
 export function runsCodeLines(
   entries: UpgradePlan['runsCode'],
   at?: (path: string) => string

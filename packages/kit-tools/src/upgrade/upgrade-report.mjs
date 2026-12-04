@@ -79,6 +79,24 @@ export function runsCodeLines(entries, at = p => code(p)) {
   return out
 }
 
+/** The heading of the plugins section, in the report and the plan's output. */
+export const PLUGINS_HEADING = 'Installed plugins'
+export const PLUGINS_INTRO =
+  "A kit upgrade never writes a plugin package or its row in the lock. Each installed plugin is checked against the release's kit members before anything is written: one that uses a member the release removed or broke refuses the upgrade until it is upgraded, ejected or removed."
+
+/** One line per installed plugin: its fit with the release, the members named where it fails. */
+export function pluginLines(plan) {
+  return (plan.plugins ?? []).map(p => {
+    const name = `${p.id}${p.version ? ` ${p.version}` : ''} (${code(`packages/${p.package}`)})`
+    if (p.status === 'compatible') return `- ${name}: fits ${plan.to}`
+    if (p.status === 'ejected') return `- ${name}: ejected, not compared (${p.reason})`
+    if (p.status === 'cannot-compare')
+      return `- ${name}: warning, cannot compare: ${p.reason ?? 'no reason given'}`
+    const members = p.members.map(m => `${code(m.member)} (${m.change})`).join(', ')
+    return `- ${name}: does not fit ${plan.to}${members ? `: ${members}` : ''}${p.reason ? ` (${p.reason})` : ''}`
+  })
+}
+
 /** The report as Markdown. `diffDir` is where the diffs it names were written, relative to root. */
 export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   const at = p => code(`${diffDir}/${p}`)
@@ -98,6 +116,8 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
       if (r.details.length) out.push('```', ...r.details, '```', '')
       if (r.ways.length) out.push('Ways out:', '', ...list(r.ways, w => w), '')
     }
+    const plugins = pluginLines(plan)
+    if (plugins.length) out.push(`## ${PLUGINS_HEADING}`, '', PLUGINS_INTRO, '', ...plugins, '')
     return `${out.join('\n').trimEnd()}\n`
   }
   if (plan.status === 'plan') {
@@ -130,6 +150,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
   }
   // First of the classes: these run on their own once written, so they are read before the rest.
   section(RUNS_CODE_HEADING, runsCodeLines(plan.runsCode ?? [], at), RUNS_CODE_INTRO)
+  section(PLUGINS_HEADING, pluginLines(plan), PLUGINS_INTRO)
   const p = plan.packages
   section('Sealed packages replaced', [
     ...list(

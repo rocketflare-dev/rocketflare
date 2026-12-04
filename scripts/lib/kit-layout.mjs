@@ -1158,6 +1158,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/runs-code.mjs':
         'the scaffold files that run code without the app importing them (hooks, workflows, scripts, containers), by rule, for `kit:upgrade`’s report',
       'upgrade/runs-code.d.mts': 'with its module',
+      'upgrade/plugin-compat.mjs':
+        '`kit:upgrade`’s question to each installed plugin package: does it fit the target release (the kit members it uses, by signature hash)',
+      'upgrade/plugin-compat.d.mts': 'with its module',
     },
   },
 

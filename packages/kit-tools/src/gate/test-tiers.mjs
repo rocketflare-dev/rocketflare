@@ -1,10 +1,13 @@
 /**
- * Which kit packages' tests this repository runs (docs/CONCEPTS.md §4, "Package tests").
+ * Which sealed packages' tests this repository runs (docs/CONCEPTS.md §4, "Package tests").
  *
- * A kit package (`packages/kit-*`) keeps its tests in `packages/<id>/tests/<kind>/`, and they run
- * in the app's own vitest projects, because the app is the host they drive. Which packages:
+ * A sealed package (`packages/kit-*`, and an installed plugin's `packages/plugin-*`) keeps its
+ * tests in `packages/<id>/tests/<kind>/`, and they run in the app's own vitest projects, because
+ * the app is the host they drive. Which packages:
  *
  * - in the kit repository (`.rocketflare.json` `app` is null), every package;
+ * - a plugin package the app wrote itself (no release manifest, no lock row) is not in the tiers:
+ *   it is the app's, so Biome lints it, and its tests are the plugin tooling's to collect;
  * - in an app, only the packages it has taken over: an `ownership` record with mode `patch` or
  *   `eject`. A sealed package's tests ran when the kit released it, so the app does not collect
  *   them. A `copy-out` record names one file the app copied into its own tree; the package stays
@@ -23,8 +26,14 @@
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
 import { OWNERSHIP_MODES, ownershipProblems, PACKAGE_MODES } from '../upgrade/ownership.mjs'
-import { SEALED_PACKAGE_RE } from '../upgrade/release-manifest.mjs'
+import {
+  classifyPluginFolders,
+  packageKindOf,
+  SEALED_PACKAGE_RE,
+  sealedPackageFolders,
+} from '../upgrade/release-manifest.mjs'
 
 // The record's one schema lives with its reader and writer; these two stay exported here, where
 // the app's own tests first found them.
@@ -54,14 +63,35 @@ export const TYPECHECK_PROGRAMS = Object.freeze([
 
 export const BIOME_CONFIG = 'biome.json'
 
-/** The kit packages in `root`, sorted: every `packages/kit-*` folder. */
+/** The kit packages in `root`, sorted: every `packages/kit-*` folder (no plugin package). */
 export function kitPackages(root) {
   const dir = path.join(root, 'packages')
   if (!existsSync(dir)) return []
   return readdirSync(dir, { withFileTypes: true })
-    .filter(e => e.isDirectory() && SEALED_PACKAGE_RE.test(e.name))
+    .filter(e => e.isDirectory() && packageKindOf(e.name) === 'kit')
     .map(e => e.name)
     .sort()
+}
+
+/**
+ * The sealed packages whose tests the tiers sort, sorted: in the kit repository every package
+ * folder; in an app the kit packages and the installed plugin packages (`classifyPluginFolders`),
+ * never the app's own plugins, plus `extra` (the upgrader asks over a release tree, which holds
+ * none of the app's plugins).
+ * @param {string} root
+ * @param {{ kit: boolean, extra?: readonly string[] }} options
+ */
+export function tieredPackages(root, { kit, extra = [] }) {
+  const folders = sealedPackageFolders(root)
+  const plugins = kit ? null : classifyPluginFolders(root)
+  const ids = folders.filter(
+    id =>
+      kit ||
+      packageKindOf(id) === 'kit' ||
+      plugins?.sealed.includes(id) ||
+      plugins?.kit.includes(id)
+  )
+  return [...new Set([...ids, ...extra.filter(id => SEALED_PACKAGE_RE.test(id))])].sort()
 }
 
 /**
@@ -122,7 +152,7 @@ export function readManifestFile(root) {
  *   sealed: string[],
  *   skipped: string[],
  * }} TestTiers
- *   `packages` every kit package; `owned` the app's patched and ejected ones; `forced` sealed ones
+ *   `packages` every sealed package (kit and installed plugin); `owned` the app's patched and ejected ones; `forced` sealed ones
  *   the variable added; `collected` whose tests this run collects; `sealed` not owned (in the kit,
  *   none); `skipped` sealed and not collected
  */
@@ -130,16 +160,20 @@ export function readManifestFile(root) {
 /**
  * The answer for `root`.
  * @param {string} root the repository root
- * @param {{ env?: Record<string, string | undefined>, manifest?: unknown }} [options] `manifest`
- *   stands in for the file (the rename asks as the app it is about to become)
+ * @param {{ env?: Record<string, string | undefined>, manifest?: unknown,
+ *   plugins?: readonly string[] }} [options] `manifest` stands in for the file (the rename asks as
+ *   the app it is about to become); `plugins` adds installed plugin packages a release tree lacks
  * @returns {TestTiers}
  */
 export function testTiers(root, options = {}) {
   const env = options.env ?? process.env
   const manifest =
     options.manifest !== undefined ? options.manifest : readManifestFile(path.resolve(root))
-  const packages = kitPackages(path.resolve(root))
   const m = /** @type {{ app?: unknown, ownership?: unknown } | null} */ (manifest)
+  const packages = tieredPackages(path.resolve(root), {
+    kit: m != null && m.app == null,
+    extra: options.plugins ?? [],
+  })
   // The kit always has its manifest; a checkout without one is read as an app that owns nothing.
   if (m != null && m.app == null) {
     return {
@@ -206,11 +240,13 @@ export function packageTestDirs(root, kind, tiers = testTiers(root)) {
 
 // ---------------------------------------------------------------- the written forms
 
-/** A tsconfig `include` entry this file writes: anything under a kit package's `tests/`. */
-const TEST_INCLUDE = /^(?:\.\.\/)*packages\/kit-[^/]+\/tests\//
+const KIND_PREFIXES = Object.values(PACKAGE_KINDS).join('|')
 
-/** A Biome `files.includes` entry this file writes: one whole kit package left out. */
-const BIOME_SKIP = /^!packages\/kit-[a-z0-9-]+$/
+/** A tsconfig `include` entry this file writes: anything under a sealed package's `tests/`. */
+const TEST_INCLUDE = new RegExp(`^(?:\\.\\./)*packages/(?:${KIND_PREFIXES})[^/]+/tests/`)
+
+/** A Biome `files.includes` entry this file writes: one whole sealed package left out. */
+const BIOME_SKIP = new RegExp(`^!packages/(?:${KIND_PREFIXES})[a-z0-9-]+$`)
 
 /**
  * The packages whose tests the written forms name: every one in the kit, the owned ones in an app.
@@ -227,15 +263,24 @@ function writtenPackages(tiers) {
  * @param {string} root
  * @param {{ config: string, kinds: readonly string[] }} program
  * @param {TestTiers} tiers
+ * @param {(id: string, kind: string) => boolean} [hasTests] whether a package has tests of a kind
+ *   (default: its folder under `root`; the upgrader asks across a release tree and the app)
  */
-export function typecheckIncludes(root, program, tiers) {
+export function typecheckIncludes(root, program, tiers, hasTests = undefined) {
+  const has = hasTests ?? ((id, kind) => existsSync(path.join(root, 'packages', id, 'tests', kind)))
   const up = path.relative(path.dirname(path.join(root, program.config)), root) || '.'
   const at = rest => path.posix.join(up.split(path.sep).join('/'), 'packages', rest)
-  if (tiers.repository === 'kit') return program.kinds.map(kind => at(`kit-*/tests/${kind}/**/*`))
+  if (tiers.repository === 'kit') {
+    // One glob per kind and package kind present (`kit-*`, and `plugin-*` once the kit vendors one).
+    const prefixes = Object.values(PACKAGE_KINDS).filter(prefix =>
+      tiers.packages.some(id => id.startsWith(prefix))
+    )
+    return prefixes.flatMap(prefix =>
+      program.kinds.map(kind => at(`${prefix}*/tests/${kind}/**/*`))
+    )
+  }
   return writtenPackages(tiers).flatMap(id =>
-    program.kinds
-      .filter(kind => existsSync(path.join(root, 'packages', id, 'tests', kind)))
-      .map(kind => at(`${id}/tests/${kind}/**/*`))
+    program.kinds.filter(kind => has(id, kind)).map(kind => at(`${id}/tests/${kind}/**/*`))
   )
 }
 
@@ -255,7 +300,8 @@ export function biomeSkips(tiers) {
  * `files.includes` are touched; every other entry, and the rest of the file, stays as written.
  * @param {string} root
  * @param {TestTiers} tiers
- * @param {{ read?: (rel: string) => string | null }} [options]
+ * @param {{ read?: (rel: string) => string | null,
+ *   hasTests?: (id: string, kind: string) => boolean }} [options]
  * @returns {{ file: string, text: string, now: string[], want: string[] }[]}
  */
 export function writtenFormEdits(root, tiers, options = {}) {
@@ -270,7 +316,7 @@ export function writtenFormEdits(root, tiers, options = {}) {
       text,
       ['include'],
       TEST_INCLUDE,
-      typecheckIncludes(root, program, tiers)
+      typecheckIncludes(root, program, tiers, options.hasTests)
     )
     if (edit) out.push({ file: program.config, ...edit })
   }

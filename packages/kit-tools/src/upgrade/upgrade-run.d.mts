@@ -1,4 +1,5 @@
 /** Hand-written types for `upgrade-run.mjs` (the workspace has no `allowJs`). */
+import type { comparePluginWithKit } from './plugin-compat.mjs'
 import type { Formatter, UpgradePlan } from './upgrade-plan.mjs'
 
 export const UPGRADE_ROOT_ENV: string
@@ -24,6 +25,7 @@ export function runUpgrade(options: {
   warn?: (line: string) => void
   afterWrite?: (index: number, rel: string) => void
   today?: string
+  comparePlugin?: typeof comparePluginWithKit
 }): { exitCode: number; plan?: UpgradePlan; report?: { md: string; json: string } }
 export function summaryLines(plan: UpgradePlan): string[]
 export const UNSIGNED: string

@@ -4,9 +4,10 @@
  *
  * - `SessionStart`: about ten lines on what the guard does.
  * - `PreToolUse` (Edit/Write/MultiEdit/NotebookEdit): a generated file is refused, naming the
- *   command that regenerates it; a file of a sealed package (`packages/kit-*`) is refused every
- *   time, naming the three `pnpm kit:own` commands for it, unless `.rocketflare.json` `ownership`
- *   records the package as patched or ejected; the first edit to an existing steered scaffold file
+ *   command that regenerates it; a file of a sealed package (`packages/kit-*`, or an installed
+ *   plugin's `packages/plugin-*`) is refused every time, naming the three `pnpm kit:own` commands
+ *   for it, unless `.rocketflare.json` `ownership` records the package as patched or ejected, or it
+ *   is a plugin package the app wrote itself (no release manifest, no lock row); the first edit to an existing steered scaffold file
  *   in a session is paused once (refused, with the seam that usually fits) and the retry goes
  *   through. An allowed edit's context would reach the model only after the edit landed.
  * - `PostToolUse` (Edit/Write/MultiEdit): a UI file is linted (`src/design/ui-lint.mjs`) and its
@@ -50,7 +51,7 @@ import {
   toRepoPath,
 } from '../src/guard/kit-guard-lib.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
-import { kitManifestProblem } from '../src/upgrade/release-manifest.mjs'
+import { classifyPluginFolders, kitManifestProblem } from '../src/upgrade/release-manifest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
@@ -110,6 +111,13 @@ function saveState(sessionId, state) {
   } catch {}
 }
 
+/** Whether plugin package `id` is the app's own (unsealed): read from the tree once, when asked. */
+let appPlugins = null
+const appOwned = id => {
+  appPlugins ??= new Set(classifyPluginFolders(ROOT).appOwned)
+  return appPlugins.has(id)
+}
+
 const lintFile = rel => {
   const full = path.join(ROOT, rel)
   return existsSync(full) ? lintSource(readFileSync(full, 'utf8'), rel) : []
@@ -149,6 +157,7 @@ function main() {
         state,
         settings,
         exists: existsSync(path.join(ROOT, rel)),
+        appOwned,
       })
       if (!decision) return
       // A steer pause records the path BEFORE it answers, so the retry goes through.
@@ -189,6 +198,7 @@ function main() {
       state: loadState(sessionId),
       settings,
       stopHookActive: false,
+      appOwned,
     })
     saveState(sessionId, state)
     if (block) process.stdout.write(blockOutput(block))

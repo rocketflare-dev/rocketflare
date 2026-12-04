@@ -30,6 +30,7 @@ import {
   PACKAGE_MODES,
   reasonProblems,
 } from '../upgrade/ownership.mjs'
+import { packageKindOf, sealedPackageOf } from '../upgrade/release-manifest.mjs'
 import { GUARD_RULES, SEAM_ADVICE, TIER_ORDER } from './internal/kit-guard-rules.mjs'
 
 const STATE_VERSION = 1
@@ -95,9 +96,19 @@ export function classifyGuardPath(rel, manifest = null, rules = GUARD_RULES) {
 
 /** `{ id, file }` for a path inside a sealed package folder (`packages/<id>/<file>`), else null. */
 export function sealedPieceOf(rel) {
-  const m = /^packages\/((?:kit|plugin)-[a-z0-9]+(?:-[a-z0-9]+)*)\/(.+)$/.exec(rel)
-  return m ? { id: m[1], file: m[2] } : null
+  return typeof rel === 'string' ? sealedPackageOf(rel) : null
 }
+
+/**
+ * Whether the guard lets the app edit package `id` freely: `ownership` records it as patched or
+ * ejected, or it is a plugin package the app wrote itself (`appOwned(id)`: no release manifest and
+ * no lock row, so nothing seals it).
+ */
+function openPackage(manifest, id, appOwned) {
+  return ownsPackage(manifest, id) || (packageKindOf(id) === 'plugin' && appOwned(id) === true)
+}
+
+const NO_APP_PLUGINS = () => false
 
 /** True when `ownership` makes the package the app's to edit: patched (opened) or ejected. */
 export function ownsPackage(manifest, id) {
@@ -177,8 +188,9 @@ export function sessionStartText({ core, left = false }) {
     lines.push(LEFT_THE_KIT_LINE)
   } else if (core) {
     lines.push(
-      'The kit packages (packages/kit-*) are sealed: every app has the same bytes, and an edit to one',
-      'is refused every time. Extend them through their seams (unit slots, `@/plugins/api`, theme tokens,',
+      'The kit packages (packages/kit-*) and installed plugin packages (packages/plugin-*) are sealed:',
+      'every app has the same bytes, and an edit to one is refused every time (a plugin package the app',
+      'wrote itself is not sealed). Extend them through their seams (unit slots, `@/plugins/api`, theme tokens,',
       "docs/CONCEPTS.md §13). To change one anyway, `pnpm kit:own` takes a piece as the app's:",
       '`<package>/<file> copy-out`, `<package> patch --reason "…"` (then edit, then `--save`) or',
       '`<package> eject --reason "…"`, each recorded in .rocketflare.json `ownership`; `pnpm kit:verify`',
@@ -266,9 +278,17 @@ export function parsePorcelain(text) {
  * and is left alone. A generated path is always denied; so is a sealed one, unless `ownership`
  * records its package as patched or ejected. A steer path is paused once: the first edit in a
  * session is denied with the seam guidance, and the path is recorded as steered in the returned
- * state, so the retry goes through (the hook must save that state before it answers).
+ * state, so the retry goes through (the hook must save that state before it answers). `appOwned`
+ * answers whether a plugin package is the app's own (unsealed); it is asked only for such a path.
  */
-export function preToolDecision({ rel, manifest, state, settings, exists }) {
+export function preToolDecision({
+  rel,
+  manifest,
+  state,
+  settings,
+  exists,
+  appOwned = NO_APP_PLUGINS,
+}) {
   const next = normaliseState(state)
   if (!settings.core || !rel) return { decision: null, state: next }
   const { tier, rule } = classifyGuardPath(rel, manifest)
@@ -276,7 +296,7 @@ export function preToolDecision({ rel, manifest, state, settings, exists }) {
     return { decision: { kind: 'deny', reason: generatedReason(rule, rel) }, state: next }
   if (tier === 'sealed') {
     const piece = sealedPieceOf(rel)
-    if (piece && ownsPackage(manifest, piece.id)) return { decision: null, state: next }
+    if (piece && openPackage(manifest, piece.id, appOwned)) return { decision: null, state: next }
     return { decision: { kind: 'deny', reason: sealedReason(rel) }, state: next }
   }
   if (tier !== 'steer' || !exists || settings.left) return { decision: null, state: next }
@@ -308,14 +328,14 @@ export function postToolDecision({ rel, findings, state, settings }) {
  *   and why: name it, and ask for the reason.
  * - A `localEdits` key still present: `pnpm kit:own` converts it.
  */
-export function coreStopProblems(changes, manifest) {
+export function coreStopProblems(changes, manifest, appOwned = NO_APP_PLUGINS) {
   const keys = []
   const sections = []
   const sealed = []
   for (const { status, path } of changes) {
     if (status === '!!') continue
     const piece = sealedPieceOf(path)
-    if (!piece || ownsPackage(manifest, piece.id)) continue
+    if (!piece || openPackage(manifest, piece.id, appOwned)) continue
     if (classifyGuardPath(path, manifest).tier !== 'sealed') continue
     sealed.push(path)
     keys.push(`sealed:${path}`)
@@ -373,7 +393,15 @@ export function coreStopProblems(changes, manifest) {
  * - Reflexes never hold it: they are asked once — inside a block that happens anyway, or as a
  *   notice in the transcript.
  */
-export function stopDecision({ changes, manifest, findings, state, settings, stopHookActive }) {
+export function stopDecision({
+  changes,
+  manifest,
+  findings,
+  state,
+  settings,
+  stopHookActive,
+  appOwned = NO_APP_PLUGINS,
+}) {
   const next = normaliseState(state)
   if (stopHookActive) return { block: null, notice: null, state: next }
   const parts = []
@@ -393,7 +421,7 @@ export function stopDecision({ changes, manifest, findings, state, settings, sto
   }
 
   if (settings.core) {
-    const core = coreStopProblems(changes, manifest)
+    const core = coreStopProblems(changes, manifest, appOwned)
     const coreFp = fingerprint(core.keys)
     if (core.text && !next.stopBlocked.includes(`core\n${coreFp}`)) {
       next.stopBlocked.push(`core\n${coreFp}`)

@@ -20,11 +20,20 @@
  * each `<hash>  <path>\n` with the path relative to the package: the output of
  * `git ls-files | LC_ALL=C sort | xargs sha256sum` run inside the package.
  *
- * **Which files.** A sealed package is a folder `packages/kit-<name>/`. Its files are those git
+ * **Which files.** A sealed package is a folder `packages/kit-<name>/` or `packages/plugin-<id>/`
+ * (`SEALED_PACKAGE_RE`). Its files are those git
  * tracks plus those it would track (untracked and not ignored), or, outside a git checkout, every
  * file found by walking the folder (`WALK_SKIP` left out). Tests, `README.md`, `CLAUDE.md` and
  * `package.json` count like any other file: a copy receives every byte. The manifest itself is the
  * one file left out of its own list; its integrity is the lock's `manifest` hash.
+ *
+ * **Plugin packages.** A plugin's engine is a sealed package too, `packages/plugin-<id>/`, released
+ * on the plugin's own clock: it carries its own manifest (`packages/plugin-<id>/release.json`, the
+ * same format with a `plugin` key, `buildPluginRelease`), and the lock records each installed one
+ * under `plugins` (`pluginLockRow`), apart from the kit's `packages` half, which an upgrade rebuilds
+ * from the kit's manifest alone. A plugin folder the kit's manifest lists (the vendored example) is
+ * the kit's. A plugin folder with neither a manifest nor a lock row is the app's own plugin:
+ * unsealed, never verified (`classifyPluginFolders`).
  *
  * **Formats.** Both files carry `format` (an integer, 1 today). A reader accepts any key it does not
  * know; a change that alters the meaning of an existing key raises `format`, and an older reader
@@ -43,15 +52,32 @@ import {
 } from 'node:fs'
 import path from 'node:path'
 import { formatJson } from '../repository/json-format.mjs'
+import { repoPathProblem, writePathProblem } from '../repository/repo-paths.mjs'
+import { PACKAGE_KINDS } from '../repository/source-roots.mjs'
 
 /** The format both files are written in; a reader refuses a higher one. */
 export const FORMAT = 1
 export const HASH_ALGORITHM = 'sha256'
 
 export const PACKAGES_DIR = 'packages'
-/** A sealed package's folder name under `packages/`. */
-export const SEALED_PACKAGE_RE = /^kit-[a-z0-9]+(?:-[a-z0-9]+)*$/
+/**
+ * A sealed package id, which is its folder name under `packages/`: a kind's prefix (`kit-`, the
+ * kit's blocks; `plugin-`, a plugin's engine) and a name, lowercase words joined by `-`. The one
+ * definition: the ownership ids, `kit:verify`, `kit:own`, the upgrader, the test tiers and the
+ * rename all read it, through `sealedPackageOf` and `packageKindOf` where they can.
+ */
+export const SEALED_PACKAGE_RE = new RegExp(
+  `^(?:${Object.values(PACKAGE_KINDS).join('|')})[a-z0-9]+(?:-[a-z0-9]+)*$`
+)
 export const RELEASE_MANIFEST = 'packages/kit-tools/release.json'
+/**
+ * A plugin package's own release manifest, at the package's root (`packages/plugin-<id>/release.json`),
+ * in the kit manifest's format with a `plugin` key in place of `kit`. Like the kit's, it is the
+ * one file left out of its own list; the lock's `plugins.<id>.manifest` is its hash.
+ */
+export const PLUGIN_RELEASE_FILE = 'release.json'
+/** Inside a plugin package, the folder whose files are laid into the app: `scaffold/<app path>`. */
+export const PLUGIN_SCAFFOLD_DIR = 'scaffold'
 export const LOCK_FILE = '.rocketflare.lock.json'
 export const KIT_MANIFEST = '.rocketflare.json'
 /** Where `kit:own <package> patch --save` writes a package's patch: `patches/<package>.patch`. */
@@ -148,6 +174,32 @@ export function packageDigest(files) {
 }
 
 // ------------------------------------------------------------------ listing
+
+/** `kit` or `plugin` for a sealed package id (`kit-ui`, `plugin-orders`), else null. */
+export function packageKindOf(id) {
+  if (typeof id !== 'string' || !SEALED_PACKAGE_RE.test(id)) return null
+  for (const [kind, prefix] of Object.entries(PACKAGE_KINDS)) if (id.startsWith(prefix)) return kind
+  return null
+}
+
+/** The plugin id of a plugin package id (`plugin-orders` → `orders`), else null. */
+export function pluginIdOf(id) {
+  return packageKindOf(id) === 'plugin' ? id.slice(PACKAGE_KINDS.plugin.length) : null
+}
+
+/** The package id of a plugin (`orders` → `plugin-orders`). */
+export function pluginPackageId(pluginId) {
+  return `${PACKAGE_KINDS.plugin}${pluginId}`
+}
+
+/**
+ * The file inside a sealed package that is its own release manifest, package-relative, or null:
+ * kit-tools carries the kit's, a plugin package its own. That file is never in a file list.
+ */
+export function ownManifestOf(id) {
+  if (id === 'kit-tools') return RELEASE_MANIFEST.slice(`${PACKAGES_DIR}/kit-tools/`.length)
+  return packageKindOf(id) === 'plugin' ? PLUGIN_RELEASE_FILE : null
+}
 
 /** `{ id, file }` for a repository path inside a sealed package, else null. */
 export function sealedPackageOf(rel) {
@@ -257,7 +309,8 @@ export function sealedPackageFolders(root) {
 
 /**
  * The files of every sealed package present in the tree: `{ lister, packages: { [id]: string[] } }`,
- * each list package-relative, existing on disk, in byte order, the release manifest left out.
+ * each list package-relative, existing on disk, in byte order, each package's own release manifest
+ * left out (`ownManifestOf`).
  * `lister` is `git` in a git checkout, else `walk` (or forced by `options.lister`). `ignored: true`
  * adds what git ignores there, less build output and dependencies, so git lists what a walk
  * would: verification wants it, a release manifest (what the tag holds) does not.
@@ -274,11 +327,10 @@ export function listSealedFiles(root, options = {}) {
   }
   const folders = sealedPackageFolders(root)
   const packages = Object.fromEntries(folders.map(id => [id, []]))
-  const manifestRel = sealedPackageOf(RELEASE_MANIFEST)
   const add = rel => {
     const placed = sealedPackageOf(rel)
     if (!placed || !(placed.id in packages)) return
-    if (placed.id === manifestRel.id && placed.file === manifestRel.file) return
+    if (placed.file === ownManifestOf(placed.id)) return
     packages[placed.id].push(placed.file)
   }
   if (listed && options.ignored) {
@@ -490,27 +542,292 @@ function readRecord(abs, label) {
   return { value, text }
 }
 
+/**
+ * Why a manifest's `packages` cannot be trusted as paths, or null: a package id that is not a
+ * sealed package's, a package with no files, a file key that is not a plain package-relative path
+ * (`..`, absolute, a backslash, `.git`), or two keys one case-insensitive disk cannot hold apart.
+ * A file key becomes a path `kit:own` restores and the upgrader writes, so a manifest that names
+ * one outside its package is refused before anything reads it as a path.
+ */
+function packagesProblem(packages, label) {
+  if (packages === null || typeof packages !== 'object' || Array.isArray(packages)) {
+    return `${label} has no packages`
+  }
+  for (const [id, pkg] of Object.entries(packages)) {
+    if (!SEALED_PACKAGE_RE.test(id)) return `${label}: '${id}' is not a sealed package id`
+    if (!pkg || typeof pkg.files !== 'object' || pkg.files === null || Array.isArray(pkg.files)) {
+      return `${label}: package ${id} has no files`
+    }
+    const folded = new Map()
+    for (const [file, hash] of Object.entries(pkg.files)) {
+      const bad = repoPathProblem(file)
+      if (bad) return `${label}: package ${id} lists '${file}', which ${bad}`
+      if (typeof hash !== 'string' || !/^[0-9a-f]{64}$/.test(hash)) {
+        return `${label}: package ${id} lists '${file}' with no sha256`
+      }
+      const key = file.normalize('NFC').toLowerCase()
+      if (folded.has(key)) {
+        return `${label}: package ${id} lists '${folded.get(key)}' and '${file}', which differ only by case`
+      }
+      folded.set(key, file)
+    }
+  }
+  return null
+}
+
 /** The release manifest at `root`: `{ manifest, text }` or `{ error, message }`. */
 export function readReleaseManifest(root) {
   const read = readRecord(path.join(root, RELEASE_MANIFEST), RELEASE_MANIFEST)
   if ('error' in read) return read
-  const packages = read.value.packages
-  if (packages === null || typeof packages !== 'object' || Array.isArray(packages)) {
-    return { error: 'unreadable', message: `${RELEASE_MANIFEST} has no packages` }
-  }
-  for (const [id, pkg] of Object.entries(packages)) {
-    if (!pkg || typeof pkg.files !== 'object' || pkg.files === null) {
-      return { error: 'unreadable', message: `${RELEASE_MANIFEST}: package ${id} has no files` }
+  const problem = packagesProblem(read.value.packages, RELEASE_MANIFEST)
+  if (problem) return { error: 'unreadable', message: problem }
+  return { manifest: read.value, text: read.text }
+}
+
+// ------------------------------------------------------------------ a plugin's release manifest
+
+const PLUGIN_MANIFEST_PURPOSE =
+  "This plugin release's package as it shipped, and the scaffold it lays into an app: read by `pnpm kit:verify` in every app that installs it. Generated: never edit it."
+
+/**
+ * Why `rel`, an app path a plugin's scaffold lays a file at, may not be one, or null: the path
+ * rule (`repoPathProblem`), and none of the places a plugin never writes: inside `packages/` (a
+ * sealed package's or another plugin's), or a record the app keeps (`SCAFFOLD_EXCLUDED`: the
+ * manifests, the lock, the lockfile, migrations, patches).
+ */
+export function scaffoldPathProblem(rel) {
+  const bad = repoPathProblem(rel)
+  if (bad) return bad
+  if (rel.startsWith(`${PACKAGES_DIR}/`))
+    return `is inside ${PACKAGES_DIR}/, where no scaffold lands`
+  if (
+    SCAFFOLD_EXCLUDED.files.includes(rel) ||
+    SCAFFOLD_EXCLUDED.prefixes.some(p => rel.startsWith(p))
+  )
+    return "is a record the app keeps, which a plugin's scaffold never writes"
+  return null
+}
+
+/** The files of the package folder at `dir`, package-relative, in byte order, its manifest left out. */
+export function listPackageFiles(dir, options = {}) {
+  let lister = options.lister ?? 'git'
+  let listed = null
+  if (lister === 'git') {
+    try {
+      listed = gitFiles(dir)
+    } catch {
+      lister = 'walk' // not inside a git work tree, or no git
     }
   }
+  if (!listed) {
+    listed = []
+    walk(dir, '', listed)
+  }
+  const files = listed.filter(rel => {
+    if (rel === PLUGIN_RELEASE_FILE) return false
+    try {
+      lstatSync(path.join(dir, rel))
+      return true
+    } catch {
+      return false
+    }
+  })
+  return { lister, files: files.sort(byteOrder) }
+}
+
+/**
+ * A plugin release's manifest for the package folder at `dir` (in a plugin repository,
+ * `plugins/<id>/`, the package root): every file of the package with its hash, its digest, name,
+ * version and resolved third-party versions, and `scaffold`, the app path of every file under
+ * `scaffold/` with the hash it is born with. The plugin's release tooling calls it.
+ *
+ * - `dependencies` is the package's importer from the plugin repository's `pnpm-lock.yaml`
+ *   (`lockfileEntries(repoRoot)['plugins/<id>']`), split as the kit's are; absent, both are empty.
+ * - The id is `plugin.json`'s `id`, else `options.id`; its `version`, when it has one, must equal
+ *   `package.json`'s.
+ * - Throws, naming the file, on a path a scaffold may not land at (`scaffoldPathProblem`), two
+ *   paths that differ only by case, or a `package.json` with no name or version.
+ * @param {string} dir
+ * @param {{ id?: string, dependencies?: Record<string, { version: string, section: string }>,
+ *   lister?: 'git' | 'walk' }} [options]
+ */
+export function buildPluginRelease(dir, options = {}) {
+  const pkg = readJson(path.join(dir, 'package.json'))
+  const pluginJsonPath = path.join(dir, 'plugin.json')
+  const pluginJson = existsSync(pluginJsonPath) ? readJson(pluginJsonPath) : {}
+  const id = pluginJson.id ?? options.id
+  if (typeof id !== 'string' || packageKindOf(pluginPackageId(id)) !== 'plugin') {
+    throw new Error(`${dir}: no plugin id (plugin.json \`id\`), or one that is not lowercase words`)
+  }
+  if (options.id && options.id !== id)
+    throw new Error(`${dir}: plugin.json names ${id}, not ${options.id}`)
+  if (typeof pkg.name !== 'string' || typeof pkg.version !== 'string') {
+    throw new Error(`${dir}/package.json has no name or version`)
+  }
+  if (pluginJson.version !== undefined && pluginJson.version !== pkg.version) {
+    throw new Error(
+      `${dir}: plugin.json is version ${pluginJson.version}, package.json ${pkg.version}`
+    )
+  }
+  const { files } = listPackageFiles(dir, options)
+  const hashes = {}
+  const scaffold = {}
+  const folded = new Map()
+  for (const file of files) {
+    const key = file.normalize('NFC').toLowerCase()
+    if (folded.has(key))
+      throw new Error(`${dir}: ${folded.get(key)} and ${file} differ only by case`)
+    folded.set(key, file)
+    const hash = hashPath(path.join(dir, file))
+    if (hash === null) continue
+    hashes[file] = hash
+    if (file.startsWith(`${PLUGIN_SCAFFOLD_DIR}/`)) {
+      const app = file.slice(PLUGIN_SCAFFOLD_DIR.length + 1)
+      const bad = scaffoldPathProblem(app)
+      if (bad) throw new Error(`${dir}/${file}: the app path ${app} ${bad}`)
+      scaffold[app] = hash
+    }
+  }
+  const sorted = sortedHashes(hashes)
+  const peers = Object.keys(pkg.peerDependencies ?? {})
+  return {
+    $purpose: PLUGIN_MANIFEST_PURPOSE,
+    format: FORMAT,
+    hash: HASH_ALGORITHM,
+    plugin: { id, name: pkg.name, version: pkg.version },
+    packages: {
+      [pluginPackageId(id)]: {
+        name: pkg.name,
+        version: pkg.version,
+        digest: packageDigest(sorted),
+        ...splitDependencies(options.dependencies, peers),
+        files: sorted,
+      },
+    },
+    scaffold: sortedHashes(scaffold),
+  }
+}
+
+/**
+ * Why a parsed plugin manifest cannot be read as the release of package `id`, or null. Over the
+ * kit manifest's rules (`packagesProblem`): a `plugin` key naming this plugin and a version;
+ * exactly one package, this one, whose digest is its files'; `scaffold` an object of app paths
+ * (`scaffoldPathProblem`, no two differing only by case), each equal to the package's own
+ * `scaffold/<path>` hash, and every `scaffold/` file listed there. With `root`, no listed file may
+ * sit below a symlink inside the package (a hash read through one would be another file's).
+ */
+export function pluginManifestProblem(value, id, root = null) {
+  const label = `${PACKAGES_DIR}/${id}/${PLUGIN_RELEASE_FILE}`
+  const plugin = value?.plugin
+  if (!plugin || typeof plugin !== 'object' || plugin.id !== pluginIdOf(id)) {
+    return `${label}: \`plugin.id\` must be ${pluginIdOf(id)}, got ${JSON.stringify(plugin?.id)}`
+  }
+  if (typeof plugin.version !== 'string' || plugin.version === '') {
+    return `${label}: \`plugin.version\` is missing`
+  }
+  const packages = value.packages
+  const problem = packagesProblem(packages, label)
+  if (problem) return problem
+  const ids = Object.keys(packages)
+  if (ids.length !== 1 || ids[0] !== id) {
+    return `${label}: \`packages\` must hold exactly ${id}, got ${ids.join(', ') || 'none'}`
+  }
+  const pkg = packages[id]
+  if (packageDigest(pkg.files) !== pkg.digest)
+    return `${label}: the digest does not match its own files`
+  const scaffold = value.scaffold ?? {}
+  if (typeof scaffold !== 'object' || scaffold === null || Array.isArray(scaffold)) {
+    return `${label}: \`scaffold\` must be an object of app paths`
+  }
+  const folded = new Map()
+  for (const [app, hash] of Object.entries(scaffold)) {
+    const bad = scaffoldPathProblem(app)
+    if (bad) return `${label}: the scaffold path '${app}' ${bad}`
+    const key = app.normalize('NFC').toLowerCase()
+    if (folded.has(key))
+      return `${label}: the scaffold paths '${folded.get(key)}' and '${app}' differ only by case`
+    folded.set(key, app)
+    if (pkg.files[`${PLUGIN_SCAFFOLD_DIR}/${app}`] !== hash) {
+      return `${label}: the scaffold path '${app}' is not the package's ${PLUGIN_SCAFFOLD_DIR}/${app}`
+    }
+  }
+  for (const file of Object.keys(pkg.files)) {
+    if (
+      file.startsWith(`${PLUGIN_SCAFFOLD_DIR}/`) &&
+      !(file.slice(PLUGIN_SCAFFOLD_DIR.length + 1) in scaffold)
+    ) {
+      return `${label}: ${file} is not in \`scaffold\``
+    }
+  }
+  if (root) {
+    const seen = new Set()
+    for (const file of Object.keys(pkg.files)) {
+      const dir = path.posix.dirname(file)
+      if (dir === '.' || seen.has(dir)) continue
+      seen.add(dir)
+      const linked = writePathProblem(root, `${PACKAGES_DIR}/${id}/${dir}`)
+      if (linked) return `${label}: ${file} is listed below a path that ${linked}`
+    }
+  }
+  return null
+}
+
+/**
+ * The release manifest of plugin package `id` at `root` (`packages/<id>/release.json`): `{ manifest,
+ * text }` or `{ error, message }`. A manifest reached through a symlink (the package folder, or the
+ * file itself) is refused: what is checked must be the file in the tree.
+ */
+export function readPluginReleaseManifest(root, id) {
+  const rel = `${PACKAGES_DIR}/${id}/${PLUGIN_RELEASE_FILE}`
+  const linked = writePathProblem(root, rel)
+  if (linked) return { error: 'unreadable', message: `${rel} ${linked}` }
+  const read = readRecord(path.join(root, rel), rel)
+  if ('error' in read) return read
+  const problem = pluginManifestProblem(read.value, id, root)
+  if (problem) return { error: 'unreadable', message: problem }
   return { manifest: read.value, text: read.text }
+}
+
+/**
+ * The plugin folders under `packages/`, sorted into three: `kit`, those the kit's own manifest
+ * lists (`kitIds`: the vendored example, upgraded with the kit); `sealed`, installed plugins (a
+ * row in the lock's `plugins`, or a `release.json` of their own: either seals the folder, so
+ * deleting one alone unseals nothing); `appOwned`, the app's own plugins (neither: never
+ * verified, open to edit). `lock` is the parsed lock, read from `root` when not given and needed.
+ * @param {string} root
+ * @param {{ kitIds?: string[], lock?: object | null }} [options]
+ */
+export function classifyPluginFolders(root, options = {}) {
+  const kitIds = options.kitIds ?? []
+  const out = { kit: [], sealed: [], appOwned: [] }
+  let lock = options.lock
+  for (const id of sealedPackageFolders(root)) {
+    if (packageKindOf(id) !== 'plugin') continue
+    if (kitIds.includes(id)) {
+      out.kit.push(id)
+      continue
+    }
+    let own = false
+    try {
+      own = lstatSync(path.join(root, PACKAGES_DIR, id, PLUGIN_RELEASE_FILE)) != null
+    } catch {}
+    if (!own) {
+      if (lock === undefined) {
+        const read = readLock(root)
+        lock = 'error' in read ? null : read.lock
+      }
+      own = lockPluginRow(lock, id) != null
+    }
+    ;(own ? out.sealed : out.appOwned).push(id)
+  }
+  return out
 }
 
 // ------------------------------------------------------------------ the lock file
 
 /**
  * The scaffold as born: every file git tracks or would track outside the sealed packages, less
- * `SCAFFOLD_EXCLUDED`. The rule, not a list: whatever the release put outside `packages/kit-*`
+ * `SCAFFOLD_EXCLUDED`. The rule, not a list: whatever the release put outside the sealed packages
  * that the app now owns, docs, tests and examples included. Sorted in byte order.
  */
 export function scaffoldFiles(root) {
@@ -555,14 +872,17 @@ export function hashScaffold(root, files = scaffoldFiles(root)) {
  * (`packages`: `{ [id]: { shipped, patched? } }`) and the scaffold half (`scaffold`). Keys a later
  * kit-tools wrote and this one does not know survive in `extra`.
  */
-export function buildLock({ manifest, manifestText, packages, scaffold, extra = {} }) {
-  const known = ['$purpose', 'format', 'hash', 'kit', 'manifest', 'packages', 'scaffold']
+export function buildLock({ manifest, manifestText, packages, plugins, scaffold, extra = {} }) {
+  const known = ['$purpose', 'format', 'hash', 'kit', 'manifest', 'packages', 'plugins', 'scaffold']
   const kept = Object.fromEntries(Object.entries(extra).filter(([key]) => !known.includes(key)))
   const ordered = {}
   for (const id of Object.keys(packages).sort(byteOrder)) {
     const { shipped, patched, ...rest } = packages[id]
     ordered[id] = { shipped, ...(patched ? { patched } : {}), ...rest }
   }
+  // The plugins half is carried as it is: only `plugin add|upgrade|remove` and `kit:own` on a
+  // plugin package write it (`setLockPlugin`, `setLockPackages`), never a kit upgrade or `--save`.
+  const pluginsHalf = plugins !== undefined ? plugins : extra.plugins
   return {
     $purpose: LOCK_PURPOSE,
     format: FORMAT,
@@ -570,6 +890,7 @@ export function buildLock({ manifest, manifestText, packages, scaffold, extra = 
     kit: { version: manifest.kit?.version ?? null },
     manifest: hashBytes(Buffer.from(manifestText, 'utf8')),
     packages: ordered,
+    ...(pluginsHalf !== undefined && pluginsHalf !== null ? { plugins: pluginsHalf } : {}),
     scaffold: sortedHashes(scaffold),
     ...kept,
   }
@@ -594,27 +915,110 @@ export function readLock(root) {
 }
 
 /**
- * Rewrite the package half of the lock for the packages named, leaving the rest of the lock as it
- * is: `{ [id]: { patched: digest } }` records a saved patch, `{ [id]: { patched: null } }` drops
- * one. What `kit:own` writes after it saves or releases a patch; it never touches the manifest's
- * hash or the scaffold half. `{ written }`, or `{ error, message }` (no lock: nothing written).
+ * Rewrite the patched digests of the packages named, leaving the rest of the lock as it is:
+ * `{ [id]: { patched: digest } }` records a saved patch, `{ [id]: { patched: null } }` drops one. A
+ * kit package's is in the `packages` half; a plugin package's (`plugin-<id>`) in its `plugins` row,
+ * which must exist (a plugin with no row is not installed: nothing is written for it). What
+ * `kit:own` writes after it saves or releases a patch; it never touches a manifest's hash, a
+ * plugin's `shipped` or the scaffold half. `{ written }`, or `{ error, message }` (no lock).
  */
 export function setLockPackages(root, changes) {
   const read = readLock(root)
   if ('error' in read) return read
   const packages = { ...(read.lock.packages ?? {}) }
-  for (const [id, change] of Object.entries(changes)) {
-    const next = { ...(packages[id] ?? {}) }
+  const plugins = read.lock.plugins ? { ...read.lock.plugins } : undefined
+  const setPatched = (row, change) => {
+    const next = { ...row }
     if (change.patched === null) delete next.patched
     else if (typeof change.patched === 'string') next.patched = change.patched
-    packages[id] = next
+    return next
+  }
+  for (const [id, change] of Object.entries(changes)) {
+    const pluginId = pluginIdOf(id)
+    if (pluginId !== null && plugins?.[pluginId] && !(id in packages)) {
+      plugins[pluginId] = orderPluginRow(setPatched(plugins[pluginId], change))
+      continue
+    }
+    if (pluginId !== null && !(id in packages)) continue
+    packages[id] = setPatched(packages[id] ?? {}, change)
   }
   const ordered = {}
   for (const id of Object.keys(packages).sort(byteOrder)) {
     const { shipped, patched, ...rest } = packages[id]
     ordered[id] = { shipped, ...(patched ? { patched } : {}), ...rest }
   }
-  const text = formatLock({ ...read.lock, packages: ordered })
+  const text = formatLock({ ...read.lock, packages: ordered, ...(plugins ? { plugins } : {}) })
+  if (text !== read.text) writeFileSync(path.join(root, LOCK_FILE), text)
+  return { written: text !== read.text ? LOCK_FILE : null }
+}
+
+/** The order a lock `plugins` row's known fields are written in; unknown ones follow. */
+const PLUGIN_ROW_ORDER = ['version', 'source', 'manifest', 'shipped', 'patched', 'scaffold']
+
+/** A `plugins` row with its fields in the written order and its scaffold sorted. */
+export function orderPluginRow(row) {
+  const out = {}
+  for (const field of PLUGIN_ROW_ORDER) {
+    if (row[field] === undefined || row[field] === null) continue
+    out[field] = field === 'scaffold' ? sortedHashes(row[field]) : row[field]
+  }
+  for (const [field, value] of Object.entries(row))
+    if (!(field in out) && value != null) out[field] = value
+  return out
+}
+
+/**
+ * The lock row of an installed plugin, from its release manifest as installed: `{ version,
+ * source: { repo, commit }, manifest: <sha256 of release.json>, shipped: <package digest>,
+ * scaffold: { <app path>: <sha256 as born> } }`. A scaffold file is born with the bytes it shipped
+ * with (`plugin add` lays it down as is), so its hash as born is the manifest's.
+ * @param {{ manifest: any, text: string, source?: { repo: string | null, commit: string | null } }} input
+ */
+export function pluginLockRow({ manifest, text, source = { repo: null, commit: null } }) {
+  const id = pluginPackageId(manifest.plugin.id)
+  return orderPluginRow({
+    version: manifest.plugin.version,
+    source: { repo: source.repo ?? null, commit: source.commit ?? null },
+    manifest: hashBytes(Buffer.from(text, 'utf8')),
+    shipped: manifest.packages[id].digest,
+    scaffold: manifest.scaffold ?? {},
+  })
+}
+
+/** The lock's row for plugin package `id` (`plugin-orders` → `plugins.orders`), or null. */
+export function lockPluginRow(lock, id) {
+  const pluginId = pluginIdOf(id)
+  const row = pluginId === null ? null : lock?.plugins?.[pluginId]
+  return row && typeof row === 'object' ? row : null
+}
+
+/** The digest the lock records for package `id` as patched, from whichever half holds it. */
+export function lockPatchedOf(lock, id) {
+  return (lockPluginRow(lock, id) ?? lock?.packages?.[id])?.patched ?? null
+}
+
+/**
+ * Write (or, with `row` null, remove) one plugin's row in the lock, every other key as it is.
+ * What `plugin add|upgrade|remove` will write. `{ written }`, or `{ error, message }` (no lock).
+ */
+export function setLockPlugin(root, pluginId, row) {
+  const read = readLock(root)
+  if ('error' in read) return read
+  const plugins = { ...(read.lock.plugins ?? {}) }
+  if (row) plugins[pluginId] = orderPluginRow(row)
+  else delete plugins[pluginId]
+  const sorted = {}
+  for (const key of Object.keys(plugins).sort(byteOrder)) sorted[key] = plugins[key]
+  const keep = Object.keys(sorted).length > 0
+  // Every other key where it stands; `plugins` right after `packages`, as `buildLock` writes it.
+  const next = {}
+  for (const [key, value] of Object.entries(read.lock)) {
+    if (key === 'plugins') continue
+    next[key] = value
+    if (key === 'packages' && keep) next.plugins = sorted
+  }
+  if (keep && !('plugins' in next)) next.plugins = sorted
+  const text = formatLock(next)
   if (text !== read.text) writeFileSync(path.join(root, LOCK_FILE), text)
   return { written: text !== read.text ? LOCK_FILE : null }
 }

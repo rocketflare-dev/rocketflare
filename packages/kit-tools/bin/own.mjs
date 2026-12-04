@@ -1,14 +1,14 @@
 #!/usr/bin/env node
 /**
- * `pnpm kit:own`: take a piece of a sealed kit package (`packages/kit-*`) as the app's own, or give
- * it back. Every mode prints its plan and writes nothing until `--apply`, like `pnpm plugin` and
+ * `pnpm kit:own`: take a piece of a sealed package (the kit's `packages/kit-*`, or an installed
+ * plugin's `packages/plugin-*`) as the app's own, or give it back. Every mode prints its plan and writes nothing until `--apply`, like `pnpm plugin` and
  * `pnpm examples`; running a mode twice is safe (the second run has nothing to do).
  *
  *     pnpm kit:own                                      what the app owns (and a 0.x `localEdits` converted)
  *     pnpm kit:own <package>/<file> copy-out [--to <app path>]
  *     pnpm kit:own <package> patch --reason "…" [--kind fix|change]
  *     pnpm kit:own <package> patch --save
- *     pnpm kit:own <package> eject --reason "…"         (or --all eject)
+ *     pnpm kit:own <package> eject --reason "…"         (or --all eject: every kit package)
  *     pnpm kit:own <piece> release [--discard]
  *       --apply    carry the plan out      --json    the plan (or what was done) as JSON
  *
@@ -25,11 +25,12 @@ const USAGE = `usage: pnpm kit:own [<piece> <mode>] [options] [--apply] [--json]
   pnpm kit:own <package>/<file> copy-out         copy one public module into the app
       [--to <app path>]                          (default: apps/web/src/own/<package>/…; kit-ui:
                                                  apps/web/src/ui/own/kit-ui/…; kit-cli: apps/cli/src/own/kit-cli/…)
+  <package> is a kit package (kit-ui) or an installed plugin's (plugin-orders)
   pnpm kit:own <package> patch --reason "…"      open a package for a recorded patch
       [--kind fix|change]                        (fix: a kit bug worth reporting; change: the app's choice)
   pnpm kit:own <package> patch --save            save the edits into patches/<package>.patch
   pnpm kit:own <package> eject --reason "…"      take the whole package as the app's
-  pnpm kit:own --all eject --reason "…"          every package
+  pnpm kit:own --all eject --reason "…"          every kit package (an installed plugin's stays sealed)
   pnpm kit:own <piece> release [--discard]       give a piece back to the release
 
   --apply    carry the plan out (without it, nothing is written)

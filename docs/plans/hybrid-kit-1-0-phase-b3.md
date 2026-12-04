@@ -818,3 +818,234 @@ shared twin only `zod`. `pnpm plugin check example-feature`: ok, 0 warnings.
   the four files that failed after.
 - `workflowCtx`'s class-factory route is described, not built: no plugin ships a Workflow class
   today.
+
+## As built: P3, sealed plugin packages in the 1.x machinery (`kit/b3-p3`, 2026-12-04)
+
+**What was built.** Releasing, verifying, owning and upgrading now treat
+`packages/plugin-<id>/` as a sealed package beside `packages/kit-*`.
+
+- **One rule.** The sealed-package folder and id are defined once, in
+  `SEALED_PACKAGE_RE` and `sealedPackageOf`
+  (`packages/kit-tools/src/upgrade/release-manifest.mjs`). Both are built from the two prefixes
+  in `source-roots.mjs` `PACKAGE_KINDS`, and every other place now asks them. `packageKindOf`,
+  `pluginIdOf` and `pluginPackageId` give the kind and the id.
+- **Who seals a plugin folder.** `classifyPluginFolders` decides between three cases:
+  - the kit's own, when the kit's `release.json` lists the folder (the vendored example);
+  - sealed, when the folder has its own `release.json` or the lock has a row for it;
+  - the app's own, when it has neither.
+
+  Removing just one of the two (the manifest or the lock row) leaves the folder sealed.
+
+**§2.4, the list actually changed.**
+
+| File | Change |
+|---|---|
+| `release-manifest.mjs` | the one rule; `ownManifestOf` (each sealed package's own manifest is left out of its listing); the plugin manifest builder, reader and checker; the lock's `plugins` key (`buildLock`, `setLockPlugin`, `pluginLockRow`, `lockPatchedOf`); `setLockPackages` sends a plugin's patched digest to its row |
+| `verify-lib.mjs` | checks each installed plugin package against its own manifest, and that manifest against the lock; new difference kinds; the app's own plugins are reported and not checked; `--json` adds `kind` and `plugins`; `--save` keeps the plugin rows and updates only their `patched` |
+| `ownership.mjs` | `appPathProblem` refuses both kinds; `leftTheKit` counts kit packages only; `convertLocalEdits` uses `sealedPackageOf` |
+| `own-lib.mjs` | `ctx.sealed[id]`, one view of a package for both kinds (its files, release label, version, problem); `--all eject` takes kit packages only; copy-out finds sealed imports by package name, not by the `@rocketflare/kit-` prefix |
+| `upgrade-plan.mjs`, `upgrade-report.mjs`, `upgrade-run.mjs` | `planPlugins` runs before any package plan; the lock's `plugins` key is carried through; the tiers and the scaffold see plugin ids; the report gains an "Installed plugins" section |
+| `release-tree.mjs` | `verifyReleaseTree` walks with `sealedPackageOf` and `ownManifestOf` |
+| `gate/test-tiers.mjs` | `tieredPackages`: an app tiers its kit packages and its sealed plugin packages; the kit tiers every sealed folder; the include and skip forms are built per prefix (the kit's own written form is unchanged, 0 edits) |
+| `setup/internal/rename-lib.mjs` | `SEALED_PACKAGE_PATH` comes from `SEALED_PACKAGE_RE` |
+| `guard/kit-guard-lib.mjs`, `bin/guard.mjs` | the sealed tier is silent for the app's own plugin (`appOwned`, worked out lazily once per call); the session text names plugin packages |
+| `scripts/release.mjs` (kit-only) | the untracked-file check covers `packages/plugin-*` too |
+| `bin/own.mjs`, `bin/verify.mjs`, `bin/rename.mjs` | help and doc text |
+
+**Stay kit-only, because they mean the kit's own packages:**
+
+- `repository/kit-files.mjs`: it names the kit's modules.
+- `scripts/release.mjs:253`: the kit's release cadence.
+- `scripts/lib/test-homes.mjs` and `kit-actor-rule.mjs`: rules for the kit's own code.
+
+**Already plugin-aware, unchanged:** `design/ui-lint.mjs:146` and the guard's sealed globs.
+
+**Decisions taken here.**
+
+- **The plugin release manifest** has the same format as the kit's, with `plugin: { id, name,
+  version }` in place of `kit` and exactly one package.
+  - It leaves itself out of its listing, as the kit's does. Its integrity is the lock's
+    `plugins.<id>.manifest` hash.
+  - Files under `scaffold/` are in the package's `files`, so they are sealed where they ship.
+    They are also mapped in `scaffold` by app path, which is what `plugin add` lays out and what
+    the lock row's scaffold-as-born records.
+  - A scaffold path may not lie under `packages/` or be a record the app keeps.
+- **The vendored example** is the kit's: its folder is checked against the kit's manifest under
+  the lock's `packages`, and it gets no `plugins` row. This departs from §2.5, which says
+  `kit:upgrade` "rewrites its row". Under this rule there is no row to rewrite: the example
+  upgrades as a kit package.
+- **`--all eject`** ejects kit packages only, and names the plugin packages that stay sealed.
+  `leftTheKit` counts kit packages only.
+  - Why: a plugin has its own author and its own release clock, so leaving the kit says nothing
+    about it.
+  - The guard still refuses edits to an installed plugin that has not been ejected, after the app
+    leaves the kit; a guard test proves it.
+- **The comparer.** `comparePluginWithKit(plugin, kit)` in
+  `packages/kit-tools/src/upgrade/plugin-compat.mjs`.
+  - The plugin argument is `{ id, package, version, uses, hashes, hashesFrom }`; the kit argument
+    is `{ version, dir }`. It returns `{ status: compatible|incompatible|cannot-compare,
+    members: [{ member, change: removed|breaking|changed }], reason }`.
+  - It is injected as `planUpgrade`'s `comparePlugin`, and `runUpgrade` passes its option of the
+    same name through. P4's merge replaces the stub's body and nothing else.
+  - The stub answers `cannot-compare`. The plan and an apply both print that as a `warning:`
+    line; it is never a refusal.
+  - An ejected plugin is not compared.
+- **Two new upgrade refusals:**
+  - `plugin-incompatible`, with ways out: `pnpm plugin upgrade`, `kit:own plugin-<id> eject`,
+    `pnpm plugin remove`;
+  - `plugin-clash`, when the target release ships a package in a plugin's folder.
+
+  Both are in `/rf-upgrade`'s table. `release-check --unreleased` asked for no porting note.
+- **The lock stays `format: 1`.** An old reader keeps a key it does not know: `readRecord`
+  accepts unknown keys, `buildLock` carries `extra`, and `setLockPackages` spreads the lock. A
+  test proves it: a writer that knows only `packages` and `scaffold` keeps `plugins`.
+
+**A real lock `plugins` row** (the fixture, `installPlugin`):
+
+```json
+"plugins": {
+  "orders": {
+    "version": "1.2.0",
+    "source": { "repo": "https://example.test/plugins.git", "commit": "c0ffee1" },
+    "manifest": "23d045fc97525ee1ee2550c13cca5ef3a3e9f6a116ca32ea6c47ae8e998da7b9",
+    "shipped": "9c6d51346bc176f0e78452fa12b3e5b6adf4d9b7002abf372d579a66719c4d88",
+    "scaffold": {
+      "apps/web/src/plugins/orders/server.ts": "f2ddfda887f74dc14bcec962c70c7d8995670ca2d8d29dc5fa15228a6490ef32"
+    }
+  }
+}
+```
+
+**Its `packages/plugin-orders/release.json`**, trimmed:
+
+```json
+{
+  "$purpose": "This plugin release's package as it shipped, and the scaffold it lays into an app: read by `pnpm kit:verify` in every app that installs it. Generated: never edit it.",
+  "format": 1, "hash": "sha256",
+  "plugin": { "id": "orders", "name": "@rocketflare/plugin-orders", "version": "1.2.0" },
+  "packages": { "plugin-orders": {
+    "name": "@rocketflare/plugin-orders", "version": "1.2.0",
+    "digest": "9c6d5134…4d88", "dependencies": {}, "devDependencies": {},
+    "files": { "README.md": "23e4…", "package.json": "b843…", "plugin.json": "9423…",
+               "scaffold/apps/web/src/plugins/orders/server.ts": "f2dd…",
+               "src/server.ts": "588b…", "src/store.ts": "d0ff…", "tests/config/orders.test.ts": "1ae1…" } } },
+  "scaffold": { "apps/web/src/plugins/orders/server.ts": "f2dd…" }
+}
+```
+
+**The fixture scenarios, exact output.**
+
+`kit:verify`, clean (exit 0):
+
+```
+kit:verify: clean, every kit package is release 1.0.0 and every plugin package its own release (plugin-orders 1.2.0) (14 files in 3 sealed packages, listed by git, 45 ms).
+```
+
+`kit:verify` after editing `packages/plugin-orders/src/server.ts` (exit 1):
+
+```
+kit:verify: 1 difference in 1 sealed package from release 1.0.0 (14 files in 3 sealed packages, listed by git, 44 ms).
+
+plugin-orders (sealed, plugin orders 1.2.0)
+  changed   packages/plugin-orders/src/server.ts
+  plugin-orders is sealed: every app has the same bytes, and a plugin upgrade replaces it whole.
+  First check whether a seam fits (docs/CONCEPTS.md §13). Then choose one:
+    undo the edit: git checkout -- packages/plugin-orders
+    copy the module into your app: pnpm kit:own plugin-orders/src/server.ts copy-out
+    record a patch with a reason: pnpm kit:own plugin-orders patch --reason "…", then pnpm kit:own plugin-orders patch --save
+    take the whole package as yours: pnpm kit:own plugin-orders eject --reason "…"
+  A `pnpm kit:own` command prints its plan and writes nothing; add `--apply` to carry it out.
+```
+
+`kit:verify` with an app-written `packages/plugin-mine/` (exit 0):
+
+```
+kit:verify: clean, every kit package is release 1.0.0 and every plugin package its own release (plugin-orders 1.2.0) (14 files in 3 sealed packages, listed by git, 43 ms).
+
+plugin-mine: the app's own plugin (no release manifest, no lock row), unsealed (not checked)
+```
+
+`kit:own --all eject --reason "…"`, the lines about plugins:
+
+```
+Every kit package is ejected, so this app has left the kit: nothing of the kit is sealed and no kit release is taken. The guard stops steering scaffold edits (it still refuses hand edits to generated files, and edits to an installed plugin package it has not ejected) and the update check stops offering releases; …
+--all takes the kit's packages. The installed plugin packages stay sealed (plugin-orders): each is its own decision, `pnpm kit:own <plugin package> eject --reason "…"`.
+```
+
+`kit:own plugin-orders/src/server.ts copy-out`: the plan copies to
+`apps/web/src/own/plugin-orders/server.ts` and points the scaffold's import at the copy (`1
+import(s) of @rocketflare/plugin-orders/server now name the copy`).
+
+`kit:upgrade --to 1.0.1 --apply` with the stub comparer: exit 0, and the plugin's bytes and its
+lock row are unchanged byte for byte. It prints
+`warning: orders: release 1.0.1 carries no API table, so the kit members plugin orders uses cannot be compared by signature hash`.
+
+With an injected comparer answering `incompatible` (exit 1, snapshot and `git status` unchanged):
+
+```
+kit:upgrade: refused: plugin orders 1.2.0 uses kit members release 1.0.1 removed or changed incompatibly
+  @rocketflare/kit-alpha/alpha#alpha1 (removed)
+```
+
+followed by the three ways out.
+
+The guard, given real `PreToolUse` payloads:
+
+- an edit to `packages/plugin-orders/src/server.ts` is denied every time. The reason says it is
+  "part of the sealed plugin-orders package" and names `pnpm kit:own plugin-orders/src/server.ts
+  copy-out`, `… plugin-orders patch --reason "…"` and `… plugin-orders eject --reason "…"`;
+- an edit to its `release.json` is denied;
+- the guard is silent for an ejected `plugin-billing`, and for the app's own `plugin-mine` (an
+  existing file or a new one);
+- Stop holds for a Bash change to the sealed plugin, naming `(kit-core, plugin-orders)`, and never
+  for the other two;
+- after leaving the kit, the sealed plugin is still denied.
+
+**Tests.** `packages/kit-tools/tests/config/plugin-packages.test.ts` (16 tests) runs over one shared
+fixture, `fixtures/plugin-package.ts`. It covers:
+
+- the manifest's shape and the builder's refusals;
+- verify: clean, tamper, the manifest edited to match, a missing folder or lock row, the app's
+  own plugin;
+- hostile manifests: `..`, absolute, a case twin, a scaffold `..`, a listed file through a
+  symlink, the manifest itself a symlink;
+- the patch round trip, copy-out, eject and re-seal, `--all`;
+- format-1 tolerance;
+- the rename rule;
+- the upgrade keeping the row and the bytes; the injected refusal writing nothing; an ejected
+  plugin not compared.
+
+Elsewhere: `kit-guard-hook.test.ts` gained three tests, and `test-tiers.test.ts` gained one.
+
+**Measured.** The slowest new test took 589 ms (the upgrade that keeps the row); every test is
+under 600 ms. `kit:verify` took 45 ms over the fixture. The `config` project has 1,295 tests.
+
+**Freezes at 1.0.0** (with §2.7):
+
+- the plugin `release.json` shape: `format: 1`, a `plugin` key, exactly one package, and
+  `scaffold` mapping app paths to hashes, the hashed files also listed under `scaffold/`;
+- the lock row's fields: `version`, `source { repo, commit }`, `manifest`, `shipped`, `patched?`
+  and `scaffold`;
+- the ownership id `plugin-<id>` and the patch path `patches/plugin-<id>.patch`;
+- the comparer's argument and result shapes;
+- the report JSON's `plugins` entry: `{ id, package, version, status, members, reason }`;
+- the refusal codes `plugin-incompatible` and `plugin-clash`.
+
+**Uncertainties.**
+
+- The comparer's `uses` and `hashes` keys are read from `plugin.json` as they stand. P4's API
+  table may name members another way, and the stub cannot show a mismatch.
+- `kit:verify`'s header line still says "from release 1.0.0" when the only difference is in a
+  plugin package. The package line names the plugin's own release.
+- A plugin package has no shipped-bytes mirror (`.upgrade/…` holds kit releases only). So
+  `kit:own plugin-<id> release` recovers the shipped bytes from the tree, the saved patch or git
+  only; with none of those it refuses.
+
+**Not verified.**
+
+- No real plugin release was built with `buildPluginRelease`: it ran only on the fixture.
+- `plugin add` does not yet write the manifest or the row (P4/P6).
+- The vendored example is still a tree plugin in this branch (P2 moves it), so "the kit's
+  manifest lists the plugin folder" was proved on the fixture only.
+- No copy was upgraded across a real kit release with a plugin installed; only the fixture's
+  local kit releases were.

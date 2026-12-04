@@ -38,8 +38,8 @@
  * follows the package names), regenerates the plugin surface (`docs/plugin-surface.json` and
  * `docs/plugin-api.md`, so the copy's surface is built from its own renamed source) and `biome check --write` (a shorter or longer name re-wraps lines),
  * then writes `.rocketflare.lock.json` (the sealed packages as shipped, the scaffold as born) and
- * prints the verify line. It never touches a sealed package (`packages/kit-*`): their bytes are the
- * release's in every app, and `pnpm kit:verify` checks them. Exit 0 ok · 1 error · 2 usage.
+ * prints the verify line. It never touches a sealed package (`packages/kit-*`, `packages/plugin-*`):
+ * their bytes are the release's in every app, and `pnpm kit:verify` checks them. Exit 0 ok · 1 error · 2 usage.
  * Zero dependencies, Node ≥ 24.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
@@ -527,7 +527,7 @@ function main(argv) {
   out('Careful rows (docs/ADAPTING.md §1):', ...report.map(r => `  ${r}`), '')
   out(
     `Preserved as upstream: the rocketflare-dev org and its repos (the kit, plugins, the neon-proxy image, plugin CI), the kit website rocketflare.dev and its pages, ${KIT.preserved.join(', ')}. Fixed in every app: ${KIT.fixed.join(', ')}, and the scopes @rocketflare/kit-* and @rocketflare/shared. Not touched by design: ` +
-      'the sealed packages (packages/kit-*, the same bytes in every app), LICENSE, the two svgs, ' +
+      'the sealed packages (packages/kit-*, packages/plugin-*, the same bytes in every app), LICENSE, the two svgs, ' +
       'the rf-adapt skill and .rocketflare.json (it names the kit, and gets an `app` block instead).',
     ''
   )

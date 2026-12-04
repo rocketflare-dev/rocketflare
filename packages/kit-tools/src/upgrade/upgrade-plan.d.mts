@@ -1,4 +1,5 @@
 /** Hand-written types for `upgrade-plan.mjs` (the workspace has no `allowJs`). */
+import type { comparePluginWithKit } from './plugin-compat.mjs'
 import type { RunsCodeEntry } from './runs-code.mjs'
 
 /** Bytes to write (`file`, `exec`, `symlink`: the link's text) or a path to delete. */
@@ -60,6 +61,15 @@ export interface UpgradePlan {
     }[]
     ejected: { id: string; changed: number; diff: string | null }[]
   }
+  /** Each installed plugin package against the target: never written, its lock row carried as is. */
+  plugins: {
+    id: string
+    package: string
+    version: string | null
+    status: 'compatible' | 'incompatible' | 'cannot-compare' | 'ejected'
+    members: { member: string; change: 'removed' | 'breaking' | 'changed' }[]
+    reason: string | null
+  }[]
   copyOuts: { key: string; to: string; change: 'changed' | 'removed'; diff: string }[]
   scaffold: {
     replaced: PathEntry[]
@@ -123,6 +133,7 @@ export function planUpgrade(input: {
   workDir: string
   format?: Formatter
   today?: string
+  comparePlugin?: typeof comparePluginWithKit
 }): UpgradePlan
 export function writeProblem(
   root: string,

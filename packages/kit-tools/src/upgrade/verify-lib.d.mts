@@ -19,6 +19,12 @@ export type DifferenceKind =
   | 'package-missing'
   | 'unknown-package'
   | 'patch-unreadable'
+  /** A plugin folder with a release manifest and no lock row. */
+  | 'unknown-plugin'
+  /** An installed plugin's release manifest: gone, not hashing as the lock records, or unreadable. */
+  | 'manifest-missing'
+  | 'manifest-changed'
+  | 'manifest-unreadable'
 
 export interface Difference {
   path: string
@@ -28,7 +34,12 @@ export interface Difference {
 
 export interface PackageReport {
   id: string
-  state: 'sealed' | 'patched' | 'ejected' | 'missing' | 'unknown'
+  /** `kit`: held to the kit's manifest; `plugin`: an installed plugin's, held to its own. */
+  kind?: 'kit' | 'plugin' | null
+  /** A plugin package: its id and the version its manifest (or the lock) names. */
+  plugin?: { id: string; version: string | null }
+  /** `app-owned`: a plugin package the app wrote itself, never checked. */
+  state: 'sealed' | 'patched' | 'ejected' | 'missing' | 'unknown' | 'app-owned'
   /** A patched package: its patch is saved (`patches/<id>.patch`), or opened and not yet saved. */
   patch?: 'saved' | 'none'
   files: number
@@ -56,6 +67,8 @@ export interface VerifyReport {
   lister?: 'git' | 'walk'
   checked?: { packages: number; files: number }
   packages?: PackageReport[]
+  /** The plugin packages of `packages`, in short. */
+  plugins?: { id: string; package: string; version: string | null; state: PackageReport['state'] }[]
   dependencies?: DependencyDifference[]
   manifest?: { path: string; ok: boolean; expected: string | null; actual: string } | null
   ms?: number
@@ -63,6 +76,7 @@ export interface VerifyReport {
   readonly patchedDigests?: Record<string, string | null>
   readonly manifestText?: string
   readonly releaseManifest?: ReleaseManifest
+  readonly lock?: Record<string, unknown> | null
 }
 
 export function verifyTree(root: string, options?: { lister?: 'git' | 'walk' }): VerifyReport

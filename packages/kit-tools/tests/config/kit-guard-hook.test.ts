@@ -29,6 +29,11 @@ const OWNERSHIP = {
     reason: 'Fixes the tool list the MCP client reads on reconnect',
     since: '1.0.0',
   },
+  'plugin-billing': {
+    mode: 'eject',
+    reason: 'The billing plugin is reshaped for this app’s own invoices',
+    since: '1.0.0',
+  },
 }
 
 let copy: string
@@ -84,6 +89,13 @@ beforeAll(() => {
   write('apps/web/src/api/index.ts', 'export const app = 1\n')
   write('packages/kit-core/src/db/client.ts', 'export const db = 1\n')
   write('packages/kit-mcp/src/tools.ts', 'export const tools = 1\n')
+  // Plugin packages: installed and sealed (its own release manifest), installed and ejected, and
+  // one the app wrote itself (no release manifest, no lock row).
+  write('packages/plugin-orders/src/server.ts', 'export const orders = 1\n')
+  write('packages/plugin-orders/release.json', '{ "format": 1 }\n')
+  write('packages/plugin-billing/src/server.ts', 'export const billing = 1\n')
+  write('packages/plugin-billing/release.json', '{ "format": 1 }\n')
+  write('packages/plugin-mine/src/server.ts', 'export const mine = 1\n')
   write('apps/web/src/api/routes/members.ts', 'export const members = 1\n')
   write('apps/web/src/api/routes/tenant.ts', 'export const tenant = 1\n')
   write('docs/plugin-api.md', '# generated\n')
@@ -140,6 +152,30 @@ describe('the guard in a renamed copy', () => {
     rmSync(path.join(copy, 'apps/web/src/core-link'))
   })
 
+  it('refuses an edit to an installed plugin package, naming kit:own plugin-<id>', () => {
+    const rel = 'packages/plugin-orders/src/server.ts'
+    for (const attempt of [1, 2]) {
+      const out = edit('PreToolUse', rel)
+      expect(out.hookSpecificOutput.permissionDecision, `attempt ${attempt}`).toBe('deny')
+      const reason = out.hookSpecificOutput.permissionDecisionReason
+      expect(reason).toContain(`${rel} is part of the sealed plugin-orders package`)
+      expect(reason).toContain('pnpm kit:own plugin-orders/src/server.ts copy-out')
+      expect(reason).toContain('pnpm kit:own plugin-orders patch --reason "…"')
+      expect(reason).toContain('pnpm kit:own plugin-orders eject --reason "…"')
+    }
+    // Its release manifest too: a hand edit there is caught by the lock's hash, refused here first.
+    expect(
+      edit('PreToolUse', 'packages/plugin-orders/release.json').hookSpecificOutput
+        .permissionDecision
+    ).toBe('deny')
+  })
+
+  it("is silent for a plugin package the app ejected, and for the app's own plugin", () => {
+    expect(edit('PreToolUse', 'packages/plugin-billing/src/server.ts')).toBeNull()
+    expect(edit('PreToolUse', 'packages/plugin-mine/src/server.ts')).toBeNull()
+    expect(edit('PreToolUse', 'packages/plugin-mine/src/new.ts')).toBeNull()
+  })
+
   it('is silent for a package ownership opens for a patch', () => {
     expect(edit('PreToolUse', 'packages/kit-mcp/src/tools.ts')).toBeNull()
   })
@@ -191,6 +227,18 @@ describe('the guard in a renamed copy', () => {
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: false })).toBeNull()
   })
 
+  it("holds the Stop for a sealed plugin file changed through Bash, never for the app's own plugin", () => {
+    write('packages/plugin-orders/src/server.ts', 'export const orders = 2\n')
+    write('packages/plugin-mine/src/server.ts', 'export const mine = 2\n')
+    write('packages/plugin-billing/src/server.ts', 'export const billing = 2\n')
+    const first = hook({ hook_event_name: 'Stop', stop_hook_active: false, session_id: 'plugins' })
+    expect(first.decision).toBe('block')
+    expect(first.reason).toContain('packages/plugin-orders/src/server.ts')
+    expect(first.reason).toContain('(kit-core, plugin-orders)')
+    expect(first.reason).not.toContain('packages/plugin-mine')
+    expect(first.reason).not.toContain('packages/plugin-billing')
+  })
+
   it('stops steering once every package in the tree is ejected, and still refuses generated files', () => {
     const eject = {
       mode: 'eject',
@@ -213,6 +261,10 @@ describe('the guard in a renamed copy', () => {
     expect(pre('apps/web/src/api/index.ts')).toBeNull()
     expect(pre('packages/kit-core/src/db/client.ts')).toBeNull()
     expect(pre('docs/plugin-api.md')?.hookSpecificOutput.permissionDecision).toBe('deny')
+    // Leaving the kit leaves an installed plugin sealed: it is released on its own clock.
+    expect(pre('packages/plugin-orders/src/server.ts')?.hookSpecificOutput.permissionDecision).toBe(
+      'deny'
+    )
   })
 
   it('fails open on input it cannot read', () => {

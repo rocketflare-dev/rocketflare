@@ -348,7 +348,9 @@ describe('PreToolUse: scaffold and generated files', () => {
 
   it('tells the session about the sealed packages and kit:own, not localEdits', () => {
     const text = sessionStartText({ core: true })
-    expect(text).toContain('packages/kit-*) are sealed')
+    expect(text).toContain(
+      'packages/kit-*) and installed plugin packages (packages/plugin-*) are sealed'
+    )
     expect(text).toContain('pnpm kit:own')
     expect(text).toContain('`ownership`')
     expect(text).not.toContain('localEdits')

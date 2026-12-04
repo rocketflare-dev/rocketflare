@@ -9,11 +9,12 @@
  *
  * - `generated`: generated files. Editing one by hand is undone by the next run of its generator,
  *   so the guard refuses and names the command (`regenerate`) instead.
- * - `sealed`: the sealed packages (`packages/kit-*`, and `packages/plugin-*` once plugins are
- *   packages), every file, their `CLAUDE.md` and `README.md` included. Every app has the same
- *   bytes and an upgrade replaces them whole, so an edit is refused every time, naming the three
- *   `pnpm kit:own` commands for the path and the seam that usually fits (`SEAM_ADVICE`). Silent
- *   once `.rocketflare.json` `ownership` records the package as patched or ejected.
+ * - `sealed`: the sealed packages (`packages/kit-*`, and installed plugins' `packages/plugin-*`),
+ *   every file, their `CLAUDE.md` and `README.md` included. Every app has the same bytes and an
+ *   upgrade replaces them whole, so an edit is refused every time, naming the three `pnpm kit:own`
+ *   commands for the path and the seam that usually fits (`SEAM_ADVICE`). Silent once
+ *   `.rocketflare.json` `ownership` records the package as patched or ejected, and for a plugin
+ *   package the app wrote itself (no release manifest, no lock row: `classifyPluginFolders`).
  * - `open`: no friction: the examples, Home and its registries, the theme tokens and the logo,
  *   the Login image, the design docs, the app's guidance, and anything that is the app's own.
  * - `steer`: scaffold the kit ships and most often changes (the Worker entry, the API shell, the
@@ -29,7 +30,7 @@
 
 import { PACKAGE_KINDS, PACKAGES_DIR } from '../../repository/source-roots.mjs'
 
-/** Every sealed package folder, by rule: the kit's (`kit-*`) and, once they are packages, plugins'. */
+/** Every sealed package folder, by rule: the kit's (`kit-*`) and plugins' (`plugin-*`). */
 export const SEALED_PACKAGE_GLOBS = Object.freeze(
   Object.values(PACKAGE_KINDS).map(prefix => `${PACKAGES_DIR}/${prefix}*/**`)
 )
