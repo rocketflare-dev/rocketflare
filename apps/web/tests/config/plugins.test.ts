@@ -39,7 +39,7 @@ import {
   ssoAllows,
   ssoRequiredLoginPath,
 } from '@rocketflare/kit-core/identity/sign-in/sso-policy'
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import {
   DECLARED_ENTRIES,
   deepImportIssue,

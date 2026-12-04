@@ -17,6 +17,7 @@ import {
   setDomainGrantRoute,
   updateDomainSettingsRoute,
 } from '@rocketflare/kit-contracts/routes/domain-grants'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -123,5 +124,6 @@ export const describeDomainGrantsRoutes = conformance(
       params: { domain: NO_SUCH_UNIT },
       body: { enabled: true },
     }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.agents }
 )

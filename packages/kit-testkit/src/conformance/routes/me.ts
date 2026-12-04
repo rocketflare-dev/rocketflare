@@ -13,6 +13,7 @@ import {
   updateMeRoute,
   updatePreferencesRoute,
 } from '@rocketflare/kit-contracts/routes/me'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'
@@ -50,5 +51,6 @@ export const describeMeRoutes = conformance(
     itRequiresSignIn(host, updateMeRoute, () => ({ body: { name: 'Nope' } }))
     itRequiresSignIn(host, getPreferencesRoute)
     itRequiresSignIn(host, updatePreferencesRoute, () => ({ body: { preferences: {} } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

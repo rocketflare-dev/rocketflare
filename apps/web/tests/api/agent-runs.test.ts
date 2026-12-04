@@ -6,12 +6,12 @@
  * the fixture agent, so it outlives this example.
  */
 
-import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'

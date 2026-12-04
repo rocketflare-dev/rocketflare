@@ -1178,6 +1178,10 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'fixtures/bindings.ts':
+        'the Worker bindings’ in-memory fakes an app test builds its env from, re-exported from the Cloudflare package’s kit-internal module: the public door an app’s tests use',
+      'fixtures/composition.ts':
+        'the units the app under test composes, read from the list it hands the test kit: what an app test and a conformance suite ask before asserting over a unit',
       'fixtures/sse.ts':
         'the fake event-stream answers the chat tests read, the app’s and kit-ui’s alike: a fixture, where it was an app test helper',
       'fixtures/upload-routes.ts':

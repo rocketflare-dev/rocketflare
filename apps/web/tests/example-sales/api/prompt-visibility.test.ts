@@ -61,10 +61,21 @@ async function org() {
   }
 }
 
-const listKeys = async (cookie: Record<string, string>) => {
+const list = async (cookie: Record<string, string>) => {
   const res = await request('/api/ai/prompts', { headers: cookie })
   expect(res.status).toBe(200)
-  return promptListResponseSchema.parse(await json(res)).items.map(p => p.definition.key)
+  return promptListResponseSchema.parse(await json(res)).items
+}
+const listKeys = async (cookie: Record<string, string>) =>
+  (await list(cookie)).map(p => p.definition.key)
+/**
+ * A core prompt of this app, read from its own list rather than named: which core prompts there
+ * are depends on the units it composes (chat's and knowledge's leave with them).
+ */
+const corePrompt = async (cookie: Record<string, string>) => {
+  const key = (await list(cookie)).find(p => p.domain === 'core')?.definition.key
+  if (!key) throw new Error('the app lists no core prompt')
+  return key
 }
 
 const save = (cookie: Record<string, string>, body: unknown, path = PATH) =>
@@ -99,7 +110,7 @@ describe('prompt visibility', () => {
       expect(await json(res)).toMatchObject({ statusCode: 404, code: 'prompt_not_found' })
     }
     // Core prompts are untouched by any of it.
-    expect(await listKeys(o.hrMember)).toContain('chat')
+    expect(await listKeys(o.hrMember)).toContain(await corePrompt(o.owner))
   })
 
   it('a unit restricted to its groups hides its prompts from everyone it does not admit', async () => {
@@ -122,7 +133,11 @@ describe('prompt visibility', () => {
 
   it('refuses groups on a core prompt, a member’s write and an anonymous read', async () => {
     const o = await org()
-    const core = await save(o.owner, { text: 'Hi.', visibility: 'groups' }, '/api/ai/prompts/chat')
+    const core = await save(
+      o.owner,
+      { text: 'Hi.', visibility: 'groups' },
+      `/api/ai/prompts/${await corePrompt(o.owner)}`
+    )
     expect(core.status).toBe(400)
     expect(await json(core)).toMatchObject({ code: 'invalid_visibility' })
     expect((await save(o.salesAdmin, { text: 'x', visibility: 'tenant' })).status).toBe(403)

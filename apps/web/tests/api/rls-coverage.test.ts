@@ -1,7 +1,8 @@
 /**
  * RLS coverage, catalog-driven: every table with a `tenant_id` column carries a policy, the
  * set of policies in Postgres equals the set the schema declares, the unpolicied tables are exactly
- * `RLS_EXCLUDED_TABLES`, and the revoked tables grant NOTHING to the app role. Runs in `off` mode:
+ * `RLS_EXCLUDED_TABLES`, the platform-read tables are exactly those the composed units declare
+ * (`platformReadTables`), and the revoked tables grant NOTHING to the app role. Runs in `off` mode:
  * the policies exist and are inert (owner connection bypasses them); the role cannot bypass RLS.
  */
 
@@ -12,6 +13,7 @@ import {
   RLS_REVOKED_TABLES,
 } from '@rocketflare/kit-core/db/internal/rls'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { sql } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
@@ -99,7 +101,7 @@ describe('row-level security coverage', () => {
     }
   })
 
-  it('platform read policies are SELECT-only on a null tenant, paired with tenant isolation, on exactly documents and chunks', async () => {
+  it('platform read policies are SELECT-only on a null tenant, paired with tenant isolation, on exactly the tables the composed units declare', async () => {
     const platform = await rows<{
       tablename: string
       policyname: string
@@ -109,8 +111,10 @@ describe('row-level security coverage', () => {
     }>(sql`
       SELECT tablename::text, policyname::text, cmd::text, qual::text, with_check::text
       FROM pg_policies WHERE schemaname = 'public' AND policyname LIKE '%\\_platform\\_read'`)
-    // A new platform-readable table is a design decision (readable by EVERY tenant), not a refactor.
-    expect(platform.map(p => p.tablename).sort()).toEqual(['chunks', 'documents'])
+    // A new platform-readable table is a design decision (readable by EVERY tenant), not a refactor:
+    // its unit declares it (`platformReadTables`), and the live policies are exactly those.
+    const declaredPlatform = testHost.units.flatMap(u => u.platformReadTables ?? [])
+    expect(platform.map(p => p.tablename).sort()).toEqual([...declaredPlatform].sort())
     const isolation = await rows<{ tablename: string; cmd: string }>(sql`
       SELECT tablename::text, cmd::text FROM pg_policies
       WHERE schemaname = 'public' AND policyname LIKE '%\\_tenant\\_isolation'`)

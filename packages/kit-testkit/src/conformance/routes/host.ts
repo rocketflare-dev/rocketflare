@@ -109,12 +109,20 @@ export interface RouteHost {
     accessRequest?(): Promise<string>
     /** A live MCP connection of the organisation's owner; its id. */
     mcpConnection?(org: RouteOrganisation): Promise<string>
-    /** An AI answer of the organisation its member may rate: a chat answer of theirs. */
+    /**
+     * An AI answer of the organisation its member may rate: a chat answer of theirs, or, in an app
+     * without chat, an agent run of theirs.
+     */
     answer?(
       org: RouteOrganisation
     ): Promise<{ readonly target: 'message' | 'agent_run'; readonly targetId: string }>
-    /** Restrict something of the organisation to the group, so the group controls access to it. */
-    restrictTo?(org: RouteOrganisation, groupId: string): Promise<void>
+    /**
+     * Restrict something of the organisation to the group, so the group controls access to it; or
+     * answer `false` when the app composes nothing a group can control access to (no unit
+     * registers a visibility resource).
+     */
+    // biome-ignore lint/suspicious/noConfusingVoidType: a host written before `false` existed returns Promise<void>, and still fits
+    restrictTo?(org: RouteOrganisation, groupId: string): Promise<void | false>
     /** A document of the owner's with no text: still converting, or (`failed`) never will. */
     documentWithoutText(org: RouteOrganisation, failed: boolean): Promise<string>
     /** Turn contextual prefixes (the `knowledge-context` flag) on or off for the organisation. */

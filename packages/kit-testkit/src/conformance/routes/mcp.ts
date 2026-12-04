@@ -26,6 +26,7 @@ import {
   revokeMyMcpConnectionRoute,
   updateMcpSettingsRoute,
 } from '@rocketflare/kit-contracts/routes/mcp'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -141,5 +142,6 @@ export const describeMcpRoutes = conformance(
     itRequiresSignIn(host, revokeAllMcpConnectionsRoute)
     itRequiresSignIn(host, listMyMcpConnectionsRoute)
     itRequiresSignIn(host, revokeMyMcpConnectionRoute, one)
-  }
+  },
+  { unit: KIT_UNIT_IDS.mcp }
 )

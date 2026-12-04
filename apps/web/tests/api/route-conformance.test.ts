@@ -8,6 +8,10 @@
  * answer to rate, an MCP connection), an exclusive and a batchable agent, an upload target, a
  * configured sign-in provider and an address behind single sign-on (a fixture plugin's policy). The fixture agents stand in for the app's (an app passes
  * its own); the batchable one is the second fixture with `exclusive` turned off for this file.
+ *
+ * Every suite is called below whatever the app composes: a suite that belongs to a unit (chat,
+ * knowledge, …) says so where it is defined and runs only when the app composes that unit. The
+ * seeds that write a unit's tables follow the same list (`composes`).
  */
 
 import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
@@ -20,11 +24,8 @@ import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
 import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
-import {
-  createTestEnv,
-  scriptPlatformChat,
-  testRuns,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { scriptPlatformChat } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
   createTestApiKey,
@@ -35,6 +36,8 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
 } from '@rocketflare/kit-testkit/fixtures/auth'
+import { createTestEnv, testRuns } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { composes } from '@rocketflare/kit-testkit/fixtures/composition'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
@@ -274,14 +277,25 @@ const host: RouteHost = {
       return row.id
     },
     async answer(org) {
+      const memberId = members.get(org.id) ?? ''
+      // A chat answer when the app composes chat; an agent run of the member's otherwise.
+      if (!(await composes(KIT_UNIT_IDS.chat))) {
+        const [run] = await db
+          .insert(agentRuns)
+          .values({
+            tenantId: org.id,
+            agentKey: FIXTURE_AGENT,
+            status: 'succeeded',
+            input: {},
+            requestedByUserId: memberId,
+          })
+          .returning()
+        if (!run) throw new Error('no run')
+        return { target: 'agent_run' as const, targetId: run.id }
+      }
       const [conversation] = await db
         .insert(conversations)
-        .values({
-          tenantId: org.id,
-          userId: members.get(org.id) ?? '',
-          provider: 'anthropic',
-          model: 'm',
-        })
+        .values({ tenantId: org.id, userId: memberId, provider: 'anthropic', model: 'm' })
         .returning()
       if (!conversation) throw new Error('no conversation')
       const [message] = await db
@@ -297,6 +311,8 @@ const host: RouteHost = {
       return { target: 'message' as const, targetId: message.id }
     },
     async restrictTo(org, groupId) {
+      // Documents are what a group controls access to here: none without knowledge.
+      if (!(await composes(KIT_UNIT_IDS.knowledge))) return false
       const doc = await seedDocument(db, {
         tenantId: org.id,
         title: 'Restricted',

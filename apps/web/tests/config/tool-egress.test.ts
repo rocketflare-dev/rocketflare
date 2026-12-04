@@ -65,7 +65,10 @@ describe('egress value check', () => {
       p => `${p.unit}: ${p.problem} — ${p.file}. Fix: ${p.fix}`
     )
     expect(problems, problems.join('\n')).toEqual([])
-    expect(report.tools.some(t => t.unit === 'core' && t.tool === 'search_knowledge')).toBe(true)
+    // The report reads every tool the composed units offer (the kit's own included), no fewer and
+    // no others: the list an agent run is built with.
+    const offered = await buildAgentTools(stubToolContext(testHost, loadConfig))
+    expect(report.tools.map(t => t.tool).sort()).toEqual(offered.map(t => t.name).sort())
   })
 
   it('fails a tool cast with `as Tool` and no egress, naming the unit, the tool and the file', async () => {
@@ -158,13 +161,15 @@ describe('egress value check', () => {
     expect(pluginToolUnits([]).length).toBe(0)
   })
 
-  it('runs under plain Node through tsx and prints one JSON document', () => {
+  it('runs under plain Node through tsx and prints one JSON document', async () => {
     const run = spawnSync('pnpm', ['exec', 'tsx', 'scripts/tool-egress.ts'], {
       cwd: WEB,
       encoding: 'utf8',
     })
     expect(run.status, run.stderr).toBe(0)
     const report = JSON.parse(run.stdout) as { tools: { tool: string }[]; unreadable: unknown[] }
-    expect(report.tools.map(t => t.tool)).toContain('get_document')
+    // The same tools the app's units offer in-process.
+    const offered = await buildAgentTools(stubToolContext(testHost, loadConfig))
+    expect(report.tools.map(t => t.tool).sort()).toEqual(offered.map(t => t.name).sort())
   })
 })

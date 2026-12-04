@@ -9,11 +9,8 @@
 import type { DocumentConverter } from '@rocketflare/kit-core/platform/types'
 import { RecordingConverter } from '@rocketflare/kit-core/testing/internal/models'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import {
-  createTestEnv,
-  RecordingAi,
-  stubs,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { RecordingAi } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
 import {
   type ConverterImplementation,
   describeConverter,

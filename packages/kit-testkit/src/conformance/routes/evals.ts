@@ -9,6 +9,7 @@
  */
 import { startAgentRunRoute } from '@rocketflare/kit-contracts/routes/agents'
 import { exportEvalCaseRoute } from '@rocketflare/kit-contracts/routes/evals'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -59,5 +60,6 @@ export const describeEvalsRoutes = conformance(
     })
 
     itRequiresSignIn(host, exportEvalCaseRoute, () => ({ query: { runId: NO_SUCH_ID } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.agents }
 )

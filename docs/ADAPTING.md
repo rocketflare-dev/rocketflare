@@ -150,13 +150,14 @@ touches them; name them. Each is kit-ai's unit plus the app's scaffold for it
 ```bash
 pnpm examples remove feature-chat --apply                 # the chat unit, /api/chat + /api/agui, the chat page, nav, Home
 pnpm db:generate --name remove-feature-chat               # → DROP TABLE conversations, messages
-pnpm examples remove feature-knowledge example-agent-research-topic example-agent-triage-research \
-  example-hr example-sales --apply                        # the knowledge unit, its routes, pages, nav, Home, `docs`/`facts`
+pnpm examples remove feature-knowledge example-agent-summarize-text example-agent-research-topic \
+  example-agent-triage-research example-hr example-sales --apply  # the knowledge unit, its routes, pages, nav, Home, `docs`/`facts`
 pnpm db:generate --name remove-feature-knowledge          # → DROP TABLE chunks, documents and the four knowledge_*/document_groups tables
 pnpm db:migrate && pnpm gate
 ```
 
-Knowledge goes with everything that searches or ingests into it: the research and triage agents
+Knowledge goes with everything that searches or ingests into it: the three example agents
+(`summarize-text` indexes its summary behind an approval, the research and triage agents search)
 and the example domains (`example-hr` ingests its policies; `example-sales` needs `example-hr`), and
 the refusal names them if you forget one. Chat without knowledge still answers, with no knowledge
 tools; agents and MCP lose those tools too. The plan prints the `[vars]` nothing reads any more

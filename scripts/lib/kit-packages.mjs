@@ -1361,6 +1361,8 @@ const TESTKIT_ENTRIES = Object.freeze([
   // under test as the setup files hand it in, the harness and every fixture they import.
   'fixtures/ai',
   'fixtures/auth',
+  'fixtures/bindings',
+  'fixtures/composition',
   'fixtures/db',
   'fixtures/entry-points',
   'fixtures/fixture-agents',

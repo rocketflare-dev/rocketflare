@@ -1469,7 +1469,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `pnpm examples remove feature-chat|feature-knowledge` removes one whole (the unit line, the
   schema line, mounts, pages, nav, Home, the `docs`/`facts` CLI commands), and the migration it
   names drops only its tables; the examples that ingest or search (`example-hr`, `example-sales`,
-  the research and triage agents) go with knowledge. Without `kit:knowledge`, chat, agents and MCP
+  the summarize, research and triage agents) go with knowledge. Without `kit:knowledge`, chat, agents and MCP
   are offered no knowledge tool and the plugin API's knowledge writes answer 503
   `knowledge_not_installed`; without `kit:chat`, feedback, eval export and traces answer a message
   id with a 404. A queued job whose unit is gone is acknowledged without running. The app types

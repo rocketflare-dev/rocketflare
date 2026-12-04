@@ -52,7 +52,7 @@ import {
   tenantUsers,
   users,
 } from '@rocketflare/kit-core/schema'
-import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import { type CoreUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, count, eq, gt, isNull, sql } from 'drizzle-orm'
 import { databaseUrlTarget } from '../setup/bootstrap-lib.mjs'
 import { devPorts } from '../setup/dev-ports.mjs'
@@ -148,7 +148,13 @@ async function ensureMembership(
  */
 interface SeedApp {
   openDatabase(url: string): Database
+  /** The app's installed plugins and domains (`units/server.ts`): their seed hooks run. */
   readonly units: readonly (CoreUnit & SeedUnit)[]
+  /**
+   * Every unit the app composes (`kit.units`), the kit's own first: the demo writes chat and
+   * knowledge rows only when their units are in it.
+   */
+  readonly composedUnits: readonly { readonly id: string }[]
   /** The app's contracts (`kit.contracts`): the flag registry `--feature` and `setFeature` write to. */
   readonly contracts: KitContracts
   /** The example agents' schemas, for the demo's recorded runs of them (`--demo`). */
@@ -1205,6 +1211,11 @@ async function seedDemo(
   log('')
   log('Demo data (--demo)…')
   const tenantId = tenant.id
+  // Chat and the knowledge base are optional units: their rows are written only when the app
+  // composes them (a copy that removed one has no tables for them).
+  const composed = new Set(app.composedUnits.map(u => u.id))
+  const hasChat = composed.has(KIT_UNIT_IDS.chat)
+  const hasKnowledge = composed.has(KIT_UNIT_IDS.knowledge)
 
   // -- Names: the seeded people and the organisation get real-looking ones -----------------------
   if (TENANCY_MODE === 'multi' && tenant.name !== DEMO_TENANT_NAME) {
@@ -1317,6 +1328,8 @@ async function seedDemo(
   )
 
   // -- Knowledge base ----------------------------------------------------------------------------
+  // The ids and chunks are computed either way (the recorded runs cite them); the rows only when
+  // the app composes the knowledge base.
   const docIds = new Map<string, string>()
   const docChunks = new Map<string, ReturnType<typeof chunkText>>()
   let chunkRows = 0
@@ -1325,6 +1338,7 @@ async function seedDemo(
     docIds.set(doc.key, id)
     const pieces = doc.pending ? [] : chunkText(doc.text)
     docChunks.set(doc.key, pieces)
+    if (!hasKnowledge) continue
     const createdAt = ago(doc.createdDaysAgo, 6)
     // A demo text that changed since it was seeded: replace the content and every chunk (ids are
     // `chunk:<key>:<seq>`, so a plain onConflictDoNothing would leave old text on the low seqs).
@@ -1399,7 +1413,7 @@ async function seedDemo(
   }
   // The carrier scorecard is commercially sensitive in the story, so it is Finance-only.
   const restrictedDocId = docIds.get('carrier-scorecard')
-  if (restrictedDocId) {
+  if (restrictedDocId && hasKnowledge) {
     await db
       .update(documents)
       .set({ visibility: 'groups' })
@@ -1410,12 +1424,14 @@ async function seedDemo(
       .onConflictDoNothing()
   }
   log(
-    `  docs    ${DEMO_DOCUMENTS.length} (${chunkRows} chunks, deterministic embeddings; 1 restricted to Finance)`
+    hasKnowledge
+      ? `  docs    ${DEMO_DOCUMENTS.length} (${chunkRows} chunks, deterministic embeddings; 1 restricted to Finance)`
+      : '  docs    none: the app does not compose the knowledge base'
   )
 
   // -- Conversations -----------------------------------------------------------------------------
   let messageRows = 0
-  for (const conv of DEMO_CONVERSATIONS) {
+  for (const conv of hasChat ? DEMO_CONVERSATIONS : []) {
     const conversationId = demoId(`conversation:${conv.key}`)
     const startedAt = ago(conv.startedDaysAgo, 5)
     const rows = conv.turns.map((turn, i) => ({
@@ -1447,7 +1463,11 @@ async function seedDemo(
     await db.insert(messages).values(rows).onConflictDoNothing()
     messageRows += rows.length
   }
-  log(`  chats   ${DEMO_CONVERSATIONS.length} conversations (${messageRows} messages)`)
+  log(
+    hasChat
+      ? `  chats   ${DEMO_CONVERSATIONS.length} conversations (${messageRows} messages)`
+      : '  chats   none: the app does not compose chat'
+  )
 
   // -- Agent runs --------------------------------------------------------------------------------
   const audit = DEMO_DOCUMENTS.find(d => d.key === 'warehouse-safety-audit')
@@ -1925,7 +1945,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
     metadata: { email: 'temp@acme.example' },
     at: ago(6, 1),
   })
-  for (const doc of DEMO_DOCUMENTS) {
+  for (const doc of hasKnowledge ? DEMO_DOCUMENTS : []) {
     const pieces = docChunks.get(doc.key) ?? []
     activity.push({
       key: `document:${doc.key}`,
@@ -1939,7 +1959,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       at: ago(doc.createdDaysAgo, 6),
     })
   }
-  for (const conv of DEMO_CONVERSATIONS) {
+  for (const conv of hasChat ? DEMO_CONVERSATIONS : []) {
     activity.push({
       key: `conversation:${conv.key}`,
       userId: owner.id,
@@ -2134,10 +2154,14 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
     },
   ]
   let costTotal = 0
+  // Each row keeps its index as its id, so a copy that drops chat re-seeds no row twice.
+  const usageRowsWritten = usageRows
+    .map((u, i) => ({ ...u, i }))
+    .filter(u => hasChat || u.feature !== 'chat')
   await db
     .insert(aiUsage)
     .values(
-      usageRows.map((u, i) => {
+      usageRowsWritten.map(({ i, ...u }) => {
         // The same expression `recordUsage` uses; it takes no id, so the row is written here directly.
         const cost = estimateCostMicrocents(u.provider, u.model, u.usage)
         costTotal += cost ?? 0
@@ -2159,7 +2183,7 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
     )
     .onConflictDoNothing()
   log(
-    `  usage   ${usageRows.length} ai_usage rows (≈ $${(costTotal / 100_000_000).toFixed(4)} estimated)`
+    `  usage   ${usageRowsWritten.length} ai_usage rows (≈ $${(costTotal / 100_000_000).toFixed(4)} estimated)`
   )
 
   // -- Installed plugins -------------------------------------------------------------------------
@@ -2194,11 +2218,13 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
       )
     ),
     activity: await countOf(activityEvents, inTenant(activityEvents)),
-    conversations: await countOf(conversations, inTenant(conversations)),
-    messages: await countOf(messages, inTenant(messages)),
-    documents: await countOf(documents, inTenant(documents)),
-    indexed: await countOf(documents, and(inTenant(documents), eq(documents.status, 'indexed'))),
-    chunks: await countOf(chunks, inTenant(chunks)),
+    conversations: hasChat ? await countOf(conversations, inTenant(conversations)) : 0,
+    messages: hasChat ? await countOf(messages, inTenant(messages)) : 0,
+    documents: hasKnowledge ? await countOf(documents, inTenant(documents)) : 0,
+    indexed: hasKnowledge
+      ? await countOf(documents, and(inTenant(documents), eq(documents.status, 'indexed')))
+      : 0,
+    chunks: hasKnowledge ? await countOf(chunks, inTenant(chunks)) : 0,
     runs: await countOf(agentRuns, inTenant(agentRuns)),
     runEvents: await countOf(agentRunEvents, inTenant(agentRunEvents)),
     usage: await countOf(aiUsage, inTenant(aiUsage)),
@@ -2208,10 +2234,12 @@ Before release, the export coordinator runs the pre-departure checklist — a ve
   log(`  tenants        ${summary.tenants} in total`)
   log(`  members        ${summary.members} (+${summary.pendingInvites} pending invitation)`)
   log(`  activity       ${summary.activity} events`)
-  log(`  conversations  ${summary.conversations} (${summary.messages} messages)`)
-  log(
-    `  documents      ${summary.documents} (${summary.indexed} indexed, ${summary.documents - summary.indexed} pending; ${summary.chunks} chunks)`
-  )
+  if (hasChat) log(`  conversations  ${summary.conversations} (${summary.messages} messages)`)
+  if (hasKnowledge) {
+    log(
+      `  documents      ${summary.documents} (${summary.indexed} indexed, ${summary.documents - summary.indexed} pending; ${summary.chunks} chunks)`
+    )
+  }
   log(`  agent runs     ${summary.runs} (${summary.runEvents} events)`)
   log(`  ai usage       ${summary.usage} rows`)
 }

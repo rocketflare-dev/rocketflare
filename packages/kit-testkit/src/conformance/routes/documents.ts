@@ -38,6 +38,7 @@ import {
   searchDocumentsRoute,
   setDocumentVisibilityRoute,
 } from '@rocketflare/kit-contracts/routes/documents'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -249,5 +250,6 @@ export const describeDocumentsRoutes = conformance(
     itRequiresSignIn(host, searchDocumentsRoute, () => ({ body: { query: 'x' } }))
     itRequiresSignIn(host, ingestDocumentRoute, () => ({ body: { title: 't', text: 'x' } }))
     itRequiresSignIn(host, retryDocumentRoute, () => ({ params: { id: NO_SUCH_ID } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.knowledge }
 )

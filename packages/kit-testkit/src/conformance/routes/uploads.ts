@@ -16,6 +16,7 @@ import {
   createUploadRoute,
   uploadContentRoute,
 } from '@rocketflare/kit-contracts/routes/uploads'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -126,5 +127,6 @@ export const describeUploadsRoutes = conformance(
 
     itRequiresSignIn(host, createUploadRoute, () => ({ body: body() }))
     itRequiresSignIn(host, confirmUploadRoute, () => ({ params: { id: NO_SUCH_ID } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

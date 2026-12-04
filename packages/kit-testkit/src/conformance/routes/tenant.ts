@@ -18,6 +18,7 @@ import {
   updateTenantRoute,
   updateTenantSettingsRoute,
 } from '@rocketflare/kit-contracts/routes/tenant'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -110,5 +111,6 @@ export const describeTenantRoutes = conformance(
     }))
     itRequiresSignIn(host, createTenantRoute, () => ({ body: { name: 'Nope', slug: slug() } }))
     itRequiresSignIn(host, deleteTenantRoute, () => ({ body: { confirm: 'nope' } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

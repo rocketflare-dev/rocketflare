@@ -34,6 +34,7 @@ import {
   promoteEntityRoute,
   reviewFactRoute,
 } from '@rocketflare/kit-contracts/routes/knowledge'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -204,5 +205,6 @@ export const describeKnowledgeRoutes = conformance(
     for (const [route, call] of CALLS) {
       itRequiresSignIn(host, route, () => call)
     }
-  }
+  },
+  { unit: KIT_UNIT_IDS.knowledge }
 )

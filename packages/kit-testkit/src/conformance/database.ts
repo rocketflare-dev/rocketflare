@@ -56,6 +56,7 @@ import {
   userSessions,
   users,
 } from '@rocketflare/kit-core/schema'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { identityFor, type PluginSignInInput, provisionFor } from '@rocketflare/kit-sdk/identity'
 import { and, eq, sql } from 'drizzle-orm'
 import { Hono } from 'hono'
@@ -70,7 +71,7 @@ import {
 import { setupTestDatabase } from '../fixtures/db'
 import { testHost } from '../fixtures/entry-points'
 import { FIXTURE_AGENT, fixtureServer } from '../fixtures/fixture-agents'
-import { conformance } from './index'
+import { conformance, whenComposed } from './index'
 
 /** What a runtime hands the database suites: its driver, opened its own way. */
 export interface DatabaseImplementation {
@@ -405,75 +406,84 @@ export const describeDatabase = conformance(
       await handle.close()
     })
 
-    it('hybrid retrieval over tenant + platform documents answers the same (every query shape)', async () => {
-      const { db } = open()
-      const testEnv = database.env()
-      const cfg = database.config(testEnv)
-      const { tenant, user } = await createTestTenantWithUser(fixtures)
-      const source = `example-feature:driver-${crypto.randomUUID().slice(0, 8)}`
-      const platform = await ingestPlatformText(db, cfg, database.platform(testEnv), {
-        source,
-        externalId: 'members/invite',
-        title: 'Inviting a teammate',
-        text: 'Inviting a teammate: open Members and choose Invite.',
-      })
-      // Idempotent re-ingest: one read, no write.
-      expect(
-        (
-          await ingestPlatformText(db, cfg, database.platform(testEnv), {
-            source,
-            externalId: 'members/invite',
-            title: 'Inviting a teammate',
-            text: 'Inviting a teammate: open Members and choose Invite.',
-          })
-        ).status
-      ).toBe('unchanged')
-      await ingestText(
-        db,
-        cfg,
-        database.platform(testEnv),
-        {
-          tenantId: tenant.id,
-          userId: user.id,
-          title: 'Our onboarding',
-          text: 'Invite new hires on their first day.',
-        },
-        { units: testHost.units, contracts: testHost.contracts }
-      )
-      const scope = fullAccessScope(tenant.id)
-      const query = { query: 'invite teammate', limit: 5 }
-      const titles = (r: { hits: { title: string; platform: boolean }[] }) =>
-        r.hits.map(h => [h.title, h.platform]).sort()
+    // Retrieval is the knowledge unit's: an app without it has no documents to search.
+    whenComposed(KIT_UNIT_IDS.knowledge, () => {
+      it('hybrid retrieval over tenant + platform documents answers the same (every query shape)', async () => {
+        const { db } = open()
+        const testEnv = database.env()
+        const cfg = database.config(testEnv)
+        const { tenant, user } = await createTestTenantWithUser(fixtures)
+        const source = `example-feature:driver-${crypto.randomUUID().slice(0, 8)}`
+        const platform = await ingestPlatformText(db, cfg, database.platform(testEnv), {
+          source,
+          externalId: 'members/invite',
+          title: 'Inviting a teammate',
+          text: 'Inviting a teammate: open Members and choose Invite.',
+        })
+        // Idempotent re-ingest: one read, no write.
+        expect(
+          (
+            await ingestPlatformText(db, cfg, database.platform(testEnv), {
+              source,
+              externalId: 'members/invite',
+              title: 'Inviting a teammate',
+              text: 'Inviting a teammate: open Members and choose Invite.',
+            })
+          ).status
+        ).toBe('unchanged')
+        await ingestText(
+          db,
+          cfg,
+          database.platform(testEnv),
+          {
+            tenantId: tenant.id,
+            userId: user.id,
+            title: 'Our onboarding',
+            text: 'Invite new hires on their first day.',
+          },
+          { units: testHost.units, contracts: testHost.contracts }
+        )
+        const scope = fullAccessScope(tenant.id)
+        const query = { query: 'invite teammate', limit: 5 }
+        const titles = (r: { hits: { title: string; platform: boolean }[] }) =>
+          r.hits.map(h => [h.title, h.platform]).sort()
 
-      // The tenant-only shape (no platform sources) — unchanged.
-      const tenantOnly = await searchKnowledgeChunks(
-        db,
-        cfg,
-        database.platform(testEnv),
-        scope,
-        query
-      )
-      expect(titles(tenantOnly)).toEqual([['Our onboarding', false]])
-      // One shared dense leg over both corpora (same model), in a transaction.
-      const both = await searchKnowledgeChunks(db, cfg, database.platform(testEnv), scope, {
-        ...query,
-        platformSources: [source],
+        // The tenant-only shape (no platform sources) — unchanged.
+        const tenantOnly = await searchKnowledgeChunks(
+          db,
+          cfg,
+          database.platform(testEnv),
+          scope,
+          query
+        )
+        expect(titles(tenantOnly)).toEqual([['Our onboarding', false]])
+        // One shared dense leg over both corpora (same model), in a transaction.
+        const both = await searchKnowledgeChunks(db, cfg, database.platform(testEnv), scope, {
+          ...query,
+          platformSources: [source],
+        })
+        expect(titles(both)).toEqual([
+          ['Inviting a teammate', true],
+          ['Our onboarding', false],
+        ])
+        expect(both.semantic).toBe('used')
+        // The platform corpus alone (its own dense leg), located at offset 0.
+        const platformOnly = await searchKnowledgeChunks(
+          db,
+          cfg,
+          database.platform(testEnv),
+          scope,
+          {
+            ...query,
+            sources: [],
+            platformSources: [source],
+          }
+        )
+        expect(platformOnly.hits.map(h => [h.documentId, h.charOffset])).toEqual([
+          [platform.documentId, 0],
+        ])
+        expect(await prunePlatformText(db, { source, keepExternalIds: [] })).toBe(1)
       })
-      expect(titles(both)).toEqual([
-        ['Inviting a teammate', true],
-        ['Our onboarding', false],
-      ])
-      expect(both.semantic).toBe('used')
-      // The platform corpus alone (its own dense leg), located at offset 0.
-      const platformOnly = await searchKnowledgeChunks(db, cfg, database.platform(testEnv), scope, {
-        ...query,
-        sources: [],
-        platformSources: [source],
-      })
-      expect(platformOnly.hits.map(h => [h.documentId, h.charOffset])).toEqual([
-        [platform.documentId, 0],
-      ])
-      expect(await prunePlatformText(db, { source, keepExternalIds: [] })).toBe(1)
     })
 
     it('the migrator re-runs cleanly (already applied) over this driver', async () => {

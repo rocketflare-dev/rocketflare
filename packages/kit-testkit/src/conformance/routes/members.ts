@@ -17,6 +17,7 @@ import {
   setMemberGroupsRoute,
   updateMemberRoleRoute,
 } from '@rocketflare/kit-contracts/routes/members'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -126,5 +127,6 @@ export const describeMembersRoutes = conformance(
     }))
     itRequiresSignIn(host, setMemberGroupsRoute, () => ({ ...someone(), body: { groupIds: [] } }))
     itRequiresSignIn(host, removeMemberRoute, someone)
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

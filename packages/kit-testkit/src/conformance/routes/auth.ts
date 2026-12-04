@@ -35,6 +35,7 @@ import {
   selectTenantRoute,
   startOAuthRoute,
 } from '@rocketflare/kit-contracts/routes/session'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -202,5 +203,6 @@ export const describeAuthRoutes = conformance(
     const unlink = () => ({ params: { provider: NO_SUCH_ID } })
     itRequiresSignIn(host, unlinkProviderRoute, unlink)
     itRefusesApiKeys(host, unlinkProviderRoute, apiKey, unlink)
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

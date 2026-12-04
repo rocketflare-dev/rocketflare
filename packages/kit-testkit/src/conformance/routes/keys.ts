@@ -11,6 +11,7 @@ import {
   listApiKeysRoute,
   revokeApiKeyRoute,
 } from '@rocketflare/kit-contracts/routes/keys'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -71,5 +72,6 @@ export const describeKeysRoutes = conformance(
     itRequiresSignIn(host, listApiKeysRoute)
     itRequiresSignIn(host, createApiKeyRoute, () => ({ body }))
     itRequiresSignIn(host, revokeApiKeyRoute, () => ({ params: { id: NO_SUCH_ID } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

@@ -31,6 +31,7 @@ import {
   upsertAgentModelRoute,
   upsertAiConfigRoute,
 } from '@rocketflare/kit-contracts/routes/ai'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import {
@@ -207,5 +208,6 @@ export const describeAiRoutes = conformance(
     itRequiresSignIn(host, deleteAgentModelRoute, () => ({ params: { promptKey: 'x' } }))
     itRequiresSignIn(host, updatePromptRoute, () => ({ params: { key: 'x' }, body: { text: 't' } }))
     itRequiresSignIn(host, clearPromptRoute, () => ({ params: { key: 'x' } }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.ai }
 )

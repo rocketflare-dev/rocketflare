@@ -6,6 +6,7 @@
  * - F2 PROMISED: it refuses a request with no credentials.
  */
 import { listFeaturesRoute } from '@rocketflare/kit-contracts/routes/features'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, once, type RouteHost } from './host'
@@ -22,5 +23,6 @@ export const describeFeaturesRoutes = conformance(
     })
 
     itRequiresSignIn(host, listFeaturesRoute)
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )

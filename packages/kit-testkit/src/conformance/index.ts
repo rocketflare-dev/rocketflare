@@ -11,8 +11,16 @@
  *
  * The contract id is a string literal at the call: a static scan finds the suites of a contract by
  * it, without running them.
+ *
+ * **A suite that belongs to a unit says so here, once** (`{ unit: 'kit:chat' }`): run over an app
+ * that does not compose that unit, it registers its `describe` with no tests in it, so a copy that
+ * removed chat runs every other suite and none of chat's. The app's test file calls every suite the
+ * same way whatever it composes; it keeps no list of which to run. A test inside a suite that needs
+ * a unit the rest of the suite does not wraps itself in {@link whenComposed}. Whether a unit is
+ * composed is read from the app's own unit list (`../fixtures/composition.ts`), never assumed.
  */
 import { describe } from 'vitest'
+import { composes } from '../fixtures/composition'
 
 declare module 'vitest' {
   interface TaskMeta {
@@ -26,17 +34,45 @@ export interface ConformanceSuite<Implementation> {
   (implementation: Implementation): void
   /** The contract the suite proves. */
   readonly contract: string
+  /** The unit the suite belongs to: it runs only over an app that composes it. Null: always. */
+  readonly unit: string | null
+}
+
+/** What a suite declares beside its contract. */
+export interface ConformanceOptions {
+  /** The unit whose behaviour the suite proves (`kit:chat`): run only when the app composes it. */
+  readonly unit?: string
 }
 
 export function conformance<Implementation>(
   contract: string,
   title: (implementation: Implementation) => string,
-  body: (implementation: Implementation) => void
+  body: (implementation: Implementation) => void,
+  options: ConformanceOptions = {}
 ): ConformanceSuite<Implementation> {
+  const unit = options.unit ?? null
   const run = (implementation: Implementation) => {
-    describe(title(implementation), { meta: { conformance: contract } }, () => body(implementation))
+    const meta = { meta: { conformance: contract } }
+    if (!unit) {
+      describe(title(implementation), meta, () => body(implementation))
+      return
+    }
+    describe(title(implementation), meta, async () => {
+      if (await composes(unit)) body(implementation)
+    })
   }
-  return Object.assign(run, { contract })
+  return Object.assign(run, { contract, unit })
+}
+
+/**
+ * Register `body`'s tests only when the app composes `unit`: the part of a suite that needs a unit
+ * the rest does not (the database suite's retrieval case needs `kit:knowledge`). Call it where an
+ * `it` would go; it adds one `describe` named for the unit.
+ */
+export function whenComposed(unit: string, body: () => void): void {
+  describe(`with ${unit}`, async () => {
+    if (await composes(unit)) body()
+  })
 }
 
 /** The contract a test proves, or null when it is not in a conformance suite. */

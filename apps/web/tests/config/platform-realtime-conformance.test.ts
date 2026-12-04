@@ -10,10 +10,10 @@ import type { RealtimeHub } from '@rocketflare/kit-core/platform/types'
 import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import {
-  createTestEnv,
   type FakeWebSocket,
   HostedHubNamespace,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
 import {
   describeRealtime,
   type RealtimeClient,

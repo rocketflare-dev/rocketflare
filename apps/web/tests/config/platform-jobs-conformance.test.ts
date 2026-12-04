@@ -9,10 +9,7 @@
 import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import { jobBatchOf } from '@rocketflare/kit-platform-cloudflare/queue'
-import {
-  createTestEnv,
-  stubs,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestEnv, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
 import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
 import { describeJobs, type JobsImplementation } from '@testkit/conformance/platform/jobs'
 import { loadConfig } from '@/config'

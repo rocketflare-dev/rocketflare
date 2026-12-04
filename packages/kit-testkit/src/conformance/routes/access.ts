@@ -6,6 +6,7 @@
  * - Q2 PROMISED: it refuses a request with no credentials.
  */
 import { createAccessRequestRoute } from '@rocketflare/kit-contracts/routes/access'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { expect, it } from 'vitest'
 import { conformance } from '../index'
 import { callAs, expectAnswer, itRequiresSignIn, type RouteHost, required } from './host'
@@ -27,5 +28,6 @@ export const describeAccessRoutes = conformance(
     itRequiresSignIn(host, createAccessRequestRoute, () => ({
       body: { email: 'nobody@example.test' },
     }))
-  }
+  },
+  { unit: KIT_UNIT_IDS.core }
 )
