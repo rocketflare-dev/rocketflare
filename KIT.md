@@ -88,7 +88,7 @@ pnpm dev:db:up && pnpm db:migrate  # Postgres on the first free port from :5432 
 pnpm seed [--demo] && pnpm dev  # tenant/users/key (+ populated workspace); wrangler :3001 + vite :3000 (strict ports)
 pnpm dev:stop · pnpm dev:status · pnpm dev:db:status  # kill this repo's dev tree / port holders / every dev database
 pnpm cli login --server http://localhost:3001  # browser → ~/.rocketflare/config.json, then whoami
-pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: lint → typecheck → test → build (CI's one job)
+pnpm gate [step…] · pnpm gate --list [--json]  # THE gate: verify → lint → typecheck → test → build (CI's one job)
 pnpm gate --changed[=<ref>]  # local commits: each step over what the branch changed; full gate before a push
 pnpm test  # every package; starts the test DB + Neon proxy; suite under postgres, then driver under neon
 pnpm test api|ui|config|driver [file…]  # the inner loop: one suite (shared + isolated projects), DB expected up
@@ -100,6 +100,7 @@ pnpm security:sandbox build|verify|test --run <dir>|down  # the /rf-security san
 pnpm lint · pnpm typecheck · pnpm build  # workspace-wide
 pnpm web <script>  # any apps/web script (test:api, db:check…)
 pnpm db:generate · pnpm db:studio · pnpm run deploy[:staging] · pnpm provision all  # (or one phase: --help)
+pnpm kit:verify [--json] [--save]  # the sealed packages/kit-* against packages/kit-tools/release.json: 0 clean, 1 differences (with the ways out), 2 cannot verify
 pnpm kit:upgrade [--to X.Y.Z] [--apply]  # port a later kit release into this app (the kit repo also has kit:release)
 pnpm examples · pnpm examples remove <id…>|--all [--apply]  # list the kit's examples; remove them (plan, then --apply)
 ```
@@ -236,7 +237,7 @@ Generated files are refused: run the command named. UI work passes `pnpm design:
 
 ## Non-Negotiables
 
-- **Gate**: `pnpm gate` (lint → typecheck → test → build) passes before every commit — the same
+- **Gate**: `pnpm gate` (verify → lint → typecheck → test → build) passes before every commit — the same
   command a copy's CI job runs
 - **Driver seam**: app code is driver-agnostic; `packages/kit-core/src/db/client.ts` is the only
   place `postgres` and `neon` differ, the guard in `driver-results.test.ts` bans the rest, and

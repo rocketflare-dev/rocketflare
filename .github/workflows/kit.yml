@@ -79,6 +79,13 @@ jobs:
           node scripts/kit-ledger.mjs --check
           node scripts/kit-ledger.mjs --registries
 
+      # The release manifest (`packages/kit-tools/release.json`): every file of every sealed
+      # package with its sha256, and the versions each was tested with. A copy cut from any commit
+      # verifies against it (`pnpm kit:verify`), so it is committed with every package change;
+      # `--check` fails when it is out of date (run `pnpm kit:manifest` and commit what it writes).
+      - name: packages/kit-tools/release.json is up to date
+        run: node scripts/kit-manifest.mjs --check
+
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check
         run: node packages/kit-tools/bin/plugin.mjs check
@@ -119,6 +126,8 @@ jobs:
           pnpm install --no-frozen-lockfile
           node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
+          # What the rename writes last when it runs the install itself: the copy as born.
+          node packages/kit-tools/bin/rename.mjs --lock
           # Every kitOnly path, read from the manifest rather than listed twice.
           for path in $(node -p 'require("./.rocketflare.json").kitOnly.map(g => g.replace(/\/\*\*$/, "")).join(" ")'); do
             if [ -e "$path" ]; then
@@ -186,6 +195,7 @@ jobs:
           pnpm install --no-frozen-lockfile
           node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
+          node packages/kit-tools/bin/rename.mjs --lock
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Rename to my-app"

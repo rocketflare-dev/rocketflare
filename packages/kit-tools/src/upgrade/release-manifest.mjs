@@ -1,0 +1,500 @@
+/**
+ * The release manifest and the lock file: the two records `pnpm kit:verify` reads, and the one
+ * place their formats, their hash rule and their file rules are written down.
+ *
+ * - **The release manifest**, `packages/kit-tools/release.json`: every file of every sealed package
+ *   as the kit shipped it (one sha256 each), each package's digest, and the third-party versions
+ *   each package was tested with (from `pnpm-lock.yaml`). It ships inside kit-tools, so it is
+ *   available offline and swapped whole by an upgrade. It does not list itself.
+ * - **The lock file**, `.rocketflare.lock.json` (a copy only; the kit repository has none): the
+ *   manifest's own hash, every package's digest as shipped (and, once patched, as patched), and
+ *   the hash of every scaffold file as the copy was born or last upgraded. Written by the rename,
+ *   `kit:own` and `kit:upgrade`; `kit:verify --save` rewrites its package half and keeps the rest.
+ *
+ * **The hash rule.** sha256 of a file's bytes as git stores them, as 64 lowercase hex digits. On a
+ * checkout git does not rewrite, those are the bytes on disk; a checkout whose line endings git
+ * rewrote (`core.autocrlf`) is refused by `kit:verify`, never silently normalised. A symbolic link
+ * hashes as its target path, which is what git stores for one.
+ *
+ * **A package's digest.** sha256 of its listing, one line per file sorted by path in byte order,
+ * each `<hash>  <path>\n` with the path relative to the package: the output of
+ * `git ls-files | LC_ALL=C sort | xargs sha256sum` run inside the package.
+ *
+ * **Which files.** A sealed package is a folder `packages/kit-<name>/`. Its files are those git
+ * tracks plus those it would track (untracked and not ignored), or, outside a git checkout, every
+ * file found by walking the folder (`WALK_SKIP` left out). Tests, `README.md`, `CLAUDE.md` and
+ * `package.json` count like any other file: a copy receives every byte. The manifest itself is the
+ * one file left out of its own list; its integrity is the lock's `manifest` hash.
+ *
+ * **Formats.** Both files carry `format` (an integer, 1 today). A reader accepts any key it does not
+ * know; a change that alters the meaning of an existing key raises `format`, and an older reader
+ * refuses a newer format rather than guess. Keys are written in a fixed order and maps sorted by
+ * key, so two runs over the same tree write identical bytes on any platform.
+ */
+import { execFileSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import { existsSync, lstatSync, readdirSync, readFileSync, readlinkSync } from 'node:fs'
+import path from 'node:path'
+import { formatJson } from '../repository/json-format.mjs'
+
+/** The format both files are written in; a reader refuses a higher one. */
+export const FORMAT = 1
+export const HASH_ALGORITHM = 'sha256'
+
+export const PACKAGES_DIR = 'packages'
+/** A sealed package's folder name under `packages/`. */
+export const SEALED_PACKAGE_RE = /^kit-[a-z0-9]+(?:-[a-z0-9]+)*$/
+export const RELEASE_MANIFEST = 'packages/kit-tools/release.json'
+export const LOCK_FILE = '.rocketflare.lock.json'
+export const KIT_MANIFEST = '.rocketflare.json'
+/** Where `kit:own <package> patch --save` writes a package's patch: `patches/<package>.patch`. */
+export const PATCHES_DIR = 'patches'
+
+/** Folders and files a walk without git leaves out: what the kit's `.gitignore` ignores there. */
+export const WALK_SKIP = Object.freeze([
+  'node_modules',
+  'dist',
+  '.wrangler',
+  'coverage',
+  '.turbo',
+  '.DS_Store',
+])
+
+/**
+ * The files outside the sealed packages that are not scaffold, each because the copy owns it from
+ * birth as a record, not as kit code: the copy's own manifest and lock, the dependency lockfile
+ * pnpm writes, the app's migration journal (a release never changes one: `db:generate` writes the
+ * app's next migration), and the app's recorded patches.
+ */
+export const SCAFFOLD_EXCLUDED = Object.freeze({
+  files: [KIT_MANIFEST, LOCK_FILE, 'pnpm-lock.yaml'],
+  prefixes: ['apps/web/migrations/', `${PATCHES_DIR}/`],
+})
+
+const MANIFEST_PURPOSE =
+  'The sealed packages as this kit release shipped them: read by `pnpm kit:verify`, replaced whole by an upgrade. Generated: never edit it.'
+const LOCK_PURPOSE =
+  'This app as it was born or last upgraded: the release manifest it verifies against, its packages as shipped or patched, its scaffold files as born. Written by the rename, `kit:own` and `kit:upgrade`: never edit it.'
+
+// ------------------------------------------------------------------ hashing
+
+/** sha256 of `bytes`, 64 lowercase hex digits. */
+export function hashBytes(bytes) {
+  return createHash(HASH_ALGORITHM).update(bytes).digest('hex')
+}
+
+/** The hash of one path by the rule above, or null when it is not a file or a link. */
+export function hashPath(abs) {
+  let st
+  try {
+    st = lstatSync(abs)
+  } catch {
+    return null
+  }
+  if (st.isSymbolicLink()) return hashBytes(Buffer.from(readlinkSync(abs), 'utf8'))
+  if (!st.isFile()) return null
+  return hashBytes(readFileSync(abs))
+}
+
+/** Byte-order comparison of two paths (`LC_ALL=C sort`), the one order every list is written in. */
+export function byteOrder(a, b) {
+  return Buffer.compare(Buffer.from(a, 'utf8'), Buffer.from(b, 'utf8'))
+}
+
+/** `{ [path]: hash }` with its keys in byte order. */
+export function sortedHashes(hashes) {
+  const out = {}
+  for (const key of Object.keys(hashes).sort(byteOrder)) out[key] = hashes[key]
+  return out
+}
+
+/** A package's digest: sha256 of its `<hash>  <path>\n` listing in byte order. */
+export function packageDigest(files) {
+  const listing = Object.keys(files)
+    .sort(byteOrder)
+    .map(file => `${files[file]}  ${file}\n`)
+    .join('')
+  return hashBytes(Buffer.from(listing, 'utf8'))
+}
+
+// ------------------------------------------------------------------ listing
+
+/** `{ id, file }` for a repository path inside a sealed package, else null. */
+export function sealedPackageOf(rel) {
+  const parts = rel.replaceAll('\\', '/').split('/')
+  if (parts.length < 3 || parts[0] !== PACKAGES_DIR || !SEALED_PACKAGE_RE.test(parts[1])) {
+    return null
+  }
+  return { id: parts[1], file: parts.slice(2).join('/') }
+}
+
+/**
+ * True when `root` is the top of a git work tree (`.git` there: a folder, or a worktree's file).
+ * A tree with no `.git` is listed by a walk.
+ */
+export function isGitCheckout(root) {
+  return existsSync(path.join(root, '.git'))
+}
+
+/** Every file git tracks or would track under `prefix` (all of them when null). */
+function gitFiles(root, prefix = null) {
+  const args = [
+    '-c',
+    'core.quotePath=false',
+    'ls-files',
+    '-z',
+    '--cached',
+    '--others',
+    '--exclude-standard',
+  ]
+  if (prefix) args.push('--', prefix)
+  const out = execFileSync('git', args, {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+    stdio: ['ignore', 'pipe', 'ignore'],
+  })
+  return [...new Set(out.split('\0').filter(Boolean))]
+}
+
+function walk(absDir, relDir, out) {
+  let entries
+  try {
+    entries = readdirSync(absDir, { withFileTypes: true })
+  } catch {
+    return
+  }
+  for (const entry of entries) {
+    if (WALK_SKIP.includes(entry.name) || entry.name.endsWith('.tsbuildinfo')) continue
+    const rel = relDir ? `${relDir}/${entry.name}` : entry.name
+    if (entry.isDirectory()) walk(path.join(absDir, entry.name), rel, out)
+    else if (entry.isFile() || entry.isSymbolicLink()) out.push(rel)
+  }
+}
+
+/** The sealed package folders present under `packages/`, sorted. */
+export function sealedPackageFolders(root) {
+  const dir = path.join(root, PACKAGES_DIR)
+  if (!existsSync(dir)) return []
+  return readdirSync(dir, { withFileTypes: true })
+    .filter(e => e.isDirectory() && SEALED_PACKAGE_RE.test(e.name))
+    .map(e => e.name)
+    .sort(byteOrder)
+}
+
+/**
+ * The files of every sealed package present in the tree: `{ lister, packages: { [id]: string[] } }`,
+ * each list package-relative, existing on disk, in byte order, the release manifest left out.
+ * `lister` is `git` in a git checkout, else `walk` (or forced by `options.lister`).
+ */
+export function listSealedFiles(root, options = {}) {
+  let lister = options.lister ?? (isGitCheckout(root) ? 'git' : 'walk')
+  let listed = null
+  if (lister === 'git') {
+    try {
+      listed = gitFiles(root, `${PACKAGES_DIR}/`)
+    } catch {
+      lister = 'walk' // no git on this machine, or `.git` it cannot read
+    }
+  }
+  const folders = sealedPackageFolders(root)
+  const packages = Object.fromEntries(folders.map(id => [id, []]))
+  const manifestRel = sealedPackageOf(RELEASE_MANIFEST)
+  const add = rel => {
+    const placed = sealedPackageOf(rel)
+    if (!placed || !(placed.id in packages)) return
+    if (placed.id === manifestRel.id && placed.file === manifestRel.file) return
+    packages[placed.id].push(placed.file)
+  }
+  if (listed) {
+    for (const rel of listed) {
+      // In the index but gone from disk (a deleted file): not part of the tree.
+      try {
+        lstatSync(path.join(root, rel))
+      } catch {
+        continue
+      }
+      add(rel)
+    }
+  } else {
+    for (const id of folders) {
+      const out = []
+      walk(path.join(root, PACKAGES_DIR, id), '', out)
+      for (const file of out) add(`${PACKAGES_DIR}/${id}/${file}`)
+    }
+  }
+  for (const id of folders) packages[id].sort(byteOrder)
+  return { lister, packages }
+}
+
+/** `{ [id]: { [file]: hash } }` for a listing from `listSealedFiles`. */
+export function hashSealedFiles(root, listing) {
+  const out = {}
+  for (const [id, files] of Object.entries(listing.packages)) {
+    const hashes = {}
+    for (const file of files) {
+      const hash = hashPath(path.join(root, PACKAGES_DIR, id, file))
+      if (hash !== null) hashes[file] = hash
+    }
+    out[id] = hashes
+  }
+  return out
+}
+
+// ------------------------------------------------------------------ dependencies
+
+/** `1.0.4(zod@4.6.7)` → `1.0.4`: the peer suffix depends on the rest of the app, not the package. */
+function bareVersion(version) {
+  const paren = version.indexOf('(')
+  return paren === -1 ? version : version.slice(0, paren)
+}
+
+const unquote = s => s.replace(/^'(.*)'$/, '$1').replace(/^"(.*)"$/, '$1')
+
+/**
+ * The third-party versions `pnpm-lock.yaml` resolves for each importer under `packages/`:
+ * `{ [importer path]: { [name]: version } }`, workspace links left out. Null when there is no
+ * lockfile. A line scanner over the `importers:` block, which every pnpm 9 and 10 lockfile writes
+ * in this shape; a full YAML parse of a 240 KB file would cost more than the rest of `kit:verify`.
+ */
+export function lockfileImporters(root) {
+  const file = path.join(root, 'pnpm-lock.yaml')
+  if (!existsSync(file)) return null
+  const lines = readFileSync(file, 'utf8').split('\n')
+  const importers = {}
+  let inImporters = false
+  let importer = null
+  let section = false
+  let name = null
+  for (const line of lines) {
+    if (!inImporters) {
+      if (line === 'importers:') inImporters = true
+      continue
+    }
+    if (line === '') continue
+    if (!line.startsWith(' ')) break // the next top-level key
+    const indent = line.length - line.trimStart().length
+    const text = line.trim()
+    if (indent === 2) {
+      importer = unquote(text.replace(/:$/, ''))
+      importers[importer] ??= {}
+      section = false
+    } else if (indent === 4) {
+      section = /^(dependencies|devDependencies|optionalDependencies):$/.test(text)
+    } else if (indent === 6 && section) {
+      name = unquote(text.replace(/:$/, ''))
+    } else if (indent === 8 && section && name && text.startsWith('version: ')) {
+      const version = unquote(text.slice('version: '.length).trim())
+      if (!/^(link|file|workspace):/.test(version)) importers[importer][name] = bareVersion(version)
+    }
+  }
+  return importers
+}
+
+/** `{ [id]: { [name]: version } }` for the sealed packages `ids`, from the lockfile's importers. */
+export function dependencyCatalog(importers, ids) {
+  const out = {}
+  for (const id of ids) {
+    const deps = importers?.[`${PACKAGES_DIR}/${id}`] ?? {}
+    out[id] = sortedHashes(deps)
+  }
+  return out
+}
+
+// ------------------------------------------------------------------ the release manifest
+
+function readJson(abs) {
+  return JSON.parse(readFileSync(abs, 'utf8'))
+}
+
+/**
+ * The release manifest for the tree at `root` (the kit repository): every sealed package's files,
+ * digest, name, version and resolved third-party versions, and the kit's name and version from
+ * `.rocketflare.json`. Throws when a package has no `package.json`.
+ */
+export function buildReleaseManifest(root, options = {}) {
+  const kit = readJson(path.join(root, KIT_MANIFEST)).kit ?? {}
+  const listing = options.listing ?? listSealedFiles(root, options)
+  const hashes = hashSealedFiles(root, listing)
+  const ids = Object.keys(hashes).sort(byteOrder)
+  const catalog = dependencyCatalog(lockfileImporters(root), ids)
+  const packages = {}
+  for (const id of ids) {
+    const pkgJson = path.join(root, PACKAGES_DIR, id, 'package.json')
+    if (!existsSync(pkgJson)) throw new Error(`${PACKAGES_DIR}/${id} has no package.json`)
+    const pkg = readJson(pkgJson)
+    const files = sortedHashes(hashes[id])
+    packages[id] = {
+      name: pkg.name,
+      version: pkg.version,
+      digest: packageDigest(files),
+      dependencies: catalog[id],
+      files,
+    }
+  }
+  return {
+    $purpose: MANIFEST_PURPOSE,
+    format: FORMAT,
+    hash: HASH_ALGORITHM,
+    kit: { name: kit.name ?? null, version: kit.version ?? null },
+    packages,
+  }
+}
+
+/** The manifest's bytes as written: Biome's JSON layout, a trailing newline. */
+export function formatReleaseManifest(manifest) {
+  return formatJson(manifest)
+}
+
+/**
+ * Read a JSON record written in one of these formats: `{ value, text }`, or
+ * `{ error: 'missing' | 'unreadable' | 'format', message }`.
+ */
+function readRecord(abs, label) {
+  if (!existsSync(abs)) return { error: 'missing', message: `${label} is missing` }
+  let text
+  let value
+  try {
+    text = readFileSync(abs, 'utf8')
+    value = JSON.parse(text)
+  } catch (err) {
+    return {
+      error: 'unreadable',
+      message: `${label} cannot be read: ${err instanceof Error ? err.message : String(err)}`,
+    }
+  }
+  if (value === null || typeof value !== 'object' || Array.isArray(value)) {
+    return { error: 'unreadable', message: `${label} is not a JSON object` }
+  }
+  if (!Number.isInteger(value.format) || value.format < 1) {
+    return { error: 'unreadable', message: `${label} has no format number` }
+  }
+  if (value.format > FORMAT) {
+    return {
+      error: 'format',
+      message: `${label} is format ${value.format}, newer than this kit-tools reads (${FORMAT})`,
+    }
+  }
+  if (value.hash !== HASH_ALGORITHM) {
+    return { error: 'unreadable', message: `${label} names hash '${value.hash}', not sha256` }
+  }
+  return { value, text }
+}
+
+/** The release manifest at `root`: `{ manifest, text }` or `{ error, message }`. */
+export function readReleaseManifest(root) {
+  const read = readRecord(path.join(root, RELEASE_MANIFEST), RELEASE_MANIFEST)
+  if ('error' in read) return read
+  const packages = read.value.packages
+  if (packages === null || typeof packages !== 'object' || Array.isArray(packages)) {
+    return { error: 'unreadable', message: `${RELEASE_MANIFEST} has no packages` }
+  }
+  for (const [id, pkg] of Object.entries(packages)) {
+    if (!pkg || typeof pkg.files !== 'object' || pkg.files === null) {
+      return { error: 'unreadable', message: `${RELEASE_MANIFEST}: package ${id} has no files` }
+    }
+  }
+  return { manifest: read.value, text: read.text }
+}
+
+// ------------------------------------------------------------------ the lock file
+
+/**
+ * The scaffold as born: every file git tracks or would track outside the sealed packages, less
+ * `SCAFFOLD_EXCLUDED`. The rule, not a list: whatever the release put outside `packages/kit-*`
+ * that the app now owns, docs, tests and examples included. Sorted in byte order.
+ */
+export function scaffoldFiles(root) {
+  return gitFiles(root)
+    .filter(rel => {
+      if (sealedPackageOf(rel)) return false
+      if (SCAFFOLD_EXCLUDED.files.includes(rel)) return false
+      if (SCAFFOLD_EXCLUDED.prefixes.some(prefix => rel.startsWith(prefix))) return false
+      return true
+    })
+    .sort(byteOrder)
+}
+
+/** `{ [path]: hash }` for the scaffold files that exist (a staged deletion is left out). */
+export function hashScaffold(root, files = scaffoldFiles(root)) {
+  const out = {}
+  for (const rel of files) {
+    const hash = hashPath(path.join(root, rel))
+    if (hash !== null) out[rel] = hash
+  }
+  return sortedHashes(out)
+}
+
+/**
+ * A lock: the release it verifies against (`manifestText`, the manifest's bytes), the package half
+ * (`packages`: `{ [id]: { shipped, patched? } }`) and the scaffold half (`scaffold`). Keys a later
+ * kit-tools wrote and this one does not know survive in `extra`.
+ */
+export function buildLock({ manifest, manifestText, packages, scaffold, extra = {} }) {
+  const known = ['$purpose', 'format', 'hash', 'kit', 'manifest', 'packages', 'scaffold']
+  const kept = Object.fromEntries(Object.entries(extra).filter(([key]) => !known.includes(key)))
+  const ordered = {}
+  for (const id of Object.keys(packages).sort(byteOrder)) {
+    const { shipped, patched, ...rest } = packages[id]
+    ordered[id] = { shipped, ...(patched ? { patched } : {}), ...rest }
+  }
+  return {
+    $purpose: LOCK_PURPOSE,
+    format: FORMAT,
+    hash: HASH_ALGORITHM,
+    kit: { version: manifest.kit?.version ?? null },
+    manifest: hashBytes(Buffer.from(manifestText, 'utf8')),
+    packages: ordered,
+    scaffold: sortedHashes(scaffold),
+    ...kept,
+  }
+}
+
+/** The package half of a lock straight from the manifest: every package as shipped. */
+export function shippedPackages(manifest) {
+  return Object.fromEntries(
+    Object.entries(manifest.packages).map(([id, pkg]) => [id, { shipped: pkg.digest }])
+  )
+}
+
+export function formatLock(lock) {
+  return formatJson(lock)
+}
+
+/** The lock at `root`: `{ lock, text }` or `{ error, message }`. */
+export function readLock(root) {
+  const read = readRecord(path.join(root, LOCK_FILE), LOCK_FILE)
+  if ('error' in read) return read
+  return { lock: read.value, text: read.text }
+}
+
+/**
+ * The lock a newly renamed copy starts with: every package as shipped, every scaffold file as it
+ * stands. Throws when the release manifest cannot be read.
+ */
+export function bornLock(root) {
+  const read = readReleaseManifest(root)
+  if ('error' in read) throw new Error(read.message)
+  return buildLock({
+    manifest: read.manifest,
+    manifestText: read.text,
+    packages: shippedPackages(read.manifest),
+    scaffold: hashScaffold(root),
+  })
+}
+
+// ------------------------------------------------------------------ .rocketflare.json
+
+/** `.rocketflare.json` at `root`, or null when it is missing or unreadable. */
+export function readKitManifest(root) {
+  try {
+    return readJson(path.join(root, KIT_MANIFEST))
+  } catch {
+    return null
+  }
+}
+
+/** The kit repository is the one whose `.rocketflare.json` has `app: null`. */
+export function isKitRepository(kitManifest) {
+  return kitManifest != null && kitManifest.app == null
+}

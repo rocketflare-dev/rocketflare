@@ -792,7 +792,7 @@ path); no per-PR previews.
   deployed driver on the local database. Time limits scale by one latency factor per target
   (`vitest.config.ts`: 1 local `postgres`, 4 through the proxy, 12 on a real Neon branch); no test
   carries a budget of its own.
-- **The gate** (`pnpm gate`, `packages/kit-tools/src/gate/gate-lib.mjs`): lint → typecheck → test → build,
+- **The gate** (`pnpm gate`, `packages/kit-tools/src/gate/gate-lib.mjs`): verify → lint → typecheck → test → build,
   stopping at the first failure (`--keep-going` runs all; `pnpm gate <step…>` and `--skip` are for
   iterating locally — no workflow passes `--skip`). It is the pre-commit gate and a copy's one CI
   job. `pnpm gate --list --json` is the contract a step-by-step runner reads:
@@ -2795,10 +2795,31 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   assembles the app. The public API has a ledger and a deprecation rule (§21,
   `docs/KIT-API.md`). Kit guidance is split from the app's (`KIT.md` beside each `CLAUDE.md`,
   below). The role matrix is app data (`docs/ROLES.md`). A plugin manifest sorts its files into
-  engine and `scaffold` (§16). **Not built:** the `packages/kit-*` directories, seals and hashes,
-  copy-out, patch and eject, the new upgrader, and the replant. Until the new upgrader is built
-  the kit has none: `scripts/upgrade.mjs` is the 0.x refuser (below), and the upgrader the rest of
-  this section describes is the 0.x line's, which 0.x copies run.
+  engine and `scaffold` (§16). **Not built:** copy-out, patch and eject as commands (`kit:own`),
+  the new upgrader, and the replant. Until the new upgrader is built the kit has none:
+  `scripts/upgrade.mjs` is the 0.x refuser (below), and the upgrader the rest of this section
+  describes is the 0.x line's, which 0.x copies run.
+- **The seal: `release.json`, the lock and `kit:verify`.** `packages/kit-tools/release.json` is
+  the release manifest: per sealed package its name, version, resolved third-party versions, a
+  digest, and the sha256 of every file as git stores it (every file git lists under
+  `packages/kit-*/`, tests and docs included; the manifest leaves itself out). The kit commits
+  it and checks it fresh in CI; a copy receives it. The rename never touches a sealed package, so
+  a copy holds the release's bytes under the kit's names (`@rocketflare/kit-*`, and the
+  contracts package `@rocketflare/shared` they import, keep their scope; so do the RLS role
+  `rocketflare_app` and the security sandbox's names). It then writes `.rocketflare.lock.json`:
+  the hash of the manifest it verifies against, each package's digest as shipped (and as patched),
+  and the sha256 of every scaffold file as born, for the upgrader's three-way merge. `pnpm
+  kit:verify` is the gate's first step: (1) each sealed package's files are the release's bytes;
+  (2) a package `.rocketflare.json` `ownership` records as patched is the release plus
+  `patches/<package>.patch`, applied in memory; (3) an ejected one is skipped; (4)
+  `pnpm-lock.yaml` resolves each package's dependencies to the release's versions, unless the app
+  overrides the name. It exits 1 on a difference, naming each file and the ways out (undo, copy
+  the file out, record a patch, eject: the `kit:own` commands), and 2 when it cannot verify (no
+  manifest, a newer format, line endings git rewrote). It needs no git. In the kit repository it
+  holds the tree to the committed manifest, so a package edit regenerates it (CONTRIBUTING.md).
+  Formats and rules: `packages/kit-tools/README.md`. **Gaps:** `kit:own` (the commands it names)
+  is not built; the scaffold half of the lock is written but nothing reads it yet; overrides'
+  shape in `.rocketflare.json` is provisional; a 0.x copy has no lock and is not sealed.
 - **For an app.** The scaffold is yours to edit, rewrite or delete. A block is used through its
   public API. When a block does not fit, the plan gives four levels: use it, copy one piece out,
   record a patch, or eject the whole package (it stops being swapped). Migrations stay in the
@@ -2930,9 +2951,10 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   `rocketflare.<x>` span attributes and Symbols, the signed-state HKDF label, the eval targets,
   the tooling switches and the two theme names. The kit-only `runtime-names-guard.test.ts` fails on
   any other mention of the kit in kit-package source; `runtime-names-rename.test.ts` shows which
-  names a rename moves. **Known gaps:** the RLS role (`<snake>_app`), the test-database stamp and
-  the demo seed's salt are still translated, because a copy holds data under its own spelling and
-  `db:migrate` creates the role before any rename could run; a copy made before this change
+  names a rename moves. The rename never touches a sealed package, so the RLS role
+  (`rocketflare_app`), the test-database stamp and the demo seed's salt are the kit's in a copy
+  born now. **Known gaps:** a 0.x copy holds data under its own spelling of those three (the
+  rename translated them then), which its replant must carry; a copy made before this change
   carries `<slug>.*` attributes, a `<slug>:` signed-state label and `<slug>-*` eval targets until
   its replant.
 - **A copy's version is its own**: the rename restarts the root `package.json` version at `0.1.0`

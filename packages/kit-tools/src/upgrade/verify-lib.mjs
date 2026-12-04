@@ -1,0 +1,591 @@
+/**
+ * `pnpm kit:verify`: is every sealed package what the release shipped? The checks, the report a
+ * person or an agent reads, and the lock `--save` writes. `packages/kit-tools/bin/verify.mjs` runs
+ * it; the formats and the hash rule are `./release-manifest.mjs`'s.
+ *
+ * The checks, over `packages/kit-tools/release.json`, the lock, `.rocketflare.json` `ownership`
+ * and `patches/`:
+ *
+ * 1. Every file of every sealed package hashes as shipped: none changed, none missing, none extra.
+ * 2. A patched package (`ownership[<id>].mode === 'patch'`) is the shipped package plus
+ *    `patches/<id>.patch`. The patch is applied in reverse to the tree and the result must hash as
+ *    shipped: the same test as applying it to the shipped bytes, with only the hashes to hand.
+ * 3. An ejected package (`mode: 'eject'`) is the app's: skipped. A copied-out file
+ *    (`<id>/<path>`, `mode: 'copy-out'`) changes nothing: its package stays sealed.
+ * 4. The third-party versions `pnpm-lock.yaml` resolves for each sealed package equal the ones the
+ *    release was tested with, except a dependency the app overrides (`.rocketflare.json`
+ *    `overrides`, or pnpm's own `overrides` in `pnpm-workspace.yaml`). Patched and ejected packages
+ *    are left out: their `package.json` is the app's to change.
+ *
+ * In a copy the lock's `manifest` hash also guards the manifest itself. In the kit repository
+ * there is no lock: the same checks hold the committed manifest to the tree, so a stale manifest
+ * fails here. A checkout whose line endings git rewrote cannot be verified and is refused.
+ *
+ * Exit codes: 0 clean, 1 differences, 2 cannot verify (no readable manifest, a newer format, line
+ * endings rewritten).
+ */
+import { existsSync, readFileSync, writeFileSync } from 'node:fs'
+import path from 'node:path'
+import { parseYaml } from '../repository/yaml-lite.mjs'
+import {
+  buildLock,
+  byteOrder,
+  formatLock,
+  hashBytes,
+  hashSealedFiles,
+  isKitRepository,
+  LOCK_FILE,
+  listSealedFiles,
+  lockfileImporters,
+  PACKAGES_DIR,
+  PATCHES_DIR,
+  packageDigest,
+  RELEASE_MANIFEST,
+  readKitManifest,
+  readLock,
+  readReleaseManifest,
+} from './release-manifest.mjs'
+import { applyFilePatch, parsePatch } from './unified-diff.mjs'
+
+/** The JSON report's own format; it rises only when an existing field changes meaning. */
+export const REPORT_FORMAT = 1
+
+export const EXIT = Object.freeze({ clean: 0, differences: 1, cannotVerify: 2 })
+
+/** The ownership modes this kit-tools knows (`.rocketflare.json` `ownership`). */
+export const OWNERSHIP_MODES = Object.freeze(['copy-out', 'patch', 'eject'])
+
+/** Where seam advice lives, named in every set of ways out. */
+const SEAMS = 'docs/CONCEPTS.md §13'
+
+const latin1 = abs => readFileSync(abs).toString('latin1')
+
+/** `{ packages: { [id]: record }, files: { [key]: record }, notes }` from `ownership`. */
+export function readOwnership(kitManifest) {
+  const raw = kitManifest?.ownership
+  const out = { packages: {}, files: {}, notes: [] }
+  if (raw === undefined || raw === null) return out
+  if (typeof raw !== 'object' || Array.isArray(raw)) {
+    out.notes.push(
+      '.rocketflare.json `ownership` is not an object: every package checked as sealed'
+    )
+    return out
+  }
+  for (const [key, record] of Object.entries(raw)) {
+    const mode = record?.mode
+    if (!OWNERSHIP_MODES.includes(mode)) {
+      out.notes.push(`ownership of ${key}: unknown mode '${mode}', checked as sealed`)
+      continue
+    }
+    if (key.includes('/')) out.files[key] = record
+    else out.packages[key] = record
+  }
+  return out
+}
+
+/** The dependency names the app overrides, from `.rocketflare.json` and `pnpm-workspace.yaml`. */
+export function overriddenNames(root, kitManifest) {
+  const names = new Set()
+  const add = selector => {
+    // pnpm selectors: `name`, `name@range`, `parent>name`, `@scope/name@range`.
+    const last = selector.split('>').at(-1) ?? selector
+    const at = last.lastIndexOf('@')
+    names.add(at > 0 ? last.slice(0, at) : last)
+  }
+  const own = kitManifest?.overrides
+  if (own && typeof own === 'object' && !Array.isArray(own))
+    for (const key of Object.keys(own)) add(key)
+  const workspace = path.join(root, 'pnpm-workspace.yaml')
+  if (existsSync(workspace)) {
+    try {
+      const doc = parseYaml(readFileSync(workspace, 'utf8'))
+      if (doc?.overrides && typeof doc.overrides === 'object') {
+        for (const key of Object.keys(doc.overrides)) add(key)
+      }
+    } catch {
+      // An unreadable workspace file is pnpm's to report; nothing here depends on it.
+    }
+  }
+  return names
+}
+
+/** A file that differs only by `\r\n` where the release has `\n`: git rewrote its line endings. */
+function onlyLineEndings(abs, shippedHash) {
+  try {
+    const bytes = readFileSync(abs)
+    if (!bytes.includes(13)) return false
+    const lf = Buffer.from(bytes.toString('latin1').replaceAll('\r\n', '\n'), 'latin1')
+    return hashBytes(lf) === shippedHash
+  } catch {
+    return false
+  }
+}
+
+/** Check 1: the tree's files of one package against the shipped ones. */
+function compareSealed(root, id, shipped, tree) {
+  const differences = []
+  for (const file of Object.keys(shipped)) {
+    const rel = `${PACKAGES_DIR}/${id}/${file}`
+    if (!(file in tree)) differences.push({ path: rel, kind: 'missing' })
+    else if (tree[file] !== shipped[file]) {
+      differences.push({
+        path: rel,
+        kind: onlyLineEndings(path.join(root, rel), shipped[file]) ? 'line-endings' : 'changed',
+      })
+    }
+  }
+  for (const file of Object.keys(tree)) {
+    if (!(file in shipped))
+      differences.push({ path: `${PACKAGES_DIR}/${id}/${file}`, kind: 'extra' })
+  }
+  return differences.sort((a, b) => byteOrder(a.path, b.path))
+}
+
+/** Check 2: one patched package against the shipped package plus its patch. */
+function comparePatched(root, id, shipped, tree) {
+  const patchRel = `${PATCHES_DIR}/${id}.patch`
+  const patchAbs = path.join(root, patchRel)
+  if (!existsSync(patchAbs)) {
+    return [{ path: patchRel, kind: 'patch-missing', detail: `${id} is recorded as patched` }]
+  }
+  const parsed = parsePatch(latin1(patchAbs))
+  if ('error' in parsed) return [{ path: patchRel, kind: 'patch-unreadable', detail: parsed.error }]
+  const prefix = `${PACKAGES_DIR}/${id}/`
+  const byFile = new Map()
+  for (const part of parsed.files) {
+    const target = part.newPath ?? part.oldPath
+    if (!target.startsWith(prefix) || (part.oldPath && part.oldPath !== target)) {
+      return [
+        {
+          path: patchRel,
+          kind: 'patch-unreadable',
+          detail: `it touches ${target}, outside ${prefix} (or renames a file)`,
+        },
+      ]
+    }
+    byFile.set(target.slice(prefix.length), part)
+  }
+  const differences = []
+  const files = new Set([...Object.keys(shipped), ...Object.keys(tree)])
+  for (const file of [...files].sort(byteOrder)) {
+    const rel = `${prefix}${file}`
+    const part = byFile.get(file)
+    const inShipped = file in shipped
+    const inTree = file in tree
+    if (!part) {
+      if (!inTree) differences.push({ path: rel, kind: 'missing' })
+      else if (!inShipped) differences.push({ path: rel, kind: 'extra' })
+      else if (tree[file] !== shipped[file]) differences.push({ path: rel, kind: 'changed' })
+      continue
+    }
+    // The patch says what the shipped side and the tree side of this file are.
+    if (part.oldPath === null && inShipped) {
+      differences.push({
+        path: rel,
+        kind: 'changed',
+        detail: 'the patch adds a file the release has',
+      })
+      continue
+    }
+    if (part.newPath === null && inTree) {
+      differences.push({ path: rel, kind: 'extra', detail: 'the patch deletes this file' })
+      continue
+    }
+    if (part.newPath !== null && !inTree) {
+      differences.push({
+        path: rel,
+        kind: 'missing',
+        detail: 'the patch changes or adds this file',
+      })
+      continue
+    }
+    const now = inTree ? latin1(path.join(root, rel)) : ''
+    const back = applyFilePatch(now, part, { reverse: true })
+    if ('error' in back) {
+      differences.push({
+        path: rel,
+        kind: 'changed',
+        detail: `the patch does not match: ${back.error}`,
+      })
+      continue
+    }
+    const expected = inShipped ? shipped[file] : null
+    const result =
+      back.text === '' && expected === null ? null : hashBytes(Buffer.from(back.text, 'latin1'))
+    if (result !== expected) {
+      differences.push({
+        path: rel,
+        kind: 'changed',
+        detail: 'differs from the shipped file plus the patch',
+      })
+    }
+  }
+  return differences
+}
+
+/**
+ * Run every check over the tree at `root`. Returns the report object (`--json` prints it as is):
+ * `{ format, mode, status, exitCode, release, lister, checked, packages, dependencies, manifest,
+ * notes, error? }`, and `patchedDigests` for `--save` (not part of the report).
+ */
+export function verifyTree(root, options = {}) {
+  const started = performance.now()
+  const kitManifest = readKitManifest(root)
+  const mode = isKitRepository(kitManifest) ? 'kit' : 'app'
+  const base = { format: REPORT_FORMAT, mode, notes: [] }
+  const read = readReleaseManifest(root)
+  if ('error' in read) {
+    return {
+      ...base,
+      status: 'cannot-verify',
+      exitCode: EXIT.cannotVerify,
+      error:
+        read.error === 'missing'
+          ? `${RELEASE_MANIFEST} is missing, so nothing can be checked. It ships with the kit; if kit-tools was ejected and the file removed or edited, this app has left the release's checks.`
+          : read.message,
+    }
+  }
+  const { manifest, text: manifestText } = read
+  const ownership = readOwnership(kitManifest)
+  base.notes.push(...ownership.notes)
+  const listing = listSealedFiles(root, options)
+  const hashes = hashSealedFiles(root, listing)
+  const packages = []
+  const patchedDigests = {}
+  let files = 0
+  for (const id of Object.keys(manifest.packages).sort(byteOrder)) {
+    const shipped = manifest.packages[id].files
+    const record = ownership.packages[id]
+    const state =
+      record?.mode === 'eject' ? 'ejected' : record?.mode === 'patch' ? 'patched' : 'sealed'
+    if (state === 'ejected') {
+      packages.push({ id, state, files: 0, differences: [] })
+      continue
+    }
+    if (!(id in hashes)) {
+      packages.push({
+        id,
+        state: 'missing',
+        files: 0,
+        differences: [{ path: `${PACKAGES_DIR}/${id}`, kind: 'package-missing' }],
+      })
+      continue
+    }
+    const tree = hashes[id]
+    files += Object.keys(tree).length
+    const differences =
+      state === 'patched'
+        ? comparePatched(root, id, shipped, tree)
+        : compareSealed(root, id, shipped, tree)
+    if (state === 'patched' && differences.length === 0) patchedDigests[id] = packageDigest(tree)
+    packages.push({ id, state, files: Object.keys(tree).length, differences })
+  }
+  for (const id of Object.keys(hashes)) {
+    if (id in manifest.packages) continue
+    packages.push({
+      id,
+      state: 'unknown',
+      files: Object.keys(hashes[id]).length,
+      differences: [
+        {
+          path: `${PACKAGES_DIR}/${id}`,
+          kind: 'unknown-package',
+          detail: `not in release ${manifest.kit?.version ?? '?'}: a packages/kit-* folder is the kit's`,
+        },
+      ],
+    })
+  }
+  for (const key of Object.keys(ownership.files)) {
+    const id = key.split('/')[0]
+    if (!(id in manifest.packages))
+      base.notes.push(`ownership of ${key}: no package ${id} in this release`)
+  }
+  for (const id of Object.keys(ownership.packages)) {
+    if (!(id in manifest.packages))
+      base.notes.push(`ownership of ${id}: no such package in this release`)
+  }
+
+  // Check 4: the resolved third-party versions.
+  const dependencies = []
+  const importers = lockfileImporters(root)
+  if (importers === null) {
+    dependencies.push({
+      package: null,
+      name: null,
+      expected: null,
+      actual: null,
+      kind: 'lockfile-missing',
+    })
+  } else {
+    const overridden = overriddenNames(root, kitManifest)
+    for (const pkg of packages) {
+      if (pkg.state !== 'sealed') continue
+      const expected = manifest.packages[pkg.id].dependencies ?? {}
+      const actual = importers[`${PACKAGES_DIR}/${pkg.id}`] ?? {}
+      for (const name of [...new Set([...Object.keys(expected), ...Object.keys(actual)])].sort(
+        byteOrder
+      )) {
+        if (expected[name] === actual[name] || overridden.has(name)) continue
+        dependencies.push({
+          package: pkg.id,
+          name,
+          expected: expected[name] ?? null,
+          actual: actual[name] ?? null,
+          kind: 'version',
+        })
+      }
+    }
+  }
+
+  // The manifest's own integrity, in a copy: the lock recorded its hash.
+  let manifestCheck = null
+  if (mode === 'app') {
+    const lock = readLock(root)
+    if ('error' in lock) {
+      if (lock.error === 'missing') {
+        base.notes.push(`${LOCK_FILE} is missing: the release manifest's own hash is not checked`)
+      } else
+        return {
+          ...base,
+          status: 'cannot-verify',
+          exitCode: EXIT.cannotVerify,
+          error: lock.message,
+        }
+    } else {
+      const now = hashBytes(Buffer.from(manifestText, 'utf8'))
+      manifestCheck = {
+        path: RELEASE_MANIFEST,
+        ok: lock.lock.manifest === now,
+        expected: lock.lock.manifest ?? null,
+        actual: now,
+      }
+    }
+  }
+
+  const all = packages.flatMap(p => p.differences)
+  const lineEndings = all.filter(d => d.kind === 'line-endings').length
+  const differ = all.length > 0 || dependencies.length > 0 || (manifestCheck && !manifestCheck.ok)
+  const status = lineEndings > 0 ? 'cannot-verify' : differ ? 'differences' : 'clean'
+  const report = {
+    ...base,
+    status,
+    exitCode: lineEndings > 0 ? EXIT.cannotVerify : differ ? EXIT.differences : EXIT.clean,
+    release: { name: manifest.kit?.name ?? null, version: manifest.kit?.version ?? null },
+    lister: listing.lister,
+    checked: { packages: packages.filter(p => p.state !== 'ejected').length, files },
+    packages,
+    dependencies,
+    manifest: manifestCheck,
+    ms: Math.round(performance.now() - started),
+  }
+  if (lineEndings > 0) {
+    report.error = `${lineEndings} file(s) differ from the release only by CRLF line endings: git rewrote them on checkout (core.autocrlf), so this checkout's bytes are not the release's.`
+  }
+  Object.defineProperty(report, 'patchedDigests', { value: patchedDigests, enumerable: false })
+  Object.defineProperty(report, 'manifestText', { value: manifestText, enumerable: false })
+  Object.defineProperty(report, 'releaseManifest', { value: manifest, enumerable: false })
+  return report
+}
+
+// ------------------------------------------------------------------ ways out
+
+/** The commands that keep or undo a difference in one package, as `{ way, command }` lines. */
+export function waysOut(pkg) {
+  const id = pkg.id
+  const kinds = new Set(pkg.differences.map(d => d.kind))
+  if (pkg.state === 'unknown') {
+    return [
+      {
+        way: 'rename it',
+        command: `move ${PACKAGES_DIR}/${id} to a name outside packages/kit-* (an app package of your own)`,
+      },
+    ]
+  }
+  if (pkg.state === 'missing') {
+    return [
+      { way: 'restore it', command: `git checkout -- ${PACKAGES_DIR}/${id}` },
+      { way: 'take the package as yours', command: `pnpm kit:own ${id} eject --reason "…"` },
+    ]
+  }
+  if (pkg.state === 'patched') {
+    return [
+      { way: 'save the edits into the patch', command: `pnpm kit:own ${id} patch --save` },
+      {
+        way: 'or undo them',
+        command: `git checkout -- ${PACKAGES_DIR}/${id} ${PATCHES_DIR}/${id}.patch`,
+      },
+    ]
+  }
+  const restore = `git checkout -- ${PACKAGES_DIR}/${id}`
+  const clean = `git clean -f -d -- ${PACKAGES_DIR}/${id}`
+  const undo = kinds.has('extra')
+    ? kinds.has('changed') || kinds.has('missing')
+      ? `${restore} && ${clean}`
+      : clean
+    : restore
+  const out = [
+    {
+      way: kinds.has('extra') ? 'undo it (new files are deleted)' : 'undo the edit',
+      command: undo,
+    },
+  ]
+  if (kinds.has('extra')) {
+    out.push({
+      way: 'or move a new file into the app',
+      command: 'move it out of the package, under apps/',
+    })
+  }
+  const modules = pkg.differences
+    .filter(d => d.kind === 'changed' && d.path.startsWith(`${PACKAGES_DIR}/${id}/src/`))
+    .map(d => d.path.slice(`${PACKAGES_DIR}/`.length))
+  for (const piece of modules.slice(0, 5)) {
+    out.push({ way: 'copy the module into your app', command: `pnpm kit:own ${piece} copy-out` })
+  }
+  out.push(
+    {
+      way: 'record a patch with a reason',
+      command: `pnpm kit:own ${id} patch --reason "…", then pnpm kit:own ${id} patch --save`,
+    },
+    { way: 'take the whole package as yours', command: `pnpm kit:own ${id} eject --reason "…"` }
+  )
+  return out
+}
+
+// ------------------------------------------------------------------ the text report
+
+const KIND_LABEL = {
+  changed: 'changed',
+  missing: 'missing',
+  extra: 'extra',
+  'line-endings': 'CRLF',
+  'package-missing': 'removed',
+  'unknown-package': 'unknown',
+  'patch-missing': 'no patch',
+  'patch-unreadable': 'bad patch',
+}
+
+const plural = (n, word) => `${n.toLocaleString('en')} ${word}${n === 1 ? '' : 's'}`
+
+/** The report a person or an agent reads: what differs, where, and the ways out. */
+export function renderReport(report) {
+  if (report.status === 'cannot-verify' && !report.packages) {
+    return [
+      `kit:verify: cannot verify. ${report.error}`,
+      ...report.notes.map(n => `  note: ${n}`),
+    ].join('\n')
+  }
+  const lines = []
+  const counted = report.packages.filter(p => p.differences.length > 0)
+  const release = `release ${report.release.version ?? '?'}`
+  const scope = `${plural(report.checked.files, 'file')} in ${plural(report.checked.packages, 'sealed package')}, listed by ${report.lister}, ${report.ms} ms`
+  if (report.status === 'clean') {
+    lines.push(`kit:verify: clean, every sealed package is ${release} (${scope}).`)
+  } else if (report.status === 'cannot-verify') {
+    lines.push(`kit:verify: cannot verify (${scope}). ${report.error}`)
+    lines.push(
+      '  Commit or stash your work, then check the files out again as git stores them:',
+      '    git config core.autocrlf false && git rm -r -q --cached packages && git reset -q --hard'
+    )
+  } else {
+    const n = counted.reduce((sum, p) => sum + p.differences.length, 0)
+    lines.push(
+      `kit:verify: ${plural(n, 'difference')} in ${plural(counted.length, 'sealed package')} from ${release} (${scope}).`
+    )
+  }
+  for (const pkg of report.packages) {
+    if (pkg.state === 'ejected') lines.push('', `${pkg.id}: ejected, the app's own (not checked)`)
+  }
+  for (const pkg of counted) {
+    const state = {
+      sealed: 'sealed',
+      patched: 'patched',
+      missing: 'sealed',
+      unknown: 'not in the release',
+    }[pkg.state]
+    lines.push('', `${pkg.id} (${state})`)
+    for (const d of pkg.differences) {
+      lines.push(
+        `  ${(KIND_LABEL[d.kind] ?? d.kind).padEnd(9)} ${d.path}${d.detail ? `: ${d.detail}` : ''}`
+      )
+    }
+    if (report.status === 'cannot-verify') continue
+    if (report.mode === 'kit') {
+      lines.push(
+        '  This is the kit repository: release.json must describe this tree. Regenerate it with the',
+        '  maintainer tooling (CONTRIBUTING.md, "The release manifest") and commit it with the change.'
+      )
+      continue
+    }
+    if (pkg.state === 'sealed' || pkg.state === 'missing') {
+      lines.push(
+        `  ${pkg.id} is sealed: every app has the same bytes, and an upgrade replaces it whole.`,
+        `  First check whether a seam fits (${SEAMS}). Then choose one:`
+      )
+    } else if (pkg.state === 'patched') {
+      lines.push(
+        `  ${pkg.id} is patched: it must equal the shipped package plus ${PATCHES_DIR}/${pkg.id}.patch.`
+      )
+    }
+    for (const way of waysOut(pkg)) lines.push(`    ${way.way}: ${way.command}`)
+  }
+  if (report.manifest && !report.manifest.ok) {
+    lines.push(
+      '',
+      `${report.manifest.path} has changed since ${LOCK_FILE} was written: the checks above read an edited manifest.`,
+      `  Restore it: git checkout -- ${report.manifest.path}`
+    )
+  }
+  if (report.dependencies.length > 0) {
+    lines.push('', 'dependencies (pnpm-lock.yaml)')
+    for (const d of report.dependencies) {
+      if (d.kind === 'lockfile-missing') {
+        lines.push('  pnpm-lock.yaml is missing: run `pnpm install` and commit the lockfile')
+        continue
+      }
+      lines.push(
+        `  ${d.package}: ${d.name} ${d.actual ?? '(absent)'}, the release has ${d.expected ?? '(none)'}`
+      )
+    }
+    if (report.dependencies.some(d => d.kind === 'version')) {
+      lines.push(
+        '  The release was tested with its versions. Put them back (git checkout -- pnpm-lock.yaml, then',
+        '  pnpm install), or record the override with its reason in .rocketflare.json `overrides`.'
+      )
+    }
+  }
+  for (const note of report.notes) lines.push('', `note: ${note}`)
+  return lines.join('\n')
+}
+
+// ------------------------------------------------------------------ --save
+
+/**
+ * Rewrite the lock's package half and manifest hash from a clean report, keeping its scaffold
+ * half and any key a later kit-tools wrote. `{ written: path }` or `{ error }`.
+ */
+export function saveLock(root, report) {
+  if (report.mode === 'kit') return { error: 'the kit repository has no lock file' }
+  if (report.exitCode !== EXIT.clean)
+    return { error: 'the checks do not pass, so there is nothing to record' }
+  const existing = readLock(root)
+  if ('error' in existing && existing.error !== 'missing') return { error: existing.message }
+  const previous = 'error' in existing ? {} : existing.lock
+  const packages = {}
+  for (const pkg of report.packages) {
+    if (pkg.state === 'unknown') continue
+    const shipped = report.releaseManifest.packages[pkg.id].digest
+    packages[pkg.id] = {
+      shipped,
+      ...(report.patchedDigests[pkg.id] ? { patched: report.patchedDigests[pkg.id] } : {}),
+    }
+  }
+  const lock = buildLock({
+    manifest: report.releaseManifest,
+    manifestText: report.manifestText,
+    packages,
+    scaffold: previous.scaffold ?? {},
+    extra: previous,
+  })
+  writeFileSync(path.join(root, LOCK_FILE), formatLock(lock))
+  return { written: LOCK_FILE }
+}

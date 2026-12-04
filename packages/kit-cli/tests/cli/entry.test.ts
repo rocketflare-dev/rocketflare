@@ -16,7 +16,7 @@ import { contracts } from '@rocketflare/shared/contracts'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { envNames } from '../../src/cli-names'
 import { EXIT_ERROR, EXIT_OK } from '../../src/errors'
-import { TEST_KEY, TEST_NAMES, tempStore } from './helpers'
+import { APP_KEY, APP_NAMES, tempStore } from './helpers'
 
 const CLI_DIR = join(import.meta.dirname, '../../../../apps/cli')
 const kitOnly = buildKitContracts([])
@@ -44,7 +44,7 @@ beforeAll(async () => {
   await new Promise<void>(resolve => server.listen(0, '127.0.0.1', resolve))
   url = `http://127.0.0.1:${(server.address() as AddressInfo).port}`
   const t = await tempStore()
-  configDir = join(t.dir, '.rocketflare')
+  configDir = join(t.dir, APP_NAMES.configDir)
   cleanup = t.cleanup
 })
 
@@ -60,9 +60,9 @@ function cli(...args: string[]): Promise<{ code: number | null; stdout: string; 
       cwd: CLI_DIR,
       env: {
         PATH: process.env.PATH,
-        [envNames(TEST_NAMES).apiKey]: TEST_KEY,
-        [envNames(TEST_NAMES).url]: url,
-        [envNames(TEST_NAMES).configDir]: configDir,
+        [envNames(APP_NAMES).apiKey]: APP_KEY,
+        [envNames(APP_NAMES).url]: url,
+        [envNames(APP_NAMES).configDir]: configDir,
       },
     })
     let stdout = ''

@@ -1,0 +1,103 @@
+/**
+ * Hand-written types for `release-manifest.mjs` (the workspace has no `allowJs`). Keep in step with
+ * the exports there; `packages/kit-tools/tests/config/release-manifest.test.ts` typechecks against
+ * this.
+ */
+
+export const FORMAT: number
+export const HASH_ALGORITHM: 'sha256'
+export const PACKAGES_DIR: string
+export const SEALED_PACKAGE_RE: RegExp
+export const RELEASE_MANIFEST: string
+export const LOCK_FILE: string
+export const KIT_MANIFEST: string
+export const PATCHES_DIR: string
+export const WALK_SKIP: readonly string[]
+export const SCAFFOLD_EXCLUDED: { readonly files: readonly string[]; readonly prefixes: readonly string[] }
+
+/** `{ [path]: sha256 }`, keys in byte order. */
+export type FileHashes = Record<string, string>
+
+export interface ReleasePackage {
+  name: string
+  version: string
+  /** sha256 of the package's `<hash>  <path>\n` listing in byte order. */
+  digest: string
+  /** Third-party name → resolved version, from `pnpm-lock.yaml`. */
+  dependencies: Record<string, string>
+  files: FileHashes
+  [key: string]: unknown
+}
+
+export interface ReleaseManifest {
+  $purpose?: string
+  format: number
+  hash: 'sha256'
+  kit: { name: string | null; version: string | null; [key: string]: unknown }
+  packages: Record<string, ReleasePackage>
+  [key: string]: unknown
+}
+
+export interface LockPackage {
+  shipped: string
+  patched?: string
+  [key: string]: unknown
+}
+
+export interface Lock {
+  $purpose?: string
+  format: number
+  hash: 'sha256'
+  kit: { version: string | null; [key: string]: unknown }
+  /** sha256 of `packages/kit-tools/release.json`'s bytes. */
+  manifest: string
+  packages: Record<string, LockPackage>
+  scaffold: FileHashes
+  [key: string]: unknown
+}
+
+export type RecordError = { error: 'missing' | 'unreadable' | 'format'; message: string }
+
+export interface Listing {
+  lister: 'git' | 'walk'
+  packages: Record<string, string[]>
+}
+
+export function hashBytes(bytes: Uint8Array): string
+export function hashPath(abs: string): string | null
+export function byteOrder(a: string, b: string): number
+export function sortedHashes(hashes: FileHashes): FileHashes
+export function packageDigest(files: FileHashes): string
+export function sealedPackageOf(rel: string): { id: string; file: string } | null
+export function isGitCheckout(root: string): boolean
+export function sealedPackageFolders(root: string): string[]
+export function listSealedFiles(root: string, options?: { lister?: 'git' | 'walk' }): Listing
+export function hashSealedFiles(root: string, listing: Listing): Record<string, FileHashes>
+export function lockfileImporters(root: string): Record<string, Record<string, string>> | null
+export function dependencyCatalog(
+  importers: Record<string, Record<string, string>> | null,
+  ids: string[]
+): Record<string, Record<string, string>>
+export function buildReleaseManifest(
+  root: string,
+  options?: { lister?: 'git' | 'walk'; listing?: Listing }
+): ReleaseManifest
+export function formatReleaseManifest(manifest: ReleaseManifest): string
+export function readReleaseManifest(
+  root: string
+): { manifest: ReleaseManifest; text: string } | RecordError
+export function scaffoldFiles(root: string): string[]
+export function hashScaffold(root: string, files?: string[]): FileHashes
+export function buildLock(input: {
+  manifest: ReleaseManifest
+  manifestText: string
+  packages: Record<string, LockPackage>
+  scaffold: FileHashes
+  extra?: Record<string, unknown>
+}): Lock
+export function shippedPackages(manifest: ReleaseManifest): Record<string, LockPackage>
+export function formatLock(lock: Lock): string
+export function readLock(root: string): { lock: Lock; text: string } | RecordError
+export function bornLock(root: string): Lock
+export function readKitManifest(root: string): Record<string, unknown> | null
+export function isKitRepository(kitManifest: unknown): boolean

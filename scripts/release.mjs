@@ -110,6 +110,7 @@ import {
   VERSION_RE,
 } from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
+import { writeReleaseManifest } from './kit-manifest.mjs'
 import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { jobVerdicts } from './plugin-matrix.mjs'
 
@@ -1219,6 +1220,12 @@ async function main(argv) {
   }
   writeFileSync(abs(repoRoot, ctx.changelog), nextChangelog)
   for (const s of stamped) writeFileSync(abs(repoRoot, s.file), s.text)
+  // The release manifest names the kit version just stamped, so it is written after it: a copy
+  // cut from this tag verifies its packages against it.
+  let manifestWritten = false
+  if (ctx.kind === 'kit' && existsSync(abs(repoRoot, 'packages/kit-tools'))) {
+    manifestWritten = writeReleaseManifest(repoRoot).written
+  }
 
   out(
     ...jobs.flatMap(j => [
@@ -1228,6 +1235,7 @@ async function main(argv) {
     ]),
     `✔ ${pad(ctx.changelog)}'## ${version}' prepended`,
     ...stamped.map(s => `✔ ${pad(s.file)}${s.label} ${version}`),
+    ...(manifestWritten ? [`✔ ${pad('packages/kit-tools/release.json')}written`] : []),
     '',
     'Verify:',
     `  node packages/kit-tools/bin/release-check.mjs --tag ${version}`,

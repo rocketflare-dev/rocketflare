@@ -50,7 +50,7 @@ describe('/api/mcp/settings', () => {
     const body = await json<Record<string, unknown>>(res)
     expect(body).toMatchObject({
       settings: { enabled: false, exposure: 'read_only', connectPolicy: 'everyone' },
-      serverName: 'Rocketflare Test',
+      serverName: createTestEnv().APP_NAME,
     })
     expect(body.serverUrl).toMatch(/\/mcp$/)
     expect(body.organisationServerUrl).toMatch(new RegExp(`/mcp/t/${tenant.slug}$`))

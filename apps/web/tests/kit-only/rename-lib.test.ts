@@ -114,14 +114,14 @@ describe('applyReplacements', () => {
     const { text, counts, preserved } = applyReplacements(SAMPLE, names)
     expect(text).toBe(
       [
-        'import { x } from "@my-app/shared/ai/config" // @my-app/web',
+        'import { x } from "@rocketflare/shared/ai/config" // @my-app/web',
         "MY_APP_API_KEY=… MY_APP_URL=… ENV_PREFIX = 'MY_APP'",
         "~/.my-app/config.json and CONFIG_DIR_NAME = '.my-app' and $HOME/.my-app",
         'noreply@my-app.example.com app.my-app.example.com staging.my-app.example.com admin@my-app.example.com',
         'postgresql://my_app:my_app_pass@localhost:5432/my_app_dev',
         'POSTGRES_USER: my_app',
         'pg_isready -U my_app -d my_app_dev',
-        'my_app_app my_app_test my_app_ab12cd34',
+        'rocketflare_app my_app_test my_app_ab12cd34',
         'my-app-agent-run-staging my-app-jobs my-app-files-staging rocketflare-light rocketflare-dark',
         'APP_NAME=My App Test <title>My App</title>',
         'name = "my-app" bin my-app, cfld.name my-app; container my-app-dev-postgres',
@@ -131,14 +131,15 @@ describe('applyReplacements', () => {
     // The classic mismatches: scope/env must not pick up the hyphenated or snake forms.
     expect(text).not.toMatch(/my-app_|@my_app\/|MY-APP|my_app-|\.my_app\b/)
     expect(text).toContain('-staging')
-    expect(preserved).toBe(3)
+    // The repository URL, the two themes, the contracts package's scope and the RLS role.
+    expect(preserved).toBe(5)
     expect(counts).toEqual({
-      scope: 2,
+      scope: 1,
       env: 3,
       domain: 4,
       cfgdir: 3,
       dbuser: 3,
-      snake: 6,
+      snake: 5,
       kebab: 4,
       display: 2,
       bare: 3,
@@ -147,16 +148,19 @@ describe('applyReplacements', () => {
 
   it('collapses every class to the same word for a single-word slug', () => {
     const { text } = applyReplacements(SAMPLE, deriveNames('acme', 'Acme Ops'))
-    expect(text).toContain('@acme/shared')
+    expect(text).toContain('@rocketflare/shared')
+    expect(text).toContain('@acme/web')
     expect(text).toContain('ACME_API_KEY')
     expect(text).toContain('~/.acme/config.json')
     expect(text).toContain('noreply@acme.example.com')
     expect(text).toContain('postgresql://acme:acme_pass@localhost:5432/acme_dev')
-    expect(text).toContain('acme_app')
+    expect(text).toContain('rocketflare_app acme_test')
     expect(text).toContain('acme-agent-run-staging')
     expect(text).toContain('APP_NAME=Acme Ops Test')
     expect(
-      text.replace(KIT.preservedPattern, '').replace(/rocketflare-(light|dark)/g, '')
+      text
+        .replace(KIT.preservedPattern, '')
+        .replace(/rocketflare-(light|dark)|@rocketflare\/shared|rocketflare_app/g, '')
     ).not.toMatch(/[Rr]ocketflare/)
   })
 
@@ -212,24 +216,26 @@ describe('applyReplacements', () => {
    * install any plugin. They are preserved LONGEST FIRST, or `.rocketflare.json` would claim the
    * head of `.rocketflare.local.json` and leave `.local.json` behind for the domain class.
    */
-  it('never rewrites the three filenames that name the kit on purpose', () => {
+  it('never rewrites the filenames that name the kit on purpose', () => {
     const names = deriveNames('acme', 'Acme')
     const input = [
       'Provenance lives in `.rocketflare.json`, and `pnpm plugin` reads it.', // prose
       '.rocketflare.local.json', // a .gitignore line, alone on it
+      'kit:verify reads .rocketflare.lock.json', // the lock file
       'node_modules/', // its neighbour, untouched either way
       "export const MANIFEST_FILE = '.rocketflare.json'", // a JS string
       "if (!source.has('rocketflare-plugin.json')) stop(5)", // and the plugin manifest
-      'but rocketflare-web and @rocketflare/shared still move', // …while everything else does
+      'but rocketflare-web and @rocketflare/web still move', // …while everything else does
     ].join('\n')
     const { text, preserved } = applyReplacements(input, names)
     expect(text).toContain('`.rocketflare.json`')
     expect(text.split('\n')[1]).toBe('.rocketflare.local.json')
+    expect(text).toContain('reads .rocketflare.lock.json')
     expect(text).toContain("MANIFEST_FILE = '.rocketflare.json'")
     expect(text).toContain("source.has('rocketflare-plugin.json')")
-    expect(text).toContain('acme-web and @acme/shared still move')
-    expect(text).not.toMatch(/\.acme\.json|acme-plugin\.json|acme\.example\.com\.json/)
-    expect(preserved).toBe(4)
+    expect(text).toContain('acme-web and @acme/web still move')
+    expect(text).not.toMatch(/\.acme\.json|acme-plugin\.json|acme\.example\.com\.json|\.acme\.lock/)
+    expect(preserved).toBe(5)
   })
 
   /**
@@ -692,13 +698,15 @@ describe('restartAppVersion', () => {
  * The security audit ships in every copy (`/rf-security`), so the rename must leave it working:
  * the runs root, the guard hook's marker and the sandbox all name one directory, the sandbox image
  * has one name, the hook survives the kit-only strip, and the vendored upstream skill stays byte
- * for byte (its hashes are recorded in `upstream/VENDOR.md`).
+ * for byte (its hashes are recorded in `upstream/VENDOR.md`). The sandbox script is in a sealed
+ * package, which the rename never touches, so the runs root and the image keep the kit's names in
+ * every file that names them.
  */
 describe('rf-security after a rename', () => {
   const root = path.resolve(__dirname, '../../../..')
   const names = deriveNames('my-app')
-  const renamed = (rel: string) =>
-    applyReplacements(readFileSync(path.join(root, rel), 'utf8'), names).text
+  const read = (rel: string) => readFileSync(path.join(root, rel), 'utf8')
+  const renamed = (rel: string) => applyReplacements(read(rel), names).text
   const SKILL = '.claude/skills/rf-security'
   const manifest = JSON.parse(readFileSync(path.join(root, '.rocketflare.json'), 'utf8'))
 
@@ -708,8 +716,9 @@ describe('rf-security after a rename', () => {
       encoding: 'utf8',
     })
       .split('\n')
-      .filter(f => f.startsWith(`${SKILL}/`) || f === 'packages/kit-tools/bin/security-sandbox.mjs')
+      .filter(f => f.startsWith(`${SKILL}/`))
     expect(files.length).toBeGreaterThan(5)
+    expect(isExcluded('packages/kit-tools/bin/security-sandbox.mjs')).toBe(true)
     for (const f of files) {
       expect(matchesAny(f, kitOnlyGlobs(manifest)), f).toBe(false)
       // The vendored upstream's LICENSE is a third party's legal text: never renamed.
@@ -718,29 +727,26 @@ describe('rf-security after a rename', () => {
     expect(files).toContain(`${SKILL}/upstream/LICENSE`)
   })
 
-  it('names the renamed config directory for the runs root everywhere', () => {
-    for (const rel of [
-      `${SKILL}/tools/lib.mjs`,
-      `${SKILL}/tools/guard-hook.mjs`,
-      'packages/kit-tools/bin/security-sandbox.mjs',
-    ]) {
-      const text = renamed(rel)
-      expect(text, rel).toContain("'.my-app', 'security-runs'")
-      expect(text, rel).not.toMatch(/\.rocketflare\b/)
+  it('names the kit’s runs root everywhere, as the sealed sandbox script does', () => {
+    for (const rel of [`${SKILL}/tools/lib.mjs`, `${SKILL}/tools/guard-hook.mjs`]) {
+      expect(renamed(rel), rel).toContain("'.rocketflare', 'security-runs'")
     }
+    expect(read('packages/kit-tools/bin/security-sandbox.mjs')).toContain(
+      "'.rocketflare', 'security-runs'"
+    )
     const settings = renamed('.claude/settings.json')
-    expect(settings).toContain('$HOME/.my-app/security-runs/.active')
+    expect(settings).toContain('$HOME/.rocketflare/security-runs/.active')
     // The secret-path rule follows the CLI's renamed config directory.
     expect(renamed(`${SKILL}/tools/guard-hook.mjs`)).toContain('\\.my-app\\/config\\.json')
   })
 
   it('keeps one sandbox image name across the runner, the sandbox script and compose', () => {
-    expect(renamed(`${SKILL}/tools/audit.mjs`)).toContain("'my-app-security-sandbox'")
-    expect(renamed('packages/kit-tools/bin/security-sandbox.mjs')).toContain(
-      "'my-app-security-sandbox'"
+    expect(renamed(`${SKILL}/tools/audit.mjs`)).toContain("'rocketflare-security-sandbox'")
+    expect(read('packages/kit-tools/bin/security-sandbox.mjs')).toContain(
+      "'rocketflare-security-sandbox'"
     )
     expect(renamed('apps/web/docker-compose.security.yml')).toContain(
-      'image: my-app-security-sandbox'
+      'image: rocketflare-security-sandbox'
     )
     expect(renamed('apps/web/docker-compose.security.yml')).toContain('POSTGRES_DB: my_app_test')
   })

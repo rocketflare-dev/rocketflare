@@ -3,6 +3,7 @@
  * `POST /auth/cli/confirm`: key minting and the hand-off URL.
  */
 
+import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
   createTestSession,
@@ -13,12 +14,15 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, inject, it } from 'vitest'
+import { loadConfig } from '@/config'
 import { apiKeys } from '@/db/schema'
-import { API_KEY_HANDLE_CHARS } from '../../src/crypto/internal/hash'
+import { API_KEY_HANDLE_CHARS, apiKeyPrefix } from '../../src/crypto/internal/hash'
 import { validateCliRedirectUri } from '../../src/identity/sign-in/cli-login'
 
-/** The stored handle: the app's prefix (`rocketflare_`) and the first characters of the key. */
-const KEY_HANDLE = 'rocketflare_'.length + API_KEY_HANDLE_CHARS
+/** The app's key prefix (its slug, snake-cased, then `_`): the slug is the app's, not this package's. */
+const PREFIX = apiKeyPrefix(loadConfig(createTestEnv()))
+/** The stored handle: the app's prefix and the first characters of the key. */
+const KEY_HANDLE = PREFIX.length + API_KEY_HANDLE_CHARS
 
 const db = setupTestDatabase()
 const seed = inject('seed')
@@ -104,7 +108,7 @@ describe('POST /auth/cli/confirm', () => {
     const target = new URL((await json<{ redirectTo: string }>(res)).redirectTo)
     expect(`${target.origin}${target.pathname}`).toBe(GOOD)
     const key = target.searchParams.get('key') as string
-    expect(key).toMatch(/^rocketflare_/)
+    expect(key).toMatch(new RegExp(`^${PREFIX}`))
     expect(target.searchParams.get('tenant_id')).toBe(seed.tenant.id)
     expect(target.searchParams.get('tenant_name')).toBe(seed.tenant.name)
 

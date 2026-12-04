@@ -119,10 +119,10 @@ test reaches the package's private modules by a relative path; the entry tests r
 In the kit repository every package's tests run in `pnpm test` and the gate. In an app this
 package is sealed until the app patches or ejects it (`.rocketflare.json` `ownership`), and
 until then its tests are not collected: they ran when the kit released it. To run them over an
-app anyway: `TEST_SEALED_PACKAGES=kit-cli pnpm --filter @rocketflare/cli test` (`all` names every
+app anyway: `TEST_SEALED_PACKAGES=kit-cli pnpm --filter ./apps/cli test` (`all` names every
 package); a host test of a unit the app removed can then fail. Which packages run is
 `@rocketflare/kit-tools/gate/test-tiers`'s answer.
 
-- All of them, with the app's own: `pnpm --filter @rocketflare/cli test`.
-- One file: `pnpm --filter @rocketflare/cli exec vitest run ../../packages/kit-cli/tests/cli/login.test.ts`.
+- All of them, with the app's own: `pnpm --filter ./apps/cli test`.
+- One file: `pnpm --filter ./apps/cli exec vitest run ../../packages/kit-cli/tests/cli/login.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-cli typecheck`.

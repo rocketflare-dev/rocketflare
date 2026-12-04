@@ -469,7 +469,7 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
  pull request / push to main ─► ci.yml ─► gate (the ONE job and required check):
                                   │         pre-pull the test images (background)
                                   │         → pnpm install --frozen-lockfile → gitleaks
-                                  │         → pnpm gate: lint → typecheck → test → build
+                                  │         → pnpm gate: verify → lint → typecheck → test → build
                                   │           (test: compose Postgres + Neon proxy; every package; the web
                                   │            suite under postgres, then the `driver` project under neon)
                                   │

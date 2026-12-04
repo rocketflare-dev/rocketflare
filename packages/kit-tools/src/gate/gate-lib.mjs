@@ -17,6 +17,14 @@ export const GATE_LIST_SCHEMA_VERSION = 1
 
 /** In run order. `command` is argv; `database` means the step needs a test database. */
 export const GATE_STEPS = Object.freeze([
+  // First: a tenth of a second, and a sealed package edited by hand is the one failure every later
+  // step would only report indirectly. In the kit repository it holds the tree to release.json.
+  {
+    id: 'verify',
+    command: ['pnpm', 'kit:verify'],
+    display: 'pnpm kit:verify',
+    database: false,
+  },
   {
     id: 'lint',
     command: ['pnpm', 'lint'],

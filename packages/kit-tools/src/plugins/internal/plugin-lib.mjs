@@ -2130,7 +2130,7 @@ export function planSteps(m, { fragments = [], clashes = [] } = {}) {
         "Create and declare this plugin's platform resources, per environment",
         'pnpm provision cloudflare staging && pnpm provision cloudflare production',
         `${platform.join(', ')} written into BOTH tomls; ids patched per environment`,
-        'REQUIRE_PROVISIONED=1 pnpm --filter @rocketflare/web test:config'
+        'REQUIRE_PROVISIONED=1 pnpm --filter ./apps/web test:config'
       )
     )
   }
@@ -2143,7 +2143,7 @@ export function planSteps(m, { fragments = [], clashes = [] } = {}) {
         `Give every host in ${hostsVar} a route, per environment`,
         'pnpm provision urls',
         `the app host and every ${hostsVar} host in that toml's routes; each host's zone in this account`,
-        'pnpm --filter @rocketflare/web test:config   # fails on a host with no route'
+        'pnpm --filter ./apps/web test:config   # fails on a host with no route'
       )
     )
   }
