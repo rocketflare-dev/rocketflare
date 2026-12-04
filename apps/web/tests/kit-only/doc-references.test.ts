@@ -41,8 +41,33 @@ for (const f of tracked) {
 const exists = (p: string) => fileSet.has(p) || dirSet.has(p.replace(/\/$/, ''))
 const topLevel = new Set(tracked.map(f => f.split('/')[0]))
 
+/**
+ * The files of the plugins installed here, other than the one the kit ships: a plugin's Markdown
+ * is its author's, written in its own repository, and names that repository's paths.
+ */
+const VENDORED_PLUGINS = new Set(['example-feature'])
+const installedPluginRoots = ['.rocketflare.json', '.rocketflare.local.json']
+  .map(f => path.join(REPO, f))
+  .filter(f => existsSync(f))
+  .flatMap(
+    f =>
+      (JSON.parse(readFileSync(f, 'utf8')).surfaces ?? []) as {
+        id: string
+        kind?: string
+        paths?: string[]
+      }[]
+  )
+  .filter(s => s.kind === 'plugin' && !VENDORED_PLUGINS.has(s.id))
+  .flatMap(s => s.paths ?? [])
+  .map(p => p.replace(/\*+$/, ''))
+  .filter(Boolean)
+
 /** Files read. Each excluded folder or file says why. */
 const SKIPPED: { test: (f: string) => boolean; why: string }[] = [
+  {
+    test: f => installedPluginRoots.some(root => f === root || f.startsWith(root)),
+    why: 'an installed plugin: its docs are its author’s, and name its own repository’s paths',
+  },
   { test: f => f.startsWith('docs/plans/'), why: 'plans: history of how the kit got here' },
   { test: f => f.startsWith('docs/upgrades/'), why: 'porting notes: each describes its release' },
   { test: f => f === 'CHANGELOG.md', why: 'the release index: one line per past release' },
