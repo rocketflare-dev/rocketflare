@@ -18,6 +18,8 @@ export default defineConfig({
         dir => `${path.relative(import.meta.dirname, dir)}/**/*.test.ts`
       ),
     ],
+    // An app that removed the examples and owns no package has no tests here: that is a pass.
+    passWithNoTests: true,
     watch: false,
   },
 })
