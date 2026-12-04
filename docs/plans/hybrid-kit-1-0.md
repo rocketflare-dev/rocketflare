@@ -2218,6 +2218,23 @@ shown, file by file, before the move (S2) runs.
   undefined pnpm script in tracked Markdown fails (58 hits before, 0 after). Open:
   `kit:release`'s `app_steps` rule has one registered step the 1.x upgrader cannot run; some
   Phase A fragments still read as 0.x ports; `KIT.md` is 286 lines against a 200-line target.
+- **B2 review of ownership and the upgrader, merged (2026-12-04, `kit/b2-review`):** an
+  independent agent attacked `kit:own`, `kit:verify`, the guard and `kit:upgrade`, then fixed
+  what it found, each with a test. Undo holds: SIGKILL at seven points of a ten-write plan,
+  `git checkout -- . && git clean -fd` restored identical bytes each time. Fixed: a patch hunk
+  with repeated context landing on the wrong copy (now mapped through an edit script); a
+  case-only rename losing a file on macOS (refused, in `kit:release` too); a write to a
+  git-ignored path (refused); a partial write under a read-only folder (refused first); guard
+  bypass by `..`, symlink or case; `kit:verify` missing ignored files in a package and
+  escaping patch parts; a moved tag hidden as a fetch failure (refused). Added:
+  `.rocketflare.json` `format: 1`; the pin command for each drifted dependency; a `kit.repo`
+  mirror no longer breaks tests; `kit:own release --discard`. **Working rule:** a slice that
+  can damage a user's tree gets an attacking review by a fresh agent before it counts as done.
+  Open for the owner: signed releases; a report section for replaced files that run code;
+  file modes in the manifest. 1.0.0 freezes for every later release: tags `X.Y.Z` that never
+  move; no case-only path twins, submodules or links out; a `release.json` the 1.0.0 verifier
+  accepts; `packages/kit-tools/bin/upgrade.mjs` with today's four flags, `node:` and relative
+  imports only, reading the format-1 manifest, lock and `.upgrade/<v>/tree`.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
