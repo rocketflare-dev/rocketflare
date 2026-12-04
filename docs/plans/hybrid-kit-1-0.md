@@ -2459,6 +2459,19 @@ shown, file by file, before the move (S2) runs.
   lookup now follows a pin path through git renames to the layout's base (disagreements 20
   to 7, all retired files). Stress run over 315 kit tests as if own code: 907 items, as
   expected of code that reaches kit internals. Not run: a real copy.
+- **B4 R6 merged (2026-12-04, `kit/b4-r6`):** `node scripts/replant.mjs guidance|tests <replant
+  worktree>`. Guidance: the copy's own text goes below `@KIT.md` in the same folder's
+  `CLAUDE.md`, to `.claude/rules/app/<name>.md` with its `paths:`, to `docs/app/…`, or (an
+  edited `rf-*` skill) to `docs/app/kit-edits/`; a folder that is gone or sealed in 1.0 parks
+  its text where nothing loads it; a glob that matches nothing in 1.0, a stale 0.x path, text
+  resembling a kit line (kept in a comment beside it) and a file over 40,000 characters each
+  become an item. Tests: unchanged kit tests dropped; a changed one by its home (carried as
+  the app's with three texts to reconcile; dropped where 1.0 made the pin app data; linked to
+  the sealed edit it travels with; whole added blocks extracted to `<name>.app.test.<ext>`);
+  own tests carried, with each now-internal helper listed. A file changed since the plant is
+  a conflict, never overwritten. A real run from tag 0.51.4: 385 unchanged kit tests dropped,
+  the rest as designed, second runs commit nothing. Hand-kept lists to watch: `MAKEUP_PINS`,
+  `TESTKIT_REPLACEMENTS`.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**

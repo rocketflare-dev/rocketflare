@@ -93,8 +93,10 @@ export async function parity(argv, env = process.env) {
 /** The entry point's form (`node scripts/replant.mjs parity …`): prints the lines, returns the exit code. */
 export async function main(argv) {
   const { code, lines } = await parity(argv)
-  for (const line of lines) (code === 0 ? console.log : console.error)(line)
-  return code
+  // Asked for the usage, it is an answer, not an error.
+  const asked = argv.includes('--help') || argv.includes('-h')
+  for (const line of lines) (code === 0 || asked ? console.log : console.error)(line)
+  return asked ? 0 : code
 }
 
 if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
