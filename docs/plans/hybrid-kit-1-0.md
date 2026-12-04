@@ -2241,6 +2241,16 @@ shown, file by file, before the move (S2) runs.
   `kit:release`'s `app_steps` rule is dropped for 1.0. Docs' leftovers accepted as
   recommended: older fragments stay until the replant guide is written (B4); `KIT.md` is
   trimmed later. All built in the closing slice (`kit/b2-close`).
+- **B2 closed (2026-12-04, `kit/b2-close`):** the upgrade plan and report list every scaffold
+  file that runs code (`runsCode`, 12 rules in `packages/kit-tools/src/upgrade/runs-code.mjs`),
+  printed before `--apply` is offered; `kit:release`'s `app_steps` rule and its one step are
+  removed; the hand-over line and the report say releases are unsigned and that signing comes
+  with the long-term-support versions; the docs match the reviewed code, and `rf-upgrade`
+  lists all 40 refusals, derived from the code. **Phase B2 is complete:** S1 to S10, the
+  attacking review and this slice are on `kit/1.0-phase-b`. Left open, none blocking B3:
+  `runsCode` proved on fixtures only; 17 kit-internal imports in 7 app test files; the lock's
+  scaffold half and the report shape get a last look by the owner before 1.0.0 freezes them;
+  CI reduction after 1.0; `KIT.md` at 289 lines; a stray `apps/web/_introspect.mjs`.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
