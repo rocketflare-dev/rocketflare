@@ -83,3 +83,47 @@ the app role is the alternative, at connection-setup cost". Record the outcome a
 
 `TENANT_SCOPE_MODE = "off"` and redeploy. There is no migration to reverse; the policies stay in
 place and are simply not enforced for the owner role.
+
+## After a replant: the app role's old name
+
+An app replanted from 0.x had its own role, `<snake>_app`, which its policies and grants name.
+`.rocketflare.json` records it as `replanted.legacyRole` (`{ from, at, legacyRole }`, written once
+by the replant; an app made from 1.0 has no such key, and nothing below runs for it). On every
+`pnpm db:migrate` the role phase then, before it creates anything:
+
+- **Only the old role exists**: `ALTER ROLE <snake>_app RENAME TO rocketflare_app`. The role keeps
+  its OID, so its grants, default privileges, schema usage, memberships and every policy naming it
+  follow it, in every database on that server. A role with an MD5 password loses it (Postgres
+  clears it on rename; SCRAM passwords survive), and the login step sets it again from
+  `APP_DATABASE_URL`. The output line ends with the undo.
+- **Only `rocketflare_app` exists**: nothing to do (renamed before, or a branch made after).
+- **Both exist**: nothing is renamed, and the line counts the policies and tables each holds.
+  Policies stay on the old role until a migration moves them, so with `enforce` the app role sees
+  no rows on those tables: fail-closed, never open. Check nothing connects as the old role, then a
+  person may drop it. Tooling never drops a role.
+- **Neither**: `rocketflare_app` is created, as for any app.
+
+It **refuses**, changing nothing, when:
+- the old role is privileged (superuser, `BYPASSRLS`, `CREATEROLE`, `CREATEDB`, replication), a
+  system role, or the migration owner itself;
+- a session is connected as the old role right now (the rename would leave it running under the
+  new name while new logins with the old one fail);
+- the old role can log in and `APP_DATABASE_URL` does not name `rocketflare_app` yet. That is an
+  app in `enforce`, or one that wired its own app-role connection. Its order: (1)
+  `TENANT_SCOPE_MODE=off` and deploy; (2) `APP_DATABASE_URL` as `rocketflare_app` in the migration
+  environment, same password; (3) migrate; (4) the new user in the Worker's app-role connection
+  (the `APP_DATABASE_URL` secret, or `HYPERDRIVE_APP`), and deploy; (5) `enforce` again;
+- the migration owner lacks `CREATEROLE` with admin option on the old role (Postgres 16 and
+  later; the role's creator has it). The message gives the one statement for a superuser.
+
+`APP_DATABASE_URL` naming the old role is an error of its own: change its user to
+`rocketflare_app`.
+
+**Undo**: `ALTER ROLE rocketflare_app RENAME TO <snake>_app;` as the migration owner. The 0.x
+code's policies, grants and credentials work again (the OID never changed); what 1.0's migrations
+added stays, and is additive. **A role is server-wide**: on a server holding several databases
+(a Neon project's branches are separate; a self-hosted server's databases are not), the rename and
+its undo act on all of them at once.
+
+`pnpm db:generate`'s scratch check creates `rocketflare_app` on a server that lacks it and drops
+it again afterwards, so it never stands in the way of that rename.

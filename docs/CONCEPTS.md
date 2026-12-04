@@ -3107,6 +3107,12 @@ code is carried into it. **The replant is not shipped yet.** What exists today:
   only the newest 0.x release.
 - The plan for the replant: §18 "Replant: how an existing copy crosses" of the kit's
   `docs/plans/hybrid-kit-1-0.md`. Fixes for 0.x apps ship on a 0.x maintenance line.
+- The replant's database step ships in 1.0.0's kit-tools: `.rocketflare.json` `replanted`
+  (`{ from, at, legacyRole }`, written once by the replant, kept by `kit:upgrade`) makes the role
+  phase rename the app's 0.x role to `rocketflare_app` when the old role alone exists, and refuse
+  when that is unsafe (`docs/RLS.md` "After a replant"). The carried migrations name the new role:
+  a 0.x folder naming the old one cannot build a fresh database where only `rocketflare_app`
+  exists.
 - 1.0.0 is the release a replant lands on. Its porting note says `replant: true` and opens with
   that notice; it is the one release exempt from the rule that a breaking change ships an app step
   (13.10).
