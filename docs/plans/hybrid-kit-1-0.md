@@ -2349,6 +2349,20 @@ shown, file by file, before the move (S2) runs.
   names: `KitSchema`, `KitConfig` (kit-sdk types) and five knowledge-resolver exports. Chosen:
   scaffold tests stay at `apps/web/src/plugins/<id>/tests/`; convert writes no `release.json`.
   Left for P6/P7: `pluginRoots` and eight tests still know only tree plugins.
+- **B3 P6 merged (2026-12-04, `kit/b3-p6`):** `pnpm plugin add|upgrade|remove|export|list|check`
+  for a plugin that is a sealed package (`packages/kit-tools/src/plugins/package/`), on the
+  upgrader's own functions, parameterised (`extractTree`, `verifyReleaseTree`, `writeEntry`,
+  `patchTarget`). A source is a package when it has `plugin.json` beside `package.json`; tree
+  plugins keep the old path. Proved on a renamed copy with a fixture plugin at three releases:
+  add, verify, gate; a scaffold edit and a `kit:own` patch; upgrade (patch carried, edited
+  file left with the diff, new file added); a release that breaks the patch refused with a
+  clean tree; remove returning the tree to the renamed copy as born. Refused, with manual
+  steps: moving an installed tree plugin to its package major. Remove needs
+  `--force-app-owned` for a patched or ejected package or app-changed files. Fixed at the
+  merge: `plugin check` treats a package with neither a release manifest nor a lock row as
+  unsealed (the convert test and the new check disagreed). To reconcile in P7:
+  `docs/plugins/<id>/**` in the surface's `paths` (convert lists it, add does not). An
+  attacking review follows.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
