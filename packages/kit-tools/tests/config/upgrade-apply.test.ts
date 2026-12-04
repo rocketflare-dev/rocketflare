@@ -277,6 +277,16 @@ describe('the central case: a release taken with no merge', () => {
       readFileSync(path.join(copy.root, '.upgrade/1.0.1/state.json'), 'utf8')
     )
     expect(state.phase).toBe('failed')
+    expect(state.commands.map((c: { id: string; status: string }) => c.status)).toEqual([
+      'done',
+      'done',
+      'done',
+      'done',
+      'failed (exit 1)',
+      'not run',
+      'not run',
+      'not run',
+    ])
     copy.git('checkout', '--', '.')
     copy.git('clean', '-fd')
     expect(gitStatus(copy.root)).toBe('')

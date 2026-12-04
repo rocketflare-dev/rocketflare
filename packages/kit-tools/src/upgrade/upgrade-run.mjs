@@ -542,6 +542,9 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
   let installed = false
   for (const [i, c] of plan.commands.entries()) {
     log(`\n▸ ${commands[i].command}`)
+    // Recorded before and after each command, so a run killed mid-command says which.
+    commands[i].status = 'running'
+    writeState(workDir, state)
     const r = run(c.cmd, c.args)
     if (c.id === 'install') installed = true
     if (r.status !== 0) {
@@ -550,6 +553,7 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
       break
     }
     commands[i].status = 'done'
+    writeState(workDir, state)
   }
   const rest = failed === null ? [] : commands.slice(failed)
   const resume = rest.length ? rest.map(c => c.command).join(' && ') : null

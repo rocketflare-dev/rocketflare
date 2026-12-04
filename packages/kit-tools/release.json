@@ -1238,7 +1238,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "3632c751a991d80f86145a76e5f7b9f377316e39f0946dc9b79c3d1bb60f89ca",
+      "digest": "94346883a3f4cfbf6dc7b307b53f25386bd6c736bdd4cbcd620bd99fc47b25a8",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1428,7 +1428,7 @@
         "src/upgrade/upgrade-report.d.mts": "eba9fac449ed871bdcdee01f16d514fbb7d897246c551c88d7fcff25b103a74a",
         "src/upgrade/upgrade-report.mjs": "0fa9be1d578b71cdf790b65eb8df28ef211881f6de6c61b6b7654e1a4a607f1e",
         "src/upgrade/upgrade-run.d.mts": "980d1c2e89f7618edbbf4085fe91887568892c2918f8c4496036e59e6b750fca",
-        "src/upgrade/upgrade-run.mjs": "7fe8796616de255966e9fb4b4a3f22d85c827a07d153879cc610027968da6363",
+        "src/upgrade/upgrade-run.mjs": "24adb413577ea3ce1d4ac469df5e79031469dc3d13ce04005e870b75a061382d",
         "src/upgrade/verify-lib.d.mts": "020baab7d12fbf0aa8df23c179e115482604cae57a4fbe7d8ebf89f275a9cb67",
         "src/upgrade/verify-lib.mjs": "103b7f00f84e46dcac2982734f65783f2376fffe118ccbab1e8ba4c96df38f4b",
         "tests/api/db-roles-concurrency.test.ts": "cfb40ca2c7799ac73bcff92cb5282919858dd7b966e8c9affe1bdad8aab138c3",
@@ -1502,7 +1502,7 @@
         "tests/config/unified-diff.test.ts": "21604cdd5a3bc03a56cb9225370753df6abc31d779d0cb5ba593ba3fce7aa15e",
         "tests/config/units-lib.test.ts": "950077ef856d6812f6dad6b43e19c7ed9d29188f265177f106d77273cb8b2223",
         "tests/config/update-check-lib.test.ts": "a3a58aeac7f5c0440850a2761d7c9b01f5a64e7e0befc14426d0d14f0f11410d",
-        "tests/config/upgrade-apply.test.ts": "faed8ccdefec8b79360d41b885ff77250b767f5ecad35b7b6ac38329558c2f86",
+        "tests/config/upgrade-apply.test.ts": "7f60656f659d3de4e68da84c9d498303948f5a897be0a6d81c4c3aba67f762ef",
         "tests/config/upgrade-handover.test.ts": "dacef0b27271ef1442548977d8202f1f130512bd88cf5a6ffcdc2013e278518a",
         "tests/config/upgrade-lib.test.ts": "47e079c9c537ec3a29f95a2e2e121b53b22b39ea8f5bf4948e7af22e18cf0066",
         "tests/config/upgrade-refusals.test.ts": "d78516e03572d679b7e2fdf47c988aea94426dd5f87715aed3eadf3c55936f45",
