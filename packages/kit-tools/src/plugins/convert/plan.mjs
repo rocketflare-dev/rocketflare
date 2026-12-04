@@ -634,15 +634,18 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE } = {}) {
   const registry = pluginRegistrySource({ sharedExport, hasSchema: subpaths.has('schema') })
   // `uses`: what `pnpm plugin check` derives from the package's files, measured on the texts about
   // to be written (each at its place in the package), the registry file among them.
-  const usesRecord = usesOfSources([
-    ...placed
-      .filter(
-        p =>
-          p.role !== 'skill' && p.to && CODE.test(p.from) && typeof texts.get(p.from) === 'string'
-      )
-      .map(p => [p.to, texts.get(p.from)]),
-    [`${pkgDir}/src/registry.test-d.ts`, registry],
-  ])
+  const usesRecord = usesOfSources(
+    [
+      ...placed
+        .filter(
+          p =>
+            p.role !== 'skill' && p.to && CODE.test(p.from) && typeof texts.get(p.from) === 'string'
+        )
+        .map(p => [p.to, texts.get(p.from)]),
+      [`${pkgDir}/src/registry.test-d.ts`, registry],
+    ],
+    { packages: true }
+  )
   const apiState = readApiTableState(root)
   const hashes = apiState.table ? apiTableHashes(usesRecord, apiState.table) : {}
   const { anchor: _a, ...manifestNoAnchor } = manifest

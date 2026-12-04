@@ -549,6 +549,9 @@ export function pluginReadme({ name, label, kitPackages, folders, exports, scaff
 
 // ---------------------------------------------------------------- the manifest
 
+/** The format of a package-form `plugin.json` that convert writes. */
+export const PLUGIN_JSON_FORMAT = 1
+
 /** Keys a package-form `plugin.json` drops: the package itself says them, or they are retired. */
 export const DROPPED_MANIFEST_KEYS = Object.freeze([
   'paths',
@@ -570,9 +573,10 @@ export const DROPPED_MANIFEST_KEYS = Object.freeze([
  * original, with `package` after `version`.
  */
 export function packageManifest(manifest, { packageName, uses, hashes, hashesFrom, scaffoldDeps }) {
-  const out = {}
+  // A package's `plugin.json` names its format first: `plugin add` refuses a newer one.
+  const out = { format: PLUGIN_JSON_FORMAT }
   for (const [key, value] of Object.entries(manifest)) {
-    if (DROPPED_MANIFEST_KEYS.includes(key)) continue
+    if (DROPPED_MANIFEST_KEYS.includes(key) || key === 'format') continue
     if (key === 'uses') {
       out.uses = uses
       continue

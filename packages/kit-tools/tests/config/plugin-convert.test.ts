@@ -25,6 +25,7 @@ import {
   repointBarrelLine,
   sortFiles,
 } from '../../src/plugins/convert/rules.mjs'
+import { packageUses } from '../../src/plugins/package/plugin-package.mjs'
 
 const W = 'apps/web/src/plugins/gamma'
 const S = 'packages/shared/src/plugins/gamma'
@@ -196,7 +197,9 @@ describe('the manifest of a package', () => {
 
   it('drops the tree keys and names the package after its version', () => {
     for (const key of DROPPED_MANIFEST_KEYS) expect(out).not.toHaveProperty(key)
-    expect(Object.keys(out).slice(0, 3)).toEqual(['id', 'version', 'package'])
+    // `format: 1` first: `plugin add` reads it, and refuses a newer one.
+    expect(Object.keys(out).slice(0, 4)).toEqual(['format', 'id', 'version', 'package'])
+    expect(out.format).toBe(1)
     expect(out.package).toBe('@rocketflare/plugin-gamma')
     expect(out.minKit).toBe('0.52.0')
   })
@@ -425,6 +428,11 @@ describe('the plan', () => {
       JSON.stringify({ name: '@rocketflare/kit-sdk', exports: { './ai': './src/ai.ts' } })
     )
     write('packages/kit-sdk/src/ai.ts', 'export const toolCtx = 1\n')
+    write(
+      'packages/kit-testkit/package.json',
+      JSON.stringify({ name: '@rocketflare/kit-testkit', exports: { './unit': './src/unit.ts' } })
+    )
+    write('packages/kit-testkit/src/unit.ts', 'export const probe = 1\n')
     const { anchor: _a, ...onDisk } = manifest({ dependencies: {} })
     write(`${W}/plugin.json`, JSON.stringify(onDisk))
     write(
@@ -443,7 +451,7 @@ describe('the plan', () => {
     )
     write(
       `${W}/tests/config/notes.test.ts`,
-      "import { notes } from '../../services/notes'\nexport { notes }\n"
+      "import { notes } from '../../services/notes'\nimport { probe } from '@rocketflare/kit-testkit/unit'\nexport { notes, probe }\n"
     )
     write(`${S}/index.ts`, 'export const gammaShared = { id: "gamma" }\n')
     const before = snapshot(root)
@@ -475,5 +483,21 @@ describe('the plan', () => {
     expect(plan.deps.dependencies).toMatchObject({ '@rocketflare/kit-sdk': 'workspace:*' })
     expect(plan.deletes).toEqual(expect.arrayContaining([`${W}/index.ts`, `${S}/index.ts`]))
     expect(plan.problems).toEqual([])
+
+    // `uses` is one definition: what convert records is what `plugin export` derives from the
+    // package as written, the tests' import of the test kit included.
+    const recorded = JSON.parse(String(plan.writes.get(`${PKG}/plugin.json`))).uses
+    expect(recorded).toHaveProperty(['@rocketflare/kit-testkit/unit'], ['probe'])
+    const out = mkdtempSync(path.join(tmpdir(), 'plugin-convert-uses-'))
+    try {
+      for (const [rel, text] of plan.writes) {
+        if (!rel.startsWith(`${PKG}/`) || typeof text !== 'string') continue
+        mkdirSync(path.dirname(path.join(out, rel)), { recursive: true })
+        writeFileSync(path.join(out, rel), text)
+      }
+      expect(packageUses(path.join(out, PKG))).toEqual(recorded)
+    } finally {
+      rmSync(out, { recursive: true, force: true })
+    }
   })
 })

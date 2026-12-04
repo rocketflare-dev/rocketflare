@@ -132,6 +132,25 @@ describe('the tamper case', () => {
     expect(renderReport(report)).toContain('restore it: git checkout -- packages/kit-alpha')
   })
 
+  it('forgets the kit’s own plugin package once the app removed its plugin, and only then', () => {
+    const files = {
+      'packages/plugin-demo/package.json': '{ "name": "@rocketflare/plugin-demo" }\n',
+      'packages/plugin-demo/plugin.json': '{ "id": "demo" }\n',
+    }
+    const t = sealedTree({ files })
+    expect(verifyTree(t.root).status).toBe('clean')
+    rmSync(path.join(t.root, 'packages/plugin-demo'), { recursive: true })
+    // No surface names `demo`: the app removed the example, so there is nothing to check.
+    const gone = verifyTree(t.root)
+    expect(differences(gone)).toEqual([])
+    expect(gone.notes.join('\n')).toContain('plugin-demo is not checked')
+    // While a surface still names it, the package is missing.
+    const manifest = JSON.parse(readFileSync(path.join(t.root, '.rocketflare.json'), 'utf8'))
+    manifest.surfaces = [{ id: 'demo', kind: 'plugin' }]
+    t.write('.rocketflare.json', `${JSON.stringify(manifest, null, 2)}\n`)
+    expect(differences(verifyTree(t.root))).toEqual(['package-missing packages/plugin-demo'])
+  })
+
   it('reports a packages/kit-* folder the release does not have', () => {
     const t = sealedTree()
     t.write('packages/kit-mine/index.ts', 'export {}\n')

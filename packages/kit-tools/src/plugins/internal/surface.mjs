@@ -843,23 +843,36 @@ export function usesOf(repoRoot, pluginId) {
   return usesOfSources(sources)
 }
 
+/** A kit package subpath as a plugin package imports it (`@rocketflare/kit-sdk/ai`). */
+export const KIT_PACKAGE_SPECIFIER = /^@[^/]+\/kit-[a-z0-9-]+(\/|$)/
+
 /**
- * `usesOf` over sources given as `[repo path, text]` rather than read from the checkout: what
- * `pnpm plugin convert` records for the files it is about to write. The same walk and the same
- * keys.
+ * `usesOf` over sources given as `[repo path, text]` rather than read from the checkout. The one
+ * definition of a plugin's `uses`: a tree plugin's through the host's declared entries, and, with
+ * `packages`, a plugin package's too, where every import of a kit package (its tests' of the test
+ * kit included) is recorded under the specifier as written. `pnpm plugin convert` (the files it
+ * is about to write) and `pnpm plugin export` (a package's files) both ask here, so a converted
+ * plugin and an exported one record the same `uses`.
  */
-export function usesOfSources(sources) {
+export function usesOfSources(sources, { packages = false } = {}) {
   const byEntry = new Map()
+  const add = (entry, names) => {
+    if (!byEntry.has(entry)) byEntry.set(entry, new Set())
+    for (const name of names) byEntry.get(entry).add(name)
+  }
   for (const [file, source] of sources) {
     for (const imported of moduleImports(source, file)) {
+      if (packages && KIT_PACKAGE_SPECIFIER.test(imported.specifier)) {
+        add(imported.specifier, imported.names)
+        continue
+      }
       const target = resolveSpecifier(file, imported.specifier)
       // Inside this plugin, or inside another one: neither is host surface.
       if (!target || pluginIdOfPath(target) !== null) continue
       if (!declaredEntryOf(target)) continue
       const entry = canonicalSpecifier(target)
       if (!entry) continue
-      if (!byEntry.has(entry)) byEntry.set(entry, new Set())
-      for (const name of imported.names) byEntry.get(entry).add(name)
+      add(entry, imported.names)
     }
   }
   // Ledger order first, then everything else alphabetically, so two runs and two readers see the

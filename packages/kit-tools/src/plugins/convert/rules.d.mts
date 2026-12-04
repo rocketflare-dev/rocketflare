@@ -142,3 +142,4 @@ export function packageSurface(
   }
 ): Record<string, unknown>
 export function isDeclaredScaffold(manifest: Manifest, file: string): boolean
+export const PLUGIN_JSON_FORMAT: 1

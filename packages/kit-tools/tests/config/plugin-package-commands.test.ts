@@ -534,6 +534,34 @@ describe('plugin remove (a package)', () => {
   })
 })
 
+describe('plugin remove (the kit’s own plugin package)', () => {
+  /**
+   * The vendored example is sealed by the kit's release manifest: its lock entry is a kit package
+   * row and its scaffold sits in the kit's scaffold half, with no plugin row. Remove reads its
+   * scaffold as born from there and drops both, so `kit:verify` and an upgrade forget it.
+   */
+  it('deletes its scaffold as born and drops its package row and scaffold from the lock', () => {
+    const t = installed()
+    const lock = JSON.parse(read(t, LOCK_FILE))
+    const row = lock.plugins[ID]
+    lock.packages = { ...lock.packages, [`plugin-${ID}`]: { shipped: row.shipped } }
+    lock.scaffold = { ...lock.scaffold, ...row.scaffold }
+    delete lock.plugins
+    t.write(LOCK_FILE, `${JSON.stringify(lock, null, 2)}\n`)
+    commit(t, 'kit-sealed')
+    const plan = unchanged(t, () => planRemove(t))
+    expect(plan.refusals).toEqual([])
+    expect(plan.scaffold.removed.map((r: { path: string }) => r.path).sort()).toEqual(
+      Object.keys(row.scaffold).sort()
+    )
+    expect(apply(t, plan).exitCode).toBe(0)
+    const after = JSON.parse(read(t, LOCK_FILE))
+    expect(after.packages[`plugin-${ID}`]).toBeUndefined()
+    expect(Object.keys(after.scaffold).filter(k => k in row.scaffold)).toEqual([])
+    expect(after.plugins).toBeUndefined()
+  })
+})
+
 describe('an app-owned plugin package', () => {
   it('has nothing to fetch: add wires it, remove unwires it and keeps its code', () => {
     const t = app()

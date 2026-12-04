@@ -60,6 +60,7 @@ import { readOwnership } from '../../upgrade/ownership.mjs'
 import {
   buildPluginRelease,
   byteOrder,
+  formatLock,
   formatReleaseManifest,
   hashBytes,
   KIT_MANIFEST,
@@ -105,6 +106,7 @@ import {
   skillDirProblem,
   skillTarget,
 } from '../internal/plugin-lib.mjs'
+import { usesOfSources } from '../internal/surface.mjs'
 import { assemblyOf } from '../plugin-sort.mjs'
 
 /** A plugin package's own manifest, at the package root. */
@@ -1349,9 +1351,20 @@ export function planPackageRemove(input) {
   // it is deleted only when acknowledged; one elsewhere (a skill) is the app's and stays.
   const lock = readLock(root)
   const row = 'error' in lock ? null : lockPluginRow(lock.lock, pkgId)
-  const born = row?.scaffold ?? {}
   const roots = SCAFFOLD_ROOTS(id)
   const inRoots = rel => roots.some(r => rel.startsWith(r))
+  // The kit's own plugin package (the vendored example) has no plugin row: the lock holds it as a
+  // kit package, and its scaffold and skill with the kit's scaffold, as born.
+  const kitSealed = !row && !appOwned && !('error' in lock) && pkgId in (lock.lock.packages ?? {})
+  const skillRoot = `${SKILLS_ROOT}${id}/`
+  const kitBorn = kitSealed
+    ? Object.fromEntries(
+        Object.entries(lock.lock.scaffold ?? {}).filter(
+          ([rel]) => inRoots(rel) || rel.startsWith(skillRoot)
+        )
+      )
+    : {}
+  const born = row?.scaffold ?? kitBorn
   const appFiles = []
   const candidates = new Set([
     ...Object.keys(born),
@@ -1402,6 +1415,14 @@ export function planPackageRemove(input) {
   if (row && !('error' in lock)) {
     records.set(LOCK_FILE, Buffer.from(lockTextWithPlugin(lock.lock, id, null), 'utf8'))
     plan.records.push({ path: LOCK_FILE, what: `plugins.${id} dropped` })
+  }
+  if (kitSealed) {
+    const packages = { ...lock.lock.packages }
+    delete packages[pkgId]
+    const scaffold = { ...(lock.lock.scaffold ?? {}) }
+    for (const rel of Object.keys(kitBorn)) delete scaffold[rel]
+    records.set(LOCK_FILE, Buffer.from(formatLock({ ...lock.lock, packages, scaffold }), 'utf8'))
+    plan.records.push({ path: LOCK_FILE, what: `packages.${pkgId} and its scaffold dropped` })
   }
   plan.tables = pluginJson.schema?.tables ?? []
   plan.declarations = declarationsOf(pluginJson)
@@ -1625,38 +1646,28 @@ export function writeDiffs(work, plan) {
 
 /**
  * `uses` of a plugin package: every kit package entry its code imports, with the names, keyed by
- * the package subpath (`@rocketflare/kit-sdk/ai`). Read with `moduleImports` (the caller's, so this
- * file stays free of a parser). Sorted, so two runs write the same bytes.
+ * the package subpath (`@rocketflare/kit-sdk/ai`). The one definition, `usesOfSources`, which
+ * `plugin convert` asks too. The second parameter is no longer read (it was the caller's parser).
  */
-export function packageUses(dir, moduleImports) {
-  const byEntry = new Map()
+export function packageUses(dir, _moduleImports = null) {
+  const sources = []
   const walk = rel => {
     for (const e of readdirSync(path.join(dir, rel), { withFileTypes: true })) {
       const at = rel === '' ? e.name : `${rel}/${e.name}`
       if (e.name === 'node_modules' || e.name === '.git' || at === 'skills') continue
       if (e.isDirectory()) walk(at)
-      else if (/\.(tsx?|mts|mjs|jsx?)$/.test(e.name)) {
-        let imports
-        try {
-          imports = moduleImports(readFileSync(path.join(dir, at), 'utf8'), at)
-        } catch {
-          continue
-        }
-        for (const i of imports) {
-          if (!/^@[^/]+\/kit-[a-z0-9-]+(\/|$)/.test(i.specifier)) continue
-          if (!byEntry.has(i.specifier)) byEntry.set(i.specifier, new Set())
-          for (const name of i.names) byEntry.get(i.specifier).add(name)
-        }
-      }
+      else if (/\.(tsx?|mts|mjs|jsx?)$/.test(e.name))
+        sources.push([
+          `${PACKAGES_DIR}/${path.basename(dir)}/${at}`,
+          readFileSync(path.join(dir, at), 'utf8'),
+        ])
     }
   }
   walk('')
-  const uses = {}
-  for (const key of [...byEntry.keys()].sort(byteOrder)) {
-    const names = [...byEntry.get(key)].sort((a, b) => a.localeCompare(b, 'en'))
-    if (names.length > 0) uses[key] = names
-  }
-  return uses
+  return usesOfSources(
+    sources.sort(([a], [b]) => byteOrder(a, b)),
+    { packages: true }
+  )
 }
 
 /**

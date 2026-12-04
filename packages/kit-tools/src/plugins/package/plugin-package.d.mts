@@ -170,7 +170,7 @@ export function applyPackagePlan(input: {
 export function writeDiffs(work: string, plan: PackagePlan): void
 export function packageUses(
   dir: string,
-  moduleImports: (text: string, file: string) => ModuleImport[]
+  moduleImports?: ((text: string, file: string) => ModuleImport[]) | null
 ): Record<string, string[]>
 export function exportPackage(
   dir: string,

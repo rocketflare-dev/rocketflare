@@ -590,6 +590,19 @@ export function kitPackageIds(root) {
   return 'error' in read ? [] : Object.keys(read.manifest.packages)
 }
 
+/**
+ * Whether `id`, a package the kit's release manifest lists, is a kit plugin package (the vendored
+ * example) whose plugin the app removed: no surface in `.rocketflare.json` names it. Such a package
+ * is not the app's any more, so `kit:verify` does not ask for it and an upgrade does not bring it
+ * back, as with any example the app removed.
+ */
+export function kitPluginRemoved(kitManifest, id) {
+  if (packageKindOf(id) !== 'plugin') return false
+  const pluginId = pluginIdOf(id)
+  const surfaces = Array.isArray(kitManifest?.surfaces) ? kitManifest.surfaces : []
+  return !surfaces.some(s => s?.id === pluginId)
+}
+
 // ------------------------------------------------------------------ a plugin's release manifest
 
 const PLUGIN_MANIFEST_PURPOSE =

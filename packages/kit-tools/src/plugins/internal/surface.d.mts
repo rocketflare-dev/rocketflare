@@ -100,7 +100,11 @@ export function readSurfaceJson(repoRoot: string): Ledger | null
 export type PluginUses = Record<string, string[]>
 export function usesOf(repoRoot: string, pluginId: string): PluginUses
 /** `usesOf` over `[repo path, text]` pairs rather than the checkout. */
-export function usesOfSources(sources: Iterable<readonly [string, string]>): PluginUses
+export const KIT_PACKAGE_SPECIFIER: RegExp
+export function usesOfSources(
+  sources: Iterable<readonly [string, string]>,
+  options?: { packages?: boolean }
+): PluginUses
 
 /** One symbol a plugin names that the kit no longer provides. */
 export interface MissingSymbol {
