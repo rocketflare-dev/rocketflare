@@ -71,6 +71,18 @@ import type { AgentToolContext } from './ai'
 import type { CronCtx, JobCtx } from './jobs'
 import type { PluginContext, PluginPlatform, PluginUnits } from './types'
 
+// A plugin's knowledge-facts entity types (`ServerPlugin.knowledgeEntityTypes`) and the resolver
+// one may start from: here so a sealed plugin names them through the SDK, never kit-ai.
+export {
+  DEFAULT_RESOLVE_MIN_SCORE,
+  defaultEntityResolver,
+} from '@rocketflare/kit-ai/knowledge/facts/resolve'
+export type {
+  EntityResolver,
+  EntityResolveScope,
+  EntityTypeRegistration,
+} from '@rocketflare/kit-ai/knowledge/facts/types'
+
 interface IngestCommon {
   tenantId: string
   /** `<plugin id>:<kind>` — `m365:mail`. Required: it is what an `externalId` is unique within. */

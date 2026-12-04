@@ -1171,6 +1171,15 @@ export const LAYOUT = Object.freeze({
       'upgrade/plugin-compat.mjs':
         '`kit:upgrade`’s question to each installed plugin package: does it fit the target release (the kit members it uses, by signature hash)',
       'upgrade/plugin-compat.d.mts': 'with its module',
+      'repository/specifiers.mjs':
+        'module specifiers in source text, found with the parser and rewritten in place: one rewriter for every move of code between places (`pnpm plugin convert`, the maintainer codemods)',
+      'repository/specifiers.d.mts': 'with its module',
+      'plugins/plugin-convert.mjs':
+        '`pnpm plugin convert`’s rules: where each file of a tree plugin goes in its package, the package’s own files (`package.json`, `tsconfig.json`, README, the registry it typechecks against), its manifest, dependencies, barrel lines and surface record',
+      'plugins/plugin-convert.d.mts': 'with its module',
+      'plugins/plugin-convert-plan.mjs':
+        '`pnpm plugin convert`’s plan and its writes: every import resolved and rewritten or left for the author by kind, all checked before the first write',
+      'plugins/plugin-convert-plan.d.mts': 'with its module',
     },
   },
 

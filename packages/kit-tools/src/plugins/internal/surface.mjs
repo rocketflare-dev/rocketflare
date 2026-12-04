@@ -794,20 +794,32 @@ export function canonicalSpecifier(modulePath) {
  * UNdeclared was allowed at all is `packages/kit-testkit/src/fixtures/plugins.ts`'s rule, not this measurement's.
  */
 export function usesOf(repoRoot, pluginId) {
-  const byEntry = new Map()
+  const sources = []
   for (const root of PLUGIN_ROOTS) {
     for (const file of sourceFilesUnder(repoRoot, `${root}${pluginId}`)) {
-      const source = fs.readFileSync(path.join(repoRoot, file), 'utf8')
-      for (const imported of moduleImports(source, file)) {
-        const target = resolveSpecifier(file, imported.specifier)
-        // Inside this plugin, or inside another one: neither is host surface.
-        if (!target || pluginIdOfPath(target) !== null) continue
-        if (!declaredEntryOf(target)) continue
-        const entry = canonicalSpecifier(target)
-        if (!entry) continue
-        if (!byEntry.has(entry)) byEntry.set(entry, new Set())
-        for (const name of imported.names) byEntry.get(entry).add(name)
-      }
+      sources.push([file, fs.readFileSync(path.join(repoRoot, file), 'utf8')])
+    }
+  }
+  return usesOfSources(sources)
+}
+
+/**
+ * `usesOf` over sources given as `[repo path, text]` rather than read from the checkout: what
+ * `pnpm plugin convert` records for the files it is about to write. The same walk and the same
+ * keys.
+ */
+export function usesOfSources(sources) {
+  const byEntry = new Map()
+  for (const [file, source] of sources) {
+    for (const imported of moduleImports(source, file)) {
+      const target = resolveSpecifier(file, imported.specifier)
+      // Inside this plugin, or inside another one: neither is host surface.
+      if (!target || pluginIdOfPath(target) !== null) continue
+      if (!declaredEntryOf(target)) continue
+      const entry = canonicalSpecifier(target)
+      if (!entry) continue
+      if (!byEntry.has(entry)) byEntry.set(entry, new Set())
+      for (const name of imported.names) byEntry.get(entry).add(name)
     }
   }
   // Ledger order first, then everything else alphabetically, so two runs and two readers see the

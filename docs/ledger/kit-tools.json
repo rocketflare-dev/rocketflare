@@ -408,6 +408,7 @@
     "kit-tools/./plugins/internal/surface#unalias": { "kind": "function", "tier": "kit-internal", "hash": "e70f483a6a9e", "refs": [] },
     "kit-tools/./plugins/internal/surface#usesDrift": { "kind": "function", "tier": "kit-internal", "hash": "51e94f9434b7", "refs": ["PluginUses","UsesSymbol"] },
     "kit-tools/./plugins/internal/surface#usesOf": { "kind": "function", "tier": "kit-internal", "hash": "35b6ca01a960", "refs": ["PluginUses"] },
+    "kit-tools/./plugins/internal/surface#usesOfSources": { "kind": "function", "tier": "kit-internal", "hash": "863cf4e8183d", "refs": ["PluginUses"] },
     "kit-tools/./plugins/internal/units#APP_LISTS": { "kind": "const", "tier": "kit-internal", "hash": "dc264ecb50ac", "refs": [] },
     "kit-tools/./plugins/internal/units#DOMAIN_ROOTS": { "kind": "const", "tier": "kit-internal", "hash": "f074fb711bac", "refs": [] },
     "kit-tools/./plugins/internal/units#DomainDefinitionRead": { "kind": "interface", "tier": "kit-internal", "hash": "f0160e57d915", "refs": [] },

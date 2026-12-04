@@ -174,6 +174,7 @@ import {
   usesOf,
 } from '../src/plugins/internal/surface.mjs'
 import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
+import { pluginSourceDirs } from '../src/plugins/plugin-convert.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
 import {
@@ -434,6 +435,9 @@ export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [o
     --no-hashes           drop \`hashes\` and \`hashesFrom\` from the manifest
     --in-place            instead of copying, rewrite \`uses\` and \`hashes\` in the installed
                           manifest itself (a plugin authored or vendored here): export <id> --in-place
+
+  convert <id>            turn an installed tree plugin into packages/plugin-<id>/ and its scaffold
+                          (bin/plugin-convert.mjs; convert --help)
 
   --json                  on add, upgrade, remove, check and list --available: the same facts as DATA rather than prose.
                           Every step carries its kind — agent (a command plus the assertion that
@@ -3697,12 +3701,12 @@ function cmdCheck(args, host) {
   const egressDeclarations = []
   const toolBuilders = []
   for (const { manifest } of anchors) {
-    const tree = `apps/web/src/plugins/${manifest.id}`
+    const tree = pluginSourceDirs(manifest).server
     if (!existsSync(abs(tree))) continue
     const sources = walk(abs(tree))
       .filter(f => /\.tsx?$/.test(f) && !/(^|\/)tests?\//.test(f))
       .map(f => ({ file: `${tree}/${f}`, text: readFileSync(abs(`${tree}/${f}`), 'utf8') }))
-    const sharedDir = `packages/shared/src/plugins/${manifest.id}`
+    const sharedDir = pluginSourceDirs(manifest).contracts
     const sharedText = existsSync(abs(sharedDir))
       ? walk(abs(sharedDir))
           .filter(f => /\.ts$/.test(f))
@@ -3717,7 +3721,7 @@ function cmdCheck(args, host) {
       if (egress.length > 0)
         egressDeclarations.push({ pluginId: manifest.id, kind: 'plugin', file, tools: egress })
     }
-    const entry = sources.find(x => x.file === `${tree}/index.ts`)
+    const entry = sources.find(x => x.file === pluginSourceDirs(manifest).serverEntry)
     toolBuilders.push({
       pluginId: manifest.id,
       builder: entry ? declaresToolBuilder(entry.text) : false,
@@ -3820,7 +3824,7 @@ function cmdCheck(args, host) {
   for (const { surface, source, manifest } of anchors) {
     const events = Array.isArray(manifest.events) ? manifest.events : []
     if (events.length === 0) continue
-    const sharedDir = `packages/shared/src/plugins/${manifest.id}`
+    const sharedDir = pluginSourceDirs(manifest).contracts
     const sharedSource = existsSync(abs(sharedDir))
       ? walk(abs(sharedDir))
           .filter(f => /\.ts$/.test(f))
@@ -4090,6 +4094,7 @@ const COMMANDS = {
 }
 
 function main(argv) {
+  if (argv[0] === 'convert') return runSibling('plugin-convert.mjs', argv.slice(1))
   const args = parseArgs(argv)
   if (args.help) {
     out(USAGE)
@@ -4113,6 +4118,12 @@ function main(argv) {
     return 2
   }
   return command(args, loadHost())
+}
+
+/** Another command of this folder, run as its own process: its exit is this one's. */
+function runSibling(file, argv) {
+  const bin = path.join(path.dirname(fileURLToPath(import.meta.url)), file)
+  return spawnSync(process.execPath, [bin, ...argv], { stdio: 'inherit' }).status ?? 1
 }
 
 try {
