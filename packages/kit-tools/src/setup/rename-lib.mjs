@@ -327,7 +327,6 @@ export const EXCLUDED_PATHS = Object.freeze([
   'scripts/lib/rename-lib.d.mts',
   'scripts/lib/upgrade-lib.mjs',
   'scripts/lib/upgrade-lib.d.mts',
-  'apps/web/tests/config/kit-manifest.test.ts',
   'CHANGELOG.md', // the kit's releases, described in the kit's own terms
 ])
 
