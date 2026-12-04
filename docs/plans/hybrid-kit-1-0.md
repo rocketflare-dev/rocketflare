@@ -2542,6 +2542,28 @@ shown, file by file, before the move (S2) runs.
   (`packages/kit-tools/src/upgrade/tree-lock.mjs`): a second writer refuses, a dead holder is
   taken over, plans take none. **Working rule:** `pnpm -s test` makes
   `package-typecheck-gate.test.ts` fail falsely; run tests without `-s`.
+- **B4 R9 merged (2026-12-04, `kit/b4-r9`), the dress rehearsal.** A scratch copy shaped like
+  the measured middle-to-heavy copy (one real upgrade hop to 0.51.4, two own domains,
+  analytics and web-knowledge with one edit, an own plugin, 47 edited kit files, a seeded
+  two-tenant database in its own container) replanted by following the guide and the skill
+  literally: scripted phases about 6 minutes, the loop 79 items in about 21 minutes for one
+  agent, the database step 5 minutes. `kit:verify` clean, no own test lost, 157 plugin tests
+  green, parity equal, isolation holding as the renamed role, the app answering on 1.0, the
+  rollback working. Sealed edits: 3 obsolete, 10 by a seam, 2 moved, 3 patches; no copy-out,
+  no eject. **Verdict: ready for a supervised pilot, not an unattended one.** `finish` needed
+  five gate runs, each failure a kit test that a new patch, a role cell or a changed route
+  brought into the gate and the loop never ran. Fixed with tests: own files from an emptied
+  folder go into the importing domain; the item estimate (57 where the old formula said 24);
+  the symlinked-path entry guards; `next` offering the plugins phase; a kit test file dropped
+  whole with the copy's own block in it; parity reading a NULL ACL as no grants. The inserted
+  test-order line is removed (the polish slice fixed its cause); the replant's writers take
+  the tree lock. **Design correction:** one domain named after the app cannot hold its
+  registrations (ids must start with the domain's id; a domain imports only its own folder):
+  each feature becomes its own domain. **Kit items found:** a kit-core test pins `AppConfig`
+  to the kit's four slices; kit-core tests read the app's `@/kit` and pin default role cells;
+  a hue-only rebrand fails kit-ui's contrast floor (2.88:1); `ROLE_PINS_WRITE` rewrites
+  escapes; the conformance suite has no per-case waiver; no CLI test helpers. Not exercised:
+  enforced tenant scope, Neon, a staging deploy, the copy-out and eject rungs.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
