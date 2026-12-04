@@ -1284,3 +1284,66 @@ plugin tables beyond the examples, an app in `enforce` end to end, and Hyperdriv
 `migrations/`, and `removeSupersededDrops` plus the `db-check` after `db:generate`. R3 dispatches
 `db-check`, `parity` and `carry-migrations` (`docs/replant/database.md`). R5 owns the `replanted`
 schema; R3/R4 write it in that shape.
+
+---
+
+## As built: R4, the mechanical carries
+
+**What exists.** `node scripts/replant.mjs carry <worktree> [--apply] [--only <seam>] [--json]`
+(`scripts/replant/carry.mjs`, kitOnly), phase 3 after the plant. One module per seam beside it,
+each a pure function of three texts (the app's 0.x file, the kit's at the pin in the app's names
+through the pin's own rename, 1.0's as planted) returning the 1.0 text and its leftovers. The app
+is read only through git at `state.copy.base`, from the replant worktree (which shares the copy's
+objects): `takeInventory` gained a `ref` option for that, so the copy's checkout is never opened.
+Every seam is computed in order (a later seam sees the earlier ones' writes) and every write is
+checked (`writeProblem`, `ignoredWrites`, no sealed package) before the first write; one Biome run
+per distinct path formats them. Each seam is one commit: `Replant-Phase: carry/<seam>`,
+`Replant-Item: carry:<seam>` and the inventory `carry` ids it covered. What it could not do is a
+state item `carry:<seam>:<key>`, kind `carry-leftover`, recorded before the commit (a run killed
+after the commit loses none), with a `git merge-file` proposal under
+`.upgrade/replant-<version>/proposals/` where one helps. A done seam is skipped; a seam killed
+between its writes and its commit is reset to `HEAD` and redone (`REPLANT_KILL_AFTER=carry:<seam>`
+or `carry:<seam>:written`). A seam with nothing to write still commits (empty), so the history
+alone says it is done.
+
+| Seam | Old (0.x) | New (1.0) | Carried | Items |
+|---|---|---|---|---|
+| migrations | `apps/web/migrations/` | the same | folder whole, 1.0's kit migrations removed, role references rewritten (`carryMigrations`) | always `generate` (`db:generate`, then `db-check --remove-superseded`); a refused rewrite |
+| tomls | `wrangler{,.staging}.toml` | the same | keyed three-way merge: 1.0's text and comments, the app's values, added keys and `[[…]]` blocks (keyed by binding/name), 1.0's new keys kept (`NO_INDEX`, `EMAIL_SENDER`) | a key both changed (app's kept); a removed key 1.0 still has; `types` (regenerate `worker-configuration.d.ts`) |
+| dev-vars | `.dev.vars.example` | the same | the same merge, dotenv | always `local-dev-vars` (the untracked `.dev.vars`, `APP_DATABASE_URL` user, 1.0's new keys) |
+| config | edited config files with a scaffold home | the same | `package.json` deps/scripts added; a file the kit did not change since the pin taken whole | version changes, other keys; `install`; a proposal otherwise |
+| brand | `useAppInfo.ts`, `login-panel.ts`, `dev-accounts.ts`, `LogoMark.tsx`, `LoginArt.tsx`, `.login-art*` in `index.css`, `public/{logo,favicon}.svg` | `src/brand.ts`, `ui/brand/{index.ts,BrandMark.tsx,LoginArt.tsx}`, `ui/index.css`, `public/` | values set in the parsed object (`oxc-parser`), the mark's body, the drawing, the rules | edits beyond a value (with the diff); `name-sources` (the name differs between `useAppInfo`, `config.ts`'s default and the tomls' `APP_NAME`); `tests` (scaffold tests pinning the bundled name/tagline); a planted slug not the app's |
+| theme | `shared/theme-tokens.css`, `ui/index.css` token blocks, `index.html`, `theme-init.js` | `theme-tokens.css`, `ui/theme.css`, `ui/index.css`, same | declaration-level merge under `rocketflare-light/-dark`; the app's own rules appended to `index.css`; `index.html`/`theme-init.js` whole when the kit's side is unchanged | a rule 1.0 moved to kit-ui; other files naming `<slug>-light/-dark` |
+| runtime-names | `apps/cli/src/config.ts`, `apps/cli/package.json` `bin`, `api/utils/core/hash.ts` | `apps/cli/src/cli.ts` `NAMES`, `apps/cli/package.json` | `envPrefix`, `configDir`, `bin` | an API-key prefix that differs; edits beyond the names |
+| hooks | `.claude/settings.json` | the same (kit hooks on `packages/kit-tools/bin/{guard,update-check}.mjs`) | the app's own hooks (not the old kit-guard/update-check), other settings deep-merged | a hook whose `scripts/` target 1.0 lacks; a kit hook the app removed; a setting both changed |
+| ci | `.github/workflows/*` | the same | a workflow the app edited and the kit did not | edited on both sides (both diffs), deleted by the app; an own workflow running a missing script |
+| assembly | `app.ts`, `app-ui.ts`, `app-schema.ts`, `packages/shared/src/{app,units}.ts`, `apps/cli/src/app.ts` | the same | whole when the kit's side is unchanged; else added imports, `export *` and array entries | a proposal when the edit is more than registrations; an entry the app removed |
+| provenance | `.rocketflare.json` | the same | names and `replanted` verified; `defaultPlugins`, `history`, `guard`; `localEdits` → `ownership` (`convertLocalEdits`, each path placed by the kit's moves) | each converted patch record (re-make the edit with `kit:own`); a removed optional feature; unknown keys |
+| own | files the inventory classes `own` | the same paths | bytes and mode; a link only inside the tree | a path 1.0 uses (never overwritten); inside a sealed package |
+
+**Measured.** Fixture tests (`apps/web/tests/kit-only/replant-carry{,-seams}.test.ts`, 25 tests on
+`fixtures/replant-carry.ts`: 0.51.4's real texts of the files the carries read and this branch's
+HEAD texts, both from git; the 0.x copy renamed with the pin's own rename library): plan 1.3 s,
+apply 2.2 s, re-apply 0.2 s at a low load; 2–6 s each at a load average of 13–17; setup 5 s.
+A real run: a clone of this branch tagged 1.0.0 with its manifest regenerated (2,945 files); a
+copy from 0.51.4 renamed as that tag's `kit.yml` does (`my-app`), then edited by hand (name and
+tagline, primary colour, a toml var and an R2 binding in both tomls, a `.dev.vars.example` key,
+CLI env prefix, config folder and bin, an `orders` domain registered in `app.ts`, `app-schema.ts`
+and `packages/shared/src/app.ts` with one table and its migration from 0.51.4's `db:generate`).
+`check` 1.7 s; `plant --apply --install` 18.9 s; `carry` plan 3.2 s; `--apply` 3.7 s, 12 commits
+(21 file writes: migrations 8 — 1.0's 0046–0048 removed, the app's 0046 written, 95 files carried
+with 1,677 role references; tomls 2; dev-vars 1; brand 1; theme 1; runtime-names 2; assembly 3;
+own 3), 5 items; again 0.17 s, nothing written. The copy's index, status and refs were identical
+before and after. In the worktree: `pnpm install` green, `kit:verify` clean (1,628 files, 13
+packages), `pnpm lint` green (485 files), typecheck one error, TS2307 on the own domain's
+`@my-app/shared/orders/index` import (seen by `apps/web` and `apps/evals`), the import the rewrite
+step fixes. `theme-names` passes; `wrangler-parity` fails only on that import and passes once it
+is rewritten; `runtime-names` fails one test pinning the bundled name (`tests` item); kit-ui's
+`theme-toggle` and `theme-fallback` pass; `brand-pins` fails 5 on the bundled tagline (`tests`
+item). kit-tools' `brand-look` (sealed, not in an app's gate) fails 3: a single hand-set primary
+at another hue breaks its one-hue palette rule.
+
+**Not built.** The relocation of own files under `apps/web/src/<slug>/` (R10) and their import
+rewrite (R2) run after; `db:generate` stays an item (it needs a database); plugin surfaces are
+R8's. **Not verified:** a copy with plugins installed, edited guidance, a `[[…]]` block keyed by
+position, a copy whose 0.x brand files were edited beyond their values, and any private copy.

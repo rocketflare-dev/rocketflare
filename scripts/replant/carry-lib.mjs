@@ -41,7 +41,7 @@ export const sameText = (a, b) => (a === null || b === null ? a === b : normWs(a
 
 /** `<slug>-light` / `<slug>-dark` (whole names) back to the fixed `rocketflare-*` names. */
 export function fixThemeNames(text, slug) {
-  if (!text || !slug || slug === 'rocketflare') return text
+  if (!text || !slug || `${slug}-light` === THEMES[0]) return text
   const esc = slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
   return text.replace(new RegExp(`(?<![\\w-])${esc}-(light|dark)(?![\\w-])`, 'g'), 'rocketflare-$1')
 }
