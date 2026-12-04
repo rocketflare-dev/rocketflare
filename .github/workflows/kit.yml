@@ -9,6 +9,8 @@ name: Kit
 #   renamed     the gate on the checkout renamed to a HYPHENATED slug, as every copy is born;
 #   examples-removed  the same renamed copy after `pnpm examples remove --all --apply` and the
 #               migration it names: green with no further edit;
+#   exit        the same renamed copy after `pnpm kit:own --all eject`: every package the app's
+#               own, every package's tests over its app, green with no further edit;
 #   plugins     the gate with every CI plugin installed — `defaultPlugins` (empty) plus the
 #               canaries in .github/ci-plugins.json (analytics and web-knowledge, opt-in for a clone). The
 #               driver seam is proven as in every gate: the `driver` conformance pass under both
@@ -217,6 +219,47 @@ jobs:
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
             commit --quiet --no-verify -m "Remove the examples"
+      - run: pnpm gate
+
+  exit:
+    # The exit: an app can leave the kit entirely and still work. Every package ejected with one
+    # command, the tooling's own package included, so nothing is sealed, `kit:verify` checks
+    # nothing and every package's tests run over the copy's app, as the app's own. The guard's
+    # steering and the update check stand down by themselves (packages/kit-tools/README.md). Green
+    # with NO further edit: a package test that only holds in the kit belongs in tests/kit-only.
+    name: Gate on a renamed copy, every package ejected
+    runs-on: ${{ vars.RF_RUNNER || 'ubuntu-latest' }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Rename the checkout to my-app, then eject every package
+        run: | # jactionlint ignore=unlocked-install
+          set -euo pipefail
+          node packages/kit-tools/bin/rename.mjs my-app --domain example.com --force --skip-install
+          pnpm install --no-frozen-lockfile
+          node packages/kit-tools/bin/plugin-api-doc.mjs
+          pnpm lint:fix
+          node packages/kit-tools/bin/rename.mjs --lock
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Rename to my-app"
+          pnpm kit:own --all eject --reason "The exit proof: this app owns every package as its own code" --apply
+          # Nothing is left to check, and the verify says the app has left the kit.
+          pnpm -s kit:verify | tee verify.txt
+          grep -q 'this app has left the kit' verify.txt
+          rm verify.txt
+          git add -A
+          git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
+            commit --quiet --no-verify -m "Eject every package"
       - run: pnpm gate
 
   plugins:

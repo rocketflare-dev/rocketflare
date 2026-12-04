@@ -1238,7 +1238,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "0da0926ba9e9cd3473c66bc85883eb24f3efb9fd909e81a1242f523accd45709",
+      "digest": "39e1100c1aaa184df343a4b5d308d307c02cea81dbbb18110f84d5586751bc43",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1258,7 +1258,7 @@
       },
       "files": {
         "CLAUDE.md": "1e2727aa678c5afc64bd861494a30ce22fde60585096a899092db3ecf4807d4f",
-        "README.md": "252a6ad70088481823175f607d4c31715d6da8cec981081e48d69538e484679e",
+        "README.md": "42c788a954d5166c94599981e5a587f52b864c009632a701cf6544fecb66ce6b",
         "bin/bootstrap.mjs": "ddd1c9df938b438b8638d3655760843f81e16c29834d7e544de126ba92720fa8",
         "bin/bootstrap.sh": "e2c77f9e93c677c25b0ec27c847f733dc49cfd34070bcd87df69886b299e22dd",
         "bin/bundle.mjs": "9b99330b7de11f4a6de1393fcd045ebed8ba2bc1d0f8549dea89a6c4a21916c6",

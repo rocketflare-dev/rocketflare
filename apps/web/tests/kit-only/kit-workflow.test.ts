@@ -60,6 +60,15 @@ describe('kit.yml', () => {
     expect(removed).toMatch(/- run: pnpm gate\s*$/)
   })
 
+  it('exit: renames, ejects every package with one command, checks verify says so, runs pnpm gate', () => {
+    const exit = job('exit')
+    expect(exit).toContain('node packages/kit-tools/bin/rename.mjs my-app')
+    expect(exit).toContain('node packages/kit-tools/bin/rename.mjs --lock')
+    expect(exit).toMatch(/pnpm kit:own --all eject --reason "[^"]{20,}" --apply/)
+    expect(exit).toContain("grep -q 'this app has left the kit'")
+    expect(exit).toMatch(/- run: pnpm gate\s*$/)
+  })
+
   it('plugins: installs the CI plugins (defaults + .github/ci-plugins.json), then the same gate', () => {
     const plugins = job('plugins')
     expect(plugins).toContain("needs.kit-checks.outputs.count != '0'")
