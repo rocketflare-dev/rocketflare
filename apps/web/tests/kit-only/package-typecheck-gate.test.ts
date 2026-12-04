@@ -5,7 +5,7 @@
  * so does `process.env` or `node:fs` in a package declaring `types: []` whose dependencies bring no
  * `@types/node` (a real kit package's often do, through pino or undici: the source scan
  * `tests/config/node-apis.test.ts` is what holds those).
- * The rule that keeps each package reachable by that step is `tests/config/package-typecheck.test.ts`.
+ * The rule that keeps each package reachable by that step is `packages/kit-tools/tests/config/package-typecheck.test.ts`.
  * Kit-only: it pins this checkout's root script, which an app may change.
  */
 import { execFileSync, spawnSync } from 'node:child_process'

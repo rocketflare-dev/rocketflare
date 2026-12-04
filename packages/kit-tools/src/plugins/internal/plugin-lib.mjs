@@ -3873,7 +3873,7 @@ export function deprecatedServerMembers(source) {
 /**
  * The tool-name rule every surface accepts — a copy of `MCP_TOOL_NAME_PATTERN` in
  * `packages/shared/src/mcp.ts` (this script cannot import TypeScript), pinned equal by
- * `tests/kit-only/plugin-lib.test.ts`. MCP allows `.` and 128 characters; the chat models' APIs do
+ * `packages/kit-tools/tests/config/plugin-lib.test.ts`. MCP allows `.` and 128 characters; the chat models' APIs do
  * not, and one tool goes to both.
  */
 export const TOOL_NAME_RE = /^[A-Za-z0-9_-]{1,64}$/

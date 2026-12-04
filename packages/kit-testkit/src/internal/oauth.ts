@@ -1,6 +1,6 @@
 /**
  * OAuth fixtures for the authorization server: a client already in the metadata-document cache
- * (so no test fetches a document — `tests/config/mcp-cimd.test.ts` covers the fetch itself), a
+ * (so no test fetches a document — `packages/kit-mcp/tests/config/mcp-cimd.test.ts` covers the fetch itself), a
  * PKCE pair, and the browser half of a connection driven through the real routes: authorize →
  * continue → consent → the client's redirect with a code → the token endpoint.
  *

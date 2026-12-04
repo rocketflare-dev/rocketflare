@@ -3,7 +3,7 @@
  * tagline and art and the mark, on the sign-in card (`AuthCard` through `Login`) and in the side
  * nav, for a deployment that says nothing, one that sets each `[vars]` branding value, and while
  * `GET /api/health` is slow or failing (the bundled fallback). The tab title is not runtime: the
- * build writes it from `APP_NAME` (`tests/config/page-identity.test.ts`). The dev quick-login
+ * build writes it from `APP_NAME` (`packages/kit-tools/tests/config/page-identity.test.ts`). The dev quick-login
  * buttons are the seeded accounts, shown only when the server offers dev login (development).
  */
 

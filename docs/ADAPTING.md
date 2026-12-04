@@ -421,7 +421,7 @@ old interval reports stale between runs. Local trigger:
 `needsApiKey/BaseUrl`, `supportsThinking/ServiceTier`, presets, suggested models — the settings form
 is built from this) → an adapter branch in `packages/kit-ai/src/models/internal/client.ts` behind `ChatClient` /
 `EmbeddingsClient` (`fetch` injectable; normalise every failure with `normalizeAiError`; embeddings
-must return `EMBEDDING_DIM`-wide vectors) → a case in `tests/config/ai-client.test.ts` with
+must return `EMBEDDING_DIM`-wide vectors) → a case in `packages/kit-ai/tests/config/ai-client.test.ts` with
 `sseResponse()`. A vendor that speaks an existing wire format is NOT a provider: add a
 `PROVIDER_PRESETS` entry (base URL + default model) instead. Bedrock recipe (not shipped): a
 `bedrock` provider whose adapter signs `POST /model/<id>/invoke` with `aws4fetch` SigV4 (access key +
@@ -450,7 +450,7 @@ ctx: { env, config, logger, db, platform })`, throw to retry, return to ack, awa
 `jobHandlers` of the kit unit in `packages/kit-core/src/unit.ts` (its mapped type is the completeness
 check; there is no `runHandler` switch to update) →
 callers use `enqueueJob(platformOf(c).jobs, { type: 'x', payload })` (a handler: `ctx.platform.jobs`) → a case in
-`tests/api/jobs-consumer.test.ts`. A breaking payload change is a NEW type (`x.v2`), never an edited
+`packages/kit-core/tests/api/jobs-consumer.test.ts`. A breaking payload change is a NEW type (`x.v2`), never an edited
 schema — in-flight messages of the old type must still parse. In a plugin it is `SharedPlugin.jobs`
 (namespace the `type` with the plugin's id) and `ServerPlugin.jobHandlers`, which is checked to
 cover exactly the variants that plugin declared.

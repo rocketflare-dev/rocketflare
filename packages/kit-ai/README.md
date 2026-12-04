@@ -202,15 +202,20 @@ The smaller areas:
 
 ## Testing it
 
-The package has no tests of its own yet. Until the tests move into their packages, they live in
-the app: the API tests in `apps/web/tests/api/` (`chat*.test.ts`, `knowledge-*.test.ts`,
-`document-*.test.ts`, `ingest-retrieval.test.ts`, `agent-tools.test.ts`) and the unit tests in
-`apps/web/tests/config/` (`ai-client.test.ts`, `agent-loop*.test.ts`, `chunking.test.ts`,
-`knowledge-*.test.ts`, `tool-*.test.ts`). They reach private modules by a relative path into
-`packages/kit-ai/src/`, a known interim state. Each area guide lists its own.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
-- One file: `pnpm test api packages/kit-ai/tests/api/ingest-retrieval.test.ts` (the API tests need the test
-  database: `pnpm test:db:up`).
+`tests/api/` (57 files: chat, knowledge, documents, retrieval, the tools) and `tests/config/`
+(21: the model client, the tool loop, chunking, extraction). Each area guide lists its own.
+
+- All of them: `pnpm test api config packages/kit-ai/tests`.
+- One file: `pnpm test api packages/kit-ai/tests/api/ingest-retrieval.test.ts`.
 - The unit tests: `pnpm test config packages/kit-ai/tests/config/ai-client.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-ai typecheck`.
 - A model's real behaviour is measured by the evals (`pnpm eval`, `docs/EVALS.md`), never in the

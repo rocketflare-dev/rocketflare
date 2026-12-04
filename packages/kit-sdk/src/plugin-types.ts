@@ -207,7 +207,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
    * schema; `table` (optional — without one the type lives only as staging entities) is one of
    * THIS plugin's tables, with `labelColumn` for the default trigram resolver or a `resolve` of its
    * own that filters by `scope.access.tenantId`. A bad registration throws at composition
-   * (`tests/config/knowledge-entity-types.test.ts` runs it over the installed set). The host does
+   * (`packages/kit-ai/tests/config/knowledge-entity-types.test.ts` runs it over the installed set). The host does
    * NOT write a fact into the plugin's columns: applying one is an approved action, never automatic.
    */
   knowledgeEntityTypes?: readonly EntityTypeRegistration[]

@@ -64,8 +64,12 @@ recorded run; `--compare` reads a run against it.
 
 ## Testing it
 
-The eval kit's unit tests run in the eval app without a model: `apps/evals/tests`.
+The eval kit's unit tests live in it, under `tests/evals/` (6 files, no model, no database), and
+run in the eval app beside its own (`apps/evals/vitest.unit.config.ts`). The app's datasets and
+its compare script keep their tests in `apps/evals/tests`.
 
-- Its unit tests: `pnpm --filter @rocketflare/evals test`.
+- All of them, with the app's own: `pnpm --filter @rocketflare/evals test`.
+- One file: `pnpm --filter @rocketflare/evals exec vitest run --config vitest.unit.config.ts
+  ../../packages/kit-evals/tests/evals/scoring.test.ts`.
 - A suite against a real model: `pnpm eval <suite>` (costs money).
 - The package alone: `pnpm --filter @rocketflare/kit-evals typecheck`.

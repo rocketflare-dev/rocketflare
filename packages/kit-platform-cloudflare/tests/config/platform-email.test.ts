@@ -2,7 +2,7 @@
  * The inbound email member of the platform seam, without a database. What every runtime's message
  * keeps (the envelope, the headers, the raw bytes, a bounce, a forward) is the conformance suite's
  * (`@testkit/conformance/platform/email`, run by `platform-email-conformance.test.ts`); which
- * handler a message reaches is kit-core's dispatch (`tests/api/email-inbound.test.ts`). Here, the
+ * handler a message reaches is kit-core's dispatch (`packages/kit-core/tests/api/email-inbound.test.ts`). Here, the
  * Cloudflare detail: the Worker's `email` entry hands the handler the runtime's OWN message, not a
  * copy, so a plugin's handler can use a member the neutral type does not name (`reply`).
  */

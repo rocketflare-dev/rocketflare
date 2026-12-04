@@ -1,5 +1,5 @@
 /**
- * Kit-only: `tests/kit-only/patch-toml.test.ts` runs the patcher on a SNAPSHOT of the kit's tomls
+ * Kit-only: `packages/kit-tools/tests/config/patch-toml.test.ts` runs the patcher on a SNAPSHOT of the kit's tomls
  * (`packages/kit-tools/tests/config/fixtures/wrangler{,.staging}.toml`), because in a copy the files on disk are
  * already provisioned. Here, in the kit, the snapshot must still be the shipped tomls byte for byte
  * (after its two-line FIXTURE header), so a change to the tomls' shape reaches the patcher's tests.

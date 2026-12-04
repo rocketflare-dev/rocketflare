@@ -130,10 +130,22 @@ alone (`src/setup/internal/rename-lib.mjs`, `EXCLUDED_PATHS`).
 
 ## Testing it
 
-The package has no tests of its own. The kit's tests of its tooling run in the web app's
-`kit-only` project (`apps/web/tests/kit-only/`, kit repository only: a copy receives the tooling
-already tested), and the config tests that read the app's own files run in `config`.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
-- The tooling's tests: `pnpm test kit-only`.
-- One file: `pnpm test kit-only packages/kit-tools/tests/config/gate-changed.test.ts`.
+`tests/config/` (58 files: the gate and its `--changed` selection, provisioning, the rename,
+the bootstrap, the plugin tool, the package boundary) and `tests/api/` (3: the database roles,
+the seed's features). They ship with the copy: the tooling is the app's own. The kit repository's
+tests of its maintainer tooling (the release, the codemods, the ledger, the kit manifest) stay
+in `apps/web/tests/kit-only/`, which a copy never has.
+
+- All of them: `pnpm test api config packages/kit-tools/tests`.
+- One file: `pnpm test config packages/kit-tools/tests/config/gate-changed.test.ts`.
+- The kit's maintainer tests (kit repository only): `pnpm test kit-only`.
 - The package alone: `pnpm --filter @rocketflare/kit-tools typecheck`.

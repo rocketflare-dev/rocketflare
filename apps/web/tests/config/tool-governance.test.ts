@@ -4,7 +4,7 @@
  * agents' whole sets are built by CALLING each `tools(ctx)` with the stub context, every flag on,
  * and judged — and, for a builder the stub could not call, its `defineTool` calls are judged
  * statically. A set that breaks the trifecta FAILS here and in `pnpm plugin check`, and is refused
- * at run time (`tests/api/agent-autonomy.test.ts`, `tests/api/egress-guard.test.ts`); an agent
+ * at run time (`packages/kit-agents/tests/api/agent-autonomy.test.ts`, `tests/api/egress-guard.test.ts`); an agent
  * whose `maxAutonomy` is below what it is offered is a warning, refused at run time if its loop
  * really holds those tools.
  */

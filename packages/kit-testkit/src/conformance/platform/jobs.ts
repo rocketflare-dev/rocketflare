@@ -49,7 +49,7 @@
  * - PROMISED, NOT CHECKED HERE: delivery is at-least-once and a retried message comes back with
  *   `attempts` one higher. Neither fake redelivers; only a live runtime can show it.
  *
- * Cloudflare details (`tests/config/platform-jobs.test.ts`, "Cloudflare: …"): `platform.jobs` is
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-jobs.test.ts`, "Cloudflare: …"): `platform.jobs` is
  * the `JOBS_QUEUE` binding itself, `null` without it; the validated producer hands the transport
  * chunks of at most 100 (Queues' `sendBatch` limit); the consumer is routed by the queue name's
  * `<slug>-jobs` prefix; retries stop after the toml's `max_retries` (then the dead-letter queue the

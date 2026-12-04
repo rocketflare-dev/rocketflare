@@ -137,30 +137,39 @@ createNotificationsHub<AppBindings>() {}`, a class declaration for the same reas
 
 ## Testing it
 
-The package has no tests of its own yet. Until the tests move into their packages, they live in
-the app: `apps/web/tests/config/platform-*.test.ts`, `cloudflare-database-url.test.ts`,
-`wrangler-parity.test.ts` and `ws-pg-relay.test.ts`, and the Workflow class in
-`apps/web/tests/api/agent-run-workflow.test.ts` and `agent-run-engine.test.ts`.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
+
+`tests/api/` (6 files: the hub, the queue and cron entries, SigV4 uploads) and `tests/config/`
+(9: each platform member, the database URL). The conformance runners that hold the platform to each capability's suite
+stay in the app (`apps/web/tests/config/platform-*-conformance.test.ts`), with the toml parity
+guard.
 
 - The fakes: `testing/internal/bindings.ts` (`Cloudflare.Env`-shaped test bindings: in-memory KV, a
   404 assets fetcher, the test database for the selected driver, a recording queue, an in-memory
   R2 bucket, a recording Durable Object namespace) and `testing/internal/cloudflare-workers.ts`,
   the stub `apps/web/vitest.config.ts` aliases `cloudflare:workers` to, since tests run under Node,
   not workerd.
-- `agent-run-workflow.test.ts` declares the class over the app's `kit` (as `worker.ts` does),
+- The app's `agent-run-workflow.test.ts` declares the class over the app's `kit` (as `worker.ts` does),
   instantiates it with `createTestEnv()` and `createFakeWorkflowStep(options)` and asserts on the
   rows. The fake's `waitForEvent` is a recorder: `{ events?, onWait? }` in, `{ step, calls, waits,
   names, queueEvent }` out. `onWait` stands in for the answer route (write the answer, flip the
   row, return a payload); an empty queue with no `onWait` rejects the way the platform's timeout
   does, which is how the expiry path is driven. `names` is every step name in call order.
-- `agent-run-engine.test.ts` drives the body through the seam itself: a neutral
+- kit-agents' `agent-run-engine.test.ts` drives the body through the seam itself: a neutral
   `RecordingRunEngine` as `platform.runs` that SERVES the body (`serve(body)`: each wake, or an
   `evict(id)`, runs it again from the top and a completed step answers its record, as Workflows
   replays), with an env with no Workflow binding: start, park, the answer's wake, finish; an
   eviction while parked; cancel; the 429 and 503 gates; the factory's once-per-`run()` platform; and
   the class over Workflows' replaying step (`workflowStepOf`).
-- One file: `pnpm test config apps/web/tests/config/platform-runs-conformance.test.ts`; the API
-  ones need the test database (`pnpm test:db:up`).
+- All of them: `pnpm test api config packages/kit-platform-cloudflare/tests`.
+- One file: `pnpm test config apps/web/tests/config/platform-runs-conformance.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-platform-cloudflare typecheck`.
 - By hand: `wrangler dev` runs the queue consumer, cron, R2, Workflows and the Durable Object
   locally (`.claude/rules/kit/cloudflare.md`, "Local testing of the non-HTTP entry points").

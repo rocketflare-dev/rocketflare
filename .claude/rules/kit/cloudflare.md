@@ -190,7 +190,7 @@ turn was investigated and rejected (`docs/CONCEPTS.md` §9 Known gaps): steps do
   every one of which has a failure mode nothing else catches:
   - **An event TYPE may contain only `[A-Za-z0-9_-]`.** A `.` is rejected with
     `workflow.invalid_event_type`, and no fake validates the name — so `AGENT_RESUME_EVENT` would
-    first fail on a real approval, in production. `tests/config/agent-interrupts.test.ts` pins the
+    first fail on a real approval, in production. `packages/kit-contracts/tests/config/agent-interrupts.test.ts` pins the
     regex; keep that test.
   - **Every step name in the loop carries its round** (`execute#0`, `resume#0`, `expire#0`,
     `execute#1`…). The platform treats a step name as that step's identity and replays a repeated
@@ -347,10 +347,10 @@ curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=15+*+*+*+*"    # the an
 # call from the running worker is delivered locally: invite someone (POST /api/invitations from the
 # People page) and watch the same terminal print `queue: processing jobs batch` → `[email:dev] …
 # Link: <accept url>` → `jobs: done`. For deterministic runs call `processJobsBatch` from a test with
-# a hand-built batch, `platform: testPlatform(env)` and `contracts` (tests/api/jobs-consumer.test.ts).
+# a hand-built batch, `platform: testPlatform(env)` and `contracts` (packages/kit-core/tests/api/jobs-consumer.test.ts).
 # Durable Object: the /ws upgrade (101) only works under wrangler dev / deployed — Node's fetch
-# rejects status 101, so tests/api/notifications-hub.test.ts covers the RPC methods and the 400
-# guards with a fake DurableObjectState, and tests/api/ws.test.ts stops at the forwarded request
+# rejects status 101, so packages/kit-platform-cloudflare/tests/api/notifications-hub.test.ts covers the RPC methods and the 400
+# guards with a fake DurableObjectState, and packages/kit-core/tests/api/ws.test.ts stops at the forwarded request
 # (the bindings stub answers 501). Open the UI against :3001 and look for the green header dot.
 # R2: `wrangler dev` emulates the FILES bucket locally (state under .wrangler/); nothing to create.
 # Workflows: `wrangler dev` runs AgentRunWorkflow instances locally — POST /api/agents/runs from the

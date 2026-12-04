@@ -50,7 +50,7 @@
  * translates a kit diff.
  *
  * Everything here is pure apart from reading and writing under the root it is handed, so the
- * behaviour suite (`apps/web/tests/config/examples-lib.test.ts`) drives it over fixture trees.
+ * behaviour suite (`packages/kit-tools/tests/config/examples-lib.test.ts`) drives it over fixture trees.
  * `examples-lib.d.mts` beside this file is the hand-written type surface (no `allowJs`).
  */
 import fs from 'node:fs'

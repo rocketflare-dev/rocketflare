@@ -1,7 +1,7 @@
 /**
  * `trackDeferred` (`src/platform/deferred.ts`): an invocation's database handle closes only after
  * every promise it deferred has SETTLED — a pending one first, a rejected one too — and exactly once.
- * The request, cron and email entry points all close through it (`tests/api/deferred-close.test.ts`
+ * The request, cron and email entry points all close through it (`packages/kit-platform-cloudflare/tests/api/deferred-close.test.ts`
  * drives them against Postgres).
  */
 

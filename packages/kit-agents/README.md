@@ -154,14 +154,20 @@ overrides a tenant admin sets.
 
 ## Testing it
 
-The package has no tests of its own yet. Until the tests move into their packages, they live in
-the app: `apps/web/tests/api/agent-*.test.ts` and `agents-governance-*.test.ts` (most need the test
-database), and `apps/web/tests/config/agent-*.test.ts`, `run-timeline.test.ts` and
-`tool-governance.test.ts`. They reach private modules by a relative path into
-`packages/kit-agents/src/`, a known interim state. Each area guide lists its own.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
-- One file: `pnpm test api apps/web/tests/api/agent-runs.test.ts` (the API tests need the test
-  database: `pnpm test:db:up`).
-- The unit tests: `pnpm test config apps/web/tests/config/agent-directory.test.ts`.
+`tests/api/` (43 files: runs, the Workflow body, interrupts, governance, budgets, the run
+routes) and `tests/config/` (3: the agent keys' types, the tool-loop journal, recordings). The
+example agents' own tests stay with the app's examples.
+
+- All of them: `pnpm test api config packages/kit-agents/tests`.
+- One file: `pnpm test api packages/kit-agents/tests/api/agent-run-rules.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-agents typecheck`.
 - An agent's code against its past runs, read-only: `pnpm web agent:replay <agent> --tenant <slug>`.

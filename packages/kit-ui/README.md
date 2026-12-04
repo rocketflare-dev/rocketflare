@@ -251,11 +251,20 @@ classes a table uses to stack below `sm` with one set of DOM nodes. The app's `i
 
 ## Testing it
 
-The package has no tests of its own yet. Until the tests move into their packages, they live in
-the app, under `apps/web/tests/ui/` (components, hooks and clients, in a browser-like
-environment) and `apps/web/tests/config/` (the bundle and stylesheet guards). Some reach private
-modules by a relative path into `packages/kit-ui/src/`, a known interim state.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
+`tests/ui/` (49 files: components, hooks and clients in a browser-like environment, the route
+and hook pins with their helpers in `tests/ui/helpers/`) and `tests/config/` (2). The app's
+pages, theme and bundle guards stay in the app.
+
+- All of them: `pnpm test ui config packages/kit-ui/tests`.
 - One file: `pnpm test ui packages/kit-ui/tests/ui/sse.test.ts` (no database needed).
 - A guard: `pnpm test config apps/web/tests/config/ui-single-copy.test.ts`.
 - The package alone: `pnpm --filter @rocketflare/kit-ui typecheck`.

@@ -5,7 +5,7 @@
  * through a tool's text. `pnpm plugin check` reads the source (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`), the
  * tool builder enforces the names again on what was actually built. These pin the runtime half and
  * the script's copies of the rules to this app's TypeScript originals; what `pnpm plugin check`
- * reads out of a plugin's source is the kit's tooling, `tests/kit-only/plugin-check-mcp.test.ts`.
+ * reads out of a plugin's source is the kit's tooling, `packages/kit-tools/tests/config/plugin-check-mcp.test.ts`.
  */
 
 import { admittedPluginTools, CORE_TOOL_NAMES } from '@rocketflare/kit-ai/knowledge/tools'

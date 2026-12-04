@@ -6,7 +6,7 @@
  * with its reason. Kit-only: it pins the kit's own source, which an app edits.
  *
  * Fates: (c) an owner backstop, code whatever the matrix says (each tested under a matrix trying
- * to grant it away, `tests/api/role-rules-backstops.test.ts`); (d) display or ordering, never an
+ * to grant it away, `packages/kit-core/tests/api/role-rules-backstops.test.ts`); (d) display or ordering, never an
  * authority decision; (p) the platform's role, fixed by `checkMatrix`; (v) not a membership role
  * at all — a grant's role, an agent's `approvers` policy, a nav guard's key, the IdP's mapping.
  *

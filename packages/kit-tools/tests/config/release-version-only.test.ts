@@ -1,7 +1,7 @@
 /**
  * `release-check.mjs --version-only <parent>`: is HEAD nothing but a root `package.json` `"version"`
  * bump over its one parent? It is what lets deploy.yml's `gated` job accept a
- * `release: X.Y.Z` commit on its PARENT's green CI run (`tests/config/ci-workflows.test.ts`), so
+ * `release: X.Y.Z` commit on its PARENT's green CI run (`apps/web/tests/kit-only/ci-workflows.test.ts`), so
  * every refusal below is a way a real change could otherwise ride a version bump past the gate.
  *
  * `versionOnlyProblems` is pure and asserted directly; `versionOnly` and the CLI are driven once

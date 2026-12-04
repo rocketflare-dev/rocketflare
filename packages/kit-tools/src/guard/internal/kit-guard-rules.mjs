@@ -228,7 +228,7 @@ export const GUARD_RULES = [
     id: 'kit-routes',
     tier: 'steer',
     // The routes the kit ships, by name: an app's own `api/routes/<feature>.ts` is its own file,
-    // in this session and every later one. `tests/kit-only/kit-guard-hook.test.ts` keeps the
+    // in this session and every later one. `packages/kit-tools/tests/config/kit-guard-hook.test.ts` keeps the
     // list equal to the kit's directory. The protocol routers moved into their packages, which
     // `kit-packages` below covers.
     paths: [

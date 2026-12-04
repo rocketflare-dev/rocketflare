@@ -12,22 +12,44 @@ paths:
   - packages/kit-*/src/registry.test-d.ts
   - packages/kit-testkit/src/**
   - packages/kit-evals/src/**
+  - packages/*/tests/**
+  - apps/evals/tests/**
+  - apps/evals/vitest.unit.config.ts
 ---
 
 # Testing Patterns
 
-Vitest in `apps/web` (the commands below are root scripts delegating there), nine projects (`apps/web/vitest.config.ts`): `api` + `api-isolated` + `api-fixtures` (Node, **real Postgres** on 5433),
+Vitest in `apps/web` (the commands below are root scripts delegating there), ten projects (`apps/web/vitest.config.ts`): `api` + `api-isolated` + `api-fixtures` (Node, **real Postgres** on 5433),
 `driver` (D35: `tests/driver/**` runs the driver seam's CONFORMANCE suites,
 `@testkit/conformance/database`, through `openDatabase`, under both drivers; `tests/driver/CLAUDE.md`),
 `ui` + `ui-isolated` (jsdom + Testing Library), `config` (Node, no database: wrangler parity, env schema, pure
 helpers, the driver guards `driver-results.test.ts` and `driver-conformance.test.ts`, and every
-installed plugin's own `src/plugins/*/tests/config/**`), and `kit-only` (Node, no database:
-`tests/kit-only/**`, the KIT's own tests — see below), and `config-isolated` beside `config`. Each
+installed plugin's own `src/plugins/*/tests/config/**`), and `kit-only` + `kit-only-ui` (Node and
+jsdom, no database: `tests/kit-only/**`, the KIT's own tests — see below), and `config-isolated`
+beside `config`. Each project collects the same folder kind from four places (`testDirs`,
+`packages/kit-testkit/src/setup/isolation.ts`): the app's `tests/<kind>`, each plugin's, each app
+domain's `tests/<id>/<kind>`, and each kit package's `packages/<id>/tests/<kind>`. Each
 shared-registry project sets `isolate: false`, so no command line carries
 `--no-isolate`. The full web suite is two `vitest run`s (`api`, then the rest).
 
+**Where a test lives.** A test of a kit package lives in it, `packages/<id>/tests/{api,ui,config}`
+(kit-cli's in `tests/cli`, run by `apps/cli`; kit-evals' in `tests/evals`, run by `apps/evals`'
+unit config), and runs in the app's projects: the app is its host. It reaches its own package by
+a relative path (its private modules included), another package by name — a public or
+`internal/` entry, never a private module and never a relative path out — the test kit by
+`@rocketflare/kit-testkit/…`, and the app's shell by `@/…` (a host test). Its package's
+`devDependencies` name the kit packages it imports beyond the package's own dependencies. The
+app keeps the tests that are about the app: its **conformance** tests (the app's composition held
+to a kit rule: route and role conformance, RLS coverage, wrangler parity, the platform
+conformance runners, the driver suite), its **scaffold** tests (its own pages, assembly,
+registries, recordings and datasets) and its **examples'** tests (listed in their surfaces). An
+app's test imports the test kit only through its public entries (`@testkit/integration`,
+`@testkit/unit`, the conformance suites, `fixtures/`), never `internal/`. Every placement and its
+rule is a row of `scripts/lib/test-homes.json` (kit repository only);
+`tests/kit-only/test-imports.test.ts` holds the import rule over every test.
+
 **`pnpm test` is the one full test run** (`packages/kit-tools/bin/test.mjs`, the plan in
-`packages/kit-tools/src/gate/internal/test-plan.mjs`, unit-tested in `tests/kit-only/gate.test.ts`), and the `test` step of
+`packages/kit-tools/src/gate/internal/test-plan.mjs`, unit-tested in `packages/kit-tools/tests/config/gate.test.ts`), and the `test` step of
 `pnpm gate`. It prints its target first. On a **local** target (the default) it starts the compose
 test Postgres and Neon proxy itself, runs every package's tests with the web suite under
 `postgres`, then the `driver` project again under `neon` through the proxy. On a **remote** target
@@ -35,25 +57,26 @@ test Postgres and Neon proxy itself, runs every package's tests with the web sui
 with no Docker, and says the postgres conformance half was skipped. `GATE_SUITE_DRIVER=neon` runs
 the local suite under `neon` instead (kit.yml's backstop; a way to chase a seam hole).
 
-**Kit-only tests** (`docs/CONCEPTS.md` §13) live in `apps/web/tests/kit-only/` and nowhere else: a
-test belongs there when it is true of the kit repository and of nothing made from it — the porting
-notes and the root version being the kit's (`upgrade-notes`), the release and rename machinery
-(`release-lib`, `release-root`, `rename-lib`, `rename-safe-identifiers`), the maintainer nudge hooks,
-the plugin CI that plugin repositories call from the kit, the manifest's kit-state claims
-(`kit-only/kit-manifest.test.ts`), the dependency-free toml/YAML readers (`lite-parsers`,
-`kit-files-parse`), and the kit's own doc guards (`gate-string`) — and the kit's TOOLING: every test whose subject is
-`scripts/**` machinery or the rf-security runner (`plugin-*`, `upgrade-*`, `manifest-lib`,
-`surface`, `repo-paths`, `bundle*`, `deployer`, `release-version-only`, `gate*`,
-`bootstrap-lib`, `prereqs-sh`, the dev-tooling and `provision-*` helpers, `patch-toml`,
-`design-docs`, `rf-security/`). A copy runs that tooling but does not write it: the kit's gate already
-tested it, so re-running its suites on every app commit buys nothing. `packages/kit-tools/bin/rename.mjs` deletes the directory — and every other
+**Kit-only tests** (`docs/CONCEPTS.md` §13) live in `apps/web/tests/kit-only/` (their jsdom ones in
+`kit-only/ui/`) and nowhere else: a test belongs there when it is true of the kit repository and of
+nothing made from it — the porting notes and the root version being the kit's (`upgrade-notes`),
+the release and rename machinery (`release-lib`, `release-root`, `rename-lib`,
+`rename-safe-identifiers`), the maintainer nudge hooks, the plugin CI that plugin repositories call
+from the kit, the manifest's kit-state claims (`kit-only/kit-manifest.test.ts`), the 0.x upgrader
+(`upgrade-*`), the package map and its guards (`kit-boundaries`, `kit-packages-moved`,
+`package-readmes`, `source-comment-paths`, `test-imports`), the codemods, the ledger, the kit's
+own doc guards (`gate-string`), the rf-security runner (`rf-security/`), and the kit's exact
+composition (`ui/assembly-nav`, `ui/home`, the `*-composition` tests). The tests of the tooling a
+copy runs (the gate, the bootstrap, provisioning, the plugin tool, the dev helpers) are kit-tools'
+own, in `packages/kit-tools/tests/`. `packages/kit-tools/bin/rename.mjs` deletes the directory — and every other
 `kitOnly` path: the maintainer scripts, their package.json scripts and `.claude/settings.json`
-hooks — when a copy is born and unwires `--project kit-only`; the project is registered only while the directory exists;
+hooks — when a copy is born and unwires `--project kit-only`; both kit-only projects are
+registered only while the directory exists;
 `kit:upgrade` never ports one; `tests/config/kit-manifest.test.ts` fails a copy that carries one.
 A test of anything the APP ships (its config, its composition: plugins well-formed, the MCP
 seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
 copy's differ by design. Build a fixture
-(`tests/kit-only/fixtures/`: the toml snapshots feed the patcher's tests), and put the claim about
+(`packages/kit-tools/tests/config/fixtures/`: the toml snapshots feed the patcher's tests), and put the claim about
 THIS checkout in `kit-only`. A test reading a kit file names it by key, `<package>/<subpath>`
 (`kitFile`, `readKitFile`, `kitFiles` in `packages/kit-tools/src/repository/kit-files.mjs`), never a computed path.
 
@@ -124,7 +147,7 @@ behaviour rather than the attack.
   host is local. Never point tests at Neon, except `pnpm test` on a throwaway gate branch, which
   needs `TEST_DATABASE_BRANCH=gate-<short>-<attempt>` and `TEST_DATABASE_ENDPOINT` = the URL's
   `ep-…` id (rules and reasons: `packages/kit-testkit/src/internal/db-safety.ts`, unit-tested in
-  `tests/config/db-safety.test.ts`). The runner sets `TEST_DATABASE_EPHEMERAL=1` for that target;
+  `packages/kit-testkit/tests/config/db-safety.test.ts`). The runner sets `TEST_DATABASE_EPHEMERAL=1` for that target;
   it runs 2 forks, and a test needing TCP or a superuser skips itself with
   `isEphemeralTestRun(process.env)` and a stated reason (`db-roles.test.ts`)
 - **Time limits scale with the target, never per test.** `vitest.config.ts` multiplies the test,
@@ -232,7 +255,7 @@ Quality of real model output is measured by `pnpm eval` in `apps/evals` (vitest-
 `docs/EVALS.md`), never by these suites: a test asserts behaviour with a `FakeChatClient` and must
 be deterministic, and an eval scores a real model and is allowed to vary. The eval KIT's own pure
 parts (scorers, transcripts, datasets, the compare) are unit-tested in `apps/evals/tests` and do
-run in `pnpm test`. `tests/api/feedback.test.ts` covers the thumbs and the export (tenant-scoped,
+run in `pnpm test`. `packages/kit-agents/tests/api/feedback.test.ts` covers the thumbs and the export (tenant-scoped,
 admin+) and that `withEvalScope` tags spans.
 
 ## Commands
@@ -263,8 +286,8 @@ never touch the real `~/.rocketflare`. Assert `CliError.exitCode` and `--json` o
   parse with the TypeScript AST (`typescript6`, never `typescript`) and require a real DECLARATION
   (`declaresProperty`) rather than a mention; the regex checks run `stripComments` first; a new
   check should parse
-- **A kit test must not borrow a plugin's keys.** `tests/config/features.test.ts` and
-  `tests/api/feature-flags.test.ts` register their own fixture flag now: the kit ships none,
+- **A kit test must not borrow a plugin's keys.** `packages/kit-core/tests/config/features.test.ts` and
+  `packages/kit-core/tests/api/feature-flags.test.ts` register their own fixture flag now: the kit ships none,
   `feature_flags.key` is platform state with `tenant_feature_overrides` cascading off it, and two
   files resetting one key delete each other's rows across tenants. The API one adds the key in
   `beforeAll` and removes it in `afterAll`, so it can share the registry. For the same reason an

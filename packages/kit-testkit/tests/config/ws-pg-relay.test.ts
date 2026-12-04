@@ -1,6 +1,6 @@
 /**
  * `packages/kit-testkit/src/internal/ws-pg-relay.ts` negotiates TLS with its upstream the way libpq does, so the Neon
- * relay tests (`tests/api/neon-pool-errors.test.ts`) reach a real Neon gate branch — which refuses
+ * relay tests (`packages/kit-core/tests/api/neon-pool-errors.test.ts`) reach a real Neon gate branch — which refuses
  * plaintext ("connection is insecure") and routes by SNI ("Endpoint ID is not specified") — as
  * well as the local test Postgres. A fake upstream on loopback answers the SSLRequest with `S` and
  * records the SNI of the TLS ClientHello that follows; it never finishes the handshake, so no

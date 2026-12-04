@@ -312,11 +312,19 @@ the app's agents or flags is a function of `KitContractsSlice<…>`.
 
 ## Testing it
 
-The package has no tests of its own yet: its pure parts are tested from the app, in
-`apps/web/tests/config/` (`route-contracts.test.ts`, `contracts-carrier.test.ts`,
-`shared-imports.test.ts`, `pricing.test.ts`, `model-traits.test.ts`, `agui-contract.test.ts`), until
-the tests move into their packages.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
+`tests/config/` (5 files: the route contracts, the contracts object, model traits, pricing, the
+agents' interrupts). The app's own contract guard (`shared-imports`) stays in the app.
+
+- All of them: `pnpm test config packages/kit-contracts/tests`.
 - One file: `pnpm test config packages/kit-contracts/tests/config/route-contracts.test.ts`.
 - The package alone, with its two type-test programs: `pnpm --filter @rocketflare/kit-contracts
   typecheck`.

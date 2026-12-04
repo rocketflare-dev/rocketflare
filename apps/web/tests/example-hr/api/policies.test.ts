@@ -2,7 +2,7 @@
  * HR's policies live in HR's own knowledge collection (`POST /api/example-hr/policies`): only an
  * HR admin writes one, and once an admin restricts HR to its groups a member outside them neither
  * lists, opens nor finds it, while a member of a group granted in HR does. Nothing crosses an
- * organisation. The kit's rule itself is pinned in `tests/api/knowledge-unit-collections.test.ts`.
+ * organisation. The kit's rule itself is pinned in `packages/kit-ai/tests/api/knowledge-unit-collections.test.ts`.
  */
 import { EXAMPLE_HR_FLAG, EXAMPLE_HR_ID } from '@rocketflare/shared/example-hr/index'
 import {

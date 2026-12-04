@@ -167,7 +167,7 @@ kit-ui's `streams/websocketStore.ts` (written by `streams/websocketClient.ts`); 
   re-fetch. The event → root map is **`REALTIME_INVALIDATIONS` / `invalidationsFor()` in
   `@rocketflare/shared/realtime`** (the provider reads the app's from `useContracts().realtime`,
   with every unit's `access.changed` roots); a new event type adds its roots there
-  (`tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
+  (`packages/kit-ui/tests/ui/websocket-provider.test.tsx` asserts each is a real family of `kitUi.queryKeys`)
 - **Convention: the `entity` string of an `entity.changed { entity, id }` nudge IS the query-key
   family root** (`entity: 'agent-run'` → `queryKeys.agentRuns.all` = `['agent-run']`). Adding a
   resource: pick the root first, use the same string in the service's nudge and `query-keys.ts`,

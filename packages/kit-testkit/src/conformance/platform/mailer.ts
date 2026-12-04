@@ -7,7 +7,7 @@
  * What `platform:mailer` covers: the sender a deployment names with `EMAIL_SENDER=cloudflare`.
  * Resend is kit-core's over `fetch`, the same on every runtime, and not a platform member. Which
  * sender `sendEmail` picks, the logged fallback, the subject on one line and the templates are
- * kit-core's (`tests/api/email.test.ts`).
+ * kit-core's (`packages/kit-core/tests/api/email.test.ts`).
  *
  * The callers: `sendEmail` (`@rocketflare/kit-sdk/email`), handed the mailer by the magic-link request and
  * the `email.send` job handler, which retries the job when the send rejects.

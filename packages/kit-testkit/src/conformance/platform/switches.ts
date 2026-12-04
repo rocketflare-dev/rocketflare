@@ -27,7 +27,7 @@
  *   the switch needs: the value only has to change, not to be the same everywhere at once); the
  *   order of two writes racing from two instances; any value format.
  *
- * Cloudflare details (`tests/config/platform-public-site-switches.test.ts`, "Cloudflare: …"): the
+ * Cloudflare details (`packages/kit-platform-cloudflare/tests/config/platform-public-site-switches.test.ts`, "Cloudflare: …"): the
  * `RATE_LIMIT_KV` namespace, `null` without it; each value under `public-site-switch:<unit id>`, a
  * stored format a deployed app's values were written under, with no TTL.
  */

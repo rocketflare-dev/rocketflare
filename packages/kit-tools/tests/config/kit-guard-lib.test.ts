@@ -3,7 +3,7 @@
  * paths are sealed, steered or open, what a `localEdits` entry must say, and when a session's
  * Stop is held. Every case is built from fixtures — a manifest, a state, a finding list — so the
  * suite never judges the checkout it runs in and travels into every copy. The end-to-end run of
- * the hook through stdin is kit-only (`tests/kit-only/kit-guard-hook.test.ts`). The `config`
+ * the hook through stdin is kit-only (`packages/kit-tools/tests/config/kit-guard-hook.test.ts`). The `config`
  * project: no database.
  */
 import { readFileSync } from 'node:fs'

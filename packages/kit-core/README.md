@@ -344,15 +344,23 @@ never here.
 
 ## Testing it
 
-The package has no tests of its own yet. Until the tests move into their packages, they live in
-the app under `apps/web/tests/`: `api/` (database-backed: members, invitations, groups, tenants,
-the sign-in flows, jobs, cron, uploads, row-level security), `config/` (pure: the driver guard,
-features, units, the platform guards) and `driver/` (the database conformance suite under both
-drivers). They reach private modules by a relative path into `packages/kit-core/src/`, a known
-interim state. Neutral fakes for other packages' tests are in `testing/`.
+The package's tests live in it, under `tests/<project>/`, and run in the web app's vitest
+projects (`api`, `ui`, `config`): the app is their host. A test reaches its own package by a
+relative path (its private modules included), another kit package by name (a public or
+`internal/` entry, never a relative path out), the test kit by `@rocketflare/kit-testkit/…`, and
+the app's shell by `@/…`. `devDependencies` names the kit packages the tests import beyond the
+package's own dependencies (`tests/kit-only/kit-package-manifests.test.ts`);
+`tests/kit-only/test-imports.test.ts` holds the import rule. The API tests need the test
+database (`pnpm test` starts it).
 
-- One file: `pnpm test api packages/kit-core/tests/api/members.test.ts` (the API tests need the test
-  database: `pnpm test:db:up`).
+`tests/api/` (91 files, database-backed: members, invitations, groups, tenants, the sign-in
+flows, jobs, cron, uploads, row-level security, the role pins in `tests/api/__pins__/`) and
+`tests/config/` (29, pure: features, units, permissions). The database conformance suite stays
+in the app (`apps/web/tests/driver/`, under both drivers). Neutral fakes for other packages'
+tests are in `src/testing/`.
+
+- All of them: `pnpm test api config packages/kit-core/tests`.
+- One file: `pnpm test api packages/kit-core/tests/api/members.test.ts`.
 - A pure test: `pnpm test config packages/kit-core/tests/config/features.test.ts`.
 - The driver conformance suite: `pnpm test driver`.
 - The package alone: `pnpm --filter @rocketflare/kit-core typecheck`.

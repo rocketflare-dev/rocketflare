@@ -401,7 +401,7 @@ suites on vitest 4, §9 — never part of the gate).
   key or its hash, after creation), `packages/kit-core/src/notifications/notifications.ts` (the inbox, `read` / `update
   Notification` and the `(tenant, user)` predicate) and `packages/kit-core/src/activity/activity.ts` (`listActivity`,
   admin-level on the tenant role). Lists return `{ items, total }`. They are pinned without HTTP by
-  `tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
+  `packages/kit-core/tests/api/group-admin-rules.test.ts`, `domain-grant-admin-rules.test.ts` and
   `keys-inbox-activity-rules.test.ts`.
 - **The member, invitation, tenant, profile, access-request and admin routes are thin too.**
   `routes/members.ts`, `invitations.ts`, `tenant.ts`, `tenants.ts`, `me.ts`, `access-requests.ts`
@@ -419,7 +419,7 @@ suites on vitest 4, §9 — never part of the gate).
   403), so an app that remounts the admin router without `globalAdminMiddleware` exposes nothing;
   it also owns `requireMultiTenant` (`@rocketflare/kit-core/org/tenancy`), the feature-key registry
   check, the self-block refusal, the single-mode rollout refusal and the `features.changed`
-  nudges. Pinned without HTTP by `tests/api/org-admin-rules.test.ts` and
+  nudges. Pinned without HTTP by `packages/kit-core/tests/api/org-admin-rules.test.ts` and
   `admin-console-rules.test.ts`.
 - **Isolation = predicates + inert RLS (D1)** — §4, `docs/RLS.md`.
 
@@ -892,7 +892,7 @@ path); no per-PR previews.
   An advisory lock cannot serialise them (it is scoped to one database), so `db-roles.ts` skips
   every write the catalog already holds — the steady state writes nothing shared — and retries the
   whole transaction (8 tries, jittered) on 40P01 / 40001 / 55P03 / 23505 / that XX000; two
-  `CREATE ROLE`s at once are absorbed (`tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
+  `CREATE ROLE`s at once are absorbed (`packages/kit-tools/tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
   local dev Postgres whenever it writes one, and names the statement Postgres refused (drizzle-kit
   can order a composite FK before the UNIQUE it needs); outside the gate, skipped for a non-local URL.
 - **Cross-tenant allow-list**: `tests/config/unscoped-allowlist.test.ts` fails a function that
@@ -1722,7 +1722,7 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   transaction, stored-key retention (`keepsStoredKey`), the default swap and `toAiConfig` (never the
   key); kit-core's `files/files.ts` the owning record's visibility of a file (through the upload
   target's `owner`) and the inline/framing choice.
-  `tests/api/knowledge-document-rules.test.ts` and `ai-config-rules.test.ts` pin them without
+  `packages/kit-ai/tests/api/knowledge-document-rules.test.ts` and `ai-config-rules.test.ts` pin them without
   HTTP. Known gap: the `POST /api/ai/config/test` rate limit is a route middleware, so a rewritten
   route can drop it (the `manage AiConfig` check it guards stays in the service).
 - **Durable loop (D44)**: `runToolLoop({ journal: ctx.journal })` records every model turn and
@@ -2841,11 +2841,12 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   `tests/kit-only/kit-manifest.test.ts` requires 100% coverage — an app's new paths never appear in
   a kit diff, so a copy owes the manifest nothing for them.
 - **Kit-only files** (`kitOnly`): what is true of the kit repository and of nothing made from it.
-  Its tests (`apps/web/tests/kit-only/**`, vitest project `kit-only`) — porting notes and the root
-  version being the kit's, the release/rename machinery, the maintainer hooks, plugin CI, the
-  manifest's kit-state claims, the kit's doc guards,
-  and the tests of the kit's tooling (`scripts/**`, the rf-security runner: a copy runs it, never
-  writes it, and receives it already tested) —
+  Its tests (`apps/web/tests/kit-only/**`, vitest projects `kit-only` and `kit-only-ui`) — porting
+  notes and the root version being the kit's, the release/rename machinery, the maintainer hooks,
+  plugin CI, the manifest's kit-state claims, the kit's doc guards, the package map's guards, the
+  kit's exact composition, and the tests of the maintainer tooling (`scripts/**`, the rf-security
+  runner) — while the tests of the tooling a copy runs are kit-tools' own
+  (`packages/kit-tools/tests/`, shipped with it) —
   which the kit's gate runs (`pnpm test` names the project only while its directory exists); its
   workflows (`kit.yml`, `plugin-ci.yml`, `plugin-matrix.yml`); its maintainer scripts
   (`release.mjs`, `plugin-matrix.mjs`, the two nudges and `nudge-lib`, `default-plugins.mjs`, `install.sh`); and its
@@ -3200,7 +3201,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `ctx.startAgentRun` and the knowledge, identity and chat helpers reach the runtime through it,
   never through `env`; `ctx.env` stays, typed as before, for a plugin's own bindings. The SDK files
   (`plugins/api/*`, `plugins/types.ts`) import nothing from `packages/kit-platform-cloudflare/src/`
-  (`tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
+  (`packages/kit-sdk/tests/config/plugin-context-platform.test.ts`); the barrel itself, `plugins/api/index.ts`, and
   `peers.ts` are the APP's files over them, where the runtime is chosen: they add `listAgents`,
   the env-taking `createStepRealtimeFor(env)` and `workflowCtx(step, env, config, logger)`, and give
   a context a plugin assembled by hand (no `platform`) the app's. `durableObject` is structural
@@ -3729,7 +3730,7 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `upsertUser` and `signIn` never lift one. A tombstone `onNoTenant` checks was rejected: it would
   close one door of six, where `blocked_at` is already checked by every sign-in, the session
   middleware and API keys. In single mode every tenant-taking method also accepts only THE tenant
-  (`getSingleTenant`), `tests/api/tenancy-single-identity.test.ts` proves the mode end to end.
+  (`getSingleTenant`), `packages/kit-core/tests/api/tenancy-single-identity.test.ts` proves the mode end to end.
   `tests/driver/identity.test.ts` runs sign-in, provisioning and the single-mode block under both
   drivers. Every tenant-taking method 404s a missing tenant; the CALLER must have proved its right
   to that tenant, the `PublicCtx` contract. `loginMethods(cfg)` contributes login-page buttons whose `startPath`
@@ -4093,7 +4094,7 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   `none` among its `token_endpoint_auth_methods_supported` (ChatGPT prefers `private_key_jwt` and
   lists `none`, and falls back to it because our metadata offers nothing else); its `grant_types`
   and `response_types`, when present, must include `authorization_code` and `code`. The three v1
-  clients' real documents are test fixtures (`tests/config/mcp-cimd.test.ts`). No DCR, no static
+  clients' real documents are test fixtures (`packages/kit-mcp/tests/config/mcp-cimd.test.ts`). No DCR, no static
   clients. `GET /oauth/authorize` resolves the client and checks `redirect_uri` (exact;
   loopback any port) BEFORE anything is redirected — until then an error is a page on our origin;
   after it, the error goes back with `state` and `iss`. PKCE S256 is mandatory, `resource` must be
@@ -4153,7 +4154,7 @@ tool and connecting a client; `.claude/rules/kit/tools.md` is the checklist for 
   records each call — who, which connection, which tool, outcome, duration — never its arguments or
   result; kept `MCP_CALL_RETENTION_DAYS` (90) by the nightly `pruneMcp`, which also drops expired
   tokens. Each call is a `mcp <tool>` span with an `execute_tool` child.
-- **Visibility is the HTTP routes'**: `tests/api/security/mcp-visibility.test.ts` proves a
+- **Visibility is the HTTP routes'**: `packages/kit-mcp/tests/api/security/mcp-visibility.test.ts` proves a
   group-only document, its facts and its entities do not exist for an outsider through every core
   tool the server lists (a new core tool without a case fails it), and that each answer equals
   chat's for the same person.

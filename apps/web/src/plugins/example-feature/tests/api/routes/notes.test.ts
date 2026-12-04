@@ -22,7 +22,7 @@
  * **The flag is turned on with a per-tenant OVERRIDE, never with the platform row.**
  * `feature_flags.state` is one row for the whole deployment: setting it to `on` here turns
  * `example-feature` on for EVERY tenant in the test database, including the seeded one that
- * `tests/api/auth-session.test.ts` asserts has `features: []` — and the `api` project runs files in
+ * `packages/kit-core/tests/api/auth-session.test.ts` asserts has `features: []` — and the `api` project runs files in
  * parallel workers, so that shows up as a failure in the OTHER file, only on some orders. An
  * override is scoped to one organisation and beats the platform state in both directions, so this
  * file can be as loud as it likes without being visible to anybody else.

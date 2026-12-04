@@ -167,7 +167,7 @@ const featureNameBaseSchema = z.string().min(1)
  *
  * **This is a wire format.** Changing the hash, the separator or the modulus reshuffles every live
  * rollout — tenants already inside one would fall out of it. Treat it as frozen;
- * `tests/config/features.test.ts` pins golden vectors for exactly that reason.
+ * `packages/kit-core/tests/config/features.test.ts` pins golden vectors for exactly that reason.
  *
  * Three properties the rest of the design leans on:
  *
