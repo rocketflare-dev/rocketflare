@@ -2194,6 +2194,22 @@ shown, file by file, before the move (S2) runs.
   `exit` job runs on every push for now. **CI is slow and expensive: reduce it after 1.0
   ships** (candidates: `exit` only on `main` or when `packages/**` changes; the same look at
   the other renamed-copy jobs and the plugins job).
+- **B2 S8, the 1.x upgrader, merged (2026-12-04, `kit/b2-upgrader`):** `pnpm kit:upgrade [--to]
+  [--apply] [--no-gate] [--no-fetch]` runs `packages/kit-tools/bin/upgrade.mjs`: a plan by
+  default; every check (both release trees against their own `release.json`, every path,
+  every patch in memory, every scaffold decision) before the first write; undo is always
+  `git checkout -- . && git clean -fd`. It hands over to the target release's upgrader
+  (`KIT_UPGRADE_ROOT`), refuses an ejected kit-tools, re-applies patches with exact lines (a
+  hunk may move, never fuzz) and re-saves them, replaces untouched scaffold files in the app's
+  names, and leaves every changed one alone with the kit's diff. The 0.x refuser's three files
+  are now kit-only. The lock's scaffold half no longer holds generated files or
+  `CHANGELOG.md`, and hashes the root version as `0.0.0`. Proved across local releases 1.0.0
+  → 1.0.1 (patch moved and re-saved, migration generated, gate green) and a 1.0.2 whose patch
+  fails (exit 1, tree clean). Open: tags are unsigned; no pnpm catalog, so an install can
+  resolve versions the release never tested (`kit:verify` flags them after); a changed kit
+  guidance file is left alone with a diff; `kit.repo` must be the kit's GitHub URL or two app
+  tests fail; `.rocketflare.json` `format: 1` not added; renamed files, a removed package and
+  multi-release jumps tested on fixtures only or not at all. An independent review follows.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
