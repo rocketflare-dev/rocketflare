@@ -14,7 +14,7 @@
 import { ChevronDownIcon, ChevronRightIcon } from '@heroicons/react/24/outline'
 import type { JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { useMemo, useState } from 'react'
-import { INPUT_VALUE_PREVIEW_CHARS, type InputValue, summariseInput } from './internal/inputSummary'
+import { INPUT_VALUE_PREVIEW_CHARS, type InputValue, summariseInput } from './inputSummary'
 
 export function RunInputSummary({
   input,

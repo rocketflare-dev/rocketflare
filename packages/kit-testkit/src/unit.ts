@@ -87,6 +87,12 @@ import { workflowCtxOn } from '@rocketflare/kit-sdk/workflow'
 import { testHost } from './fixtures/entry-points'
 import { assertRealDatabase } from './real-db'
 
+/** A neutral `InboundEmail` in memory and a neutral `Mailer` that records every message it sends. */
+export {
+  type InboundEmailInit,
+  MemoryInboundEmail,
+  RecordingMailer,
+} from '@rocketflare/kit-core/testing/internal/email'
 /** A neutral `RateLimiter` and `Locks` in memory; for code handed `platform.rateLimiter` / `locks`. */
 export { MemoryLocks, MemoryRateLimiter } from '@rocketflare/kit-core/testing/internal/limits'
 /** A neutral `ModelRuntime` and `DocumentConverter` that record; for code handed `platform.ai` / `converter`. */
@@ -94,6 +100,8 @@ export {
   RecordingConverter,
   RecordingModelRuntime,
 } from '@rocketflare/kit-core/testing/internal/models'
+/** Neutral `PublicSiteSwitches` in memory; for code handed `platform.publicSiteSwitches`. */
+export { MemoryPublicSiteSwitches } from '@rocketflare/kit-core/testing/internal/public-site-switches'
 /** A neutral `RealtimeHub` that records; for code written against the platform, not a binding. */
 export {
   type RecordedSend,

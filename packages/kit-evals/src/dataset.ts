@@ -11,7 +11,7 @@ import { type EvalCase, evalCaseSchema } from '@rocketflare/kit-contracts/ai/eva
 
 export const DATASETS_DIR = path.resolve(
   path.dirname(fileURLToPath(import.meta.url)),
-  '../../../../apps/evals/datasets'
+  '../../../apps/evals/datasets'
 )
 
 export function parseDataset(name: string, text: string): EvalCase[] {

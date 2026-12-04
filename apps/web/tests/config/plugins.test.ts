@@ -22,17 +22,11 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
-import { KIT_NAME } from '@rocketflare/kit-contracts/registry/internal/name'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import {
   MAX_PLUGIN_UPLOAD_LIMIT_BYTES,
   MAX_PUBLIC_MOUNT_BODY_BYTES,
 } from '@rocketflare/kit-core/http/middleware/body-limit'
-import {
-  loginMethodIssue,
-  type PluginLoginMethodDeclaration,
-  pluginLoginMethods,
-} from '@rocketflare/kit-core/identity/sign-in/internal/plugin-login-methods'
 import {
   evaluateSsoPolicy,
   evaluateSsoPolicyForAll,
@@ -46,6 +40,7 @@ import {
   emailHandlerIssues,
   eventDeclarationIssues,
   headerItemIssues,
+  installedPluginVersions,
   isPluginEntry,
   isPluginFile,
   MAX_UPLOAD_TARGET_BYTES,
@@ -65,7 +60,6 @@ import {
   uploadPathIssues,
   uploadTargetIssues,
 } from '@rocketflare/kit-testkit/fixtures/plugins'
-import { pluginSurfaces, readManifest } from '@rocketflare/kit-tools/repository/internal/manifest'
 import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import type { AgentKey, CORE_AGENT_KEYS } from '@rocketflare/shared/ai/agents'
 import type { CoreJobType, JobOf, JobType } from '@rocketflare/shared/jobs'
@@ -102,8 +96,7 @@ describe('plugin ids', () => {
     expect(isPluginId('Analytics')).toBe(false)
     expect(isPluginId('2fa')).toBe(false)
     expect(isPluginId('my_plugin')).toBe(false)
-    // The kit's name (`KIT_NAME`) is reserved in every app: a renamed copy's too.
-    expect(isPluginId(`${KIT_NAME}-extras`)).toBe(false)
+    // The kit's own name is reserved too: kit-core's runtime-names test pins it.
   })
 })
 
@@ -323,85 +316,6 @@ describe('plugin events (D42)', () => {
       "app: handler name 'Notify Sales' must match ^[a-z][a-z0-9-]*$",
       "agent crm.qualify: bindable names undeclared event 'crm.lead.made'",
     ])
-  })
-})
-
-describe('login methods', () => {
-  const method = (startPath: string, id = 'sso') => ({ id, label: 'SSO', startPath })
-
-  it('start under the plugin’s own /api/hooks/<id>/ and nowhere else', () => {
-    expect(loginMethodIssue('orders', method('/api/hooks/orders/sso/start'))).toBeNull()
-    for (const bad of [
-      '/auth/oidc',
-      '/api/orders/sso',
-      '/api/hooks/billing/sso',
-      '/api/hooks/orders-x/sso',
-      '/api/hooks/orders/',
-      '/api/hooks/orders',
-      '/api/hooks/orders/../billing/x',
-      '/api/hooks/orders/sso?next=/x',
-      'https://evil.example/api/hooks/orders/sso',
-    ]) {
-      expect(loginMethodIssue('orders', method(bad)), bad).not.toBeNull()
-    }
-    expect(loginMethodIssue('orders', method('/api/hooks/orders/sso', 'Bad Id'))).not.toBeNull()
-  })
-
-  it('declare error copy only for their own <id>.<name> codes', () => {
-    const at = '/api/hooks/orders/sso'
-    const withErrors = (errors: Record<string, string>) => ({ ...method(at), errors })
-    expect(loginMethodIssue('orders', withErrors({ 'orders.not_ready': 'Not yet.' }))).toBeNull()
-    for (const code of [
-      'not_ready',
-      'sso_required',
-      'billing.not_ready',
-      'orders-x.not_ready',
-      'orders.',
-      'orders.Not-Ready',
-      'orders.a.b',
-    ]) {
-      expect(loginMethodIssue('orders', withErrors({ [code]: 'x' })), code).not.toBeNull()
-    }
-    expect(loginMethodIssue('orders', withErrors({ 'orders.x': '' }))).not.toBeNull()
-    expect(loginMethodIssue('orders', withErrors({ 'orders.x': 'y'.repeat(301) }))).not.toBeNull()
-  })
-
-  it('are dropped at runtime when stray, and namespaced on the wire', () => {
-    const cfg = loadConfig(createTestEnv())
-    const fixture = [
-      {
-        shared: { id: 'orders' },
-        loginMethods: (): PluginLoginMethodDeclaration[] => [
-          { ...method('/api/hooks/orders/sso'), errors: { 'orders.not_ready': 'Not yet.' } },
-          method('/auth/oidc', 'stray'),
-          { ...method('/api/hooks/orders/x', 'kit-copy'), errors: { sso_required: 'Reworded.' } },
-        ],
-      },
-      {
-        shared: { id: 'broken' },
-        loginMethods: () => {
-          throw new Error('boom')
-        },
-      },
-    ]
-    expect(pluginLoginMethods(fixture, cfg)).toEqual([
-      {
-        id: 'orders:sso',
-        label: 'SSO',
-        startPath: '/api/hooks/orders/sso',
-        errors: { 'orders.not_ready': 'Not yet.' },
-      },
-    ])
-  })
-
-  it('every installed plugin’s, in every APP_ENV, start under its own hooks prefix', () => {
-    const issues = (['development', 'staging', 'production'] as const).flatMap(APP_ENV => {
-      const cfg = loadConfig(createTestEnv({ APP_ENV }))
-      return serverPlugins.flatMap(p =>
-        (p.loginMethods?.(cfg) ?? []).map(m => loginMethodIssue(p.shared.id, m)).filter(Boolean)
-      )
-    })
-    expect(issues).toEqual([])
   })
 })
 
@@ -1027,9 +941,7 @@ describe('installed plugins', () => {
      */
     // Each installed plugin's release, for its recorded crossings (`PUBLISHED_PLUGIN_CROSSINGS`):
     // reported for the release they were recorded at, failed for a later one.
-    const versions = new Map(
-      pluginSurfaces(readManifest(REPO_ROOT).manifest).map(s => [s.id, s.source?.version ?? null])
-    )
+    const versions = installedPluginVersions(REPO_ROOT)
     const issues: string[] = []
     const files = tracked.filter(isPluginFile)
     const read = (file: string) => readFileSync(path.join(REPO_ROOT, file), 'utf8')

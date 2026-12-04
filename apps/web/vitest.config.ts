@@ -26,25 +26,36 @@ import { defineConfig } from 'vitest/config'
  */
 applyCheckoutDatabase(process.env)
 
-const alias = {
-  '@': path.resolve(import.meta.dirname, './src'),
+/** The test kit's source, where `@testkit/<entry>` resolves. */
+const TESTKIT_SRC = path.resolve(import.meta.dirname, '../../packages/kit-testkit/src')
+
+const alias = [
+  { find: '@', replacement: path.resolve(import.meta.dirname, './src') },
   /**
-   * The test kit (D31): `@testkit/integration` is the harness, `@testkit/unit` the context
-   * builders. It is registered HERE and in `tsconfig.json`, and deliberately NOT in
-   * `vite.config.ts` — so a `src/` file importing it fails the build instead of shipping the
-   * harness into the browser bundle. `tests/config/testkit-alias.test.ts` pins all three halves.
-   * The name stays for plugins; it names the test kit package's source (`@rocketflare/kit-testkit`).
+   * The test kit: `@testkit/integration` is the harness, `@testkit/unit` the context builders,
+   * then the conformance suites, the fixtures and the setup files: its PUBLIC entries, and nothing
+   * else (`@testkit/internal/…` resolves to nothing). It is registered HERE and in
+   * `tsconfig.json`, and deliberately NOT in `vite.config.ts` — so a `src/` file importing it fails
+   * the build instead of shipping the harness into the browser bundle.
+   * `tests/config/testkit-alias.test.ts` pins all three halves. The name stays for plugins; it
+   * names the test kit package's source (`@rocketflare/kit-testkit`).
    */
-  '@testkit': path.resolve(import.meta.dirname, '../../packages/kit-testkit/src'),
+  {
+    find: /^@testkit\/(integration|unit|conformance(?:\/[\w/-]+)?|fixtures\/[\w-]+|setup\/[\w-]+)$/,
+    replacement: `${TESTKIT_SRC}/$1`,
+  },
   // Worker-only module: DurableObject / WorkflowEntrypoint base classes. Tests run under Node
   // (real Postgres, `app.request(req, env)` with the platform package's binding fakes), not
   // workerd. The stand-in is one of those fakes, found by its kit key wherever the package sits.
-  'cloudflare:workers': path.resolve(
-    import.meta.dirname,
-    '../..',
-    kitFile('kit-platform-cloudflare/testing/internal/cloudflare-workers')
-  ),
-}
+  {
+    find: 'cloudflare:workers',
+    replacement: path.resolve(
+      import.meta.dirname,
+      '../..',
+      kitFile('kit-platform-cloudflare/testing/internal/cloudflare-workers')
+    ),
+  },
+]
 
 /**
  * A remote target (`pnpm test` with `TEST_DATABASE_BRANCH` set, which sets

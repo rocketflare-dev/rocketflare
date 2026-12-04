@@ -19,7 +19,7 @@ import {
   withAppRoles,
   withCells,
   withProperties,
-} from '@rocketflare/kit-core/permissions/internal'
+} from '@rocketflare/kit-core/permissions/roles'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describeRoles } from '@testkit/conformance/roles'
 import { rolesImplementation } from './roles-host'

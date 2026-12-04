@@ -65,7 +65,7 @@ import {
   userSessions,
   users,
 } from '../../../schema'
-import { runMembershipEndedHooks } from '../../../units/internal/unit-hooks'
+import { runMembershipEndedHooks } from '../../../units/unit-hooks'
 import type { CoreUnit } from '../../../units/units'
 import { findUserByEmail } from '../../admission'
 import { findProviderLink } from '../../providers/oauth-providers'

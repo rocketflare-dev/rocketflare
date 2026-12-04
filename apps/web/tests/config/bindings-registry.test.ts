@@ -10,10 +10,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
-import type { EmailContext } from '@rocketflare/kit-core/email/internal/inbound'
 import type { AppContext, AppEnv, AppVariables } from '@rocketflare/kit-core/http/types'
-import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
-import type { TaskContext } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import type { DurableObjectBindings } from '@rocketflare/kit-sdk/events'
 import type { AnyServerPlugin } from '@rocketflare/kit-sdk/plugin-types'
 import type { PluginConfirmedUpload } from '@rocketflare/kit-sdk/uploads'
@@ -66,10 +63,8 @@ describe('the registered bindings', () => {
       Context<{ Bindings: Before; Variables: AppVariables }>
     >()
     expectTypeOf<AppContext['env']>().toEqualTypeOf<Before>()
-    // The kit's own dispatch contexts.
-    expectTypeOf<JobContext['env']>().toEqualTypeOf<Before>()
-    expectTypeOf<TaskContext['env']>().toEqualTypeOf<Before>()
-    expectTypeOf<EmailContext['env']>().toEqualTypeOf<Before>()
+    // The kit's own dispatch contexts (a job's, a cron task's, an email's) hand on the registered
+    // bindings too: kit-core's own test (`packages/kit-core/tests/config/dispatch-bindings.test.ts`).
     // The plugin-facing contexts: plugins in other repositories compile against these.
     expectTypeOf<PluginContext['env']>().toEqualTypeOf<Before>()
     expectTypeOf<RequestCtx['env']>().toEqualTypeOf<Before>()

@@ -6,9 +6,9 @@
  * the unit that owns the work declares it, and the service calls the units it is given.
  */
 
-import type { KitDatabase } from '../../db/client'
-import { asAppDatabase } from '../../db/client'
-import type { CoreUnit, MembershipEnded, TenantSuspendedContext } from '../units'
+import type { KitDatabase } from '../db/client'
+import { asAppDatabase } from '../db/client'
+import type { CoreUnit, MembershipEnded, TenantSuspendedContext } from './units'
 
 /** After the status write of a suspension, before its activity row and status hooks. */
 export async function runTenantSuspendedHooks(

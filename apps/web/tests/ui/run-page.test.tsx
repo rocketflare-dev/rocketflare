@@ -19,8 +19,6 @@ import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import { formatDuration, runWaitMs } from '@rocketflare/kit-ui/display/format'
 import { RUN_POLL_MS, runOwesAnswer, runPollInterval } from '@rocketflare/kit-ui/hooks/useAgents'
-import { websocketClient } from '@rocketflare/kit-ui/streams/internal/websocketClient'
-import { useWebSocketStore } from '@rocketflare/kit-ui/streams/internal/websocketStore'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -28,6 +26,7 @@ import { kitUi } from '@/ui/kit'
 import RunPage from '@/ui/pages/agents/RunPage'
 import {
   errorResponse,
+  fakeRealtimeSocket,
   IDS,
   makeSession,
   paged,
@@ -237,15 +236,14 @@ describe('runOwesAnswer / runPollInterval / formatDuration', () => {
 })
 
 describe('RunPage', () => {
-  beforeEach(() => {
+  let restoreSocket = () => {}
+  beforeEach(async () => {
     FakeSocket.instances = []
-    websocketClient.setFactory(url => new FakeSocket(url) as unknown as WebSocket)
+    restoreSocket = await fakeRealtimeSocket(url => new FakeSocket(url) as unknown as WebSocket)
   })
   afterEach(() => {
     cleanup()
-    websocketClient.disconnect()
-    websocketClient.setFactory(null)
-    useWebSocketStore.getState().reset()
+    restoreSocket()
     useToastStore.setState({ toasts: [] })
     vi.unstubAllGlobals()
   })
@@ -532,12 +530,13 @@ describe('RunPage', () => {
 })
 
 describe('the action panel', () => {
-  beforeEach(() => {
-    websocketClient.setFactory(url => new FakeSocket(url) as unknown as WebSocket)
+  let restoreSocket = () => {}
+  beforeEach(async () => {
+    restoreSocket = await fakeRealtimeSocket(url => new FakeSocket(url) as unknown as WebSocket)
   })
   afterEach(() => {
     cleanup()
-    websocketClient.setFactory(null)
+    restoreSocket()
     useToastStore.setState({ toasts: [] })
     vi.unstubAllGlobals()
   })

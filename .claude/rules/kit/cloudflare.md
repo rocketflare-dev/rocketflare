@@ -371,7 +371,7 @@ pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocket
 
 The tomls are patched at the **string level only**: `wrangler --update-config` refuses the
 commented TOML the kit ships and re-serialising through a TOML library drops every comment, so
-`packages/kit-tools/src/provision/internal/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
+`packages/kit-tools/src/provision/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
 different existing id refused unless `--force`) is the one writer of ids, `APP_URL`, `EMAIL_FROM`,
 the `routes` line and the database driver (`DATABASE_DRIVER` plus the `[[hyperdrive]]` block, added
 under `postgres` and removed under `neon`, in BOTH tomls — `pnpm provision cloudflare <env> --driver

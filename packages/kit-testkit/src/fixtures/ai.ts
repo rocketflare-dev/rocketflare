@@ -5,6 +5,11 @@
  * `aguiTypes` / `customEvents` let a test assert the SEQUENCE rather than a dozen literals.
  */
 
+import { AiError } from '@rocketflare/kit-ai/models/internal/errors'
+import {
+  overrideResolveChatForTests,
+  overrideResolveDecisionsForTests,
+} from '@rocketflare/kit-ai/models/internal/resolve'
 import type {
   ChatClient,
   ChatDelta,
@@ -21,6 +26,15 @@ import {
 } from '@rocketflare/kit-contracts/ai/agui'
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
+import type {
+  DecisionAnswers,
+  DecisionRequest,
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
+import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { databaseSpanStore } from '@rocketflare/kit-core/observability/internal/span-store'
+import { tracerFor, withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
+import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testHost } from './entry-points'
 
 /**
  * For a test of the tool loop ITSELF, run outside an agent: an admission that judges nothing and
@@ -168,6 +182,10 @@ export function sseResponse(chunks: string[], init: ResponseInit = {}): Response
   })
 }
 
+export type {
+  DecisionAnswers,
+  DecisionRequest,
+} from '@rocketflare/kit-contracts/ai/internal/decisions'
 /**
  * `scriptPlatformChat(env, turns)` scripts the PLATFORM chat model (the Workers AI fake), so a
  * request resolves a real chat client through the real seam. It lives with the binding fakes it
@@ -178,3 +196,75 @@ export {
   type PlatformChatTurn,
   scriptPlatformChat,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+/**
+ * A model call's failure, as a provider's fault is classified (`unavailable` is retried, `auth`
+ * is not): what a scripted turn's `error` throws to stand in for a provider falling over.
+ */
+export { AiError }
+
+/**
+ * Every chat model the code under test resolves (`resolveChat`: chat, agents, the decisions
+ * fallback's callers) is `client()` — a tenant's own key, model `fake-model`, read at each call, so
+ * a test swaps the client between steps. A null client fails the way a missing key does (an
+ * `auth` `AiError`). Holds for the rest of the file; the test kit's api setup resets it after.
+ * For a model reached through the platform binding instead, `scriptPlatformChat`.
+ */
+export function scriptChatClient(client: () => ChatClient | null): void {
+  overrideResolveChatForTests(async () => {
+    const current = client()
+    if (!current) throw new AiError('auth', 'anthropic_compatible', 'no client scripted')
+    return {
+      client: current,
+      provider: 'anthropic_compatible',
+      model: 'fake-model',
+      source: 'tenant',
+      billedToPlatform: false,
+      maxOutputTokens: 2048,
+    }
+  })
+}
+
+/**
+ * Every typed decision the code under test asks (`ctx.decide`, the decisions engine) is answered
+ * by `decide`, as the platform's decisions model (`jev-1.13.0`, 40 tokens in and 4 out per ask).
+ * Throw from `decide` to fail an ask. Holds for the rest of the file; reset after, as above.
+ */
+export function scriptDecisions(decide: (request: DecisionRequest) => DecisionAnswers): void {
+  overrideResolveDecisionsForTests(async () => ({
+    client: {
+      provider: 'typesafe',
+      method: 'typesafe',
+      ask: async (request: DecisionRequest) => ({
+        answers: decide(request),
+        usage: { inputTokens: 40, outputTokens: 4 },
+        model: 'jev-1.13.0',
+      }),
+    },
+    provider: 'typesafe',
+    model: 'jev-latest',
+    method: 'typesafe',
+    source: 'platform',
+  }))
+}
+
+/**
+ * A finished chat trace for one person in one organisation, stored as a request's is (its spans
+ * in `ai_spans`): what the traces pages and the CLI's `traces` command read. Returns its trace id.
+ */
+export async function seedChatTrace(
+  db: KitDatabase,
+  env: TestEnv,
+  trace: { tenantId: string; userId?: string; input?: string }
+): Promise<string> {
+  const tracer = tracerFor(testHost.config(env), { store: databaseSpanStore(db) })
+  let traceId = ''
+  await withAgentTrace(
+    'chat',
+    { tracer, tenantId: trace.tenantId, userId: trace.userId, input: trace.input ?? 'hi' },
+    async t => {
+      traceId = t.traceId
+    }
+  )
+  await tracer.flush()
+  return traceId
+}

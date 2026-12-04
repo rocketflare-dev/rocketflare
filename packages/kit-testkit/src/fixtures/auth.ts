@@ -9,18 +9,21 @@ import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registr
 import { apiKeyPrefix, generateApiKey, hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import type { KitDatabase } from '@rocketflare/kit-core/db/client'
+import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import {
   apiKeys,
   type NewApiKey,
   type NewTenant,
   type NewUser,
+  teamInvitations,
   tenants,
   tenantUsers,
   userSessions,
   users,
 } from '@rocketflare/kit-core/schema'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testHost } from './entry-points'
 import { testApp } from './test-app'
 
 /** The session cookie's name — the auth module's export, re-exported for test convenience. */
@@ -208,4 +211,50 @@ export async function seedTestFixtures(db: KitDatabase): Promise<TestSeed> {
     apiKey: key,
     sessionToken,
   }
+}
+
+/**
+ * An invitation to `tenantId` for `email`, as the invite route writes one: the token stored as
+ * its hash, the raw token returned (what the invitation link carries). Sent an hour ago by
+ * default, so it is outside the resend cool-down; expires in a day.
+ */
+export async function createTestInvitation(
+  db: KitDatabase,
+  invitation: {
+    tenantId: string
+    email: string
+    invitedByUserId: string
+    role?: (typeof teamInvitations.$inferInsert)['role']
+    lastSentAt?: Date
+  }
+): Promise<{ id: string; token: string }> {
+  const token = randomToken(32)
+  const [row] = await db
+    .insert(teamInvitations)
+    .values({
+      tenantId: invitation.tenantId,
+      email: invitation.email.toLowerCase(),
+      role: invitation.role ?? 'member',
+      tokenHash: await hashToken(token),
+      invitedByUserId: invitation.invitedByUserId,
+      expiresAt: new Date(Date.now() + DAY_MS),
+      lastSentAt: invitation.lastSentAt ?? new Date(Date.now() - 60 * 60 * 1000),
+    })
+    .returning({ id: teamInvitations.id })
+  if (!row) throw new Error('createTestInvitation: insert returned no row')
+  return { id: row.id, token }
+}
+
+/**
+ * Turn feature `key` on or off for one organisation, as a global admin's override does (`byUserId`
+ * is who set it). The flag must be one the app's units declare.
+ */
+export async function setTestFeature(
+  db: KitDatabase,
+  key: string,
+  tenantId: string,
+  enabled: boolean,
+  byUserId: string
+): Promise<void> {
+  await setTenantOverride(db, testHost.contracts, key as never, tenantId, enabled, byUserId)
 }

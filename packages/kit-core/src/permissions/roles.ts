@@ -68,6 +68,12 @@ import {
 } from './conditions'
 
 /**
+ * A condition's value that names the person acting (`{ requestedByUserId: actorRef('userId') }`):
+ * what a cell's `when` compares a record's field with, for an app's own cells (`withCells`).
+ */
+export { type ActorRef, actorRef } from './conditions'
+
+/**
  * One rule of a cell: actions, held on every record (no `when`), on the records a condition
  * matches, or (on the roster) over the named fields only.
  */

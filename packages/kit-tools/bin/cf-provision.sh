@@ -8,7 +8,7 @@
 #
 #   <staging|production>  which toml the ids belong to (wrangler.staging.toml / wrangler.toml)
 #   [app-name]            worker base name; defaults to `name` in wrangler.toml
-#   --apply               write the ids into the toml through packages/kit-tools/src/provision/internal/patch-toml.ts
+#   --apply               write the ids into the toml through packages/kit-tools/src/provision/patch-toml.ts
 #                         (byte-preserving; a DIFFERENT existing id is refused unless --force)
 #   --force               with --apply: overwrite a different existing id
 #
@@ -283,7 +283,7 @@ EOF
 if [ "$APPLY" = "1" ]; then
   FORCE_FLAG=""; [ "$FORCE" = "1" ] && FORCE_FLAG="--force"
   # shellcheck disable=SC2086
-  pnpm exec tsx ../../packages/kit-tools/src/provision/internal/patch-toml.ts "$TOML" ${PATCH_ARGS[@]+"${PATCH_ARGS[@]}"} $FORCE_FLAG
+  pnpm exec tsx ../../packages/kit-tools/src/provision/patch-toml.ts "$TOML" ${PATCH_ARGS[@]+"${PATCH_ARGS[@]}"} $FORCE_FLAG
 fi
 
 cat <<EOT

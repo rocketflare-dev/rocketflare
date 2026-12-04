@@ -13,8 +13,8 @@
  *   kit-internal module of any package: an upgrade may change those freely. A test that needs one
  *   uses a public entry, moves to the package it really tests, or gets a public test kit fixture.
  *   The files that still do are the shrinking baseline
- *   (`fixtures/app-internal-imports-baseline.json`): it never grows, and an entry no longer needed
- *   fails until it is removed.
+ *   (`fixtures/app-internal-imports-baseline.json`), each named with its reason: it never grows,
+ *   and an entry no longer needed fails until it is removed.
  *
  * Every import is read: static, dynamic and `vi.mock`-style. The kit repository's own white-box
  * tests (`apps/web/tests/kit-only/`) are not held to it: a copy never has them.
@@ -49,8 +49,13 @@ const EXCEPTIONS: Record<string, string> = {}
  * the rule was written. It only shrinks (a fixed import is deleted from it, never added).
  */
 const BASELINE_FILE = path.join(import.meta.dirname, 'fixtures/app-internal-imports-baseline.json')
+const SURVIVORS = (
+  JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as {
+    survivors: Record<string, { reason: string; imports: string[] }>
+  }
+).survivors
 const BASELINE = new Set<string>(
-  (JSON.parse(readFileSync(BASELINE_FILE, 'utf8')) as { imports: string[] }).imports
+  Object.entries(SURVIVORS).flatMap(([file, s]) => s.imports.map(target => `${file} -> ${target}`))
 )
 
 const MOCKS = /vi\.(?:mock|doMock|unmock|importActual|importMock)\(\s*['"]([^'"]+)['"]/g
@@ -161,8 +166,13 @@ describe('what a test may import of the kit packages', () => {
     const seen = new Set(problems.map(p => `${p.file} -> ${p.target}`))
     const stale = [...BASELINE].filter(key => !seen.has(key))
     expect(stale, 'fixed: delete these lines from the baseline').toEqual([])
-    // 148 imports in 41 files when it was written; it may only be lower.
-    expect(BASELINE.size).toBeLessThanOrEqual(148)
+    // Each survivor says why it is still there.
+    for (const [file, { reason }] of Object.entries(SURVIVORS))
+      expect(reason.length, `${file}: a reason`).toBeGreaterThan(40)
+    // 148 imports in 41 files when it was written, 17 in 7 when the app's tests were moved to
+    // their packages or given public fixtures; it may only be lower.
+    expect(BASELINE.size).toBeLessThanOrEqual(17)
+    expect(Object.keys(SURVIVORS).length).toBeLessThanOrEqual(7)
   })
 
   it('finds each planted violation, and only those', () => {

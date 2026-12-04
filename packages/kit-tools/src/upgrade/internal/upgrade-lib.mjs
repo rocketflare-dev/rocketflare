@@ -443,7 +443,7 @@ export function isDeployable(manifest, tomls) {
   }
 }
 
-/** The shape `packages/kit-tools/src/provision/internal/patch-toml.ts` fills in: `<KV_FOO_ID>`. */
+/** The shape `packages/kit-tools/src/provision/patch-toml.ts` fills in: `<KV_FOO_ID>`. */
 export const PLACEHOLDER_RE = /<[A-Z0-9_]+>/
 
 // ---------------------------------------------------------------- classification

@@ -121,6 +121,19 @@ export const PLUGIN_ROOTS = [
 /** Where `@testkit/*` resolves: the test kit package's source. */
 const TESTKIT_SRC = `${PACKAGES_DIR}/kit-testkit/src`
 
+/**
+ * The test kit's public entries, what `@testkit/<entry>` may name: the harness, the context
+ * builders, the conformance suites, the fixtures and the setup files (the same set the app's
+ * tsconfig and vitest alias resolve). Its `internal/` and its private modules are not among them.
+ */
+export const TESTKIT_PUBLIC_ENTRIES = [
+  'integration',
+  'unit',
+  'conformance',
+  'fixtures',
+  'setup',
+].map(entry => `${TESTKIT_SRC}/${entry}`)
+
 /** The plugin roots that are workspace packages: their entries sit under `src/`. */
 const PACKAGE_PLUGIN_ROOTS = new Set([`${PACKAGES_DIR}/plugin-`])
 
@@ -151,8 +164,9 @@ export const DECLARED_ENTRIES = [
   // The TEST kit: `@testkit/integration` is the harness (a real database, the real app, the real
   // provider tree), `@testkit/unit` the context builders. A plugin's tests were out of scope for
   // this rule only because there was nowhere to point them; there is now. The alias names the
-  // test kit's package source (no stub at its old folder, `apps/web/tests/kit`).
-  `${PACKAGES_DIR}/kit-testkit/src`,
+  // test kit's package source (no stub at its old folder, `apps/web/tests/kit`), and only its
+  // public entries: its `internal/` and private modules are not a plugin's to import.
+  ...TESTKIT_PUBLIC_ENTRIES,
   // Every shared contract module — the package is the contract, and a plugin's own schemas are
   // built out of it.
   'packages/shared/src',
@@ -168,7 +182,7 @@ export const DECLARED_ENTRIES = [
 export const DECLARED_PACKAGE_ENTRIES = [
   `${PACKAGES_DIR}/kit-sdk/src`,
   `${PACKAGES_DIR}/kit-contracts/src`,
-  `${PACKAGES_DIR}/kit-testkit/src`,
+  ...TESTKIT_PUBLIC_ENTRIES,
   `${PACKAGES_DIR}/kit-cli/src/plugins/api`,
   `${PACKAGES_DIR}/kit-cli/src/plugins/types`,
 ]

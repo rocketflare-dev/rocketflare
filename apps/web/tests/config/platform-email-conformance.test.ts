@@ -7,13 +7,16 @@
  * host opens no database: the handler touches none.
  */
 
-import type { EmailHandler } from '@rocketflare/kit-core/email/internal/inbound'
 import type { InboundEmail } from '@rocketflare/kit-core/platform/types'
-import { MemoryInboundEmail } from '@rocketflare/kit-core/testing/internal/email'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { emailHandler } from '@rocketflare/kit-platform-cloudflare/email'
-import { MemoryForwardableEmail } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createExecutionContext, createTestEnv } from '@rocketflare/kit-testkit/fixtures/bindings'
+import type { EmailHandler } from '@rocketflare/kit-sdk/email'
+import {
+  createExecutionContext,
+  createTestEnv,
+  MemoryForwardableEmail,
+} from '@rocketflare/kit-testkit/fixtures/bindings'
+import { MemoryInboundEmail } from '@rocketflare/kit-testkit/unit'
 import {
   type DeliveredEmail,
   describeEmail,

@@ -5,10 +5,10 @@
  * the barrel leaves the barrel holding `undefined`, and every registry that read the list at import
  * crashed with "Cannot read properties of undefined (reading 'shared')". Two halves:
  *
- * - no module on the job, cron or email path — the kit's, the app's host and its registries — nor
- *   on the grants, features, Home and upload-target path, nor on the hooks and event-subscriber
- *   path, reads a unit list when it is imported: they are imported here while reading the list
- *   throws;
+ * - none of the app's own modules on the dispatch, grants, hooks and route paths (its kit, its
+ *   routes, its unit lists, its plugin API) reads a unit list when it is imported: they are
+ *   imported here while reading the list throws (the kit's modules are kit-core's test,
+ *   `packages/kit-core/tests/config/units-import-order.test.ts`);
  * - a list with an `undefined` entry fails where the list is read, naming the list and the
  *   position (`UnitListError`), not in whichever registry reads it first.
  */
@@ -32,122 +32,22 @@ afterEach(() => {
   state.plugins = []
 })
 
-describe('the dispatch path', () => {
+describe("the app's modules", () => {
   it('reads no unit list at import', async () => {
     state.readAtImport = true
     await expect(
       Promise.all([
-        import('@rocketflare/kit-core/jobs/internal/scheduled'),
-        import('@rocketflare/kit-core/jobs/internal/consumer'),
-        import('@rocketflare/kit-core/email/internal/inbound'),
-        import('@rocketflare/kit-core/unit'),
-        import('@rocketflare/kit-ai/unit'),
-        import('@rocketflare/kit-agents/unit'),
-        import('@rocketflare/kit-mcp/unit'),
-        import('@rocketflare/kit-platform-cloudflare/queue'),
-        import('@rocketflare/kit-platform-cloudflare/scheduled'),
-        import('@rocketflare/kit-platform-cloudflare/email'),
         import('@/kit'),
-      ])
-    ).resolves.toHaveLength(11)
-  })
-})
-
-describe('the grants, features, Home and upload-target path', () => {
-  it('reads no unit list at import', async () => {
-    state.readAtImport = true
-    await expect(
-      Promise.all([
-        import('@rocketflare/kit-core/permissions/internal/abilities'),
-        import('@rocketflare/kit-core/features/internal/resolve'),
-        import('@rocketflare/kit-core/http/middleware/units'),
-        import('@rocketflare/kit-core/http/middleware/auth'),
-        import('@rocketflare/kit-core/org/internal/domain-grants'),
-        import('@rocketflare/kit-core/org/internal/domain-settings'),
-        import('@rocketflare/kit-core/org/domain-grant-admin'),
-        import('@rocketflare/kit-core/features/internal/features'),
-        import('@rocketflare/kit-core/permissions/internal/member-ability'),
-        import('@rocketflare/kit-core/home/home'),
-        import('@rocketflare/kit-ai/chat/internal/home-sections'),
-        import('@rocketflare/kit-ai/knowledge/documents/internal/upload-target'),
-        import('@rocketflare/kit-core/files/upload-targets'),
-        import('@rocketflare/kit-core/files/uploads'),
-        import('@rocketflare/kit-mcp/internal/caller'),
         import('@/api/routes/home'),
         import('@/api/routes/domain-grants'),
-      ])
-    ).resolves.toHaveLength(17)
-  })
-})
-
-describe('the hooks and event-subscriber path', () => {
-  it('reads no unit list at import', async () => {
-    state.readAtImport = true
-    await expect(
-      Promise.all([
-        import('@rocketflare/kit-core/events/internal/subscribers'),
-        import('@rocketflare/kit-core/events/internal/emit'),
-        import('@rocketflare/kit-core/events/internal/event-deliver'),
-        import('@rocketflare/kit-core/org/internal/tenant-purge'),
-        import('@rocketflare/kit-core/units/internal/unit-hooks'),
-        import('@rocketflare/kit-core/org/internal/tenant-creation'),
-        import('@rocketflare/kit-core/admin/internal/admin'),
-        import('@rocketflare/kit-core/admin/admin-console'),
-        import('@rocketflare/kit-core/org/members'),
-        import('@rocketflare/kit-core/identity/idp/internal/idp-tenancy'),
-        import('@rocketflare/kit-core/identity/admission'),
-        import('@rocketflare/kit-core/org/tenant-admin'),
-        import('@rocketflare/kit-agents/runs/triggers'),
-        import('@rocketflare/kit-core/identity/sign-in/oauth-sign-in'),
-        import('@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'),
-        import('@rocketflare/kit-core/identity/sign-in/dev-login'),
         import('@/api/routes/admin'),
         import('@/api/routes/members'),
         import('@/api/routes/tenants'),
-        import('@rocketflare/kit-core/identity/idp/identity-events-router'),
-      ])
-    ).resolves.toHaveLength(20)
-  })
-})
-
-describe('the app and the readers that take the list', () => {
-  it('reads no unit list at import', async () => {
-    state.readAtImport = true
-    await expect(
-      Promise.all([
         import('@/api/index'),
-        import('@rocketflare/kit-core/http/api-prefixes'),
-        import('@rocketflare/kit-core/http/middleware/public-sites'),
-        import('@rocketflare/kit-ai/prompts/internal/registry'),
-        import('@rocketflare/kit-agents/budgets/budgets'),
-        import('@rocketflare/kit-ai/prompts/prompt-admin'),
-        import('@rocketflare/kit-ai/models/agent-models'),
-        import('@rocketflare/kit-ai/knowledge/tools'),
-        import('@rocketflare/kit-ai/tool-loop/internal/egress'),
-        import('@rocketflare/kit-ai/chat/chat-turn'),
-        import('@rocketflare/kit-ai/knowledge/documents/internal/contextualize'),
-        import('@rocketflare/kit-ai/knowledge/documents/ingest'),
-        import('@rocketflare/kit-ai/knowledge/documents/documents'),
-        import('@rocketflare/kit-agents/governance/autonomy-limits'),
-        import('@rocketflare/kit-agents/governance/inventory'),
-        import('@rocketflare/kit-agents/runtime/internal/runtime'),
-        import('@rocketflare/kit-agents/runtime/internal/replay'),
-        import('@rocketflare/kit-agents/runs/internal/runs'),
-        import('@rocketflare/kit-ai/knowledge/facts/internal/registry'),
-        import('@rocketflare/kit-ai/knowledge/facts/internal/extract'),
-        import('@rocketflare/kit-ai/knowledge/facts/internal/facts-read'),
-        import('@rocketflare/kit-ai/knowledge/facts/internal/review'),
-        import('@rocketflare/kit-ai/knowledge/facts/internal/lookup'),
-        import('@rocketflare/kit-mcp/internal/tools'),
-        import('@rocketflare/kit-mcp/admin'),
-        import('@rocketflare/kit-agents/runtime/internal/agent-run-body'),
         import('@/plugins/api'),
-        import('@rocketflare/kit-sdk/knowledge'),
-        import('@rocketflare/kit-sdk/chat'),
-        import('@rocketflare/kit-sdk/http'),
         import('@/units/app-units'),
       ])
-    ).resolves.toHaveLength(31)
+    ).resolves.toHaveLength(9)
   })
 })
 
@@ -167,25 +67,6 @@ describe('an undefined unit', () => {
     state.plugins = undefined
     expect(() => serverUnits.map(u => u.id)).toThrow(
       /^serverPlugins \(src\/plugins\/server\.ts\) is undefined\./
-    )
-  })
-
-  it('stops a cron tick before any task runs', async () => {
-    const { dispatchScheduled } = await import('@rocketflare/kit-core/jobs/internal/scheduled')
-    const { kit } = await import('@/kit')
-    state.plugins = [undefined]
-    const inv = {
-      env: {},
-      config: {},
-      platform: {},
-      openDatabase: () => {
-        throw new Error('no task may run')
-      },
-      waitUntil: () => {},
-      closeWhenSettled: async () => {},
-    }
-    await expect(dispatchScheduled(kit, inv as never, '0 4 * * *')).rejects.toThrow(
-      /serverPlugins \(src\/plugins\/server\.ts\)\[0\] is undefined/
     )
   })
 })

@@ -1577,11 +1577,11 @@
   },
   {
     "from": "apps/web/tests/api/schema-supplements.test.ts",
-    "to": "apps/web/tests/api/schema-supplements.test.ts",
-    "home": "app",
-    "kind": "left",
+    "to": "packages/kit-core/tests/api/schema-supplements.test.ts",
+    "home": "kit-core",
+    "kind": "host",
     "rule": "named",
-    "reason": "left for the SQL supplements slice, which owns this test and its module"
+    "reason": "the SQL supplements, applied by the migrator"
   },
   {
     "from": "apps/web/tests/api/security/agent-run-budget-accounting.test.ts",
@@ -5238,5 +5238,101 @@
     "kind": "unit",
     "rule": "subject",
     "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/config/bindings-registry.test.ts",
+    "to": "packages/kit-core/tests/config/dispatch-bindings.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: kit-core's dispatch contexts hand on the registered bindings"
+  },
+  {
+    "from": "apps/web/tests/config/runtime-names.test.ts",
+    "to": "packages/kit-core/tests/config/runtime-names.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: the names kit-core derives from the slug"
+  },
+  {
+    "from": "apps/web/tests/config/units-import-order.test.ts",
+    "to": "packages/kit-core/tests/config/units-import-order.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: the kit's unit modules' import order"
+  },
+  {
+    "from": "apps/web/tests/config/plugins.test.ts",
+    "to": "packages/kit-core/tests/config/plugin-login-methods.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: a plugin's login methods"
+  },
+  {
+    "from": "apps/web/tests/config/tool-egress.test.ts",
+    "to": "packages/kit-ai/tests/config/tool-egress.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: a tool's egress, read and enforced"
+  },
+  {
+    "from": "apps/web/tests/config/tool-governance.test.ts",
+    "to": "packages/kit-ai/tests/config/tool-governance.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: autonomy tiers, the trifecta and maxAutonomy"
+  },
+  {
+    "from": "apps/web/tests/config/tool-governance.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-check-governance.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: plugin check's governance findings"
+  },
+  {
+    "from": "apps/web/tests/config/wrangler-parity.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-resources-parity.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: the toml rules for a plugin's platform resources"
+  },
+  {
+    "from": "apps/web/tests/config/run-timeline.test.ts",
+    "to": "packages/kit-ui/tests/config/run-fields.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: the run pages' field helpers"
+  },
+  {
+    "from": "apps/web/tests/config/agent-directory.test.ts",
+    "to": "packages/kit-agents/tests/config/agent-directory.test.ts",
+    "home": "kit-agents",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: a hand-built agent directory driving the services"
+  },
+  {
+    "from": "apps/web/tests/api/agent-recordings.test.ts",
+    "to": "packages/kit-agents/tests/config/version-bump.test.ts",
+    "home": "kit-agents",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: when a recorded run needs a version bump"
+  },
+  {
+    "from": "apps/web/tests/api/agent-replay.test.ts",
+    "to": "packages/kit-agents/tests/config/replay-diff.test.ts",
+    "home": "kit-agents",
+    "kind": "unit",
+    "rule": "split",
+    "reason": "the kit half of the app test, split off: agent replay's pure half"
   }
 ]

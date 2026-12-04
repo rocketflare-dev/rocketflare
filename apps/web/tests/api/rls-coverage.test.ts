@@ -7,11 +7,7 @@
  */
 
 import { rows as resultRows } from '@rocketflare/kit-core/db/client'
-import {
-  APP_ROLE,
-  RLS_EXCLUDED_TABLES,
-  RLS_REVOKED_TABLES,
-} from '@rocketflare/kit-core/db/internal/rls'
+import { APP_ROLE, RLS_EXCLUDED_TABLES, RLS_REVOKED_TABLES } from '@rocketflare/kit-core/schema'
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { sql } from 'drizzle-orm'

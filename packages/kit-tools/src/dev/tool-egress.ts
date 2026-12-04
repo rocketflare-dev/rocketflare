@@ -17,6 +17,11 @@ import type { ToolSourceUnit } from '@rocketflare/kit-ai/tool-loop/internal/cont
 import { readToolEgress, stubToolContext } from '@rocketflare/kit-ai/tool-loop/internal/egress'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { ConfigLoader } from '@rocketflare/kit-core/platform/host'
+import {
+  egressProblems,
+  governanceProblems,
+  unitToolDeclarations,
+} from '../plugins/internal/plugin-lib.mjs'
 
 /** What the report reads from the app: its units, its contracts, its config loader and its agents. */
 export interface ToolEgressApp {
@@ -43,4 +48,55 @@ export async function toolEgressReport(app: ToolEgressApp) {
     })
   )
   return { ...report, governance }
+}
+
+/** One problem `pnpm plugin check` raises over the app's tools: `fail` fails the check. */
+export interface ToolProblem {
+  readonly severity: 'fail' | 'warn'
+  /** `<unit>:egress:<tool>`, `<unit>:trifecta` or `<unit>:autonomy:<agent>`, as the check prints it. */
+  readonly id: string
+  /** The unit's source, where the fix goes. */
+  readonly file: string
+  readonly problem: string
+  readonly fix: string
+}
+
+/**
+ * The tool problems `pnpm plugin check` raises, read in-process over the app its caller hands in:
+ * `egress`, each tool with no `egress` answer (`fail`); `governance`, each tool set that breaks the
+ * trifecta (`fail`) and each agent whose `maxAutonomy` is below the tools it is offered (`warn`).
+ * Both read the values each unit's `tools(ctx)` returns and, for a builder the stub context could
+ * not call (`unreadable`), the plugin's or domain's own `defineTool` calls under `repoRoot`. What an
+ * app's conformance tests assert empty, so the gate fails where the check would.
+ */
+export async function toolProblems(
+  app: ToolEgressApp,
+  repoRoot: string
+): Promise<{
+  egress: ToolProblem[]
+  governance: ToolProblem[]
+  unreadable: { kind: string; unit: string; error: string }[]
+}> {
+  const report = await toolEgressReport(app)
+  const declarations = unitToolDeclarations(
+    repoRoot,
+    app.units.map(u => ({ kind: u.kind, id: u.id }))
+  )
+  return {
+    egress: egressProblems(report, declarations).map(p => ({
+      severity: p.severity,
+      id: p.kind === 'egress' ? `${p.unit}:egress:${p.tool}` : `${p.unit}:${p.kind}`,
+      file: p.file,
+      problem: p.problem,
+      fix: p.fix,
+    })),
+    governance: governanceProblems(report, declarations).map(p => ({
+      severity: p.severity,
+      id: p.id,
+      file: p.file,
+      problem: p.problem,
+      fix: p.fix,
+    })),
+    unreadable: report.unreadable,
+  }
 }

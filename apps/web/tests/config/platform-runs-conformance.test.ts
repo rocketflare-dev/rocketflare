@@ -8,11 +8,10 @@
  */
 
 import type { RunEngine } from '@rocketflare/kit-core/platform/types'
-import { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
 import { cloudflareStep } from '@rocketflare/kit-platform-cloudflare/step'
-import { workflowStepOf } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
-import { createTestEnv, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { createTestEnv, stubs, workflowStepOf } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { RecordingRunEngine } from '@rocketflare/kit-testkit/unit'
 import { describeRuns, type RunsImplementation } from '@testkit/conformance/platform/runs'
 import { loadConfig } from '@/config'
 

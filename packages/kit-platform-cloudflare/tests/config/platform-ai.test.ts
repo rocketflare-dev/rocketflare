@@ -172,8 +172,8 @@ const ts_ = { match: /\.ts$/ }
 const CORE_JOB_HANDLERS = [
   'kit-core/activity/activity-record',
   'kit-core/email/email-send',
-  'kit-core/events/internal/event-deliver',
-  'kit-core/org/internal/tenant-purge',
+  'kit-core/events/event-deliver',
+  'kit-core/org/tenant-purge',
 ].map(key => kitFile(key))
 
 /**

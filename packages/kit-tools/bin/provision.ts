@@ -85,18 +85,6 @@ import {
 } from '../src/provision/config'
 import { parseEnvFile } from '../src/provision/env-file'
 import {
-  type DatabaseDriver,
-  DEFAULT_LOCAL_CONNECTION_STRING,
-  type EmailSender,
-  hasSendEmailBlock,
-  hyperdrivePlaceholder,
-  patchTomlFile,
-  readDatabaseDriver,
-  readEmailSender,
-  readTomlString,
-  tomlPlaceholders,
-} from '../src/provision/internal/patch-toml'
-import {
   type PluginResources,
   parseHostsVar,
   pluginBindingBlocks,
@@ -115,6 +103,18 @@ import {
   pickRole,
   toPooledNeonUrl,
 } from '../src/provision/neon'
+import {
+  type DatabaseDriver,
+  DEFAULT_LOCAL_CONNECTION_STRING,
+  type EmailSender,
+  hasSendEmailBlock,
+  hyperdrivePlaceholder,
+  patchTomlFile,
+  readDatabaseDriver,
+  readEmailSender,
+  readTomlString,
+  tomlPlaceholders,
+} from '../src/provision/patch-toml'
 import { r2BucketBlocks, uploadCorsPolicy, uploadVars } from '../src/provision/r2-uploads'
 import { redact } from '../src/provision/redact'
 import {

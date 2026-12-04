@@ -26,7 +26,7 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/jobs/internal/consumer',
     'kit-core/jobs/internal/scheduled',
     'kit-core/email/internal/inbound',
-    'kit-core/events/internal/event-deliver',
+    'kit-core/events/event-deliver',
     'kit-agents/runs/run-actor',
   ],
   personActor: [

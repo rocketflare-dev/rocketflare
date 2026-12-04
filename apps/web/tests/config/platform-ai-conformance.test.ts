@@ -7,13 +7,10 @@
  */
 
 import type { ModelRuntime } from '@rocketflare/kit-core/platform/types'
-import { RecordingModelRuntime } from '@rocketflare/kit-core/testing/internal/models'
 import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platform'
-import {
-  RecordingAi,
-  scriptPlatformChat,
-} from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { createTestEnv, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { scriptPlatformChat } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestEnv, RecordingAi, stubs } from '@rocketflare/kit-testkit/fixtures/bindings'
+import { RecordingModelRuntime } from '@rocketflare/kit-testkit/unit'
 import { type AiImplementation, describeAi } from '@testkit/conformance/platform/ai'
 import { loadConfig } from '@/config'
 
