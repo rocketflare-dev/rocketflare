@@ -2210,6 +2210,14 @@ shown, file by file, before the move (S2) runs.
   guidance file is left alone with a diff; `kit.repo` must be the kit's GitHub URL or two app
   tests fail; `.rocketflare.json` `format: 1` not added; renamed files, a removed package and
   multi-release jumps tested on fixtures only or not at all. An independent review follows.
+- **B2 S10, docs, merged (2026-12-04, `kit/b2-docs`):** CONCEPTS §13 rewritten as "The kit and
+  the app"; `KIT.md`, the per-directory guidance, rules, the `rf-*` skills (`rf-upgrade` for
+  1.x, `rf-how-do-i` on the four levels and tests), the twelve READMEs, CONTRIBUTING (ledger,
+  then manifest, then checks) and 118 unreleased fragments brought to the packaged tree. New
+  guard `apps/web/tests/kit-only/doc-references.test.ts`: a missing path, a broken link or an
+  undefined pnpm script in tracked Markdown fails (58 hits before, 0 after). Open:
+  `kit:release`'s `app_steps` rule has one registered step the 1.x upgrader cannot run; some
+  Phase A fragments still read as 0.x ports; `KIT.md` is 286 lines against a 200-line target.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
