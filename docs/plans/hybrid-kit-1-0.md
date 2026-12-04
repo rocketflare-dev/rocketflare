@@ -2338,6 +2338,17 @@ shown, file by file, before the move (S2) runs.
   One of four gates still failed, at load 39, with 28 timeouts in one minute, cause not
   proved; the suspect is a new Postgres connection per request in the test stand-in for
   Hyperdrive. Reported, not changed: an agent run makes about 65 queries.
+- **B3 P5 merged (2026-12-04, `kit/b3-p5`):** `pnpm plugin convert <id>`
+  (`packages/kit-tools/bin/plugin-convert.mjs`, library in `src/plugins/convert/`): a plan by
+  default; exit 3 when items are left for the author, each with its kind and fix. The example
+  converts with 0 items left and typechecks alone with 0 errors (a kit-only test does it in a
+  scratch copy; the conversion itself is not committed until P7). Four public plugins
+  converted in scratch clones: every file placed, 3 to 16 items left each (app-written
+  members, the missing assembly, engine/scaffold crossings); none runs its tests until its
+  author writes the assembly files. `allTables` is name-only in the API table. New public
+  names: `KitSchema`, `KitConfig` (kit-sdk types) and five knowledge-resolver exports. Chosen:
+  scaffold tests stay at `apps/web/src/plugins/<id>/tests/`; convert writes no `release.json`.
+  Left for P6/P7: `pluginRoots` and eight tests still know only tree plugins.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
