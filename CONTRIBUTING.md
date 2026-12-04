@@ -613,6 +613,7 @@ node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since
 node scripts/replant.mjs carry <worktree> [--apply] [--only <seam>] [--json]  # phase 3: the mechanical carries
 node scripts/replant.mjs guidance <worktree> [--apply]    # the copy's own guidance text, to its 1.0 homes
 node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, sorted by their 1.0 homes
+node scripts/replant.mjs plugins <worktree> [--apply] [--check] [--plugin-source <dir>]...  # the copy's plugins
 ```
 
 - **What plant writes.** A branch `replant/<version>` from the copy's `main`, checked out in a
@@ -674,6 +675,38 @@ node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, so
   commit once with a `Replant-Item` trailer per finished item, record every item in the state, and
   write nothing on a second run. The rule tables are the headers of
   `scripts/replant/guidance-lib.mjs` and `scripts/replant/tests-sort-lib.mjs`.
+- **Plugins** (`plugins`, after the carries, the rewrite and the guidance): every plugin the copy's
+  committed `.rocketflare.json` records, by origin (`pluginOrigin` in `classify.mjs`, the one rule
+  the inventory reads too: the kit's when the pin's manifest lists it or its repository is the
+  kit's; the app's own when its `source.repo` is one of the copy's own remotes, or absent, `local`
+  or `.`, since 0.x `plugin add` recorded an app's plugin like any other; else published). The
+  kit's reference plugin is 1.0's package, put there or removed by the plant; each copy edit to it
+  is an item naming its 1.0 home. A published plugin keeps its tree shape: a file the inventory
+  found unchanged is written as 1.0's `plugin add` writes the release (the release's text through
+  1.0's rename, read from the `--plugin-source` clone), so its next `plugin upgrade` sees no edit;
+  an edited file keeps the copy's bytes with the names 0.x's rename gave the app given back by
+  rule (the rewriter's `reverseNames`: `@<slug>/…`, `<slug>-light`/`-dark`, the other fixed names)
+  and is a deferred `plugin-edit` item, its diff under `.upgrade/replant-<v>/plugins/<id>/`. Without
+  a clone the plugin is one `plugin-not-compared` item. A later release of it that is a plugin
+  package is a deferred `plugin-package-major` item naming `pnpm plugin upgrade <id> --to <v>`,
+  run once the replant is merged: the surface record (`source.repo`, `subdir`, `commit`) and the
+  tree at its paths are what that command's refusal reads. The app's own plugin goes through the
+  import rewriter (`planRewrite({ plugins })`, which returns the texts and writes nothing) and is
+  recorded `appOwned: true`. Every plugin's barrel lines are written with the plugin command's
+  `addBarrelLine`, its surface record carried, and its dependencies and bindings checked (`carry`
+  brought them; a missing one is an item). A server test of the plugin that enters its own code
+  gains `import '@/plugins/api/peers'` first (a deferred `plugin-test-order` item): 1.0's test kit
+  loads the app only when a test asks, and a test entering the plugin first reads the server barrel
+  half-imported (`UnitListError`). One commit per plugin, `Replant-Phase: plugins/<id>` and
+  `Replant-Item` the inventory's plugin id (the last also finishing the barrel files the inventory
+  listed as edited). Then, once the worktree is installed with the plugins' dependencies (else it
+  says to run `pnpm install` and `--check`): `plugin check --json` (a failure is an item, warnings
+  are recorded per plugin) and a `db:generate` probe whose output is thrown away (a statement on a
+  carried plugin's table is an item; the kit's own are the database step's), both written to
+  `.upgrade/replant-<v>/plugins.json`. `carry`'s `own` seam never takes a plugin file (the
+  inventory never classes one `own`), `rewrite` skips them, `guidance` carries a plugin's guidance
+  whole (this step then gives its names back when the guidance step left it unchanged), and the
+  theme seam leaves plugin files to this step.
 - **Tests**: `apps/web/tests/kit-only/replant-*.test.ts` on git fixtures
   (`fixtures/replant-kit.ts`): a kit whose 1.0-like release runs the real rename, a 0.x copy,
   kills at every step. The carry's (`fixtures/replant-carry.ts`) take the real texts of the files it

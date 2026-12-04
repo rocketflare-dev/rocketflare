@@ -12,7 +12,7 @@
  *
  * A rule the app changed that 1.0 moved into kit-ui's sealed stylesheet is an item (a copy-out, or
  * an override in the app's `ui/index.css`). Every other file of the app that names the old theme
- * names (an installed plugin's stylesheet, the app's own code) is listed as one item. The
+ * names (the app's own code; an installed plugin's files are the plugin step's) is one item. The
  * `.login-art*` rules are the brand seam's. Kit repository only.
  */
 import { fixThemeNames, leftover, mergeCss, sameText, threeWay, unifiedDiff } from './carry-lib.mjs'
@@ -112,7 +112,11 @@ export const seam = {
         )
       }
     }
-    const handled = new Set([TOKENS, INDEX_CSS, ...WHOLE])
+    // An installed plugin's files are the plugin step's: it fixes their theme names by rule.
+    const pluginFiles = new Set(
+      (ctx.inventory?.files ?? []).filter(f => f.class === 'plugin').map(f => f.path)
+    )
+    const handled = new Set([TOKENS, INDEX_CSS, ...WHOLE, ...pluginFiles])
     const re = new RegExp(
       `(?<![\\w-])${slug.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}-(light|dark)(?![\\w-])`
     )
@@ -131,7 +135,7 @@ export const seam = {
         leftover(
           'other-files',
           naming,
-          `${naming.length} other file(s) name the old theme names (\`${slug}-light\`/\`${slug}-dark\`): an installed plugin's are fixed by reinstalling it with 1.0's tooling, the app's own by the import rewrite; tests/config/theme-names.test.ts holds them after`
+          `${naming.length} other file(s) name the old theme names (\`${slug}-light\`/\`${slug}-dark\`): the app's own code is fixed by the import rewrite (an installed plugin's files are the plugin step's); tests/config/theme-names.test.ts holds them after`
         )
       )
     }

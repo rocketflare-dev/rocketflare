@@ -41,6 +41,7 @@ export const COMMANDS = Object.freeze({
   guidance:
     "the copy's own text in CLAUDE.md, rules, kit documents and rf-* skills, to its 1.0 homes",
   tests: "the copy's tests: unchanged kit tests dropped, changed ones by home, its own carried",
+  plugins: "the copy's installed plugins: published ones in their tree shape, its own rewritten",
 })
 
 /** A command whose module is not named after it. */

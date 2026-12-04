@@ -112,13 +112,18 @@ function surfaces() {
   ]
 }
 
-function kitManifest(repo: string, version: string, kitOnly: string[] = []) {
+function kitManifest(
+  repo: string,
+  version: string,
+  kitOnly: string[] = [],
+  extra: readonly object[] = []
+) {
   return {
     kit: { name: 'rocketflare', repo, version, commit: null },
     app: null,
     retiredSurfaces: {},
     kitOnly: ['scripts/release.mjs', ...kitOnly],
-    surfaces: surfaces(),
+    surfaces: [...surfaces(), ...extra],
   }
 }
 
@@ -129,6 +134,8 @@ export interface KitExtras {
   /** Written before 1.0.0 is tagged. */
   next?: Record<string, string | Buffer | null>
   kitOnly?: string[]
+  /** Surfaces each release's manifest lists besides the examples (a plugin's, say). */
+  surfaces?: { old?: object[]; next?: object[] }
 }
 
 /**
@@ -162,7 +169,10 @@ export function replantKit(extras: KitExtras = {}): Kit {
     return gitIn(dir, 'rev-parse', 'HEAD').trim()
   }
   for (const [rel, text] of Object.entries({ ...OLD_FILES, ...extras.old })) write(rel, text)
-  write('.rocketflare.json', formatJson(kitManifest(dir, '0.51.0', extras.kitOnly)))
+  write(
+    '.rocketflare.json',
+    formatJson(kitManifest(dir, '0.51.0', extras.kitOnly, extras.surfaces?.old))
+  )
   tag('0.51.0', false)
   // 0.40.0 for the "pin too old" refusal: the same tree, an older number.
   gitIn(dir, 'tag', '0.40.0', '0.51.0')
@@ -187,6 +197,11 @@ export function replantKit(extras: KitExtras = {}): Kit {
   pkg.scripts['lint:fix'] = 'echo lint'
   write('package.json', `${JSON.stringify(pkg, null, 2)}\n`)
   for (const [rel, text] of Object.entries(extras.next ?? {})) write(rel, text)
+  if (extras.surfaces?.next) {
+    const m = JSON.parse(readFileSync(path.join(dir, '.rocketflare.json'), 'utf8'))
+    m.surfaces = [...surfaces(), ...extras.surfaces.next]
+    write('.rocketflare.json', formatJson(m))
+  }
   tag('1.0.0', true)
   return {
     dir,

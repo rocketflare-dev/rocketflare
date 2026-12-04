@@ -372,3 +372,42 @@ export function repoKey(url) {
     .replace(/\/$/, '')
     .toLowerCase()
 }
+
+/**
+ * Where an installed plugin came from, the one rule every replant step reads:
+ *
+ * - `kit`: the kit's own reference plugin (a plugin surface of the kit's manifest at the pin, or a
+ *   surface whose `source.repo` is the kit's repository);
+ * - `app`: the app wrote it. 0.x `plugin add` always records a `source.repo` (the manifest's
+ *   `repo`, else the source's remote; an install with neither is refused), so an app-owned plugin
+ *   is recognised by that repository being the copy's OWN (one of its git remotes), or by a record
+ *   with no repository, `local` or `.` (a hand-written surface, and 1.0's spelling for an app's own
+ *   plugin package);
+ * - `external`: anything else (the kit's public plugins repository, a vendor's, another private
+ *   one). Whether it can be compared is a separate question: its clone may not be on this machine.
+ *
+ * `kitRepo` and `copyRepos` are `repoKey`s; `pinPluginIds` the kit's plugin ids at the pin.
+ */
+export function pluginOrigin(
+  surface,
+  { kitRepo = null, pinPluginIds = new Set(), copyRepos = [] }
+) {
+  const repo = surface?.source?.repo
+  if (pinPluginIds.has(surface?.id) || (kitRepo && repoKey(repo) === kitRepo)) return 'kit'
+  if (!repo || repo === 'local' || repo === '.') return 'app'
+  if (copyRepos.includes(repoKey(repo))) return 'app'
+  return 'external'
+}
+
+/** The `repoKey` of each git remote of the repository at `dir` (none: an empty list). */
+export function remoteKeysOf(gitOut) {
+  return [
+    ...new Set(
+      String(gitOut ?? '')
+        .split('\n')
+        .map(l => l.split(/\s+/)[1])
+        .map(repoKey)
+        .filter(Boolean)
+    ),
+  ]
+}

@@ -1588,3 +1588,76 @@ at another hue breaks its one-hue palette rule.
 rewrite (R2) run after; `db:generate` stays an item (it needs a database); plugin surfaces are
 R8's. **Not verified:** a copy with plugins installed, edited guidance, a `[[…]]` block keyed by
 position, a copy whose 0.x brand files were edited beyond their values, and any private copy.
+
+## As built: R8, the copy's plugins
+
+`node scripts/replant.mjs plugins <worktree> [--apply] [--check] [--json] [--plugin-source <dir>]…`
+(`scripts/replant/plugins.mjs`, the decisions in `plugins-lib.mjs`). It runs after the carries,
+the rewrite and the guidance, reads the copy through git at the branch point and the inventory's
+classification of each plugin file, and writes only in the worktree.
+
+| The copy's plugin | What the step does on the 1.0 tree | Items |
+|---|---|---|
+| The kit's reference plugin (`example-feature`) | Nothing: 1.0's package is the plant's (kept, or removed with the example when the copy had removed it) | `plugin-example-edit` for each copy edit, naming its 1.0 home |
+| A published plugin, unedited | Its tree at the same paths; each file as 1.0's `plugin add` writes the release (the release text through 1.0's rename, read from the `--plugin-source` clone at the recorded commit), so `plugin upgrade` sees no edit; barrel lines by the plugin command's `addBarrelLine`; the surface record as the copy had it | `plugin-test-order` (deferred) when a server test needs the plugin API first |
+| A published plugin, edited | The same, but an edited file keeps the copy's bytes with the names 0.x's rename gave the app given back (`@<slug>/…`, `<slug>-light`/`-dark`, the other fixed names) | `plugin-edit` (deferred) per file, its diff under `.upgrade/replant-<v>/plugins/<id>/` |
+| A published plugin with no clone given | Its tree from the copy's bytes with the names given back | one `plugin-not-compared` |
+| A published plugin later released as a package | The tree, as above; the move is left to 1.0's command | `plugin-package-major` (deferred) with `pnpm plugin upgrade <id> --to <v>` |
+| The app's own plugin | Its tree through the import rewriter (`planRewrite({ plugins })`), the surface recorded `appOwned: true` | `plugin-rewrite` for what the rewriter could not place |
+
+Origin is one rule, `pluginOrigin` in `classify.mjs`, read by the inventory too: the kit's when
+the pin's manifest lists the id or its repository is the kit's; the app's own when `source.repo`
+is absent, `local`, `.`, or one of the copy's own remotes (0.51's `plugin add` recorded an app's
+own plugin with its repository like any other, so the old "no repository" test never fired);
+else published. Reconciled with the other steps: the inventory never classes a plugin file `own`,
+so `carry`'s `own` seam takes none; `rewrite` skips plugin files; `guidance` carries a plugin's
+guidance whole and this step gives its names back when the guidance step left the text as the
+copy had it; the theme seam leaves plugin files out of its `other-files` leftover. After the
+writes, once the worktree is installed with the plugins' dependencies (else it says to run
+`pnpm install`, commit the lock, and run `--check`): `plugin check --json` (a failure is an
+item, warnings recorded per plugin) and a `db:generate` probe whose output is thrown away (a
+statement on a carried plugin's table is a `plugin-tables` item; the kit's own statements are the
+database step's), both in `.upgrade/replant-<v>/plugins.json`.
+
+**The test-order line.** A 0.x plugin tree imports the plugin API (`@/plugins/api/peers`), which
+imports the server barrel. 0.x's test kit imported the app before a test file's own imports;
+1.0's loads it only when a test asks. A plugin test whose first import enters the plugin's code
+makes the barrel capture the plugin's entry unfinished, and with the shared module registry every
+later test file fails (`UnitListError`; 27–91 failures in the real run before the fix). The step
+puts `import '@/plugins/api/peers'` first in each server-side test file that leaves its tests
+folder. It cannot be `import '@/plugins/server'` (a plugin may not import the barrel,
+`tests/config/plugins.test.ts`), nor a line in the setup file (`vi.mock` tests then fail). This is
+a gap in 1.0's test kit as much as in the replant: a 0.x tree plugin installed into 1.0 without
+the replant meets it too.
+
+**Measured.** Fixture tests (`apps/web/tests/kit-only/replant-plugins.test.ts`, 18 tests, about
+10 s): a tiny kit at 0.51 (barrels, the reference plugin as a tree) and 1.0 (the reference plugin
+a package), a fixture plugin repository (two plugins released as trees, one later as a package),
+a copy that removed the reference plugin, installed both (one file edited) and wrote one of its
+own across the three trees; `plant`, `carry`, `rewrite`, then `plugins --apply`: files once at
+their paths, bytes, barrels, records, items exact, unit boundary checks clean, a second run
+commits nothing, the copy's checkout byte-for-byte as before.
+
+A real run (scratch, deleted after): a copy renamed from tag 0.51.4 (`bramble`) with analytics
+3.18.0 and web-knowledge 3.18.0 installed from the public plugins repository, one analytics file
+edited, an app-owned `notes` plugin across the three trees with a table and its migration;
+replanted onto this branch tagged 1.0.0. The steps before the plugins took 28–31 s; `plugins
+--apply` 7–11 s (load average 13–20), four commits (example-feature 0 files; analytics 88 files, 2 items: the edit and 14
+test files; web-knowledge 35 files written by this step and 28 by guidance, 63 in all, every one
+as 1.0's `plugin add` writes the release, 1 item: 3 test files; notes 9 files, `appOwned`, 0
+items); a second run nothing. After `pnpm install`, `--check` 8–12 s: `plugin check` no failures
+(warnings: analytics 7, web-knowledge 4, notes 24), the probe 0 statements on a plugin table and
+10 on the kit's own (the database step's). With the database step's migration the worktree's
+`pnpm gate` passed (api 357 passed, 1 skipped; the other web projects 1,581 passed, 4 skipped;
+cli, evals and build green). One earlier gate run failed a single analytics test on its 5 s
+timeout under a load average of 20 (its file took 15.8 s; alone 3.8 s for all ten tests). `plugin remove web-knowledge --apply` left a clean tree (63 files deleted, the
+barrels and manifest edited; lint, typecheck and `plugin check` green). `plugin upgrade
+web-knowledge --to 4.0.0` against a scratch repository releasing it as a package refused as
+designed, listing only the 3 test files carrying the test-order line as edits.
+
+**Not verified.** A real published plugin released as a package (none exists yet: the
+`plugin-package-major` item and the refusal were exercised on scratch repositories only); a
+plugin installed with `--local` (it is a `plugin-unrecorded` item, never carried); a copy whose
+plugin edits touch its barrels' halves beyond the lines; the commercial plugins and any private
+copy. **Found in 1.0, outside the slice:** `plugin upgrade` on an `appOwned` tree surface ignores
+the flag and reports "no reachable source" (exit 3) instead of saying it is the app's own.
