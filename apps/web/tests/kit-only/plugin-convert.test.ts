@@ -198,7 +198,12 @@ describe('pnpm plugin convert example-feature', () => {
       target
     )
     const check = run(process.execPath, [BIN, 'check', ID], target)
-    expect(check.stdout + check.stderr).not.toMatch(/✖|^warn/m)
+    // `plugin check` reports every installed plugin; a host with others installed (the CI job
+    // that adds published plugins) prints their warnings too. Only this plugin's lines count.
+    const about = (check.stdout + check.stderr)
+      .split('\n')
+      .filter(line => /^(✖|warn)/.test(line) && (line.includes(ID) || line.includes(PKG)))
+    expect(about).toEqual([])
     expect(check.status, check.stdout + check.stderr).toBe(0)
     expect(statSync(path.join(target, PKG, 'plugin.json')).isFile()).toBe(true)
   }, 30_000)
