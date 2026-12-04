@@ -5,7 +5,8 @@
  *
  * It runs only in a COPY of the kit (`.rocketflare.json` with an `app` block), only on a fresh
  * `startup` (not `resume`, `clear` or `compact`), never in CI, and never with
- * `ROCKETFLARE_UPDATE_CHECK=0`. The newest release is one `git ls-remote --tags` against
+ * `ROCKETFLARE_UPDATE_CHECK=0`, and never once every kit package is ejected (the app has left the
+ * kit and takes no release). The newest release is one `git ls-remote --tags` against
  * `kit.repo` — no API, no token — cached in the git-ignored `.claude/kit-update-check.json` for a
  * day, so a day of sessions costs one network call; a failed check is remembered for an hour, so an
  * offline laptop pays the 4-second timeout at most once an hour rather than on every session. The
@@ -23,6 +24,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
+import { kitPackages } from '../src/gate/test-tiers.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
 import { crossesReplant, REPLANT_RELEASE } from '../src/upgrade/internal/upgrade-lib.mjs'
 import {
@@ -85,7 +87,8 @@ async function main() {
   } catch {}
   const manifestPath = path.join(REPO_ROOT, MANIFEST_FILE)
   const manifest = existsSync(manifestPath) ? readJson(manifestPath) : null
-  if (skipReason({ source: payload.source, manifest, env: process.env })) return
+  const packages = kitPackages(REPO_ROOT)
+  if (skipReason({ source: payload.source, manifest, env: process.env, packages })) return
 
   const repo = manifest.kit.repo
   const current = manifest.kit.version

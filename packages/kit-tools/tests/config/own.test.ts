@@ -236,9 +236,18 @@ describe('eject', () => {
     const all = own(t, { all: true, mode: 'eject', reason: REASON })
     expect(all.plan.ejected).toEqual(['kit-alpha', 'kit-tools'])
     expect(renderPlan(all.plan, {})).toContain('kit-tools is ejected')
+    expect(renderPlan(all.plan, {})).toContain('this app has left the kit')
     expect(Object.keys(manifest(t).ownership)).toEqual(['kit-alpha', 'kit-tools'])
     expect(all.again.status).toBe('unchanged')
     expect(verifyTree(t.root).checked).toEqual({ packages: 0, files: 0 })
+  })
+
+  it('says the app has left the kit only when the last package is ejected', () => {
+    const t = copy()
+    const one = own(t, { piece: 'kit-alpha', mode: 'eject', reason: REASON })
+    expect(renderPlan(one.plan, {})).not.toContain('left the kit')
+    const last = own(t, { piece: 'kit-tools', mode: 'eject', reason: REASON })
+    expect(renderPlan(last.plan, {})).toContain('this app has left the kit')
   })
 
   it('turns a patch into an eject, deleting the patch file', () => {

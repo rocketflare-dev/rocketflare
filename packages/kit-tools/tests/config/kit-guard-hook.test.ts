@@ -176,6 +176,30 @@ describe('the guard in a renamed copy', () => {
     expect([...(rule?.paths ?? [])].sort()).toEqual(routes)
   })
 
+  it('stops steering once every package in the tree is ejected, and still refuses generated files', () => {
+    const eject = {
+      mode: 'eject',
+      reason: 'This app owns every package as its own code',
+      since: '1.0.0',
+    }
+    write(
+      '.rocketflare.json',
+      `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, ownership: { 'kit-core': eject, 'kit-mcp': eject, 'kit-tools': eject }, surfaces: [] }, null, 2)}\n`
+    )
+    const start = hook({ hook_event_name: 'SessionStart', source: 'startup', session_id: 'left' })
+    expect(start.hookSpecificOutput.additionalContext).toContain('this app has left the kit')
+    const pre = (rel: string) =>
+      hook({
+        hook_event_name: 'PreToolUse',
+        session_id: 'left',
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(copy, rel), old_string: 'a', new_string: 'b' },
+      })
+    expect(pre('apps/web/src/api/index.ts')).toBeNull()
+    expect(pre('packages/kit-core/src/db/client.ts')).toBeNull()
+    expect(pre('docs/plugin-api.md')?.hookSpecificOutput.permissionDecision).toBe('deny')
+  })
+
   it('fails open on input it cannot read', () => {
     const result = spawnSync(
       process.execPath,

@@ -4,7 +4,7 @@
  * with no fuzz. The diffs are git's own, made in a scratch repository. The `config` project.
  */
 import { execFileSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
@@ -154,13 +154,8 @@ describe('writing a patch (kit:own <package> patch --save)', () => {
     writeFileSync(path.join(dir, 'x.patch'), Buffer.from(patch, 'latin1'))
     execFileSync('git', ['init', '-q'], { cwd: dir })
     execFileSync('git', ['apply', 'x.patch'], { cwd: dir })
-    const read = (rel: string) => {
-      try {
-        return execFileSync('cat', [rel], { cwd: dir, encoding: 'latin1' })
-      } catch {
-        return null
-      }
-    }
+    const read = (rel: string) =>
+      existsSync(path.join(dir, rel)) ? readFileSync(path.join(dir, rel), 'latin1') : null
     return Object.fromEntries(
       ['packages/kit-x/a.ts', 'packages/kit-x/b.ts', 'packages/kit-x/c.ts'].map(r => [r, read(r)])
     )

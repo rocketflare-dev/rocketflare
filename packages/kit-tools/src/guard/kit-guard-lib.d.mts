@@ -14,6 +14,8 @@ export interface GuardManifest {
 export interface GuardSettings {
   lint: boolean
   core: boolean
+  /** Every kit package ejected: steering stops, generated files are still refused. */
+  left?: boolean
 }
 export interface GuardState {
   v: number
@@ -29,7 +31,8 @@ export interface PorcelainChange {
 
 export function guardSettings(
   manifest: GuardManifest | null,
-  env?: Record<string, string | undefined>
+  env?: Record<string, string | undefined>,
+  packages?: readonly string[]
 ): GuardSettings
 export function toRepoPath(roots: string | readonly string[], filePath: unknown): string | null
 export function classifyGuardPath(
@@ -49,7 +52,7 @@ export function steerGuidance(
   options?: { repo?: string | null }
 ): string
 export function generatedReason(rule: GuardRule, rel: string): string
-export function sessionStartText(settings: { core: boolean }): string
+export function sessionStartText(settings: { core: boolean; left?: boolean }): string
 export function postToolText(rel: string, findings: readonly UiFinding[]): string | null
 export function normaliseState(raw: unknown): GuardState
 export function stateName(sessionId: unknown): string

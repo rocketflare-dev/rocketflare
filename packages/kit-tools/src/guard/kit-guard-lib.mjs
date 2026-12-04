@@ -14,14 +14,22 @@
  *   patched or ejected; the first edit to a steered scaffold file in a session is paused once with
  *   the seam that usually fits, and the retry goes through. At Stop, a sealed file changed by
  *   other means (Bash) or an ownership record without a good reason holds the turn once. On in a
- *   copy (`app != null`) or with `ROCKETFLARE_GUARD=1`.
+ *   copy (`app != null`) or with `ROCKETFLARE_GUARD=1`. In an app that has left the kit (every
+ *   package ejected, `leftTheKit`) nothing is sealed and no upgrade is taken, so steering stops by
+ *   itself; generated files are still refused, as the app's own commands still write them.
  *
  * `guard.enabled: false` in `.rocketflare.json`, or `ROCKETFLARE_GUARD=0`, turns both off.
  */
 
 import { formatFinding } from '../design/ui-lint.mjs'
 import { matchesAny } from '../upgrade/internal/upgrade-lib.mjs'
-import { ownershipProblems, PACKAGE_MODES, reasonProblems } from '../upgrade/ownership.mjs'
+import {
+  LEFT_THE_KIT_LINE,
+  leftTheKit,
+  ownershipProblems,
+  PACKAGE_MODES,
+  reasonProblems,
+} from '../upgrade/ownership.mjs'
 import { GUARD_RULES, SEAM_ADVICE, TIER_ORDER } from './internal/kit-guard-rules.mjs'
 
 const STATE_VERSION = 1
@@ -32,14 +40,20 @@ const SEAMS = 'docs/CONCEPTS.md §13'
 // ------------------------------------------------------------------ activation
 
 /**
- * `{ lint, core }` — which halves run. `env` is `process.env`-shaped.
+ * `{ lint, core, left }` — which halves run, and whether the app has left the kit (every kit
+ * package in `packages` ejected: the core half then refuses generated files only). `env` is
+ * `process.env`-shaped; `packages` the kit packages in the tree.
  */
-export function guardSettings(manifest, env = {}) {
+export function guardSettings(manifest, env = {}, packages = []) {
   if (env.ROCKETFLARE_GUARD === '0' || manifest?.guard?.enabled === false) {
-    return { lint: false, core: false }
+    return { lint: false, core: false, left: false }
   }
   const copy = manifest != null && manifest.app != null
-  return { lint: true, core: copy || env.ROCKETFLARE_GUARD === '1' }
+  return {
+    lint: true,
+    core: copy || env.ROCKETFLARE_GUARD === '1',
+    left: copy && leftTheKit(manifest, packages),
+  }
 }
 
 // ------------------------------------------------------------------ paths
@@ -153,13 +167,18 @@ export function generatedReason(rule, rel) {
 }
 
 /** The SessionStart context: what the guard does, in about ten lines. */
-export function sessionStartText({ core }) {
+export function sessionStartText({ core, left = false }) {
   const lines = [
     'This repository has a guard (packages/kit-tools/bin/guard.mjs, Claude Code hooks).',
     'UI: edits under apps/web/src/ui/** and plugins/*/ui/** are checked against .claude/rules/kit/ui.md',
     '"Visual quality" (`pnpm design:lint`); read docs/design/DESIGN.md first if it exists.',
   ]
-  if (core) {
+  if (core && left) {
+    lines.push(
+      LEFT_THE_KIT_LINE,
+      'Generated files are refused: the guard names the command that regenerates each one.'
+    )
+  } else if (core) {
     lines.push(
       'The kit packages (packages/kit-*) are sealed: every app has the same bytes, and an edit to one',
       'is refused every time. Extend them through their seams (unit slots, `@/plugins/api`, theme tokens,',
@@ -263,7 +282,7 @@ export function preToolDecision({ rel, manifest, state, settings, exists }) {
     if (piece && ownsPackage(manifest, piece.id)) return { decision: null, state: next }
     return { decision: { kind: 'deny', reason: sealedReason(rel) }, state: next }
   }
-  if (tier !== 'steer' || !exists) return { decision: null, state: next }
+  if (tier !== 'steer' || !exists || settings.left) return { decision: null, state: next }
   if (next.steered.includes(rel)) return { decision: null, state: next }
   next.steered.push(rel)
   const reason = steerGuidance(rule, rel, { repo: manifest?.kit?.repo ?? null })
