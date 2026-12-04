@@ -2472,6 +2472,18 @@ shown, file by file, before the move (S2) runs.
   a conflict, never overwritten. A real run from tag 0.51.4: 385 unchanged kit tests dropped,
   the rest as designed, second runs commit nothing. Hand-kept lists to watch: `MAKEUP_PINS`,
   `TESTKIT_REPLACEMENTS`.
+- **B4 R4 merged (2026-12-04, `kit/b4-r4`):** `node scripts/replant.mjs carry <replant
+  worktree> [--only <seam>]`: twelve seams, one module and one commit each (migrations with
+  the role rewrite, tomls, dev-vars, config, brand, theme, runtime-names, hooks, ci, assembly,
+  provenance, own). It reads the app only through git at the branch point, checks every write
+  before the first, and turns what a seam cannot do into a `carry-leftover` item, with a
+  proposal where one helps. A real run from tag 0.51.4 with an own domain: 12 commits, 21
+  writes, 5 items (`db:generate`, the Env types, the untracked `.dev.vars`, the brand's other
+  name sources, the scaffold tests that pin the bundled brand); `kit:verify` clean, lint
+  green, one typecheck error, the own domain's import, which `rewrite` takes. §18's replant
+  text differs from the 1.0 tree in ten places, listed in the As-built entry. Found: 1.0's
+  scaffold tests pin the bundled brand name and tagline (`brand-pins`, `brand-assembly`,
+  `runtime-names`, `health`, `oauth-consent`), so an app that sets its own must edit them.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
