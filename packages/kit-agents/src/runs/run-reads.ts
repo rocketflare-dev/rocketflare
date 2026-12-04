@@ -24,11 +24,11 @@ import { pageWindow } from '@rocketflare/kit-core/http/pagination'
 import { users } from '@rocketflare/kit-core/identity/tables/users'
 import { assertCan, requireUuid } from '@rocketflare/kit-core/permissions/internal/assert-can'
 import { and, count, desc, eq, gte, isNull, lt } from 'drizzle-orm'
-import { runAssignedTo } from '../interrupts/hitl'
-import { listInterrupts, toAgentRunInterrupt } from '../interrupts/interrupts'
+import { runAssignedTo } from '../interrupts/internal/hitl'
+import { listInterrupts, toAgentRunInterrupt } from '../interrupts/internal/interrupts'
 import { listDecisions } from '../runtime/internal/decisions'
 import { projectRunToAgui } from './agui-projection'
-import { listArtifacts, toAgentArtifact } from './artifacts'
+import { listArtifacts, toAgentArtifact } from './internal/artifacts'
 import {
   type AgentRunEngine,
   expireParkedRun,
@@ -50,9 +50,9 @@ import type { AgentsConfig } from '../config'
 import type { AgentDirectory } from '../definition'
 import type { AgentsDatabase } from '../internal/database'
 import { announceRunSettled, type SettledDeps } from './internal/settled'
-import { nudgeSubject } from './subject'
+import { nudgeSubject } from './internal/subject'
+import { canSeeRun, type RunCaller, visibleRunsSql } from './internal/visibility'
 import { runTimeline } from './timeline'
-import { canSeeRun, type RunCaller, visibleRunsSql } from './visibility'
 
 /**
  * Who is reading, in which tenant. `tenantId` is the auth context's, never the request's; `auth`

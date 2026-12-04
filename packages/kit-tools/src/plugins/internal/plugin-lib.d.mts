@@ -3,7 +3,7 @@
  * exports there; `packages/kit-tools/tests/config/plugin-lib.test.ts` is what typechecks against this.
  */
 import type { Ledger, PluginUses, PublishedCrossing } from './surface.d.mts'
-import type { Surface } from '../../upgrade/upgrade-lib.d.mts'
+import type { Surface } from '../../upgrade/internal/upgrade-lib.d.mts'
 
 export const PLUGIN_ID_RE: RegExp
 export const RESERVED_PLUGIN_IDS: readonly string[]
@@ -143,7 +143,7 @@ export function undeclaredSkillDirs(
 
 /**
  * The binding types provisioning can write. Pinned against
- * `packages/kit-tools/src/provision/plugin-resources.ts`'s `SUPPORTED_PLUGIN_BINDING_TYPES` by
+ * `packages/kit-tools/src/provision/internal/plugin-resources.ts`'s `SUPPORTED_PLUGIN_BINDING_TYPES` by
  * `plugin-lib.test.ts` — one is TypeScript, one has to be loadable from a plain `.mjs` script.
  */
 export const SUPPORTED_PLUGIN_BINDING_TYPES: readonly [
@@ -326,7 +326,7 @@ export function parsePluginRequirement(entry: PluginRequirement): {
  * Re-exported from `upgrade-lib.mjs`, which owns the one implementation (two that disagreed about
  * a normalised URL is exactly the bug this removed).
  */
-export { isVendored } from '../../upgrade/upgrade-lib.d.mts'
+export { isVendored } from '../../upgrade/internal/upgrade-lib.d.mts'
 
 export function buildPluginSurface(
   manifest: PluginManifest,

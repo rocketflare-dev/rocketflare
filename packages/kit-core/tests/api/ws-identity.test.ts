@@ -5,6 +5,7 @@
  * upgrade instead of reaching anything.
  */
 
+import { HUB_HEADERS } from '@rocketflare/kit-platform-cloudflare/internal/hub-headers'
 import {
   createTestEnv,
   stubs,
@@ -18,7 +19,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS } from '../../../kit-platform-cloudflare/src/hub-headers'
 
 const db = setupTestDatabase()
 const UPGRADE = { Upgrade: 'websocket', Connection: 'Upgrade' }

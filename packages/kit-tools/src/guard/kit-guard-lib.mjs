@@ -19,8 +19,8 @@
  */
 
 import { formatFinding } from '../design/ui-lint.mjs'
-import { matchesAny } from '../upgrade/upgrade-lib.mjs'
-import { GUARD_RULES, TIER_ORDER } from './kit-guard-rules.mjs'
+import { matchesAny } from '../upgrade/internal/upgrade-lib.mjs'
+import { GUARD_RULES, TIER_ORDER } from './internal/kit-guard-rules.mjs'
 
 /** Shortest `localEdits` reason accepted: long enough to say what and why. */
 export const REASON_MIN = 20

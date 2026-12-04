@@ -9,6 +9,7 @@
 import type { AgentContext, AnyAgentDefinition } from '@rocketflare/kit-agents/definition'
 import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import { decideWithShapes } from '@rocketflare/kit-agents/runtime/internal/decisions'
+import { effectKey } from '@rocketflare/kit-agents/runtime/internal/keys'
 import {
   diffJson,
   listReplayableRuns,
@@ -55,7 +56,6 @@ import {
   agentRunEvents,
   aiUsage,
 } from '@/db/schema'
-import { effectKey } from '../../../../packages/kit-agents/src/runtime/keys'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 

@@ -15,6 +15,7 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { fieldsFromJsonSchema } from '@rocketflare/kit-ui/components/agents/fields/internal/schemaFields'
 import {
   agentListResponseSchema,
   createAgentRunResponseSchema,
@@ -24,7 +25,6 @@ import {
   SUMMARY_TITLE_MAX_CHARS,
   summaryDocumentTitle,
 } from '@/api/services/agents/examples/summarize-text'
-import { fieldsFromJsonSchema } from '../../../../packages/kit-ui/src/components/agents/fields/schemaFields'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

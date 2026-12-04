@@ -17,7 +17,7 @@
  * The cache key is `host / deployment / generation / path`: the deployment (`DEPLOYMENT_ID`,
  * which the deploy scripts set uniquely) means new rendering code is never hidden behind a page an older deploy stored, and the
  * generation is the plugin's publish counter, joined with the unit's kill-switch value
- * (`org/public-site-switch.ts`) so switching the unit off for an organisation stops its
+ * (`org/internal/public-site-switch.ts`) so switching the unit off for an organisation stops its
  * stored pages being served. A declaration may let an isolate reuse its last
  * generation for a few seconds (`generationMaxAgeSeconds`), which takes the counter's read off
  * the hot path.
@@ -26,7 +26,7 @@ import type { Hono, MiddlewareHandler, ExecutionContext as RequestExecution } fr
 import { bodyLimit } from 'hono/body-limit'
 import type { CoreConfig } from '../../config'
 import { asAppConfig } from '../../config/registry'
-import { readPublicSiteSwitch } from '../../org/public-site-switch'
+import { readPublicSiteSwitch } from '../../org/internal/public-site-switch'
 import { createRouter } from '../router'
 import type { AppContext, AppEnv, AppVariables } from '../types'
 import { MAX_PUBLIC_MOUNT_BODY_BYTES } from './body-limit'
@@ -332,7 +332,7 @@ async function readGeneration(
   if (!cache) return null
   try {
     // The kill switch's value rides in the key, so a page stored before the unit was switched off
-    // (or on) for any organisation is never served after it (`org/public-site-switch.ts`).
+    // (or on) for any organisation is never served after it (`org/internal/public-site-switch.ts`).
     const [generation, switched] = await Promise.all([
       cache.generation(c.env, asAppConfig(config)),
       readPublicSiteSwitch(platformOf(c).publicSiteSwitches, site.id),

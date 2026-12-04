@@ -27,7 +27,7 @@ import {
 import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
-import { attemptKeys, EffectKeyConflictError } from '../../src/runtime/keys'
+import { attemptKeys, EffectKeyConflictError } from '../../src/runtime/internal/keys'
 
 /** One store across attempts; `attempt()` is a fresh journal over it, as `executeRun` builds one. */
 function memoryStore() {

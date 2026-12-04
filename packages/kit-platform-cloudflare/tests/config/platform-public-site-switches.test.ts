@@ -8,15 +8,15 @@
  * and the kit-core service writes a fresh value each time and reads back null with no store.
  */
 
+import {
+  bumpPublicSiteSwitch,
+  readPublicSiteSwitch,
+} from '@rocketflare/kit-core/org/internal/public-site-switch'
 import { EMPTY_PLATFORM } from '@rocketflare/kit-core/platform/types'
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import {
-  bumpPublicSiteSwitch,
-  readPublicSiteSwitch,
-} from '../../../kit-core/src/org/public-site-switch'
 import { cloudflarePlatform } from '../../src/platform'
 import { createTestEnv, MemoryKV } from '../../src/testing/internal/bindings'
 
@@ -59,7 +59,7 @@ describe('the kill switch service', () => {
   })
 
   it('names no KV and reads no binding', () => {
-    const source = readKitFile('kit-core/org/public-site-switch')
+    const source = readKitFile('kit-core/org/internal/public-site-switch')
     expect(source).not.toMatch(/RATE_LIMIT_KV|KVNamespace|AppBindings/)
   })
 })

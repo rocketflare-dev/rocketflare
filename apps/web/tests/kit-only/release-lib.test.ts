@@ -24,18 +24,18 @@ import {
 import {
   MANIFEST_FILE,
   readManifest,
-} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+} from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
 import type {
   DefaultPluginEntry,
   Manifest,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
   behaviourFiles,
   changelogSection,
   defaultPluginEntries,
   defaultPluginProblems,
   prependChangelogSection,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import type { MirrorReader } from '../../../../scripts/release.d.mts'
 import {
   auditCadenceGlobs,

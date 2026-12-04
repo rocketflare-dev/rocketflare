@@ -159,13 +159,13 @@ toml — is `postgres`), are the default list, each found by name and reused whe
 `pnpm provision cloudflare <env>` from the installed plugins' manifests) appends to it — and either
 prints the Hyperdrive/KV ids
 with a `sed` line per toml, or with `--apply` writes them into that toml through
-`packages/kit-tools/src/provision/patch-toml.ts` (a DIFFERENT existing id is refused unless `--force`). Under `postgres` it needs
+`packages/kit-tools/src/provision/internal/patch-toml.ts` (a DIFFERENT existing id is refused unless `--force`). Under `postgres` it needs
 `NEON_DATABASE_URL` (direct host); both drivers need an authenticated wrangler (`wrangler login`, or
 `CLOUDFLARE_API_TOKEN` + `CLOUDFLARE_ACCOUNT_ID`); the connection string is an argument of the one
 `wrangler hyperdrive create` process and is redacted from every echoed line.
 **Plugin resources (D31, Decision 12).** A plugin ships no toml — the two files are the host's,
 always — so its `plugin.json` DECLARES what the account has to provide and `pnpm provision
-cloudflare <env>` applies it. `packages/kit-tools/src/provision/plugin-resources.ts` owns the naming rule
+cloudflare <env>` applies it. `packages/kit-tools/src/provision/internal/plugin-resources.ts` owns the naming rule
 (`<app>-<id>-<name>[-staging]` for a queue, bucket or Workflow, `<APP>_<ID>_<NAME>[_STAGING]` for a
 KV namespace, mirroring the kit's own `<APP>_RATE_LIMIT[_STAGING]`) and the refusal: a `type`
 outside `kv | queue | r2 | workflow | durable_object | images` names itself in the error rather than being
@@ -705,7 +705,7 @@ chunk.
 **Deploy guard.** A `guard` job runs first and the two deploy jobs are conditional on it. It skips
 only the kit's own repository, which keeps `<PLACEHOLDER>` ids in both tomls on purpose — an app
 (`app` set in `.rocketflare.json`) always deploys and still fails loudly at the parity check if it
-was never provisioned. `isDeployable` (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`, unit-tested) deploys in every
+was never provisioned. `isDeployable` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`, unit-tested) deploys in every
 ambiguous case, because a false skip is a release quietly not happening.
 
 **Version rule.** The git tag must equal `version` in the **root** `package.json`; the job fails

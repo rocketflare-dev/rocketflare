@@ -20,7 +20,7 @@ import {
   CLI_TS,
   cliNameMismatches,
   deriveNames,
-} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const names = deriveNames('my-app', 'My App', { domain: 'example.com' })
@@ -95,7 +95,7 @@ describe('a renamed copy: the kit’s names stay', () => {
     expect(renamed('kit-evals/agent-target')).toContain('`rocketflare-agent:${agentKey}`')
     expect(renamed('kit-evals/skill-target')).toContain('a copy of the Rocketflare kit')
     expect(renamed('packages/kit-tools/bin/guard.mjs')).toContain('ROCKETFLARE_GUARD=0')
-    expect(renamed('kit-ui/components/shell/ThemeToggle')).toContain(
+    expect(renamed('kit-ui/components/shell/internal/ThemeToggle')).toContain(
       "THEMES = ['rocketflare-light', 'rocketflare-dark']"
     )
   })

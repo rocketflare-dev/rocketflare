@@ -25,11 +25,11 @@ import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
-import { MANIFEST_FILE } from '../packages/kit-tools/src/repository/manifest.mjs'
+import { MANIFEST_FILE } from '../packages/kit-tools/src/repository/internal/manifest.mjs'
 import {
   behaviourFiles,
   recordsPortingNote,
-} from '../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import { hookJson } from './lib/nudge-lib.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')

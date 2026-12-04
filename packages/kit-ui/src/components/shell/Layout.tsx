@@ -4,8 +4,8 @@ import { useLocation } from 'react-router'
 import { useEnvironmentTitle } from '../../hooks/useEnvironmentTitle'
 import { EnvironmentBadge } from './EnvironmentBadge'
 import { ErrorBoundary } from './ErrorBoundary'
+import ThemeToggle from './internal/ThemeToggle'
 import SideNav from './SideNav'
-import ThemeToggle from './ThemeToggle'
 
 export interface LayoutProps {
   children: ReactNode

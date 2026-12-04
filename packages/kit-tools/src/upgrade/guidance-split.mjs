@@ -13,7 +13,7 @@
  * correction the kit has since made itself, or a stale line from an older release).
  */
 
-import { matchesAny } from './upgrade-lib.mjs'
+import { matchesAny } from './internal/upgrade-lib.mjs'
 
 /** @typedef {{ kit: string[], app: string[] }} Guidance */
 

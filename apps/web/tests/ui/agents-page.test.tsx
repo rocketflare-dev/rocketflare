@@ -7,6 +7,7 @@
  */
 
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { STACK_HIDE, STACK_ROW, STACK_TABLE } from '@rocketflare/kit-ui/styles/stacked-table'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
@@ -15,7 +16,6 @@ import AgentPage from '@/ui/pages/agents/AgentPage'
 import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import AllRunsPage from '@/ui/pages/agents/AllRunsPage'
 import RunPage from '@/ui/pages/agents/RunPage'
-import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import {
   errorResponse,
   IDS,

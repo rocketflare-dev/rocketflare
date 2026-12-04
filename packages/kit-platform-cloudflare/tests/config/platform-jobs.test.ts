@@ -186,8 +186,8 @@ const NEUTRAL_FILES = [
   ...[
     'kit-core/activity/activity-record',
     'kit-core/email/email-send',
-    'kit-core/events/event-deliver',
-    'kit-core/org/tenant-purge',
+    'kit-core/events/internal/event-deliver',
+    'kit-core/org/internal/tenant-purge',
     'kit-ai/chat/chat-compact',
     'kit-ai/knowledge/documents/document-contextualize',
     'kit-ai/knowledge/documents/document-convert',

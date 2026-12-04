@@ -182,7 +182,7 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    that release alone, and the note opens with the notice that says so, which is also its
    `CHANGELOG.md` line and so the one line an old copy's update check shows. `replant: true` on any
    other version is refused, and every release after 1.0.0 is held to the rule again. When the
-   replant skill ships, update `REPLANT_GUIDE` (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`), the one place
+   replant skill ships, update `REPLANT_GUIDE` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`), the one place
    that points at it.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
@@ -526,7 +526,7 @@ included.
 
 Before the ok line, an installed plugin's imports past the entries are listed and never fail
 (`recorded` when in `PUBLISHED_PLUGIN_CROSSINGS`, `NEW` otherwise). The three known violations
-are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/tools.ts` naming the global `Cloudflare`
+are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/internal/tools.ts` naming the global `Cloudflare`
 type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
 is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/documents/reindex.ts` (inference → knowledge).
 

@@ -21,6 +21,7 @@
  */
 
 import path from 'node:path'
+import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { promptKeys } from '@rocketflare/kit-ai/prompts/internal/registry'
 import { documentGroups, documents } from '@rocketflare/kit-ai/schema'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
@@ -53,7 +54,6 @@ import {
   promptOverrides,
 } from '@/db/schema'
 import { kit } from '@/kit'
-import { requestInterrupt } from '../../../kit-agents/src/interrupts/interrupts'
 import { abilityFromPackedRules } from '../../src/permissions/internal/abilities'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.

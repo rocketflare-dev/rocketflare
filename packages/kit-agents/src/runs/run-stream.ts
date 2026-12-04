@@ -57,10 +57,10 @@ import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can
 import { and, asc, eq, gt } from 'drizzle-orm'
 import { stream } from 'hono/streaming'
 import type { AgentsDatabase } from '../internal/database'
-import { listInterrupts, toAgentRunInterrupt } from '../interrupts/interrupts'
+import { listInterrupts, toAgentRunInterrupt } from '../interrupts/internal/interrupts'
 import { type AgentRunEventRow, type AgentRunRow, agentRunEvents } from '../schema'
 import { createRunProjector, type RunProjectionContext } from './agui-projection'
-import { listArtifacts, toAgentArtifact } from './artifacts'
+import { listArtifacts, toAgentArtifact } from './internal/artifacts'
 import { getRun, toAgentRun, toAgentRunEvent } from './internal/runs'
 
 /**

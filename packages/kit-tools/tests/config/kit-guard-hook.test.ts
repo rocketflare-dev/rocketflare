@@ -10,7 +10,7 @@ import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } fr
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { GUARD_RULES } from '../../src/guard/kit-guard-rules.mjs'
+import { GUARD_RULES } from '../../src/guard/internal/kit-guard-rules.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

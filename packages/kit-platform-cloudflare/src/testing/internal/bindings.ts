@@ -38,8 +38,8 @@ import {
   workersAiChatAnswer,
 } from '@rocketflare/kit-core/testing/internal/models'
 import { RecordingRunEngine } from '@rocketflare/kit-core/testing/internal/runs'
+import { kvLocks, kvRateLimiter } from '../../internal/rate-limits'
 import { createNotificationsHub } from '../../notifications-hub'
-import { kvLocks, kvRateLimiter } from '../../rate-limits'
 import { cloudflareRealtime, type HubBindings } from '../../realtime'
 import { cloudflareRuns, type RunBindings } from '../../runs'
 

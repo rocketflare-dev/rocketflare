@@ -8,8 +8,8 @@ import path from 'node:path'
 import { entityTypeIssues } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
 import { describe, expect, it } from 'vitest'
 import { type Corpus, loadCorpus } from '../../src/corpus'
-import { DATASETS_DIR } from '../../src/dataset'
 import { corpusEntityTypes, type StoredFact, scoreConflicts } from '../../src/facts'
+import { DATASETS_DIR } from '../../src/internal/dataset'
 
 const corpus = {
   name: 'fixture',

@@ -23,7 +23,8 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { promisify } from 'node:util'
-import { MANIFEST_FILE } from '../src/repository/manifest.mjs'
+import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
+import { crossesReplant, REPLANT_RELEASE } from '../src/upgrade/internal/upgrade-lib.mjs'
 import {
   changelogSummaries,
   freshCache,
@@ -32,7 +33,6 @@ import {
   skipReason,
   updateMessage,
 } from '../src/upgrade/update-check-lib.mjs'
-import { crossesReplant, REPLANT_RELEASE } from '../src/upgrade/upgrade-lib.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const CACHE_FILE = path.join(REPO_ROOT, '.claude', 'kit-update-check.json')

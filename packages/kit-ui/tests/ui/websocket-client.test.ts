@@ -12,8 +12,8 @@ import {
   MAX_BACKOFF_MS,
   websocketClient,
   websocketUrl,
-} from '../../src/streams/websocketClient'
-import { useWebSocketStore } from '../../src/streams/websocketStore'
+} from '../../src/streams/internal/websocketClient'
+import { useWebSocketStore } from '../../src/streams/internal/websocketStore'
 
 class FakeSocket {
   static instances: FakeSocket[] = []

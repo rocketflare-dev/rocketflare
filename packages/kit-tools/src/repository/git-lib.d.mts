@@ -2,7 +2,7 @@
  * Hand-written types for `git-lib.mjs` (the workspace has no `allowJs`). Keep in step with the
  * exports there.
  */
-import type { Change } from '../upgrade/upgrade-lib.d.mts'
+import type { Change } from '../upgrade/internal/upgrade-lib.d.mts'
 
 export interface GitResult {
   ok: boolean

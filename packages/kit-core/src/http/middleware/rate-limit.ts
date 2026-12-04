@@ -1,7 +1,7 @@
 /**
  * The rate-limit and operation-lock POLICY, over the platform's `rateLimiter` and `locks`
  * (`src/platform/types.ts`; on Cloudflare a KV sliding window and KV lock keys,
- * `packages/kit-platform-cloudflare/src/rate-limits.ts` — approximate: not atomic, eventually
+ * `packages/kit-platform-cloudflare/src/internal/rate-limits.ts` — approximate: not atomic, eventually
  * consistent, right for login throttling, not for billing). Which key, which limit, the 429 and its
  * `Retry-After`, the 409 for a held lock: here. Keyed by client IP (`cf-connecting-ip`, falling
  * back to `x-forwarded-for`) and route name; a no-op when the platform has no limiter (no

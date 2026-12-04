@@ -64,7 +64,7 @@ import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
-} from '../../src/interrupts/interrupts'
+} from '../../src/interrupts/internal/interrupts'
 import { enqueueRun } from '../../src/runs/internal/runs'
 import { runPruneAgentTurns } from '../../src/runs/sweeps'
 import { claimStep, executeRun } from '../../src/runtime/internal/runtime'

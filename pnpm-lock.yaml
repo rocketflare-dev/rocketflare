@@ -346,6 +346,9 @@ importers:
         specifier: workspace:*
         version: link:../kit-core
     devDependencies:
+      '@rocketflare/kit-mcp':
+        specifier: workspace:*
+        version: link:../kit-mcp
       '@rocketflare/kit-platform-cloudflare':
         specifier: workspace:*
         version: link:../kit-platform-cloudflare
@@ -355,6 +358,9 @@ importers:
       '@rocketflare/kit-testkit':
         specifier: workspace:*
         version: link:../kit-testkit
+      '@rocketflare/kit-ui':
+        specifier: workspace:*
+        version: link:../kit-ui
       '@rocketflare/shared':
         specifier: workspace:*
         version: link:../shared

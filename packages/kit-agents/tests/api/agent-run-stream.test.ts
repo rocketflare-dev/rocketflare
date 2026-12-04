@@ -35,7 +35,7 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { type AgentRunRow, agentRunEvents, agentRuns } from '@/db/schema'
-import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import {
   type RunStreamSink,
   runStreamBody,

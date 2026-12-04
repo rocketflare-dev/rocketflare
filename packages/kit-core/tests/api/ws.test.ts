@@ -4,6 +4,7 @@
  * DO stub with the identity headers (the stub's `fetch` answers 501, which passes straight through).
  */
 
+import { HUB_HEADERS } from '@rocketflare/kit-platform-cloudflare/internal/hub-headers'
 import {
   createTestEnv,
   stubs,
@@ -17,7 +18,6 @@ import {
 import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS } from '../../../kit-platform-cloudflare/src/hub-headers'
 import { UPGRADE_REQUIRED_CODE } from '../../src/realtime/ws-router'
 
 const db = setupTestDatabase()

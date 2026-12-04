@@ -36,8 +36,8 @@ import { useToastStore } from '../../src/components/shared/Toast'
 import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'
 import { useAgentList, useAgentRun } from '../../src/hooks/useAgents'
 import { useFeatureFlags, useFlagOverrides } from '../../src/hooks/useFeatureFlags'
-import { websocketClient } from '../../src/streams/websocketClient'
-import { useWebSocketStore } from '../../src/streams/websocketStore'
+import { websocketClient } from '../../src/streams/internal/websocketClient'
+import { useWebSocketStore } from '../../src/streams/internal/websocketStore'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal => {
   const actual = await importOriginal<{ sharedPlugins: readonly unknown[] }>()

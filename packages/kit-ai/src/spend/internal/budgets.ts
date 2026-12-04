@@ -3,7 +3,7 @@
  * scope), the microcents arithmetic every level shares, and the kit chat's own caps
  * (`assertChatBudget`). Knowledge's cap is `knowledgeExtractionAllowed` in `../usage.ts`. The
  * levels that belong to agent runs (run, agent, domain, the tenant's agent spend) build on this in
- * `@rocketflare/kit-agents/budgets/budgets` and `packages/kit-agents/src/budgets/meter.ts`.
+ * `@rocketflare/kit-agents/budgets/budgets` and `packages/kit-agents/src/budgets/internal/meter.ts`.
  */
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import type { BudgetScope } from '@rocketflare/kit-contracts/budgets'
@@ -48,7 +48,7 @@ export function spendCapMessage(
  *
  * Thrown here by the kit chat's caps and by kit-agents' agent and domain caps
  * (`@rocketflare/kit-agents/budgets/budgets`); kit-agents' `TenantBudgetExceededError`
- * (`packages/kit-agents/src/budgets/meter.ts`) extends it. It lives in kit-ai, the lower of the
+ * (`packages/kit-agents/src/budgets/internal/meter.ts`) extends it. It lives in kit-ai, the lower of the
  * two packages that throw it: kit-contracts holds its wire shape (`budgetExceededDetailsSchema`,
  * `ERROR_CODES.aiBudgetExceeded`) but no error class, and kit-core holds no AI spend.
  */

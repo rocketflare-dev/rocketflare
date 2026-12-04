@@ -44,7 +44,7 @@ import {
   groups,
   groupTypes,
 } from '@/db/schema'
-import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { enqueueRun } from '../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../src/runtime/internal/runtime'
 

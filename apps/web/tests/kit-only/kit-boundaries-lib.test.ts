@@ -1351,6 +1351,7 @@ describe('the subpath of a file (`LAYOUT`, `PACKAGE_ROOTS`)', () => {
       ['.', 'public', 'packages/kit-evals/src/index.ts'],
       ['./conflict-chat', 'public', 'packages/kit-evals/src/conflict-chat.ts'],
       ['./facts', 'public', 'packages/kit-evals/src/facts.ts'],
+      ['./internal/dataset', 'kit-internal', 'packages/kit-evals/src/internal/dataset.ts'],
     ])
     // A moved package's entries are read from its folder.
     expect(packageEntries('kit-mcp').find(r => r.subpath === './internal/tokens')).toEqual({

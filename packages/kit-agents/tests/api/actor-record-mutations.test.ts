@@ -51,7 +51,7 @@ import {
   expireInterrupts,
   requestInterrupt,
   resolveInterrupt,
-} from '../../src/interrupts/interrupts'
+} from '../../src/interrupts/internal/interrupts'
 import { enqueueRun, failRun, getRun } from '../../src/runs/internal/runs'
 
 const db = setupTestDatabase()

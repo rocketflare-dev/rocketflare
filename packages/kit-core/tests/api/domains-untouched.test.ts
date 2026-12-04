@@ -18,6 +18,7 @@
  */
 
 import { chainRunBudget, resolveBudgetChain } from '@rocketflare/kit-agents/budgets/budgets'
+import { budgetFor } from '@rocketflare/kit-agents/budgets/internal/meter'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import {
@@ -68,7 +69,6 @@ import {
 } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import { serverUnits } from '@/units/server'
-import { budgetFor } from '../../../kit-agents/src/budgets/meter'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { errorHandler } from '../../src/http/middleware/error-handler'

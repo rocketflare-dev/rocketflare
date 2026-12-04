@@ -11,6 +11,8 @@
  * tenant), and an ability built with no actor, a system actor or the public actor matches no
  * conditional record that names the asking person, in either form.
  */
+
+import { AGENT_RUN_COLUMNS } from '@rocketflare/kit-agents/runs/internal/visibility'
 import { documents } from '@rocketflare/kit-ai/schema'
 import type { Actions } from '@rocketflare/kit-contracts/registry/permissions'
 import type { RegisteredRole } from '@rocketflare/kit-contracts/registry/registry'
@@ -22,7 +24,6 @@ import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { agentRuns, files } from '@/db/schema'
 import { kit } from '@/kit'
-import { AGENT_RUN_COLUMNS } from '../../../kit-agents/src/runs/visibility'
 import {
   type Actor,
   actorRef,

@@ -43,7 +43,11 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, aiUsage, budgetOverrides } from '@/db/schema'
 import { assertDomainSpend, chainRunBudget, resolveBudgetChain } from '../../src/budgets/budgets'
-import { AgentBudgetExceededError, budgetFor, createRunMeter } from '../../src/budgets/meter'
+import {
+  AgentBudgetExceededError,
+  budgetFor,
+  createRunMeter,
+} from '../../src/budgets/internal/meter'
 import type { AnyAgentDefinition } from '../../src/definition'
 import { enqueueRun } from '../../src/runs/internal/runs'
 

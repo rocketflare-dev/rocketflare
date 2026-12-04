@@ -324,7 +324,7 @@ export interface Locks {
 
 /**
  * Kit-only: the value each public-site unit's kill switch last took, kept where a cached page can
- * be answered without a database (`org/public-site-switch.ts`). Read on every cacheable public
+ * be answered without a database (`org/internal/public-site-switch.ts`). Read on every cacheable public
  * request and written when the unit is switched off or on for any organisation; eventually
  * consistent is enough, since the value only has to change, not to be the same everywhere at once.
  */

@@ -1,5 +1,5 @@
 /**
- * `packages/kit-tools/src/repository/manifest.mjs` — the one place the kit-vs-app question is answered, and the one
+ * `packages/kit-tools/src/repository/internal/manifest.mjs` — the one place the kit-vs-app question is answered, and the one
  * place the git-ignored `.rocketflare.local.json` sidecar is folded in.
  *
  * Why this matters enough to test: every plugin command decides WHERE to record an install from
@@ -19,9 +19,9 @@ import {
   pluginSurfaces,
   readManifest,
   SIDECAR_FILE,
-} from '../../src/repository/manifest.mjs'
-import { KIT } from '../../src/setup/rename-lib.mjs'
-import type { Manifest, Surface } from '../../src/upgrade/upgrade-lib.d.mts'
+} from '../../src/repository/internal/manifest.mjs'
+import { KIT } from '../../src/setup/internal/rename-lib.mjs'
+import type { Manifest, Surface } from '../../src/upgrade/internal/upgrade-lib.d.mts'
 
 const surface = (id: string, kind: Surface['kind'] = 'plugin'): Surface => ({
   id,

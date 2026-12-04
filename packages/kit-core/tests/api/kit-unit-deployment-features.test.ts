@@ -9,6 +9,7 @@
  * this file shares the `api` registry.
  */
 
+import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -29,7 +30,6 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
 import { createApp } from '@/api/index'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { resolveMcpMember } from '../../../kit-mcp/src/caller'
 import { onNoTenant } from '../../src/identity/admission'
 import { createLogger } from '../../src/observability/logger'
 import { runRequester } from '../../src/permissions/internal/member-ability'

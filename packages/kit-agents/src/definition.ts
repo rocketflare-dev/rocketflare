@@ -46,7 +46,7 @@ import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
-import type { MeteredCall } from './budgets/meter'
+import type { MeteredCall } from './budgets/internal/meter'
 import type { MapOptions } from './runtime/fanout'
 import type { AgentDecide } from './runtime/internal/decisions'
 

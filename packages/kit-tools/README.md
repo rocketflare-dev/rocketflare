@@ -91,7 +91,7 @@ Every module has one of three tiers, and its path shows which:
   kit's own tests import it (`@rocketflare/kit-tools/plugins/internal/surface`,
   `@rocketflare/kit-tools/database/internal/sql`); an app does not.
 - **Private:** not listed in `exports`. The commands import them by a relative path
-  (`../src/gate/test-plan.mjs`), and so does the kit repository's own tooling under `scripts/`.
+  (`../src/gate/gate-lib.mjs`), and so does the kit repository's own tooling under `scripts/`.
 
 A module written in JavaScript (`.mjs`) carries its types beside it (`.d.mts`), under the same
 subpath.
@@ -107,7 +107,7 @@ repository path.
 
 The commands keep working after the rename: they read the app's names from `.rocketflare.json`
 and `src/brand.ts`, never from a literal, and the rename leaves its own files and the upgrader's
-alone (`src/setup/rename-lib.mjs`, `EXCLUDED_PATHS`).
+alone (`src/setup/internal/rename-lib.mjs`, `EXCLUDED_PATHS`).
 
 ## Where a new thing goes
 

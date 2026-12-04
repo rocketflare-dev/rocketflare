@@ -41,7 +41,6 @@ import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { tenants, tenantUsers } from '@rocketflare/kit-core/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, eq, gt, isNull, lt, or, sql } from 'drizzle-orm'
-import { resolveMcpMember } from './caller'
 import {
   isLoopbackRedirect,
   OAuthClientError,
@@ -50,6 +49,7 @@ import {
   resolveOAuthClient,
 } from './cimd'
 import type { McpConfig } from './config'
+import { resolveMcpMember } from './internal/caller'
 import type { McpDatabase } from './internal/database'
 import {
   createMcpGrant,
@@ -60,6 +60,7 @@ import {
   mcpGrantLapsed,
   mcpResourceUrl,
 } from './internal/tokens'
+import { mcpToolsFor } from './internal/tools'
 import {
   type McpGrantRow,
   mcpGrants,
@@ -70,7 +71,6 @@ import {
   oauthRequests,
 } from './schema'
 import { openWith, sealWith } from './seal'
-import { mcpToolsFor } from './tools'
 
 export const OAUTH_REQUEST_TTL_MS = 10 * 60 * 1000
 export const OAUTH_CODE_TTL_MS = 60 * 1000

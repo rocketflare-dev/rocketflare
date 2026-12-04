@@ -10,6 +10,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import type { UiFinding } from '../../src/design/ui-lint.d.mts'
+import { GUARD_RULES } from '../../src/guard/internal/kit-guard-rules.mjs'
 import {
   classifyGuardPath,
   guardSettings,
@@ -24,7 +25,6 @@ import {
   stopDecision,
   toRepoPath,
 } from '../../src/guard/kit-guard-lib.mjs'
-import { GUARD_RULES } from '../../src/guard/kit-guard-rules.mjs'
 import { kitFile } from '../../src/repository/kit-files.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -87,7 +87,9 @@ describe('the rules', () => {
     expect(classifyGuardPath('apps/web/src/api/index.ts').tier).toBe('steer')
     expect(classifyGuardPath('apps/web/src/api/middleware/csrf.ts').tier).toBe('steer')
     expect(classifyGuardPath('apps/web/src/db/client.ts').tier).toBe('steer')
-    expect(classifyGuardPath('packages/kit-tools/src/upgrade/upgrade-lib.mjs').tier).toBe('steer')
+    expect(classifyGuardPath('packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs').tier).toBe(
+      'steer'
+    )
     expect(classifyGuardPath('apps/web/src/billing/service.ts').tier).toBe('open')
   })
 

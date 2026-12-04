@@ -14,7 +14,7 @@ import { Link } from 'react-router'
 import { useAppInfo } from '../../hooks/useAppInfo'
 import { useBrand } from '../../kit-ui'
 import { LogoMark } from '../shared/LogoMark'
-import ThemeToggle from '../shell/ThemeToggle'
+import ThemeToggle from '../shell/internal/ThemeToggle'
 
 interface AuthCardProps {
   children: ReactNode

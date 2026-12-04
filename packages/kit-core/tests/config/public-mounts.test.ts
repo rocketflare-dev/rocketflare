@@ -12,11 +12,11 @@
  *   - a plugin's deprecated `uploadPaths` / `uploadLimits` keep their caps.
  */
 
+import { cloudflareRateLimiter } from '@rocketflare/kit-platform-cloudflare/internal/rate-limits'
 import { MemoryKV } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { PluginPublicMount } from '@rocketflare/kit-sdk/plugin-types'
 import type { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
-import { cloudflareRateLimiter } from '../../../kit-platform-cloudflare/src/rate-limits'
 import {
   apiBodyLimit,
   MAX_JSON_BODY_BYTES,

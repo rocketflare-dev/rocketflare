@@ -24,7 +24,7 @@ import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/rea
 import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
-import { HUB_HEADERS } from '../../src/hub-headers'
+import { HUB_HEADERS } from '../../src/internal/hub-headers'
 import { cloudflarePlatform } from '../../src/platform'
 import { createTestEnv, stubs } from '../../src/testing/internal/bindings'
 
@@ -167,10 +167,10 @@ describe('Cloudflare: the platform builder outside the Workers runtime', () => {
     for (const file of [
       'kit-platform-cloudflare/realtime',
       'kit-platform-cloudflare/platform',
-      'kit-platform-cloudflare/hub-headers',
+      'kit-platform-cloudflare/internal/hub-headers',
       'kit-platform-cloudflare/jobs',
       'kit-platform-cloudflare/queue',
-      'kit-platform-cloudflare/rate-limits',
+      'kit-platform-cloudflare/internal/rate-limits',
     ]) {
       const source = readKitFile(file)
       const valueImports = source.match(/^import (?!type )[^\n]*from '[^']*notifications-hub'/gm)

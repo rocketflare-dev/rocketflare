@@ -98,6 +98,9 @@
     "kit-evals/./facts#factsHarness": { "kind": "function", "tier": "public", "hash": "24952a3305b4", "refs": ["Corpus","FactsCase"] },
     "kit-evals/./facts#factsRun": { "kind": "function", "tier": "public", "hash": "c5cbcfd45e4c", "refs": ["Corpus","FactsRun"] },
     "kit-evals/./facts#scoreConflicts": { "kind": "function", "tier": "public", "hash": "041d81860f55", "refs": ["ConflictOutcome","FactsRun"] },
-    "kit-evals/./facts#scoreExtraction": { "kind": "function", "tier": "public", "hash": "ec264c0d17e4", "refs": ["FactsRun"] }
+    "kit-evals/./facts#scoreExtraction": { "kind": "function", "tier": "public", "hash": "ec264c0d17e4", "refs": ["FactsRun"] },
+    "kit-evals/./internal/dataset#DATASETS_DIR": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
+    "kit-evals/./internal/dataset#loadDataset": { "kind": "function", "tier": "kit-internal", "hash": "eb76d1db63cd", "refs": ["EvalCase"] },
+    "kit-evals/./internal/dataset#parseDataset": { "kind": "function", "tier": "kit-internal", "hash": "fee85fef231b", "refs": ["EvalCase"] }
   }
 }

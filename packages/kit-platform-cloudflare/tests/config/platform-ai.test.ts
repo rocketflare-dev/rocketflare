@@ -18,6 +18,11 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
+  ConversionFailedError,
+  canConvert,
+  convertToText,
+} from '@rocketflare/kit-ai/knowledge/documents/internal/convert'
+import {
   createChatClient,
   createEmbeddingsClient,
 } from '@rocketflare/kit-ai/models/internal/client'
@@ -36,11 +41,6 @@ import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import {
-  ConversionFailedError,
-  canConvert,
-  convertToText,
-} from '../../../kit-ai/src/knowledge/documents/convert'
 import { cloudflareAi, cloudflareConverter, WORKERS_AI_CONVERTER_TYPES } from '../../src/ai'
 import { cloudflarePlatform } from '../../src/platform'
 import { createTestEnv, RecordingAi, stubs } from '../../src/testing/internal/bindings'
@@ -172,8 +172,8 @@ const ts_ = { match: /\.ts$/ }
 const CORE_JOB_HANDLERS = [
   'kit-core/activity/activity-record',
   'kit-core/email/email-send',
-  'kit-core/events/event-deliver',
-  'kit-core/org/tenant-purge',
+  'kit-core/events/internal/event-deliver',
+  'kit-core/org/internal/tenant-purge',
 ].map(key => kitFile(key))
 
 /**
@@ -189,7 +189,7 @@ const NEUTRAL_FILES = [
   kitFile('kit-agents/runtime/internal/replay'),
   kitFile('kit-agents/governance/inventory'),
   kitFile('kit-core/home/home'),
-  kitFile('kit-mcp/tools'),
+  kitFile('kit-mcp/internal/tools'),
   kitFile('kit-mcp/authorization'),
   kitFile('kit-core/files/upload-targets'),
   kitFile('kit-agents/runtime/internal/agent-run-body'),

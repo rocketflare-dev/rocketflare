@@ -35,8 +35,8 @@ import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
+import { kvLocks, kvRateLimiter } from '../../src/internal/rate-limits'
 import { cloudflarePlatform } from '../../src/platform'
-import { kvLocks, kvRateLimiter } from '../../src/rate-limits'
 import { createTestEnv, MemoryKV } from '../../src/testing/internal/bindings'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
@@ -394,7 +394,7 @@ describe('the neutral side names no KV', () => {
 
   it('the KV implementation loads outside the Workers runtime', () => {
     // Like the hub's files: `pnpm seed` and the plugin API reach `cloudflarePlatform` under Node.
-    const text = source('kit-platform-cloudflare/rate-limits')
+    const text = source('kit-platform-cloudflare/internal/rate-limits')
     expect(text).not.toMatch(/from 'cloudflare:workers'/)
     expect(text).not.toMatch(/^import (?!type )/m)
   })

@@ -171,7 +171,7 @@ describe('the neutral side names no R2', () => {
     'apps/web/src/api/routes/files.ts',
     'apps/web/src/api/routes/ai-documents.ts',
     'apps/web/src/api/routes/uploads.ts',
-    'kit-core/org/tenant-purge',
+    'kit-core/org/internal/tenant-purge',
     'kit-ai/knowledge/documents/document-convert',
   ]
   /** A kit key's or an app path's text (`packages/kit-tools/src/repository/kit-files.mjs`), wherever the file is. */
@@ -190,7 +190,10 @@ describe('the neutral side names no R2', () => {
 
   it('the R2 implementation loads outside the Workers runtime', () => {
     // `pnpm seed` and the plugin API reach `cloudflarePlatform` under Node.
-    for (const file of ['kit-platform-cloudflare/storage', 'kit-platform-cloudflare/sigv4']) {
+    for (const file of [
+      'kit-platform-cloudflare/storage',
+      'kit-platform-cloudflare/internal/sigv4',
+    ]) {
       expect(source(file)).not.toMatch(/from 'cloudflare:workers'/)
     }
   })

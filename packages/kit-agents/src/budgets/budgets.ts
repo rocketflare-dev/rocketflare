@@ -3,7 +3,7 @@
  * (`@rocketflare/kit-contracts/budgets`).
  *
  * **The chain, tightest first: run → agent → domain → tenant.** The run's own caps live in the
- * meter (`budgets/meter.ts`). Above it, each level has a CEILING from code or config —
+ * meter (`budgets/internal/meter.ts`). Above it, each level has a CEILING from code or config —
  * `meta.budget.dailyCostUsd` / `maxActiveRuns`, `defineDomain({ budget })`, and
  * `AGENT_TENANT_DAILY_COST_USD` / `AGENT_MAX_ACTIVE_RUNS_PER_TENANT` — and a tenant admin may lower
  * an agent's or a domain's with one `budget_overrides` row. The cap that applies is the lower of
@@ -58,8 +58,8 @@ import type { AgentDirectory } from '../definition'
 import { recordAudit } from '../governance/audit'
 import type { AgentsDatabase } from '../internal/database'
 import { agentRuns, budgetOverrides } from '../schema'
+import type { RunBudget } from './internal/meter'
 import { agentSpendToday } from './internal/run-spend'
-import type { RunBudget } from './meter'
 
 /** One level's caps in the units the checks use. Absent = no cap on that axis. */
 interface LevelCaps {

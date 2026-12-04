@@ -12,7 +12,7 @@ import {
   selectTests,
 } from '../../src/gate/gate-changed.mjs'
 import { parseGateArgs } from '../../src/gate/gate-lib.mjs'
-import { planSelectedTests } from '../../src/gate/test-plan.mjs'
+import { planSelectedTests } from '../../src/gate/internal/test-plan.mjs'
 
 const PACKAGES = [
   { dir: 'apps/cli', name: '@k/cli', deps: ['@k/shared'], scripts: ['build', 'typecheck', 'test'] },

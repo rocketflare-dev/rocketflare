@@ -8,7 +8,7 @@
 #
 #   <staging|production>  which toml the ids belong to (wrangler.staging.toml / wrangler.toml)
 #   [app-name]            worker base name; defaults to `name` in wrangler.toml
-#   --apply               write the ids into the toml through packages/kit-tools/src/provision/patch-toml.ts
+#   --apply               write the ids into the toml through packages/kit-tools/src/provision/internal/patch-toml.ts
 #                         (byte-preserving; a DIFFERENT existing id is refused unless --force)
 #   --force               with --apply: overwrite a different existing id
 #
@@ -42,7 +42,7 @@
 # PLUGIN_RESOURCES appends to that list: a JSON array of
 # `{ "type": "kv"|"queue"|"r2", "name": "<already env-suffixed>", "binding": "APPROVALS_CACHE" }`,
 # built by `pnpm provision cloudflare <env>` from each installed plugin’s `plugin.json` through
-# packages/kit-tools/src/provision/plugin-resources.ts (which owns the `<app>-<id>-<name>[-staging]` naming rule,
+# packages/kit-tools/src/provision/internal/plugin-resources.ts (which owns the `<app>-<id>-<name>[-staging]` naming rule,
 # and the `<APP>_<ID>_<NAME>[_STAGING]` one for KV). It travels in the ENVIRONMENT rather than in
 # argv or a temp file: nothing in it is secret, nothing is left on disk, and the redaction rule
 # below is unchanged — the connection string is still the one thing that never reaches a log.
@@ -283,7 +283,7 @@ EOF
 if [ "$APPLY" = "1" ]; then
   FORCE_FLAG=""; [ "$FORCE" = "1" ] && FORCE_FLAG="--force"
   # shellcheck disable=SC2086
-  pnpm exec tsx ../../packages/kit-tools/src/provision/patch-toml.ts "$TOML" ${PATCH_ARGS[@]+"${PATCH_ARGS[@]}"} $FORCE_FLAG
+  pnpm exec tsx ../../packages/kit-tools/src/provision/internal/patch-toml.ts "$TOML" ${PATCH_ARGS[@]+"${PATCH_ARGS[@]}"} $FORCE_FLAG
 fi
 
 cat <<EOT

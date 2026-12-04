@@ -15,17 +15,17 @@
  */
 
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import { formatDuration, runWaitMs } from '@rocketflare/kit-ui/display/format'
 import { RUN_POLL_MS, runOwesAnswer, runPollInterval } from '@rocketflare/kit-ui/hooks/useAgents'
+import { websocketClient } from '@rocketflare/kit-ui/streams/internal/websocketClient'
+import { useWebSocketStore } from '@rocketflare/kit-ui/streams/internal/websocketStore'
 import { act, cleanup, fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { kitUi } from '@/ui/kit'
 import RunPage from '@/ui/pages/agents/RunPage'
-import { useToastStore } from '@rocketflare/kit-ui/components/shared'
-import { websocketClient } from '../../../../packages/kit-ui/src/streams/websocketClient'
-import { useWebSocketStore } from '../../../../packages/kit-ui/src/streams/websocketStore'
 import {
   errorResponse,
   IDS,

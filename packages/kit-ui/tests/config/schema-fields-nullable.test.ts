@@ -16,7 +16,7 @@ import {
   fieldsFromJsonSchema,
   initialValuesFor,
   submittableValues,
-} from '../../src/components/agents/fields/schemaFields'
+} from '../../src/components/agents/fields/internal/schemaFields'
 
 const input = z.object({
   topic: z.string().min(1).max(100),

@@ -36,7 +36,7 @@ import {
   compareVersions,
   FRAGMENT_EXPORT_CHANGES,
   VERSION_RE,
-} from '../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import { LEDGER_DIR } from './ledger-hash.mjs'
 
 export { LEDGER_DIR }

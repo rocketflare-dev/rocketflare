@@ -35,6 +35,7 @@
     "./identity/auth": "./src/identity/auth.ts",
     "./identity/internal/idp": "./src/identity/internal/idp.ts",
     "./identity/user-settings": "./src/identity/user-settings.ts",
+    "./internal/gate": "./src/internal/gate.ts",
     "./mcp": "./src/mcp.ts",
     "./notifications": "./src/notifications.ts",
     "./oauth": "./src/oauth.ts",

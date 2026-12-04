@@ -19,8 +19,8 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { kitFile } from '../../repository/kit-files.mjs'
 import { repoPathProblem } from '../../repository/repo-paths.mjs'
-import { KIT } from '../../setup/rename-lib.mjs'
-import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/upgrade-lib.mjs'
+import { KIT } from '../../setup/internal/rename-lib.mjs'
+import { compareVersions, fragmentsDir, isVendored } from '../../upgrade/internal/upgrade-lib.mjs'
 import { pluginDevProblems } from '../plugin-dev.mjs'
 import { shapeExceptionProblems } from '../plugin-shape.mjs'
 import { sortManifestProblems } from '../plugin-sort.mjs'
@@ -1109,7 +1109,7 @@ export function classifyPluginFile(relPath, id, { skills = [], hostFiles = [] } 
  * The binding types provisioning knows how to write (D31, decision 12).
  *
  * **This list exists twice and the duplication is pinned, not silent.**
- * `packages/kit-tools/src/provision/plugin-resources.ts` owns the TypeScript half and is what
+ * `packages/kit-tools/src/provision/internal/plugin-resources.ts` owns the TypeScript half and is what
  * `pnpm provision cloudflare <env>` reads; this is the `.mjs` half, because `packages/kit-tools/bin/plugin.mjs`
  * runs under plain Node and cannot import a `.ts` module. `plugin-lib.test.ts` asserts the two are
  * identical, so narrowing or widening one without the other fails the suite. Checking it HERE is

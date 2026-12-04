@@ -6,10 +6,10 @@
  */
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { gateListSchema } from '@rocketflare/kit-contracts/internal/gate'
 import { describe, expect, it } from 'vitest'
-import { gateListSchema } from '../../../kit-contracts/src/gate'
 import { GATE_STEPS, gateList, parseGateArgs } from '../../src/gate/gate-lib.mjs'
-import type { TestPlan } from '../../src/gate/test-plan.d.mts'
+import type { TestPlan } from '../../src/gate/internal/test-plan.d.mts'
 import {
   DEFAULT_TEST_PORTS,
   envTestDatabasePort,
@@ -19,7 +19,7 @@ import {
   planTests,
   resolveTarget,
   testPorts,
-} from '../../src/gate/test-plan.mjs'
+} from '../../src/gate/internal/test-plan.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const GATE_BRANCH = {

@@ -12,7 +12,7 @@
  * An example is demo content an app deletes or replaces (`docs/ADAPTING.md` §2). What removing one
  * means is read from `.rocketflare.json` — its surface's `paths`, and its `remove` recipe: the
  * edits to files it does not own, the commands run after, the steps left for a person — so the
- * logic is `packages/kit-tools/src/plugins/examples-lib.mjs` and this file only reads arguments, checks the tree and
+ * logic is `packages/kit-tools/src/plugins/internal/examples-lib.mjs` and this file only reads arguments, checks the tree and
  * runs what the plan says. The reference plugin is handed to `pnpm plugin remove`. Nothing is
  * written without `--apply`; with it, the plan is refused whole when any part of it is.
  *
@@ -28,9 +28,9 @@ import {
   renderList,
   renderPlan,
   writePlan,
-} from '../src/plugins/examples-lib.mjs'
+} from '../src/plugins/internal/examples-lib.mjs'
 import { dirtyTree } from '../src/repository/git-lib.mjs'
-import { readManifest } from '../src/repository/manifest.mjs'
+import { readManifest } from '../src/repository/internal/manifest.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 

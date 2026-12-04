@@ -36,7 +36,7 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   `HYPERDRIVE_APP`
 - Optional bindings are optional in code too: the rate limiter no-ops without `RATE_LIMIT_KV`
   (`platform.rateLimiter` / `platform.locks` are `null`; the KV is read only in
-  `packages/kit-platform-cloudflare/src/rate-limits.ts`),
+  `packages/kit-platform-cloudflare/src/internal/rate-limits.ts`),
   OTLP export without a configured backend (the local `ai_spans` store still records, D32), email without its sender configured (`RESEND_API_KEY`, or the `EMAIL` `[[send_email]]` binding under `EMAIL_SENDER=cloudflare` — in neither shipped toml, optional on `AppBindings` like `HYPERDRIVE`, both tomls or neither; `platform.mailer` is `null` without it, the binding read only in `packages/kit-platform-cloudflare/src/mailer.ts`), realtime nudges without
   `NOTIFICATIONS_HUB`. Check presence, don't crash — **except where silence would lose data**: a
   missing `JOBS_QUEUE` throws `JobsQueueNotConfiguredError` (no inline fallback) and a missing
@@ -48,7 +48,7 @@ workspace root) or through the root scripts (`pnpm deploy[:staging]`, `pnpm prov
   row exists; embeddings → `EMBEDDINGS_API_KEY` → 503). With the binding present, Workers AI is the
   zero-key floor for BOTH — and every call bills the account, so removing `[ai]` from both tomls is the
   deliberate zero-spend switch. The same binding also converts knowledge uploads
-  (`platform.converter`, `packages/kit-ai/src/knowledge/documents/convert.ts`): without it a PDF/Office/HTML upload is a 503
+  (`platform.converter`, `packages/kit-ai/src/knowledge/documents/internal/convert.ts`): without it a PDF/Office/HTML upload is a 503
   `conversion_not_configured` at the route (nothing stored), text-type uploads keep working; document
   conversion is free on Workers AI (image conversion bills, which is why images are not accepted)
   Decide which of the three a new binding is and say so in its service header
@@ -276,7 +276,7 @@ instances against the other environment's database, with nothing erroring — so
 `-staging` exactly as `<app>-agent-run-staging` does. A Durable Object binding has no
 account-scoped name at all and is byte-identical in both files. `binding` and `class_name` stay
 identical everywhere, because no application code — a plugin's included — is environment-aware. The
-naming rule lives in ONE place, `packages/kit-tools/src/provision/plugin-resources.ts`, and it is a wire format:
+naming rule lives in ONE place, `packages/kit-tools/src/provision/internal/plugin-resources.ts`, and it is a wire format:
 rename a resource and the next provision run creates a second one beside the live one and points
 the toml at it.
 
@@ -371,7 +371,7 @@ pnpm --filter @rocketflare/web exec wrangler workflows instances describe rocket
 
 The tomls are patched at the **string level only**: `wrangler --update-config` refuses the
 commented TOML the kit ships and re-serialising through a TOML library drops every comment, so
-`packages/kit-tools/src/provision/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
+`packages/kit-tools/src/provision/internal/patch-toml.ts` (anchored regexes, every other byte preserved, idempotent, a
 different existing id refused unless `--force`) is the one writer of ids, `APP_URL`, `EMAIL_FROM`,
 the `routes` line and the database driver (`DATABASE_DRIVER` plus the `[[hyperdrive]]` block, added
 under `postgres` and removed under `neon`, in BOTH tomls — `pnpm provision cloudflare <env> --driver

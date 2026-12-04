@@ -8,7 +8,7 @@
  * The contract, each rule one sentence, read from the interface and from what its callers rely
  * on: the nudges (`packages/kit-core/src/realtime/internal/realtime.ts`: `nudge`, `nudgeUser`, `nudgeUsers`, the socket closes on
  * a removal, a sign-out, a block, a suspension), `/ws` (`accept`) and the browser's client
- * (`packages/kit-ui/src/streams/websocketClient.ts`, which parses each text frame as one event and refetches). PROMISED
+ * (`packages/kit-ui/src/streams/internal/websocketClient.ts`, which parses each text frame as one event and refetches). PROMISED
  * rules are asserted below (their ids head the tests); the rest are stated so nobody adds them, or
  * are a runtime's detail, tested where that runtime is.
  *

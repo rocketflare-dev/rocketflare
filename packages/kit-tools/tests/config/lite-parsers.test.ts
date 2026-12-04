@@ -1,10 +1,10 @@
 /**
  * The two dependency-free readers the kit's scripts parse tomls and YAML with
- * (`packages/kit-tools/src/repository/toml-lite.mjs`, `packages/kit-tools/src/repository/yaml-lite.mjs`). Inline documents only: that this
+ * (`packages/kit-tools/src/repository/internal/toml-lite.mjs`, `packages/kit-tools/src/repository/yaml-lite.mjs`). Inline documents only: that this
  * checkout's own files parse is `tests/kit-only/kit-files-parse.test.ts`. No database.
  */
 import { describe, expect, it } from 'vitest'
-import { parseToml, TomlError } from '../../src/repository/toml-lite.mjs'
+import { parseToml, TomlError } from '../../src/repository/internal/toml-lite.mjs'
 import { parseYaml } from '../../src/repository/yaml-lite.mjs'
 
 describe('toml-lite', () => {

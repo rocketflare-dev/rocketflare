@@ -9,8 +9,8 @@
 import { execFileSync } from 'node:child_process'
 import { existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { GUARD_RULES } from '@rocketflare/kit-tools/guard/internal/kit-guard-rules'
 import { describe, expect, it } from 'vitest'
-import { GUARD_RULES } from '../../../../packages/kit-tools/src/guard/kit-guard-rules.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const ON_DEMAND_CAP = 40_000

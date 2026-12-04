@@ -37,7 +37,13 @@ import { agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
 import { tenantInventory } from '../../src/governance/inventory'
 import { answerInterrupt, listInterruptInbox } from '../../src/interrupts/asks'
-import { requestInterrupt, validateAnswer } from '../../src/interrupts/interrupts'
+import { requestInterrupt, validateAnswer } from '../../src/interrupts/internal/interrupts'
+import {
+  type AgentDirectory,
+  approversFor,
+  canAnswerRun,
+  canSeeRun,
+} from '../../src/runs/internal/visibility'
 import {
   agentsOpenTo,
   assertMayStart,
@@ -59,12 +65,6 @@ import {
 } from '../../src/runs/run-reads'
 import { resolveStreamCursor } from '../../src/runs/run-stream'
 import { agentStats } from '../../src/runs/stats'
-import {
-  type AgentDirectory,
-  approversFor,
-  canAnswerRun,
-  canSeeRun,
-} from '../../src/runs/visibility'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

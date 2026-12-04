@@ -272,7 +272,7 @@ export const kitRoles: RoleMatrix<BuiltInRole> = deepFreeze({
         Conversation: manage,
         // Anyone may start a run; a member sees, answers and cancels the runs they requested
         // (an admin IN the run's unit sees every one:
-        // `packages/kit-agents/src/runs/visibility.ts`).
+        // `packages/kit-agents/src/runs/internal/visibility.ts`).
         AgentRun: [
           { actions: ['create'] },
           { actions: ['manage'], when: { requestedByUserId: me } },

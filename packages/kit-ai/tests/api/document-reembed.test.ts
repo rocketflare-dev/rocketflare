@@ -17,6 +17,10 @@ import {
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import {
+  createTracer,
+  type RecordedSpan,
+} from '@rocketflare/kit-core/observability/internal/recorder'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
 import {
@@ -41,7 +45,6 @@ import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { aiConfigs } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTracer, type RecordedSpan } from '../../../kit-core/src/observability/recorder'
 import { handleDocumentReembed } from '../../src/knowledge/documents/document-reembed'
 import { ingestText } from '../../src/knowledge/documents/ingest'
 import { REEMBED_BATCH_CHUNKS } from '../../src/knowledge/documents/reindex'

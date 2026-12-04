@@ -6,6 +6,7 @@
  * `ctx.decide`'s chat fallback is metered the same way, call by call, on who pays for ITS model.
  */
 
+import { DECIDE_TOOL } from '@rocketflare/kit-ai/decisions/internal/llm'
 import { resolveChat } from '@rocketflare/kit-ai/models/internal/resolve'
 import { runSpend } from '@rocketflare/kit-ai/spend/usage'
 import { DEFAULT_MODELS } from '@rocketflare/kit-contracts/ai/config'
@@ -34,13 +35,12 @@ import { z } from 'zod'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentModels, agentRuns, aiUsage } from '@/db/schema'
-import { DECIDE_TOOL } from '../../../../kit-ai/src/decisions/llm'
 import {
   AgentBudgetExceededError,
   budgetFor,
   createRunMeter,
   meterChatClient,
-} from '../../../src/budgets/meter'
+} from '../../../src/budgets/internal/meter'
 import type { AgentContext, AnyAgentDefinition } from '../../../src/definition'
 import { enqueueRun } from '../../../src/runs/internal/runs'
 import { claimStep, executeRun } from '../../../src/runtime/internal/runtime'

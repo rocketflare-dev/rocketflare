@@ -33,7 +33,7 @@ import { z } from 'zod'
 import { AiNotConfiguredError } from '../../models/internal/errors'
 import type { Tool } from '../../tool-loop/agent-loop'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
-import { FACTS_NOTE, factsForQuery } from '../facts/lookup'
+import { FACTS_NOTE, factsForQuery } from '../facts/internal/lookup'
 import { searchKnowledgeChunks } from '../internal/retrieval'
 import { type KnowledgeBaseEntry, listKnowledgeDocuments } from './list-documents'
 

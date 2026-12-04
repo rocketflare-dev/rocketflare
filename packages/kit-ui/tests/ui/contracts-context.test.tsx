@@ -36,8 +36,8 @@ import {
 } from '../../src/hooks/useAgents'
 import { featureFlagsQueryOptions, useFeatureFlags } from '../../src/hooks/useFeatureFlags'
 import { type UiContracts, useContracts } from '../../src/kit-ui'
-import { websocketClient } from '../../src/streams/websocketClient'
-import { useWebSocketStore } from '../../src/streams/websocketStore'
+import { websocketClient } from '../../src/streams/internal/websocketClient'
+import { useWebSocketStore } from '../../src/streams/internal/websocketStore'
 
 const LAB = {
   id: 'lab',

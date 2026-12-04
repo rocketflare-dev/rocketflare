@@ -8,9 +8,11 @@
   "exports": {
     "./admin": "./src/admin.ts",
     "./config": "./src/config.ts",
+    "./internal/caller": "./src/internal/caller.ts",
     "./internal/database": "./src/internal/database.ts",
     "./internal/settings": "./src/internal/settings.ts",
     "./internal/tokens": "./src/internal/tokens.ts",
+    "./internal/tools": "./src/internal/tools.ts",
     "./mcp-router": "./src/mcp-router.ts",
     "./oauth-router": "./src/oauth-router.ts",
     "./schema": "./src/schema.ts",

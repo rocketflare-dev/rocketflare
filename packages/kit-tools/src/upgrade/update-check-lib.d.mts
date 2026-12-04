@@ -2,7 +2,7 @@
  * Hand-written types for `update-check-lib.mjs` (the workspace has no `allowJs`). Keep in step with
  * the exports there; `packages/kit-tools/tests/config/update-check-lib.test.ts` typechecks against this.
  */
-import type { Manifest } from './upgrade-lib.d.mts'
+import type { Manifest } from './internal/upgrade-lib.d.mts'
 
 export const CACHE_TTL_MS: number
 export const FAILURE_TTL_MS: number

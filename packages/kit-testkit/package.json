@@ -74,7 +74,6 @@
     "./internal/events": "./src/internal/events.ts",
     "./internal/oauth": "./src/internal/oauth.ts",
     "./internal/pins": "./src/internal/pins.ts",
-    "./internal/startup-error": "./src/internal/startup-error.ts",
     "./internal/sweeps": "./src/internal/sweeps.ts",
     "./internal/uploads": "./src/internal/uploads.ts",
     "./internal/ws-pg-relay": "./src/internal/ws-pg-relay.ts",

@@ -32,7 +32,7 @@ providers, identity flow: `apps/web/src/ui/CLAUDE.md`.
   then the kit's `packages/kit-ui/src/styles/kit.css`, in that order (the tokens before the kit's rules; an
   `@import` after a rule is refused) — and an app's own rule goes at its end. `kit.css` holds the
   structure and primitives and no colour: never edit it to rebrand. A token the kit reads is in
-  `KIT_TOKENS` (`packages/kit-ui/src/styles/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
+  `KIT_TOKENS` (`packages/kit-ui/src/styles/internal/tokens.ts`), the `:where(:root)` fallbacks at the top of `kit.css` and both
   blocks of `theme.css`; `tests/ui/kit-tokens.test.ts` fails when the three drift
 - Theme state is `data-theme` on `<html>` (`ThemeToggle`), mirrored to `localStorage['theme']`.
   The two names are fixed in every app (the rename keeps them); `THEMES` is the list, and a new

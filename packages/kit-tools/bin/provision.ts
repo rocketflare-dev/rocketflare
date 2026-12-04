@@ -85,14 +85,6 @@ import {
 } from '../src/provision/config'
 import { parseEnvFile } from '../src/provision/env-file'
 import {
-  buildConnectionUrl,
-  NeonClient,
-  pickDatabase,
-  pickEndpoint,
-  pickRole,
-  toPooledNeonUrl,
-} from '../src/provision/neon'
-import {
   type DatabaseDriver,
   DEFAULT_LOCAL_CONNECTION_STRING,
   type EmailSender,
@@ -103,7 +95,7 @@ import {
   readEmailSender,
   readTomlString,
   tomlPlaceholders,
-} from '../src/provision/patch-toml'
+} from '../src/provision/internal/patch-toml'
 import {
   type PluginResources,
   parseHostsVar,
@@ -114,7 +106,15 @@ import {
   pluginTomlVars,
   readPluginResources,
   siteHostsFromToml,
-} from '../src/provision/plugin-resources'
+} from '../src/provision/internal/plugin-resources'
+import {
+  buildConnectionUrl,
+  NeonClient,
+  pickDatabase,
+  pickEndpoint,
+  pickRole,
+  toPooledNeonUrl,
+} from '../src/provision/neon'
 import { r2BucketBlocks, uploadCorsPolicy, uploadVars } from '../src/provision/r2-uploads'
 import { redact } from '../src/provision/redact'
 import {
@@ -125,7 +125,7 @@ import {
 } from '../src/provision/resend'
 import { generateHexKey, listWorkerSecrets, putWorkerSecret } from '../src/provision/secrets'
 import { tokensPhase } from '../src/provision/tokens'
-import { readManifest } from '../src/repository/manifest.mjs'
+import { readManifest } from '../src/repository/internal/manifest.mjs'
 
 // ---- arguments ----------------------------------------------------------------------------
 

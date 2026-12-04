@@ -31,7 +31,7 @@ import {
   parseColour,
   rgbToOklch,
   themeKind,
-} from './contrast.mjs'
+} from './internal/contrast.mjs'
 
 /** The DaisyUI colours whose derived tones a brand must move with them. */
 const DERIVED = {

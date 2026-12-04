@@ -49,7 +49,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import { globToRegExp } from '../upgrade/upgrade-lib.mjs'
+import { globToRegExp } from '../upgrade/internal/upgrade-lib.mjs'
 import {
   importSpecifiers,
   normaliseModulePath,

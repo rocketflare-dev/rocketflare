@@ -8,7 +8,10 @@
  * validator for `.rocketflare.json`'s `defaultPlugins`, and a second parser here is what let the
  * bootstrap and `kit:release` disagree about a malformed entry.
  */
-import { defaultPluginEntries, defaultPluginEntryProblems } from '../upgrade/upgrade-lib.mjs'
+import {
+  defaultPluginEntries,
+  defaultPluginEntryProblems,
+} from '../upgrade/internal/upgrade-lib.mjs'
 
 /** The major version in an `.nvmrc` (`24`, `v24.1.0`, `lts/*` → NaN). */
 export function parseNvmrc(text) {
@@ -413,7 +416,7 @@ export function planDefaultPlugins(entries, installedIds = []) {
   const installed = new Set(installedIds)
   const install = []
   const skipped = []
-  // Normalised and validated by the ONE reader of this list (`packages/kit-tools/src/upgrade/upgrade-lib.mjs`), not
+  // Normalised and validated by the ONE reader of this list (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`), not
   // by a second parser here. The two used to disagree about a bare string — "not an object" in
   // this file, "an id with no repo" in that one — which is one question with two answers in the
   // file that decides what a fresh clone installs.

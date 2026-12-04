@@ -42,7 +42,7 @@ const API_KEYS = [
   'kit-ui/streams/sse',
   'kit-ui/streams/aguiStream',
   'kit-ui/streams/runAguiStream',
-  'kit-ui/streams/websocketClient',
+  'kit-ui/streams/internal/websocketClient',
 ]
 const QUERY_KEYS = ['kit-ui/api/query-keys', 'kit-ui/api/queryClient']
 /**

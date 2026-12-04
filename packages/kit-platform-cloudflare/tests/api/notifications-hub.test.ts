@@ -9,7 +9,7 @@
 
 import type { RealtimeEvent } from '@rocketflare/shared/realtime'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { HUB_HEADERS } from '../../src/hub-headers'
+import { HUB_HEADERS } from '../../src/internal/hub-headers'
 import { createNotificationsHub } from '../../src/notifications-hub'
 import { createTestEnv } from '../../src/testing/internal/bindings'
 

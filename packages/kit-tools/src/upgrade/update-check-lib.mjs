@@ -12,7 +12,7 @@ import {
   REPLANT_GUIDE,
   stopBefore,
   VERSION_RE,
-} from './upgrade-lib.mjs'
+} from './internal/upgrade-lib.mjs'
 
 /** How long a cached "newest release" answer is trusted: one network call a day, at most. */
 export const CACHE_TTL_MS = 24 * 60 * 60 * 1000

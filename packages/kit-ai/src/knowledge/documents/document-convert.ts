@@ -13,8 +13,8 @@ import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import { withAgentTrace } from '@rocketflare/kit-core/observability/internal/tracing'
 import { and, eq } from 'drizzle-orm'
 import { documents } from '../../schema'
-import { ConversionFailedError } from './convert'
 import { afterTextIndexed, convertAndIndexDocument } from './ingest'
+import { ConversionFailedError } from './internal/convert'
 
 export async function handleDocumentConvert(
   job: JobOf<'document.convert'>,

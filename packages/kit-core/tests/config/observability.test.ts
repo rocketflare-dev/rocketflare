@@ -20,6 +20,8 @@ import {
   kindAttributes,
   spanNameFor,
 } from '../../src/observability/internal/genai-attributes'
+import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '../../src/observability/internal/otlp-fetch'
+import { createTracer, type RecordedSpan } from '../../src/observability/internal/recorder'
 import {
   isSpanId,
   isTraceId,
@@ -33,9 +35,7 @@ import {
   tracerFor,
   withAgentTrace,
 } from '../../src/observability/internal/tracing'
-import { SCOPE_NAME, toOtlpRequest, tracesUrl } from '../../src/observability/otlp-fetch'
 import { encodeOtlpProtobuf } from '../../src/observability/otlp-protobuf'
-import { createTracer, type RecordedSpan } from '../../src/observability/recorder'
 
 function recordingFetch(status = 200) {
   const posts: { url: string; headers: Headers; body: unknown }[] = []

@@ -25,8 +25,8 @@ import {
   hexOf,
   rotateHue,
 } from '../../src/design/brand.mjs'
-import { checkTheme, themeTokens } from '../../src/design/contrast.mjs'
-import { applyReplacements, deriveNames } from '../../src/setup/rename-lib.mjs'
+import { checkTheme, themeTokens } from '../../src/design/internal/contrast.mjs'
+import { applyReplacements, deriveNames } from '../../src/setup/internal/rename-lib.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')

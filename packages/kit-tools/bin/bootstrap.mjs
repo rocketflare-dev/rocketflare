@@ -35,7 +35,7 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
-import { pluginSurfaces, readManifest } from '../src/repository/manifest.mjs'
+import { pluginSurfaces, readManifest } from '../src/repository/internal/manifest.mjs'
 import {
   aiBindingWarnings,
   aiBlockState,

@@ -19,6 +19,7 @@
  * The units are fixtures (`withServerPlugins`), not the example domains an app may delete.
  */
 
+import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
 import { buildAgentTools } from '@rocketflare/kit-ai/knowledge/tools'
 import {
   createExecutionContext,
@@ -68,7 +69,6 @@ import {
 } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
 import type { ServerUnit } from '@/units/server'
-import { recipientsFor } from '../../../kit-agents/src/interrupts/hitl'
 import { authMiddleware, unitDoorMiddleware, unitMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { errorHandler } from '../../src/http/middleware/error-handler'
@@ -79,7 +79,7 @@ import { jobDispatchOf, unitMayRun } from '../../src/jobs/internal/consumer'
 import { type ScheduledTask, UnitTaskUndeclaredError } from '../../src/jobs/internal/scheduled'
 import { loggerFor } from '../../src/observability/logger'
 import { runUnitToggledHooks } from '../../src/org/internal/domain-settings'
-import { readPublicSiteSwitch } from '../../src/org/public-site-switch'
+import { readPublicSiteSwitch } from '../../src/org/internal/public-site-switch'
 import { kitRoles, resolveOpenDomains } from '../../src/permissions/internal'
 import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
 

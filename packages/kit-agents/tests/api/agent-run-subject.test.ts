@@ -58,7 +58,7 @@ import { loadConfig } from '@/config'
 import { agentRuns, domainSettings } from '@/db/schema'
 import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import {
   enqueueRun,
   expireParkedRun,

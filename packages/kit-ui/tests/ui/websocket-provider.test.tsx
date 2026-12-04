@@ -20,8 +20,8 @@ import { queryKeys } from '../../src/api/query-keys'
 import { useToastStore } from '../../src/components/shared/Toast'
 import { WebSocketProvider } from '../../src/components/shell/WebSocketProvider'
 import { WebSocketStatus } from '../../src/components/shell/WebSocketStatus'
-import { websocketClient } from '../../src/streams/websocketClient'
-import { useWebSocketStore } from '../../src/streams/websocketStore'
+import { websocketClient } from '../../src/streams/internal/websocketClient'
+import { useWebSocketStore } from '../../src/streams/internal/websocketStore'
 
 class FakeSocket {
   static instances: FakeSocket[] = []

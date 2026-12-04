@@ -98,15 +98,18 @@ import {
   pluginIdOfPath,
   unalias,
 } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
-import { appDomainIds, DOMAIN_ROOTS } from '../../packages/kit-tools/src/plugins/units.mjs'
-import { pluginSurfaces, readManifest } from '../../packages/kit-tools/src/repository/manifest.mjs'
+import { appDomainIds, DOMAIN_ROOTS } from '../../packages/kit-tools/src/plugins/internal/units.mjs'
+import {
+  pluginSurfaces,
+  readManifest,
+} from '../../packages/kit-tools/src/repository/internal/manifest.mjs'
 import {
   listPackages,
   packageImportProblem,
   packageOfPath,
   packageSpecifierTarget,
 } from '../../packages/kit-tools/src/repository/source-roots.mjs'
-import { isVendored } from '../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+import { isVendored } from '../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import {
   entryTier,
   exportsDrift,

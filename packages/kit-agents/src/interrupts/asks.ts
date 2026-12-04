@@ -30,8 +30,6 @@ import {
   nudgeRun,
   resumeRun,
 } from '../runs/internal/runs'
-import type { RunRealtime } from '../runs/run-reads'
-import { agentRuns } from '../runs/tables/agent-runs'
 import {
   type AgentDirectory,
   adminUnitsOf,
@@ -42,15 +40,17 @@ import {
   type RunCaller,
   runAdminRoles,
   visibleRunsSql,
-} from '../runs/visibility'
-import { assignedToSql, canAnswerAsk, runAssignedTo } from './hitl'
+} from '../runs/internal/visibility'
+import type { RunRealtime } from '../runs/run-reads'
+import { agentRuns } from '../runs/tables/agent-runs'
+import { assignedToSql, canAnswerAsk, runAssignedTo } from './internal/hitl'
 import {
   getInterrupt,
   listInterrupts,
   resolveInterrupt,
   toAgentRunInterrupt,
   validateAnswer,
-} from './interrupts'
+} from './internal/interrupts'
 import { agentRunInterrupts } from './tables/agent-run-interrupts'
 
 /** Who reads or answers, in which tenant, and the agent registry the approver rules read. */

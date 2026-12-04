@@ -50,7 +50,7 @@ import { type AppConfig, loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
 import type { AgentContext, AnyAgentDefinition } from '../../src/definition'
-import { listInterrupts, resolveInterrupt } from '../../src/interrupts/interrupts'
+import { listInterrupts, resolveInterrupt } from '../../src/interrupts/internal/interrupts'
 import {
   type AgentRunParams,
   enqueueRun,

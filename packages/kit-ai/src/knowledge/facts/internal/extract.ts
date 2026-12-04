@@ -105,10 +105,8 @@ import {
   type ValueQuestion,
 } from '../judge'
 import { judgedPairId, loadJudged, storeJudgements } from '../judgements'
-import { nudgeKnowledgeChange, reviewersOfDocument } from '../notify'
 import { locateQuote } from '../quotes'
 import { decidedSql, removeDocumentFacts, removeFacts } from '../remove'
-import { recomputeKey } from '../review'
 import {
   decideFactState,
   type HeldFact,
@@ -118,7 +116,9 @@ import {
 } from '../state'
 import type { EntityTypeRegistration } from '../types'
 import { coerceFactValue, factCompareKey, valueKey, valueRefOf, valueText } from '../values'
+import { nudgeKnowledgeChange, reviewersOfDocument } from './notify'
 import { knowledgeEntityTypes } from './registry'
+import { recomputeKey } from './review'
 
 /** The feature flag that turns extraction on for a tenant (default OFF). */
 export const KNOWLEDGE_FACTS_FEATURE = 'knowledge-facts' as const

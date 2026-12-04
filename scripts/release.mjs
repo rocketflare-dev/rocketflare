@@ -51,7 +51,7 @@
  * 1.0.0) is no baseline: nothing to hold, and this release's ledger becomes the first.
  *
  * In the KIT it refuses a `breaking: true` part that names no `app_steps` — except in the REPLANT
- * release (`REPLANT_RELEASE`, `packages/kit-tools/src/upgrade/upgrade-lib.mjs`): a fragment saying `replant: true`
+ * release (`REPLANT_RELEASE`, `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`): a fragment saying `replant: true`
  * marks it, the note gains `replant: true` and opens with the notice that a copy below it replants
  * rather than ports, and the field is refused on any other version.
  *
@@ -79,12 +79,15 @@ import {
   PLUGIN_MIRROR_ROOT,
 } from '../packages/kit-tools/src/repository/git-lib.mjs'
 import {
+  MANIFEST_FILE,
+  readManifest,
+} from '../packages/kit-tools/src/repository/internal/manifest.mjs'
+import {
   kitDir,
   kitFile,
   kitFiles,
   kitKeyOf,
 } from '../packages/kit-tools/src/repository/kit-files.mjs'
-import { MANIFEST_FILE, readManifest } from '../packages/kit-tools/src/repository/manifest.mjs'
 import {
   breakingWithoutAppStep,
   changelogSection,
@@ -105,7 +108,7 @@ import {
   replantNotice,
   sectionOf,
   VERSION_RE,
-} from '../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
 import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
 import { jobVerdicts } from './plugin-matrix.mjs'
@@ -1002,7 +1005,7 @@ async function main(argv) {
         target.kind !== 'kit'
           ? "replanting is the kit's: a plugin release is never one"
           : version !== REPLANT_RELEASE
-            ? `the replant release is ${REPLANT_RELEASE} (REPLANT_RELEASE in packages/kit-tools/src/upgrade/upgrade-lib.mjs), not ${version}`
+            ? `the replant release is ${REPLANT_RELEASE} (REPLANT_RELEASE in packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs), not ${version}`
             : replantParts.some(p => p.name === unreleasedPath)
               ? `say it in a fragment, not ${unreleasedPath}`
               : null
@@ -1032,7 +1035,7 @@ async function main(argv) {
           '',
           'App code is invisible to the plugin matrix, so a contract change ships a mechanical step',
           'in `kit:upgrade` and the note names it (`app_steps: [decision:<id>]` or `[codemod:<id>]`,',
-          'APP_STEPS in packages/kit-tools/src/upgrade/upgrade-lib.mjs) — or the change is not breaking.'
+          'APP_STEPS in packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs) — or the change is not breaking.'
         )
         return 1
       }
@@ -1144,7 +1147,7 @@ async function main(argv) {
   // Patch each version in place rather than re-serialising the JSON: `JSON.stringify` loses the
   // formatting Biome wants (short arrays on one line), so a re-serialised file fails the repo's own
   // `pnpm lint` and the release cannot produce a commit that passes the gate. Same byte-preserving
-  // discipline as `packages/kit-tools/src/provision/patch-toml.ts`.
+  // discipline as `packages/kit-tools/src/provision/internal/patch-toml.ts`.
   //
   // The list is deduplicated across targets because a monorepo's contexts each name EVERY manifest
   // in the repository — releasing two plugins must stamp each file once, not twice.

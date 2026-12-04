@@ -44,7 +44,7 @@ import {
   stopDecision,
   toRepoPath,
 } from '../src/guard/kit-guard-lib.mjs'
-import { MANIFEST_FILE } from '../src/repository/manifest.mjs'
+import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])

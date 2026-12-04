@@ -55,8 +55,8 @@ import {
   parseDurationMs,
   requestInterrupt,
   resolveInterrupt,
-} from '../../src/interrupts/interrupts'
-import { listArtifacts } from '../../src/runs/artifacts'
+} from '../../src/interrupts/internal/interrupts'
+import { listArtifacts } from '../../src/runs/internal/artifacts'
 import {
   appendEventAtomic,
   claimEffect,

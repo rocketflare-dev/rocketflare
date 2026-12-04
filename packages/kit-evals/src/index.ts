@@ -12,7 +12,6 @@ export {
   loadCorpus,
   type RetrievalCase,
 } from './corpus'
-export { loadDataset, parseDataset } from './dataset'
 export { type DescribeCasesOptions, describeCases } from './describe'
 export {
   EVAL_JUDGE_MODEL,
@@ -23,6 +22,7 @@ export {
   skipEvals,
 } from './env'
 export { type CorpusWorld, corpusWorld } from './fixtures'
+export { loadDataset, parseDataset } from './internal/dataset'
 export { judgeHarness } from './judge-harness'
 export {
   BudgetJudge,

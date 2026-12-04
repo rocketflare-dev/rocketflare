@@ -1,5 +1,5 @@
 /**
- * `packages/kit-tools/src/provision/patch-toml.ts` — string-level patching of the wrangler tomls (config project,
+ * `packages/kit-tools/src/provision/internal/patch-toml.ts` — string-level patching of the wrangler tomls (config project,
  * no database). Runs against a SNAPSHOT of the kit's shipped tomls (./fixtures/), never the files on
  * disk: this test travels into every copy, whose tomls `pnpm provision` has already patched. It re-checks the parity test's own invariants on the patched pair. That the
  * patcher still finds its targets in THIS kit's shipped tomls is kit-only
@@ -26,7 +26,7 @@ import {
   readTomlString,
   TomlPatchError,
   tomlPlaceholders,
-} from '../../src/provision/patch-toml'
+} from '../../src/provision/internal/patch-toml'
 
 /** The kit's tomls as shipped (a snapshot: ./fixtures/wrangler{,.staging}.toml). */
 const FIXTURES = path.resolve(__dirname, 'fixtures')

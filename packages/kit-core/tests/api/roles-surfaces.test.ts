@@ -8,6 +8,7 @@
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { ACTIONS, CORE_SUBJECTS } from '@rocketflare/kit-contracts/registry/permissions'
+import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -30,7 +31,6 @@ import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { memberCan } from '@/plugins/api'
-import { resolveMcpMember } from '../../../kit-mcp/src/caller'
 import { authMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'
 import { requestIdMiddleware, requestLogger } from '../../src/http/middleware/request-logger'

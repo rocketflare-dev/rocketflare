@@ -2,7 +2,7 @@
  * Upload targets: what each kind of upload checks before a byte is stored (`prepare`) and what it
  * writes once the bytes have arrived (`confirm`). The kit's three are carried on its units —
  * `avatars` and `uploads` on kit-core's (here), `documents` on kit-ai's
- * (`packages/kit-ai/src/knowledge/documents/upload-target.ts`) — and every installed plugin's or
+ * (`packages/kit-ai/src/knowledge/documents/internal/upload-target.ts`) — and every installed plugin's or
  * domain's `uploadTargets` is adapted to the same shape before it reaches the list
  * (`adaptPluginUploadTarget`, the plugin SDK's `@rocketflare/kit-sdk/upload-targets`, applied where
  * the app builds its units): this file sees only `UploadTarget`s.

@@ -48,8 +48,8 @@ import {
   notifications,
 } from '@/db/schema'
 import type { AnyAgentDefinition } from '../../src/definition'
-import { askTiming, TIMEOUT_REJECTION_NOTE } from '../../src/interrupts/hitl'
-import { listInterrupts, requestInterrupt } from '../../src/interrupts/interrupts'
+import { askTiming, TIMEOUT_REJECTION_NOTE } from '../../src/interrupts/internal/hitl'
+import { listInterrupts, requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { enqueueRun, getRun, parkRun } from '../../src/runs/internal/runs'
 import { runSendReminders, runSweepLostRuns, SWEEP_STALE_MS } from '../../src/runs/sweeps'
 

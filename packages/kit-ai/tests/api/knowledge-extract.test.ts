@@ -36,12 +36,13 @@ import { aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleDocumentIndex } from '../../src/knowledge/documents/document-index'
 import { ingestText } from '../../src/knowledge/documents/ingest'
-import type { ReviewReader } from '../../src/knowledge/facts/facts-read'
 import {
   extractDocumentFacts,
   type FactCandidate,
 } from '../../src/knowledge/facts/internal/extract'
+import type { ReviewReader } from '../../src/knowledge/facts/internal/facts-read'
 import { overrideKnowledgeEntityTypesForTests } from '../../src/knowledge/facts/internal/registry'
+import { reviewFact } from '../../src/knowledge/facts/internal/review'
 import type {
   EntityQuestion,
   JudgeAnswer,
@@ -49,7 +50,6 @@ import type {
   ValueQuestion,
 } from '../../src/knowledge/facts/judge'
 import { handleKnowledgeExtract } from '../../src/knowledge/facts/knowledge-extract'
-import { reviewFact } from '../../src/knowledge/facts/review'
 import type { EntityTypeRegistration } from '../../src/knowledge/facts/types'
 import { valueKey } from '../../src/knowledge/facts/values'
 import { AiNotConfiguredError } from '../../src/models/internal/errors'

@@ -4,7 +4,7 @@
  * `summarizeUsage` is the summary `usageSummaryAs` answers to a person for
  * `GET /api/ai/usage/summary` — `manage AiConfig` (admin-level: usage is a cost concern), asserted
  * first, then the range. An agent run meters its own client instead
- * (`packages/kit-agents/src/budgets/meter.ts`): one row per call, carrying the run id, awaited —
+ * (`packages/kit-agents/src/budgets/internal/meter.ts`): one row per call, carrying the run id, awaited —
  * because the next call's budget check has to see it. `runSpend` and `tenantAgentSpendToday` are
  * the two reads that check runs on.
  *

@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * `pnpm test` — the one full test run, and the `test` step of `pnpm gate`. What it runs, and on
- * which target, is decided in `packages/kit-tools/src/gate/test-plan.mjs`; this file prints the target, starts the
+ * which target, is decided in `packages/kit-tools/src/gate/internal/test-plan.mjs`; this file prints the target, starts the
  * compose database when the target is local, and runs the steps in order, stopping at the first
  * that fails.
  *
@@ -22,7 +22,6 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { planChanged, readsFiles, selectTests } from '../src/gate/gate-changed.mjs'
 import { changedFiles, workspacePackages } from '../src/gate/gate-changed-git.mjs'
-import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
 import {
   COMPOSE_FILE,
   envTestDatabasePort,
@@ -35,7 +34,8 @@ import {
   TARGET_HINT,
   testPorts,
   WEB_DIR,
-} from '../src/gate/test-plan.mjs'
+} from '../src/gate/internal/test-plan.mjs'
+import { applyCheckoutDatabase } from '../src/gate/test-db.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const COMPOSE_TEXT = existsSync(path.join(ROOT, COMPOSE_FILE))

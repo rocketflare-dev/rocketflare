@@ -12,7 +12,7 @@ import fs from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
 import { describe, expect, it } from 'vitest'
-import { readManifest } from '../../src/repository/manifest.mjs'
+import { readManifest } from '../../src/repository/internal/manifest.mjs'
 import {
   aiBindingWarnings,
   aiBlockState,

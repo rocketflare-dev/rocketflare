@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import type { Manifest } from '../../src/upgrade/internal/upgrade-lib.d.mts'
 import {
   CACHE_TTL_MS,
   changelogSummaries,
@@ -18,7 +19,6 @@ import {
   skipReason,
   updateMessage,
 } from '../../src/upgrade/update-check-lib.mjs'
-import type { Manifest } from '../../src/upgrade/upgrade-lib.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const REPO = 'https://github.com/rocketflare-dev/rocketflare.git'

@@ -14,8 +14,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
-import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
-import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
+import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 import {
   absentSurfaces,
   classifyPath,
@@ -23,7 +23,7 @@ import {
   KIT_ONLY_PATHS,
   kitOnlyGlobs,
   matchesAny,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const committed = rawManifest as unknown as Manifest
@@ -130,8 +130,8 @@ describe('the tooling the kit ships', () => {
   it('includes the upgrade and release tooling it promises', () => {
     for (const f of [
       'scripts/upgrade.mjs',
-      'packages/kit-tools/src/upgrade/upgrade-lib.mjs',
-      'packages/kit-tools/src/upgrade/upgrade-lib.d.mts',
+      'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs',
+      'packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts',
       'packages/kit-tools/bin/release-check.mjs',
       'scripts/release.mjs',
       'docs/upgrades/README.md',

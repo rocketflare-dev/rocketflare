@@ -5,7 +5,7 @@
  * (`platform.realtime`) and never sees the binding.
  */
 import type { RealtimeHub } from '@rocketflare/kit-core/platform/types'
-import { HUB_HEADERS } from './hub-headers'
+import { HUB_HEADERS } from './internal/hub-headers'
 import type { NotificationsHubObject } from './notifications-hub'
 
 /** The namespace as this file uses it — the app's binding, typed by its own exported class. */

@@ -40,7 +40,7 @@ import {
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import { and, eq } from 'drizzle-orm'
 import type { AiConfig } from '../../config'
-import { createLlmDecisionClient } from '../../decisions/llm'
+import { createLlmDecisionClient } from '../../decisions/internal/llm'
 import type { DecisionClient } from '../../decisions/types'
 import { createTypesafeClient } from '../../decisions/typesafe'
 import { type AgentModelRow, type AiConfigRow, agentModels, aiConfigs } from '../../schema'

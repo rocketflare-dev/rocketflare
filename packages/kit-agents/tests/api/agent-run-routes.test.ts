@@ -28,6 +28,7 @@ import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { fieldsFromJsonSchema } from '@rocketflare/kit-ui/components/agents/fields/internal/schemaFields'
 import {
   agentListResponseSchema,
   agentRunWithEventsSchema,
@@ -37,7 +38,6 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { agentRunEvents, agentRuns } from '@/db/schema'
-import { fieldsFromJsonSchema } from '../../../kit-ui/src/components/agents/fields/schemaFields'
 import { RECONCILE_LIVENESS_MS } from '../../src/runs/internal/runs'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.

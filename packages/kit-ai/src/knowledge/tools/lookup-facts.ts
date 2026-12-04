@@ -3,7 +3,7 @@
  * entity (a customer, a supplier…), grouped by entity, each fact with its state, its source
  * document and the verbatim quote. Bound to the reader's `AccessScope` like the other knowledge
  * tools: a fact read from a document the reader cannot open does not exist here
- * (`knowledge/facts/lookup.ts`).
+ * (`knowledge/facts/internal/lookup.ts`).
  *
  * Offered only to a tenant with the `knowledge-facts` flag (`buildAgentTools`), so a model never
  * sees a tool that could only come back empty because the feature is off.
@@ -12,7 +12,7 @@ import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { z } from 'zod'
 import type { Tool } from '../../tool-loop/agent-loop'
 import type { AgentToolContext } from '../../tool-loop/internal/context'
-import { lookupFacts } from '../facts/lookup'
+import { lookupFacts } from '../facts/internal/lookup'
 
 export const LOOKUP_FACTS_TOOL = KNOWLEDGE_TOOLS.facts
 

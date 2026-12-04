@@ -54,15 +54,15 @@ import {
   toAgentRun,
   toAgentRunEvent,
 } from './internal/runs'
-import type { RunRealtime } from './run-reads'
-import { bindableAgents } from './triggers'
 import {
   type AgentDirectory,
   canActOnRun,
   canSeeRun,
   type RunCaller,
   runToStart,
-} from './visibility'
+} from './internal/visibility'
+import type { RunRealtime } from './run-reads'
+import { bindableAgents } from './triggers'
 
 /** The person acting: the run caller (viewer + ability) plus the units open to them and their name. */
 export type RunActor = RunCaller & {

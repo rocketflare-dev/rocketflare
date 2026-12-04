@@ -5,7 +5,7 @@
  * sees an `R2Bucket`.
  *
  * Downloads stream through the Worker over the binding. Uploads go straight to the bucket when
- * the deployment can sign: `presignPut` is a SigV4 query-signed `PUT` over R2's S3 API (`./sigv4`)
+ * the deployment can sign: `presignPut` is a SigV4 query-signed `PUT` over R2's S3 API (`./internal/sigv4`)
  * with `Content-Type`, `Content-Length` and `If-None-Match: *` in the signature — another type,
  * another length or a second write to the key is refused by R2 itself. It is present only with
  * the R2 key pair (`r2SigningCredentials`) AND the bucket's S3 name (the binding cannot tell the
@@ -21,7 +21,7 @@ import {
   type StorageService,
   type StoredObjectMeta,
 } from '@rocketflare/kit-core/platform/types'
-import { presignUrl } from './sigv4'
+import { presignUrl } from './internal/sigv4'
 
 /** The bindings this file reads by name; any other bucket is read by `bucket(binding)`. */
 export interface StorageBindings {

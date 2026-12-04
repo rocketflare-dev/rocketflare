@@ -11,8 +11,8 @@ import type { QueryClient, QueryKey } from '@tanstack/react-query'
 import { act, cleanup, waitFor } from '@testing-library/react'
 import { expect } from 'vitest'
 import { WebSocketProvider } from '../../../src/components/shell/WebSocketProvider'
-import { websocketClient } from '../../../src/streams/websocketClient'
-import { useWebSocketStore } from '../../../src/streams/websocketStore'
+import { websocketClient } from '../../../src/streams/internal/websocketClient'
+import { useWebSocketStore } from '../../../src/streams/internal/websocketStore'
 
 class FakeSocket {
   static latest: FakeSocket | null = null

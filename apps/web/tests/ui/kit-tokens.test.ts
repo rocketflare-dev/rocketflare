@@ -10,21 +10,21 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import {
-  importTarget,
-  kitFile,
-  kitFiles,
-  readKitFile,
-} from '@rocketflare/kit-tools/repository/kit-files'
-import { describe, expect, it } from 'vitest'
-import {
   checkTheme,
   declarations,
   parseColour,
   resolveToken,
   stripComments,
   themeTokens,
-} from '../../../../packages/kit-tools/src/design/contrast.mjs'
-import { KIT_TOKENS } from '../../../../packages/kit-ui/src/styles/tokens'
+} from '@rocketflare/kit-tools/design/internal/contrast'
+import {
+  importTarget,
+  kitFile,
+  kitFiles,
+  readKitFile,
+} from '@rocketflare/kit-tools/repository/kit-files'
+import { KIT_TOKENS } from '@rocketflare/kit-ui/styles/internal/tokens'
+import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const SRC = path.resolve(__dirname, '../../src')

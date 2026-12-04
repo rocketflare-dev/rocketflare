@@ -114,12 +114,12 @@ const ALLOWED: Record<string, Allowed> = {
     fate: 'c',
     reason: 'the roster mirrors the owner backstops (the server decides; this only hides)',
   },
-  'kit-agents/interrupts/hitl: admin': {
+  'kit-agents/interrupts/internal/hitl: admin': {
     count: 2,
     fate: 'v',
     reason: 'a domain grant’s role (`member` | `admin`), and whether `admin` administers runs',
   },
-  'kit-agents/runs/visibility: admin': {
+  'kit-agents/runs/internal/visibility: admin': {
     count: 1,
     fate: 'v',
     reason: 'the agent’s `approvers` policy',

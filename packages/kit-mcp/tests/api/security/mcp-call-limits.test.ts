@@ -29,7 +29,7 @@ import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
 import { mcpToolCalls } from '@/db/schema'
-import type { McpCaller } from '../../../src/caller'
+import type { McpCaller } from '../../../src/internal/caller'
 import { MCP_RESULT_MAX_CHARS, type McpServerContext, runMcpToolCall } from '../../../src/server'
 
 const db = setupTestDatabase()

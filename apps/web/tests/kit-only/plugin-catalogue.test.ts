@@ -24,7 +24,7 @@ import {
   repoDisplayName,
 } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { afterAll, afterEach, describe, expect, it } from 'vitest'
-import type { Surface } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
+import type { Surface } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 

@@ -27,7 +27,7 @@ shared-registry project sets `isolate: false`, so no command line carries
 `--no-isolate`. The full web suite is two `vitest run`s (`api`, then the rest).
 
 **`pnpm test` is the one full test run** (`packages/kit-tools/bin/test.mjs`, the plan in
-`packages/kit-tools/src/gate/test-plan.mjs`, unit-tested in `tests/kit-only/gate.test.ts`), and the `test` step of
+`packages/kit-tools/src/gate/internal/test-plan.mjs`, unit-tested in `tests/kit-only/gate.test.ts`), and the `test` step of
 `pnpm gate`. It prints its target first. On a **local** target (the default) it starts the compose
 test Postgres and Neon proxy itself, runs every package's tests with the web suite under
 `postgres`, then the `driver` project again under `neon` through the proxy. On a **remote** target
@@ -113,7 +113,7 @@ behaviour rather than the attack.
 - `packages/kit-testkit/src/setup/setup.ts` (globalSetup, memoised on `globalThis` because two projects share it):
   this checkout's database (created if new) → roles → migrate → grants → **truncate once** → seed one user/tenant/API key exposed via `provide()`/`inject()`.
   A failure there (no `.env.test` loaded, a migration Postgres refuses) is printed as itself by
-  `packages/kit-testkit/src/internal/startup-error.ts`, not as Vite's `code.charCodeAt is not a function`
+  `packages/kit-testkit/src/startup-error.ts`, not as Vite's `code.charCodeAt is not a function`
 - Tests never truncate per file. Create what you need with unique data and let it stay; the schema
   is designed for parallel files. If a test genuinely needs an empty table, it is `// @vitest-isolate`
 - A cross-tenant cron task under test (a prune, a sweep) also acts on OTHER files' rows. Assert only
@@ -244,7 +244,7 @@ under `postgres` with the database expected up (`pnpm test:db:up`, or any earlie
 and a file path or a name filter narrows it (`pnpm test api tests/api/health.test.ts`: a path is from `apps/web`).
 `pnpm test web` is the full web plan without the other packages. The `apps/web` `test:*` scripts
 (`pnpm web test:api` and the rest) are one-line aliases for these. The project lists live in
-`packages/kit-tools/src/gate/test-plan.mjs` (`SUITES`), never in a `package.json`, so a new project changes no
+`packages/kit-tools/src/gate/internal/test-plan.mjs` (`SUITES`), never in a `package.json`, so a new project changes no
 script. `pnpm test:coverage`. `REQUIRE_PROVISIONED=1 pnpm --filter @rocketflare/web test:config` is what CI runs
 before a deploy.
 

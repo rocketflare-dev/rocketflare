@@ -2,8 +2,8 @@ import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
+import { THEMES } from '@rocketflare/kit-ui/components/shell/internal/ThemeToggle'
 import { describe, expect, it } from 'vitest'
-import { THEMES } from '../../../../packages/kit-ui/src/components/shell/ThemeToggle'
 
 /**
  * The two theme names are fixed: `THEMES` (`ui/components/ThemeToggle.tsx`) is the one list, the
@@ -20,7 +20,7 @@ const [LIGHT, DARK] = THEMES
 
 /** The files allowed to name a theme, repo-relative, and what each must say. */
 const THEME_TOKENS = 'apps/web/src/shared/theme-tokens.css'
-const THEME_TOGGLE = kitFile('kit-ui/components/shell/ThemeToggle.tsx')
+const THEME_TOGGLE = kitFile('kit-ui/components/shell/internal/ThemeToggle.tsx')
 const INDEX_HTML = 'apps/web/src/ui/index.html'
 const THEME_INIT = 'apps/web/src/ui/public/assets/theme-init.js'
 const THEME_CSS = 'apps/web/src/ui/theme.css'

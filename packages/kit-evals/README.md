@@ -25,6 +25,7 @@ kit-evals runs under vitest 4 in Node (the version `vitest-evals` supports), in 
 | Folder | What lives there |
 |---|---|
 | (root) | flat: the front door (`index`), the three targets (agents, chat, skills), the judges and their harness, scoring, datasets, corpora, retrieval, facts, providers, spend, transcripts, fixtures |
+| `internal/` | the kit-internal `dataset` module: reading and parsing the app's datasets, which the app's own dataset tests read |
 
 ## Public, kit-internal and private
 

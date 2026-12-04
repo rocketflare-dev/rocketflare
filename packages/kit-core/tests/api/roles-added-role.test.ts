@@ -11,9 +11,11 @@
  */
 
 import { requestCancel } from '@rocketflare/kit-agents/runs/internal/runs'
+import { runAudience } from '@rocketflare/kit-agents/runs/internal/subject'
 import { cancelRunAs } from '@rocketflare/kit-agents/runs/run-actions'
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { buildRoleContracts } from '@rocketflare/kit-contracts/registry/roles'
+import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import {
   createTestEnv,
@@ -37,8 +39,6 @@ import { createApp } from '@/api/index'
 import { loadConfig } from '@/config'
 import { activityEvents, agentRuns, tenantUsers } from '@/db/schema'
 import { kit } from '@/kit'
-import { runAudience } from '../../../kit-agents/src/runs/subject'
-import { resolveMcpMember } from '../../../kit-mcp/src/caller'
 import { coreConfig } from '../../src/config'
 import { readIdpClaims, reconcileIdpClaims } from '../../src/identity/idp/internal/idp-tenancy'
 import {

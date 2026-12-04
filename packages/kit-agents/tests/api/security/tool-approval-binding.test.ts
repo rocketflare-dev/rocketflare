@@ -20,7 +20,7 @@ import {
   listInterrupts,
   requestInterrupt,
   resolveInterrupt,
-} from '../../../src/interrupts/interrupts'
+} from '../../../src/interrupts/internal/interrupts'
 import { runOnce } from '../../../src/runs/internal/runs'
 
 const db = setupTestDatabase()

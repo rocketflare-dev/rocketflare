@@ -14,6 +14,7 @@ import {
 } from '@rocketflare/kit-core/http/middleware/request-logger'
 import { publicSiteCsp } from '@rocketflare/kit-core/http/middleware/security-headers'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
+import { bumpPublicSiteSwitch } from '@rocketflare/kit-core/org/internal/public-site-switch'
 import {
   createTestEnv,
   stubs,
@@ -23,7 +24,6 @@ import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { Hono } from 'hono'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
-import { bumpPublicSiteSwitch } from '../../../kit-core/src/org/public-site-switch'
 import type { AnyServerPlugin, PublicSitesDeclaration } from '../../src/plugin-types'
 
 const state = vi.hoisted(() => ({

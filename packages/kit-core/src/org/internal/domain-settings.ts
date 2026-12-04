@@ -41,7 +41,7 @@ import {
 import type { Platform } from '../../platform/types'
 import { domainSettings } from '../../schema'
 import { type CoreUnit, isGovernedUnit } from '../../units/units'
-import { bumpPublicSiteSwitch } from '../public-site-switch'
+import { bumpPublicSiteSwitch } from './public-site-switch'
 
 export {
   DomainUnavailableError,

@@ -469,7 +469,7 @@ A `kind: 'plugin'` **surface** carrying `source: { repo, subdir, version, commit
   into every copy made from that commit. `pnpm plugin list` marks a sidecar install `(local)`.
 
 Readers see the merged view and should not care which file a surface came from; only a writer
-chooses, and `readManifest()` (`packages/kit-tools/src/repository/manifest.mjs`) is the one kit-vs-app predicate.
+chooses, and `readManifest()` (`packages/kit-tools/src/repository/internal/manifest.mjs`) is the one kit-vs-app predicate.
 
 ## `defaultPlugins`
 

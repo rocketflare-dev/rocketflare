@@ -29,9 +29,9 @@ import { loadConfig } from '@/config'
 import { activityEvents, agentRuns } from '@/db/schema'
 import { kit } from '@/kit'
 import { answerInterrupt } from '../../src/interrupts/asks'
-import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
+import type { AgentDirectory } from '../../src/runs/internal/visibility'
 import { cancelRunAs, type RunActor, startRun, startRunBatch } from '../../src/runs/run-actions'
-import type { AgentDirectory } from '../../src/runs/visibility'
 
 const original = AGENTS[FIXTURE_AGENT]
 beforeAll(() => {

@@ -5,7 +5,7 @@
  */
 
 import { describe, expect, it } from 'vitest'
-import { plainStartupError } from '../../src/internal/startup-error'
+import { plainStartupError } from '../../src/startup-error'
 
 function caught(error: unknown) {
   const written: string[] = []

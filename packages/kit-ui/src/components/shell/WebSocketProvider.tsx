@@ -11,7 +11,7 @@ import { useQueryClient } from '@tanstack/react-query'
 import { type ReactNode, useEffect } from 'react'
 import { useAuth } from '../../hooks/useAuth'
 import { useContracts } from '../../kit-ui'
-import { websocketClient } from '../../streams/websocketClient'
+import { websocketClient } from '../../streams/internal/websocketClient'
 import { showToast } from '../shared/Toast'
 
 function notificationTitle(event: RealtimeEvent): string {

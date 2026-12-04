@@ -14,11 +14,11 @@ import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixture
 import { createFormFor, type FormFor } from '@rocketflare/kit-ui/components/agents/forms/registry'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
 import { RunAgentModal } from '@rocketflare/kit-ui/components/agents/RunAgentModal'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { formFor } from '@/ui/pages/agents/forms'
-import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import {
   errorResponse,
   IDS,

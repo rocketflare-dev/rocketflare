@@ -4,7 +4,7 @@
  * every mutation invalidates), they just stop refreshing live — so the copy says exactly that.
  */
 import { useEffect, useState } from 'react'
-import { useWebSocketStore } from '../../streams/websocketStore'
+import { useWebSocketStore } from '../../streams/internal/websocketStore'
 
 const DEGRADED_AFTER_MS = 5000
 

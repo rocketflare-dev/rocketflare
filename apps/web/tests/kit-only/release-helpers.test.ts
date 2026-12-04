@@ -12,16 +12,16 @@ import { describe, expect, it } from 'vitest'
 import {
   MANIFEST_FILE,
   SIDECAR_FILE,
-} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+} from '../../../../packages/kit-tools/src/repository/internal/manifest.mjs'
 import {
   applyReplacements,
   deriveNames,
   KIT,
-} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/setup/internal/rename-lib.mjs'
 import {
   behaviourFiles,
   hasChangelogSection,
-} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 describe('behaviourFiles', () => {
   // The porting-note predicate, shared by the CI gate (`release-check --unreleased`) and the
@@ -89,7 +89,7 @@ describe('the fixed filenames survive a rename', () => {
 
   it('are not written as literals the rename can rewrite', () => {
     for (const rel of [
-      'packages/kit-tools/src/repository/manifest.mjs',
+      'packages/kit-tools/src/repository/internal/manifest.mjs',
       'packages/kit-tools/src/plugins/internal/plugin-lib.mjs',
     ]) {
       const renamed = translate(rel)

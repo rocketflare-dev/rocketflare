@@ -7,6 +7,7 @@
  */
 
 import { AuthCard } from '@rocketflare/kit-ui/components/identity/AuthCard'
+import { LogoMark } from '@rocketflare/kit-ui/components/shared'
 import SideNav from '@rocketflare/kit-ui/components/shell/SideNav'
 import type { KitBrand } from '@rocketflare/kit-ui/kit-ui'
 import { QueryClientProvider } from '@tanstack/react-query'
@@ -15,7 +16,6 @@ import { testKitUi } from '@testkit/integration'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import Login from '@/ui/pages/Login'
-import { LogoMark } from '@rocketflare/kit-ui/components/shared'
 import {
   createTestQueryClient,
   makeSession,

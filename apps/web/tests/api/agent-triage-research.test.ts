@@ -6,6 +6,7 @@
  * `agent-decisions.test.ts`.
  */
 
+import { listArtifacts } from '@rocketflare/kit-agents/runs/internal/artifacts'
 import { enqueueRun, getRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import { listDecisions } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/runtime'
@@ -37,7 +38,6 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunDecisions } from '@/db/schema'
-import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
 
 type Decider = (request: DecisionRequest) => DecisionAnswers
 

@@ -349,7 +349,7 @@ export interface ServerPlugin<S extends SharedPlugin = SharedPlugin> {
      * For a unit that serves the organisation's content where the doors do not look — its own
      * edge or KV copy of a page, a CDN, a search index another service reads — and must drop it
      * (or warm it again). The kit's own public-site cache needs nothing here: the switch is part
-     * of its key (`packages/kit-core/src/org/public-site-switch.ts`).
+     * of its key (`packages/kit-core/src/org/internal/public-site-switch.ts`).
      */
     onUnitToggled?: (
       db: Database,

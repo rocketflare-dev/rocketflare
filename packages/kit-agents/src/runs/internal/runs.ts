@@ -74,13 +74,17 @@ import { tenants } from '@rocketflare/kit-core/schema'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, asc, count, desc, eq, inArray, sql } from 'drizzle-orm'
 import { assertChainCapacity, resolveBudgetChain } from '../../budgets/budgets'
-import { assertTenantDailyBudget } from '../../budgets/meter'
+import { assertTenantDailyBudget } from '../../budgets/internal/meter'
 import type { AgentsConfig } from '../../config'
 import { type AgentDirectory, agentOf } from '../../definition'
 import { recordRunSettled } from '../../governance/audit'
 import type { AgentsDatabase } from '../../internal/database'
-import { TIMEOUT_REJECTION_NOTE } from '../../interrupts/hitl'
-import { expireInterrupts, listInterrupts, resolveInterrupt } from '../../interrupts/interrupts'
+import { TIMEOUT_REJECTION_NOTE } from '../../interrupts/internal/hitl'
+import {
+  expireInterrupts,
+  listInterrupts,
+  resolveInterrupt,
+} from '../../interrupts/internal/interrupts'
 import {
   type AgentRunEventRow,
   type AgentRunInterruptRow,
@@ -90,7 +94,7 @@ import {
   agentRuns,
 } from '../../schema'
 import { runActor } from '../run-actor'
-import { nudgeSubject, subjectColumns, subjectOf } from '../subject'
+import { nudgeSubject, subjectColumns, subjectOf } from './subject'
 
 /** `{ runId, tenantId }` — everything else is re-read from the row (a retry must not trust a message). */
 export interface AgentRunParams {

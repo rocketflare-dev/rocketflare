@@ -2,7 +2,10 @@
  * Header dot for the realtime connection: green when open, amber while connecting, grey when
  * closed. Reads the websocket store only; the label doubles as the accessible name.
  */
-import { type WebSocketStatus as Status, useWebSocketStore } from '../../streams/websocketStore'
+import {
+  type WebSocketStatus as Status,
+  useWebSocketStore,
+} from '../../streams/internal/websocketStore'
 
 const LABEL: Record<Status, string> = {
   open: 'Realtime connected',

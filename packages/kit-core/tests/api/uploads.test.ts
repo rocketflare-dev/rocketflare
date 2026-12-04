@@ -19,6 +19,7 @@
  *     URL for a key that already holds an object.
  */
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
+import { presignUrl } from '@rocketflare/kit-platform-cloudflare/internal/sigv4'
 import {
   createTestEnv,
   MemoryR2Bucket,
@@ -50,7 +51,6 @@ import { z } from 'zod'
 import { pendingUploads, users } from '@/db/schema'
 import type { PluginUploadTarget } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { presignUrl } from '../../../kit-platform-cloudflare/src/sigv4'
 import {
   MAX_WORKER_UPLOAD_BYTES,
   prunePendingUploads,

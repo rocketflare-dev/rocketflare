@@ -28,7 +28,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > (`apps/web/src/<id>/`, `defineDomain`, listed by hand in `src/app.ts` and its twins); a **plugin**
 > is a reusable capability that works across domains and across apps. A new process is a domain, not
 > a new copy; an app-owned plugin stays one unless moved (`docs/CONCEPTS.md` §20). Both are **units**:
-> same slots and namespaces, one boundary check (`packages/kit-tools/src/plugins/units.mjs`). Another domain is reached
+> same slots and namespaces, one boundary check (`packages/kit-tools/src/plugins/internal/units.mjs`). Another domain is reached
 > through its `public.ts` along a `dependsOn` edge, or by its event; its tables only with a warning.
 > `example-hr` / `example-sales` are the examples (fresh copies only).
 > **Copies of the kit upgrade.** `.rocketflare.json` records the kit version, the app's names and the

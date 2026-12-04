@@ -17,6 +17,7 @@ import { readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
+import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
   bearerHeader,
@@ -38,9 +39,8 @@ import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { AGENTS } from '@/api/services/agents/registry'
 import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import { resolveMcpMember } from '../../../kit-mcp/src/caller'
 import type { AnyAgentDefinition } from '../../src/definition'
-import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import { parkRun } from '../../src/runs/internal/runs'
 import { listRuns, requireRun } from '../../src/runs/run-reads'
 

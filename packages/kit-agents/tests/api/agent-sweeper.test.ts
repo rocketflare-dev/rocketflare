@@ -27,7 +27,7 @@ import { beforeEach, describe, expect, vi } from 'vitest'
 import { agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
-import { requestInterrupt } from '../../src/interrupts/interrupts'
+import { requestInterrupt } from '../../src/interrupts/internal/interrupts'
 import {
   ATTEMPT_DEAD_MS,
   claimRun,

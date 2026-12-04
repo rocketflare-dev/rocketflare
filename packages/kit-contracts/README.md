@@ -31,6 +31,7 @@ the Worker and the CLI alike.
 | Folder | What lives there |
 |---|---|
 | (root) | the envelope every response uses (errors, pagination, paths), and one file per smaller area: activity, admin, branding, budgets, files, home, notifications, uploads, mcp and its OAuth server (oauth) |
+| `internal/` | the kit-internal `gate` module: the contract of `pnpm gate --list --json`, which kit-tools' gate prints and its tests parse |
 | `registry/` | the generic halves the app composes: the type registry, the builders of the closed job, agent, feature, realtime, role and subject sets |
 | `registry/internal/` | the kit-internal `name` module: the kit's own name, which names its spans and span attributes and which no plugin id may contain |
 | `routes/` | one route contract per app router, named like the router (`routes/members` ↔ `api/routes/members.ts`) |

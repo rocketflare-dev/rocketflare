@@ -14,8 +14,11 @@
  */
 
 import path from 'node:path'
+import { recipientsFor } from '@rocketflare/kit-agents/interrupts/internal/hitl'
+import { requestInterrupt } from '@rocketflare/kit-agents/interrupts/internal/interrupts'
 import { parkRun } from '@rocketflare/kit-agents/runs/internal/runs'
 import type { AgentInterruptSpec } from '@rocketflare/kit-contracts/ai/interrupts'
+import { resolveMcpMember } from '@rocketflare/kit-mcp/internal/caller'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
@@ -48,9 +51,6 @@ import { loadConfig } from '@/config'
 import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import { kit } from '@/kit'
 import { requestCtx, toolCtx } from '@/plugins/api'
-import { recipientsFor } from '../../../kit-agents/src/interrupts/hitl'
-import { requestInterrupt } from '../../../kit-agents/src/interrupts/interrupts'
-import { resolveMcpMember } from '../../../kit-mcp/src/caller'
 import { setTenantOverride } from '../../src/features/internal/features'
 import { authMiddleware } from '../../src/http/middleware/auth'
 import { configMiddleware } from '../../src/http/middleware/config'

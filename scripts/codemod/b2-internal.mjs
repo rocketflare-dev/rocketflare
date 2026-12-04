@@ -2,7 +2,7 @@
 /**
  * Makes private kit modules kit-internal entries, by the recipe (a module becomes kit-internal by
  * moving into its area's `internal/` folder and being listed in `INTERNAL_ENTRIES`): for each kit
- * key given (`kit-mcp/caller`), `git mv`s the module (and its `.d.mts` twin) to
+ * key given (`kit-mcp/internal/caller`), `git mv`s the module (and its `.d.mts` twin) to
  * `<area>/internal/<name>` and rewrites every reference to it:
  *
  * - each module specifier that resolves to it, anywhere in the workspace's code (a relative path
@@ -25,8 +25,8 @@ import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
 import { importTarget } from '../../packages/kit-tools/src/repository/kit-files.mjs'
-import { applyReplacements, relativeSpecifier } from './b1-lib.mjs'
 import { selfPathLiterals, specifierLiterals } from './b1.mjs'
+import { applyReplacements, relativeSpecifier } from './b1-lib.mjs'
 
 const ROOT = path.resolve(import.meta.dirname, '../..')
 const posix = path.posix
@@ -99,12 +99,15 @@ for (const file of tracked.filter(f => CODE.test(f))) {
     const byName =
       moved &&
       ((importerPkg && importerPkg !== moved.pkg) ||
-        (!importerPkg && /^apps\/[^/]+\/(?:src|tests)\//.test(file) && !file.includes('/kit-only/')))
+        (!importerPkg &&
+          /^apps\/[^/]+\/(?:src|tests)\//.test(file) &&
+          !file.includes('/kit-only/')))
     if (byName || (m && moved && !l.value.startsWith('.')))
       spec = `@rocketflare/${moved.pkg}/${moved.newSub}`
     else if (l.value.startsWith('.')) spec = relativeSpecifier(newPath(file), to, l.value)
     else continue
-    if (spec !== l.value) reps.push({ start: l.start, end: l.end, text: `${text[l.start]}${spec}${text[l.end - 1]}` })
+    if (spec !== l.value)
+      reps.push({ start: l.start, end: l.end, text: `${text[l.start]}${spec}${text[l.end - 1]}` })
   }
   if (fileMoves.has(file) && !file.endsWith('.d.mts')) {
     let selfs = []
@@ -137,14 +140,23 @@ for (const file of tracked.filter(f => TEXT.test(f))) {
     const fromNoExt = from.slice(0, -m.ext.length)
     const toNoExt = to.slice(0, -m.ext.length)
     text = text.replace(
-      new RegExp(`${fromNoExt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.d\\.mts|${m.ext.replace('.', '\\.')})?(?![\\w/-])`, 'g'),
+      new RegExp(
+        `${fromNoExt.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.d\\.mts|${m.ext.replace('.', '\\.')})?(?![\\w/-])`,
+        'g'
+      ),
       (_s, ext) => `${toNoExt}${ext ?? ''}`
     )
     // The kit key, and the package-relative path a package's own guide writes.
-    const keyRe = new RegExp(`(?<![\\w/@.-])${m.pkg}/${m.subpath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`, 'g')
+    const keyRe = new RegExp(
+      `(?<![\\w/@.-])${m.pkg}/${m.subpath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?![\\w/-])`,
+      'g'
+    )
     text = text.replace(keyRe, `${m.pkg}/${m.newSub}`)
     if (file.startsWith(`packages/${m.pkg}/`)) {
-      const local = new RegExp(`(?<![\\w/.-])src/${m.subpath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.d\\.mts|${m.ext.replace('.', '\\.')})?(?![\\w/-])`, 'g')
+      const local = new RegExp(
+        `(?<![\\w/.-])src/${m.subpath.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(\\.d\\.mts|${m.ext.replace('.', '\\.')})?(?![\\w/-])`,
+        'g'
+      )
       text = text.replace(local, (_s, ext) => `src/${m.newSub}${ext ?? ''}`)
     }
   }

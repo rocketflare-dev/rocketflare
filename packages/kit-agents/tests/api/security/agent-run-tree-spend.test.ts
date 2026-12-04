@@ -20,7 +20,7 @@ import {
   AgentBudgetExceededError,
   createRunMeter,
   type RunBudget,
-} from '../../../src/budgets/meter'
+} from '../../../src/budgets/internal/meter'
 import { runTimeline } from '../../../src/runs/timeline'
 
 const db = setupTestDatabase()

@@ -25,7 +25,7 @@ import {
   judgmentSchema,
   renderDecisionPrompt,
   toAnswer,
-} from '../../src/decisions/llm'
+} from '../../src/decisions/internal/llm'
 import { createTypesafeClient, TYPESAFE_BASE_URL } from '../../src/decisions/typesafe'
 import { AiError } from '../../src/models/internal/errors'
 

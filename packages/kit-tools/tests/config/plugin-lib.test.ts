@@ -94,15 +94,15 @@ import {
   withoutDependencies,
   workerExportNames,
 } from '../../src/plugins/internal/plugin-lib.mjs'
-import { SUPPORTED_PLUGIN_BINDING_TYPES as PROVISION_TYPES } from '../../src/provision/plugin-resources'
+import { SUPPORTED_PLUGIN_BINDING_TYPES as PROVISION_TYPES } from '../../src/provision/internal/plugin-resources'
 import {
   MANIFEST_FILE,
   pluginSurfaces,
   readManifest,
   SIDECAR_FILE,
-} from '../../src/repository/manifest.mjs'
-import { applyReplacements, deriveNames, KIT } from '../../src/setup/rename-lib.mjs'
-import type { Surface } from '../../src/upgrade/upgrade-lib.d.mts'
+} from '../../src/repository/internal/manifest.mjs'
+import { applyReplacements, deriveNames, KIT } from '../../src/setup/internal/rename-lib.mjs'
+import type { Surface } from '../../src/upgrade/internal/upgrade-lib.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const read = (rel: string) => readFileSync(path.join(REPO_ROOT, rel), 'utf8')

@@ -5,7 +5,7 @@
  * cannot drift; only the fields the app writes are encoded. Field numbers are from
  * `opentelemetry/proto/{collector/trace,trace,resource,common}/v1/*.proto` and are a wire format.
  */
-import type { OtlpAnyValue, OtlpExportRequest, OtlpKeyValue, OtlpSpan } from './otlp-fetch'
+import type { OtlpAnyValue, OtlpExportRequest, OtlpKeyValue, OtlpSpan } from './internal/otlp-fetch'
 
 class Writer {
   private chunks: number[] = []

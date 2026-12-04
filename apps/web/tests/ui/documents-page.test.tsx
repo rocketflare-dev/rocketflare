@@ -15,10 +15,10 @@ import {
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
 import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { uploadCalls, uploadRoutes } from '@rocketflare/kit-testkit/fixtures/upload-routes'
+import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
-import { useToastStore } from '@rocketflare/kit-ui/components/shared'
 import {
   errorResponse,
   IDS,

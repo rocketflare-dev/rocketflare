@@ -5,7 +5,7 @@ import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
 import { manifestPathProblems } from '../../src/plugins/internal/plugin-lib.mjs'
 import { makeWriter } from '../../src/repository/git-lib.mjs'
-import { pluginSurfaces, readManifest } from '../../src/repository/manifest.mjs'
+import { pluginSurfaces, readManifest } from '../../src/repository/internal/manifest.mjs'
 import {
   containedPath,
   repoPathProblem,

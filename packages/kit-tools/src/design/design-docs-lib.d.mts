@@ -1,6 +1,6 @@
 /** Types for `design-docs-lib.mjs` (no `allowJs`); `packages/kit-tools/tests/config/design-docs.test.ts` typechecks against this. */
 import type { BrandResult } from './brand.mjs'
-import type { Theme, ThemeKind } from './contrast.mjs'
+import type { Theme, ThemeKind } from './internal/contrast.mjs'
 
 export const GENERATOR_META: string
 export function orderPages(files: string[]): string[]

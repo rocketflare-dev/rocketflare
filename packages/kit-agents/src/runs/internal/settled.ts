@@ -44,9 +44,9 @@ import type { Platform } from '@rocketflare/kit-core/platform/types'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import { and, eq } from 'drizzle-orm'
 import type { AgentsDatabase } from '../../internal/database'
-import { subjectOf } from '../subject'
 import type { AgentRunRow } from '../tables/agent-runs'
 import { type AgentRunParams, getRun } from './runs'
+import { subjectOf } from './subject'
 
 /** What announcing needs: the queue the deliveries ride and the app's units (their subscribers). */
 export interface SettledDeps {

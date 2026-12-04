@@ -1,5 +1,5 @@
 /**
- * `packages/kit-tools/src/provision/plugin-resources.ts` — what a plugin declares that the Cloudflare account has
+ * `packages/kit-tools/src/provision/internal/plugin-resources.ts` — what a plugin declares that the Cloudflare account has
  * to know about. The `config` project: no database, no network, no wrangler.
  *
  * Two things here are worth more than they look. The NAMING rule is a wire format in the same sense
@@ -30,8 +30,8 @@ import {
   SUPPORTED_PLUGIN_BINDING_TYPES,
   validatePluginBinding,
   validatePluginManifest,
-} from '../../src/provision/plugin-resources'
-import { pluginSurfaces, readManifest } from '../../src/repository/manifest.mjs'
+} from '../../src/provision/internal/plugin-resources'
+import { pluginSurfaces, readManifest } from '../../src/repository/internal/manifest.mjs'
 
 const manifest = () =>
   validatePluginManifest(

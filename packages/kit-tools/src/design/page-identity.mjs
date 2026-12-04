@@ -1,4 +1,4 @@
-import { parseToml } from '../repository/toml-lite.mjs'
+import { parseToml } from '../repository/internal/toml-lite.mjs'
 
 const trimmedOrNull = value => (typeof value === 'string' && value.trim() ? value.trim() : null)
 
