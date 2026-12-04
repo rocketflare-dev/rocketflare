@@ -1238,7 +1238,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "9d0af209cb916cae9faccbe1010c579277668988f5ec1f36bfc20810d9e79574",
+      "digest": "2400e190410366f8c8a7b41f0a377a4162edc4cc094fcdc8cc8a957842460138",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1354,7 +1354,7 @@
         "src/plugins/internal/surface.d.mts": "85e4d9e09de9c05ef008d74ffc39ba8e5d48418c22eaf157f6db5ff810fa221a",
         "src/plugins/internal/surface.mjs": "4473da702b10b4e295a8fa7a85907cf8705500616fb615efa9f8ebff0a75fc03",
         "src/plugins/internal/units.d.mts": "8e07c73789ea2ff4833acde08ae91ed9637bfbbc17aeb22d9f53fa7dc3c274a2",
-        "src/plugins/internal/units.mjs": "0078490c34146baff0653c4f81498ba119eff446020944305b5b106568837877",
+        "src/plugins/internal/units.mjs": "5842328fdebdf3e67328fbc9e36baefaa371d928701310c63cdc7621837b57a2",
         "src/plugins/plugin-dev.d.mts": "c24f506a54b2a097c9a245b1e39fbdfb97a2b6351eb9bde303c4659c0df965c2",
         "src/plugins/plugin-dev.mjs": "4b597708dbb0674dae5ec04d2f80b33955ef7dca37807fd934a51ff77b6f2bd5",
         "src/plugins/plugin-shape.d.mts": "b177bed5c87b6427e35d45b4847f61080ad4efad1859a808767bfa5390d39a65",
@@ -1492,7 +1492,7 @@
         "tests/config/units-lib.test.ts": "950077ef856d6812f6dad6b43e19c7ed9d29188f265177f106d77273cb8b2223",
         "tests/config/update-check-lib.test.ts": "a3a58aeac7f5c0440850a2761d7c9b01f5a64e7e0befc14426d0d14f0f11410d",
         "tests/config/upgrade-lib.test.ts": "47e079c9c537ec3a29f95a2e2e121b53b22b39ea8f5bf4948e7af22e18cf0066",
-        "tests/config/verify.test.ts": "fe86821d41fec5e19682bf4954fe784f921edfe90bed47a92f81f859780ae07e",
+        "tests/config/verify.test.ts": "18fc1556f6fb13368e2451e1a054904cabcc7084f172c51e1b68573eaf64a039",
         "tsconfig.json": "bf98871be9cab6e2b927696bfc55c137ca15a69c4cbade9d659805f458a031b8"
       }
     },

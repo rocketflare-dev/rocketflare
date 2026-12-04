@@ -461,8 +461,16 @@ describe('the command', () => {
 describe('over this checkout', () => {
   it('checks every sealed file in well under a second', () => {
     const report = verifyTree(REPO_ROOT)
-    // A floor, so a listing that lost the packages cannot pass by checking nothing.
-    expect(report.checked?.files).toBeGreaterThan(1000)
+    // A floor, so a listing that lost the packages cannot pass by checking nothing: every file of
+    // each package the app has not ejected (none, in the kit; all, in an app that ejected every
+    // package, which checks nothing).
+    const owned = new Set(report.packages?.filter(p => p.state === 'ejected').map(p => p.id))
+    const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, RELEASE_MANIFEST), 'utf8'))
+    const expected = Object.entries(manifest.packages as Record<string, { files: object }>)
+      .filter(([id]) => !owned.has(id))
+      .reduce((n, [, p]) => n + Object.keys(p.files).length, 0)
+    expect(report.checked?.files).toBe(expected)
+    if (owned.size === 0) expect(expected).toBeGreaterThan(1000)
     // Measured at about 0.12 s for 1,500 files on a loaded laptop; the bound is generous on purpose.
     expect(report.ms).toBeLessThan(2000)
   })
