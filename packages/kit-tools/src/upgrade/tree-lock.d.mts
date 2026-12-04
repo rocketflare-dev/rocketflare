@@ -18,5 +18,5 @@ export function describeHolder(held: TreeLockHolder): string
 export function takeTreeLock(
   root: string,
   command: string,
-  options?: { say?: (line: string) => void; env?: NodeJS.ProcessEnv }
+  options?: { say?: (line: string) => void; env?: Record<string, string | undefined> }
 ): () => void

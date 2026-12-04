@@ -61,7 +61,7 @@ function renderNav(health: Health) {
 }
 
 /** The brand row of the sign-in card: the name and the mark beside it. */
-const cardBrand = (name = BRAND.name) => {
+const cardBrand = (name: string = BRAND.name) => {
   const row = screen.getAllByText(name)[0]?.parentElement
   if (!row) throw new Error(`no brand row naming ${name}`)
   return row

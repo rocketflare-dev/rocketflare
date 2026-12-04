@@ -1258,7 +1258,7 @@
     "kit-tools": {
       "name": "@rocketflare/kit-tools",
       "version": "0.52.3",
-      "digest": "b0ff9e318d3cfd7defc35ab052aa91dc9ac71728779444c6dfbd3319e4467d87",
+      "digest": "29012393025af3ba45d37bccc2c461230e7b626b206315df96b4a5416f92485f",
       "dependencies": {
         "drizzle-orm": "0.45.4",
         "oxc-parser": "0.160.0",
@@ -1457,7 +1457,7 @@
         "src/upgrade/release-tree.mjs": "555b7c9290a23fdcb8bf7a4014bb08e8f6e01a480dda437f127a69d1daf1745b",
         "src/upgrade/runs-code.d.mts": "f475c58e722173e580aaaf9fc6d2f454ae29b82b951ffd855a63a51e36a7132d",
         "src/upgrade/runs-code.mjs": "143ef27f38cb5ed7398a486329abbc073a0cff4ce01bfa27f0d9955de91c1357",
-        "src/upgrade/tree-lock.d.mts": "a042eb36312dcfdf5ec99c806f594ff439f894df2f12db7a8e012fa7c04c1df7",
+        "src/upgrade/tree-lock.d.mts": "e866a2a219b9e2bdfac8158006728ebf4c717abe5c4d4932b20777e43b66c521",
         "src/upgrade/tree-lock.mjs": "dc73b0f680939bbb00932e1b442c53c6419d63f55208081a5dea7489d2ffe94b",
         "src/upgrade/unified-diff.d.mts": "5212b9b86e9393cfb223617347a004a8e51063355e0eceaaca90941be2c63817",
         "src/upgrade/unified-diff.mjs": "ea1592f0adf7f67882e01e30b42a94d964263990ca700f6995f48d7a23b301f0",
