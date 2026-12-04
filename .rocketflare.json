@@ -908,7 +908,6 @@
     "scripts/upgrade.mjs",
     "scripts/lib/replant.mjs",
     "scripts/lib/replant.d.mts",
-    "scripts/replant/**",
     "docs/replant/**"
   ],
   "manual": [

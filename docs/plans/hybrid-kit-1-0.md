@@ -2440,6 +2440,25 @@ shown, file by file, before the move (S2) runs.
   locally: Neon's control plane (rename rights, branch inheritance). Open for the owner:
   rewriting carried migrations; whether "both exist" gets an explicit move step; a database
   rolled back to 0.x is frozen on its 0.x line.
+- **Found in CI after the B4 merges, fixed on the branch:** the replant database suites that
+  run drizzle-kit and a whole crossing against the kit's own schema skip in a host with other
+  plugins installed (third failure of this kind). **Working rule:** a test that reads the live
+  schema, surfaces, tomls or plugin folders holds in a host with other plugins or skips there
+  with a stated reason; agents say which of their tests read the live tree.
+- **B4 R2 merged (2026-12-04, `kit/b4-r2`):** `node scripts/replant.mjs rewrite <replant
+  worktree>` over `scripts/replant/maps.mjs` (a path map and a symbol map per pin and target,
+  built from the pin's sources and the ledger, cached outside the copy: for 0.51.4, 1,336
+  paths; per name 5,112 public entry, 1,006 kit-internal, 1,337 private, 318 gone, 2 renamed).
+  It rewrites imports, exports, dynamic imports and `vi.mock` paths, renames through the AST
+  with a shadowing check, gives kit names back, and raises the rest as items by kind
+  (`internal`, `private`, `gone`, `app-added-to-kit-module`, `ambiguous-split`,
+  `mock-of-sealed`, `unsafe-rename`, `deprecated`). Always rewritten from the copy's own
+  text, so a re-run is stable and a hand fix is never undone. Measured on the kit's own example
+  domains as written at 0.51.4: 125 import declarations, 124 as the maintainers wrote them for
+  1.0, the one difference a code change; 0 items; they typecheck in a 1.0 tree. The layout
+  lookup now follows a pin path through git renames to the layout's base (disagreements 20
+  to 7, all retired files). Stress run over 315 kit tests as if own code: 907 items, as
+  expected of code that reaches kit internals. Not run: a real copy.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
