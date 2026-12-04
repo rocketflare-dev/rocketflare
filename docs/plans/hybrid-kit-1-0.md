@@ -2171,6 +2171,14 @@ shown, file by file, before the move (S2) runs.
   half of each promise (S8); after `--all eject`, kit-core's `env-schema` test expects the
   kit's `APP_NAME` (S9); a converted `localEdits` entry is a patch record with no patch file
   until the replant re-makes the edit (B4).
+- **B2 app-test imports merged (2026-12-04, `kit/b2-imports`):** kit-internal imports in app
+  files went from 148 in 41 files to 17 in 7, each survivor named with its reason in the
+  shrink-only baseline. 13 kit halves of app tests moved to their packages; new public test-kit
+  fixtures (`fixtures/agent-runs`, and additions to `ai`, `auth`, `knowledge-facts`, `plugins`,
+  `ui`, `bindings`). `@testkit/*` resolves only the test kit's public entries; published
+  plugins import only `@testkit/integration` and `@testkit/unit`, so none breaks. Nine modules
+  no other package reaches became private. Two public widenings: `actorRef`/`ActorRef`
+  (kit-core roles) and `toolProblems`/`ToolProblem` (kit-tools). Gate: 9,315 tests in 680 files.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
