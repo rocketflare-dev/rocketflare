@@ -152,3 +152,4 @@ export function releaseLedger(options: {
 
 /** Files git would track under `packages/kit-*` that are not committed: none may be at a release. */
 export function untrackedPackageFiles(repoRoot: string): string[]
+export function renamedByCaseSince(previous: string, repoRoot: string): [string, string][]

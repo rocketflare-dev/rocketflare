@@ -75,7 +75,7 @@ export function packageDigest(files: FileHashes): string
 export function sealedPackageOf(rel: string): { id: string; file: string } | null
 export function isGitCheckout(root: string): boolean
 export function sealedPackageFolders(root: string): string[]
-export function listSealedFiles(root: string, options?: { lister?: 'git' | 'walk' }): Listing
+export function listSealedFiles(root: string, options?: { lister?: 'git' | 'walk'; ignored?: boolean }): Listing
 export function hashSealedFiles(root: string, listing: Listing): Record<string, FileHashes>
 export interface LockfileEntry {
   version: string
@@ -115,3 +115,5 @@ export function setLockPackages(
 export function bornLock(root: string): Lock
 export function readKitManifest(root: string): Record<string, unknown> | null
 export function isKitRepository(kitManifest: unknown): boolean
+export const KIT_MANIFEST_FORMAT: number
+export function kitManifestProblem(kitManifest: unknown): string | null

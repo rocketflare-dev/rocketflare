@@ -195,11 +195,54 @@ function walk(absDir, relDir, out) {
     return
   }
   for (const entry of entries) {
-    if (WALK_SKIP.includes(entry.name) || entry.name.endsWith('.tsbuildinfo')) continue
+    if (WALK_SKIP.includes(entry.name) || /\.(?:tsbuildinfo|log)$/.test(entry.name)) continue
     const rel = relDir ? `${relDir}/${entry.name}` : entry.name
     if (entry.isDirectory()) walk(path.join(absDir, entry.name), rel, out)
     else if (entry.isFile() || entry.isSymbolicLink()) out.push(rel)
   }
+}
+
+/**
+ * The files under `prefix` git ignores, less what a walk leaves out (`WALK_SKIP`, `*.tsbuildinfo`,
+ * `*.log`):
+ * an ignored folder is listed whole by a walk.
+ */
+function ignoredFiles(root, prefix) {
+  const out = execFileSync(
+    'git',
+    [
+      '-c',
+      'core.quotePath=false',
+      'ls-files',
+      '-z',
+      '--others',
+      '--ignored',
+      '--exclude-standard',
+      '--directory',
+      '--',
+      prefix,
+    ],
+    {
+      cwd: root,
+      encoding: 'utf8',
+      maxBuffer: 64 * 1024 * 1024,
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }
+  )
+  const files = []
+  for (const entry of out.split('\0').filter(Boolean)) {
+    const rel = entry.replace(/\/$/, '')
+    const names = rel.split('/')
+    if (names.some(n => WALK_SKIP.includes(n)) || /\.(?:tsbuildinfo|log)$/.test(rel)) continue
+    if (!entry.endsWith('/')) {
+      files.push(rel)
+      continue
+    }
+    const inside = []
+    walk(path.join(root, rel), '', inside)
+    for (const file of inside) files.push(`${rel}/${file}`)
+  }
+  return files
 }
 
 /** The sealed package folders present under `packages/`, sorted. */
@@ -215,7 +258,9 @@ export function sealedPackageFolders(root) {
 /**
  * The files of every sealed package present in the tree: `{ lister, packages: { [id]: string[] } }`,
  * each list package-relative, existing on disk, in byte order, the release manifest left out.
- * `lister` is `git` in a git checkout, else `walk` (or forced by `options.lister`).
+ * `lister` is `git` in a git checkout, else `walk` (or forced by `options.lister`). `ignored: true`
+ * adds what git ignores there, less build output and dependencies, so git lists what a walk
+ * would: verification wants it, a release manifest (what the tag holds) does not.
  */
 export function listSealedFiles(root, options = {}) {
   let lister = options.lister ?? (isGitCheckout(root) ? 'git' : 'walk')
@@ -235,6 +280,11 @@ export function listSealedFiles(root, options = {}) {
     if (!placed || !(placed.id in packages)) return
     if (placed.id === manifestRel.id && placed.file === manifestRel.file) return
     packages[placed.id].push(placed.file)
+  }
+  if (listed && options.ignored) {
+    try {
+      listed = [...listed, ...ignoredFiles(root, `${PACKAGES_DIR}/`)]
+    } catch {}
   }
   if (listed) {
     for (const rel of listed) {
@@ -585,6 +635,25 @@ export function bornLock(root) {
 }
 
 // ------------------------------------------------------------------ .rocketflare.json
+
+/**
+ * `.rocketflare.json`'s own format. A file without the field reads as format 1 (the field arrived
+ * with 1.0.0). A reader refuses a newer one rather than guess what its keys mean.
+ */
+export const KIT_MANIFEST_FORMAT = 1
+
+/** Why this kit-tools cannot read `.rocketflare.json` (already parsed) as it stands, or null. */
+export function kitManifestProblem(kitManifest) {
+  const format = kitManifest?.format
+  if (format === undefined) return null
+  if (!Number.isInteger(format) || format < 1) {
+    return `${KIT_MANIFEST} \`format\` must be a whole number from 1, got ${JSON.stringify(format)}`
+  }
+  if (format > KIT_MANIFEST_FORMAT) {
+    return `${KIT_MANIFEST} is format ${format}, newer than this kit-tools reads (${KIT_MANIFEST_FORMAT}): a later release's tools wrote it, so run those`
+  }
+  return null
+}
 
 /** `.rocketflare.json` at `root`, or null when it is missing or unreadable. */
 export function readKitManifest(root) {

@@ -117,7 +117,14 @@ export function planUpgrade(input: {
   format?: Formatter
   today?: string
 }): UpgradePlan
-export function writeProblem(root: string, rel: string): string | null
+export function writeProblem(
+  root: string,
+  rel: string,
+  options?: { deleting?: Set<string> | null }
+): string | null
+export function onDiskPath(root: string, rel: string): string | null
+export function ignoredWrites(root: string, rels: string[]): string[]
+export function caseOnlyRenames(before: string[], after: string[]): [string, string][]
 export function overrideLines(text: string, names: string[]): string[]
 export function withoutOverrides(text: string, names: string[]): string
 export function withOverrides(text: string, entries: string[]): string

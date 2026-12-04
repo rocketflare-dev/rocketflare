@@ -12,6 +12,9 @@ import { repoPathProblem } from '../repository/repo-paths.mjs'
 
 /** Undo for an upgrade that wrote files: git alone, since the tree was clean when it began. */
 export const UNDO = 'git checkout -- . && git clean -fd'
+/** Said with the undo once the gate ran: what git cannot undo. */
+export const UNDO_TEST_DATABASE =
+  "The gate's tests migrated this checkout's test database to the release's schema, and git does not undo that: after an undo, drop that database (`pnpm test` names it on its first lines) before the next upgrade or test run."
 
 /** What authenticates a release, said once in every report. */
 export const AUTHENTICATION =
@@ -74,6 +77,7 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     if (run.installed) {
       out.push('then `pnpm install`, to put `node_modules` back as the lockfile has it.', '')
     }
+    if (run.testDatabase) out.push(run.testDatabase, '')
   }
   const section = (heading, lines, intro = null) => {
     if (lines.length === 0) return

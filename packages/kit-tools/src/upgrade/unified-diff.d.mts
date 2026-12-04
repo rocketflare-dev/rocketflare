@@ -37,10 +37,10 @@ export interface FailedHunk {
   /** The line its header names, on the side being matched. */
   at: number
 }
-export function applyFilePatchMoved(
-  text: string,
-  filePart: FilePart,
-  options?: { reverse?: boolean }
+export function applyFilePatchAcross(
+  baseText: string,
+  targetText: string,
+  filePart: FilePart
 ): { text: string; offsets: number[] } | { error: string; failed: FailedHunk[] }
 export const CONTEXT_LINES: number
 export function isBinary(bytes: Uint8Array): boolean

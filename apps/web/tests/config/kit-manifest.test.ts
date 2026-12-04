@@ -86,7 +86,11 @@ describe('.rocketflare.json', () => {
     // The rename leaves this file alone by design, so the provenance is the same string everywhere
     // — which is what `kit:upgrade` descends from.
     expect(committed.kit.name).toBe(KIT.slug)
-    expect(committed.kit.repo).toMatch(/^https:\/\/github\.com\/.+\.git$/)
+    // The kit names its GitHub repository. A copy fetches releases from whatever `kit.repo` names:
+    // the kit's URL as born, or an organisation's own mirror of it.
+    if (committed.app == null)
+      expect(committed.kit.repo).toMatch(/^https:\/\/github\.com\/.+\.git$/)
+    else expect(committed.kit.repo).toMatch(/\S/)
     // …and the two readers agree about which checkout this is, whichever it is.
     expect(isKitManifest(committed)).toBe(committed.app == null)
     expect(isKit).toBe(committed.app == null)

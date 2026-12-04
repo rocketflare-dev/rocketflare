@@ -7,8 +7,8 @@
  * space and the diffs the report points at). `./upgrade-run.mjs` carries a plan out.
  *
  * **Sealed packages** (`packages/kit-*`): a sealed one is replaced by the target's files; a
- * patched one is replaced and its patch applied to the target's files (exact lines, a hunk may
- * move: `applyFilePatchMoved`), then saved again against them; one patch that does not apply
+ * patched one is replaced and its patch carried to the target's files (exact lines, each hunk
+ * where the release's own edits moved its lines: `applyFilePatchAcross`), then saved again against them; one patch that does not apply
  * refuses the whole upgrade, naming the patch and its hunks. An ejected one is the app's: never
  * touched, the kit's own diff written. A copied-out file's original is compared, and a change is
  * reported with its diff. A package the target adds arrives; one it removes goes, unless the app
@@ -30,9 +30,12 @@
 
 import { spawnSync } from 'node:child_process'
 import {
+  accessSync,
   existsSync,
+  constants as fsConstants,
   lstatSync,
   mkdirSync,
+  readdirSync,
   readFileSync,
   readlinkSync,
   rmSync,
@@ -71,6 +74,7 @@ import {
   hashBytes,
   isScaffoldPath,
   KIT_MANIFEST,
+  KIT_MANIFEST_FORMAT,
   PACKAGES_DIR,
   PATCHES_DIR,
   packageDigest,
@@ -79,7 +83,7 @@ import {
   readLock,
   scaffoldHash,
 } from './release-manifest.mjs'
-import { applyFilePatchMoved, createFilePatch, formatPatch, parsePatch } from './unified-diff.mjs'
+import { applyFilePatchAcross, createFilePatch, formatPatch, parsePatch } from './unified-diff.mjs'
 
 /** The plan's and the JSON report's own format; it rises only when a field changes meaning. */
 export const PLAN_FORMAT = 1
@@ -97,6 +101,7 @@ const TIERS_FILES = Object.freeze([...TYPECHECK_PROGRAMS.map(p => p.config), BIO
 /** Keys the rename drops from a copy: only the kit's own checks read them. */
 const KIT_ONLY_KEYS = Object.freeze(['retiredSurfaces'])
 const APP_KEYS = Object.freeze([
+  'format',
   'app',
   'kit',
   'ownership',
@@ -385,6 +390,18 @@ export function planUpgrade(input) {
   }
   const target = sideOf({ ...input.target, manifest: targetManifest }, targetTiers)
 
+  const renamedByCase = caseOnlyRenames(input.base.files, input.target.files)
+  if (renamedByCase.length > 0) {
+    return refuse(
+      plan,
+      'case-rename',
+      `release ${input.target.version} renames files by case only, which git on a case-insensitive disk (macOS, Windows) records as no change`,
+      renamedByCase.map(([from, to]) => `${from} → ${to}`),
+      [
+        `stay on ${input.base.version} and report it to the kit: a release must not rename a file by case only`,
+      ]
+    )
+  }
   const lockPackages = {}
   planPackages(plan, { root, base, target, ownership, lockPackages })
   if (plan.refusals.length > 0) return finish(plan, 'refused')
@@ -415,16 +432,50 @@ export function planUpgrade(input) {
     'lock'
   )
 
-  // Every path the plan writes or deletes, checked once more on the disk as it is now.
+  // Deletions first, then writes: a file the release renames by case only, or turns into a
+  // folder (or a folder into a file), is gone before its successor is written.
+  plan.writes = [
+    ...plan.writes.filter(w => w.kind === 'delete'),
+    ...plan.writes.filter(w => w.kind !== 'delete'),
+  ]
+  // Every path the plan writes or deletes, checked once more on the disk as it is now, with the
+  // plan's own deletions done.
+  const deleting = new Set(plan.writes.filter(w => w.kind === 'delete').map(w => w.path))
   for (const w of plan.writes) {
-    const problem = writeProblem(root, w.path)
+    const problem =
+      writeProblem(root, w.path, { deleting: w.kind === 'delete' ? null : deleting }) ??
+      notWritable(root, w.path)
     if (problem)
       plan.refusals.push({ code: 'path', reason: `${w.path} ${problem}`, details: [], ways: [] })
+  }
+  const hidden = ignoredWrites(
+    root,
+    plan.writes.filter(w => w.kind !== 'delete').map(w => w.path)
+  )
+  if (hidden.length > 0) {
+    plan.refusals.push({
+      code: 'ignored-path',
+      reason:
+        "the release writes files this app's .gitignore ignores, so git would neither show them nor undo them",
+      details: hidden,
+      ways: [
+        'un-ignore each one (a `!<path>` line in .gitignore), commit, and run the upgrade again',
+      ],
+    })
   }
   if (plan.refusals.length > 0) return finish(plan, 'refused')
 
   plan.commands = upgradeCommands(plan)
   return finish(plan, 'plan')
+}
+
+/** `[from, to]` for each path of `after` that is new and differs from a path `before` loses only by case. */
+export function caseOnlyRenames(before, after) {
+  const fold = p => p.normalize('NFC').toLowerCase()
+  const kept = new Set(after)
+  const gone = new Map(before.filter(p => !kept.has(p)).map(p => [fold(p), p]))
+  const had = new Set(before)
+  return after.filter(p => !had.has(p) && gone.has(fold(p))).map(p => [gone.get(fold(p)), p])
 }
 
 function finish(plan, status) {
@@ -450,11 +501,17 @@ function write(plan, rel, entry, section) {
  * Why `rel` may not be written or deleted under `root`, or null: the path rule (no `..`, no `.git`,
  * not absolute), a symlink on the way to it, a file where a folder must be, or a folder where the
  * file goes. The file itself may be a symlink: the apply step removes it before it writes, so a
- * write never follows one.
+ * write never follows one. `deleting`, for a write, is the set of paths the plan deletes first: a
+ * file among them is no obstacle on the way, and neither is a folder they empty.
+ *
+ * @param {string} root
+ * @param {string} rel
+ * @param {{ deleting?: Set<string> | null }} [options]
  */
-export function writeProblem(root, rel) {
+export function writeProblem(root, rel, { deleting = null } = {}) {
   const problem = repoPathProblem(rel)
   if (problem) return problem
+  const goes = at => deleting != null && (deleting.has(at) || deleting.has(onDiskPath(root, at)))
   const parts = rel.split('/')
   for (let i = 1; i < parts.length; i += 1) {
     const at = parts.slice(0, i).join('/')
@@ -464,14 +521,101 @@ export function writeProblem(root, rel) {
     } catch {
       return null
     }
+    if (goes(at)) return null
     if (st.isSymbolicLink()) return `passes through the symlink ${at}`
     if (!st.isDirectory()) return `needs ${at} to be a folder, and the app has a file there`
   }
   try {
     const st = lstatSync(path.join(root, rel))
-    if (st.isDirectory() && !st.isSymbolicLink()) return 'is a folder in the app'
+    if (st.isDirectory() && !st.isSymbolicLink() && !(deleting && emptiedBy(root, rel, deleting))) {
+      return 'is a folder in the app'
+    }
   } catch {}
   return null
+}
+
+/** Why the folder that holds `rel` (its nearest existing one) cannot be written, or null. */
+function notWritable(root, rel) {
+  let dir = path.dirname(rel)
+  while (dir !== '.' && !existsSync(path.join(root, dir))) dir = path.dirname(dir)
+  try {
+    accessSync(path.join(root, dir), fsConstants.W_OK)
+    return null
+  } catch {
+    return `cannot be written: the folder ${dir === '.' ? 'at the root' : dir} is read-only`
+  }
+}
+
+/**
+ * The path `rel` resolves to on disk, spelled as the disk spells it (`README.md` for `Readme.md`
+ * on a case-insensitive filesystem), or null when nothing is there.
+ */
+export function onDiskPath(root, rel) {
+  const out = []
+  for (const segment of rel.split('/')) {
+    const dir = path.join(root, ...out)
+    let names
+    try {
+      names = readdirSync(dir)
+    } catch {
+      return null
+    }
+    if (names.includes(segment)) {
+      out.push(segment)
+      continue
+    }
+    try {
+      lstatSync(path.join(dir, segment))
+    } catch {
+      return null
+    }
+    const fold = n => n.normalize('NFC').toLowerCase()
+    const found = names.find(n => fold(n) === fold(segment))
+    if (found === undefined) return null
+    out.push(found)
+  }
+  return out.join('/')
+}
+
+/** True when every file under the folder `rel` (ignored ones included) is in `deleting`. */
+function emptiedBy(root, rel, deleting) {
+  const walk = dir => {
+    for (const e of readdirSync(path.join(root, dir), { withFileTypes: true })) {
+      const at = `${dir}/${e.name}`
+      if (e.isDirectory()) {
+        if (!walk(at)) return false
+      } else if (!deleting.has(at)) return false
+    }
+    return true
+  }
+  try {
+    return walk(rel)
+  } catch {
+    return false
+  }
+}
+
+/**
+ * The paths among `rels` that git does not track and the app's ignore rules ignore: a file written
+ * there would be invisible to `git status` and survive `git clean -fd`.
+ */
+export function ignoredWrites(root, rels) {
+  if (rels.length === 0) return []
+  const tracked = spawnSync('git', ['-c', 'core.quotePath=false', 'ls-files', '-z'], {
+    cwd: root,
+    encoding: 'utf8',
+    maxBuffer: 64 * 1024 * 1024,
+  })
+  if (tracked.status !== 0) return []
+  const known = new Set(tracked.stdout.split('\0').filter(Boolean))
+  const candidates = rels.filter(rel => !known.has(rel))
+  if (candidates.length === 0) return []
+  const r = spawnSync('git', ['-c', 'core.quotePath=false', 'check-ignore', '-z', '--stdin'], {
+    cwd: root,
+    input: `${candidates.join('\0')}\0`,
+    encoding: 'utf8',
+  })
+  return (r.stdout ?? '').split('\0').filter(Boolean).sort(byteOrder)
 }
 
 // ------------------------------------------------------------------ sealed packages
@@ -684,11 +828,20 @@ function patchTarget(plan, { root, id, base, target }) {
       failures.push(`${rel}: release ${target.version} no longer ships this file`)
       continue
     }
-    const applied = applyFilePatchMoved(current ?? '', part)
+    // The patch applies to the base release's file exactly (kit:verify said so); the hunks follow
+    // the release's own edits from there.
+    const baseRel = path.join(base.dir, `${prefix}${file}`)
+    const baseText =
+      part.oldPath === null || touched.has(file) || !existsSync(baseRel)
+        ? (current ?? '')
+        : latin1(readFileSync(baseRel))
+    const applied = applyFilePatchAcross(baseText, current ?? '', part)
     if ('error' in applied) {
       failures.push(
         `${rel}: ${applied.error}`,
-        ...applied.failed.map(f => `  hunk ${f.hunk} ${f.header} (expected near line ${f.at})`)
+        ...applied.failed.map(
+          f => `  hunk ${f.hunk} ${f.header} (line ${f.at} in release ${base.version})`
+        )
       )
       continue
     }
@@ -869,10 +1022,17 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
       continue
     }
     const app = readEntry(root, rel)
+    // On a case-insensitive disk `rel` may reach a file the app holds under another spelling.
+    const spelled = app ? onDiskPath(root, rel) : null
+    const variant = spelled !== null && spelled !== rel ? spelled : null
     const appNorm = app && app.kind !== 'directory' ? normalised(rel, app) : null
-    const untouched = appNorm != null && scaffold[rel] === hashOf(rel, appNorm)
-    decisions.push({ rel, kitBefore, kitAfter, app, appNorm, untouched })
+    const untouched = !variant && appNorm != null && scaffold[rel] === hashOf(rel, appNorm)
+    decisions.push({ rel, kitBefore, kitAfter, app, appNorm, untouched, variant })
   }
+  // Files the release removes are decided first, so a file new in the release can take the place
+  // of one it removes (a rename by case only, a folder that becomes a file).
+  decisions.sort((a, b) => Number(Boolean(a.kitAfter)) - Number(Boolean(b.kitAfter)))
+  const deleting = new Set(plan.writes.filter(w => w.kind === 'delete').map(w => w.path))
   // Render what is needed: the base side of every file whose app copy may be the kit's, and the
   // target side of every file the kit has after.
   const needBase = new Map()
@@ -885,7 +1045,8 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
   const renderedTarget = renderAll(needTarget, target, format, 'target')
 
   for (const d of decisions) {
-    const { rel, kitBefore, kitAfter, app, appNorm, untouched } = d
+    const { rel, kitBefore, kitAfter, appNorm, untouched, variant } = d
+    let { app } = d
     const before = kitBefore ? renderedBase.get(rel) : null
     const after = kitAfter ? renderedTarget.get(rel) : null
     const isKits = untouched && before && sameBytes(before.bytes, appNorm.bytes)
@@ -900,8 +1061,16 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
       return diffPath
     }
     if (!kitBefore) {
-      // New in the target.
-      if (app && app.kind !== 'directory' && after && sameBytes(app.bytes, after.bytes)) {
+      // New in the target. What the plan itself deletes first is not in its way.
+      if (app && variant && deleting.has(variant)) app = null
+      if (app && app.kind === 'directory' && emptiedBy(root, rel, deleting)) app = null
+      if (
+        app &&
+        !variant &&
+        app.kind !== 'directory' &&
+        after &&
+        sameBytes(app.bytes, after.bytes)
+      ) {
         scaffold[rel] = hashOf(rel, nextNormalised(rel, app))
         continue
       }
@@ -929,6 +1098,7 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
       }
       if (isKits && !APP_OWNED_PATHS.includes(rel) && !appGuidance(rel)) {
         write(plan, rel, { kind: 'delete' }, 'scaffold')
+        deleting.add(rel)
         delete scaffold[rel]
         plan.scaffold.removed.push({ path: rel })
       } else {
@@ -943,6 +1113,14 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
     }
     if (app.kind === 'directory') {
       plan.scaffold.changedByApp.push({ path: rel, diff: kitDiff(), why: 'a folder in the app' })
+      continue
+    }
+    if (variant) {
+      plan.scaffold.changedByApp.push({
+        path: rel,
+        diff: kitDiff(),
+        why: `the app spells it ${variant}`,
+      })
       continue
     }
     if (APP_OWNED_PATHS.includes(rel) || appGuidance(rel)) {
@@ -1042,6 +1220,7 @@ function removedSurfaces(root, base, target) {
 
 function planManifest(plan, { base, target, kitManifest, today }) {
   const next = structuredClone(kitManifest)
+  next.format = KIT_MANIFEST_FORMAT
   next.kit = { ...next.kit, version: target.version, commit: target.commit }
   next.history = [
     ...(Array.isArray(next.history) ? next.history : []),

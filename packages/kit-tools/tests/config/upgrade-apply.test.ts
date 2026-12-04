@@ -273,6 +273,12 @@ describe('the central case: a release taken with no merge', () => {
       'node packages/kit-tools/bin/verify.mjs --save && node packages/kit-tools/bin/test-tiers.mjs --write && pnpm gate'
     )
     expect(md).toContain('git checkout -- . && git clean -fd')
+    // The gate did not run, so no test database moved.
+    expect(md).not.toContain("The gate's tests migrated this checkout's test database")
+    const gated = upgrade(scene().copy, ['--to', '1.0.1', '--apply', '--no-fetch'], {
+      fail: 'pnpm gate',
+    })
+    expect(gated.out).toContain("The gate's tests migrated this checkout's test database")
     const state = JSON.parse(
       readFileSync(path.join(copy.root, '.upgrade/1.0.1/state.json'), 'utf8')
     )

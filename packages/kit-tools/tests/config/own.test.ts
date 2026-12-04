@@ -5,7 +5,8 @@
  * `config` project: no database, no network.
  */
 import { spawnSync } from 'node:child_process'
-import { existsSync, readFileSync, rmSync } from 'node:fs'
+import { existsSync, readFileSync, rmSync, symlinkSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { applyPlan, type OwnRequest, planOwn, renderPlan } from '../../src/upgrade/own-lib.mjs'
@@ -228,6 +229,21 @@ describe('eject', () => {
     expect(manifest(t).ownership).toEqual({})
   })
 
+  it('release --discard puts the release bytes back (an eject left behind by an upgrade), the refusal names it', () => {
+    const t = copy()
+    own(t, { piece: 'kit-alpha', mode: 'eject', reason: REASON })
+    t.write(ALPHA, "export const alpha = 'mine'\nexport const beta = 'b'\n")
+    t.git('commit', '-qam', 'the app changes its ejected package')
+    const refused = planOwn(t.root, { piece: 'kit-alpha', mode: 'release' })
+    expect(refused.refusal?.instead?.join('\n')).toContain(
+      'pnpm kit:own kit-alpha release --discard'
+    )
+    const released = own(t, { piece: 'kit-alpha', mode: 'release', discard: true })
+    expect(read(t, ALPHA)).toBe(SHIPPED_ALPHA)
+    expect(released.result.verify.exitCode).toBe(EXIT.clean)
+    expect(manifest(t).ownership).toEqual({})
+  })
+
   it('takes a package id only, and --all ejects every package', () => {
     const t = copy()
     expect(
@@ -311,6 +327,35 @@ describe('copy-out', () => {
         to: 'packages/kit-alpha/x.ts',
       }).refusal?.reason
     ).toContain('not inside a sealed package')
+    // A destination through a symlink would write wherever the link points.
+    symlinkSync(os.tmpdir(), path.join(t2.root, 'apps/web/src/elsewhere'))
+    expect(
+      planOwn(t2.root, {
+        piece: 'kit-alpha/src/uses.ts',
+        mode: 'copy-out',
+        to: 'apps/web/src/elsewhere/uses.ts',
+      }).refusal?.reason
+    ).toContain('passes through the symlink apps/web/src/elsewhere')
+  })
+
+  it('names the app files that import the module through a barrel: they keep the package’s', () => {
+    const t = copy({
+      files: {
+        'packages/kit-alpha/package.json': FILES['packages/kit-alpha/package.json'].replace(
+          '"./alpha":"./src/alpha.ts",',
+          '"./alpha":"./src/alpha.ts","./all":"./src/all.ts",'
+        ),
+        'packages/kit-alpha/src/all.ts': "export * from './uses'\n",
+        'apps/web/src/via-barrel.ts':
+          "import { uses } from '@rocketflare/kit-alpha/all'\nexport const v = uses\n",
+      },
+    })
+    const plan = planOwn(t.root, { piece: 'kit-alpha/src/uses.ts', mode: 'copy-out' })
+    expect(plan.status).toBe('plan')
+    expect(plan.notes.join('\n')).toContain(
+      "1 app file(s) import it through @rocketflare/kit-alpha/all, which re-exports the package's own src/uses.ts"
+    )
+    expect(plan.notes.join('\n')).toContain('apps/web/src/via-barrel.ts')
   })
 
   it('refuses a module whose identity matters, a private or kit-internal one, or one leaning on them, naming patch', () => {

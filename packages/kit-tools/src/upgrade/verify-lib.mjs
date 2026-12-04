@@ -26,6 +26,7 @@
  */
 import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
+import { repoPathProblem } from '../repository/repo-paths.mjs'
 import { parseYaml } from '../repository/yaml-lite.mjs'
 import { OWNERSHIP_MODES, readOwnership } from './ownership.mjs'
 import {
@@ -35,6 +36,7 @@ import {
   hashBytes,
   hashSealedFiles,
   isKitRepository,
+  kitManifestProblem,
   LOCK_FILE,
   listSealedFiles,
   lockfileEntries,
@@ -139,7 +141,11 @@ function comparePatched(root, id, shipped, tree) {
   const byFile = new Map()
   for (const part of parsed.files) {
     const target = part.newPath ?? part.oldPath
-    if (!target.startsWith(prefix) || (part.oldPath && part.oldPath !== target)) {
+    if (
+      !target.startsWith(prefix) ||
+      repoPathProblem(target) ||
+      (part.oldPath && part.oldPath !== target)
+    ) {
       return [
         {
           path: patchRel,
@@ -218,6 +224,10 @@ export function verifyTree(root, options = {}) {
   const kitManifest = readKitManifest(root)
   const mode = isKitRepository(kitManifest) ? 'kit' : 'app'
   const base = { format: REPORT_FORMAT, mode, notes: [] }
+  const unreadable = kitManifestProblem(kitManifest)
+  if (unreadable) {
+    return { ...base, status: 'cannot-verify', exitCode: EXIT.cannotVerify, error: unreadable }
+  }
   const read = readReleaseManifest(root)
   if ('error' in read) {
     return {
@@ -242,7 +252,9 @@ export function verifyTree(root, options = {}) {
       error: `.rocketflare.json \`ownership\` or \`overrides\` is malformed, so what the app owns is unknown:\n  ${ownership.problems.join('\n  ')}`,
     }
   }
-  const listing = listSealedFiles(root, options)
+  // Files git ignores count too: an ignored module beside a sealed one can shadow it (`x.ts` is
+  // resolved before `x.tsx`), and only build output and dependencies are left out.
+  const listing = listSealedFiles(root, { ignored: true, ...options })
   const hashes = hashSealedFiles(root, listing)
   const packages = []
   const patchedDigests = {}
@@ -624,16 +636,33 @@ export function renderReport(report) {
         `  ${d.package}: ${d.name} ${d.actual ?? '(absent)'}, the release has ${d.expected ?? '(none)'}${dev}`
       )
     }
-    if (report.dependencies.some(d => d.kind === 'version')) {
+    const versions = report.dependencies.filter(d => d.kind === 'version')
+    if (versions.length > 0) {
       lines.push(
-        '  The release was tested with its versions. Put them back (git checkout -- pnpm-lock.yaml, then',
-        '  pnpm install), or record the override in .rocketflare.json `overrides`:',
-        '  { "<name>": { "version": "<the version you chose>", "reason": "<why>" } }.'
+        '  The release was tested with its versions. Resolve each to the release’s without changing the',
+        "  package's package.json (pnpm writes the range there; git puts it back, and the lockfile keeps",
+        '  the version):'
+      )
+      for (const d of versions.filter(v => v.expected && v.actual))
+        lines.push(`    ${pinCommand(d)}`)
+      lines.push(
+        '  Or keep the version you have and say why, in .rocketflare.json `overrides`:',
+        '  { "<name>": { "version": "<the version you keep>", "reason": "<why>" } }.'
       )
     }
   }
   for (const note of report.notes) lines.push('', `note: ${note}`)
   return lines.join('\n')
+}
+
+/**
+ * The command that resolves one dependency of a sealed package to the release's version, leaving
+ * the package's `package.json` as shipped: `pnpm update` moves the version (and writes the range),
+ * `git checkout` restores the range, `pnpm install` keeps the version the lockfile now holds.
+ */
+export function pinCommand(d) {
+  const dir = `${PACKAGES_DIR}/${d.package}`
+  return `pnpm --filter ./${dir} update ${d.name}@${d.expected} && git checkout -- ${dir}/package.json && pnpm install`
 }
 
 // ------------------------------------------------------------------ --save

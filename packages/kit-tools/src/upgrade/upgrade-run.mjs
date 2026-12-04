@@ -8,8 +8,11 @@
  * It writes nothing outside the work tree except under the git-ignored `.upgrade/`, and commits
  * nothing, so `git checkout -- . && git clean -fd` is always a complete undo of the files, at any
  * point, a crash between two writes included. A command that fails stops the run; the report says
- * which, what is left to run, and how to undo. No database is touched: `drizzle-kit generate`
- * reads the schema and writes a migration file.
+ * which, what is left to run, and how to undo. The upgrade's own commands touch no database
+ * (`drizzle-kit generate` reads the schema and writes a migration file); the gate's tests migrate
+ * this checkout's test database, which git does not undo, and the undo line says so. Before the
+ * first write, every path is checked as the plan will leave the disk (its deletions come first),
+ * every folder it writes into must be writable, and none may be one the app's .gitignore hides.
  *
  * **The hand-over.** Only the target release's upgrader plans and writes, so a release can change
  * how it is applied. The upgrader that runs first checks the preconditions, fetches and verifies
@@ -42,10 +45,12 @@ import { readOwnership } from './ownership.mjs'
 import {
   byteOrder,
   KIT_MANIFEST,
+  kitManifestProblem,
   PATCHES_DIR,
   RELEASE_MANIFEST,
   readKitManifest,
   readLock,
+  readReleaseManifest,
 } from './release-manifest.mjs'
 import {
   extractTree,
@@ -62,9 +67,9 @@ import {
   verifyReleaseTree,
   workDirOf,
 } from './release-tree.mjs'
-import { applyFilePatchMoved, parsePatch } from './unified-diff.mjs'
+import { applyFilePatchAcross, parsePatch } from './unified-diff.mjs'
 import { planUpgrade, writeProblem } from './upgrade-plan.mjs'
-import { UNDO, writeReport } from './upgrade-report.mjs'
+import { UNDO, UNDO_TEST_DATABASE, writeReport } from './upgrade-report.mjs'
 import { renderReport, EXIT as VERIFY_EXIT, verifyTree } from './verify-lib.mjs'
 
 export { UPGRADE_ROOT_ENV }
@@ -158,6 +163,8 @@ export function runUpgrade(options) {
   // 1. Preconditions.
   const kitManifest = readKitManifest(root)
   if (!kitManifest) return refuse(`${KIT_MANIFEST} is missing or unreadable at ${root}`)
+  const unreadable = kitManifestProblem(kitManifest)
+  if (unreadable) return refuse(unreadable)
   if (kitManifest.app == null) {
     return refuse(
       'this is the kit repository (`.rocketflare.json` `app` is null): it has no release to upgrade from'
@@ -243,6 +250,17 @@ export function runUpgrade(options) {
     log(`Already on ${current}${args.to ? '' : `, the newest release`}. Nothing to do.`)
     return { exitCode: EXIT.ok }
   }
+  if (args.fetch && !options.handedOver) {
+    const moved = movedTag(mirror, target)
+    if (moved) {
+      return refuse(
+        `release ${target}'s tag moved: this app's mirror of ${repo} holds it at ${moved.held.slice(0, 12)}, and ${repo} now names ${moved.now.slice(0, 12)}. A release tag never moves; one that has may not be the kit's release`,
+        [
+          `ask the kit's maintainers which commit ${target} is; if the move is theirs and meant, delete ${KIT_MIRROR_REL} and run the upgrade again`,
+        ]
+      )
+    }
+  }
   if (options.handedOver && options.self.version !== target) {
     return refuse(
       `this upgrader is release ${options.self.version ?? 'unknown'}'s, and was handed release ${target}`
@@ -269,13 +287,24 @@ export function runUpgrade(options) {
     if ('problems' in out) {
       return refuse(`release ${version}'s tree has paths that may not be written`, out.problems)
     }
-    const check = verifyReleaseTree(dir, out.files, { version })
+    // Before the hand-over, a target whose manifest is of a newer format than this upgrader reads
+    // is not checked here: its own upgrader, which reads that format, checks it after the
+    // hand-over. So a release may change the manifest's format without stranding an app on an
+    // older one.
+    const newer =
+      name === 'target' && !options.handedOver && readReleaseManifest(dir).error === 'format'
+    const check = newer
+      ? { problems: [], text: null }
+      : verifyReleaseTree(dir, out.files, { version })
     if (check.problems.length) {
       return refuse(`release ${version} does not match its own ${RELEASE_MANIFEST}`, check.problems)
     }
     if (name === 'base' && manifestHash(check.text) !== lock.lock.manifest) {
       return refuse(
-        `release ${version} as fetched is not the release this app's lock records (its ${RELEASE_MANIFEST} hashes differently): the tag may have moved`
+        `release ${version} as fetched is not the release this app's lock records: its ${RELEASE_MANIFEST} hashes differently from what .rocketflare.lock.json holds`,
+        [
+          `either this app's ${RELEASE_MANIFEST} and lock were edited together (compare them with git log), or the release's tag moved in ${repo}`,
+        ]
       )
     }
     fetched[name] = { dir, files: out.files, modes: out.modes, version, commit: out.commit }
@@ -286,6 +315,8 @@ export function runUpgrade(options) {
     return handOver({
       root,
       argv: options.argv,
+      repo,
+      base: fetched.base,
       target: fetched.target,
       ownership,
       log,
@@ -353,6 +384,28 @@ export function summaryLines(plan) {
 
 // ------------------------------------------------------------------ the hand-over
 
+const KIT_MIRROR_REL = `${UPGRADE_DIR}/kit.git`
+
+/**
+ * `{ held, now }` when `kit.repo` names a different commit for the tag `version` than the mirror
+ * holds (a fetch does not move a tag it already has), or null: the same, or `kit.repo` unreachable.
+ */
+function movedTag(mirror, version) {
+  const held = tagCommit(mirror, version)
+  const r = mirror.quiet(
+    ['ls-remote', '--tags', 'origin', `refs/tags/${version}`, `refs/tags/${version}^{}`],
+    { env: { ...process.env, GIT_TERMINAL_PROMPT: '0' } }
+  )
+  if (!r.ok || !held) return null
+  const lines = r.out
+    .split('\n')
+    .filter(Boolean)
+    .map(l => l.split('\t'))
+  const peeled = lines.find(([, ref]) => ref.endsWith('^{}')) ?? lines[0]
+  if (!peeled) return null
+  return peeled[0] === held ? null : { held, now: peeled[0] }
+}
+
 /** What `extractTree` returns, from the mirror alone, for a tree already written. */
 function listedTree(gitDir, ref) {
   const listed = listTree(gitDir, ref)
@@ -365,7 +418,7 @@ function listedTree(gitDir, ref) {
   }
 }
 
-function handOver({ root, argv, target, ownership, log, warn, refuse }) {
+function handOver({ root, argv, repo, base, target, ownership, log, warn, refuse }) {
   let toolsDir = path.join(target.dir, 'packages', 'kit-tools')
   if (
     ownership.packages['kit-tools']?.mode === 'patch' &&
@@ -375,7 +428,7 @@ function handOver({ root, argv, target, ownership, log, warn, refuse }) {
     rmSync(dest, { recursive: true, force: true })
     mkdirSync(path.dirname(dest), { recursive: true })
     cpSync(toolsDir, dest, { recursive: true, verbatimSymlinks: true })
-    const patched = applyToolsPatch(root, dest)
+    const patched = applyToolsPatch(root, dest, path.join(base.dir, 'packages', 'kit-tools'))
     if (patched.problems.length) {
       return refuse(
         'the app’s patch to kit-tools does not apply to the release’s kit-tools, so its upgrader cannot run',
@@ -390,7 +443,9 @@ function handOver({ root, argv, target, ownership, log, warn, refuse }) {
   const bin = path.join(toolsDir, 'bin', 'upgrade.mjs')
   if (!existsSync(bin))
     return refuse(`release ${target.version} has no packages/kit-tools/bin/upgrade.mjs`)
-  log(`Handing over to release ${target.version}'s upgrader (${path.relative(root, bin)}).`)
+  log(
+    `Handing over to release ${target.version}'s own upgrader, commit ${target.commit.slice(0, 12)} of ${repo} (${path.relative(root, bin)}): from here the release's code plans${argv.includes('--apply') ? ' and writes' : ''}.`
+  )
   const r = spawnSync(
     process.execPath,
     [bin, ...argv.filter(a => a !== '--no-fetch'), '--no-fetch'],
@@ -409,8 +464,11 @@ function handOver({ root, argv, target, ownership, log, warn, refuse }) {
   return { exitCode: r.status }
 }
 
-/** Apply `patches/kit-tools.patch` to the copy at `dest`. `{ problems }`. */
-function applyToolsPatch(root, dest) {
+/**
+ * Carry `patches/kit-tools.patch` from the base release's kit-tools (`baseTools`) to the target's
+ * copy at `dest`. `{ problems }`.
+ */
+function applyToolsPatch(root, dest, baseTools) {
   const prefix = 'packages/kit-tools/'
   const parsed = parsePatch(readFileSync(path.join(root, PATCHES_DIR, 'kit-tools.patch'), 'latin1'))
   if ('error' in parsed) return { problems: [parsed.error] }
@@ -434,7 +492,10 @@ function applyToolsPatch(root, dest) {
       problems.push(`${rel}: the release does not ship it`)
       continue
     }
-    const out = applyFilePatchMoved(text, part)
+    const baseAbs = path.join(baseTools, file)
+    const baseText =
+      part.oldPath !== null && existsSync(baseAbs) ? readFileSync(baseAbs, 'latin1') : text
+    const out = applyFilePatchAcross(baseText, text, part)
     if ('error' in out) problems.push(`${rel}: ${out.error}`)
     else writes.push([abs, part.newPath === null ? null : out.text])
   }
@@ -455,6 +516,22 @@ function writeState(workDir, state) {
   writeFileSync(path.join(workDir, 'state.json'), formatJson(state))
 }
 
+/** True when a file (or link) remains anywhere under the folder `abs`. */
+function hasFiles(abs) {
+  for (const e of readdirSync(abs, { withFileTypes: true })) {
+    if (!e.isDirectory() || hasFiles(path.join(abs, e.name))) return true
+  }
+  return false
+}
+
+function isLink(abs) {
+  try {
+    return lstatSync(abs).isSymbolicLink()
+  } catch {
+    return false
+  }
+}
+
 /** Remove the folders a delete left empty, up to (not including) the root. */
 function pruneEmpty(root, rel) {
   let dir = path.dirname(rel)
@@ -470,14 +547,29 @@ function pruneEmpty(root, rel) {
   }
 }
 
-/** Write one planned entry. A file or link already there is removed first: a write never follows a link. */
+/**
+ * Write one planned entry. A file or link already there is removed first, so a write never follows
+ * a link; a folder there is removed only when no file is left in it (the plan's deletions, which
+ * come first, emptied it).
+ */
 function writeEntry(root, w) {
   const problem = writeProblem(root, w.path)
-  if (problem) throw new Error(`refusing to write ${w.path}: it ${problem}`)
+  if (problem && !(problem === 'is a folder in the app' && w.kind !== 'delete')) {
+    throw new Error(`refusing to write ${w.path}: it ${problem}`)
+  }
   const abs = path.join(root, w.path)
+  let st = null
   try {
-    if (!lstatSync(abs).isDirectory()) rmSync(abs, { force: true })
+    st = lstatSync(abs)
   } catch {}
+  if (st?.isDirectory()) {
+    if (w.kind === 'delete' || hasFiles(abs))
+      throw new Error(`refusing to write ${w.path}: it is a folder in the app`)
+    rmSync(abs, { recursive: true, force: true })
+  } else if (st) {
+    rmSync(abs, { force: true })
+    if (existsSync(abs) || isLink(abs)) throw new Error(`cannot remove ${w.path} before writing it`)
+  }
   if (w.kind === 'delete') {
     pruneEmpty(root, w.path)
     return
@@ -532,6 +624,8 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
   for (const [i, w] of plan.writes.entries()) {
     writeEntry(root, w)
     state.written = i + 1
+    // Recorded after each write, so a run killed between two writes says how far it got.
+    writeState(workDir, state)
     afterWrite?.(i, w.path)
   }
   state.phase = 'commands'
@@ -555,6 +649,7 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
     commands[i].status = 'done'
     writeState(workDir, state)
   }
+  const gateRan = commands.some(c => c.id === 'gate' && c.status !== 'not run')
   const rest = failed === null ? [] : commands.slice(failed)
   const resume = rest.length ? rest.map(c => c.command).join(' && ') : null
   state.phase = failed === null ? 'done' : 'failed'
@@ -568,11 +663,13 @@ function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite })
     resume,
     commands,
     installed,
+    ...(gateRan ? { testDatabase: UNDO_TEST_DATABASE } : {}),
   }
   const report = writeReport(workDir, plan, { rootRel, run: runInfo })
   log(`\n${runInfo.summary}`)
   if (resume) log(`To finish, fix what failed, then:\n  ${resume}`)
   log(`To undo: ${UNDO}${installed ? ' && pnpm install' : ''}`)
+  if (gateRan) log(UNDO_TEST_DATABASE)
   log(`The report: ${path.relative(root, report.md)}`)
   return { exitCode: failed === null ? EXIT.ok : EXIT.refused, plan, report }
 }
