@@ -78,9 +78,9 @@ A pnpm workspace; `CLAUDE.md` is the map and every significant directory has its
   release), `plans/` (the kit's design history)
 - 📂 `scripts/` — the kit repository's own tooling, all `kitOnly`: the release cutter
   (`release.mjs`), the ledger, the release manifest, the boundary and thin-page checks, the
-  codemods, the nudges and `install.sh`; and `upgrade.mjs` over `lib/replant.mjs`, the refuser a
-  0.x copy's `kit:upgrade` reads from the kit's tag, and `replant/`, the tooling that carries a 0.x
-  copy across to 1.0 (below). A copy receives none of `scripts/`
+  codemods, the nudges and `install.sh`; `replant.mjs` with `replant/`, the crossing of a 0.x copy
+  to 1.0 ([below](#replant)); and `upgrade.mjs` over `lib/replant.mjs`, the refuser a 0.x copy's
+  `kit:upgrade` reads from the kit's tag. A copy receives none of `scripts/`
 - 📂 `.claude/rules/kit/` — layer conventions, loaded by path when you or a coding agent touch that
   layer; `.claude/rules/kit-maintainer.md` — the maintainer's rules, always loaded here and never
   in a copy; `.claude/skills/` — the `rf-*` skills
@@ -596,6 +596,45 @@ are `packages/kit-mcp/src/authorization.ts` and `packages/kit-mcp/src/internal/t
 type, and `plugins/api/identity.ts` importing the shell's `units/sso.ts`; the one context crossing
 is `packages/kit-ai/src/models/configs.ts` → `packages/kit-ai/src/knowledge/documents/reindex.ts` (inference → knowledge).
 
+### <a name="replant"></a> The replant (`scripts/replant.mjs`)
+
+A 0.x copy reaches 1.0 by replanting: a fresh 1.0 tree on a new branch of the copy's own
+repository, with the app's own work carried across item by item. The design is
+`docs/plans/hybrid-kit-1-0-phase-b4.md`. The commands run from a kit checkout at the target
+release (the workbench) against the copy's path; nothing is installed into the copy, and they are
+`kitOnly`.
+
+```bash
+node scripts/replant.mjs check <copy>                     # phase 0: every precondition, writes nothing
+node scripts/replant.mjs plant <copy>                     # the plan; --apply plants
+node scripts/replant.mjs plant <copy> --apply --install   # plant, install and remove missing examples
+node scripts/replant.mjs status <worktree>                # phases and items; rebuilds a lost state
+node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since the plant, as items
+```
+
+- **What plant writes.** A branch `replant/<version>` from the copy's `main`, checked out in a
+  new worktree beside the copy (`<copy>-replant`, or `--worktree`), and commits on that branch:
+  `plant` (the release's tree, checked against its `release.json`, renamed by the release's own
+  rename with the names in the copy's provenance file, formatted, the lock as born, and
+  `.rocketflare.json` given the release commit and `replanted: { from, at, legacyRole }`), then
+  `install` and `examples`. The copy's HEAD, index, working tree and existing refs are never
+  written, nothing is pushed, and the only remote read is the kit's (`--kit <url>` mirrors it into
+  this checkout's ignored `.upgrade/replant/`; the default reads the tag from this checkout).
+- **Undo** is deleting the worktree and the branch; every run prints the command.
+- **Resume.** Run `plant` again. Only a commit makes a phase durable: a run stopped before the plant
+  commit starts that phase over from an empty worktree (the steps are deterministic), one stopped
+  later resets the worktree to the last commit. `REPLANT_KILL_AFTER=<step>` makes the command
+  SIGKILL itself after a step; the tests use it.
+- **State.** `<worktree>/.upgrade/replant-<version>/state.json`, ignored by git and written by a
+  rename over a temporary file. The commit trailers (`Replant-Release`, `Replant-Release-Commit`,
+  `Replant-From`, `Replant-Base`, `Replant-Main`, `Replant-Phase`, and `Replant-Item: <id>` on
+  each item's commit) are the durable record: `status` rebuilds the file from them.
+- **Hand-over** (the owner's, never the tool's): in the worktree `git merge -s ours --no-edit main`,
+  then `main` fast-forwards to the branch. `refresh` prints it.
+- **Tests**: `apps/web/tests/kit-only/replant-*.test.ts` on git fixtures
+  (`fixtures/replant-kit.ts`): a kit whose 1.0-like release runs the real rename, a 0.x copy,
+  kills at every step.
+
 ### <a name="replant-inventory"></a> The replant inventory
 
 A 0.x copy reaches 1.0 by replanting: a fresh 1.0 tree on a new branch of its own repository,
@@ -603,7 +642,7 @@ with the app's own work carried across (`docs/plans/hybrid-kit-1-0-phase-b4.md`)
 the inventory, run from a kit checkout against the copy's path:
 
 ```bash
-node scripts/replant/inventory.mjs <copy> [--json] [--pin <ref>] [--to <ref>] [--out <dir>] [--plugin-source <dir>]
+node scripts/replant.mjs inventory <copy> [--json] [--pin <ref>] [--to <ref>] [--out <dir>] [--plugin-source <dir>]
 ```
 
 It sorts every tracked file of the copy, and every kit file at its pin that the copy deleted, into

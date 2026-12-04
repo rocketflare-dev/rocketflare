@@ -1,0 +1,26 @@
+/** Hand-written types for `common.mjs` (the workspace has no `allowJs`). Keep in step with it. */
+export const WORKBENCH: string
+export const FIRST_PIN: string
+export const DEFAULT_RELEASE: string
+export const EXIT: Readonly<{ ok: 0; refused: 1; usage: 2 }>
+export const TRAILER: Readonly<{
+  release: string
+  releaseCommit: string
+  from: string
+  base: string
+  main: string
+  phase: string
+  item: string
+}>
+export function branchFor(version: string): string
+export function defaultWorktree(copyRoot: string): string
+export function undoCommand(args: { copyRoot: string; worktree: string; branch: string }): string
+export function quote(s: string): string
+export function realish(p: string): string
+export function isWithin(child: string, parent: string): boolean
+export function today(env?: Record<string, string | undefined>): string
+export interface Io {
+  log(...lines: string[]): void
+  warn(...lines: string[]): void
+}
+export function consoleIo(): Io

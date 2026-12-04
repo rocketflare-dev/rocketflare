@@ -86,6 +86,34 @@ export function targetOf(argv) {
   return to
 }
 
+/** The names a provenance file may have: `.<name>.json` at a checkout's root. */
+export const PROVENANCE_NAME = /^\.[a-z0-9-]+\.json$/
+
+/**
+ * The provenance file among `candidates` (`[{ name, text }]`, the `.<name>.json` files at a root),
+ * found by its shape: the first in name order that parses to an object with a `kit` block and an
+ * `app` key. `{ name, data, version, isKit }`, or null when none has that shape. The replant's
+ * own tooling reads a copy's branch with it, so both find the same file.
+ */
+export function pickProvenance(candidates) {
+  const sorted = [...candidates]
+    .filter(c => PROVENANCE_NAME.test(c.name))
+    .sort((a, b) => (a.name < b.name ? -1 : a.name > b.name ? 1 : 0))
+  for (const { name, text } of sorted) {
+    let data
+    try {
+      data = JSON.parse(text)
+    } catch {
+      continue
+    }
+    if (!data || typeof data !== 'object' || !data.kit || typeof data.kit !== 'object') continue
+    if (!('app' in data)) continue
+    const version = VERSION.test(data.kit.version ?? '') ? data.kit.version : null
+    return { name, data, version, isKit: data.app === null }
+  }
+  return null
+}
+
 /**
  * The checkout's provenance file, `{ version, isKit }`, or null when there is none to read. Found
  * by its shape (a `.<name>.json` at the root with a `kit` block), never by its name: see the file
@@ -94,25 +122,20 @@ export function targetOf(argv) {
 export function readProvenance(root) {
   let names = []
   try {
-    names = readdirSync(root)
-      .filter(f => /^\.[a-z0-9-]+\.json$/.test(f))
-      .sort()
+    names = readdirSync(root).filter(f => PROVENANCE_NAME.test(f))
   } catch {
     return null
   }
+  const candidates = []
   for (const name of names) {
-    let data
     try {
-      data = JSON.parse(readFileSync(path.join(root, name), 'utf8'))
+      candidates.push({ name, text: readFileSync(path.join(root, name), 'utf8') })
     } catch {
-      continue
+      // unreadable: not the provenance file
     }
-    if (!data || typeof data !== 'object' || !data.kit || typeof data.kit !== 'object') continue
-    if (!('app' in data)) continue
-    const version = VERSION.test(data.kit.version ?? '') ? data.kit.version : null
-    return { version, isKit: data.app === null }
   }
-  return null
+  const found = pickProvenance(candidates)
+  return found ? { version: found.version, isKit: found.isKit } : null
 }
 
 /** The release tags of the copy's kit mirror (`.upgrade/kit.git`), or [] when it has none. */

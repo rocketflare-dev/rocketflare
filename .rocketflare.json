@@ -843,6 +843,9 @@
     "scripts/release.d.mts",
     "scripts/plugin-matrix.mjs",
     "scripts/plugin-matrix.d.mts",
+    "scripts/replant.mjs",
+    "scripts/replant.d.mts",
+    "scripts/replant/**",
     "scripts/lib/replant-entity-types.mjs",
     "scripts/lib/replant-entity-types.d.mts",
     "scripts/codemod/**",
@@ -904,15 +907,7 @@
     "docs/upgrades/unreleased/**",
     "scripts/upgrade.mjs",
     "scripts/lib/replant.mjs",
-    "scripts/lib/replant.d.mts",
-    "scripts/replant/inventory.mjs",
-    "scripts/replant/inventory.d.mts",
-    "scripts/replant/classify.mjs",
-    "scripts/replant/classify.d.mts",
-    "scripts/replant/normalise.mjs",
-    "scripts/replant/normalise.d.mts",
-    "scripts/replant/git-read.mjs",
-    "scripts/replant/git-read.d.mts"
+    "scripts/lib/replant.d.mts"
   ],
   "manual": [
     "README.md",
