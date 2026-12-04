@@ -6,20 +6,20 @@
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
-import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { connectMcp, mcpClient, mcpTestEnv } from '../helpers/mcp'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { connectMcp, mcpClient, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
+import { runPruneMcp } from '../../../../packages/kit-mcp/src/retention'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

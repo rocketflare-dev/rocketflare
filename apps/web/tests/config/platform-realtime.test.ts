@@ -26,10 +26,10 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { HUB_HEADERS } from '../../../../packages/kit-platform-cloudflare/src/hub-headers'
-import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const member = { tenantId: 't1', userId: 'u1', sessionId: 's1' }
 

@@ -5,9 +5,6 @@
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { oauthProviders, tenantUsers, users } from '@/db/schema'
 import {
   createTestGlobalAdmin,
   createTestSession,
@@ -15,9 +12,12 @@ import {
   createTestUser,
   sessionCookieHeader,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { oauthProviders, tenantUsers, users } from '@/db/schema'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

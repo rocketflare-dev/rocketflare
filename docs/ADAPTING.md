@@ -14,15 +14,15 @@ guided way is `/rf-start` in Claude Code: it does this, the first run, the desig
 
 ```bash
 git clone https://github.com/rocketflare-dev/rocketflare.git myapp && cd myapp
-bash scripts/detach.sh
+bash packages/kit-tools/bin/detach.sh
 git remote add origin git@github.com:<you>/myapp.git
 ```
 
-`scripts/detach.sh` records the kit commit in `.rocketflare.json` (what `pnpm kit:upgrade` diffs
+`packages/kit-tools/bin/detach.sh` records the kit commit in `.rocketflare.json` (what `pnpm kit:upgrade` diffs
 against) and in the first commit's message, then replaces the history with one commit, "Start from
 Rocketflare". Or the one-liner: `curl -fsSL https://rocketflare.dev/install.sh | bash -s -- myapp`
 (read `scripts/install.sh` first: it clones, runs the same detach, then execs
-`scripts/bootstrap.sh`). Either way, `bash scripts/bootstrap.sh` (or
+`packages/kit-tools/bin/bootstrap.sh`). Either way, `bash packages/kit-tools/bin/bootstrap.sh` (or
 `/rf-setup`) is the first run — `SETUP.md` Part 1 as one command.
 
 Why: you are about to rename packages, delete examples and rewrite docs; a fork or a shared history
@@ -49,7 +49,7 @@ Pick an app slug (`myapp`, lowercase, digits, hyphens; starts with a letter), a 
 (`@myapp`) and a display name.
 
 **`/rf-adapt <slug> ["Name"] [--domain <apex>] [--colour <#hex|hue>]`** in Claude Code, or by hand
-`node scripts/rename.mjs --dry-run <slug> ["Display Name"] [--domain …] [--colour …]` then the same
+`node packages/kit-tools/bin/rename.mjs --dry-run <slug> ["Display Name"] [--domain …] [--colour …]` then the same
 without `--dry-run`, performs the mechanical rows below in one pass and reports the careful ones —
 `.claude/skills/rf-adapt/checklist.md` walks those six, lettered (a)–(f) as in the **Script** column.
 The script walks every text file git knows about (tracked and untracked, `.gitignore` honoured;
@@ -62,7 +62,7 @@ CI — is preserved as upstream, as is the plugin catalogue page `rocketflare.de
 `<slug>.example.com`), `.rocketflare` → `.<slug>`, the Postgres owner `rocketflare` → `<snake>`,
 `rocketflare_` → `<snake>_`, `rocketflare-` → `<slug>-` (except the two fixed theme names), `Rocketflare` → the display name, bare
 `rocketflare` → `<slug>` — refuses a dirty tree without `--force`, then runs `pnpm install`,
-`node scripts/plugin-api-doc.mjs` (the plugin API's entry labels carry the package name) and
+`node packages/kit-tools/bin/plugin-api-doc.mjs` (the plugin API's entry labels carry the package name) and
 `biome check --write` (`--skip-install` to defer all three). Exit `0` ok · `1` error · `2` usage. Delete
 `apps/web/.provision.json` (the git-ignored provisioning cache) when re-adapting a copy that was
 already provisioned — the rename never rewrites it (`.dev.vars` is the only git-ignored file it
@@ -80,8 +80,8 @@ or nothing resolves.
 | `rocketflare` (CLI bin) | `apps/cli/package.json` `bin` key; `bin` in the `NAMES` literal of `apps/cli/src/cli.ts` (the command name, the hints, the User-Agent); the `pnpm cli` examples in `SETUP.md`, `README.md`, `docs/CONCEPTS.md` | `myapp` — users type `myapp login` | automatic (`bare`), checked as (a) |
 | `~/.rocketflare` (CLI config dir) | `configDir` in the `NAMES` literal of `apps/cli/src/cli.ts` (`<PREFIX>_CONFIG_DIR` relocates it); `.claude/rules/kit/cli.md`; `SETUP.md` 1.7 | `~/.myapp` | automatic (`cfgdir`), checked as (a) |
 | `ROCKETFLARE_` (CLI env prefix: `ROCKETFLARE_API_KEY`, `ROCKETFLARE_URL`, `ROCKETFLARE_CONFIG_DIR`, `ROCKETFLARE_DEBUG`) | `envPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts`; `apps/cli/tests`; `docs/CONCEPTS.md` → CLI; `.claude/rules/kit/cli.md` | `MYAPP_` | automatic (`env`), checked as (a) |
-| the kit's own names: `KIT_NAME` (`packages/kit-contracts/src/registry/internal/name.ts`: the OTLP scope, the word no plugin id may contain), the `rocketflare.<x>` span attributes and `Symbol.for` keys, the signed-state label `rocketflare:signed-state:v1`, the eval targets `rocketflare-{agent,chat,facts,judge,retrieval,skill}`, the tooling switches `ROCKETFLARE_{BOOTSTRAP_SKIP,ALLOW_ROOT,GUARD,UPDATE_CHECK,PROC_VERSION,WINDOWS_ROOT}` | kit code and kit tooling | nothing: they are the kit's in every app | kept verbatim (`KIT.fixed`, `KIT.fixedPatterns` in `scripts/lib/rename-lib.mjs`) |
-| `rocketflare` | `apps/web/package.json` `cfld.name`; `apps/web/wrangler.toml` / `wrangler.staging.toml` `name` (staging keeps `-staging`); `apps/web/scripts/cf-provision.sh`; `.claude/rules/kit/cloudflare.md` examples | `myapp` | automatic (`bare` / `kebab`) |
+| the kit's own names: `KIT_NAME` (`packages/kit-contracts/src/registry/internal/name.ts`: the OTLP scope, the word no plugin id may contain), the `rocketflare.<x>` span attributes and `Symbol.for` keys, the signed-state label `rocketflare:signed-state:v1`, the eval targets `rocketflare-{agent,chat,facts,judge,retrieval,skill}`, the tooling switches `ROCKETFLARE_{BOOTSTRAP_SKIP,ALLOW_ROOT,GUARD,UPDATE_CHECK,PROC_VERSION,WINDOWS_ROOT}` | kit code and kit tooling | nothing: they are the kit's in every app | kept verbatim (`KIT.fixed`, `KIT.fixedPatterns` in `packages/kit-tools/src/setup/rename-lib.mjs`) |
+| `rocketflare` | `apps/web/package.json` `cfld.name`; `apps/web/wrangler.toml` / `wrangler.staging.toml` `name` (staging keeps `-staging`); `packages/kit-tools/bin/cf-provision.sh`; `.claude/rules/kit/cloudflare.md` examples | `myapp` | automatic (`bare` / `kebab`) |
 | `rocketflare-agent-run` (Workflow — name is account-scoped) | `name = ` in `[[workflows]]` of both tomls (staging `-staging`); no code references — the binding is always `AGENT_RUN_WORKFLOW`, the class `AgentRunWorkflow`; `docs/DEPLOY.md`, `.claude/rules/kit/cloudflare.md`, `packages/kit-platform-cloudflare/README.md` examples | `myapp-agent-run` — nothing to create; `wrangler deploy` registers it | automatic (`kebab`); the `-staging` suffix reported as (d) |
 | `rocketflare-jobs` (queue — name is account-scoped) | `queue = ` in `[[queues.producers]]` AND `[[queues.consumers]]` of both tomls (staging `-staging`; the commented `dead_letter_queue` too). The consumer matches `batch.queue` by the prefix `<APP_SLUG>-jobs` (`isJobsQueue`, `packages/kit-core/src/jobs/internal/producer.ts`; `APP_SLUG` is `src/brand.ts` `slug`), so the tomls and the slug must agree or every batch is `ackAll()`ed as "unknown queue" (`tests/config/runtime-names.test.ts` checks them); the literals in `apps/web/tests/api/{queue-dispatch,jobs-producer,jobs-consumer}.test.ts` | `myapp-jobs` — then `wrangler queues create myapp-jobs[-staging]` per environment | automatic (`kebab` in the tomls; `src/brand.ts` `slug` written); reported as (d) |
 | `rocketflare-files` (R2 bucket — account-scoped) | `bucket_name` in `[[r2_buckets]]` of both tomls (staging `-staging`); no code references — the binding is always `FILES` | `myapp-files` — then `wrangler r2 bucket create myapp-files[-staging]` | automatic (`kebab`); reported as (d) |
@@ -132,7 +132,7 @@ A removal is refused whole when it would leave a dependent behind (`example-hr` 
 `example-sales` is present); name both in one call. What removing each one means is its surface's
 `remove` recipe in `.rocketflare.json`: the files it owns (`paths`), the lines in files it does not
 own (the registries — `CORE_AGENT_KEYS`, `CORE_AGENTS`, `AGENT_PROMPTS`, the forms and
-outputs lists, the five app lists, the seed), the commands run after (`node scripts/unit-doors.mjs`
+outputs lists, the five app lists, the seed), the commands run after (`node packages/kit-tools/bin/unit-doors.mjs`
 for a domain), and the steps only a person takes, which the plan prints. The agent runtime stays:
 the `kit-agents` package, `packages/kit-platform-cloudflare/src/agent-run.ts`, the app's
 `apps/web/src/api/services/agents/registry.ts` and `RunPage` are the runtime's, not an example's, and an app with no agent at all compiles (`AgentKey` is then `string`,
@@ -140,7 +140,7 @@ and `agentKeySchema` refuses every key). `pnpm kit:upgrade` keeps the recipes cu
 kit's files; a copy made before they existed is refused with that advice.
 
 Two surfaces the command never removes, and says so: `demo-seed` (the `--demo` workspace of
-`apps/web/scripts/lib/seed.ts` is the kit's; the removed examples take their demo data with them)
+`packages/kit-tools/src/seed/seed.ts` is the kit's; the removed examples take their demo data with them)
 and `threat-model` (rewrite `docs/THREAT-MODEL.md` for your app: `/rf-security` reads it).
 
 **Removing chat or the knowledge base.** They are capabilities, not demo content, so `--all` never
@@ -215,7 +215,7 @@ change is to the kit's OWN tables (`tenants`, `users`, `tenant_users`, `document
 tenancy, or to a cross-cutting middleware** — the things a unit composes ON TOP of and must not
 redefine. Domains and plugins are both **units**: the same slots, the same namespaces (tables
 prefixed from the id, `<id>.x` jobs and events, `/api/<id>`, `<id>:…` query keys) and one boundary
-check, `scripts/lib/units.mjs`, run by `tests/config/units.test.ts` and `pnpm plugin check`. A
+check, `packages/kit-tools/src/plugins/units.mjs`, run by `tests/config/units.test.ts` and `pnpm plugin check`. A
 domain reaches another through that domain's `public.ts` along a `dependsOn` edge, or by handling
 its event; a plugin it reads from is named in `dependsOn` too. An app-owned plugin you built before domains existed can stay a plugin;
 `docs/CONCEPTS.md` §20 has the recipe that moves it.

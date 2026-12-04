@@ -8,7 +8,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > **How it works**: `docs/CONCEPTS.md` — one section per subsystem with its known gaps. **Check it
 > before assuming a capability exists; update it when you change one** — in an app, record the app's
 > own in `docs/app/CONCEPTS.md` (the kit's documents are replaced whole on upgrade).
-> **Setup**: asked for setup help → run `/rf-setup` (it drives `scripts/bootstrap.sh --no-dev`, then
+> **Setup**: asked for setup help → run `/rf-setup` (it drives `packages/kit-tools/bin/bootstrap.sh --no-dev`, then
 > starts the server): show each `✔ n/10` line, stop on failure. By hand: `SETUP.md` Part 1.
 > **Starting a new app?** `/rf-start`: detach, setup, the design conversation (`/rf-design`, writes
 > `docs/design/`), then the rename. Settle nothing about the app's design before it asks.
@@ -28,7 +28,7 @@ zod contracts (`packages/shared`). `AGENTS.md` symlinks to `CLAUDE.md`, which im
 > (`apps/web/src/<id>/`, `defineDomain`, listed by hand in `src/app.ts` and its twins); a **plugin**
 > is a reusable capability that works across domains and across apps. A new process is a domain, not
 > a new copy; an app-owned plugin stays one unless moved (`docs/CONCEPTS.md` §20). Both are **units**:
-> same slots and namespaces, one boundary check (`scripts/lib/units.mjs`). Another domain is reached
+> same slots and namespaces, one boundary check (`packages/kit-tools/src/plugins/units.mjs`). Another domain is reached
 > through its `public.ts` along a `dependsOn` edge, or by its event; its tables only with a warning.
 > `example-hr` / `example-sales` are the examples (fresh copies only).
 > **Copies of the kit upgrade.** `.rocketflare.json` records the kit version, the app's names and the
@@ -222,7 +222,7 @@ own files, read after the kit's.
 through their seams (a domain's or a plugin's slots, `@rocketflare/kit-sdk`, the public subpaths,
 theme tokens), and an upgrade replaces them whole. The rest of the kit's code in a copy (the routes,
 pages and wiring under `apps/web/src`, `apps/cli/src`, `scripts/`) is the app's scaffold, editable
-but steered (`scripts/kit-guard.mjs`, CONCEPTS §13): the first edit to a core file in a session is
+but steered (`packages/kit-tools/bin/guard.mjs`, CONCEPTS §13): the first edit to a core file in a session is
 refused once with the seam that fits, and made again it goes through. Today the guard steers an edit
 to a package file the same way. The existing seam first, then a new file wired in with one line,
 then a recorded local edit. Only a file the guard flags needs a `.rocketflare.json` `localEdits`

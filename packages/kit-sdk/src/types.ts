@@ -19,7 +19,7 @@
  * surface reads `config` without changing a core route.
  *
  * The adapter being the ONLY place core internals are named is also what makes the enforcement rule
- * (`tests/helpers/plugins.ts`) one sentence rather than a table: *a plugin imports only from
+ * (`packages/kit-testkit/src/fixtures/plugins.ts`) one sentence rather than a table: *a plugin imports only from
  * declared entries, and receives everything else as injected context.*
  */
 

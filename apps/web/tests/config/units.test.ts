@@ -2,7 +2,7 @@
  * The boundary check over this app's units — its installed plugins and its own domains
  * (docs/CONCEPTS.md §20). Two halves:
  *
- * - **from source** (`scripts/lib/units.mjs`, the same findings `pnpm plugin check` prints): ids,
+ * - **from source** (`packages/kit-tools/src/plugins/units.mjs`, the same findings `pnpm plugin check` prints): ids,
  *   `dependsOn` edges and cycles, table namespaces and collisions, and the import walk. A `fail`
  *   fails here; a `warn` (another unit's table used directly, a plugin import `dependsOn` does not
  *   list) is printed and passes.
@@ -16,6 +16,7 @@ import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { declaresTenancy } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { publicUnitOf } from '@rocketflare/kit-core/org/internal/domain-settings'
+import { subHourlyCronProblem } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { eventNameProblem } from '@rocketflare/shared/plugins'
 import { sharedUnits } from '@rocketflare/shared/units'
 import { describe, expect, it } from 'vitest'
@@ -23,14 +24,13 @@ import { APP_DOMAINS } from '@/app'
 import { APP_DOMAIN_UIS } from '@/app-ui'
 import { serverUnits } from '@/units/server'
 import { uiUnits } from '@/units/ui'
-import { subHourlyCronProblem } from '../../../../scripts/lib/plugin-lib.mjs'
-import { parseToml } from '../../../../scripts/lib/toml-lite.mjs'
 import {
   publicFunctionsJson,
   readUnits,
   UNIT_DOORS_FILE,
   unitFindings,
-} from '../../../../scripts/lib/units.mjs'
+} from '../../../../packages/kit-tools/src/plugins/units.mjs'
+import { parseToml } from '../../../../packages/kit-tools/src/repository/toml-lite.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
@@ -62,7 +62,7 @@ describe('the public functions the inventory lists', () => {
     const written = readFileSync(path.join(REPO_ROOT, UNIT_DOORS_FILE), 'utf8')
     expect(
       written === publicFunctionsJson(REPO_ROOT, { manifest, units }),
-      `${UNIT_DOORS_FILE} is out of date — run: node scripts/unit-doors.mjs, and commit it`
+      `${UNIT_DOORS_FILE} is out of date — run: node packages/kit-tools/bin/unit-doors.mjs, and commit it`
     ).toBe(true)
   })
 })

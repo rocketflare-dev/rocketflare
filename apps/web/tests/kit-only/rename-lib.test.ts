@@ -1,5 +1,5 @@
 /**
- * `scripts/rename.mjs`'s pure half (`scripts/lib/rename-lib.mjs`): name derivation, the ordered
+ * `packages/kit-tools/bin/rename.mjs`'s pure half (`packages/kit-tools/src/setup/rename-lib.mjs`): name derivation, the ordered
  * replacement classes and the careful-row arithmetic. No database, no filesystem — the `config`
  * project. This file is on the tool's exclusion list precisely because it asserts on the kit's
  * own token strings.
@@ -8,8 +8,8 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { brandHue } from '../../../../scripts/lib/brand.mjs'
-import { themeTokens } from '../../../../scripts/lib/contrast.mjs'
+import { brandHue } from '../../../../packages/kit-tools/src/design/brand.mjs'
+import { themeTokens } from '../../../../packages/kit-tools/src/design/contrast.mjs'
 import {
   applyBrand,
   applyColour,
@@ -34,12 +34,12 @@ import {
   readCliNames,
   restartAppVersion,
   validateSlug,
-} from '../../../../scripts/lib/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 import {
   kitOnlyGlobs,
   matchesAny,
   stripKitOnlyHooks,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 describe('deriveNames', () => {
   it('derives snake, UPPER, display and the placeholder domain from a hyphenated slug', () => {
@@ -381,9 +381,9 @@ describe('exclusions', () => {
       'CONTRIBUTING.md',
       'apps/web/src/ui/public/logo.svg',
       'apps/web/src/ui/public/favicon.svg',
-      'scripts/rename.mjs',
-      'scripts/lib/rename-lib.mjs',
-      'scripts/lib/rename-lib.d.mts',
+      'packages/kit-tools/bin/rename.mjs',
+      'packages/kit-tools/src/setup/rename-lib.mjs',
+      'packages/kit-tools/src/setup/rename-lib.d.mts',
       '.claude/skills/rf-adapt/SKILL.md',
       '.claude/skills/rf-adapt/checklist.md',
       '.rocketflare.json',
@@ -708,7 +708,7 @@ describe('rf-security after a rename', () => {
       encoding: 'utf8',
     })
       .split('\n')
-      .filter(f => f.startsWith(`${SKILL}/`) || f === 'scripts/security-sandbox.mjs')
+      .filter(f => f.startsWith(`${SKILL}/`) || f === 'packages/kit-tools/bin/security-sandbox.mjs')
     expect(files.length).toBeGreaterThan(5)
     for (const f of files) {
       expect(matchesAny(f, kitOnlyGlobs(manifest)), f).toBe(false)
@@ -722,7 +722,7 @@ describe('rf-security after a rename', () => {
     for (const rel of [
       `${SKILL}/tools/lib.mjs`,
       `${SKILL}/tools/guard-hook.mjs`,
-      'scripts/security-sandbox.mjs',
+      'packages/kit-tools/bin/security-sandbox.mjs',
     ]) {
       const text = renamed(rel)
       expect(text, rel).toContain("'.my-app', 'security-runs'")
@@ -736,7 +736,9 @@ describe('rf-security after a rename', () => {
 
   it('keeps one sandbox image name across the runner, the sandbox script and compose', () => {
     expect(renamed(`${SKILL}/tools/audit.mjs`)).toContain("'my-app-security-sandbox'")
-    expect(renamed('scripts/security-sandbox.mjs')).toContain("'my-app-security-sandbox'")
+    expect(renamed('packages/kit-tools/bin/security-sandbox.mjs')).toContain(
+      "'my-app-security-sandbox'"
+    )
     expect(renamed('apps/web/docker-compose.security.yml')).toContain(
       'image: my-app-security-sandbox'
     )

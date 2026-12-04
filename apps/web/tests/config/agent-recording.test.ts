@@ -16,6 +16,7 @@ import {
   type ToolLoopEvent,
   type ToolLoopJournal,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { attemptKeys } from '../../../../packages/kit-agents/src/runtime/keys'
@@ -25,7 +26,6 @@ import {
   RECORDED_INPUT_CHARS,
   recordingChatClient,
 } from '../../../../packages/kit-agents/src/runtime/recording'
-import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 function recorder() {
   const events: AgentEvent[] = []

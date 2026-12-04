@@ -1,7 +1,7 @@
 // @vitest-isolate
 // Points the neon driver's GLOBAL `neonConfig` at a local relay, so it needs its own module registry.
 /**
- * `scripts/db-roles.ts` run by several migrators AT ONCE against one Postgres server — what every
+ * `packages/kit-tools/src/database/db-roles.ts` run by several migrators AT ONCE against one Postgres server — what every
  * checkout's test setup does on the shared test server, and two apps or CI jobs on one server do on
  * deploy. A role is server-wide: its `pg_authid` row and its `pg_db_role_setting` row are shared
  * by every database, and two transactions writing them failed with "tuple concurrently updated"
@@ -10,12 +10,13 @@
  * once (postgres.js, and neon through `helpers/ws-pg-relay.ts`), and on a THROWAWAY role, never
  * the one the other checkouts on this server are using right now.
  */
+
+import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
+import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
+import { type PgRelay, relay } from '@rocketflare/kit-testkit/internal/ws-pg-relay'
+import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { applyDbRoles } from '../../scripts/db-roles'
-import { testDatabaseUrl } from '../helpers/db'
-import { isEphemeralTestRun } from '../helpers/db-safety'
-import { type PgRelay, relay } from '../helpers/ws-pg-relay'
 
 /** Skipped on a Neon gate branch: making roles and databases needs a superuser, as db-roles.test. */
 const EPHEMERAL = isEphemeralTestRun(process.env)

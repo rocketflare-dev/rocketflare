@@ -25,12 +25,6 @@ import {
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
-import { memberCan } from '@/plugins/api'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -38,14 +32,20 @@ import {
   createTestTenantWithUser,
   createTestUser,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import {
   testContractsMiddleware,
   testDatabaseMiddleware,
   testUnitsMiddleware,
-} from '../helpers/entry-points'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
+import { memberCan } from '@/plugins/api'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

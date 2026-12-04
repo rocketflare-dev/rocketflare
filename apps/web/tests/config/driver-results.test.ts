@@ -36,10 +36,14 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  sourceFiles,
+  unscannedRoots,
+  WEB_ROOT,
+} from '@rocketflare/kit-testkit/fixtures/source-files'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { afterAll, describe, expect, it } from 'vitest'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { sourceFiles, unscannedRoots, WEB_ROOT } from '../helpers/source-files'
 
 const SRC = path.resolve(__dirname, '../../src')
 /**
@@ -83,10 +87,22 @@ function seamViolations(root: string = WEB_ROOT): string[] {
   })
 }
 
-/** The files the seam is checked over, as `sourceFiles` lists them: all but the client itself. */
+/**
+ * kit-tools, by name: the database tooling (the migrator, the role and grant phases, the migration
+ * check, their SQL helpers) runs in Node before any app code, opens the connection the driver
+ * names itself and reads each driver's errors as it must. It is the migrator, not the app's seam.
+ */
+const TOOLING = /(^|\/)packages\/kit-tools\//
+
+/**
+ * The files the seam is checked over, as `sourceFiles` lists them: all but the client itself and
+ * the tooling (`TOOLING`).
+ */
 function scannedFiles(root: string = WEB_ROOT): string[] {
   const client = exempt(root)
-  return sourceFiles(root).filter(rel => !rel.endsWith('.d.ts') && rel !== client)
+  return sourceFiles(root).filter(
+    rel => !rel.endsWith('.d.ts') && rel !== client && !TOOLING.test(rel)
+  )
 }
 
 /** `rel`, once per `.execute(…)` call it makes. */
@@ -253,7 +269,7 @@ describe('driver-specific code (the driver seam)', () => {
   it('reads every source root, the kit packages with it, and the raw results they take', () => {
     // A scan that lost a package after a move would pass with its queries out of sight.
     const scanned = scannedFiles()
-    expect(unscannedRoots(scanned)).toEqual([])
+    expect(unscannedRoots([...scanned, '../../packages/kit-tools/src/'])).toEqual([])
     expect(scanned.length).toBeGreaterThan(600)
     // Raw `execute()` results outside the client: 11 calls in 7 files when this floor was set.
     const sites = scanned.flatMap(rel => executeCalls(rel))

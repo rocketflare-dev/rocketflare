@@ -9,6 +9,21 @@ import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { noopTracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { stubs } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import {
+  connectMcp,
+  enableMcp,
+  mcpClient,
+  mcpPost,
+  mcpTestEnv,
+  type TestMcpConnection,
+  toolJson,
+} from '@rocketflare/kit-testkit/fixtures/mcp'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -20,17 +35,6 @@ import {
   type McpServerContext,
   runMcpToolCall,
 } from '../../../../../packages/kit-mcp/src/server'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import {
-  connectMcp,
-  enableMcp,
-  mcpClient,
-  mcpPost,
-  mcpTestEnv,
-  type TestMcpConnection,
-  toolJson,
-} from '../../helpers/mcp'
 
 const db = setupTestDatabase()
 

@@ -44,7 +44,7 @@
 
 `"tools": [], "toolsMatch": "strict"` means "call no tool at all" (the greeting case).
 
-## Judges (`apps/evals/kit/judges.ts`)
+## Judges (`packages/kit-evals/src/judges.ts`)
 
 A judge is attached to a case only when the case declares something for it (`appliesTo`), because
 vitest-evals averages a `null` score as 0. A case passes when the mean of its judges reaches the
@@ -78,7 +78,7 @@ The scorers are plain functions in `kit/scoring.ts`. An app's own judge is
 `{ name, assess(ctx), appliesTo? }`, where `ctx.input` is the case, `ctx.output` the answer,
 `ctx.toolCalls` the calls and `ctx.run` the whole transcript.
 
-## Targets (`apps/evals/kit/`)
+## Targets (`packages/kit-evals/src/`)
 
 | | How it runs | Transcript |
 |---|---|---|

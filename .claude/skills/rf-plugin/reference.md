@@ -100,7 +100,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 ## The catalogue — `plugin list --available`
 
 What can be installed, read live: `pnpm plugin list --available [--json]` mirrors each published
-repository (`PLUGIN_CATALOGUES` in `scripts/lib/plugin-lib.mjs` — the first-party
+repository (`PLUGIN_CATALOGUES` in `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` — the first-party
 `rocketflare-dev/rocketflare-plugins`, then `rocketflare-dev/rocketflare-commercial-plugins`)
 through the same `.upgrade/plugins/` mirror `add` uses, ALWAYS fetching, and reads every plugin
 of its newest lockstep `X.Y.Z` tag, then each plugin whose own `<id>-vX.Y.Z` tag is at least as
@@ -240,7 +240,7 @@ Field notes, in the order they bite:
   `dependencies` keys as plain paths inside the repository, nothing under
   `.git/` and nothing through a symlink. The add plan prints the anchor
 - **`dev`** is the plugin's dev wiring, read from the manifest by the kit at start-up
-  (`scripts/lib/plugin-dev.mjs`, `docs/CONCEPTS.md` §16) — nothing is written into a kit file:
+  (`packages/kit-tools/src/plugins/plugin-dev.mjs`, `docs/CONCEPTS.md` §16) — nothing is written into a kit file:
   `proxy` (Vite dev-proxy prefixes; `apiPrefixes` are proxied anyway), `aliases` (`{ name: path
   inside the plugin }`), `siteHosts` (the `*.localhost` catch-all, last), `processes`
   (`{ name, color?, dev?, build? }`, each `[bin, ...args]` run from `apps/web`, `<pluginDir>` for
@@ -469,12 +469,12 @@ A `kind: 'plugin'` **surface** carrying `source: { repo, subdir, version, commit
   into every copy made from that commit. `pnpm plugin list` marks a sidecar install `(local)`.
 
 Readers see the merged view and should not care which file a surface came from; only a writer
-chooses, and `readManifest()` (`scripts/lib/manifest.mjs`) is the one kit-vs-app predicate.
+chooses, and `readManifest()` (`packages/kit-tools/src/repository/manifest.mjs`) is the one kit-vs-app predicate.
 
 ## `defaultPlugins`
 
 `.rocketflare.json` carries a top-level `defaultPlugins` array — the plugins a **fresh clone**
-installs before the app is first run. `scripts/bootstrap.mjs`'s `plugins` step reads it, skips every
+installs before the app is first run. `packages/kit-tools/bin/bootstrap.mjs`'s `plugins` step reads it, skips every
 id already installed, runs `pnpm plugin add <repo> --apply` for the rest, then `pnpm db:generate`
 and `pnpm db:migrate` once. `pnpm bootstrap --no-plugins` skips the step. The kit's own list is
 EMPTY — analytics is opt-in (`/rf-plugin add analytics`) — and an app lists the plugins its own

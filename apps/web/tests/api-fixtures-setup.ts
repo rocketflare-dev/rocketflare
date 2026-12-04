@@ -14,9 +14,10 @@
  * Nothing in the server barrel's graph reads `serverPlugins` at module scope either (it would find
  * the barrel uninitialised), so its push is early enough for `AGENTS`, the prompts and the jobs.
  */
+
+import { fixtureServer, fixtureShared } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import type { SharedPlugin } from '@rocketflare/shared/plugins'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { fixtureServer, fixtureShared } from './helpers/fixture-agents'
 
 // Dynamic, and in this order: a static import is hoisted above the push, and the server barrel's
 // graph evaluates the agent keys from the shared barrel as it stands at that moment.

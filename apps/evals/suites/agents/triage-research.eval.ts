@@ -7,8 +7,6 @@
  * without to compare Jev with the chat-model fallback on the same cases.
  */
 
-import { triageResearchOutputSchema } from '@rocketflare/shared/ai/agents'
-import { agentDirectory } from '@/api/services/agents/registry'
 import {
   agentHarness,
   ContainsJudge,
@@ -19,7 +17,9 @@ import {
   RubricJudge,
   SchemaJudge,
   TrajectoryJudge,
-} from '../../kit'
+} from '@rocketflare/kit-evals'
+import { triageResearchOutputSchema } from '@rocketflare/shared/ai/agents'
+import { agentDirectory } from '@/api/services/agents/registry'
 
 describeCases('agent · triage-research', {
   harness: agentHarness('triage-research', agentDirectory),

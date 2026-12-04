@@ -1,5 +1,5 @@
 /**
- * `scripts/db-roles.ts` as a NON-superuser owner — the shape of Neon's `neondb_owner` (CREATEDB,
+ * `packages/kit-tools/src/database/db-roles.ts` as a NON-superuser owner — the shape of Neon's `neondb_owner` (CREATEDB,
  * CREATEROLE, no SUPERUSER). Only a superuser may name SUPERUSER / BYPASSRLS / REPLICATION in an
  * ALTER ROLE, even to turn them off, so the role phase must skip those there and still leave the
  * app role unable to bypass RLS. Locally the test owner is a real superuser, which is why this
@@ -7,11 +7,11 @@
  */
 
 import { APP_ROLE } from '@rocketflare/kit-core/db/internal/rls'
+import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
+import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
+import { applyDbRoles } from '@rocketflare/kit-tools/database/db-roles'
 import postgres from 'postgres'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { applyDbRoles } from '../../scripts/db-roles'
-import { testDatabaseUrl } from '../helpers/db'
-import { isEphemeralTestRun } from '../helpers/db-safety'
 
 /**
  * Skipped on a remote target (`pnpm test` on a Neon gate branch from a coding sandbox): this file drives

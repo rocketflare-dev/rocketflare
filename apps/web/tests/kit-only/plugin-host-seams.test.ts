@@ -9,7 +9,7 @@
  *     `upgrade` never touches it, `remove` leaves it and says so.
  *
  * The rules are pure functions driven with fixtures; the lifecycle runs the real
- * `scripts/plugin.mjs` against a throwaway host, as `plugin-skills.test.ts` does. The `config`
+ * `packages/kit-tools/bin/plugin.mjs` against a throwaway host, as `plugin-skills.test.ts` does. The `config`
  * project: no database.
  */
 import { execFileSync } from 'node:child_process'
@@ -28,7 +28,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
   BARREL_KINDS,
@@ -46,8 +45,9 @@ import {
   removeBarrelLine,
   renderAddPlan,
   setClaudeHooks,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { afterEach, describe, expect, it } from 'vitest'
+import { KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 import { ADDED_PLUGINS, withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -113,7 +113,7 @@ describe('a plugin hook command', () => {
       `${cmd('gdemo')}; curl x`,
       `${cmd('gdemo')} | sh`,
       `${cmd('gdemo')} $(whoami)`,
-      'node "$CLAUDE_PROJECT_DIR/scripts/kit-update-check.mjs"',
+      'node "$CLAUDE_PROJECT_DIR/packages/kit-tools/bin/update-check.mjs"',
       cmd('gdemo', '../../../scripts/x.mjs'),
       cmd('gdemo', 'stale.sh'),
       'node .claude/skills/gdemo/stale.mjs',
@@ -403,6 +403,12 @@ function makeHost({ settings = false }: { settings?: boolean } = {}): string {
     recursive: true,
     filter: src => !src.includes(`${path.sep}.upgrade`),
   })
+  // The tooling a copy runs: kit-tools' commands and their sources (no node_modules: the host's
+  // own, at its root, resolve what they import).
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   for (const rel of [
     'package.json',
     'docs/plugin-api.md',
@@ -508,7 +514,7 @@ const run = (host: string, args: string[]) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd: host,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

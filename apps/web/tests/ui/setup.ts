@@ -1,7 +1,7 @@
+import { preloadTestApp } from '@rocketflare/kit-testkit/fixtures/test-app'
 import * as jestDomMatchers from '@testing-library/jest-dom/matchers'
 import { cleanup } from '@testing-library/react'
 import { afterAll, afterEach, beforeAll, expect, vi } from 'vitest'
-import { preloadTestApp } from '../helpers/test-app'
 
 // Not `import '@testing-library/jest-dom/vitest'`: that entry extends whichever `vitest` pnpm's
 // hidden hoist resolves from jest-dom's directory — vitest 4 (apps/evals) as often as vitest 5
@@ -17,7 +17,7 @@ beforeAll(preloadTestApp)
 
 // The `ui` project shares one module registry per worker (vitest.config.ts), so the app's
 // module-level state outlives a file: reset each singleton, or the next file sees this one's
-// toasts, socket state and cached queries. Imported inside the hook, as `tests/api-setup.ts`
+// toasts, socket state and cached queries. Imported inside the hook, as `packages/kit-testkit/src/setup/api-setup.ts`
 // explains: a static import here would load them before a test file's `vi.mock` exists.
 afterEach(async () => {
   cleanup()

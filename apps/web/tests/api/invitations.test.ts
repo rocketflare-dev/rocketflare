@@ -6,10 +6,6 @@ import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
 import { requestMagicLink } from '@rocketflare/kit-core/identity/sign-in/magic-link-sign-in'
 import { createInvitation } from '@rocketflare/kit-core/org/invitations'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,
@@ -18,10 +14,14 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { RecordingJobsQueue } from '../helpers/platform'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

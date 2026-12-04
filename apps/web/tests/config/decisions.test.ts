@@ -19,6 +19,7 @@ import {
   noulConfidence,
   scoreConfidence,
 } from '@rocketflare/kit-contracts/ai/internal/decisions'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it, vi } from 'vitest'
 import {
   createLlmDecisionClient,
@@ -30,7 +31,6 @@ import {
   createTypesafeClient,
   TYPESAFE_BASE_URL,
 } from '../../../../packages/kit-ai/src/decisions/typesafe'
-import { FakeChatClient } from '../helpers/ai'
 
 const noul = { type: 'noul' as const, instructions: 'Is it a greeting?' }
 const choice = {

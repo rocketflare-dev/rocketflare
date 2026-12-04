@@ -6,7 +6,7 @@ argument-hint: "[--offline] [--no-demo] [--no-plugins] [--db-url <postgres-url>]
 
 # First run
 
-You are driving `scripts/bootstrap.sh` for someone who may never have run this kit. It does
+You are driving `packages/kit-tools/bin/bootstrap.sh` for someone who may never have run this kit. It does
 SETUP.md Part 1 end to end and is **idempotent** — re-running after a fix is always safe.
 
 ## Constraints on you (Claude)
@@ -65,7 +65,7 @@ way `pnpm kit:upgrade` can diff against the kit later) and in the first commit's
 replaces the history:
 
 ```
-bash scripts/detach.sh
+bash packages/kit-tools/bin/detach.sh
 ```
 
 It refuses a dirty tree, and an `origin` that isn't the kit's repository (`--force` for a mirror the
@@ -79,7 +79,7 @@ setup works either way, and they can detach later by hand.
 ## 1. Run it
 
 ```
-bash scripts/bootstrap.sh --no-dev $ARGUMENTS
+bash packages/kit-tools/bin/bootstrap.sh --no-dev $ARGUMENTS
 ```
 
 `--no-dev` means the script does NOT start the servers (you will, in step 3). `--offline` skips
@@ -111,7 +111,7 @@ keeps whatever `.dev.vars` already says. Switch later with `pnpm dev:db:up --neo
 | 1 | a step failed | show the tail of the output, fix the cause, re-run the same command (idempotent). A failing `6/10 plugins` is the one worth reading closely: re-run with `--no-plugins` to get a working app, then install the plugin with `/rf-plugin`, where the plan is shown before anything is written |
 | 2 | usage error | check `$ARGUMENTS` against the hint above and re-run |
 | 3 | a prerequisite is missing | install it, then re-run: Node 26 via `nvm install` (reads `.nvmrc`) or `fnm use`; pnpm via `corepack enable`; Docker via Docker Desktop, or `brew install colima docker && colima start` on macOS, or Docker Engine + the `docker` group on Linux. If Docker can't run here (a sandbox), ask the user for a Postgres URL (a Neon branch) and re-run with `--db-url` |
-| 4 | a dev port is held by another checkout | the DATABASE port is chosen automatically (`scripts/dev-db.mjs` takes the next free one), so this is :3000/:3001 (or `DEV_UI_PORT`/`DEV_API_PORT`): run `pnpm dev:status` and `pnpm dev:db:status`, show the user the other path/pid, and let THEM decide — stop it there, or move this checkout with `DEV_UI_PORT`/`DEV_API_PORT` in `apps/web/.dev.vars` plus `APP_URL` on the new UI port (SETUP.md 1.6) — never kill another checkout's processes |
+| 4 | a dev port is held by another checkout | the DATABASE port is chosen automatically (`packages/kit-tools/bin/dev-db.mjs` takes the next free one), so this is :3000/:3001 (or `DEV_UI_PORT`/`DEV_API_PORT`): run `pnpm dev:status` and `pnpm dev:db:status`, show the user the other path/pid, and let THEM decide — stop it there, or move this checkout with `DEV_UI_PORT`/`DEV_API_PORT` in `apps/web/.dev.vars` plus `APP_URL` on the new UI port (SETUP.md 1.6) — never kill another checkout's processes |
 | 5 | Cloudflare login required | see below |
 
 **Exit 5 — Cloudflare login.** Explain in one sentence: *the kit's zero-key chat and agents run on
@@ -173,8 +173,8 @@ something not on the list, just do that — the list is a starting point, not a 
 ## What each ✔ line means
 
 Lines read `✔ n/10 <name> <what it verified>` (a failure is `✖ n/10 <name> <message>` plus a
-`fix:` hint). `bash scripts/bootstrap.sh` first prints its own `✔ os / git / docker / node / pnpm`
-prerequisite lines, then hands over to `scripts/bootstrap.mjs` for the ten steps:
+`fix:` hint). `bash packages/kit-tools/bin/bootstrap.sh` first prints its own `✔ os / git / docker / node / pnpm`
+prerequisite lines, then hands over to `packages/kit-tools/bin/bootstrap.mjs` for the ten steps:
 
 | Step | Name | What it proved |
 |---|---|---|

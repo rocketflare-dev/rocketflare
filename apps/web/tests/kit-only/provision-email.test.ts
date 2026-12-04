@@ -1,5 +1,5 @@
 /**
- * `scripts/provision/resend.ts` pure helpers (config project, no network): Resend's relative
+ * `packages/kit-tools/src/provision/resend.ts` pure helpers (config project, no network): Resend's relative
  * record names become FQDNs in the Cloudflare zone, nothing is proxied, MX keeps its priority,
  * and the zone lookup walks from the most specific candidate up to (but never including) the TLD.
  */
@@ -9,7 +9,7 @@ import {
   qualifyRecordName,
   resendRecordsToDns,
   zoneCandidates,
-} from '../../scripts/provision/resend'
+} from '../../../../packages/kit-tools/src/provision/resend'
 
 const DOMAIN = 'mail.app.example.com'
 

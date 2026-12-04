@@ -5,11 +5,12 @@
  * the tools are grouped Knowledge first, unavailable ones greyed with their reason, and under
  * "Selected" the ticks save as one list.
  */
+
+import { KIT_NAME } from '@rocketflare/kit-testkit/fixtures/kit-name'
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import McpSettingsPage, { cliServerName, DescriptionText } from '@/ui/pages/settings/Mcp'
 import SettingsLayout from '@/ui/pages/settings/SettingsLayout'
-import { KIT_NAME } from '../helpers/kit-name'
 import { mcpConnection as connection } from './helpers/mcp'
 import {
   makeSession,

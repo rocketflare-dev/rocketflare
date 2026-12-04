@@ -12,9 +12,6 @@ import {
   createTestEnv,
   testHub,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { kit } from '@/kit'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -22,9 +19,12 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { kit } from '@/kit'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

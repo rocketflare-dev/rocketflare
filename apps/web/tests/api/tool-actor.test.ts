@@ -19,6 +19,19 @@ import {
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { agentRunStarter } from '@rocketflare/kit-sdk/agent-runs'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { connectMcp, enableMcp, mcpClient, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { z } from 'zod'
@@ -26,15 +39,6 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns } from '@/db/schema'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { FakeChatClient } from '../helpers/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { connectMcp, enableMcp, mcpClient, mcpTestEnv } from '../helpers/mcp'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
-import { withServerPlugins } from '../helpers/server-plugins'
 
 const state: { client: FakeChatClient | null; built: AgentToolContext[] } = {
   client: null,

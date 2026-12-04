@@ -153,7 +153,11 @@ function scan() {
         comments++
         const line = text.slice(0, c.pos).split('\n').length
         const at = `${rel}:${line}`
-        for (const d of c.text.match(DECISION) ?? []) findings.push({ pkg, at, what: d })
+        // A conformance suite labels its cases with a letter and a number (`D1 PROMISED`), which
+        // reads as a decision number; its D-cases are case ids, not decisions.
+        const caseIds = rel.includes('/conformance/')
+        for (const d of caseIds ? [] : (c.text.match(DECISION) ?? []))
+          findings.push({ pkg, at, what: d })
         if (FORKS.test(c.text)) findings.push({ pkg, at, what: 'a fork of the kit' })
         for (const m of c.text.matchAll(PATH_TOKEN)) {
           const token = m[1].replace(/[.,;:)]+$/, '')

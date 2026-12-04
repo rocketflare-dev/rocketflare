@@ -12,9 +12,12 @@ import { execFileSync, spawnSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  packageOfPath,
+  packageTypecheckProblems,
+} from '@rocketflare/kit-tools/repository/source-roots'
 import { afterAll, describe, expect, it } from 'vitest'
-import { GATE_STEPS } from '../../../../scripts/lib/gate-lib.mjs'
-import { packageOfPath, packageTypecheckProblems } from '../../../../scripts/lib/source-roots.mjs'
+import { GATE_STEPS } from '../../../../packages/kit-tools/src/gate/gate-lib.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const roots: string[] = []

@@ -86,8 +86,27 @@ import fs from 'node:fs'
 import { createRequire } from 'node:module'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
-import { bindingNames, pluginBindings, readBindings, WORKER_TYPES_FILE } from './binding-reads.mjs'
-import { globToRegExp } from './gate-changed.mjs'
+import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
+import {
+  bindingNames,
+  pluginBindings,
+  readBindings,
+  WORKER_TYPES_FILE,
+} from '../../packages/kit-tools/src/plugins/binding-reads.mjs'
+import {
+  isDeclaredForPlugins,
+  pluginIdOfPath,
+  unalias,
+} from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
+import { appDomainIds, DOMAIN_ROOTS } from '../../packages/kit-tools/src/plugins/units.mjs'
+import { pluginSurfaces, readManifest } from '../../packages/kit-tools/src/repository/manifest.mjs'
+import {
+  listPackages,
+  packageImportProblem,
+  packageOfPath,
+  packageSpecifierTarget,
+} from '../../packages/kit-tools/src/repository/source-roots.mjs'
+import { isVendored } from '../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import {
   entryTier,
   exportsDrift,
@@ -107,16 +126,6 @@ import {
   subpathOf,
   subpathTier,
 } from './kit-packages.mjs'
-import { pluginSurfaces, readManifest } from './manifest.mjs'
-import {
-  listPackages,
-  packageImportProblem,
-  packageOfPath,
-  packageSpecifierTarget,
-} from './source-roots.mjs'
-import { isDeclaredForPlugins, pluginIdOfPath, unalias } from './surface.mjs'
-import { appDomainIds, DOMAIN_ROOTS } from './units.mjs'
-import { isVendored } from './upgrade-lib.mjs'
 
 // Binding names and reads live in `./binding-reads.mjs`, shared with `pnpm plugin check`.
 export {
@@ -125,7 +134,7 @@ export {
   DYNAMIC_BINDING,
   pluginBindings,
   WORKER_TYPES_FILE,
-} from './binding-reads.mjs'
+} from '../../packages/kit-tools/src/plugins/binding-reads.mjs'
 
 export const BASELINE_FILE = 'scripts/kit-boundaries-baseline.txt'
 export const BINDING_BASELINE_FILE = 'scripts/kit-boundaries-bindings-baseline.txt'
@@ -159,7 +168,7 @@ export const INTERNAL = 'internal'
  * Whether a plugin may import `file`: the one rule, defined in `./surface.mjs` (it ships with
  * `pnpm plugin check`; this file is the kit's only) and re-exported here for the lint's readers.
  */
-export { isDeclaredForPlugins } from './surface.mjs'
+export { isDeclaredForPlugins } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
 
 /** The violation kinds, in report order. */
 export const KINDS = Object.freeze(['shell', 'upward', 'plugin', 'cloudflare', 'cloudflare-alias'])
@@ -843,7 +852,7 @@ export function createResolver(repoRoot) {
     if (specifier.startsWith('cloudflare:')) return { platform: specifier }
     let base = null
     if (specifier === '@testkit' || specifier.startsWith('@testkit/')) {
-      base = `apps/web/tests/kit${specifier.slice('@testkit'.length)}`
+      base = `packages/kit-testkit/src${specifier.slice('@testkit'.length)}`
     } else if (specifier.startsWith('@/')) {
       base = `apps/web/src/${specifier.slice(2)}`
     } else if (

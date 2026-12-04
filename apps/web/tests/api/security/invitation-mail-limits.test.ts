@@ -7,9 +7,6 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { teamInvitations } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -17,9 +14,12 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { json, request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { teamInvitations } from '@/db/schema'
 
 const db = setupTestDatabase()
 const newEmail = () => `mail_${uniqueId().toLowerCase()}@example.test`

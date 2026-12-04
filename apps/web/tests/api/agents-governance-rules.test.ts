@@ -23,14 +23,18 @@ import type { Database } from '@rocketflare/kit-core/db/client'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { DomainRoles } from '@rocketflare/kit-core/permissions/internal/domains'
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { stubAgentDirectory } from '@rocketflare/kit-testkit/internal/agent-directory'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { activityEvents, auditEvents, autonomyLimits } from '@/db/schema'
 import { kit } from '@/kit'
-import { stubAgentDirectory } from '../helpers/agent-directory'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
 
 const db = setupTestDatabase()
 const AGENT = 'rules-autonomy-agent'

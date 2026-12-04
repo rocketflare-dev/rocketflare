@@ -3,10 +3,9 @@ paths:
   - apps/web/src/db/**
   - apps/web/migrations/**
   - apps/web/drizzle.config.ts
-  - apps/web/scripts/migrate.ts
-  - apps/web/scripts/db-roles.ts
+  - packages/kit-tools/src/database/**
   - apps/web/scripts/seed.ts
-  - apps/web/scripts/lib/seed.ts
+  - packages/kit-tools/src/seed/**
   - packages/kit-core/src/db/**
   - packages/kit-*/src/**/tables/**
   - packages/kit-*/src/schema.ts
@@ -20,7 +19,7 @@ paths:
 Drizzle ORM over PostgreSQL (Neon or any Postgres deployed, Docker locally). **Two drivers:** the
 Neon serverless driver (`DATABASE_DRIVER=neon`) or `postgres.js` (`postgres`, through Hyperdrive),
 chosen per deployment. Never add `pg`. **No driver import outside
-`packages/kit-core/src/db/client.ts` and `apps/web/scripts/lib/sql.ts`** (and `migrate.ts`'s
+`packages/kit-core/src/db/client.ts` and `packages/kit-tools/src/database/internal/sql.ts`** (and `migrate.ts`'s
 migrators): `apps/web/tests/config/driver-results.test.ts` fails one anywhere else. All domain data
 is tenant-scoped.
 
@@ -76,7 +75,7 @@ scoped read sees its tenant's rows plus the platform rows, and writes stay under
 alone, whose `WITH CHECK` refuses a null tenant. `rls-coverage` pins the pair and the exact table
 list: a new platform-readable table is a design decision. The policies are `FOR ALL TO
 rocketflare_app` with `USING` and `WITH CHECK` on `tenant_id =
-nullif(current_setting('app.tenant_id', true), '')::uuid`. `apps/web/scripts/db-roles.ts` creates
+nullif(current_setting('app.tenant_id', true), '')::uuid`. `packages/kit-tools/src/database/db-roles.ts` creates
 `rocketflare_app` `NOLOGIN` via SQL (never a `neon_superuser`), so policies resolve while nothing
 can connect as the role. Which tables are excluded, and which of those are also revoked from the
 app role: `packages/kit-core/src/db/README.md`, "Row-level security".
@@ -154,7 +153,7 @@ These hold for every table: a kit package's, a domain's and a plugin's.
   cosine, matching the `<=>` operator kit-ai's
   `packages/kit-ai/src/knowledge/internal/retrieval.ts` orders by; the tenant predicate still comes
   first in every query and in every btree index. The `vector` extension is created by
-  `apps/web/scripts/migrate.ts` (`CREATE EXTENSION IF NOT EXISTS vector`) before the migrations
+  `packages/kit-tools/src/database/migrate.ts` (`CREATE EXTENSION IF NOT EXISTS vector`) before the migrations
   run, not by a migration file (`pg_trgm` likewise, for the trigram index on
   `knowledge_entities.name`; an early migration also creates it). Every chunk records its
   `embedding_model`, and each dense leg filters on the query vector's model: a chunk row written
@@ -332,7 +331,7 @@ These hold for every table: a kit package's, a domain's and a plugin's.
   `db.transaction(…)` / `withTenantScope(…)` works locally and is gone by the next query deployed.
   Use the transaction-scoped form (`SET LOCAL`, `set_config(…, true)`, `pg_advisory_xact_lock`).
   The guard fails it
-- Scripts (`apps/web/scripts/lib/sql.ts` `openScriptSql`) and test fixtures
+- Scripts (`packages/kit-tools/src/database/internal/sql.ts` `openScriptSql`) and test fixtures
   (`getScriptDatabase(url, process.env)`) read `DATABASE_DRIVER` from the ENVIRONMENT only
   (`.dev.vars` via dotenv, never the toml); under `neon` they use the WebSocket pool for everything
   (`poolOnly`): one held connection instead of an HTTP round trip per query. `db:migrate:ci` is
@@ -357,7 +356,7 @@ These hold for every table: a kit package's, a domain's and a plugin's.
 
 1. Edit the table files → 2. `pnpm db:generate` → 3. **read the SQL** → 4. `pnpm db:migrate`.
 
-`pnpm db:generate` (`apps/web/scripts/db-generate.ts`) runs `drizzle-kit generate` and, when that
+`pnpm db:generate` (`packages/kit-tools/bin/db-generate.ts`) runs `drizzle-kit generate` and, when that
 wrote a migration, applies EVERY migration to a scratch database it creates beside the local dev
 one and drops (never the dev data, never the test database, never a non-local URL: skipped with a
 note), and names, in plain words, the statement Postgres refused. Not part of the gate. After a
@@ -371,7 +370,7 @@ the file is applied (the scratch check is what catches it).
 `db:migrate` = `db-roles --phase=role` → `migrate.ts` → `db-roles --phase=grants`. Role first
 because a policy's `TO rocketflare_app` needs the role to exist; grants after because `REVOKE` can
 only name tables that exist. Both halves are idempotent. `db:migrate:ci` is the same without dotenv
-(env from the GitHub Environment). `apps/web/scripts/migrate.ts` rewrites a Neon `-pooler` host to
+(env from the GitHub Environment). `packages/kit-tools/src/database/migrate.ts` rewrites a Neon `-pooler` host to
 the direct host so DDL never hits a pooled backend.
 
 Never hand-edit an applied migration or `apps/web/migrations/meta/`. Custom SQL (an extension, a
@@ -386,7 +385,7 @@ snapshot runs the supplement instead of the `DROP`, and
 migrated database.
 
 Tests migrate a throwaway database on 5433 (this checkout's own, `<.env.test db>_<hash>`, created on
-first use) from `apps/web/tests/setup.ts`, never Neon (the conformance pass under `neon` goes
+first use) from `packages/kit-testkit/src/setup/setup.ts`, never Neon (the conformance pass under `neon` goes
 through the local proxy on :4433, still that database). The one exception is `pnpm test` with
 `TEST_DATABASE_BRANCH` set: a throwaway Neon GATE branch a sandbox orchestrator names and binds to
 the URL (`docs/CONCEPTS.md` §4, "Ephemeral test database").

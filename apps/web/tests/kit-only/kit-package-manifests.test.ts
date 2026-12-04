@@ -16,10 +16,10 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
+import { testFiles } from '@rocketflare/kit-testkit/setup/isolation'
+import { importSpecifiers, PACKAGE_SCOPE } from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'
 import { isMoved, KIT_PACKAGES } from '../../../../scripts/lib/kit-packages.mjs'
-import { importSpecifiers, PACKAGE_SCOPE } from '../../../../scripts/lib/source-roots.mjs'
-import { testFiles } from '../helpers/isolation'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 

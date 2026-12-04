@@ -69,7 +69,7 @@ It is set in two layers:
   `CREATE TEMP TABLE` are allowed only inside a callback to `.transaction(…)` / `transaction(…)` /
   `withTenantScope(…)`, because neon-http runs every other query on a fresh connection. `LISTEN` /
   `UNLISTEN` are refused everywhere (neon-http has no notifications).
-- **Scripts** — `apps/web/scripts/lib/sql.ts` (`openScriptSql`: text + `$n` params, `transaction`,
+- **Scripts** — `packages/kit-tools/src/database/internal/sql.ts` (`openScriptSql`: text + `$n` params, `transaction`,
   over postgres.js or a Neon `Pool`) under `migrate.ts` (the `neon-serverless` migrator under
   `neon`), `db-roles.ts`, `test-db-connection.ts` and `provision.ts`. Scripts read the driver from
   the **environment only** (the `db:*` scripts load `.dev.vars`); there is no fallback to the

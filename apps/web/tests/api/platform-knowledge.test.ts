@@ -27,6 +27,21 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import {
+  makeCronCtx,
+  makeEmailCtx,
+  makeJobCtx,
+  makeRequestCtx,
+} from '@rocketflare/kit-testkit/unit'
 import { and, eq, isNull, sql } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
@@ -38,17 +53,11 @@ import {
 } from '@/plugins/api'
 import { getDocumentTool } from '../../../../packages/kit-ai/src/knowledge/tools/get-document'
 import { listDocumentsTool } from '../../../../packages/kit-ai/src/knowledge/tools/list-documents'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
-import { makeCronCtx, makeEmailCtx, makeJobCtx, makeRequestCtx } from '../kit/unit'
 
 const db = setupTestDatabase()
 
 /**
- * A source of the fixture unit (`tests/helpers/fixture-agents.ts`, installed by this file's
+ * A source of the fixture unit (`packages/kit-testkit/src/fixtures/fixture-agents.ts`, installed by this file's
  * `api-fixtures` project), unique per test (platform rows are not per-tenant).
  */
 const aSource = () => `fixture:guide-${crypto.randomUUID().slice(0, 8)}`

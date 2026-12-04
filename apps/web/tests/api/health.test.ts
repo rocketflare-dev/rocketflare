@@ -4,10 +4,10 @@ import { apiPrefixes } from '@rocketflare/kit-core/http/api-prefixes'
 import { allowedOrigins, DEV_ORIGINS } from '@rocketflare/kit-core/http/middleware/cors'
 import { SESSION_COOKIE_NAME } from '@rocketflare/kit-core/identity/sessions/cookies'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
 import type { AppConfig } from '@/config'
-import { testHost } from '../helpers/entry-points'
-import { json, request } from '../helpers/request'
 
 describe('GET /api/health', () => {
   it('returns ok with version and env', async () => {
@@ -170,7 +170,7 @@ describe('CORS', () => {
     expect(res.headers.get('Access-Control-Allow-Origin')).toBeNull()
   })
 
-  // DEV_UI_PORT / DEV_API_PORT (scripts/lib/dev-ports.mjs): only APP_URL follows the UI port, the
+  // DEV_UI_PORT / DEV_API_PORT (packages/kit-tools/src/setup/dev-ports.mjs): only APP_URL follows the UI port, the
   // Worker never sees the shell — so the allow-list is derived from APP_URL and the request.
   it('allows a custom dev UI port from APP_URL, and its 127.0.0.1 twin', async () => {
     const env = createTestEnv({ APP_URL: 'http://localhost:5199' })

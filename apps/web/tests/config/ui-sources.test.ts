@@ -1,8 +1,12 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
+import { kitFile, kitFiles } from '@rocketflare/kit-tools/repository/kit-files'
+import {
+  listPackages,
+  PACKAGE_SCOPE,
+  UI_PACKAGES,
+} from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'
-import { kitFile, kitFiles } from '../../../../scripts/lib/kit-files.mjs'
-import { listPackages, PACKAGE_SCOPE, UI_PACKAGES } from '../../../../scripts/lib/source-roots.mjs'
 import { uiWatchIgnored } from '../../vite.config'
 
 /**
@@ -192,6 +196,8 @@ describe("the kit's UI is scanned by the kit's own stylesheet", () => {
     const present = listPackages(REPO, { kinds: ['kit'] })
     expect(present.length).toBeGreaterThan(0)
     const styled = present
+      // kit-tools ships no UI: its `className` is a Durable Object's class (a plugin's binding).
+      .filter(p => p.name !== 'kit-tools')
       .filter(p => isDir(path.join(REPO, p.dir, 'src')))
       .filter(p =>
         walk(path.join(REPO, p.dir, 'src')).some(

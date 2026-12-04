@@ -16,9 +16,6 @@
 
 import { recordAudit } from '@rocketflare/kit-agents/governance/audit'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { activityEvents, auditEvents, autonomyLimits, users } from '@/db/schema'
 import {
   bearerHeader,
   createTestApiKey,
@@ -27,9 +24,12 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { activityEvents, auditEvents, autonomyLimits, users } from '@/db/schema'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

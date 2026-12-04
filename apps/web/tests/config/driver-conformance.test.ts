@@ -26,8 +26,8 @@ import { databaseImplementation } from '../driver/implementation'
 const DRIVER_DIR = path.resolve(__dirname, '../driver')
 /** The suites the directory runs, kept in the test kit. */
 const SUITES = [
-  path.resolve(__dirname, '../kit/conformance/index.ts'),
-  path.resolve(__dirname, '../kit/conformance/database.ts'),
+  path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/index.ts'),
+  path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/database.ts'),
 ]
 const REPO = path.resolve(__dirname, '../../../..')
 const RUNNERS = new Set(['describe', 'it', 'test'])

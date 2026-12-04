@@ -8,7 +8,7 @@
  *
  * The components half is `./ui`, and a plugin's UI ENTRY must not import it: components are for
  * PAGES, which arrive as `lazy(() => import(...))` and live in their own chunk. This is not new
- * policy — `uiEntryIssues` in `tests/helpers/plugins.ts` has always drawn exactly this line; what
+ * policy — `uiEntryIssues` in `packages/kit-testkit/src/fixtures/plugins.ts` has always drawn exactly this line; what
  * is new is that there is now one module on each side of it, so the line is a place rather than a
  * rule you have to remember.
  *

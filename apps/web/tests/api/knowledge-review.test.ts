@@ -1,7 +1,7 @@
 /**
  * `/api/knowledge` (D43): the review list, `confirm` / `reject` / `prefer`, the entity card, and
  * merge / keep-separate, against real Postgres. Facts are seeded as the state each case needs
- * (`tests/helpers/knowledge-facts.ts`) rather than extracted — extraction is
+ * (`packages/kit-testkit/src/fixtures/knowledge-facts.ts`) rather than extracted — extraction is
  * `knowledge-extract.test.ts`. Promote needs a registered type with a table, so it lives in the
  * isolated `knowledge-promote.test.ts`; what restricted documents do to all of this is
  * `knowledge-facts-visibility.test.ts`. Every action nudges `entity.changed { entity: 'knowledge' }` (and `knowledge-review-count` to the reviewers)
@@ -26,19 +26,24 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { contracts } from '@rocketflare/shared/contracts'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { linkConflict, seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import {
+  linkConflict,
+  seedDocument,
+  seedEntity,
+  seedFact,
+} from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { contracts } from '@rocketflare/shared/contracts'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 const env = createTestEnv()

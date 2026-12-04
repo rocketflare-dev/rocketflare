@@ -1,0 +1,139 @@
+# @rocketflare/kit-tools
+
+The tooling a copy of the kit runs: one command per pnpm script in `bin/`, and the libraries those
+commands share in `src/`. The gate and the test run, the bootstrap and the rename, the edit guard
+the agent hooks call, installing and checking plugins, the database migrator and roles, the
+provisioning of a deployment, the seed, the design tools and the local dev stack.
+
+**Not here:** the app's own entries, which hand kit-tools what only the app knows (its database
+over its whole schema, its units, its brand): `apps/web/scripts/seed.ts`,
+`apps/web/scripts/agent-replay.ts`, `apps/web/scripts/tool-egress.ts`. The kit repository's own
+maintainer tooling (the release cutter, the ledger, the boundary check, the codemod, the nudges)
+stays under `scripts/` and never reaches a copy; so does the 0.x upgrader, `scripts/upgrade.mjs`,
+with its copies of the libraries it needs beside it.
+
+## Where it sits
+
+Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-contracts`,
+`@rocketflare/kit-core`, `@rocketflare/kit-sdk`.
+
+Imported by: `@rocketflare/kit-testkit` (the test database per checkout, the plugin surface, the
+source roots). The app imports it from its script entries, its tests and its eval setup.
+
+kit-tools runs in Node only: no Worker or browser bundle reaches it, so it may read the file
+system, spawn processes and import `postgres`. The scans that hold shipped code to the Worker's
+rules (Node APIs, the driver seam, theme and class names) leave it out by name.
+
+## Folders
+
+| Folder | What lives there |
+|---|---|
+| (root) | the registry its own typecheck compiles against (`registry.test-d.ts`) |
+| `database/` | migrations, the database roles, SQL helpers, the migration check, and the `with:` rule a package’s queries keep |
+| `deploy/` | the deploy bundle the deploy workflow packs, attaches and fetches |
+| `design/` | the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report |
+| `dev/` | local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call |
+| `gate/` | the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout |
+| `guard/` | the edit guard the agent hooks run: its tiers, rules and advice |
+| `plugins/` | installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples |
+| `provision/` | creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches |
+| `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
+| `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
+| `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
+| `upgrade/` | the update check and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split |
+
+The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported
+by name. Every command, and the scripts that run it:
+
+| Command | Run by |
+|---|---|
+| `bin/bootstrap.mjs` | `pnpm bootstrap`, `pnpm preflight` (`--check`) |
+| `bin/bootstrap.sh` | `install.sh` and a machine with no Node yet: prerequisites, then `bootstrap.mjs` |
+| `bin/bundle.mjs` | the deploy workflow: pack, attach, fetch and prune the deploy bundle |
+| `bin/cf-provision.sh` | `pnpm web provision:cloudflare`, and `pnpm provision cloudflare <env>` |
+| `bin/cfld.mjs` | `pnpm dev:tunnel`, `pnpm web cfld` |
+| `bin/check-ui-bundle.mjs` | `build:ui`, after `vite build` |
+| `bin/db-generate.ts` | `pnpm db:generate` |
+| `bin/db-roles.ts` | `pnpm db:roles`, and the role and grant phases of `db:migrate` and `db:migrate:ci` |
+| `bin/deployer.mjs` | the deploy workflow's external-deployer path |
+| `bin/design-docs.mjs` | `pnpm design:docs` |
+| `bin/design-lint.mjs` | `pnpm design:lint` |
+| `bin/detach.sh` | `install.sh`, `/rf-start` and `/rf-setup`: a fresh clone detached from the kit's history |
+| `bin/dev-db.mjs` | `pnpm dev:db:up`, `dev:db:down`, `dev:db:status`, and `dev:api`'s environment |
+| `bin/dev-server.mjs` | `pnpm dev`, `dev:stop`, `dev:status` |
+| `bin/examples.mjs` | `pnpm examples` |
+| `bin/gate.mjs` | `pnpm gate` |
+| `bin/guard.mjs` | the Claude Code hooks in `.claude/settings.json` |
+| `bin/migrate.ts` | the migration step of `db:migrate` and `db:migrate:ci` |
+| `bin/plugin-api-doc.mjs` | after a change to the plugin surface; CI runs it with a diff check |
+| `bin/plugin-builds.mjs` | `build:ui`, after the UI bundle check |
+| `bin/plugin.mjs` | `pnpm plugin` |
+| `bin/provision.ts` | `pnpm provision` |
+| `bin/release-check.mjs` | the deploy workflow (`--deployable`, `--gated`, `--tag`) and the kit's CI (`--unreleased`) |
+| `bin/rename.mjs` | `/rf-adapt`: a fresh copy renamed to the app |
+| `bin/security-sandbox.mjs` | `pnpm security:sandbox` |
+| `bin/test-db-connection.ts` | `pnpm db:check` |
+| `bin/test-db-prune.ts` | `pnpm test:db:prune` |
+| `bin/test.mjs` | `pnpm test`, and every `test:*` script of the web app |
+| `bin/tunnel-dev.mjs` | `pnpm dev:tunnel`, as cfld's child |
+| `bin/unit-doors.mjs` | after a unit's published functions change; a removal recipe runs it |
+| `bin/update-check.mjs` | the `SessionStart` hook: a newer kit release, once per session |
+| `bin/wrangler-dev.mjs` | `pnpm dev:api` |
+
+## Public, kit-internal and private
+
+Every module has one of three tiers, and its path shows which:
+
+- **Public:** listed in `package.json` `exports` and not under an `internal/` folder. The app's
+  script entries and tests import it by name (`@rocketflare/kit-tools/seed/seed`,
+  `@rocketflare/kit-tools/database/migrate`, `@rocketflare/kit-tools/dev/agent-replay`).
+- **Kit-internal:** listed in `exports` under an `internal/` folder. Another kit package or the
+  kit's own tests import it (`@rocketflare/kit-tools/plugins/internal/surface`,
+  `@rocketflare/kit-tools/database/internal/sql`); an app does not.
+- **Private:** not listed in `exports`. The commands import them by a relative path
+  (`../src/gate/test-plan.mjs`), and so does the kit repository's own tooling under `scripts/`.
+
+A module written in JavaScript (`.mjs`) carries its types beside it (`.d.mts`), under the same
+subpath.
+
+## How it works
+
+A command is a thin file in `bin/`: it parses its arguments, finds the repository from its own
+place (`path.resolve(import.meta.dirname, '../../..')`, and `apps/web` under it) and calls its
+library. Nothing depends on the directory the command runs from: a script in `apps/web/package.json`
+names it from there (`node ../../packages/kit-tools/bin/test.mjs`), the root `package.json` from
+the root, and a command that runs another one, or a tool inside `apps/web`, names it by the
+repository path.
+
+The commands keep working after the rename: they read the app's names from `.rocketflare.json`
+and `src/brand.ts`, never from a literal, and the rename leaves its own files and the upgrader's
+alone (`src/setup/rename-lib.mjs`, `EXCLUDED_PATHS`).
+
+## Where a new thing goes
+
+- **A new command:** `bin/<name>.mjs` (or `.ts`, run with `tsx`), a few lines over a library in
+  the `src/` folder of its concern; a pnpm script that runs it, under the same name; a row in the
+  table above (the kit-only `package-readmes` test checks the table against `bin/`).
+- **A helper several commands share:** the module of its concern under `src/`; exported only when
+  the app or another kit package imports it, under `internal/` when only the kit does.
+- **Anything a deployed Worker or the browser runs:** not here. That is a server or UI package.
+
+## Rules you must not break
+
+- **Node only, and never in a bundle.** No Worker, UI or plugin runtime code imports kit-tools.
+- **No working-directory assumptions.** A path is built from the file's own place or the
+  repository root, never from `process.cwd()`.
+- **No secret in output.** Provisioning prints through `redact()` (`src/provision/redact.ts`); a
+  token is read from the environment or the web app's git-ignored `.provision.env`, never echoed.
+- **One command per script, at a fixed path.** A command is renamed only with its script, and
+  `bin/` holds nothing but commands and their types.
+
+## Testing it
+
+The package has no tests of its own. The kit's tests of its tooling run in the web app's
+`kit-only` project (`apps/web/tests/kit-only/`, kit repository only: a copy receives the tooling
+already tested), and the config tests that read the app's own files run in `config`.
+
+- The tooling's tests: `pnpm test kit-only`.
+- One file: `pnpm test kit-only apps/web/tests/kit-only/gate-changed.test.ts`.
+- The package alone: `pnpm --filter @rocketflare/kit-tools typecheck`.

@@ -324,7 +324,7 @@ let decisionsOverride: ResolveDecisionsOverride | null = null
 
 /**
  * **Tests only.** Answers every `resolveDecisions` call from `fn` until it is reset with `null` —
- * the decisions twin of `overrideResolveChatForTests`, reset by `tests/api-setup.ts` after every
+ * the decisions twin of `overrideResolveChatForTests`, reset by `packages/kit-testkit/src/setup/api-setup.ts` after every
  * file. Nothing in `src/` calls it.
  */
 export function overrideResolveDecisionsForTests(fn: ResolveDecisionsOverride | null): void {
@@ -409,7 +409,7 @@ let chatOverride: ResolveChatOverride | null = null
 /**
  * **Tests only.** Answers every `resolveChat` call from `fn` until it is reset with `null`, so a
  * test can hand the code under test a fake chat client without `vi.mock`, and its file can share
- * the `api` project's module registry. `tests/api-setup.ts` resets it after every file. Calls
+ * the `api` project's module registry. `packages/kit-testkit/src/setup/api-setup.ts` resets it after every file. Calls
  * inside this module (the decisions fallback) still resolve for real, as they did under a mock.
  * Nothing in `src/` calls it.
  */

@@ -32,7 +32,7 @@ this folder.
 
 - **Kit code never imports `registry.ts`.** A kit service takes `agents: AgentDirectory` and its
   caller passes `agentDirectory` on; a test hands in `agentDirectory` or a hand-built directory
-  (`createAgentDirectory`, `apps/web/tests/helpers/agent-directory.ts`).
+  (`createAgentDirectory`, `packages/kit-testkit/src/internal/agent-directory.ts`).
 - **Write an agent by the runtime's rules:** side effects behind `ctx.once`, stable ask keys, every
   loop with `admission: ctx.admission` and a resumable one with `journal: ctx.journal`, usage left
   to the meter, and a `meta.version` bump when a top-level key moves

@@ -24,10 +24,10 @@
  */
 
 import { getScriptDatabase } from '@rocketflare/kit-core/db/client'
+import { runAgentReplay } from '@rocketflare/kit-tools/dev/agent-replay'
 import { agentDirectory } from '../src/api/services/agents/registry'
 import { registeredSchema } from '../src/db/registered-schema'
 import { kit } from '../src/kit'
-import { runAgentReplay } from './lib/agent-replay'
 
 // The app's entry: its agents, units, contracts, config, database (over its whole schema, plugins' tables included)
 // and platform, handed to the replay, which imports none of them.

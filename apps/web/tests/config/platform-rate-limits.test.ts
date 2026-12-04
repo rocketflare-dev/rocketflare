@@ -36,6 +36,7 @@ import {
   createTestEnv,
   MemoryKV,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
@@ -43,7 +44,6 @@ import {
   kvLocks,
   kvRateLimiter,
 } from '../../../../packages/kit-platform-cloudflare/src/rate-limits'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
 
 const T0 = Date.UTC(2026, 11, 1, 12, 0, 0)
 
@@ -386,7 +386,7 @@ describe('the neutral side names no KV', () => {
     'apps/web/src/api/routes/tenants.ts',
     'apps/web/src/api/routes/admin.ts',
   ]
-  /** A kit key's or an app path's text (`scripts/lib/kit-files.mjs`), wherever the file is. */
+  /** A kit key's or an app path's text (`packages/kit-tools/src/repository/kit-files.mjs`), wherever the file is. */
   const source = (file: string) =>
     readFileSync(fileURLToPath(new URL(`../../../../${fileOf(file)}`, import.meta.url)), 'utf8')
 

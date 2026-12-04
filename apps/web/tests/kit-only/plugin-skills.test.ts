@@ -3,7 +3,7 @@
  * them in `"skills"`, and `pnpm plugin` installs them at `.claude/skills/<dir>/`.
  *
  * Two halves. The RULES are pure functions over strings and are driven with fixtures. The
- * LIFECYCLE — add, check, upgrade, remove — runs the real `scripts/plugin.mjs` against a throwaway
+ * LIFECYCLE — add, check, upgrade, remove — runs the real `packages/kit-tools/bin/plugin.mjs` against a throwaway
  * host: a temp git repository holding a copy of `scripts/` and the handful of files the script
  * reads, so an install can really be applied and undone without touching this checkout. The
  * same harness, with a fake `pnpm` on PATH, drives `upgrade`'s dependency half at the end. The
@@ -26,7 +26,6 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   addPlanJson,
   applyCoreEdits,
@@ -45,7 +44,8 @@ import {
   skillTarget,
   surfaceDirectories,
   undeclaredSkillDirs,
-} from '../../../../scripts/lib/plugin-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { afterEach, describe, expect, it } from 'vitest'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -241,6 +241,12 @@ function makeHost({
     recursive: true,
     filter: src => !src.includes(`${path.sep}.upgrade`),
   })
+  // The tooling a copy runs: kit-tools' commands and their sources (no node_modules: the host's
+  // own, at its root, resolve what they import).
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   for (const rel of [
     'package.json',
     'docs/plugin-api.md',
@@ -349,7 +355,7 @@ const run = (host: string, args: string[], env?: NodeJS.ProcessEnv) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd: host,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

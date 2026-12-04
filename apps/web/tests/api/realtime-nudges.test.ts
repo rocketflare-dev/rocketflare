@@ -17,9 +17,6 @@ import {
   stubs,
   testHub,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import type { RealtimeEvent } from '@rocketflare/shared/realtime'
-import { describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
 import {
   createTestSession,
   createTestTenantWithUser,
@@ -27,10 +24,13 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { RecordingJobsQueue } from '../helpers/platform'
-import { request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { RecordingJobsQueue } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import type { RealtimeEvent } from '@rocketflare/shared/realtime'
+import { describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

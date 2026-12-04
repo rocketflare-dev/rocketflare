@@ -14,12 +14,12 @@ import {
   createTestEnv,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
 import type { DatabaseImplementation } from '@testkit/conformance/database'
 import { loadConfig } from '@/config'
 import { registeredSchema as appSchema } from '@/db/registered-schema'
-import { runMigrations } from '../../scripts/migrate'
-import { testDatabaseUrl } from '../helpers/db'
-import { testPlatform } from '../helpers/platform'
 
 /** An address nothing listens on. */
 const DEAD = 'postgresql://nobody:nothing@127.0.0.1:1/nowhere'

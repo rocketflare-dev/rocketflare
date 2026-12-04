@@ -10,6 +10,7 @@
  * (`respond`), JSON 200 `{}` by default.
  */
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { testAppKitUi } from '@rocketflare/kit-testkit/fixtures/test-app'
 import { AbilityProvider } from '@rocketflare/kit-ui/components/permissions/AbilityContext'
 import { AuthProvider } from '@rocketflare/kit-ui/hooks/useAuth'
 import { KitUiProvider } from '@rocketflare/kit-ui/kit-ui'
@@ -20,7 +21,6 @@ import type { ReactNode } from 'react'
 import { MemoryRouter } from 'react-router'
 import { expect, it, vi } from 'vitest'
 import { queryKeys } from '../../../../../packages/kit-ui/src/api/query-keys'
-import { testAppKitUi } from '../../helpers/test-app'
 import { createTestQueryClient, jsonResponse, makeSession } from './renderWithProviders'
 
 /** One request as the client sent it. */

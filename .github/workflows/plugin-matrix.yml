@@ -243,7 +243,7 @@ jobs:
         working-directory: kit
         run: |
           set -uo pipefail
-          node scripts/plugin.mjs check --json > "$RUNNER_TEMP/check.json"
+          node packages/kit-tools/bin/plugin.mjs check --json > "$RUNNER_TEMP/check.json"
           status=$?
           cat "$RUNNER_TEMP/check.json"
           exit $status

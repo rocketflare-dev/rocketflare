@@ -20,6 +20,17 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { FakeChatClient, scriptPlatformChat } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -33,17 +44,6 @@ import {
   meterChatClient,
 } from '../../../../../packages/kit-agents/src/budgets/meter'
 import { DECIDE_TOOL } from '../../../../../packages/kit-ai/src/decisions/llm'
-import { FakeChatClient, scriptPlatformChat } from '../../helpers/ai'
-import {
-  createTestSession,
-  createTestTenantWithUser,
-  sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testHost } from '../../helpers/entry-points'
-import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
-import { testPlatform } from '../../helpers/platform'
-import { request } from '../../helpers/request'
 
 const db = setupTestDatabase()
 function fakeLogger() {

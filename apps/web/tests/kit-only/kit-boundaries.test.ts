@@ -13,11 +13,17 @@
  * entries, the recorded crossings). Since the nine moved, each is read where it is now (`nowAt`):
  * the module its stub names, or the place `movedPathOf` gave it.
  */
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import {
+  DECLARED_ENTRIES,
+  DECLARED_PACKAGE_ENTRIES,
+  LEDGER_ENTRIES,
+} from '@rocketflare/kit-tools/plugins/internal/surface'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { planChanged, selectTests } from '../../../../scripts/lib/gate-changed.mjs'
-import { workspacePackages } from '../../../../scripts/lib/gate-changed-git.mjs'
+import { planChanged, selectTests } from '../../../../packages/kit-tools/src/gate/gate-changed.mjs'
+import { workspacePackages } from '../../../../packages/kit-tools/src/gate/gate-changed-git.mjs'
 import {
   type Analysis,
   analyse,
@@ -33,7 +39,7 @@ import {
   parseBaseline,
   vendoredPlugins,
 } from '../../../../scripts/lib/kit-boundaries.mjs'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { besideDestination } from '../../../../scripts/lib/kit-layout.mjs'
 import {
   APP_CONTRACT_FILES,
   entryTier,
@@ -52,15 +58,31 @@ import {
   SPLIT,
   subpathOf,
 } from '../../../../scripts/lib/kit-packages.mjs'
-import {
-  DECLARED_ENTRIES,
-  DECLARED_PACKAGE_ENTRIES,
-  LEDGER_ENTRIES,
-} from '../../../../scripts/lib/surface.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
 let result: Analysis
+
+/** The module basenames the kit's own tests import by a relative path (`../helpers/oauth`). */
+let testImportNames: Set<string> | null = null
+function testImports(): Set<string> {
+  if (testImportNames) return testImportNames
+  const names = new Set<string>()
+  const walk = (dir: string) => {
+    for (const e of readdirSync(dir, { withFileTypes: true })) {
+      const at = path.join(dir, e.name)
+      if (e.isDirectory()) walk(at)
+      else if (/\.test\.tsx?$/.test(e.name))
+        for (const m of readFileSync(at, 'utf8').matchAll(
+          /from '(?:\.{1,2}\/|@rocketflare\/kit-testkit\/)[^']*?([\w-]+)'/g
+        ))
+          names.add(m[1])
+    }
+  }
+  walk(path.join(REPO_ROOT, 'apps/web/tests'))
+  testImportNames = names
+  return names
+}
 beforeAll(() => {
   result = analyse(REPO_ROOT)
 })
@@ -210,8 +232,15 @@ describe('the entry lists', () => {
       result.edges.filter(e => e.fromGroup !== e.toGroup).map(e => `${e.toGroup}\0${e.to}`)
     )
     for (const id of ids) {
+      // The test kit's kit-internal helpers are the ones the kit's own tests import (Q15 of the
+      // Phase B2 design). Those tests live in apps/web/tests, outside every package, so for the
+      // test kit a test importing the module (by its package name) is the reach.
+      const reachedBy =
+        id === 'kit-testkit'
+          ? (file: string) => testImports().has(path.posix.basename(file).replace(/\.tsx?$/, ''))
+          : (file: string) => reached.has(`${id}\0${file}`)
       for (const row of packageEntries(id).filter(r => r.tier === 'kit-internal')) {
-        expect(reached.has(`${id}\0${row.file}`), `${id} ${row.subpath}`).toBe(true)
+        expect(reachedBy(row.file), `${id} ${row.subpath}`).toBe(true)
       }
     }
   })
@@ -250,6 +279,11 @@ describe('the future subpaths', () => {
         x =>
           x.group === id &&
           /\.(?:tsx?|mts|mjs)$/.test(x.file) &&
+          // A module's hand-written types (`x.d.mts`) share its subpath.
+          !x.file.endsWith('.d.mts') &&
+          // kit-tools' commands sit beside `src/` (`bin/`), run by path, with no subpath.
+          besideDestination(id, x.file) === null &&
+          !x.file.startsWith(`packages/${id}/bin/`) &&
           // A moved package's type tests sit beside `src/`, outside its subpaths.
           !(isMoved(id, REPO_ROOT) && !x.file.startsWith(`packages/${id}/src/`))
       )) {

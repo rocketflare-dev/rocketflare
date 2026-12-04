@@ -101,6 +101,7 @@ export const CONFORMANCE_CONTRACTS = Object.freeze({
         'kit-agents',
         'kit-ai',
         'kit-core',
+        'kit-evals',
         'kit-mcp',
         'kit-platform-cloudflare',
         'kit-sdk',

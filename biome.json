@@ -96,7 +96,14 @@
   },
   "overrides": [
     {
-      "includes": ["apps/*/scripts/**/*.ts", "apps/*/tests/**/*.ts", "apps/*/tests/**/*.tsx"],
+      "includes": [
+        "apps/*/scripts/**/*.ts",
+        "apps/*/tests/**/*.ts",
+        "apps/*/tests/**/*.tsx",
+        "packages/kit-tools/**/*.ts",
+        "packages/kit-testkit/**/*.ts",
+        "packages/kit-testkit/**/*.tsx"
+      ],
       "linter": {
         "rules": {
           "suspicious": {
@@ -109,7 +116,8 @@
       "includes": [
         "apps/*/tests/**/*.ts",
         "apps/*/tests/**/*.tsx",
-        "apps/web/src/plugins/*/tests/**"
+        "apps/web/src/plugins/*/tests/**",
+        "packages/kit-testkit/**"
       ],
       "linter": {
         "rules": {

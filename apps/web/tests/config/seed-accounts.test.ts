@@ -1,15 +1,15 @@
 /**
  * The seed writes the accounts its entry hands it: the library names no account list of its own
- * (it imports nothing from the UI), and the app's entry (`scripts/seed.ts`) hands it
+ * (it imports nothing from the UI), and the app's entry (`apps/web/scripts/seed.ts`) hands it
  * `devAccounts(BRAND.devAccountDomain)`, the list the login page's quick-login buttons show.
  */
 import { readFileSync } from 'node:fs'
 import { resolve } from 'node:path'
+import { seedAccounts } from '@rocketflare/kit-tools/seed/seed'
 import { devAccounts } from '@rocketflare/kit-ui/components/identity/dev-accounts'
 import { describe, expect, it } from 'vitest'
-import { seedAccounts } from '../../scripts/lib/seed'
 
-const read = (rel: string) => readFileSync(resolve(__dirname, '../../scripts', rel), 'utf8')
+const read = (rel: string) => readFileSync(resolve(__dirname, '../..', rel), 'utf8')
 
 describe('seedAccounts', () => {
   it('splits the accounts it is handed: members by role, the owner, the global admin', () => {
@@ -32,10 +32,13 @@ describe('seedAccounts', () => {
 
 describe('the seed entry', () => {
   it("hands the library the brand's dev accounts and name; the library imports no UI file", () => {
-    const entry = read('seed.ts')
+    const entry = read('scripts/seed.ts')
     expect(entry).toContain("import { BRAND } from '../src/brand'")
     expect(entry).toContain('devAccounts: devAccounts(BRAND.devAccountDomain)')
     expect(entry).toContain('appName: BRAND.name')
-    expect(read('lib/seed.ts')).not.toMatch(/from '[./]*\/src\/ui\//)
+    // In a package, a UI import would be the UI package's name, or the app's folder by path.
+    const library = read('../../packages/kit-tools/src/seed/seed.ts')
+    expect(library).not.toMatch(/from '[./]*\/src\/ui\//)
+    expect(library).not.toMatch(/from '@rocketflare\/kit-ui/)
   })
 })

@@ -29,17 +29,17 @@ import {
 } from '@rocketflare/kit-core/notifications/notifications'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { buildAbility, emptyAbility } from '@rocketflare/kit-core/permissions/internal/abilities'
-import { and, eq } from 'drizzle-orm'
-import { beforeAll, describe, expect, it } from 'vitest'
-import { activityEvents, apiKeys, notifications } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   createTestApiKey,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { and, eq } from 'drizzle-orm'
+import { beforeAll, describe, expect, it } from 'vitest'
+import { activityEvents, apiKeys, notifications } from '@/db/schema'
+import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 

@@ -13,11 +13,11 @@ import {
   INGEST_TEXT_MAX_CHARS,
 } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MAX_UPLOAD_BYTES } from '@rocketflare/kit-contracts/files'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { fireEvent, screen, waitFor, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import DocumentsPage from '@/ui/pages/documents/DocumentsPage'
 import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
-import { withKitDefaultRoles } from '../helpers/roles'
 import {
   errorResponse,
   IDS,

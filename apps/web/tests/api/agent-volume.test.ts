@@ -45,6 +45,17 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import {
   type AgentRun,
   agentRunSchema,
@@ -58,13 +69,6 @@ import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRunEffects, agentRuns, aiUsage } from '@/db/schema'
 import { listInterrupts } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { FakeChatClient } from '../helpers/ai'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
 
 const state: { client: ChatClient | null; asks: number } = { client: null, asks: 0 }
 

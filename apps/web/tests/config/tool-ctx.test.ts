@@ -7,10 +7,10 @@
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { personActor } from '@rocketflare/kit-core/permissions/internal'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { toolCtx } from '@/plugins/api'
-import { testPlatform } from '../helpers/platform'
 
 const env = createTestEnv()
 const cfg = loadConfig(env)

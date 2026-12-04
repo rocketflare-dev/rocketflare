@@ -22,9 +22,6 @@ import {
   conversationSchema,
   conversationWithMessagesSchema,
 } from '@rocketflare/kit-contracts/ai/chat'
-import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it } from 'vitest'
-import { aiUsage } from '@/db/schema'
 import {
   aguiFrames,
   aguiTypes,
@@ -32,16 +29,19 @@ import {
   FakeChatClient,
   type FakeScript,
   splitSseFrames,
-} from '../helpers/ai'
+} from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it } from 'vitest'
+import { aiUsage } from '@/db/schema'
 
 /** What the mocked `resolveChat` hands out; tests reassign per case. */
 const state: { client: FakeChatClient | null; error: Error | null } = { client: null, error: null }

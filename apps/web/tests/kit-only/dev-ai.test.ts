@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/dev-ai.mjs` — the local Workers AI switch, kept out of every tracked file.
+ * `packages/kit-tools/src/setup/dev-ai.mjs` — the local Workers AI switch, kept out of every tracked file.
  * `DEV_WORKERS_AI=off` (shell, then `.dev.vars`) makes every local `wrangler dev` launch run from a
  * generated, git-ignored copy of `wrangler.toml` without `[ai]`; the tomls themselves (and so
  * `worker-configuration.d.ts`) are never edited for it. Over a temp directory, never the checkout.
@@ -8,13 +8,13 @@ import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'no
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { aiBlockState } from '../../../../scripts/lib/bootstrap-lib.mjs'
+import { aiBlockState } from '../../../../packages/kit-tools/src/setup/bootstrap-lib.mjs'
 import {
   devWorkersAiMode,
   OFFLINE_CONFIG,
   offlineConfigText,
   wranglerDevConfigArgs,
-} from '../../../../scripts/lib/dev-ai.mjs'
+} from '../../../../packages/kit-tools/src/setup/dev-ai.mjs'
 
 const TOML = [
   'name = "app"',

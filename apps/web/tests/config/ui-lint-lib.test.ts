@@ -1,5 +1,5 @@
 /**
- * The UI lint (`scripts/lib/ui-lint.mjs`): the checks behind `pnpm design:lint` and the guard's
+ * The UI lint (`packages/kit-tools/src/design/ui-lint.mjs`): the checks behind `pnpm design:lint` and the guard's
  * UI review. Every case is a fixture string, so this suite says nothing about the app's own
  * screens and travels into every copy unchanged. The `config` project: no database.
  */
@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, describe, expect, it } from 'vitest'
-import { lintedFiles, lintFiles } from '../../../../scripts/design-lint.mjs'
+import { lintedFiles, lintFiles } from '../../../../packages/kit-tools/bin/design-lint.mjs'
 import {
   allowComments,
   isUiPath,
@@ -17,7 +17,7 @@ import {
   shadowProblems,
   splitFindings,
   UI_RULES,
-} from '../../../../scripts/lib/ui-lint.mjs'
+} from '../../../../packages/kit-tools/src/design/ui-lint.mjs'
 
 const rules = (findings: { rule: string }[]) => findings.map(f => f.rule)
 const tsx = (body: string) => lintTsx(body, 'apps/web/src/ui/pages/X.tsx')

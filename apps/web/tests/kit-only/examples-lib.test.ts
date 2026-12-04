@@ -1,5 +1,5 @@
 /**
- * `pnpm examples` (`scripts/lib/examples-lib.mjs`): which examples a checkout has and what needs
+ * `pnpm examples` (`packages/kit-tools/src/plugins/examples-lib.mjs`): which examples a checkout has and what needs
  * what, the removal plan (refused whole when a dependent would be left behind, a kept surface is
  * named or an id is unknown; an optional feature with a recipe by name only), and the six edit
  * kinds applied to source — each idempotent, each
@@ -23,8 +23,8 @@ import {
   renderPlan,
   translateEdit,
   writePlan,
-} from '../../../../scripts/lib/examples-lib.mjs'
-import { deriveNames, KIT } from '../../../../scripts/lib/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/plugins/examples-lib.mjs'
+import { deriveNames, KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const roots: string[] = []
 afterEach(() => {
@@ -73,7 +73,7 @@ const MANIFEST = {
           { file: 'src/app.ts', entries: ['alpha'], in: 'APP_UNITS' },
           { file: 'src/schema.ts', lines: ["export * from './alpha/db/schema'"] },
         ],
-        run: ['node scripts/regenerate.mjs'],
+        run: ['node packages/kit-tools/bin/regenerate.mjs'],
         steps: ['Delete the alpha rows by hand'],
       },
     },
@@ -233,7 +233,7 @@ describe('the plan', () => {
       'tests/alpha.test.ts',
     ])
     expect(plan.tables).toEqual(['alpha_rows'])
-    expect(plan.run).toEqual(['node scripts/regenerate.mjs'])
+    expect(plan.run).toEqual(['node packages/kit-tools/bin/regenerate.mjs'])
     expect(plan.steps).toEqual(['Delete the alpha rows by hand'])
     const app = plan.writes.find(w => w.file === 'src/app.ts')
     expect(app?.after).toContain('export const APP_UNITS = [] as const satisfies readonly Unit[]')
@@ -481,7 +481,7 @@ describe('recipe problems', () => {
     ])
     expect(recipeProblems({ id: 's', remove: { run: ['rm -rf /'], extra: 1 } })).toEqual([
       's: remove.extra is not a key',
-      "s: remove.run: 'rm -rf /' is not `node scripts/<file>.mjs [args]`",
+      "s: remove.run: 'rm -rf /' is not `node packages/kit-tools/bin/<command>.mjs [args]`",
     ])
     expect(editProblems({ file: '../a.ts', lines: ['x'], specifiers: ['y'] })).toEqual([
       "edit.file has a '..' path segment",

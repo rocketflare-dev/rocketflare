@@ -4,6 +4,8 @@
  * that answers a marker form for every agent, so a caller that built its own registry, or passed
  * none, shows the fixture agent's schema field instead and fails.
  */
+
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { fireEvent, screen } from '@testing-library/react'
 import { Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
@@ -12,11 +14,12 @@ import AgentsPage from '@/ui/pages/agents/AgentsPage'
 import { formFor } from '@/ui/pages/agents/forms'
 import HomeRuns from '@/ui/pages/agents/HomeRuns'
 import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import { makeSession, paged, renderWithProviders, stubFetch } from './helpers/renderWithProviders'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
+    await importOriginal()
+  )
 )
 
 vi.mock('@/ui/pages/agents/forms', async importOriginal => {

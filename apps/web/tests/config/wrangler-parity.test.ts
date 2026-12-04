@@ -23,14 +23,14 @@ import {
   workerFirstPatterns,
   workerFirstPatternsOf,
 } from '@rocketflare/kit-core/http/api-prefixes'
-import { describe, expect, it } from 'vitest'
-import { pluginSurfaces, readManifest } from '../../../../scripts/lib/manifest.mjs'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   imagesBindingProblems,
   publicSitesProblems,
   PUBLIC_SITES_WORKER_FIRST as WRITTEN_WORKER_FIRST,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { patchToml } from '../../scripts/provision/patch-toml'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
+import { patchToml } from '../../../../packages/kit-tools/src/provision/patch-toml'
 import {
   pluginBindingBlocks,
   pluginMigrationBlocks,
@@ -40,8 +40,11 @@ import {
   readPluginResources,
   siteHostsFromToml,
   validatePluginManifest,
-} from '../../scripts/provision/plugin-resources'
-import { testHost } from '../helpers/entry-points'
+} from '../../../../packages/kit-tools/src/provision/plugin-resources'
+import {
+  pluginSurfaces,
+  readManifest,
+} from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 
 type Toml = Record<string, unknown>
 type Row = Record<string, unknown>
@@ -340,7 +343,7 @@ describe.runIf(process.env.REQUIRE_PROVISIONED === '1')(
       const left = strings(doc).filter(s => PLACEHOLDER.test(s))
       expect(
         left,
-        'run `pnpm provision <env>` (apps/web/scripts/cf-provision.sh) and paste the ids'
+        'run `pnpm provision <env>` (packages/kit-tools/bin/cf-provision.sh) and paste the ids'
       ).toEqual([])
     })
 
@@ -407,7 +410,7 @@ describe('wrangler parity: plugin resources', () => {
   )
 
   /**
-   * Exactly what `applyPluginDeclarations` in scripts/provision.ts writes, for one environment —
+   * Exactly what `applyPluginDeclarations` in packages/kit-tools/bin/provision.ts writes, for one environment —
    * through the SAME builders, so this cannot drift from what provisioning actually does. Only the
    * KV id is substituted, because the test wants to drive both the placeholder and the real-id
    * cases through one helper.

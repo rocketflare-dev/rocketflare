@@ -9,16 +9,16 @@
  */
 import fs from 'node:fs'
 import path from 'node:path'
+import { sourceFiles, WEB_ROOT } from '@rocketflare/kit-testkit/fixtures/source-files'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import { parseSync } from 'oxc-parser'
 import { describe, expect, it } from 'vitest'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
-import { sourceFiles, WEB_ROOT } from '../helpers/source-files'
 
 const REPO_ROOT = path.resolve(WEB_ROOT, '../..')
 
 /**
  * Who may name each constructor: a kit file by its key (`<package>/<subpath>`,
- * `scripts/lib/kit-files.mjs`), wherever its package is.
+ * `packages/kit-tools/src/repository/kit-files.mjs`), wherever its package is.
  */
 const ALLOWED_KEYS: Record<string, readonly string[]> = {
   systemActor: [
@@ -58,13 +58,21 @@ const ALLOWED: Record<string, readonly string[]> = filesOf(ALLOWED_KEYS)
 const LITERAL_ALLOWED: Record<string, readonly string[]> = filesOf(LITERAL_ALLOWED_KEYS)
 
 /**
+ * The test and eval kits, by name: they build actors the way a test does (a fixture's system
+ * actor, a conformance suite's person), which is what the rule keeps out of shipped code.
+ */
+const HARNESS = /^packages\/kit-(testkit|evals)\//
+
+/**
  * Every source file the scan reads, repo-relative: the app's `src/` and every workspace
- * package's `src/` (`sourceFiles`), so the kit's own files are scanned wherever they sit.
+ * package's `src/` (`sourceFiles`) but the harness's (`HARNESS`), so the kit's own files are
+ * scanned wherever they sit.
  */
 function scannedFiles(): string[] {
   return sourceFiles()
     .filter(f => !f.endsWith('.d.ts'))
     .map(f => path.relative(REPO_ROOT, path.join(WEB_ROOT, f)).split(path.sep).join('/'))
+    .filter(f => !HARNESS.test(f))
 }
 
 interface Finding {

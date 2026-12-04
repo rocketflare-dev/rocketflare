@@ -17,20 +17,20 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { files } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
-import { directUpload } from '../helpers/uploads'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { directUpload } from '@rocketflare/kit-testkit/internal/uploads'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { files } from '@/db/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

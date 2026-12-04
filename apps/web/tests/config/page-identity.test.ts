@@ -1,5 +1,5 @@
+import { applyPageIdentity, pageIdentity } from '@rocketflare/kit-tools/design/page-identity'
 import { describe, expect, it } from 'vitest'
-import { applyPageIdentity, pageIdentity } from '../../../../scripts/lib/page-identity.mjs'
 
 const toml = (vars: string) =>
   `name = "front-desk"\n\n[vars]\n${vars}\n\n[assets]\nbinding = "ASSETS"\n`

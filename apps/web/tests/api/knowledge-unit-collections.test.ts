@@ -20,24 +20,24 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
-import { ingestDocument } from '@/plugins/api'
-import { aguiFrames, FakeChatClient } from '../helpers/ai'
+import { aguiFrames, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
-import { withServerPlugins } from '../helpers/server-plugins'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { domainGrants, domainSettings, groupMembers, groups, groupTypes } from '@/db/schema'
+import { ingestDocument } from '@/plugins/api'
 
 const state: { client: FakeChatClient | null } = { client: null }
 overrideResolveChatForTests(async () => {

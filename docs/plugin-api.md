@@ -1,13 +1,13 @@
 # The plugin API
 
-**Generated. Do not edit.** `node scripts/plugin-api-doc.mjs` writes this file and
+**Generated. Do not edit.** `node packages/kit-tools/bin/plugin-api-doc.mjs` writes this file and
 `docs/plugin-surface.json` from the source of the declared entries, and the kit's CI
 (`.github/workflows/kit.yml`) regenerates both and diffs them. **A diff failure means a file is
 stale. Run the script and commit what it writes.**
 
 This is the whole of what a plugin may import from the host. The rule the entries make true is one
 sentence: **a plugin imports only from declared entries, and receives everything else as injected
-context** (`apps/web/tests/helpers/plugins.ts` enforces it, and every diagnostic it prints carries
+context** (`packages/kit-testkit/src/fixtures/plugins.ts` enforces it, and every diagnostic it prints carries
 the replacement import). Anything not listed here is a kit internal: reaching for it is what makes a
 plugin's own version number meaningless, because the plugin is then pinned to something nobody
 promised to keep.
@@ -31,8 +31,8 @@ promised to keep.
 | `@rocketflare/shared/plugins/api` | `packages/shared/src/plugins/api.ts` | What a plugin's CONTRACT module imports: the error envelope, pagination, `SharedPlugin`. |
 | `'../api' (apps/cli/src/plugins/api.ts)` | `apps/cli/src/plugins/api.ts` | The CLI half: the one `fetch` site, the exit codes, the output helpers. |
 | `'./types' (apps/cli/src/plugins/types.ts)` | `apps/cli/src/plugins/types.ts` | `CliPlugin` and the `action()` wrapper it registers with. |
-| `@testkit/integration` | `apps/web/tests/kit/integration.ts` | The harness: a real database, the real Hono app, real bindings-shaped stubs, the provider tree. |
-| `@testkit/unit` | `apps/web/tests/kit/unit.ts` | Builders for the context family, for tests that never touch data. |
+| `@testkit/integration` | `packages/kit-testkit/src/integration.ts` | The harness: a real database, the real Hono app, real bindings-shaped stubs, the provider tree. |
+| `@testkit/unit` | `packages/kit-testkit/src/unit.ts` | Builders for the context family, for tests that never touch data. |
 
 **The rest of `@rocketflare/shared`** is importable too, unledgered: a contract module builds its
 own schemas out of it. The registered types (`JobType`, `JobOf`, `AgentKey`, `AgentRun`,
@@ -47,7 +47,7 @@ files: read a merged value (the app's job types, flags or agents) from the conte
 
 - **`@/host/<id>/*`** — `apps/web/src/host/<id>/`, code the plugin seeded through `hostFiles`
   and the developer owns since (a generated content module, say). A plugin may import its OWN
-  id's directory and no other (`tests/helpers/plugins.ts`); it resolves through the existing
+  id's directory and no other (`packages/kit-testkit/src/fixtures/plugins.ts`); it resolves through the existing
   `@/*` alias, so no tsconfig, Vite or wrangler change. Not ledgered: the kit provides none of it.
 - **`skills`** — `skills/<dir>/` → `.claude/skills/<dir>/`, `<dir>` being `<id>` or `<id>-*`.
   Replaced on upgrade, deleted on remove.

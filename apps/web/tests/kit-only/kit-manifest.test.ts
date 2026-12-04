@@ -1,6 +1,6 @@
 /**
  * What `.rocketflare.json` claims about the KIT itself — a kit-only suite (`docs/CONCEPTS.md` §13):
- * `scripts/rename.mjs` deletes this directory when a copy is born, because every claim here is
+ * `packages/kit-tools/bin/rename.mjs` deletes this directory when a copy is born, because every claim here is
  * false in a copy on purpose. A copy deletes surfaces (that IS the design — `absentSurfaces`, the
  * `existsSync` anchor rule), and its root `package.json` version is its own release, not the kit
  * release it came from. What is true of ANY manifest is in `tests/config/kit-manifest.test.ts`,
@@ -14,8 +14,8 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
 import root from '../../../../package.json'
-import { readManifest } from '../../../../scripts/lib/manifest.mjs'
-import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 import {
   absentSurfaces,
   classifyPath,
@@ -23,7 +23,7 @@ import {
   KIT_ONLY_PATHS,
   kitOnlyGlobs,
   matchesAny,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const committed = rawManifest as unknown as Manifest
@@ -130,9 +130,9 @@ describe('the tooling the kit ships', () => {
   it('includes the upgrade and release tooling it promises', () => {
     for (const f of [
       'scripts/upgrade.mjs',
-      'scripts/lib/upgrade-lib.mjs',
-      'scripts/lib/upgrade-lib.d.mts',
-      'scripts/release-check.mjs',
+      'packages/kit-tools/src/upgrade/upgrade-lib.mjs',
+      'packages/kit-tools/src/upgrade/upgrade-lib.d.mts',
+      'packages/kit-tools/bin/release-check.mjs',
       'scripts/release.mjs',
       'docs/upgrades/README.md',
       'docs/upgrades/unreleased.md',
@@ -186,7 +186,7 @@ describe('coverage', () => {
   })
 
   it('places every file of a kit package in core, and none of a plugin package', () => {
-    // A kit package is the kit's code moved out of `apps/web/src` (`scripts/lib/source-roots.mjs`),
+    // A kit package is the kit's code moved out of `apps/web/src` (`packages/kit-tools/src/repository/source-roots.mjs`),
     // so a move keeps it ported. A plugin package is a surface's, recorded when it is installed.
     for (const f of [
       'packages/kit-core/src/db/client.ts',

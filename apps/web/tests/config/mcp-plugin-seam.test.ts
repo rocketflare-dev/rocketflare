@@ -2,7 +2,7 @@
  * The plugin half of the MCP seam, statically and at runtime: a plugin's tool names are unique
  * across core and every plugin and are ones every surface accepts; a plugin never mounts on the
  * paths the MCP server and its authorization server own; and the kit's name never reaches a client
- * through a tool's text. `pnpm plugin check` reads the source (`scripts/lib/plugin-lib.mjs`), the
+ * through a tool's text. `pnpm plugin check` reads the source (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`), the
  * tool builder enforces the names again on what was actually built. These pin the runtime half and
  * the script's copies of the rules to this app's TypeScript originals; what `pnpm plugin check`
  * reads out of a plugin's source is the kit's tooling, `tests/kit-only/plugin-check-mcp.test.ts`.
@@ -13,13 +13,13 @@ import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { KNOWLEDGE_TOOLS } from '@rocketflare/kit-contracts/ai/embeddings'
 import { MCP_TOOL_NAME_PATTERN } from '@rocketflare/kit-contracts/mcp'
 import { isReservedPath } from '@rocketflare/kit-core/http/api-prefixes'
-import { describe, expect, it } from 'vitest'
-import { z } from 'zod'
 import {
   isReservedPluginPath,
   CORE_TOOL_NAMES as LIB_CORE_TOOL_NAMES,
   TOOL_NAME_RE,
-} from '../../../../scripts/lib/plugin-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 
 const tool = (name: string): Tool => ({
   name,

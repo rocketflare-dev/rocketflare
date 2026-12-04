@@ -1,5 +1,5 @@
 /**
- * `scripts/design-docs.mjs` — `docs/design/*.md` rendered into `docs/design/html/` in the app's
+ * `packages/kit-tools/bin/design-docs.mjs` — `docs/design/*.md` rendered into `docs/design/html/` in the app's
  * tokens with `docs/design/brand.css` layered on, its `--check`, `--contrast` and `--apply-brand`.
  *
  * The CLI runs as a child process against a throwaway checkout in the OS temp directory holding
@@ -18,16 +18,16 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
-import { applyBrand } from '../../../../scripts/lib/brand.mjs'
-import { themeTokens } from '../../../../scripts/lib/contrast.mjs'
-import { orderPages } from '../../../../scripts/lib/design-docs-lib.mjs'
-import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
-import { renderMarkdown } from '../../../../scripts/lib/markdown-lite.mjs'
-import { sanitizeSvg } from '../../../../scripts/lib/svg-sanitize.mjs'
+import { applyBrand } from '../../../../packages/kit-tools/src/design/brand.mjs'
+import { themeTokens } from '../../../../packages/kit-tools/src/design/contrast.mjs'
+import { orderPages } from '../../../../packages/kit-tools/src/design/design-docs-lib.mjs'
+import { renderMarkdown } from '../../../../packages/kit-tools/src/design/markdown-lite.mjs'
+import { sanitizeSvg } from '../../../../packages/kit-tools/src/design/svg-sanitize.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const SCRIPT = path.join(REPO, 'scripts/design-docs.mjs')
+const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
 const COPIED = [
   'apps/web/src/shared/theme-tokens.css',
   'apps/web/src/ui/theme.css',
@@ -347,7 +347,7 @@ describe('output', () => {
 
   it('resolves from the workspace root as `pnpm design:docs`', () => {
     const pkg = JSON.parse(readFileSync(path.join(REPO, 'package.json'), 'utf8'))
-    expect(pkg.scripts['design:docs']).toBe('node scripts/design-docs.mjs')
+    expect(pkg.scripts['design:docs']).toBe('node packages/kit-tools/bin/design-docs.mjs')
     expect(execFileSync(process.execPath, [SCRIPT, '--help'], { encoding: 'utf8' })).toMatch(
       /--contrast/
     )

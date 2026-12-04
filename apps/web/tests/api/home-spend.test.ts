@@ -7,18 +7,18 @@
 import { KNOWLEDGE_USAGE_FEATURES } from '@rocketflare/kit-contracts/ai/usage'
 import { HOME_SPEND_DAYS, homeSummarySchema, lastUtcDays } from '@rocketflare/kit-contracts/home'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { describe, expect, it } from 'vitest'
-import { agentRuns, aiUsage } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { describe, expect, it } from 'vitest'
+import { agentRuns, aiUsage } from '@/db/schema'
 
 const db = setupTestDatabase()
 const AGENT = 'home-spend-agent' as AgentKey

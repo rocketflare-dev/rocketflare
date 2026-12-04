@@ -28,6 +28,8 @@ import {
   withAgentTrace,
 } from '@rocketflare/kit-core/observability/internal/tracing'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
 import { loadConfig } from '@/config'
@@ -41,8 +43,6 @@ import {
   createTracer,
   type RecordedSpan,
 } from '../../../../packages/kit-core/src/observability/recorder'
-import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
-import { FIXTURE_AGENT_B } from '../helpers/fixture-agents'
 
 function recordingFetch(status = 200) {
   const posts: { url: string; headers: Headers; body: unknown }[] = []

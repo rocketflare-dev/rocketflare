@@ -1,10 +1,11 @@
 /**
- * `scripts/provision/neon.ts` pure helpers (config project, no network): the connection URL
+ * `packages/kit-tools/src/provision/neon.ts` pure helpers (config project, no network): the connection URL
  * always targets the DIRECT host with `sslmode=require`, the endpoint picker never uses a
  * pooler/proxy host, and the sanitiser strips every credential field from a Neon payload.
  */
+
+import { toDirectNeonHost } from '@rocketflare/kit-tools/database/migrate'
 import { describe, expect, it } from 'vitest'
-import { toDirectNeonHost } from '../../scripts/migrate'
 import {
   buildConnectionUrl,
   NeonClient,
@@ -12,8 +13,8 @@ import {
   pickEndpoint,
   pickRole,
   toPooledNeonUrl,
-} from '../../scripts/provision/neon'
-import { redact, sanitizeNeon } from '../../scripts/provision/redact'
+} from '../../../../packages/kit-tools/src/provision/neon'
+import { redact, sanitizeNeon } from '../../../../packages/kit-tools/src/provision/redact'
 
 const DIRECT = 'ep-fake-example-000000.us-east-1.aws.neon.tech'
 const POOLER = 'ep-fake-example-000000-pooler.us-east-1.aws.neon.tech'

@@ -1,7 +1,7 @@
 ---
 paths:
   - apps/web/src/plugins/*/tests/**
-  - apps/web/tests/kit/**
+  - packages/kit-testkit/src/**
   - apps/web/tests/config/plugins.test.ts
   - apps/web/tests/config/testkit-alias.test.ts
   - apps/web/tests/config/shared-imports.test.ts

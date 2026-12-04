@@ -17,7 +17,8 @@ Imports: no kit package. Its only dependencies are `zod`, type-only `@casl/abili
 
 Imported by: `@rocketflare/kit-core`, `@rocketflare/kit-ai`, `@rocketflare/kit-agents`,
 `@rocketflare/kit-mcp`, `@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-ui`,
-`@rocketflare/kit-sdk`, `@rocketflare/kit-cli`. The app imports it from `apps/web`, `apps/cli`,
+`@rocketflare/kit-sdk`, `@rocketflare/kit-cli`, and the tooling and the test and eval kits,
+`@rocketflare/kit-tools`, `@rocketflare/kit-testkit`, `@rocketflare/kit-evals`. The app imports it from `apps/web`, `apps/cli`,
 `apps/evals` and `packages/shared`.
 
 The kit packages are ordered kit-contracts, kit-core, kit-ai, kit-agents, kit-mcp,

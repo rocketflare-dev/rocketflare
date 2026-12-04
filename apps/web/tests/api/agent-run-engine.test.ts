@@ -45,6 +45,13 @@ import {
   createFakeWorkflowStep,
   workflowStepOf,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { RecordingRunEngine } from '@rocketflare/kit-testkit/unit'
 import { AGENT_RESUME_EVENT } from '@rocketflare/shared/ai/agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
@@ -57,13 +64,6 @@ import {
   listInterrupts,
   resolveInterrupt,
 } from '../../../../packages/kit-agents/src/interrupts/interrupts'
-import { FakeChatClient } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
-import { RecordingRunEngine } from '../kit/unit'
 
 const db = setupTestDatabase()
 

@@ -3,9 +3,10 @@
  * are checked here against the kit fixture: one case per conflicted entity and key, each naming
  * every planted value with its document.
  */
+
+import { conflictChatCases, conflictSides } from '@rocketflare/kit-evals/conflict-chat'
 import { describe, expect, it } from 'vitest'
-import { conflictChatCases, conflictSides } from '../kit/conflict-chat'
-import { listCorpora, loadCorpus } from '../kit/corpus'
+import { listCorpora, loadCorpus } from '../../../packages/kit-evals/src/corpus'
 
 const corpora = listCorpora()
   .map(name => loadCorpus(name))

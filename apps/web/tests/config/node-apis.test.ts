@@ -10,7 +10,8 @@
  * undici's), and then `process.env` and `node:fs` typecheck in kit-core, kit-ai, kit-agents,
  * kit-mcp and kit-sdk. So this is a source scan, over parsed code (a comment never counts).
  *
- * Not scanned: the CLI package (a Node program), a package's `testing/` folder (the fakes and
+ * Not scanned, by name: the packages that are Node programs (the CLI, kit-tools, the test and eval
+ * kits; `NODE_PACKAGES`); and a package's `testing/` folder (the fakes and
  * binding stand-ins the tests run under Node), and test files under `src/` (a plugin's tests).
  */
 import { execFileSync } from 'node:child_process'
@@ -18,9 +19,13 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { builtinModules } from 'node:module'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  sourceFiles,
+  unscannedRoots,
+  WEB_ROOT,
+} from '@rocketflare/kit-testkit/fixtures/source-files'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { sourceFiles, unscannedRoots, WEB_ROOT } from '../helpers/source-files'
 
 /**
  * Node built-ins the Workers runtime provides under `nodejs_compat`, and that kit code uses.
@@ -33,8 +38,20 @@ const NODE_ONLY_PACKAGES = new Set(['pg', 'ws'])
 
 const BUILTINS = new Set(builtinModules.filter(m => !m.startsWith('_')))
 
-/** Folders of a package's `src/` that only tests load, and the CLI, which is a Node program. */
-const NOT_RUNTIME = [/(^|\/)packages\/kit-cli\/src\//, /\/testing\//, /\/tests\//, /\.test\.tsx?$/]
+/**
+ * The packages that are Node programs, by name, never in the Worker or the browser: the CLI, the
+ * tooling (kit-tools: the gate, the bootstrap, the guard, provisioning, all of it Node by design),
+ * and the test and eval kits, which run under vitest.
+ */
+const NODE_PACKAGES = ['kit-cli', 'kit-tools', 'kit-testkit', 'kit-evals']
+
+/** Folders of a package's `src/` that only tests load, and the packages that are Node programs. */
+const NOT_RUNTIME = [
+  ...NODE_PACKAGES.map(id => new RegExp(`(^|/)packages/${id}/src/`)),
+  /\/testing\//,
+  /\/tests\//,
+  /\.test\.tsx?$/,
+]
 
 /** The files scanned, as `sourceFiles` lists them (relative to `apps/web`). */
 function scannedFiles(root: string = WEB_ROOT): string[] {
@@ -111,7 +128,8 @@ describe('no process.env and no Node-only API in Worker or browser code', () => 
     // A scan that lost a package after a move passes with its code out of sight.
     const scanned = scannedFiles()
     expect(scanned.length).toBeGreaterThan(600)
-    expect(unscannedRoots([...scanned, '../../packages/kit-cli/src/'])).toEqual([])
+    const node = NODE_PACKAGES.map(id => `../../packages/${id}/src/`)
+    expect(unscannedRoots([...scanned, ...node])).toEqual([])
   })
 
   it('catches the uses it exists for, and not a comment, a string or a Worker built-in', () => {

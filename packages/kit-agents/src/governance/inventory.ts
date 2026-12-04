@@ -82,7 +82,7 @@ export function inventoryAgent(
 
 /**
  * The functions one unit publishes to the others, with their callers: read from source by
- * `scripts/unit-doors.mjs` into the app's `units/public-functions.json` (a Worker cannot read its
+ * `packages/kit-tools/bin/unit-doors.mjs` into the app's `units/public-functions.json` (a Worker cannot read its
  * source, and a bundled function does not know the name it was exported under), whose `units`
  * the app hands in. The config test fails when the file no longer matches the source.
  */

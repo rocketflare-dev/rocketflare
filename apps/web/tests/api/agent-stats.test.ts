@@ -7,20 +7,20 @@
 
 import { MICROCENTS_PER_USD } from '@rocketflare/kit-contracts/ai/pricing'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
-import { describe, expect, it } from 'vitest'
-import { agentRuns, aiUsage } from '@/db/schema'
 import {
   createTestSession,
   createTestTenantWithUser,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
+import { describe, expect, it } from 'vitest'
+import { agentRuns, aiUsage } from '@/db/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

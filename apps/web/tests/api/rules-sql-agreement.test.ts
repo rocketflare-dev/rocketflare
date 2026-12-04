@@ -40,13 +40,13 @@ import {
 import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { createKitCoreUnit } from '@rocketflare/kit-core/unit'
 import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
+import { createTestTenant, createTestUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq, type SQL } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { agentRuns, files } from '@/db/schema'
 import { kit } from '@/kit'
 import { AGENT_RUN_COLUMNS } from '../../../../packages/kit-agents/src/runs/visibility'
-import { createTestTenant, createTestUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
 
 const db = setupTestDatabase()
 

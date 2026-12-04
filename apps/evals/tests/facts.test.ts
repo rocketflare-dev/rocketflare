@@ -6,10 +6,10 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { entityTypeIssues } from '@rocketflare/kit-ai/knowledge/facts/internal/registry'
+import { corpusEntityTypes, type StoredFact, scoreConflicts } from '@rocketflare/kit-evals/facts'
 import { describe, expect, it } from 'vitest'
-import { type Corpus, loadCorpus } from '../kit/corpus'
-import { DATASETS_DIR } from '../kit/dataset'
-import { corpusEntityTypes, type StoredFact, scoreConflicts } from '../kit/facts'
+import { type Corpus, loadCorpus } from '../../../packages/kit-evals/src/corpus'
+import { DATASETS_DIR } from '../../../packages/kit-evals/src/dataset'
 
 const corpus = {
   name: 'fixture',

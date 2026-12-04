@@ -1,10 +1,11 @@
 /**
- * `latencyFactor()` (`tests/helpers/latency.ts`), the one scale `vitest.config.ts` puts on the
+ * `latencyFactor()` (`packages/kit-testkit/src/setup/latency.ts`), the one scale `vitest.config.ts` puts on the
  * test, hook and teardown limits: the target's factor, raised by `TEST_LATENCY_FACTOR` on a slow
  * machine and never lowered by it.
  */
+
+import { latencyFactor } from '@rocketflare/kit-testkit/setup/latency'
 import { describe, expect, it } from 'vitest'
-import { latencyFactor } from '../helpers/latency'
 
 describe('latencyFactor: the one scale on every vitest time limit', () => {
   it('follows the target: 1 under postgres, 4 under neon, 12 on a gate branch', () => {

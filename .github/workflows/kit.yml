@@ -57,7 +57,7 @@ jobs:
           # note in any one of them), a push to main against the commit before it. The script
           # skips rather than fails when a range will not resolve.
           BASE: ${{ github.event.pull_request.base.sha || github.event.before || 'HEAD~1' }}
-        run: node scripts/release-check.mjs --unreleased --base "$BASE"
+        run: node packages/kit-tools/bin/release-check.mjs --unreleased --base "$BASE"
 
       # `docs/plugin-surface.json` and the page `docs/plugin-api.md` are generated from the
       # source of the declared entries (D31), and they are the kit's PUBLISHED plugin API: the
@@ -66,7 +66,7 @@ jobs:
       # here — which is why it is the kit's check and not a copy's.
       - name: docs/plugin-surface.json and docs/plugin-api.md are up to date
         run: |
-          node scripts/plugin-api-doc.mjs
+          node packages/kit-tools/bin/plugin-api-doc.mjs
           git diff --exit-code -- docs/plugin-api.md docs/plugin-surface.json
 
       # The ledger (`docs/ledger/<package>.json`): one hash per export of every kit package's
@@ -81,7 +81,7 @@ jobs:
 
       # The same audit `plugin add|upgrade --apply` ends with, over the vendored reference plugin.
       - name: pnpm plugin check
-        run: node scripts/plugin.mjs check
+        run: node packages/kit-tools/bin/plugin.mjs check
 
       # What does CI install? `defaultPlugins` (what a fresh clone gets — empty) plus the canaries
       # in .github/ci-plugins.json, each `{ id, repo, ref?, subdir? }`, read and validated by ONE
@@ -90,7 +90,7 @@ jobs:
         name: CI plugins
         run: node scripts/default-plugins.mjs --ci --github-output
 
-  # Every app starts as a copy renamed by `scripts/rename.mjs`, and a hyphenated slug is where the
+  # Every app starts as a copy renamed by `packages/kit-tools/bin/rename.mjs`, and a hyphenated slug is where the
   # rename bites: the bare kit name becomes `my-app` while its snake form becomes `my_app`, so a
   # value built from the wrong one only fails in a copy (0.15.1's API-key prefix did). It also
   # proves the copy carries none of the kit's OWN files (`kitOnly`: tests/kit-only/ and the kit's
@@ -114,10 +114,10 @@ jobs:
       - name: Rename the checkout to my-app
         run: | # jactionlint ignore=unlocked-install
           set -euo pipefail
-          node scripts/rename.mjs my-app --domain example.com --force --skip-install
+          node packages/kit-tools/bin/rename.mjs my-app --domain example.com --force --skip-install
           # The rename's own install is frozen on a runner and the workspace names just changed.
           pnpm install --no-frozen-lockfile
-          node scripts/plugin-api-doc.mjs
+          node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
           # Every kitOnly path, read from the manifest rather than listed twice.
           for path in $(node -p 'require("./.rocketflare.json").kitOnly.map(g => g.replace(/\/\*\*$/, "")).join(" ")'); do
@@ -182,9 +182,9 @@ jobs:
       - name: Rename the checkout to my-app, then remove every example
         run: | # jactionlint ignore=unlocked-install
           set -euo pipefail
-          node scripts/rename.mjs my-app --domain example.com --force --skip-install
+          node packages/kit-tools/bin/rename.mjs my-app --domain example.com --force --skip-install
           pnpm install --no-frozen-lockfile
-          node scripts/plugin-api-doc.mjs
+          node packages/kit-tools/bin/plugin-api-doc.mjs
           pnpm lint:fix
           git add -A
           git -c user.name=ci -c user.email=ci@example.com -c commit.gpgsign=false \
@@ -250,7 +250,7 @@ jobs:
               pnpm plugin add "$spec" --apply --allow-dirty
             fi
             version=$(node --input-type=module -e "
-              import { readManifest } from './scripts/lib/manifest.mjs'
+              import { readManifest } from './packages/kit-tools/src/repository/manifest.mjs'
               const { manifest } = readManifest()
               const s = (manifest?.surfaces ?? []).find(s => s.id === '$id')
               process.stdout.write(s?.source?.version ?? 'unpinned')

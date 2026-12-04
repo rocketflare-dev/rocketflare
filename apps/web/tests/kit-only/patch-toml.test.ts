@@ -1,5 +1,5 @@
 /**
- * `scripts/provision/patch-toml.ts` — string-level patching of the wrangler tomls (config project,
+ * `packages/kit-tools/src/provision/patch-toml.ts` — string-level patching of the wrangler tomls (config project,
  * no database). Runs against a SNAPSHOT of the kit's shipped tomls (./fixtures/), never the files on
  * disk: this test travels into every copy, whose tomls `pnpm provision` has already patched. It re-checks the parity test's own invariants on the patched pair. That the
  * patcher still finds its targets in THIS kit's shipped tomls is kit-only
@@ -8,13 +8,13 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import TOML from '@iarna/toml'
-import { describe, expect, it } from 'vitest'
 import {
   applyWorkerFirstAll,
   awaitsReprovision,
   markReprovision,
   revertWorkerFirstAll,
-} from '../../../../scripts/lib/plugin-lib.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { describe, expect, it } from 'vitest'
 import {
   DEFAULT_LOCAL_CONNECTION_STRING,
   hasHyperdriveBlock,
@@ -26,7 +26,7 @@ import {
   readTomlString,
   TomlPatchError,
   tomlPlaceholders,
-} from '../../scripts/provision/patch-toml'
+} from '../../../../packages/kit-tools/src/provision/patch-toml'
 
 /** The kit's tomls as shipped (a snapshot: ./fixtures/wrangler{,.staging}.toml). */
 const FIXTURES = path.resolve(__dirname, 'fixtures')

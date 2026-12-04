@@ -16,7 +16,8 @@ and their known gaps: `docs/CONCEPTS.md` §9.
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`.
 
 Imported by: `@rocketflare/kit-agents`, `@rocketflare/kit-mcp`,
-`@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`.
+`@rocketflare/kit-platform-cloudflare`, `@rocketflare/kit-sdk`, and the tooling and the test and
+eval kits, `@rocketflare/kit-tools`, `@rocketflare/kit-testkit`, `@rocketflare/kit-evals`.
 
 The app imports it too: `apps/web/src/kit.ts` lists its three units, `apps/web/src/config.ts` composes its
 config slice, and the app's AI routes (`apps/web/src/api/routes/chat.ts`, `ai-*.ts`, `knowledge.ts`,

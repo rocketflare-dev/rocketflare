@@ -25,8 +25,8 @@
 import fs from 'node:fs'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
+import { kitFile } from '../../packages/kit-tools/src/repository/kit-files.mjs'
 import { analyse } from './kit-boundaries.mjs'
-import { kitFile } from './kit-files.mjs'
 import { KIT_PACKAGES } from './kit-packages.mjs'
 
 /**

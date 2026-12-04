@@ -16,9 +16,9 @@ import {
   toolInputSchema,
   withRollingCacheBreakpoints,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it } from 'vitest'
 import { z } from 'zod'
-import { ADMIT_ALL, FakeChatClient } from '../helpers/ai'
 
 describe('prompt caching helpers', () => {
   it('cachedSystem puts one breakpoint on the stable prefix and none on the volatile tail', () => {

@@ -18,23 +18,23 @@ import { conversations } from '@rocketflare/kit-ai/schema'
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { paginatedResponse } from '@rocketflare/kit-contracts/pagination'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import type { AgentKey } from '@rocketflare/shared/ai/agents'
-import { agentRunSchema, agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
-import { eq, inArray, sql } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { unitOfAgent } from '@/api/services/agents/registry'
-import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import type { AgentKey } from '@rocketflare/shared/ai/agents'
+import { agentRunSchema, agentStatsResponseSchema } from '@rocketflare/shared/ai/agents'
+import { eq, inArray, sql } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { unitOfAgent } from '@/api/services/agents/registry'
+import { agentRuns, domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

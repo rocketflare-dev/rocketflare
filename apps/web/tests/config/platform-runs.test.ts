@@ -24,6 +24,7 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import { loadConfig } from '@/config'
@@ -32,7 +33,6 @@ import {
   cloudflareRuns,
   cloudflareVersionId,
 } from '../../../../packages/kit-platform-cloudflare/src/runs'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
 
 describe('Cloudflare: the platform builder, runs and versionId', () => {
   it('yields runs from the Workflow binding, and runs is the binding itself', async () => {

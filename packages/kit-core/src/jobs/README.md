@@ -71,7 +71,7 @@ job.
 - `(job: JobOf<'x'>, ctx: { env, config, logger, db, platform, units, contracts, tracer? })`. Follow-on work is
   `enqueueJob(ctx.platform.jobs, …)` and a nudge goes to `ctx.platform.realtime` — never
   `ctx.env.JOBS_QUEUE`; `env` is there for a plugin's handlers, which read their own bindings from
-  it. A test hands `platform: testPlatform(env)` (`apps/web/tests/helpers/platform.ts`). `platform.jobs` checks
+  it. A test hands `platform: testPlatform(env)` (`packages/kit-testkit/src/fixtures/platform.ts`). `platform.jobs` checks
   each envelope against the app's contracts on send, and the consumer parses it with
   `ctx.contracts.jobs.jobEnvelopeSchema`, the contracts `kit` holds. Each message gets its own DB
   client, closed in `finally` after the consumer awaits `tracer.flush()`. An AI handler brackets its

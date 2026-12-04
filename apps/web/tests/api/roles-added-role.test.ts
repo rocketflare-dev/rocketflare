@@ -43,14 +43,6 @@ import {
   createTestEnv,
   stubs,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it, vi } from 'vitest'
-import { createApp } from '@/api/index'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRuns, tenantUsers } from '@/db/schema'
-import { kit } from '@/kit'
-import { runAudience } from '../../../../packages/kit-agents/src/runs/subject'
-import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 import {
   bearerHeader,
   createTestApiKey,
@@ -60,9 +52,17 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it, vi } from 'vitest'
+import { createApp } from '@/api/index'
+import { loadConfig } from '@/config'
+import { activityEvents, agentRuns, tenantUsers } from '@/db/schema'
+import { kit } from '@/kit'
+import { runAudience } from '../../../../packages/kit-agents/src/runs/subject'
+import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

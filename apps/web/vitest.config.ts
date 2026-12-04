@@ -1,12 +1,6 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import react from '@vitejs/plugin-react'
-import { defaultClientConditions } from 'vite'
-import { defineConfig } from 'vitest/config'
-import { kitFile } from '../../scripts/lib/kit-files.mjs'
-import { packageBoundaryPlugin } from '../../scripts/lib/source-roots.mjs'
-import { applyCheckoutDatabase } from '../../scripts/lib/test-db.mjs'
 import {
   isMarkedFixtureAgents,
   isMarkedIsolated,
@@ -14,11 +8,17 @@ import {
   testDirs,
   testFiles,
   uiNeedsIsolation,
-} from './tests/helpers/isolation.ts'
-import { latencyFactor } from './tests/helpers/latency.ts'
+} from '@rocketflare/kit-testkit/setup/isolation'
+import { latencyFactor } from '@rocketflare/kit-testkit/setup/latency'
+import { applyCheckoutDatabase } from '@rocketflare/kit-tools/gate/test-db'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { packageBoundaryPlugin } from '@rocketflare/kit-tools/repository/source-roots'
+import react from '@vitejs/plugin-react'
+import { defaultClientConditions } from 'vite'
+import { defineConfig } from 'vitest/config'
 
 /**
- * This checkout's own test database (`scripts/lib/test-db.mjs`, docs/CONCEPTS.md §4): `.env.test`
+ * This checkout's own test database (`packages/kit-tools/src/gate/test-db.mjs`, docs/CONCEPTS.md §4): `.env.test`
  * names `rocketflare_test`, and the suite runs on `rocketflare_test_<hash of this checkout's
  * path>` in the same Postgres, so two checkouts' runs never truncate each other's tables. Set here,
  * in the main process before any fork or global setup starts, so every way of starting vitest gets
@@ -33,8 +33,9 @@ const alias = {
    * builders. It is registered HERE and in `tsconfig.json`, and deliberately NOT in
    * `vite.config.ts` — so a `src/` file importing it fails the build instead of shipping the
    * harness into the browser bundle. `tests/config/testkit-alias.test.ts` pins all three halves.
+   * The name stays for plugins; it names the test kit package's source (`@rocketflare/kit-testkit`).
    */
-  '@testkit': path.resolve(import.meta.dirname, './tests/kit'),
+  '@testkit': path.resolve(import.meta.dirname, '../../packages/kit-testkit/src'),
   // Worker-only module: DurableObject / WorkflowEntrypoint base classes. Tests run under Node
   // (real Postgres, `app.request(req, env)` with the platform package's binding fakes), not
   // workerd. The stand-in is one of those fakes, found by its kit key wherever the package sits.
@@ -48,10 +49,10 @@ const alias = {
 /**
  * A remote target (`pnpm test` with `TEST_DATABASE_BRANCH` set, which sets
  * TEST_DATABASE_EPHEMERAL=1): the suite in a coding sandbox against a throwaway Neon gate branch
- * over the network (tests/helpers/db-safety.ts). Fewer forks, because the local sizing below
+ * over the network (packages/kit-testkit/src/internal/db-safety.ts). Fewer forks, because the local sizing below
  * assumes the compose Postgres's max_connections=300 and a small Neon compute allows ~100.
  * `TEST_MAX_WORKERS` tunes the fork count; `TEST_LATENCY_FACTOR` raises every time limit on a slow
- * machine (a coding sandbox running a test by hand — `tests/helpers/latency.ts`).
+ * machine (a coding sandbox running a test by hand — `packages/kit-testkit/src/setup/latency.ts`).
  */
 const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
 
@@ -67,7 +68,7 @@ const EPHEMERAL = process.env.TEST_DATABASE_EPHEMERAL === '1'
  * no database test takes over 2.5 s, so a test near 5 s is waiting on something — a cron tick over
  * every tenant the suite made (scope it: `runCron`'s `{ unit, tenants }`), a retry's sleep — and
  * that is the thing to fix, not the limit.
- * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `tests/helpers/latency.ts`.
+ * `TEST_LATENCY_FACTOR` raises it (never lowers it) for a slow machine; `packages/kit-testkit/src/setup/latency.ts`.
  */
 const LATENCY_FACTOR = latencyFactor(process.env)
 
@@ -91,7 +92,7 @@ const MAX_WORKERS =
 
 /**
  * The kit's OWN tests (`docs/CONCEPTS.md` §13): release notes, the version chain, the release and
- * rename machinery — true of the kit repository and of nothing made from it. `scripts/rename.mjs`
+ * rename machinery — true of the kit repository and of nothing made from it. `packages/kit-tools/bin/rename.mjs`
  * deletes the directory when a copy is born, so the `kit-only` project exists only while it does,
  * and a copy's gate has nothing kit-only to run (a stray `--project kit-only` then matches nothing,
  * which vitest ignores).
@@ -198,8 +199,8 @@ export default defineConfig({
           name: 'api',
           isolate: false,
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
-          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
+          setupFiles: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/api-setup.ts'],
           include: apiTestFiles('api'),
         },
         resolve: { alias },
@@ -210,8 +211,8 @@ export default defineConfig({
         test: {
           name: 'api-isolated',
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
-          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
+          setupFiles: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/api-setup.ts'],
           include: apiTestFiles('api-isolated'),
         },
         resolve: { alias },
@@ -224,11 +225,11 @@ export default defineConfig({
           name: 'api-fixtures',
           isolate: false,
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
           setupFiles: [
             './tests/api-fixtures-setup.ts',
             './tests/test-app.ts',
-            './tests/api-setup.ts',
+            '../../packages/kit-testkit/src/setup/api-setup.ts',
           ],
           include: apiTestFiles('api-fixtures'),
         },
@@ -241,8 +242,8 @@ export default defineConfig({
         test: {
           name: 'driver',
           environment: 'node',
-          globalSetup: ['./tests/test-app.ts', './tests/setup.ts'],
-          setupFiles: ['./tests/test-app.ts', './tests/api-setup.ts'],
+          globalSetup: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/setup.ts'],
+          setupFiles: ['./tests/test-app.ts', '../../packages/kit-testkit/src/setup/api-setup.ts'],
           include: ['tests/driver/**/*.{test,spec}.ts'],
         },
         resolve: { alias },

@@ -21,10 +21,10 @@ import {
   urlCredentialProblem,
 } from '@rocketflare/kit-ai/tool-loop/internal/egress-guard'
 import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '@rocketflare/kit-testkit/fixtures/ai'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { guardMcpEgress } from '../../../../packages/kit-ai/src/tool-loop/surface-limits'
-import { ADMIT_ALL, FakeChatClient, type FakeTurn } from '../helpers/ai'
 
 const SEARCHED = 'https://news.example/story'
 const TYPED = 'https://docs.example/guide'

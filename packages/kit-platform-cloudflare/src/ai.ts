@@ -5,7 +5,7 @@
  * embeddings, rerank) stay in kit-ai's `models/`, written against `ModelRuntime`.
  *
  * Both answer `null` without the binding: a copy that removed `[ai]` from both tomls (the
- * zero-spend switch), a local run under `DEV_WORKERS_AI=off` (`scripts/lib/dev-ai.mjs`), a test env
+ * zero-spend switch), a local run under `DEV_WORKERS_AI=off` (`packages/kit-tools/src/setup/dev-ai.mjs`), a test env
  * without it. The resolver then falls through to the keyed providers and, with none, to the 503.
  */
 import { DOCUMENT_UPLOAD_TYPES } from '@rocketflare/kit-contracts/ai/embeddings'

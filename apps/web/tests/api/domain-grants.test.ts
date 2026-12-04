@@ -31,13 +31,6 @@ import {
   runRequester,
 } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { Hono } from 'hono'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
-import { kit } from '@/kit'
-import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
-import type { AnyServerPlugin } from '@/plugins/server'
 import {
   bearerHeader,
   createTestApiKey,
@@ -46,17 +39,24 @@ import {
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import {
   testContractsMiddleware,
   testDatabaseMiddleware,
   testHost,
   testUnitsMiddleware,
-} from '../helpers/entry-points'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
-import { withServerPlugins } from '../helpers/server-plugins'
+} from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { withServerPlugins } from '@rocketflare/kit-testkit/fixtures/server-plugins'
+import { Hono } from 'hono'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
+import { domainGrants, groupMembers, groups, groupTypes } from '@/db/schema'
+import { kit } from '@/kit'
+import { type RequestCtx, requestCtx, toolCtx } from '@/plugins/api'
+import type { AnyServerPlugin } from '@/plugins/server'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

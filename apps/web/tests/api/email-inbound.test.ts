@@ -17,10 +17,10 @@ import {
   createTestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { receiveEmail } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { describe, expect, it, vi } from 'vitest'
 import { kit } from '@/kit'
 import type { EmailHandler as PluginEmailHandler } from '@/plugins/api'
-import { receiveEmail } from '../helpers/entry-points'
 
 /** The slice of `ForwardableEmailMessage` the dispatcher touches, plus spies. */
 function fakeMessage(to: string, from = 'sender@example.com') {

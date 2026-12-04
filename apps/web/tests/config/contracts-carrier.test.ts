@@ -16,12 +16,12 @@ import {
 } from '@rocketflare/kit-core/http/middleware/contracts'
 import type { AppEnv } from '@rocketflare/kit-core/http/types'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { testContractsMiddleware, testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_FLAG, fixtureShared } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { Hono } from 'hono'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
-import { testContractsMiddleware, testHost } from '../helpers/entry-points'
-import { FIXTURE_FLAG, fixtureShared } from '../helpers/fixture-agents'
 
 // The kit alone, and the kit with one unit (the fixture unit, which declares a flag). Their closed
 // sets differ from the app's, so the compiler refuses them where the app's contracts are expected

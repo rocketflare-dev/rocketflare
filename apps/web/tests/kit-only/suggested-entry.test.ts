@@ -1,18 +1,18 @@
 /**
  * `plugin check`'s advice names the entry a plugin should import instead of a kit module it
- * reached for (`SUGGESTED_ENTRY` in `scripts/lib/surface.mjs`, longest prefix of the resolved
+ * reached for (`SUGGESTED_ENTRY` in `packages/kit-tools/src/plugins/internal/surface.mjs`, longest prefix of the resolved
  * target). A key naming a path that no longer exists never matches, and the plugin gets the
  * generic catch-all instead: after the kit packages moved, every key named an old path. Each key
  * must name a file (without its extension) or a folder of this checkout.
  */
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import {
   FORMER_SUGGESTED_ENTRY,
   SUGGESTED_ENTRY,
   suggestionFor,
-} from '../../../../scripts/lib/surface.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/surface'
+import { describe, expect, it } from 'vitest'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const EXTENSIONS = ['', '.ts', '.tsx', '/index.ts', '/index.tsx']

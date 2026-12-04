@@ -3,9 +3,13 @@
  * skill as it stands on disk, and an answer's placement is read from its last `Placement:` line.
  */
 import { describe, expect, it } from 'vitest'
-import { loadDataset } from '../kit/dataset'
-import { PLACEMENTS, parsePlacement, placementScore } from '../kit/scoring'
-import { markdownSection, skillPrompt, stripFrontMatter } from '../kit/skill-target'
+import { loadDataset } from '../../../packages/kit-evals/src/dataset'
+import { PLACEMENTS, parsePlacement, placementScore } from '../../../packages/kit-evals/src/scoring'
+import {
+  markdownSection,
+  skillPrompt,
+  stripFrontMatter,
+} from '../../../packages/kit-evals/src/skill-target'
 
 describe('parsePlacement', () => {
   it('reads the last Placement line, in plain, bold or code form', () => {

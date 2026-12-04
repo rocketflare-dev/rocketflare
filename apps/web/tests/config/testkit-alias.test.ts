@@ -23,9 +23,9 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { staticImports } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { sourceFiles } from '@rocketflare/kit-testkit/fixtures/source-files'
 import { describe, expect, it } from 'vitest'
-import { staticImports } from '../helpers/plugins'
-import { sourceFiles } from '../helpers/source-files'
 
 const WEB_ROOT = path.resolve(__dirname, '../..')
 const read = (rel: string) => readFileSync(path.join(WEB_ROOT, rel), 'utf8')
@@ -35,7 +35,9 @@ describe('the @testkit alias', () => {
     const tsconfig = JSON.parse(read('tsconfig.json')) as {
       compilerOptions: { paths: Record<string, string[]> }
     }
-    expect(tsconfig.compilerOptions.paths['@testkit/*']).toEqual(['./tests/kit/*'])
+    expect(tsconfig.compilerOptions.paths['@testkit/*']).toEqual([
+      '../../packages/kit-testkit/src/*',
+    ])
   })
 
   it('is registered in vitest.config.ts, so a test resolves it', () => {
@@ -47,7 +49,10 @@ describe('the @testkit alias', () => {
   })
 
   it('names two entries that exist', () => {
-    for (const entry of ['tests/kit/integration.ts', 'tests/kit/unit.ts']) {
+    for (const entry of [
+      '../../packages/kit-testkit/src/integration.ts',
+      '../../packages/kit-testkit/src/unit.ts',
+    ]) {
       expect(existsSync(path.join(WEB_ROOT, entry)), entry).toBe(true)
     }
   })

@@ -1,6 +1,6 @@
 /**
  * The seeded development accounts — ONE list, built from the app's domain by `devAccounts(domain)`
- * and read by `scripts/seed.ts` (which creates them, through `scripts/lib/seed.ts`) and by the login
+ * and read by `scripts/seed.ts` (which creates them, through `packages/kit-tools/src/seed/seed.ts`) and by the login
  * page (its "Dev quick login" buttons and the `?as=` allow-list, `useKitUi().devAccounts`). The
  * domain is the app's `src/brand.ts` `devAccountDomain`, so both read the same addresses.
  *

@@ -42,6 +42,13 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
+import {
+  canonicalSpecifier,
+  LEDGER_ENTRIES,
+  PLUGIN_LEDGER_FILE,
+  pluginIdOfPath,
+} from '../packages/kit-tools/src/plugins/internal/surface.mjs'
+import { movedFiles } from './codemod/layout.mjs'
 import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
 import {
   deprecationHistory,
@@ -65,12 +72,6 @@ import {
   SHAPE_VERSION,
   staleOutputs,
 } from './lib/ledger-hash.mjs'
-import {
-  canonicalSpecifier,
-  LEDGER_ENTRIES,
-  PLUGIN_LEDGER_FILE,
-  pluginIdOfPath,
-} from './lib/surface.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 
@@ -177,15 +178,18 @@ export function render({ rows, packages }) {
  * hashes are equal (a kit-only test holds that).
  *
  * The modules: the declared entries a plugin imports by name (`LEDGER_ENTRIES`), every contract
- * module (`packages/shared/src/**` outside a plugin's tree) and every test-kit module
- * (`apps/web/tests/kit/**`). A row whose hash differs between the app's registry and the fixture
+ * module (`packages/shared/src/**` outside a plugin's tree) and every test-kit module `@testkit`
+ * named before the test kit became a package (`PLUGIN_ENTRY_ROOTS`). A row whose hash differs between the app's registry and the fixture
  * registry is shaped by the app (`allTables`, a composer's merged union): it is written with
  * `"hash": null`, so a plugin's recorded hash is never compared against what one app happens to
  * hold.
  */
 const PLUGIN_ENTRY_ROOTS = Object.freeze([
   { dir: 'packages/shared/src', program: 'shared' },
-  { dir: 'apps/web/tests/kit', program: 'web' },
+  // `@testkit/*` names the test kit package's source; its rows are the modules it named before the
+  // package (`apps/web/tests/kit/**`: the two entries, the database register, the conformance
+  // suites), traced through the layout, so the plugin surface the ledger records is unchanged.
+  { dir: 'packages/kit-testkit/src', program: 'web', from: 'apps/web/tests/kit/' },
 ])
 
 /** `[{ entry, file, program }]`: every module a plugin may import by a declared entry, sorted. */
@@ -196,7 +200,10 @@ export function pluginEntryModules(repoRoot = REPO_ROOT) {
   for (const e of LEDGER_ENTRIES) {
     byFile.set(e.file, { entry: e.import, file: e.file, program: programOf(e.file) })
   }
-  for (const { dir, program } of PLUGIN_ENTRY_ROOTS) {
+  const origins = new Map(
+    movedFiles(repoRoot).map(f => [`packages/${f.pkg}/src/${f.dest}`, f.file ?? null])
+  )
+  for (const { dir, program, from } of PLUGIN_ENTRY_ROOTS) {
     const walk = rel => {
       for (const d of readdirSync(path.join(repoRoot, rel), { withFileTypes: true })) {
         const child = `${rel}/${d.name}`
@@ -206,6 +213,7 @@ export function pluginEntryModules(repoRoot = REPO_ROOT) {
           walk(child)
         } else if (/\.tsx?$/.test(d.name) && !/\.(test|spec)\.tsx?$/.test(d.name)) {
           if (pluginIdOfPath(child) !== null || byFile.has(child)) continue
+          if (from && !(origins.get(child) ?? '').startsWith(from)) continue
           const entry = canonicalSpecifier(child)
           if (entry) byFile.set(child, { entry, file: child, program })
         }

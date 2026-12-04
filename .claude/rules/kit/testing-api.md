@@ -1,7 +1,7 @@
 ---
 paths:
   - apps/web/tests/api/**
-  - apps/web/tests/helpers/**
+  - packages/kit-testkit/src/fixtures/**
   - apps/web/src/plugins/*/tests/api/**
   - packages/kit-*/src/testing/**
 ---
@@ -30,7 +30,7 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
   `queueHandler(kit)(batch, env, ctx)` — the Worker's own entry — is tested the same way with the
   two queue names, and its `MessageBatch` → `JobBatch` mapping (ack, retry with the backoff, attempts,
   `ackAll`) beside it (`queue-dispatch.test.ts`). A hand-built `JobContext` (or consumer deps) takes
-  `platform: testPlatform(env)` (`tests/helpers/platform.ts`, the app's `kit.platform` over the
+  `platform: testPlatform(env)` (`packages/kit-testkit/src/fixtures/platform.ts`, the app's `kit.platform` over the
   binding fakes: its `jobs` validates, then sends to `stubs(env).queue`) and `contracts`; code on
   `platform.jobs` alone can take `RecordingJobsQueue` (`@testkit/unit`, validates the same)
 - Durable Object: declare the class as `worker.ts` does (`class NotificationsHub extends
@@ -62,9 +62,9 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
 - AI seam: `overrideResolveChatForTests(async () => ({ client: new FakeChatClient(script), provider,
   model, source, billedToPlatform: false, maxOutputTokens }))` at the top of the file, and
   `overrideResolveDecisionsForTests` for `ctx.decide` (`chat.test.ts`, `agent-triage-research.test.ts`);
-  `tests/api-setup.ts` resets both after each file, so the file shares the `api` registry. Record
+  `packages/kit-testkit/src/setup/api-setup.ts` resets both after each file, so the file shares the `api` registry. Record
   calls inside the override if the test asserts on them — never `vi.mock` the module.
-  `FakeChatClient(script)` (`tests/helpers/ai.ts`) answers turns of `{ text, toolUses, usage, error }`,
+  `FakeChatClient(script)` (`packages/kit-testkit/src/fixtures/ai.ts`) answers turns of `{ text, toolUses, usage, error }`,
   streams text in word-sized deltas and records every `calls[i]` (`ChatParams`) so a test can assert the
   system prompt, tools and `toolChoice` the route sent; `aguiFrames(res)` parses an AG-UI stream body
   back into typed events, `splitSseFrames` returns `{ event, id, data, raw }` per frame (so a test can assert there is NO
@@ -119,7 +119,7 @@ discipline and the isolate marker are `.claude/rules/kit/testing.md`, which load
 - Producers: assert on `stubs(env).queue.messages` (RecordingQueue) — `body.type`, `body.payload` —
   and that the route did NOT do the work itself (no `[email:dev]` line, no provider fetch)
 - Uploads: `directUpload(env, cookie, target, { bytes, name, type }, fields?)`
-  (`tests/helpers/uploads.ts`) runs presign → the Worker's own PUT URL (no R2 keys in tests) → confirm and answers
+  (`packages/kit-testkit/src/internal/uploads.ts`) runs presign → the Worker's own PUT URL (no R2 keys in tests) → confirm and answers
   the confirm (or the refusal before it); `createUploadRequest` / `putUpload` / `confirmUploadRequest`
   are the steps alone. Assert the row, the object in `stubs(env).files.objects`, and the 413/415
   envelopes (`files.test.ts`, `document-upload.test.ts`; the shared flow — mismatch, expiry,

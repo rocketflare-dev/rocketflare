@@ -4,9 +4,7 @@
  * request, nor list or end its creator's AI-client connections (they span every organisation). Its
  * creator's own profile stays reachable, and a session cookie keeps every one of these.
  */
-import { eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { accessRequests, mcpGrants, teamInvitations, tenants } from '@/db/schema'
+
 import {
   bearerHeader,
   createTestApiKey,
@@ -16,11 +14,14 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { connectMcp, mcpTestEnv } from '../../helpers/mcp'
-import { seedOAuthClient } from '../../helpers/oauth'
-import { json, request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { connectMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { seedOAuthClient } from '@rocketflare/kit-testkit/internal/oauth'
+import { eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { accessRequests, mcpGrants, teamInvitations, tenants } from '@/db/schema'
 
 const db = setupTestDatabase()
 

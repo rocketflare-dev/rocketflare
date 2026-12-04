@@ -3,7 +3,7 @@
  * the SPA is same-origin (ASSETS) so only `APP_URL` is allowed; outside production the default
  * dev origins (:3000 Vite, :3001 `wrangler dev`) are added, plus the loopback twin of `APP_URL`
  * and of the request's own loopback origin — so custom dev ports (`DEV_UI_PORT` / `DEV_API_PORT`,
- * `scripts/lib/dev-ports.mjs`) work with only `APP_URL` following the UI port: the Worker cannot
+ * `packages/kit-tools/src/setup/dev-ports.mjs`) work with only `APP_URL` following the UI port: the Worker cannot
  * read the shell's environment. A tunnel's origin arrives as `APP_URL` (`--var`). Runs BEFORE
  * csrf so preflights are answered.
  * `/mcp` bypasses it too: the MCP server allows any origin WITHOUT credentials, which this handler

@@ -21,22 +21,22 @@ import {
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import {
+  createTestGlobalAdmin,
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { AGENTS, agentDirectory } from '@/api/services/agents/registry'
 import { loadConfig } from '@/config'
 import { agentRuns, tenants } from '@/db/schema'
 import { kit } from '@/kit'
-import {
-  createTestGlobalAdmin,
-  createTestSession,
-  createTestTenantWithUser,
-  sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { testHost } from '../../helpers/entry-points'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../../helpers/fixture-agents'
-import { json, request } from '../../helpers/request'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

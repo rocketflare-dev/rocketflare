@@ -22,14 +22,14 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
 import {
   BARREL_KINDS,
   BARRELS,
   PLUGIN_MANIFEST_FILE,
   removeBarrelLine,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { PLUGIN_LEDGER_FILE } from '../../../../scripts/lib/surface.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { PLUGIN_LEDGER_FILE } from '@rocketflare/kit-tools/plugins/internal/surface'
+import { afterEach, describe, expect, it } from 'vitest'
 import { ADDED_PLUGINS } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
@@ -78,6 +78,12 @@ function makeHost({ ledger = true }: { ledger?: boolean } = {}): string {
   cpSync(path.join(REPO_ROOT, 'scripts'), path.join(root, 'scripts'), {
     recursive: true,
     filter: src => !src.includes(`${path.sep}.upgrade`),
+  })
+  // The tooling a copy runs: kit-tools' commands and their sources (no node_modules: the host's
+  // own, at its root, resolve what they import).
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
   })
   for (const rel of [
     'package.json',
@@ -163,7 +169,7 @@ const run = (host: string, args: string[]) => {
   try {
     return {
       status: 0,
-      out: execFileSync('node', [path.join(host, 'scripts/plugin.mjs'), ...args], {
+      out: execFileSync('node', [path.join(host, 'packages/kit-tools/bin/plugin.mjs'), ...args], {
         cwd: host,
         encoding: 'utf8',
         stdio: ['ignore', 'pipe', 'pipe'],

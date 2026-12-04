@@ -5,12 +5,12 @@
  * The agent is the test fixture.
  */
 import type { HomeSummary } from '@rocketflare/kit-contracts/home'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { chartDays, runHeadline, runMeta } from '@rocketflare/kit-ui/components/agents/home-runs'
 import { fireEvent, screen, waitFor } from '@testing-library/react'
 import { describe, expect, it, vi } from 'vitest'
 import HomeRuns from '@/ui/pages/agents/HomeRuns'
 import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {
   IDS,
   makeSession,
@@ -21,7 +21,9 @@ import {
 } from './helpers/renderWithProviders'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
+    await importOriginal()
+  )
 )
 
 const RUN_A = '99999999-9999-4999-8999-999999999991'

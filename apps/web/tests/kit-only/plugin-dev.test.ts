@@ -1,6 +1,6 @@
 /**
  * A plugin's dev wiring is its manifest's `dev` block, read by the kit at start-up
- * (`scripts/lib/plugin-dev.mjs`): `vite.config.ts`, the dev supervisor, the tunnel and the build
+ * (`packages/kit-tools/src/plugins/plugin-dev.mjs`): `vite.config.ts`, the dev supervisor, the tunnel and the build
  * all take it from one reader, and a plugin edits no kit file. `coreEdits` is refused, and the
  * lines an older release wrote come out on `upgrade` / `remove` without taking the kit's own.
  */
@@ -8,7 +8,12 @@ import { execFileSync } from 'node:child_process'
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { afterEach, describe, expect, it } from 'vitest'
+import {
+  applyCoreEdits,
+  coreLineOwner,
+  pluginManifestProblems,
+  revertCoreEditsKeeping,
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import {
   devAliases,
   devProcesses,
@@ -17,14 +22,9 @@ import {
   readPluginDevs,
   siteHostBypass,
   viteDevProxy,
-} from '../../../../scripts/lib/plugin-dev.mjs'
-import {
-  applyCoreEdits,
-  coreLineOwner,
-  pluginManifestProblems,
-  revertCoreEditsKeeping,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { tunnelChildren } from '../../scripts/lib/tunnel-dev.mjs'
+} from '@rocketflare/kit-tools/plugins/plugin-dev'
+import { afterEach, describe, expect, it } from 'vitest'
+import { tunnelChildren } from '../../../../packages/kit-tools/src/dev/tunnel-dev.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 /**
@@ -190,7 +190,9 @@ describe('dev processes and build steps', () => {
 
   it('build:ui ends with the plugin build steps, so the gate and deploy run them', () => {
     const scripts = JSON.parse(kitFile('apps/web/package.json')).scripts as Record<string, string>
-    expect(scripts['build:ui']).toMatch(/node scripts\/plugin-builds\.mjs$/)
+    expect(scripts['build:ui']).toMatch(
+      /node \.\.\/\.\.\/packages\/kit-tools\/bin\/plugin-builds\.mjs$/
+    )
     expect(scripts.build).toContain('pnpm build:ui')
     expect(scripts.deploy).toContain('pnpm build:ui')
   })

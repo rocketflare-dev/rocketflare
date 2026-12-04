@@ -1,5 +1,5 @@
 /**
- * `pnpm db:generate`'s scratch check, the pure half (`scripts/lib/migration-check.ts`): which files
+ * `pnpm db:generate`'s scratch check, the pure half (`packages/kit-tools/src/database/migration-check.ts`): which files
  * a run added, that it only ever runs on a local Postgres, the scratch database's name, and the
  * plain-words report of the migration Postgres refused — drizzle-kit once wrote a composite
  * FOREIGN KEY before the UNIQUE it needed, and the failure surfaced only when it was applied —
@@ -16,7 +16,7 @@ import {
   scratchCheckRefusal,
   scratchDatabaseName,
   withDatabase,
-} from '../../scripts/lib/migration-check'
+} from '../../../../packages/kit-tools/src/database/migration-check'
 
 describe('migration-check', () => {
   it('newMigrationFiles lists only the NNNN_*.sql files a run added', () => {

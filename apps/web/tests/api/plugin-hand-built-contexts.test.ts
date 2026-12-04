@@ -27,6 +27,11 @@ import {
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { agentCtx as sdkAgentCtx } from '@rocketflare/kit-sdk/ai'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_FLAG } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { and, eq } from 'drizzle-orm'
 import { afterEach, beforeEach, describe, expect, expectTypeOf, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -35,11 +40,6 @@ import { loadConfig } from '@/config'
 import { auditEvents, autonomyLimits } from '@/db/schema'
 import { agentCtx, memberCan, type PluginContext, toolCtx } from '@/plugins/api'
 import type { AnyServerPlugin } from '@/plugins/server'
-import { FakeChatClient } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT, FIXTURE_FLAG } from '../helpers/fixture-agents'
 
 const db = setupTestDatabase()
 const originalAgent = AGENTS[FIXTURE_AGENT]

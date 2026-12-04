@@ -5,6 +5,7 @@
  * list from its brand's domain (`src/brand.ts`), the same one the seed's entry hands the seed.
  */
 import { roleLabel } from '@rocketflare/kit-contracts/org/tenants'
+import { readKitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { devAccountLabel } from '@rocketflare/kit-ui/components/identity/dev-account-label'
 import {
   devAccounts,
@@ -16,7 +17,6 @@ import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
 import { BRAND } from '@/brand'
 import { kitUi } from '@/ui/kit'
-import { readKitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const ACME = devAccounts('acme.example.com')
 

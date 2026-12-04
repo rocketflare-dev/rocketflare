@@ -47,7 +47,7 @@ Each step checks whether it is already done. Then begin.
 ## 1. Detach from the kit's history
 
 ```
-cd <folder> && bash scripts/detach.sh
+cd <folder> && bash packages/kit-tools/bin/detach.sh
 ```
 
 One sentence first: *the clone still carries the kit's own history; this replaces it with one
@@ -68,7 +68,7 @@ bootstrap with `--no-dev` and a 10-minute timeout, the exit-code table, then sta
 signing in). Skip its §0, because §1 here already detached, and its §4, because this skill decides
 what comes next.
 
-Prerequisites come one at a time. `scripts/bootstrap.sh` stops at the first missing one with exit
+Prerequisites come one at a time. `packages/kit-tools/bin/bootstrap.sh` stops at the first missing one with exit
 3 and a `fix:` line. For each one:
 1. Say in plain words what is missing and why the kit needs it.
 2. Give the one fix. If it needs their password, a reboot or an installer window, ask them to run

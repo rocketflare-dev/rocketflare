@@ -7,7 +7,7 @@
  *
  * `type` is a registered entity type (`sales.customer`, `example-feature.note`) — a type with no
  * domain table lives ONLY here. Resolution reads `name` and `aliases` through the trigram index (the
- * `pg_trgm` extension, created by `scripts/migrate.ts` and by migration 0028) and `embedding`
+ * `pg_trgm` extension, created by `packages/kit-tools/src/database/migrate.ts` and by migration 0028) and `embedding`
  * (of name + aliases, `embedding_model` recorded like `chunks`), so a mention finds an entity it
  * spells differently. `(tenant_id, type, lower(name))` is the exact-name lookup; it is not unique,
  * because two entities may share a name until somebody merges them.

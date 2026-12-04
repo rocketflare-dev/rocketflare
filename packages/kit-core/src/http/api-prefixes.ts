@@ -94,7 +94,7 @@ export function isApiPath(prefixes: readonly string[], pathname: string): boolea
  * `run_worker_first` while an installed plugin serves public sites. The asset router ignores the
  * host, so a prefix list would answer `/about` on a site host with the app's `index.html`; instead
  * every request but the two hashed bundles (`/assets/*` for the admin UI, `/site-assets/*` for
- * public sites) reaches the Worker, and app navigations go through the SPA catch-all. Must equal the copy in `scripts/lib/plugin-lib.mjs`, which writes it into both tomls
+ * public sites) reaches the Worker, and app navigations go through the SPA catch-all. Must equal the copy in `packages/kit-tools/src/plugins/internal/plugin-lib.mjs`, which writes it into both tomls
  * (`wrangler-parity.test.ts` pins the two together).
  */
 export const PUBLIC_SITES_WORKER_FIRST: readonly string[] = ['/*', '!/assets/*', '!/site-assets/*']

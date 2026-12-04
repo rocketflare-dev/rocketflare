@@ -1,5 +1,5 @@
 /**
- * Pins (`tests/helpers/pins.ts`): authority over roles, as every role is answered TODAY — who may
+ * Pins (`packages/kit-testkit/src/internal/pins.ts`): authority over roles, as every role is answered TODAY — who may
  * change whose role to what, who may remove whom (the last owner, an owner, a support row, their
  * own row), who may invite at which role, whether an invitation still holds when its issuer's role
  * changed, what a demotion revokes, that accepting never demotes, and who is told a person joined.
@@ -11,20 +11,20 @@ import { hashToken } from '@rocketflare/kit-core/crypto/internal/hash'
 import { randomToken } from '@rocketflare/kit-core/crypto/internal/ids'
 import type { MembershipRole } from '@rocketflare/kit-core/org/internal/tables/tenant-users'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq, isNull } from 'drizzle-orm'
-import { afterAll, describe, it } from 'vitest'
-import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   linkUserToTenant,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { pinFile } from '../helpers/pins'
-import { request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
+import { and, eq, isNull } from 'drizzle-orm'
+import { afterAll, describe, it } from 'vitest'
+import { notifications, teamInvitations, tenantUsers } from '@/db/schema'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

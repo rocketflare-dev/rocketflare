@@ -15,6 +15,16 @@ import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-
 import { type CoreUnit, isGovernedUnit } from '@rocketflare/kit-core/units/units'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  bearerHeader,
+  createTestApiKey,
+  createTestSession,
+  createTestTenantWithUser,
+  createTestUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
@@ -24,16 +34,6 @@ import { createApp } from '@/api/index'
 import { loadConfig } from '@/config'
 import { kit } from '@/kit'
 import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
-import {
-  bearerHeader,
-  createTestApiKey,
-  createTestSession,
-  createTestTenantWithUser,
-  createTestUser,
-  sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
 
 vi.stubEnv('TENANCY_MODE', 'multi')
 

@@ -77,7 +77,7 @@ test.** Never skip it, `skipIf` it, or branch its expectation on the driver.
 
 When you find a new divergence:
 
-1. Reproduce it in the driver's conformance suite (`apps/web/tests/kit/conformance/database.ts`,
+1. Reproduce it in the driver's conformance suite (`packages/kit-testkit/src/conformance/database.ts`,
    run by `apps/web/tests/driver/`) as an equivalence that fails under one driver.
 2. Normalise it in `client.ts` so both drivers give the same answer. If it cannot be normalised (a
    capability one driver lacks), add a rule to `driver-results.test.ts` that bans the pattern, with
@@ -101,7 +101,7 @@ one of:
 2. **No `tenant_id`**: listed in `RLS_EXCLUDED_TABLES` (`internal/rls.ts`) with a reason.
    Pre-tenant infrastructure tables (`user_sessions`, `magic_link_tokens`, `oauth_providers`,
    `access_requests`, and kit-mcp's `oauth_clients` and `oauth_requests`) are in
-   `RLS_REVOKED_TABLES` as well: `apps/web/scripts/db-roles.ts` revokes them from the app role
+   `RLS_REVOKED_TABLES` as well: `packages/kit-tools/src/database/db-roles.ts` revokes them from the app role
    outright. `feature_flags`, `invitation_send_counters` and `tenant_creation_counters` are
    excluded but not revoked (the app role reads them).
 

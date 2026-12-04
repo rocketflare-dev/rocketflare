@@ -1,0 +1,351 @@
+#!/usr/bin/env node
+/**
+ * Chunk discipline (`.claude/rules/kit/ui.md`), checked on the build `vite build` just wrote: `build:ui`
+ * runs this straight after it, so the check always reads a fresh bundle, never a stale one. The
+ * eager shell must not carry the chat, analytics or markdown dependencies, the run workspace is
+ * its own lazy chunk, and protobuf never reaches the browser: `@ag-ui/encoder` and `@ag-ui/proto`
+ * are server dependencies, and only `@ag-ui/core`'s zod schemas ship, in the lazy chat chunk. The
+ * source-level half (`components/shared` imports no markdown renderer) is
+ * `tests/config/ui-bundle.test.ts`.
+ *
+ * Two more, read from the build's report (`packages/kit-tools/src/design/ui-build-report.mjs`, a plugin in
+ * `vite.config.ts` that writes `dist/ui-build.json` beside `dist/ui`):
+ *
+ * - **One copy of each shared library** (`UI_SHARED_LIBRARIES`) among the bundle's module ids. A
+ *   second net: `resolve.dedupe` hides a second React here, so `tests/config/ui-single-copy.test.ts`
+ *   is the check that resolution gives one copy; this catches a library `dedupe` does not name.
+ * - **The start-up budget**: what `index.html` loads (the entry, its preloads, its stylesheets and
+ *   classic scripts) may not exceed the app's ceilings on files and on gzip bytes of JavaScript,
+ *   and each signed-in view the budget names (Home: the sections it loads lazily) its own, beyond
+ *   the start-up set. A view's ceiling is on bytes only by default: which lazy chunks the bundler
+ *   cuts depends on every other lazy page sharing a module, a plugin's included.
+ *   The ceilings are the app's (`uiBuildReport({ startUp, views })` in `vite.config.ts`). An
+ *   installed plugin's code is not counted against them: its modules (`src/plugins/<id>/`,
+ *   `packages/plugin-*`), and a library only they import, take their rendered share of each
+ *   chunk's gzip bytes out, and a lazy chunk of a plugin's is never part of a view. So a plugin
+ *   adding a lazy page, or a nav entry, never fails the app's budget; the app's own eager code does.
+ *   A chunk carrying a plugin's own source is not counted as a file. Gzip at level 9, per file, as a
+ *   browser receives it.
+ * - **Nothing misplaced at start**: no module in a start-up chunk that only a lazy import
+ *   reaches (a lazy page's code every visit would pay for), and no installed plugin's module in
+ *   the entry chunk (the `plugins` group in `vite.config.ts` gives them their own).
+ */
+import { existsSync, readdirSync, readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { gzipSync } from 'node:zlib'
+import { UI_BUILD_REPORT } from '../src/design/ui-build-report.mjs'
+import { UI_SHARED_LIBRARIES } from '../src/repository/source-roots.mjs'
+
+const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist/ui')
+
+/** What must never appear in the eager entry chunk. */
+const EAGER_FORBIDDEN = ['recharts', 'drizzle-cube', 'react-markdown']
+/** What must never appear in ANY chunk: the protobuf transport is the server's business. */
+const FORBIDDEN_ANYWHERE = ['@bufbuild/protobuf', '@ag-ui/proto', '@ag-ui/encoder']
+
+/** A module of an installed plugin's tree: never counted against the app's budget. */
+const PLUGIN_MODULE = /(?:^|\/)src\/plugins\/(?!api\/)[^/]+\/|^packages\/plugin-[^/]+\//
+
+/** The files `index.html` makes a first visit load: the entry, preloads, stylesheets, scripts. */
+function startFiles(html) {
+  const out = []
+  for (const tag of html.match(/<(?:script|link)\b[^>]*>/g) ?? []) {
+    const ref = /\b(?:src|href)="\/assets\/([^"/]+)"/.exec(tag)?.[1]
+    if (!ref) continue
+    const isScript = tag.startsWith('<script')
+    if (isScript || /\brel="(?:modulepreload|stylesheet)"/.test(tag)) out.push(`assets/${ref}`)
+  }
+  return [...new Set(out)]
+}
+
+/** The module ids an installed plugin owns: its tree, and any module only such modules import. */
+function pluginOwned(report) {
+  const owned = new Set()
+  const all = report.chunks.flatMap(c => c.modules.map(m => m.id))
+  for (const id of all) if (PLUGIN_MODULE.test(id)) owned.add(id)
+  for (let grew = true; grew; ) {
+    grew = false
+    for (const id of all) {
+      if (owned.has(id) || !id.includes('node_modules/')) continue
+      const importers = report.modules[id]?.importers ?? []
+      if (importers.length > 0 && importers.every(i => owned.has(i))) {
+        owned.add(id)
+        grew = true
+      }
+    }
+  }
+  return owned
+}
+
+/** `react` → the distinct install folders (`node_modules/.pnpm/react@19.3.1/node_modules/react`). */
+export function libraryCopies(report, libraries = UI_SHARED_LIBRARIES) {
+  const out = {}
+  for (const lib of libraries) {
+    const needle = `node_modules/${lib}/`
+    const roots = new Set()
+    for (const c of report.chunks) {
+      for (const { id } of c.modules) {
+        const at = id.lastIndexOf(needle)
+        if (at >= 0) roots.add(id.slice(0, at + needle.length - 1))
+      }
+    }
+    out[lib] = [...roots].sort()
+  }
+  return out
+}
+
+/**
+ * What a set of loaded files weighs: `files` (count, less the plugins' own chunk), `bytes` and
+ * `gzipBytes` of all of them, `cssGzipBytes` of the stylesheets alone, and `kitGzipBytes`, the
+ * JavaScript's gzip bytes less an installed plugin's share. The stylesheet is left out of that
+ * one: it is generated from every class any page uses, a plugin's included, and no module owns a
+ * share of it, so a plugin's styles would trip a ceiling the app set.
+ */
+function weigh(dist, files, report, owned) {
+  const byFile = new Map(report.chunks.map(c => [c.file, c]))
+  // A chunk carrying a plugin's own source (the `plugins` group: its eager entry, with what it
+  // imports that no other group took) is the plugins' file, not one of the app's; the app's share
+  // of its bytes still counts. The entry never qualifies: `pluginsInEntry` refuses that.
+  const theirs = f => (byFile.get(f)?.modules ?? []).some(m => PLUGIN_MODULE.test(m.id))
+  let bytes = 0
+  let gzipBytes = 0
+  let cssGzipBytes = 0
+  let pluginGzip = 0
+  for (const file of files) {
+    const buf = readFileSync(path.join(dist, file))
+    const gz = gzipSync(buf, { level: 9 }).length
+    bytes += buf.length
+    gzipBytes += gz
+    if (file.endsWith('.css')) cssGzipBytes += gz
+    const chunk = byFile.get(file)
+    if (!chunk) continue
+    const total = chunk.modules.reduce((n, m) => n + m.size, 0)
+    const theirs = chunk.modules.reduce((n, m) => n + (owned.has(m.id) ? m.size : 0), 0)
+    if (total > 0) pluginGzip += Math.round((gz * theirs) / total)
+  }
+  return {
+    files: files.filter(f => !theirs(f)).length,
+    bytes,
+    gzipBytes,
+    cssGzipBytes,
+    kitGzipBytes: gzipBytes - cssGzipBytes - pluginGzip,
+  }
+}
+
+/** The JS chunks `files` load statically, `files` included. */
+function staticClosure(report, files) {
+  const byFile = new Map(report.chunks.map(c => [c.file, c]))
+  const seen = new Set()
+  const walk = f => {
+    if (seen.has(f) || !byFile.has(f)) return
+    seen.add(f)
+    for (const i of byFile.get(f).imports) walk(i)
+  }
+  for (const f of files) walk(f)
+  return seen
+}
+
+/** The module ids `from` reaches by static imports alone, `from` included. */
+function staticModules(report, from) {
+  const seen = new Set()
+  const walk = id => {
+    if (seen.has(id)) return
+    seen.add(id)
+    for (const i of report.modules[id]?.imports ?? []) walk(i)
+  }
+  walk(from)
+  return seen
+}
+
+/**
+ * Modules loaded at start that do not belong there: `lazyOnly`, a module in a start-up chunk that
+ * no static import from the entry reaches (a lazy page's code paid for by every visit), and
+ * `pluginsInEntry`, an installed plugin's module inside the entry chunk itself (the `plugins`
+ * group keeps the entry the app's).
+ */
+function misplaced(report, start, owned) {
+  const entry = report.chunks.find(c => c.isEntry)
+  const reached = staticModules(report, entry.facade)
+  const startChunks = report.chunks.filter(c => start.includes(c.file))
+  const lazyOnly = startChunks.flatMap(c =>
+    c.modules
+      .map(m => m.id)
+      .filter(id => !id.startsWith('\0') && report.modules[id] && !reached.has(id))
+  )
+  const pluginsInEntry = entry.modules.map(m => m.id).filter(id => owned.has(id))
+  return { lazyOnly, pluginsInEntry }
+}
+
+/**
+ * The measurements, from `dist` and the report beside it: `{ chunks, startUp, views, copies }`,
+ * or `{ problem }` when the report is missing or was written by another build.
+ */
+export function measureUiBundle(dist) {
+  const reportFile = path.join(path.dirname(dist), path.basename(UI_BUILD_REPORT))
+  if (!existsSync(reportFile)) {
+    return {
+      problem: `${reportFile} does not exist — add uiBuildReport() (packages/kit-tools/src/design/ui-build-report.mjs) to vite.config.ts's plugins`,
+    }
+  }
+  const report = JSON.parse(readFileSync(reportFile, 'utf8'))
+  const html = readFileSync(path.join(dist, 'index.html'), 'utf8')
+  const entry = report.chunks.find(c => c.isEntry)
+  if (!entry || !html.includes(`/${entry.file}"`)) {
+    return {
+      problem: `${reportFile} is not the report of this build (its entry is not index.html's)`,
+    }
+  }
+  const owned = pluginOwned(report)
+  const start = startFiles(html)
+  const startUp = weigh(dist, start, report, owned)
+  const { lazyOnly, pluginsInEntry } = misplaced(report, start, owned)
+  const startSet = new Set(start)
+  const byFacade = new Map(report.chunks.filter(c => c.facade).map(c => [c.facade, c]))
+  const views = {}
+  for (const [name, view] of Object.entries(report.budget.views ?? {})) {
+    const ids = view.modules.map(m => `${report.webDir}/${m}`)
+    const missing = ids.filter(id => !report.chunks.some(c => c.modules.some(m => m.id === id)))
+    if (missing.length > 0) {
+      views[name] = {
+        problem: `view ${name} names ${missing.join(', ')}, which the build does not contain`,
+      }
+      continue
+    }
+    const lazy = ids
+      .flatMap(id => report.modules[id]?.dynamicImports ?? [])
+      .filter(id => !owned.has(id) && !PLUGIN_MODULE.test(id))
+      .map(id => byFacade.get(id)?.file)
+      .filter(Boolean)
+    const js = [...staticClosure(report, lazy)].filter(f => !startSet.has(f))
+    const css = [...new Set(js.flatMap(f => report.chunks.find(c => c.file === f).css))].filter(
+      f => !startSet.has(f)
+    )
+    views[name] = weigh(dist, [...js, ...css], report, owned)
+  }
+  return {
+    chunks: report.chunks.length,
+    budget: report.budget,
+    startUp,
+    lazyOnly,
+    pluginsInEntry,
+    views,
+    copies: libraryCopies(report),
+  }
+}
+
+/**
+ * The problems with the bundle in `dist` (`index.html` + `assets/`); empty when it holds.
+ * `runPage`: the app has the run workspace (`ui/pages/agents/RunPage.tsx`; an app that removed
+ * the `feature-agents` surface has not), so it must be its own chunk.
+ */
+export function checkUiBundle(dist, { runPage = true } = {}) {
+  const assets = path.join(dist, 'assets')
+  if (!existsSync(assets)) return [`${assets} does not exist — run vite build first`]
+  const chunks = readdirSync(assets).filter(f => f.endsWith('.js'))
+  const read = f => readFileSync(path.join(assets, f), 'utf8')
+  const problems = []
+
+  // The entry is the module script `index.html` loads — not "the `index-*` chunk": Rollup names a
+  // shared chunk after its own entry module, so a dependency whose entry file is `index.js`
+  // (imported by two lazy pages) is a second `index-<hash>.js`.
+  const html = path.join(dist, 'index.html')
+  const entry = existsSync(html)
+    ? [...readFileSync(html, 'utf8').matchAll(/<script\b[^>]*>/g)]
+        .filter(m => /\btype="module"/.test(m[0]))
+        .map(m => /\bsrc="[^"]*\/assets\/([^"/]+\.js)"/.exec(m[0])?.[1])
+        .filter(f => chunks.includes(f))
+    : []
+  if (entry.length !== 1) problems.push(`expected one eager entry chunk, found ${entry.length}`)
+  else {
+    const source = read(entry[0])
+    for (const needle of EAGER_FORBIDDEN) {
+      if (source.includes(needle)) problems.push(`the eager entry chunk carries ${needle}`)
+    }
+  }
+  // The run workspace is reached from a notification by people who may never open any other AI
+  // surface, so the shell must not pay for it.
+  if (runPage && chunks.filter(f => f.startsWith('RunPage-')).length !== 1) {
+    problems.push('the run workspace is not its own lazy chunk (RunPage-*.js)')
+  }
+  for (const file of chunks) {
+    const source = read(file)
+    for (const needle of FORBIDDEN_ANYWHERE) {
+      if (source.includes(needle)) problems.push(`${file} ships ${needle}`)
+    }
+  }
+  if (entry.length !== 1) return problems
+
+  const m = measureUiBundle(dist)
+  if (m.problem) return [...problems, m.problem]
+  for (const [lib, roots] of Object.entries(m.copies)) {
+    if (roots.length > 1) {
+      problems.push(`${roots.length} copies of ${lib} in the bundle: ${roots.join(', ')}`)
+    }
+  }
+  const over = (label, measured, ceiling) => {
+    if (!ceiling) return
+    if (ceiling.files !== undefined && measured.files > ceiling.files) {
+      problems.push(`${label} loads ${measured.files} files, above its ceiling of ${ceiling.files}`)
+    }
+    if (ceiling.jsGzipBytes !== undefined && measured.kitGzipBytes > ceiling.jsGzipBytes) {
+      problems.push(
+        `${label} loads ${measured.kitGzipBytes} gzip bytes of JavaScript, above its ceiling of ${ceiling.jsGzipBytes}`
+      )
+    }
+  }
+  const some = ids =>
+    `${ids.slice(0, 5).join(', ')}${ids.length > 5 ? `, and ${ids.length - 5} more` : ''}`
+  if (m.lazyOnly.length > 0) {
+    problems.push(
+      `the start-up set carries ${m.lazyOnly.length} module(s) only a lazy import reaches: ${some(m.lazyOnly)}`
+    )
+  }
+  if (m.pluginsInEntry.length > 0) {
+    problems.push(
+      `the entry chunk carries ${m.pluginsInEntry.length} module(s) of installed plugins (keep the \`plugins\` group in vite.config.ts): ${some(m.pluginsInEntry)}`
+    )
+  }
+  over('the start-up set (what index.html loads)', m.startUp, m.budget.startUp)
+  for (const [name, view] of Object.entries(m.views)) {
+    if (view.problem) problems.push(view.problem)
+    else over(`the ${name} view, beyond the start-up set,`, view, m.budget.views[name])
+  }
+  return problems
+}
+
+/** One line per measure, for the success message. */
+export function describeUiBundle(m) {
+  const kb = n => `${(n / 1000).toFixed(1)} kB`
+  const line = (label, w, c) => {
+    const plugins = w.gzipBytes - w.cssGzipBytes - w.kitGzipBytes
+    const ceiling = [
+      c?.files !== undefined ? `${c.files} files` : null,
+      c?.jsGzipBytes !== undefined ? kb(c.jsGzipBytes) : null,
+    ].filter(Boolean)
+    return `${label}: ${w.files} files, ${kb(w.kitGzipBytes)} JS gzip${plugins > 0 ? ` (+${kb(plugins)} of plugins)` : ''}, ${kb(w.cssGzipBytes)} CSS${ceiling.length ? ` — ceiling ${ceiling.join(', ')}` : ''}`
+  }
+  return [
+    line('start-up', m.startUp, m.budget.startUp),
+    ...Object.entries(m.views).map(([name, w]) =>
+      line(`${name} (beyond start-up)`, w, m.budget.views[name])
+    ),
+    `one copy each of ${Object.keys(m.copies).filter(l => m.copies[l].length === 1).length} shared libraries in the bundle`,
+  ]
+}
+
+if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+  const runPage = existsSync(
+    new URL('../../../apps/web/src/ui/pages/agents/RunPage.tsx', import.meta.url)
+  )
+  const problems = checkUiBundle(DIST, { runPage })
+  if (problems.length) {
+    console.error(
+      `✖ ui bundle (.claude/rules/kit/ui.md, chunk discipline):\n  ${problems.join('\n  ')}`
+    )
+    process.exit(1)
+  }
+  const count = readdirSync(path.join(DIST, 'assets')).filter(f => f.endsWith('.js')).length
+  console.log(`✔ ui bundle: ${count} chunks, chunk discipline holds`)
+  for (const l of describeUiBundle(measureUiBundle(DIST))) console.log(`  ${l}`)
+}

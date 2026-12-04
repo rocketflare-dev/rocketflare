@@ -31,16 +31,20 @@ import {
 } from '@rocketflare/kit-mcp/admin'
 import { DEFAULT_MCP_SETTINGS } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { connectMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
 import { activityEvents, groups, groupTypes, mcpToolCalls } from '@/db/schema'
 import { kit } from '@/kit'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { connectMcp, mcpTestEnv } from '../helpers/mcp'
-import { testPlatform } from '../helpers/platform'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

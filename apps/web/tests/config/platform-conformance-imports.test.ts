@@ -1,5 +1,5 @@
 /**
- * The platform conformance suites (`tests/kit/conformance/platform/*.ts`) are run by every runtime
+ * The platform conformance suites (`packages/kit-testkit/src/conformance/platform/*.ts`) are run by every runtime
  * that implements the platform, this one's Cloudflare implementation and in-memory fakes among
  * them. So a suite reaches nothing but the neutral interface it proves, the kit's contracts, the
  * neutral adapters a caller reads a hosted model through, the marker and the test libraries: no
@@ -8,19 +8,19 @@
  */
 import { readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { importTarget, kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
-import { importTarget, kitFile } from '../../../../scripts/lib/kit-files.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const DIR = path.resolve(__dirname, '../kit/conformance/platform')
+const DIR = path.resolve(__dirname, '../../../../packages/kit-testkit/src/conformance/platform')
 const DIR_REL = path.relative(REPO, DIR).split(path.sep).join('/')
 
 /** The libraries a platform suite may import, by name. */
 const LIBRARIES = new Set(['vitest', 'zod'])
 
 /**
- * The files a platform suite may import, by package and subpath (`scripts/lib/kit-files.mjs`), so
+ * The files a platform suite may import, by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`), so
  * the list holds wherever the packages are and however the import is spelled.
  */
 const ALLOWED_MODULES = [

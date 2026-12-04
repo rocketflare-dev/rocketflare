@@ -44,9 +44,9 @@ the full gate. Run the full `pnpm gate` before you push (docs/CONCEPTS.md §4).
 - `tsc` is TypeScript 7 (the native compiler): no `baseUrl` (removed in 7), so `paths` entries are
   `./`-relative. TypeScript 7 has no stable JavaScript API, so code that PARSES TypeScript — the
   source-scanning guards in `tests/config/` (`driver-results`, `driver-conformance`,
-  `shared-imports`, `unscoped-allowlist`) and `scripts/lib/plugin-lib.mjs` — imports `typescript6`
+  `shared-imports`, `unscoped-allowlist`) and `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` — imports `typescript6`
   (`npm:typescript@6.0.3`, a dev dependency at the root and in `apps/web`) instead, or `oxc-parser`
-  where a parse is all it needs (`scripts/lib/surface.mjs`, `module-exports.mjs`). Never import
+  where a parse is all it needs (`packages/kit-tools/src/plugins/internal/surface.mjs`, `module-exports.mjs`). Never import
   `typescript` for its API
 - Alias `@/*` → `apps/web/src/*` (web only). Shared contracts are imported as `@rocketflare/shared/<module>`
   (workspace link, resolved to `packages/shared/src/<module>.ts` — TS source, no build). `packages/shared`
@@ -78,12 +78,12 @@ whole: the app's change goes in its own (`docs/app/` for capabilities, setup and
 |---|---|
 | **kit repository only:** any behaviour an adopted copy could want | a fragment, `docs/upgrades/unreleased/<slug>.md` (one per PR, so parallel PRs never conflict; the single `unreleased.md` is still accepted) — the ONLY thing that carries a change into the copies people are running (`docs/upgrades/README.md`); `kit.yml` fails a PR touching `apps/**` or `packages/**` without one. **An app built from the kit writes none** — the rename removes that check, and a kit note in an app collides with the kit's own on the next `kit:upgrade`. **Write it in the note format** (`docs/upgrades/README.md` § "Writing one"): four headings, paragraph 1 of "What changed" is lifted verbatim into `CHANGELOG.md` so it is one standalone sentence of ≤ 40 words, no `###` sub-headings, "How to apply" self-contained (a fragment's steps unnumbered: the release numbers them), aim for ≤ 150 lines (longer passes, with a warning that a release is due), rationale linked from `docs/CONCEPTS.md` rather than restated |
 | a capability, a mode, a default | `docs/CONCEPTS.md` section + its "Known gaps" |
-| a command, an env name, a setup step | `SETUP.md`, `apps/web/.dev.vars.example`, `README.md` commands; root `package.json` scripts if a new package script should be reachable from the root; `scripts/bootstrap.mjs` (the step that runs it and its verify line) and `.claude/skills/rf-setup/SKILL.md` (the step table) |
+| a command, an env name, a setup step | `SETUP.md`, `apps/web/.dev.vars.example`, `README.md` commands; root `package.json` scripts if a new package script should be reachable from the root; `packages/kit-tools/bin/bootstrap.mjs` (the step that runs it and its verify line) and `.claude/skills/rf-setup/SKILL.md` (the step table) |
 | a skill or its flags | the skill's `SKILL.md` (and its companion `checklist.md` / `reference.md`), `README.md` "Getting started", `docs/CONCEPTS.md` §13 |
 | a binding, a toml key, the release flow | `docs/DEPLOY.md`, both `wrangler*.toml` comments |
 | a convention in a layer | the matching `.claude/rules/kit/*.md` and `apps/web/src/<dir>/KIT.md` / `packages/shared/KIT.md` |
 | a plugin slot, the plugin contract or the reference plugin (D31) | `docs/CONCEPTS.md` §16 + the matching `.claude/rules/kit/*.md` + `apps/web/src/plugins/KIT.md` |
-| a MEMBER of a declared plugin API entry — `@/plugins/api`, `@/db/schema/kit`, `@/plugins/api/ui{,-wiring}`, `@rocketflare/shared/plugins/*`, the CLI entry, `@testkit/*` (D31) | `node scripts/plugin-api-doc.mjs` and commit `docs/plugin-surface.json` and `docs/plugin-api.md` — the kit's published plugin API, whose freshness `kit.yml` checks (a copy publishes none, so its gate does not). There is no version to bump: the surface IS the contract, and a plugin naming a symbol it no longer carries fails `pnpm plugin check` by name, with its replacement import |
+| a MEMBER of a declared plugin API entry — `@/plugins/api`, `@/db/schema/kit`, `@/plugins/api/ui{,-wiring}`, `@rocketflare/shared/plugins/*`, the CLI entry, `@testkit/*` (D31) | `node packages/kit-tools/bin/plugin-api-doc.mjs` and commit `docs/plugin-surface.json` and `docs/plugin-api.md` — the kit's published plugin API, whose freshness `kit.yml` checks (a copy publishes none, so its gate does not). There is no version to bump: the surface IS the contract, and a plugin naming a symbol it no longer carries fails `pnpm plugin check` by name, with its replacement import |
 | a CLI command, flag or exit code | `docs/CONCEPTS.md` → CLI, `.claude/rules/kit/cli.md` |
 | a rename target | `docs/ADAPTING.md` |
 
@@ -104,6 +104,6 @@ leave a stale document sitting beside a current one.
 - `gitleaks` runs in CI over the full history. If it fires, rotate the credential first, then fix
   the history. `.gitleaks.toml` allowlists deterministic test fixtures only (path + regex,
   never a rule) — a real credential is never allowlisted
-- Never log a connection string, token or key; `apps/web/scripts/cf-provision.sh` redacts them for that
+- Never log a connection string, token or key; `packages/kit-tools/bin/cf-provision.sh` redacts them for that
   reason; the CLI prints key prefixes only
 - Resource ids (Hyperdrive, KV) are not secrets and are committed in the tomls

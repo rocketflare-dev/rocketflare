@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/guidance-split.mjs` and the guidance classes of `classifyPath`: who owns a guidance
+ * `packages/kit-tools/src/upgrade/guidance-split.mjs` and the guidance classes of `classifyPath`: who owns a guidance
  * file, where the app's half of a kit file lives, and how a copy's own text is told from the
  * kit's. Pure functions over strings; the end-to-end upgrade is `upgrade-guidance.test.ts`.
  */
@@ -11,8 +11,11 @@ import {
   guidanceOwner,
   importsKit,
   separate,
-} from '../../../../scripts/lib/guidance-split.mjs'
-import { classifyPath, type Manifest } from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/guidance-split.mjs'
+import {
+  classifyPath,
+  type Manifest,
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 const GUIDANCE = {
   kit: [

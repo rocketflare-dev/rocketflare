@@ -29,11 +29,6 @@ import {
   type TestEnv,
   waitOnExecutionContext,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { and, eq } from 'drizzle-orm'
-import { afterEach, describe, expect, it, vi } from 'vitest'
-import { loadConfig } from '@/config'
-import { activityEvents, auditEvents, tenantUsers, users } from '@/db/schema'
-import { kit } from '@/kit'
 import {
   createTestApiKey,
   createTestSession,
@@ -42,11 +37,16 @@ import {
   linkUserToTenant,
   sessionCookieHeader,
   uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { receiveEmail, runCron } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { receiveEmail, runCron } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { loadConfig } from '@/config'
+import { activityEvents, auditEvents, tenantUsers, users } from '@/db/schema'
+import { kit } from '@/kit'
 
 const db = setupTestDatabase()
 
@@ -432,7 +432,7 @@ describe('the producer stamps', () => {
       u === agentsUnit ? { ...u, scheduledTasks: { ...u.scheduledTasks, '7 7 * * *': [task] } } : u
     )
     const { dispatchScheduled } = await import('@rocketflare/kit-core/jobs/internal/scheduled')
-    const { testHost } = await import('../helpers/entry-points')
+    const { testHost } = await import('@rocketflare/kit-testkit/fixtures/entry-points')
     const { invocationOf } = await import(
       '@rocketflare/kit-platform-cloudflare/internal/invocation'
     )

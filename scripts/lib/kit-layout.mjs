@@ -1,8 +1,8 @@
 /**
- * The exact folder layout of the nine packages that move into `packages/kit-*` first
- * (docs/plans/hybrid-kit-1-0-phase-b1.md §1.4, signed off 2026-12-03): where every file of
- * `kit-contracts`, `kit-core`, `kit-ai`, `kit-agents`, `kit-mcp`, `kit-platform-cloudflare`,
- * `kit-ui`, `kit-sdk` and `kit-cli` lands under `packages/<id>/src/`. Data and three pure
+ * The exact folder layout of the twelve `packages/kit-*` packages
+ * (docs/plans/hybrid-kit-1-0-phase-b1.md §1.4, signed off 2026-12-03; the last three,
+ * `kit-tools`, `kit-testkit` and `kit-evals`, in docs/plans/hybrid-kit-1-0-phase-b2.md §1.2–1.4):
+ * where every file lands under `packages/<id>/src/`, and kit-tools' commands beside it in `bin/`. Data and three pure
  * functions; the package map (`./kit-packages.mjs`) reads it through `movedPathOf`, its one seam,
  * so a file's subpath, the codemod's destination, the ledger's keys and the entry lists all come
  * from here. The reviewed tree and its measures are `../codemod/layout.mjs`'s reports.
@@ -37,8 +37,26 @@ const H = `${A}/queues/handlers`
 const SH = 'packages/shared/src'
 const UI = `${W}/ui`
 const CLI = 'apps/cli/src'
+const TL = 'scripts/lib'
+const WS = 'apps/web/scripts'
+const TK = 'apps/web/tests/kit'
+const TH = 'apps/web/tests/helpers'
 
-/** The nine packages the layout places (the first to move), lowest first, as in `KIT_PACKAGES`. */
+/**
+ * kit-tools' rules for `scripts/lib/<name>.mjs` and its hand-written types (`<name>.d.mts`) into
+ * `folder`, for each name of each list (the lists only group them for reading).
+ */
+function libRules(folder, ...lists) {
+  return lists.flat().flatMap(n => [
+    [`${TL}/${n}.mjs`, `${folder}${n}.mjs`],
+    [`${TL}/${n}.d.mts`, `${folder}${n}.d.mts`],
+  ])
+}
+
+/** `{ '<dir>/<file>': 'bin/<file>' }`: commands that keep their file name in `bin/`. */
+const binsOf = (dir, names) => Object.fromEntries(names.map(n => [`${dir}/${n}`, `bin/${n}`]))
+
+/** The twelve packages the layout places, lowest first, as in `KIT_PACKAGES`. */
 export const LAYOUT_PACKAGES = Object.freeze([
   'kit-contracts',
   'kit-core',
@@ -49,7 +67,19 @@ export const LAYOUT_PACKAGES = Object.freeze([
   'kit-ui',
   'kit-sdk',
   'kit-cli',
+  'kit-tools',
+  'kit-testkit',
+  'kit-evals',
 ])
+
+/**
+ * Where a file placed BESIDE `src/` lands (`LAYOUT[id].beside`: a repo path → a path under
+ * `packages/<id>/`), or null. Only kit-tools has such files, its commands in `bin/`: a command is
+ * run by its path, never imported by name, so it has no subpath and no tier.
+ */
+export function besideDestination(id, file, layout = LAYOUT) {
+  return layout[id]?.beside?.[file] ?? null
+}
 
 /**
  * The standard root files (§1.4): present when the package has that kind of thing, never named
@@ -917,11 +947,251 @@ export const LAYOUT = Object.freeze({
     large: {},
     single: {},
   },
+
+  'kit-tools': {
+    purpose:
+      'The tooling a copy keeps: one command per pnpm script (`bin/`, beside `src/`) and the libraries they share: the gate and the test run, the bootstrap and the rename, the edit guard, plugins, the database, provisioning, the design tools.',
+    folders: {
+      repository:
+        'reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers',
+      plugins:
+        'installing, checking and removing units: the plugin library and its checks (shape, order, surface, dev wiring), the rules a unit’s source keeps (boundaries, binding reads, thin routes and pages), and the examples',
+      gate: 'the gate and the test run: its steps, what a change reaches, Biome, the test database per checkout',
+      guard: 'the edit guard the agent hooks run: its tiers, rules and advice',
+      upgrade:
+        'the update check and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split',
+      setup:
+        'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
+      design:
+        'the UI and brand tools: the design lint, contrast, the design documents and their renderer, a brand being tried, the page identity, the UI build report',
+      deploy: 'the deploy bundle the deploy workflow packs, attaches and fetches',
+      database:
+        'migrations, the database roles, SQL helpers, the migration check, and the `with:` rule a package’s queries keep',
+      provision:
+        'creating what a deployment needs: Cloudflare resources and DNS, Neon, Resend, R2 uploads, tokens and secrets, the toml patches',
+      seed: 'the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events',
+      dev: 'local development: the tunnel and cloudflared, the agent replay and the tool egress report the app’s entries call',
+    },
+    rules: [
+      ...libRules(
+        'repository/',
+        ['manifest', 'kit-files', 'source-roots', 'repo-paths', 'module-exports', 'git-lib'],
+        ['json-format', 'toml-lite', 'yaml-lite']
+      ),
+      ...libRules(
+        'plugins/',
+        ['plugin-lib', 'plugin-shape', 'plugin-sort', 'plugin-surface', 'plugin-dev', 'units'],
+        ['examples-lib']
+      ),
+      [
+        `${TL}/surface.mjs`,
+        'plugins/surface.mjs',
+        'the plugin compatibility check (what the kit provides, what a plugin uses), not the manifest',
+      ],
+      [`${TL}/surface.d.mts`, 'plugins/surface.d.mts', 'with its module'],
+      [
+        `${TL}/binding-reads.mjs`,
+        'plugins/binding-reads.mjs',
+        'a rule a unit’s source keeps, shared with `plugin check`; not a design tool',
+      ],
+      [
+        `${TL}/thin-rules.mjs`,
+        'plugins/thin-rules.mjs',
+        'a rule a unit’s source keeps, shared with `plugin check`; not the edit guard',
+      ],
+      ...libRules('gate/', [
+        'gate-lib',
+        'gate-changed',
+        'gate-changed-git',
+        'test-plan',
+        'biome-run',
+        'test-db',
+      ]),
+      ...libRules('guard/', ['kit-guard-lib', 'kit-guard-rules']),
+      ...libRules('upgrade/', ['upgrade-lib', 'update-check-lib', 'egress-decision']),
+      [
+        `${TL}/guidance-split.mjs`,
+        'upgrade/guidance-split.mjs',
+        'splits guidance into its kit and app halves for the upgrader; the guard does not use it',
+      ],
+      [`${TL}/guidance-split.d.mts`, 'upgrade/guidance-split.d.mts', 'with its module'],
+      ...libRules('setup/', ['bootstrap-lib', 'rename-lib', 'dev-ports', 'dev-ai']),
+      [`${TL}/prereqs.sh`, 'setup/prereqs.sh'],
+      ...libRules('design/', [
+        'ui-lint',
+        'contrast',
+        'design-docs-lib',
+        'page-identity',
+        'svg-sanitize',
+        'ui-build-report',
+      ]),
+      [
+        `${TL}/markdown-lite.mjs`,
+        'design/markdown-lite.mjs',
+        'renders the design documents `/rf-design` writes; not a manifest reader',
+      ],
+      [`${TL}/markdown-lite.d.mts`, 'design/markdown-lite.d.mts', 'with its module'],
+      [
+        `${TL}/brand.mjs`,
+        'design/brand.mjs',
+        'a brand being tried (`docs/design/brand.css`); the design tools are its only callers',
+      ],
+      [`${TL}/brand.d.mts`, 'design/brand.d.mts', 'with its module'],
+      ...libRules('deploy/', ['bundle-lib']),
+      [
+        `${TL}/kit-with.mjs`,
+        'database/kit-with.mjs',
+        'the `with:` rule over a package’s `db.query` relations; not deploy',
+      ],
+      [`${TL}/kit-with.d.mts`, 'database/kit-with.d.mts', 'with its module'],
+      [`${WS}/lib/sql.ts`, 'database/sql.ts'],
+      [`${WS}/lib/migration-check.ts`, 'database/migration-check.ts'],
+      [
+        `${WS}/migrate.ts`,
+        'database/migrate.ts',
+        'a module the test and eval kits import; `bin/migrate.ts` runs it',
+      ],
+      [
+        `${WS}/db-roles.ts`,
+        'database/db-roles.ts',
+        'a module the test and eval kits import; `bin/db-roles.ts` runs it',
+      ],
+      [`${WS}/provision/`, 'provision/'],
+      [`${WS}/lib/seed.ts`, 'seed/seed.ts'],
+      [`${WS}/lib/seed-features.ts`, 'seed/seed-features.ts'],
+      [`${WS}/lib/seed-run-events.ts`, 'seed/seed-run-events.ts'],
+      [`${WS}/lib/agent-replay.ts`, 'dev/agent-replay.ts'],
+      [`${WS}/lib/tool-egress.ts`, 'dev/tool-egress.ts'],
+      [`${WS}/lib/cloudflared.mjs`, 'dev/cloudflared.mjs'],
+      [`${WS}/lib/cloudflared.d.mts`, 'dev/cloudflared.d.mts'],
+      [`${WS}/lib/tunnel-dev.mjs`, 'dev/tunnel-dev.mjs'],
+      [`${WS}/lib/tunnel-dev.d.mts`, 'dev/tunnel-dev.d.mts'],
+    ],
+    /**
+     * Files beside `src/`: each command at its fixed path, `bin/<name>`, named for what a person
+     * types (`kit-guard.mjs` → `bin/guard.mjs`). A command keeps its language: a `.ts` one runs
+     * under `tsx`, a `.sh` one under `bash`. Never imported by name: no `exports` key.
+     */
+    beside: {
+      ...binsOf('scripts', [
+        'bootstrap.mjs',
+        'bootstrap.sh',
+        'bundle.mjs',
+        'deployer.mjs',
+        'design-docs.mjs',
+        'design-lint.mjs',
+        'design-lint.d.mts',
+        'detach.sh',
+        'examples.mjs',
+        'gate.mjs',
+        'plugin-api-doc.mjs',
+        'plugin.mjs',
+        'release-check.mjs',
+        'release-check.d.mts',
+        'rename.mjs',
+        'security-sandbox.mjs',
+        'test.mjs',
+        'unit-doors.mjs',
+      ]),
+      'scripts/kit-guard.mjs': 'bin/guard.mjs',
+      'scripts/kit-update-check.mjs': 'bin/update-check.mjs',
+      ...binsOf(WS, [
+        'cf-provision.sh',
+        'cfld.mjs',
+        'check-ui-bundle.mjs',
+        'check-ui-bundle.d.mts',
+        'db-generate.ts',
+        'dev-db.mjs',
+        'dev-server.mjs',
+        'plugin-builds.mjs',
+        'provision.ts',
+        'test-db-connection.ts',
+        'test-db-prune.ts',
+        'tunnel-dev.mjs',
+        'wrangler-dev.mjs',
+      ]),
+    },
+    large: {},
+    single: {
+      deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
+    },
+  },
+
+  'kit-testkit': {
+    purpose:
+      'What tests are written against: the two front doors (`@testkit/integration`, `@testkit/unit`), the conformance suites an app runs over itself, the fixtures its tests build on, and the vitest setup files.',
+    folders: {
+      '': 'the two front doors a test imports (`integration`, `unit`), the register of real database handles they hand out, and the UI assembly with no app that `integration` offers',
+      conformance:
+        'the suites an app runs over its own composition: the database driver, the role matrix, the units’ hooks',
+      'conformance/platform': 'one suite per platform capability, run over the app’s platform',
+      'conformance/routes':
+        'one suite per route contract, run over the app’s routes, and their host',
+      fixtures:
+        'what the app’s own tests build on: the app under test, the database, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures',
+      setup:
+        'what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard',
+    },
+    rules: [
+      // The declared entries’ folder (`@testkit/*`): its files keep their names at the root.
+      [`${TK}/`, ''],
+      [`${TK}/conformance/`, 'conformance/'],
+      ...[
+        'test-app',
+        'entry-points',
+        'db',
+        'auth',
+        'roles',
+        'platform',
+        'request',
+        'source-files',
+        'ai',
+        'plugins',
+        'server-plugins',
+        'mcp',
+        'knowledge-facts',
+        'kit-name',
+        'fixture-agents',
+        'fixture-events',
+        'ui',
+      ].map(f => [`${TH}/${f}.ts`, `fixtures/${f}.ts`]),
+      [
+        `${TH}/isolation.ts`,
+        'setup/isolation.ts',
+        'which test files share a module registry, read by the app’s vitest config: setup, not a fixture',
+      ],
+      [`${TH}/latency.ts`, 'setup/latency.ts'],
+      [`${TH}/network-guard.ts`, 'setup/network-guard.ts'],
+      ['apps/web/tests/setup.ts', 'setup/setup.ts'],
+      ['apps/web/tests/api-setup.ts', 'setup/api-setup.ts'],
+      [
+        `${TH}/`,
+        '',
+        'the helpers the kit’s own tests use and an app’s do not: kit-internal, so each lands in `internal/`',
+      ],
+    ],
+    large: {
+      'conformance/routes':
+        'one suite per route contract plus their host, each run by the app’s route conformance test; split, they would be grouped by nothing but count',
+    },
+    single: {},
+  },
+
+  'kit-evals': {
+    purpose:
+      'The eval kit the app’s suites (`apps/evals/suites`) run on: targets over the app in-process, judges and scoring, datasets and corpora, spend and transcripts.',
+    folders: {
+      '': 'flat: the front door (`index`), the three targets (agents, chat, skills), the judges and their harness, scoring, datasets, corpora, retrieval, facts, providers, spend, transcripts, fixtures',
+    },
+    rules: [['apps/evals/kit/', '']],
+    large: {},
+    single: {},
+  },
 })
 
 // ---------------------------------------------------------------- placing a file
 
-const MODULE_EXT = /\.(?:d\.ts|tsx?|mts|cts|mjs|cjs|jsx?)$/
+const MODULE_EXT = /\.(?:d\.[cm]?ts|tsx?|mts|cts|mjs|cjs|jsx?)$/
 
 /**
  * The rule that places `file` in package `id`: its file rule, else the longest folder rule that

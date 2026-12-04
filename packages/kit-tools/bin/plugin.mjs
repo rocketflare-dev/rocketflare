@@ -1,0 +1,3898 @@
+#!/usr/bin/env node
+/**
+ * Install, upgrade, remove and audit plugins (D31, `docs/CONCEPTS.md` §16).
+ *
+ *   node packages/kit-tools/bin/plugin.mjs add <id|repo|path>[@ref] [--subdir <dir>] [--apply] [--local]
+ *   node packages/kit-tools/bin/plugin.mjs upgrade <id> [--to <ref>] [--from <ref>] [--apply]
+ *   node packages/kit-tools/bin/plugin.mjs remove <id> [--apply] [--archive]
+ *   node packages/kit-tools/bin/plugin.mjs list [--available] [--json] | check | export <id> <dir>
+ *
+ * A plugin is a separate git repository COPIED into an app — never installed from npm, exactly
+ * like the kit itself — so this script is the kit-upgrade machine pointed at a second kind of
+ * repository: mirror, read the notes, classify every path, translate through the same token map
+ * the rename used, write artifacts, and only then apply. `packages/kit-tools/src/repository/git-lib.mjs` is that shared
+ * pipeline and `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` is the pure half (the barrel lines, the file-root
+ * rules, the plan text).
+ *
+ * Three things it will not do, each because the alternative is silent damage:
+ *
+ *   - **never copy a migration.** A snapshot describes a whole cumulative schema, so importing a
+ *     foreign one teaches drizzle a current state that has never heard of the host's own tables.
+ *     The host generates its own with `pnpm db:generate` once the schema barrel line exists.
+ *   - **never write a resource id.** A binding a plugin declares gets its toml block with a
+ *     `<PLACEHOLDER>` id (`pnpm provision declarations`, run after an apply), so `pnpm dev` has it
+ *     at once; `pnpm provision cloudflare <env>` creates the resource and patches the id in. The
+ *     other toml edit is `run_worker_first` for a plugin declaring `publicSites`, which the parity
+ *     test demands before anything has been provisioned.
+ *   - **never apply without being asked.** Every command prints its plan and stops; `--apply` is a
+ *     second, deliberate run, which is the whole of decision 1's "installing a plugin is as
+ *     trusting as merging a pull request".
+ *
+ * Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror · 4 applied with rejects
+ * (work remains, not a failure) · 5 no plugin manifest at the source · 6 a requirement is unmet ·
+ * 7 the target path already exists. Zero dependencies, Node ≥ 24.
+ */
+import { spawnSync } from 'node:child_process'
+import { createHash } from 'node:crypto'
+import {
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  readlinkSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { formatWritten as formatWrittenIn, runBiome as runBiomeIn } from '../src/gate/biome-run.mjs'
+import { bindingNames } from '../src/plugins/binding-reads.mjs'
+import {
+  addBarrelLine,
+  addedByPlugins,
+  addPlanJson,
+  applyWorkerFirstAll,
+  archiveSql,
+  awaitsReprovision,
+  BARREL_KINDS,
+  BARRELS,
+  barrelLines,
+  buildPluginSurface,
+  CLAUDE_SETTINGS_FILE,
+  catalogueEntries,
+  catalogueJson,
+  catalogueReads,
+  checkRequirements,
+  classifyPluginFile,
+  claudeHookProblems,
+  coreEditsByFile,
+  coreLineOwner,
+  declaredToolEgress,
+  declaredTools,
+  declaresProperty,
+  declaresPublicSites,
+  declaresToolBuilder,
+  dependenciesToInstall,
+  dependencyClashes,
+  dependencyDelta,
+  deprecatedServerMembers,
+  describeClash,
+  describeClaudeHook,
+  droppedCrons,
+  egressProblems,
+  eventClashes,
+  floorOf,
+  governanceProblems,
+  hasBarrelLine,
+  hostFileProblems,
+  imagesBindingProblems,
+  isAppOwnedPath,
+  isolationEvidenceFollowing,
+  isVendored,
+  jsonKeyLine,
+  licenceTerms,
+  manifestCrons,
+  manifestPathProblems,
+  missingDependencies,
+  missingWorkerFirstPatterns,
+  newlyAddedDependencies,
+  nextAddedDependencies,
+  nextPluginMigrationTag,
+  ownedClaudeHooks,
+  PLUGIN_CATALOGUES,
+  PLUGIN_MANIFEST_FILE,
+  parseClaudeHookCommand,
+  parsePluginRequirement,
+  pinDeclaredRanges,
+  pluginAnchor,
+  pluginAppOwned,
+  pluginClaudeHooks,
+  pluginCodeDirectories,
+  pluginHostFiles,
+  pluginIdProblem,
+  pluginImportFindings,
+  pluginManifestProblems,
+  pluginPlatformProblems,
+  pluginRoots,
+  pluginSkillDirs,
+  pruneCrons,
+  pruneWorkerFirst,
+  removeBarrelLine,
+  removeSteps,
+  renderAddPlan,
+  renderCatalogue,
+  renderDependencyDelta,
+  renderDiagnostic,
+  renderList,
+  renderSteps,
+  repoDisplayName,
+  reprovisionStep,
+  reservedMountPaths,
+  resolveSubdir,
+  restoreWorkerFirst,
+  revertCoreEditsKeeping,
+  SKILLS_ROOT,
+  setClaudeHooks,
+  settleReprovision,
+  skillDirProblem,
+  skillFileProblems,
+  skillTarget,
+  stringConstants,
+  subHourlyCronProblem,
+  surfaceDirectories,
+  tableClashes,
+  tomlArrayExtent,
+  toolProblems,
+  undeclaredManifestEvents,
+  undeclaredSkillDirs,
+  unresolvedPluginImports,
+  uploadBodyProblems,
+  withoutDependencies,
+  workerExportNames,
+} from '../src/plugins/internal/plugin-lib.mjs'
+import {
+  deprecatedUses,
+  hashDrift,
+  missingFrom,
+  PLUGIN_LEDGER_FILE,
+  readLedger,
+  readPluginLedger,
+  usesDrift,
+  usesHashes,
+  usesOf,
+} from '../src/plugins/internal/surface.mjs'
+import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
+import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
+import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/units.mjs'
+import {
+  collectChanges,
+  dirtyTree,
+  ensureMirror,
+  makeGit,
+  makeWriter,
+  mirror,
+  mirrorDirFor,
+  newestReleases,
+  notesBetween,
+  PLUGIN_MIRROR_ROOT,
+  parseReleaseTag,
+  pluginReleaseTag,
+  repoReachable,
+} from '../src/repository/git-lib.mjs'
+import { hostKitVersion, pluginSurfaces, readManifest } from '../src/repository/manifest.mjs'
+import { containedPath, writePathProblem } from '../src/repository/repo-paths.mjs'
+import {
+  applyReplacements,
+  deriveNames,
+  isBinary,
+  isLicenceFile,
+} from '../src/setup/rename-lib.mjs'
+import {
+  compareVersions,
+  countLines,
+  parseNote,
+  splitDiff,
+  stripIndexLines,
+  translateBlock,
+} from '../src/upgrade/upgrade-lib.mjs'
+
+/** A bare `X.Y.Z`. There is no range language left anywhere in the plugin lifecycle. */
+const BARE_VERSION = /^\d+\.\d+\.\d+$/
+
+/**
+ * The kit's ledger, or a deliberate stop.
+ *
+ * `readLedger` answers null when `docs/plugin-surface.json` is absent or not a surface, and **a caller that treats null as "
+ * nothing is missing" has disabled its own check** — so every caller here turns it into a refusal
+ * that names the fix instead.
+ */
+function requireLedger() {
+  const ledger = readLedger(REPO_ROOT)
+  if (!ledger) {
+    stop(
+      1,
+      'error: docs/plugin-surface.json is missing or unreadable, so there is nothing to check a plugin',
+      'against. Run `node packages/kit-tools/bin/plugin-api-doc.mjs` and commit what it writes.'
+    )
+  }
+  return ledger
+}
+
+const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
+// The mirror location is shared with `scripts/release.mjs`, which fetches the same plugin
+// repositories to read their manifests — one clone, not two that take turns being stale.
+const WORK_DIR = PLUGIN_MIRROR_ROOT
+
+/** The host's own Biome (`packages/kit-tools/src/gate/biome-run.mjs`, shared with `kit:upgrade`). */
+const runBiome = (args, options) => runBiomeIn(REPO_ROOT, args, options)
+
+/** Set while a nested audit runs under `--json`, so stdout stays ONE document. */
+let muted = false
+const out = (...lines) => {
+  if (muted) return
+  for (const l of lines) process.stdout.write(`${l}\n`)
+}
+const warn = (...lines) => {
+  for (const l of lines) process.stderr.write(`${l}\n`)
+}
+const abs = rel => path.join(REPO_ROOT, rel)
+const { git, quiet: gitQuiet } = makeGit(REPO_ROOT)
+
+export const USAGE = `usage: node packages/kit-tools/bin/plugin.mjs <command> [options]
+
+  add <id|repo|path>[@ref]
+                          install a plugin. A bare ID is looked up in the published catalogue
+                          (list --available) at its newest release tag; a PATH is read directly
+                          (the authoring loop); a repo is mirrored under ${WORK_DIR}/. Prints the
+                          plan and stops.
+    --subdir <dir>        the plugin lives in a subdirectory of that repository
+    --apply               actually install it: copy, write the five barrel lines, add dependencies
+                          and record the surface
+    --local               record it in the git-ignored .rocketflare.local.json sidecar rather than
+                          in .rocketflare.json (implied in the kit itself)
+    --no-fetch            use the cached mirror as-is (offline)
+    --allow-dirty         install onto a tree with uncommitted changes
+
+  upgrade <id>            port the plugin's own later releases in, exactly as \`pnpm kit:upgrade\`,
+                          and move the host's dependencies to what the new release declares
+    --to <ref> / --from <ref> / --apply / --no-fetch / --allow-dirty
+    --rehearse <path|url> REHEARSAL: read the releases from this repository (a local checkout, an
+                          unpushed branch's fork) instead of the recorded repo. Never inferred; the
+                          record keeps its repo, and the stamp's history entry names the source
+    --continue           after an --apply that left rejects: once every *.rej is resolved and
+                          deleted, finish it — re-apply the idempotent parts and stamp the surface
+
+  remove <id>             uninstall: delete its directories, its barrel lines and its surface
+    --apply / --allow-dirty
+    --archive             first write a --custom migration copying its tables into schema 'archive'
+    --force-app-owned     with --apply, also delete files under the plugin's appOwned paths that
+                          you changed or added; without it such a removal stops
+
+  list                    the installed plugins, one line each
+    --available           instead, every plugin the published repositories hold at their newest
+                          tag (id, version, installed here or not, description) — read live,
+                          never cached; exit 3 when they cannot be reached. A commercial
+                          repository is listed only when your git credentials can read it
+  check                   audit every installed plugin; one line per failure, exit 1 on any.
+                          add --apply and upgrade --apply run it last, over the tree they wrote
+    --source              also as the plugin's SOURCE (its repository's host, or authored here):
+                          warn when scaffold.hashes no longer match the scaffold files (re-export
+                          before a release). Never in an app, where a differing file is its edit
+
+  export <id> <dir>       copy a plugin back out into a plugin repository checkout (authoring);
+                          its manifest records \`uses\` re-derived from the source, written to the
+                          release manifest AND the anchor copy in the tree, so the two agree.
+                          \`hashes\` (what it uses, from this kit's docs/ledger/plugin-entries.json)
+                          are refreshed only when the installed manifest already carries them
+    --hashes              record \`hashes\` even where the manifest has none (needs the kit's
+                          ledger; a release meant for a kit that publishes no ledger must not)
+    --no-hashes           drop \`hashes\` from the manifest
+    --in-place            instead of copying, rewrite \`uses\` and \`hashes\` in the installed
+                          manifest itself (a plugin authored or vendored here): export <id> --in-place
+
+  --json                  on add, upgrade, remove, check and list --available: the same facts as DATA rather than prose.
+                          Every step carries its kind — agent (a command plus the assertion that
+                          proves it) or human (a decision the tooling stops for) — so a human step
+                          is a field rather than a sentence somebody has to notice.
+
+  -h, --help
+
+Exit 0 ok · 1 error · 2 usage · 3 unreachable with no cached mirror · 4 applied with rejects ·
+5 no ${PLUGIN_MANIFEST_FILE} at the source · 6 a requirement is unmet · 7 the target path exists ·
+8 applied, but the tree fails \`plugin check\`.`
+
+export function parseArgs(argv) {
+  const args = {
+    command: null,
+    positional: [],
+    subdir: null,
+    to: null,
+    from: null,
+    rehearse: null,
+    source: false,
+    apply: false,
+    local: false,
+    archive: false,
+    forceAppOwned: false,
+    fetch: true,
+    allowDirty: false,
+    json: false,
+    continue: false,
+    available: false,
+    inPlace: false,
+    hashes: null,
+  }
+  const takesValue = {
+    '--subdir': 'subdir',
+    '--to': 'to',
+    '--from': 'from',
+    '--rehearse': 'rehearse',
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '-h' || a === '--help') return { help: true }
+    if (a in takesValue) {
+      const v = argv[++i]
+      if (!v || v.startsWith('-')) return { error: `${a} needs a value` }
+      args[takesValue[a]] = v
+      continue
+    }
+    if (a === '--apply') args.apply = true
+    else if (a === '--local') args.local = true
+    else if (a === '--archive') args.archive = true
+    else if (a === '--force-app-owned') args.forceAppOwned = true
+    else if (a === '--no-fetch') args.fetch = false
+    else if (a === '--allow-dirty') args.allowDirty = true
+    else if (a === '--continue') args.continue = true
+    else if (a === '--json') args.json = true
+    else if (a === '--available') args.available = true
+    else if (a === '--in-place') args.inPlace = true
+    else if (a === '--source') args.source = true
+    else if (a === '--hashes') args.hashes = true
+    else if (a === '--no-hashes') args.hashes = false
+    else if (a.startsWith('-')) return { error: `unknown option '${a}'` }
+    else if (!args.command) args.command = a
+    else args.positional.push(a)
+  }
+  if (!args.command) return { error: 'a command is required' }
+  return args
+}
+
+/** Thrown for every deliberate stop, so `main` has one exit path. */
+class Stop extends Error {
+  constructor(code, lines) {
+    super(lines[0] ?? 'stopped')
+    this.code = code
+    this.lines = lines
+  }
+}
+const stop = (code, ...lines) => {
+  throw new Stop(code, lines)
+}
+
+// ---------------------------------------------------------------- the host
+
+/** Everything about THIS checkout a command needs, read once. */
+function loadHost() {
+  const { manifest, isKit, sidecar, manifestPath, sidecarPath } = readManifest(REPO_ROOT)
+  if (!manifest) {
+    stop(
+      1,
+      'error: .rocketflare.json not found — a plugin is recorded as a surface in it, so there is',
+      'nowhere to record one. Run this from the root of a copy of the kit.'
+    )
+  }
+  // A copy's root package.json carries the APP's version (the rename restarts it at 0.1.0); the
+  // kit version lives in .rocketflare.json there. `hostKitVersion` is the one place that decides.
+  let kitVersion
+  try {
+    kitVersion = hostKitVersion(
+      { manifest, isKit },
+      JSON.parse(readFileSync(abs('package.json'), 'utf8')).version
+    )
+  } catch (error) {
+    stop(1, `error: ${error.message}`)
+  }
+  const names = manifest.app
+    ? deriveNames(manifest.app.slug, manifest.app.display, { domain: manifest.app.domain })
+    : null
+  const tracked = git(['ls-files']).trim().split('\n')
+  return {
+    manifest,
+    isKit,
+    sidecar,
+    manifestPath,
+    sidecarPath,
+    kitVersion,
+    names,
+    tracked,
+    label: manifest.app ? `${manifest.app.display} (${manifest.app.slug})` : 'the kit itself',
+    kitRepo: manifest.kit.repo,
+    plugins: pluginSurfaces(manifest),
+    sidecarIds: (sidecar?.surfaces ?? []).map(s => s.id),
+    presentSurfaces: manifest.surfaces.filter(s => existsSync(abs(s.anchor))).map(s => s.id),
+  }
+}
+
+/** The parsed manifest of every installed plugin but `exceptId`; an unreadable one is skipped. */
+function installedManifests(host, exceptId) {
+  return host.plugins.flatMap(p => {
+    if (p.id === exceptId || !existsSync(abs(p.anchor))) return []
+    try {
+      return [JSON.parse(readFileSync(abs(p.anchor), 'utf8'))]
+    } catch {
+      return []
+    }
+  })
+}
+
+/**
+ * The kit's own copy of `file` at the release this host records, in the host's names — read from
+ * the mirror `kit:upgrade` keeps (`.upgrade/kit.git`), never fetched. Null in the kit repository
+ * (its checkout is the kit, plugins and all) or when the mirror or the release is not there.
+ */
+function kitFileText(host, file) {
+  if (host.isKit) return null
+  const dir = path.join(REPO_ROOT, '.upgrade', 'kit.git')
+  if (!existsSync(dir)) return null
+  const kit = mirror(dir)
+  const ref = [host.manifest.kit?.commit, host.manifest.kit?.version].find(
+    r => typeof r === 'string' && r !== '' && kit.resolves(r)
+  )
+  if (!ref) return null
+  const shown = kit.tryShow(ref, file)
+  if (!shown.ok) return null
+  return host.names ? applyReplacements(shown.out, host.names).text : shown.out
+}
+
+/**
+ * Revert core edits a plugin no longer declares, keeping every line the host still owns: the
+ * kit's release carries it (a line the kit adopted after a plugin first wrote it), the kit reserves
+ * its path, or another installed plugin declares it. Returns the lines kept.
+ */
+function revertCoreEditsInFile(host, file, edits, others) {
+  const owner = coreLineOwner(file, {
+    kitText: kitFileText(host, file),
+    otherEdits: others.flatMap(o => o.coreEdits ?? []),
+  })
+  const r = revertCoreEditsKeeping(readFileSync(abs(file), 'utf8'), edits, owner)
+  writeFileSync(abs(file), r.text)
+  return r.kept
+}
+
+const wranglerTomls = () =>
+  ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml'].filter(f => existsSync(abs(f)))
+
+/** Both tomls through `transform`, in memory: a throw leaves every toml as it was. */
+const transformWranglerTomls = transform =>
+  wranglerTomls().map(f => [f, transform(readFileSync(abs(f), 'utf8'))])
+
+/** `transformWranglerTomls`, or stop with nothing written. */
+function transformWranglerTomlsOrStop(transform) {
+  try {
+    return transformWranglerTomls(transform)
+  } catch (error) {
+    stop(1, `error: ${error.message} Nothing has been written.`)
+  }
+}
+
+/** Both tomls with public-site routing restored, and the patterns `prefixes` need that they lost. */
+function restoreWranglerTomls(prefixes) {
+  const lost = new Set()
+  const routed = transformWranglerTomls(text => {
+    const restored = restoreWorkerFirst(text, prefixes)
+    for (const pattern of restored.lost) lost.add(pattern)
+    return restored.text
+  })
+  return { routed, lost: [...lost] }
+}
+
+/**
+ * Cron expressions no plugin upgrade or removal may take out of the tomls besides the kit's own
+ * (`KIT_CRONS`) and other plugins' (their manifests): those the kit's toml carries at the release
+ * this host records, and any of `candidates` an app domain's source names — a domain has no
+ * manifest, its expression is a key of its `scheduledTasks`, so a quoted literal is the record.
+ */
+function protectedCrons(host, candidates) {
+  const kept = new Set()
+  const kitToml = kitFileText(host, 'apps/web/wrangler.toml')
+  if (kitToml) for (const c of tomlCrons(kitToml)) kept.add(c)
+  if (candidates.length === 0) return [...kept]
+  let domains = []
+  try {
+    domains = readUnits(REPO_ROOT, { manifest: host.manifest }).filter(u => u.kind === 'domain')
+  } catch {
+    // No unit lists here: no domain can hold a cron either.
+  }
+  for (const file of domains.flatMap(d => d.files)) {
+    if (!existsSync(abs(file))) continue
+    const text = readFileSync(abs(file), 'utf8')
+    for (const c of candidates) if (text.includes(`'${c}'`) || text.includes(`"${c}"`)) kept.add(c)
+  }
+  return [...kept]
+}
+
+/** The expressions of a toml's `[triggers] crons`. */
+function tomlCrons(text) {
+  const extent = tomlArrayExtent(text, 'crons')
+  if (!extent) return []
+  const body = text.slice(extent.start, extent.end).replace(/#[^\n]*/g, '')
+  return [...body.matchAll(/"([^"]*)"/g)].map(x => x[1])
+}
+
+/** The crons a plugin stops declaring, net of everything that still needs them. */
+function cronsToDrop(host, before, after, others) {
+  const candidates = droppedCrons(before, after, { others })
+  if (candidates.length === 0) return []
+  return droppedCrons(before, after, { others, protectedCrons: protectedCrons(host, candidates) })
+}
+
+function writeWranglerTomls(routed) {
+  for (const [file, text] of routed) writeFileSync(abs(file), text)
+}
+
+/** The host's `.claude/settings.json` as text, or null when it is absent. */
+const readClaudeSettings = () =>
+  existsSync(abs(CLAUDE_SETTINGS_FILE)) ? readFileSync(abs(CLAUDE_SETTINGS_FILE), 'utf8') : null
+
+/**
+ * `.claude/settings.json` with plugin `id`'s hooks set to `hooks`, computed in memory — or a stop
+ * with nothing written, when the file is not JSON. `changed` is false when the bytes are the same.
+ */
+function plannedClaudeSettings(host, id, hooks) {
+  const before = readClaudeSettings()
+  if (before === null && hooks.length === 0)
+    return { before, after: null, changed: false, added: [], removed: [] }
+  try {
+    const r = setClaudeHooks(before, id, hooks, { installedIds: host.plugins.map(p => p.id) })
+    return { before, after: r.text, changed: r.text !== before, added: r.added, removed: r.removed }
+  } catch (error) {
+    stop(
+      1,
+      `error: ${CLAUDE_SETTINGS_FILE} cannot be read as JSON (${error instanceof Error ? error.message : String(error)}).`,
+      'Fix its syntax first — the plugin merges its Claude Code hooks into it. Nothing has been written.'
+    )
+  }
+}
+
+/** Write (or, for `after === null`, delete) the settings file a plan computed. */
+function writeClaudeSettings(plan) {
+  if (!plan.changed) return
+  if (plan.after === null) rmSync(abs(CLAUDE_SETTINGS_FILE), { force: true })
+  else writeInto(CLAUDE_SETTINGS_FILE, plan.after)
+}
+
+/** The settings change, as plan lines. */
+const renderClaudeSettingsChange = (plan, heading) =>
+  plan.changed
+    ? [
+        '',
+        `${heading} (${CLAUDE_SETTINGS_FILE}${plan.before === null ? ', created' : plan.after === null ? ', deleted — nothing else was in it' : ''})`,
+        ...plan.removed.map(h => `  - ${describeClaudeHook(h)}`),
+        ...plan.added.map(h => `  + ${describeClaudeHook(h)}`),
+      ]
+    : []
+
+/**
+ * The hook problems `add` and `upgrade` refuse: the manifest's own, plus a command naming a script
+ * the release does not ship at `skills/<dir>/<script>`.
+ */
+function claudeHookScriptProblems(manifest, has) {
+  return pluginClaudeHooks(manifest).flatMap(h => {
+    const parsed = parseClaudeHookCommand(h.command)
+    if (!parsed) return []
+    const file = `skills/${parsed.dir}/${parsed.script}`
+    return has(file) ? [] : [`claudeHooks.${h.event} runs ${file}, which the plugin does not ship`]
+  })
+}
+
+/** Each host file a manifest seeds, with whether it is there already — what the plan prints. */
+function hostSeeds(files) {
+  const targets = [...new Set(files.filter(f => f.role === 'seed').map(f => f.target))]
+  return targets.map(target => ({ target, state: existsSync(abs(target)) ? 'keep' : 'seed' }))
+}
+
+/** A host workspace package's `package.json`, or null. Never throws: a caller is reporting. */
+function readHostPackageJson(pkg) {
+  const file = abs(path.join(pkg, 'package.json'))
+  if (!existsSync(file)) return null
+  try {
+    return JSON.parse(readFileSync(file, 'utf8'))
+  } catch {
+    return null
+  }
+}
+
+/** The same file as TEXT, so a diagnostic can name the line a range actually sits on. */
+const readHostPackageJsonSource = pkg => {
+  const file = abs(path.join(pkg, 'package.json'))
+  return existsSync(file) ? readFileSync(file, 'utf8') : ''
+}
+
+/** The host `package.json` of every workspace package a manifest's `dependencies` names. */
+const packageJsonsFor = manifest =>
+  Object.fromEntries(
+    Object.keys(manifest?.dependencies ?? {}).map(pkg => [pkg, readHostPackageJson(pkg)])
+  )
+
+/** Each installed plugin's OWN declared dependencies, for peer-clash detection. */
+function installedDependencyDeclarations(host) {
+  return host.plugins
+    .filter(p => existsSync(abs(p.anchor)))
+    .map(p => {
+      try {
+        const m = JSON.parse(readFileSync(abs(p.anchor), 'utf8'))
+        return { id: p.id, dependencies: m.dependencies ?? {} }
+      } catch {
+        return { id: p.id, dependencies: {} }
+      }
+    })
+}
+
+function requireClean(args) {
+  if (args.allowDirty) return
+  const dirty = dirtyTree(REPO_ROOT)
+  if (dirty !== '') {
+    stop(
+      1,
+      'error: the git tree is not clean — commit or stash first so the install is one reviewable',
+      'diff (or pass --allow-dirty). `git status --short` shows:',
+      dirty
+    )
+  }
+}
+
+/**
+ * Write `.rocketflare.json` (or the sidecar) back.
+ *
+ * `JSON.stringify` does not produce the bytes Biome wants — it never collapses a short array onto
+ * one line — so the committed manifest is re-formatted afterwards, or the very commit an install
+ * produces fails `pnpm lint`. The sidecar is git-ignored, so Biome skips it (`useIgnoreFile`) and
+ * plain JSON is correct there.
+ */
+function writeManifestFile(file, data, { format }) {
+  writeFileSync(file, `${JSON.stringify(data, null, 2)}\n`)
+  if (!format) return
+  const r = runBiome(['format', '--write', path.relative(REPO_ROOT, file)], {
+    stdio: ['ignore', 'ignore', 'pipe'],
+  })
+  if (r.status !== 0) {
+    warn(
+      `note: could not run Biome on ${path.basename(file)} — run \`pnpm lint:fix\` before committing`
+    )
+  }
+}
+
+/** Add or replace a plugin surface, in the manifest or the sidecar. Returns the file written. */
+function recordSurface(host, surface, { local }) {
+  if (local) {
+    const sidecar = host.sidecar ?? { surfaces: [] }
+    sidecar.surfaces = [...(sidecar.surfaces ?? []).filter(s => s.id !== surface.id), surface]
+    writeManifestFile(host.sidecarPath, sidecar, { format: false })
+    return host.sidecarPath
+  }
+  const raw = JSON.parse(readFileSync(host.manifestPath, 'utf8'))
+  raw.surfaces = [...raw.surfaces.filter(s => s.id !== surface.id), surface]
+  writeManifestFile(host.manifestPath, raw, { format: true })
+  return host.manifestPath
+}
+
+function dropSurface(host, id) {
+  const written = []
+  if (host.sidecarIds.includes(id)) {
+    const sidecar = { ...host.sidecar, surfaces: host.sidecar.surfaces.filter(s => s.id !== id) }
+    writeManifestFile(host.sidecarPath, sidecar, { format: false })
+    written.push(host.sidecarPath)
+  }
+  const raw = JSON.parse(readFileSync(host.manifestPath, 'utf8'))
+  if (raw.surfaces.some(s => s.id === id)) {
+    raw.surfaces = raw.surfaces.filter(s => s.id !== id)
+    writeManifestFile(host.manifestPath, raw, { format: true })
+    written.push(host.manifestPath)
+  }
+  return written
+}
+
+const findSurface = (host, id) => {
+  const surface = host.plugins.find(s => s.id === id)
+  if (!surface) {
+    stop(
+      1,
+      `error: no plugin '${id}' is installed. \`pnpm plugin list\` shows:`,
+      ...renderList(host.plugins, { sidecarIds: host.sidecarIds }).map(l => `  ${l}`)
+    )
+  }
+  return surface
+}
+
+// ---------------------------------------------------------------- the source
+
+const pluginMirrorDir = repo => mirrorDirFor(repo, abs(WORK_DIR))
+
+/** `<repo|path>[@ref]`, without mistaking the `@` of `git@github.com:…` for a ref. */
+export function splitRef(spec) {
+  if (existsSync(spec)) return { target: spec, ref: null }
+  const at = spec.lastIndexOf('@')
+  const tail = spec.slice(at + 1)
+  if (at > 0 && !tail.includes('/') && !tail.includes(':')) {
+    return { target: spec.slice(0, at), ref: tail }
+  }
+  return { target: spec, ref: null }
+}
+
+const IGNORED_DIRS = new Set(['.git', 'node_modules', 'dist', '.wrangler', '.upgrade'])
+
+function walk(root, prefix = '') {
+  const found = []
+  for (const entry of readdirSync(path.join(root, prefix), { withFileTypes: true })) {
+    const rel = prefix === '' ? entry.name : `${prefix}/${entry.name}`
+    if (entry.isDirectory()) {
+      if (!IGNORED_DIRS.has(entry.name)) found.push(...walk(root, rel))
+    } else if (entry.isFile()) found.push(rel)
+  }
+  return found.sort()
+}
+
+/**
+ * A plugin's tree, from a working directory or from a bare mirror, behind one seam:
+ * `{ files(), read(rel), repo, ref, commit }` with `read` answering BYTES.
+ *
+ * A local path is read directly and never mirrored — that is the authoring loop
+ * (`pnpm plugin add ../rocketflare-plugin-approvals --local`, edit in place, `plugin export`), and
+ * a mirror there would serve the last commit rather than the edit being tested. A local path with
+ * `@ref` is the exception: the ref is what was asked for, so it is mirrored and read at that ref.
+ */
+function openSource(spec, args) {
+  const { target, ref } = splitRef(spec)
+  const subdir = (args.subdir ?? '').replace(/^\/|\/$/g, '')
+  // Its working tree holds whatever is checked out: read there, a ref would be ignored and the
+  // plan would name a release it never read.
+  if (existsSync(target) && statSync(target).isDirectory() && !ref) {
+    const root = path.resolve(target, subdir)
+    if (!existsSync(root)) stop(1, `error: ${root} does not exist`)
+    const { quiet } = makeGit(path.resolve(target))
+    const head = quiet(['rev-parse', 'HEAD'])
+    return {
+      kind: 'local',
+      origin: path.resolve(target),
+      remote: quiet(['remote', 'get-url', 'origin']).out.trim() || null,
+      subdir,
+      ref: null,
+      commit: head.ok ? head.out.trim() : null,
+      files: () => walk(root),
+      read: rel => readFileSync(path.join(root, rel)),
+      has: rel => existsSync(path.join(root, rel)),
+    }
+  }
+  // A local repository is mirrored by its absolute path: the mirror's `origin` is resolved from
+  // inside the mirror, where a relative path would name something else.
+  const repo = existsSync(target) ? path.resolve(target) : target
+  const m = ensureMirror(repo, pluginMirrorDir(repo), {
+    fetch: args.fetch,
+    cwd: REPO_ROOT,
+    warn,
+  })
+  const full = p => (subdir === '' ? p : `${subdir}/${p}`)
+  // Per-plugin tags (#181) are named for the plugin's id, which the directory usually is; a root
+  // plugin, or a directory named otherwise, is asked of its manifest on the default branch.
+  const id = pluginIdIn(m, subdir, full(PLUGIN_MANIFEST_FILE))
+  const at =
+    m.releaseRef(id, ref) ?? m.latestTagFor(id, { manifest: full(PLUGIN_MANIFEST_FILE) }) ?? 'HEAD'
+  if (!m.resolves(at)) stop(1, `error: '${at}' is not in ${target}`)
+  return {
+    kind: 'git',
+    origin: target,
+    remote: target,
+    subdir,
+    ref: at,
+    commit: m.commitOf(at),
+    mirror: m,
+    files: () => m.listFiles(at, subdir).map(p => (subdir === '' ? p : p.slice(subdir.length + 1))),
+    read: rel => m.showRaw(at, full(rel)),
+    has: rel => m.tryShow(at, full(rel)).ok,
+  }
+}
+
+/**
+ * The plugin id its own `<id>-vX.Y.Z` release tags would carry: the directory's name when it is a
+ * valid id, else the `id` of the manifest at the mirror's HEAD, else null (lockstep tags only).
+ */
+function pluginIdIn(m, subdir, manifestPath) {
+  const dirName = subdir.split('/').at(-1) ?? ''
+  if (/^[a-z][a-z0-9-]*$/.test(dirName)) return dirName
+  const shown = m.tryShow('HEAD', manifestPath)
+  if (!shown.ok) return null
+  try {
+    const id = JSON.parse(shown.out)?.id
+    return typeof id === 'string' && /^[a-z][a-z0-9-]*$/.test(id) ? id : null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Bytes → the text that lands in the host, translated when the host has been renamed. A licence
+ * file (`rel`, the path inside the plugin) is never translated: it is legal text naming its
+ * licensor, and the rename would put the app's name on it.
+ */
+function materialise(buffer, names, rel) {
+  if (isBinary(buffer)) return buffer
+  if (rel && isLicenceFile(rel)) return buffer
+  const text = buffer.toString('utf8')
+  return names ? applyReplacements(text, names).text : text
+}
+
+function writeInto(rel, content) {
+  const file = containedPath(REPO_ROOT, rel)
+  mkdirSync(path.dirname(file), { recursive: true })
+  writeFileSync(file, content)
+}
+
+/**
+ * Stop, before a single byte moves, if any path a manifest or a release steers is one this command
+ * may not touch: a manifest path outside the plugin or the repository, or a target that passes
+ * through a symlink. Each `targets` entry is a repo-relative path about to be written or removed.
+ */
+function refuseUnsafePaths(id, manifests, targets) {
+  const lines = manifests
+    .flatMap(m => manifestPathProblems(m, id))
+    .map(p => `  ${p.field}: ${p.path} ${p.problem}`)
+  if (lines.length === 0) {
+    for (const rel of new Set(targets)) {
+      const problem = writePathProblem(REPO_ROOT, rel)
+      if (problem) lines.push(`  ${rel} ${problem}`)
+    }
+  }
+  if (lines.length === 0) return
+  stop(
+    1,
+    `error: ${id} names paths this command may not touch:`,
+    ...lines,
+    '',
+    `A plugin writes only inside its own roots (${pluginRoots(id).join(', ')}), its declared`,
+    'skills and the core edits it declares, never through a symlink. Nothing has been written.'
+  )
+}
+
+/** Every repo-relative path `add` or `upgrade` writes for one manifest, the release's files aside. */
+const manifestWriteTargets = m => [
+  ...coreEditsByFile(m).keys(),
+  ...Object.keys(m.dependencies ?? {}).map(pkg => `${pkg}/package.json`),
+]
+
+// ---------------------------------------------------------------- add
+
+/** The "## Verify" section of the note that matches this version, or of the newest one. */
+function verifyText(source, version) {
+  const candidates = source.has(`docs/upgrades/${version}.md`)
+    ? [`docs/upgrades/${version}.md`]
+    : []
+  for (const f of source.files()) {
+    if (/^docs\/upgrades\/\d+\.\d+\.\d+\.md$/.test(f) && !candidates.includes(f)) candidates.push(f)
+  }
+  for (const f of candidates.slice(0, 1)) {
+    const parsed = parseNote(source.read(f).toString('utf8'))
+    const body = parsed?.body.split('## Verify')[1]?.trim()
+    if (body) return body
+  }
+  return null
+}
+
+function cmdAdd(args, host) {
+  const spec = args.positional[0]
+  if (!spec) stop(2, 'error: add needs a repository or a path', '', USAGE)
+  if (args.apply) requireClean(args)
+
+  const resolved = isBareId(spec) ? resolveBareId(spec, args) : null
+  if (resolved) {
+    if (!args.json) out(`${spec} → ${resolved.spec} --subdir ${resolved.subdir || '.'}`)
+    args.subdir = resolved.subdir
+  }
+  const source = openSource(resolved?.spec ?? spec, args)
+  if (!source.has(PLUGIN_MANIFEST_FILE)) {
+    stop(
+      5,
+      `error: no ${PLUGIN_MANIFEST_FILE} at ${source.origin}${source.subdir ? `/${source.subdir}` : ''}` +
+        `${source.ref ? ` (${source.ref})` : ''}.`,
+      'That file is what makes a repository a plugin: it declares the id, the version, the oldest',
+      'kit it supports (minKit), the host surface it uses, and everything the host has to place',
+      'for it (bindings, crons, vars).'
+    )
+  }
+  const m = JSON.parse(source.read(PLUGIN_MANIFEST_FILE).toString('utf8'))
+  const idProblem = pluginIdProblem(m.id)
+  if (idProblem) stop(1, `error: ${idProblem}`)
+  const repo = m.repo ?? source.remote
+  if (!repo) {
+    stop(
+      1,
+      `error: ${PLUGIN_MANIFEST_FILE} declares no "repo", and ${source.origin} has no git remote.`,
+      'A plugin you cannot fetch again cannot be upgraded, so the surface has nowhere to point.'
+    )
+  }
+  // The flag somebody TYPED wins over the manifest, which wins over where the source was opened.
+  // `??` here read the manifest first and fell through only on nullish — so a plugin shipping
+  // `"subdir": ""`, which every root-level plugin does, beat an explicit `--subdir` and recorded a
+  // root-relative surface. Nothing failed at install; the next `plugin upgrade` diffed against that
+  // path and found the plugin nowhere.
+  const subdir = resolveSubdir({ flag: args.subdir, manifest: m.subdir, source: source.subdir })
+  const vendored = isVendored({ repo, subdir }, host.kitRepo)
+
+  // Every path, and the refusal that is the whole point of classifying them.
+  const skills = pluginSkillDirs(m)
+  const hostFiles = pluginHostFiles(m)
+  const files = source
+    .files()
+    .map(p => ({ path: p, ...classifyPluginFile(p, m.id, { skills, hostFiles }) }))
+  // Claude Code hooks run on the developer's machine, inside their coding agent, so the command is
+  // held to one shape — a script this plugin ships in a declared skill — and refused otherwise.
+  // Host files must land in the plugin's own namespaced host roots.
+  const seamProblems = [
+    ...claudeHookProblems(m),
+    ...claudeHookScriptProblems(m, rel => source.has(rel)),
+    ...hostFileProblems(m),
+    ...hostFiles
+      .filter(e => !files.some(f => f.role === 'seed' && f.hostFile === e.path))
+      .map(e => `hostFiles from ${JSON.stringify(e.from)} matches no file in the plugin`),
+  ]
+  if (seamProblems.length > 0) {
+    stop(
+      1,
+      `error: ${m.id} declares hooks or host files this kit cannot install:`,
+      ...seamProblems.map(p => `  ${p}`),
+      '',
+      'That is a bug in the plugin. Nothing has been written.'
+    )
+  }
+
+  const refused = files.filter(f => f.role === 'refused')
+  if (refused.length > 0) {
+    stop(
+      1,
+      `error: ${refused.length} file(s) in this plugin write outside its own roots:`,
+      ...refused.map(f => `  ${f.path}`),
+      '',
+      `A plugin owns ${pluginRoots(m.id).join(', ')} and nothing else — that is what makes an`,
+      'install reversible by deleting a directory — plus the skills its manifest declares',
+      '(skills/<dir>/ → .claude/skills/<dir>/) and the host files it seeds ("hostFiles").',
+      'This is a bug in the plugin, not in your tree.'
+    )
+  }
+
+  // A skill is read by Claude Code on its NAME and DESCRIPTION alone, so one that is misnamed or
+  // undescribed is not a cosmetic fault: it is a skill that never triggers, or one that answers to
+  // another plugin's name. Refused here, before anything is copied.
+  const skillProblems = skills.flatMap(dir => {
+    const prefix = skillDirProblem(m.id, dir)
+    if (prefix) return [prefix]
+    const file = `skills/${dir}/SKILL.md`
+    return skillFileProblems(dir, source.has(file) ? source.read(file).toString('utf8') : null)
+  })
+  if (skillProblems.length > 0) {
+    stop(
+      1,
+      `error: ${m.id} declares skills this kit cannot install:`,
+      ...skillProblems.map(p => `  ${p}`),
+      '',
+      'That is a bug in the plugin. Nothing has been written.'
+    )
+  }
+
+  // A binding type provisioning cannot create is refused HERE rather than at `provision
+  // cloudflare`, which runs days later and for somebody else: a plugin declaring one would install
+  // cleanly, deploy, and 503 on its first request to whatever reads it off `Cloudflare.Env`.
+  const platformProblems = pluginPlatformProblems(m)
+  if (platformProblems.length > 0) {
+    stop(
+      1,
+      `error: ${m.id} declares platform resources this kit cannot provision:`,
+      ...platformProblems.map(p => `  ${p}`),
+      '',
+      'That is a bug in the plugin. Nothing has been written.'
+    )
+  }
+
+  const anchorPath = pluginAnchor(m)
+  refuseUnsafePaths(
+    m.id,
+    [m],
+    [
+      ...files
+        .filter(f => f.role === 'copy' || f.role === 'note' || f.role === 'seed')
+        .map(f => f.target),
+      anchorPath,
+      ...manifestWriteTargets(m),
+      ...(pluginClaudeHooks(m).length > 0 ? [CLAUDE_SETTINGS_FILE] : []),
+    ]
+  )
+
+  // Target collisions. Both halves matter: a directory that is already there, and an id already
+  // recorded — the second is how a re-run of `--apply` would otherwise silently reinstall.
+  if (host.plugins.some(s => s.id === m.id)) {
+    stop(
+      7,
+      `error: plugin '${m.id}' is already installed — \`pnpm plugin upgrade ${m.id}\` moves it forward`
+    )
+  }
+  // A skill directory that is already there belongs to the kit (`rf-*`), to another plugin or to
+  // the person — and an install that overwrote it could not be undone by `remove`.
+  const collisions = [...pluginRoots(m.id), ...skills.map(skillTarget)].filter(r =>
+    existsSync(abs(r))
+  )
+  if (collisions.length > 0) {
+    stop(7, `error: these directories already exist:`, ...collisions.map(r => `  ${r}`))
+  }
+
+  // **The compatibility answer, computed BEFORE a single byte is copied.** `m.uses` is what this
+  // plugin names of the host surface — derived from its own imports by its release, never typed by
+  // an author — and the ledger is what this kit provides. The difference is a set difference over
+  // strings: it cannot throw, and whatever is missing names itself and carries its replacement.
+  const problems = checkRequirements({
+    requires: m.requires,
+    minKit: floorOf(m),
+    uses: m.uses,
+    ledger: requireLedger(),
+    kitVersion: host.kitVersion,
+    presentSurfaces: host.presentSurfaces,
+    installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
+    vendored,
+  })
+
+  // A dependency this plugin wants at a range the host — or another installed plugin — already
+  // pins differently. `pnpm add` would overwrite it without a word, and `package.json` is `manual`
+  // in `.rocketflare.json`, so no kit upgrade ever reconciles it. It WARNS rather than refusing (a
+  // clash is often the intended change) and is surfaced as a HUMAN step, which is where the
+  // taxonomy makes a decision unmissable.
+  problems.push(...imagesBindingProblems(m, installedManifests(host)))
+  // A plugin never edits a kit file: `coreEdits` is refused by name, before anything is copied, and
+  // a malformed `dev` block with it — the rest of the manifest is `plugin check`'s, at the end.
+  for (const p of pluginManifestProblems(m)) {
+    if (p.field === 'coreEdits' || p.field === 'dev' || p.field.startsWith('dev.')) {
+      problems.push(`${p.field}: ${p.problem} — ${p.fix}`)
+    }
+  }
+  // The app's own domains share every namespace with plugins: an id or a table a domain already
+  // holds is refused here, before anything is copied (docs/CONCEPTS.md §17).
+  for (const f of incomingPluginFindings(REPO_ROOT, m, { kitManifest: host.manifest })) {
+    problems.push(`${f.problem} — ${f.fix}`)
+  }
+  const clashes = dependencyClashes(m, {
+    packageJsons: packageJsonsFor(m),
+    installed: installedDependencyDeclarations(host),
+  })
+  // The recorded hashes against this kit's plugin ledger (`hashDrift`): a used row that is gone
+  // stops the install; a changed shape is a warning naming what changed. A manifest with no
+  // `hashes` (every release exported before they were recorded), or a host with no plugin ledger
+  // (a copy), is compared by name only, above.
+  const hashWarnings = []
+  const drift = hashDrift(m.uses, m.hashes, readPluginLedger(REPO_ROOT))
+  for (const g of drift.missing) {
+    problems.push(`${g.entry} :: ${g.symbol} has no row in this kit's ledger — it is gone`)
+  }
+  for (const c of drift.changed) {
+    const what = [...(c.own ? ['its own signature'] : []), ...c.through.map(k => `${k}`)]
+    hashWarnings.push(
+      `${c.entry} :: ${c.symbol} changed since the plugin was exported (${what.join('; ')}) — compatible only if this kit's release notes say so`
+    )
+  }
+  if (drift.goneRefs.length > 0) {
+    hashWarnings.push(`built against types this kit no longer has: ${drift.goneRefs.join(', ')}`)
+  }
+  // By name, hashes recorded or not: a published release is told what it uses that is deprecated.
+  for (const d of deprecatedUses(m.uses, readPluginLedger(REPO_ROOT))) {
+    hashWarnings.push(`${d.entry} :: ${d.symbol} is deprecated${d.use ? ` — use ${d.use}` : ''}`)
+  }
+
+  const byRoot = {}
+  for (const root of [...pluginRoots(m.id), ...skills.map(skillTarget)]) {
+    byRoot[root] = files.filter(f => f.role === 'copy' && f.root === root).length
+  }
+  const local = args.local || host.isKit
+  const barrels = BARREL_KINDS.filter(k => files.some(f => f.path === BARRELS[k].half(m.id)))
+  const seeds = hostSeeds(files)
+  const settings = plannedClaudeSettings(host, m.id, pluginClaudeHooks(m))
+  const plan = {
+    manifest: m,
+    source: { repo, subdir, ref: source.ref, commit: source.commit },
+    host: {
+      label: host.label,
+      kitVersion: host.kitVersion,
+      recordsIn: local ? path.basename(host.sidecarPath) : path.basename(host.manifestPath),
+      translated: Boolean(host.names),
+    },
+    vendored,
+    problems,
+    hashWarnings,
+    clashes,
+    files,
+    byRoot,
+    barrels,
+    hostSeeds: seeds,
+    settingsExists: settings.before !== null,
+    verify: verifyText(source, m.version),
+  }
+  if (args.json) out(JSON.stringify(addPlanJson(plan), null, 2))
+  else out(...renderAddPlan(plan))
+
+  if (problems.length > 0) {
+    warn('', `error: ${problems.length} requirement(s) unmet — nothing written.`)
+    return 6
+  }
+  if (!args.apply) {
+    if (!args.json) out('', 'Nothing written. Read the plan, then re-run with --apply to install.')
+    return 0
+  }
+
+  // --- apply
+  // Computed before the first copy: a toml with no array to rewrite must stop an install whole.
+  const routed = declaresPublicSites(m) ? transformWranglerTomlsOrStop(applyWorkerFirstAll) : []
+  let written = 0
+  const targets = []
+  for (const f of files) {
+    if (f.role !== 'copy' && f.role !== 'note') continue
+    writeInto(f.target, materialise(source.read(f.path), host.names, f.path))
+    targets.push(f.target)
+    written += 1
+  }
+  // Host files: only where nothing is there. A file the developer already has — from an earlier
+  // install, or their own — is theirs, and is never overwritten.
+  const seededTargets = []
+  for (const f of files) {
+    if (f.role !== 'seed' || existsSync(abs(f.target))) continue
+    writeInto(f.target, materialise(source.read(f.path), host.names, f.path))
+    seededTargets.push(f.target)
+  }
+  writeClaudeSettings(settings)
+  // **The anchor is a COPY, not a second thing an author keeps in step.** It used to be a file the
+  // plugin shipped alongside its release manifest, and the two drifted the moment a release stamped
+  // one and not the other: every install of `analytics` 2.0.1 then failed the audit with "plugin.json
+  // says X and the surface says Y", over code that was perfectly correct. Writing it from the source
+  // manifest here makes that state unrepresentable.
+  writeInto(anchorPath, materialise(source.read(PLUGIN_MANIFEST_FILE), host.names))
+  if (!targets.includes(anchorPath)) targets.push(anchorPath)
+  for (const kind of barrels) {
+    const file = abs(BARRELS[kind].file)
+    writeFileSync(file, addBarrelLine(readFileSync(file, 'utf8'), kind, m.id))
+  }
+  // A plugin's dev wiring is its manifest's `dev` block, read by the kit at start-up: no core file
+  // is written. A manifest declaring `coreEdits` was refused above.
+  writeWranglerTomls(routed)
+  // Said again at the moment it happens, not only in the plan: `pnpm add` is about to overwrite
+  // the range, and stderr is what a log keeps.
+  for (const c of clashes) warn(`warning: ${describeClash(c)}`)
+  const addedDependencies = installDependencies(m, 'add')
+  const formatted = formatWritten([
+    // Skills are markdown for an agent, not code Biome formats.
+    ...targets.filter(t => !t.startsWith(SKILLS_ROOT)),
+    ...seededTargets,
+    ...barrels.map(k => BARRELS[k].file),
+  ])
+  const recordedIn = recordSurface(
+    host,
+    buildPluginSurface(m, {
+      repo,
+      subdir,
+      commit: source.commit,
+      at: new Date().toISOString().slice(0, 10),
+      addedDependencies,
+    }),
+    { local }
+  )
+  out(
+    '',
+    `✔ ${written} file(s) copied${host.names ? ' and translated' : ''}`,
+    `✔ ${barrels.length} barrel line(s) written`,
+    ...(seeds.length > 0
+      ? [
+          `✔ host files: ${seededTargets.length} seeded, ${seeds.filter(s => s.state === 'keep').length} kept (already there) — yours from now on`,
+        ]
+      : []),
+    ...(settings.changed
+      ? [`✔ ${settings.added.length} Claude Code hook(s) merged into ${CLAUDE_SETTINGS_FILE}`]
+      : []),
+    ...(routed.length > 0
+      ? ['✔ run_worker_first and not_found_handling set in both tomls for public sites']
+      : []),
+    ...(formatted ? [`✔ ${formatted}`] : []),
+    `✔ surface '${m.id}' recorded in ${path.relative(REPO_ROOT, recordedIn)}`,
+    ...writeDeclarations(m),
+    '',
+    'Now work the steps above — the schema migration first; nothing else can run until the tables',
+    'exist. Each AGENT step names the assertion that proves it; each HUMAN step is a decision.'
+  )
+  return auditAfterApply(args)
+}
+
+/**
+ * The plugin's toml declarations — binding blocks with placeholder ids, crons, vars — through the
+ * one writer provisioning uses (`pnpm provision declarations`), so a plugin's KV and R2 work under
+ * `pnpm dev` the moment it lands instead of 503ing until someone hand-writes a block. Best-effort:
+ * a host without the provisioning scripts (or a failure) is a note with the command to run.
+ */
+/**
+ * The egress value check's report: `apps/web/scripts/tool-egress.ts` calls every unit's
+ * `tools(ctx)` with a stub context under tsx and prints one JSON document. `null` when it cannot
+ * run here (no script, no tsx, a crash) — the caller then reads every plugin statically.
+ */
+function readToolEgressReport() {
+  if (!existsSync(abs('apps/web/scripts/tool-egress.ts'))) return null
+  const r = spawnSync('pnpm', ['--dir', 'apps/web', 'exec', 'tsx', 'scripts/tool-egress.ts'], {
+    cwd: REPO_ROOT,
+    stdio: ['ignore', 'pipe', 'pipe'],
+    encoding: 'utf8',
+  })
+  if (r.error || r.status !== 0) return null
+  try {
+    const report = JSON.parse(r.stdout)
+    return Array.isArray(report?.tools) && Array.isArray(report?.unreadable) ? report : null
+  } catch {
+    return null
+  }
+}
+
+function writeDeclarations(m) {
+  const declares = ['bindings', 'crons', 'vars'].some(k => (m[k] ?? []).length > 0)
+  if (!declares) return []
+  if (!existsSync(abs('packages/kit-tools/bin/provision.ts'))) return []
+  const r = spawnSync(
+    'pnpm',
+    [
+      '--dir',
+      'apps/web',
+      'exec',
+      'tsx',
+      '../../packages/kit-tools/bin/provision.ts',
+      'declarations',
+    ],
+    {
+      cwd: REPO_ROOT,
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }
+  )
+  if (r.error || r.status !== 0) {
+    warn(
+      `note: the plugin's bindings, crons and vars are not in the tomls yet — run \`pnpm provision declarations\`.`
+    )
+    return []
+  }
+  return [
+    '✔ bindings (placeholder ids), crons and vars written to both tomls — `/rf-provision` fills the ids',
+  ]
+}
+
+/**
+ * `plugin check` over the tree an `--apply` just wrote — the last step of `add` and `upgrade`.
+ *
+ * The audit's findings (imports past the declared entries, namespacing, a table two plugins
+ * declare) are invisible to the compiler and to the tests: an undeclared import compiles, and only
+ * breaks at the NEXT upgrade. So they are checked where they can still be acted on — the moment
+ * the plugin lands — rather than in every commit's gate. The files stay written either way: a
+ * failure names the file, the line and the edit, and `pnpm plugin remove` undoes the install.
+ */
+function auditAfterApply(args) {
+  out('', '— pnpm plugin check —')
+  muted = Boolean(args.json)
+  let code
+  try {
+    code = cmdCheck({ ...args, json: false, pendingMigrations: true }, loadHost())
+  } finally {
+    muted = false
+  }
+  if (code === 0) return 0
+  warn(
+    '',
+    'error: written, but the tree fails `pnpm plugin check`' +
+      (args.json ? ' — run it for the findings.' : ' (above).') +
+      ' Fix what it names, or `pnpm plugin remove` the plugin.'
+  )
+  return 8
+}
+
+/**
+ * Biome over what was just written — a translated plugin file is not formatted for the app's
+ * names (`formatWritten` in `packages/kit-tools/src/gate/biome-run.mjs`, which `kit:upgrade` runs too).
+ */
+const formatWritten = paths => formatWrittenIn(REPO_ROOT, paths, { warn })
+
+/**
+ * Dependencies are the HOST's: a plugin declares them, the host installs them into its own
+ * packages. `remove` deliberately only PRINTS the inverse — `pnpm remove` on a package something
+ * else has meanwhile started importing is a broken build that re-running the command cannot undo.
+ */
+function installDependencies(m, verb) {
+  if (verb !== 'add') {
+    for (const [pkg, deps] of Object.entries(m.dependencies ?? {})) {
+      const names = Object.keys(deps ?? {})
+      if (names.length > 0) out(`  pnpm --dir ${pkg} remove ${names.join(' ')}`)
+    }
+    return
+  }
+  // Only what the host does not already hold inside the declared range — re-adding the rest would
+  // let `pnpm add` move an operator's pin, and makes a re-run write nothing. Returns what the host
+  // did not declare at all before, for the surface's `addedDependencies`.
+  const packageJsons = packageJsonsFor(m)
+  const install = dependenciesToInstall(m, packageJsons)
+  changeDependencies(install)
+  return newlyAddedDependencies(install, packageJsons)
+}
+
+/**
+ * The one place a host `package.json` is changed for a plugin — `add` and `upgrade` both.
+ *
+ * `remove` (per package, names) is dropped by editing the file; `install` (per package, name →
+ * range) goes through `pnpm add` and then has the DECLARED range written back, because `pnpm add
+ * name@^2.2.4` saves `^<resolved>` (`^2.3.0` once 2.3.0 is out), not what the plugin asked for.
+ * Then ONE `pnpm install --no-frozen-lockfile` re-keys the lockfile to what the files now say —
+ * `--no-frozen-lockfile` because CI sets frozen by default and this run is, by definition, the one
+ * changing the lockfile; the resolved versions stay. Nothing to do runs nothing.
+ */
+function changeDependencies(install = {}, remove = {}) {
+  let rekey = false
+  for (const [pkg, names] of Object.entries(remove)) {
+    if (names.length === 0) continue
+    const file = abs(path.join(pkg, 'package.json'))
+    const before = readFileSync(file, 'utf8')
+    const after = withoutDependencies(before, names)
+    if (after === before) continue
+    out(`  ${pkg}/package.json: remove ${names.join(' ')}`)
+    writeFileSync(file, after)
+    rekey = true
+  }
+  for (const [pkg, deps] of Object.entries(install)) {
+    const specs = Object.entries(deps).map(([n, v]) => `${n}@${v}`)
+    if (specs.length === 0) continue
+    out(`  pnpm --dir ${pkg} add ${specs.join(' ')}`)
+    const r = spawnSync('pnpm', ['--dir', pkg, 'add', ...specs], {
+      cwd: REPO_ROOT,
+      stdio: 'inherit',
+    })
+    if (r.status !== 0)
+      stop(1, `error: \`pnpm --dir ${pkg} add\` failed — install it yourself, then re-run`)
+    const file = abs(path.join(pkg, 'package.json'))
+    const before = readFileSync(file, 'utf8')
+    const after = pinDeclaredRanges(before, deps)
+    if (after === before) continue
+    writeFileSync(file, after)
+    rekey = true
+  }
+  if (!rekey) return
+  out('  pnpm install --no-frozen-lockfile   # the lockfile, in step with the declared ranges')
+  const i = spawnSync('pnpm', ['install', '--no-frozen-lockfile'], {
+    cwd: REPO_ROOT,
+    stdio: 'inherit',
+  })
+  if (i.status !== 0)
+    stop(1, '`pnpm install` failed after changing package.json — run it yourself, then re-run')
+}
+
+// ---------------------------------------------------------------- upgrade
+
+/** The frontmatter fields a PLUGIN note may carry beyond the kit's own. */
+const PLUGIN_NOTE_FIELDS = [
+  'requires_kit',
+  'requires_plugins',
+  'migrations',
+  'data_migrations',
+  'touches_registries',
+]
+
+function cmdUpgrade(args, host) {
+  const id = args.positional[0]
+  if (!id) stop(2, 'error: upgrade needs a plugin id', '', USAGE)
+  const surface = findSurface(host, id)
+  const source = surface.source ?? {}
+
+  // A vendored plugin ships INSIDE the kit, so its history is the kit's history and porting it
+  // separately would apply the same bytes twice, from two chains that cannot both be right.
+  if (isVendored(source, host.kitRepo)) {
+    out(
+      `${id} is vendored — it ships inside ${host.kitRepo} with no subdirectory, so the kit release`,
+      'that moves it forward is the one that moves it. Upgrade it with `pnpm kit:upgrade`.'
+    )
+    return 0
+  }
+  // `--continue` finishes an apply that left rejects, so the tree is dirty by definition. The plan
+  // is recomputed from the same recorded `from` (an unfinished apply never stamps), which is what
+  // makes it the same plan.
+  if (args.continue) args.apply = true
+  else if (args.apply) requireClean(args)
+
+  // An app records its OWN in-tree plugins too, often with a repo that does not exist or that
+  // this machine cannot read. Said once, before any clone, rather than after two failed clones
+  // and git's own error text — which never mention that the plugin lives only here.
+  const unreachable = () =>
+    stop(
+      3,
+      `error: ${id} has no reachable source (repo ${source.repo ?? 'not recorded'}).`,
+      `If it is your own plugin, it lives only in this app: edit it in place under ${surface.anchor ? path.dirname(surface.anchor) : `apps/web/src/plugins/${id}`}/.`,
+      'If it is published, check the repo URL recorded for it and your access, then re-run.'
+    )
+  // **A rehearsal reads another repository, and says so.** `--rehearse` is the only way to read
+  // releases from anywhere but the recorded `repo` — a local checkout holding an unpushed branch,
+  // to try a release before it is published. It is never inferred, it has its own mirror (so the
+  // published one is never repointed), the recorded `repo` is never rewritten, and the stamp's
+  // history entry names it.
+  const rehearsal = args.rehearse
+    ? existsSync(args.rehearse)
+      ? path.resolve(args.rehearse)
+      : args.rehearse
+    : null
+  const readFrom = rehearsal ?? source.repo
+  const mirrorDir = !readFrom
+    ? null
+    : rehearsal
+      ? mirrorDirFor(
+          rehearsal,
+          abs(
+            path.join(
+              WORK_DIR,
+              'rehearsal',
+              createHash('sha256').update(rehearsal).digest('hex').slice(0, 12)
+            )
+          )
+        )
+      : pluginMirrorDir(source.repo)
+  if (!mirrorDir) unreachable()
+  if (!existsSync(mirrorDir) && args.fetch && !repoReachable(readFrom, REPO_ROOT)) {
+    if (rehearsal) stop(3, `error: --rehearse ${rehearsal} cannot be read as a git repository.`)
+    unreachable()
+  }
+  let m
+  try {
+    m = ensureMirror(readFrom, mirrorDir, { fetch: args.fetch, cwd: REPO_ROOT, warn })
+  } catch (err) {
+    if (err?.exitCode === 3 && !rehearsal) unreachable()
+    throw err
+  }
+  if (rehearsal) {
+    warn(
+      `note: rehearsal — reading ${id}'s releases from ${rehearsal}, not ${source.repo ?? 'its recorded repo'}.`,
+      '      The record keeps its repo; a later `plugin upgrade` without --rehearse reads that again.'
+    )
+  }
+  const subdir = (source.subdir ?? '').replace(/^\/|\/$/g, '')
+  const relative = subdir === '' ? null : subdir
+  const manifestInRepo = subdir === '' ? PLUGIN_MANIFEST_FILE : `${subdir}/${PLUGIN_MANIFEST_FILE}`
+  const from = m.releaseRef(id, args.from) ?? source.commit
+  if (!from) {
+    stop(
+      1,
+      `error: ${id}'s surface records no source commit, so there is no baseline to diff from.`,
+      'Pass --from <ref> with the release it was installed at (its CHANGELOG is the best guess).'
+    )
+  }
+  if (!m.resolves(from)) stop(1, `error: '${from}' is not in ${readFrom}`)
+  const to = m.releaseRef(id, args.to) ?? m.latestTagFor(id, { manifest: manifestInRepo }) ?? 'HEAD'
+  if (!m.resolves(to)) stop(1, `error: '${to}' is not in ${readFrom}`)
+  if (m.commitOf(from) === m.commitOf(to)) {
+    out(`${id} is already at ${to} — nothing to do.`)
+    return 0
+  }
+  const toVersion = parseReleaseTag(to)?.version ?? null
+
+  const notes = notesBetween(m, to, {
+    after: source.version ?? null,
+    through: toVersion,
+    dir: subdir === '' ? 'docs/upgrades' : `${subdir}/docs/upgrades`,
+  })
+
+  // The plugin's OWN manifest, at the version being installed — read BEFORE anything is applied,
+  // because the anchor `plugin.json` in the tree is one of the files the patch overwrites.
+  //
+  // It is what `requires` and `coreEdits` must come from. The surface records what the plugin said
+  // on the day it was first installed, and leaving either frozen there is how a plugin that raised
+  // its floor, or that started needing a line in a core file, arrives silently broken.
+  const pluginManifestPath =
+    subdir === '' ? PLUGIN_MANIFEST_FILE : `${subdir}/${PLUGIN_MANIFEST_FILE}`
+  const shownManifest = m.tryShow(to, pluginManifestPath)
+  let targetManifest = null
+  if (shownManifest.ok) {
+    try {
+      targetManifest = JSON.parse(shownManifest.out)
+    } catch {
+      stop(1, `error: ${pluginManifestPath} at ${to} is not valid JSON — a bug in the plugin.`)
+    }
+  }
+  const others = installedManifests(host, id)
+  // Checked as `plugin check` checks the installed one, before a byte of the release is written.
+  const targetProblems = targetManifest
+    ? [
+        ...pluginManifestProblems(targetManifest).map(p => `${p.field}: ${p.problem}`),
+        ...imagesBindingProblems(targetManifest, others),
+      ]
+    : []
+  if (targetProblems.length > 0) {
+    stop(
+      1,
+      `error: ${pluginManifestPath} at ${to} cannot be installed — a bug in the plugin:`,
+      ...targetProblems.map(p => `  ${p}`),
+      'Nothing has been written.'
+    )
+  }
+  const installedManifest = existsSync(abs(surface.anchor))
+    ? JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
+    : {}
+
+  // Classified against every skill either side declares: one the new release adds is declared by
+  // it, and one it stops declaring still has to be recognised so its directory can be removed
+  // below rather than refused as a stranger or left to rot.
+  const targetSkills = pluginSkillDirs(targetManifest ?? installedManifest)
+  const droppedSkills = pluginSkillDirs(installedManifest).filter(d => !targetSkills.includes(d))
+  // Both sides: a release that adds the field is already protected, and one that drops it has not
+  // made the developer's files the plugin's again.
+  const appOwned = [
+    ...new Set([...pluginAppOwned(installedManifest), ...pluginAppOwned(targetManifest)]),
+  ]
+  // Host files of BOTH sides are the developer's: a release changing one upstream is reported and
+  // never applied, and one a release stops declaring is not made the plugin's again.
+  const installedHostFiles = pluginHostFiles(installedManifest)
+  const targetHostFiles = pluginHostFiles(targetManifest ?? installedManifest)
+  const allHostFiles = [
+    ...targetHostFiles,
+    ...installedHostFiles.filter(e => !targetHostFiles.some(t => t.from === e.from)),
+  ]
+  const changes = collectChanges(m, from, to, { relative })
+  const files = changes.map(c => ({
+    ...c,
+    ...classifyPluginFile(c.path, id, {
+      skills: [...targetSkills, ...droppedSkills],
+      hostFiles: allHostFiles,
+    }),
+  }))
+  const refused = files.filter(f => f.role === 'refused')
+  if (refused.length > 0) {
+    stop(
+      1,
+      `error: ${refused.length} changed file(s) fall outside ${id}'s roots:`,
+      ...refused.map(f => `  ${f.path}`)
+    )
+  }
+  // A host-file entry this release ADDS is seeded where nothing is there — the same rule `add`
+  // follows. One the installed release already declared is never written again, even if the
+  // developer deleted it: that deletion was theirs to make.
+  const newHostFiles = targetHostFiles.filter(e => !installedHostFiles.some(i => i.path === e.path))
+  const toFiles =
+    newHostFiles.length > 0
+      ? m.listFiles(to, subdir).map(p => (subdir === '' ? p : p.slice(subdir.length + 1)))
+      : []
+  const newSeeds = [
+    ...new Map(
+      toFiles.flatMap(p => {
+        const c = classifyPluginFile(p, id, { hostFiles: newHostFiles })
+        return c.role === 'seed' ? [[c.target, { path: p, target: c.target }]] : []
+      })
+    ).values(),
+  ].filter(s => !existsSync(abs(s.target)))
+  // The release's hooks replace the installed ones: computed now, so the plan can show the change
+  // and a settings file that is not JSON stops the upgrade before anything is written.
+  const settings = targetManifest
+    ? plannedClaudeSettings(host, id, pluginClaudeHooks(targetManifest))
+    : { changed: false, added: [], removed: [] }
+  const targetHookProblems = targetManifest
+    ? claudeHookScriptProblems(
+        targetManifest,
+        rel => m.tryShow(to, subdir === '' ? rel : `${subdir}/${rel}`).ok
+      )
+    : []
+  if (targetHookProblems.length > 0) {
+    stop(
+      1,
+      `error: ${pluginManifestPath} at ${to} cannot be installed — a bug in the plugin:`,
+      ...targetHookProblems.map(p => `  ${p}`),
+      'Nothing has been written.'
+    )
+  }
+  refuseUnsafePaths(
+    id,
+    [targetManifest ?? {}, installedManifest, { anchor: surface.anchor, paths: surface.paths }],
+    [
+      ...files
+        .filter(f => (f.role === 'copy' || f.role === 'note') && f.change !== 'deleted')
+        .map(f => f.target),
+      ...newSeeds.map(s => s.target),
+      ...files.filter(f => f.role === 'copy' && f.change !== 'added').map(f => f.target),
+      ...manifestWriteTargets(targetManifest ?? {}),
+      ...manifestWriteTargets(installedManifest),
+      ...(settings.changed ? [CLAUDE_SETTINGS_FILE] : []),
+    ]
+  )
+
+  // Every note's `requires_kit` is checked against THIS kit, because a plugin release may raise
+  // its floor and the whole point of the range is that nobody finds out at the gate.
+  const local = new Set(host.tracked)
+  const workRoot = abs(path.join(WORK_DIR, 'work', id, toVersion ?? to.slice(0, 12)))
+  const artifacts = makeWriter(workRoot)
+  artifacts.reset()
+
+  const patches = []
+  const added = []
+  const warnings = []
+  const skillDeletes = []
+  const appOwnedLeft = []
+  const hostFilesLeft = []
+  // Files the release no longer ships (deleted, or moved: `--no-renames` sees a move as a delete
+  // and an add). One unchanged since install is REMOVED; one the app changed is reported and left.
+  const goneRemoved = []
+  const editedGone = []
+  // Files the app has not changed since install: written whole from the target (`added` too).
+  const replaced = []
+  const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
+  for (const f of files) {
+    if (f.role === 'seed') {
+      hostFilesLeft.push(f.target)
+      continue
+    }
+    if (f.target && isAppOwnedPath(f.target, appOwned)) {
+      appOwnedLeft.push(f.target)
+      continue
+    }
+    // **A skill is REPLACED, never patched.** It is instructions for an agent that the plugin
+    // owns outright — nobody is meant to edit it in place — so the release's bytes are the answer,
+    // and a file the release deleted is deleted rather than "left in place" like code.
+    if (f.skill) {
+      if (f.change === 'deleted' || droppedSkills.includes(f.skill)) skillDeletes.push(f.target)
+      else {
+        artifacts.write(
+          path.join('added', f.target),
+          materialise(
+            m.showRaw(to, subdir === '' ? f.path : `${subdir}/${f.path}`),
+            host.names,
+            f.path
+          )
+        )
+        added.push(f.target)
+      }
+      continue
+    }
+    if (f.role === 'note') {
+      if (f.change !== 'deleted')
+        artifacts.write(
+          path.join('notes', path.basename(f.path)),
+          m.show(to, subdir === '' ? f.path : `${subdir}/${f.path}`)
+        )
+      continue
+    }
+    if (f.role === 'fragment' || f.role === 'meta') {
+      if (f.change !== 'deleted') {
+        artifacts.write(
+          path.join('reference', f.path),
+          m.show(to, subdir === '' ? f.path : `${subdir}/${f.path}`)
+        )
+      }
+      continue
+    }
+    const gone =
+      f.role === 'copy' &&
+      (f.change === 'deleted' || (f.change === 'binary' && !m.tryShow(to, inRepo(f.path)).ok))
+    if (gone) {
+      const left = goneFileState(f, { m, from, inRepo, names: host.names })
+      if (left === 'unchanged') goneRemoved.push(f.target)
+      else if (left === 'edited') editedGone.push(f.target)
+      continue
+    }
+    if (f.role === 'repo-only' || f.change === 'deleted' || f.change === 'binary') continue
+    // **The anchor is never patched.** `add` writes it from the release's
+    // `rocketflare-plugin.json`, not from the copy in the plugin's tree (which may carry other
+    // `uses`, or other formatting), so a patch made between two tree copies does not fit it. It is
+    // written from the target's manifest below, exactly as `add` writes it.
+    if (f.target === surface.anchor) continue
+    // **A file unchanged since install is REPLACED, never patched.** `add` formats what it copies,
+    // so a release whose bytes are not Biome-formatted lands on disk as other bytes, and a patch
+    // made between two releases' raw bytes does not fit the file it lands on: a reject in an app
+    // that edited nothing. Unchanged — raw, or formatted the way `add` formats it, the test the
+    // removal above uses — means the target's bytes are what a fresh install would leave there.
+    if (
+      f.change !== 'added' &&
+      local.has(f.target) &&
+      goneFileState(f, { m, from, inRepo, names: host.names }) === 'unchanged'
+    ) {
+      artifacts.write(
+        path.join('added', f.target),
+        materialise(m.showRaw(to, inRepo(f.path)), host.names, f.path)
+      )
+      added.push(f.target)
+      replaced.push(f.target)
+      continue
+    }
+    if (f.change === 'added' || !local.has(f.target)) {
+      const body = materialise(
+        m.showRaw(to, subdir === '' ? f.path : `${subdir}/${f.path}`),
+        host.names,
+        f.path
+      )
+      artifacts.write(path.join('added', f.target), body)
+      added.push(f.target)
+      continue
+    }
+    const raw = m.run([
+      'diff',
+      '--no-renames',
+      ...(relative ? [`--relative=${relative}`] : []),
+      from,
+      to,
+      '--',
+      subdir === '' ? f.path : `${subdir}/${f.path}`,
+    ])
+    const blocks = splitDiff(raw)
+    if (blocks.length === 0) continue
+    try {
+      const translated = blocks
+        .map(b => {
+          // The kit itself (no `app`) has no names to translate into: null leaves every line as
+          // the plugin wrote it. `deriveNames('rocketflare')` used to stand in here and threw
+          // ("the kit's own name"), so every patched file became a warning and nothing applied.
+          const t = translateBlock(b, host.names, { translate: Boolean(host.names) })
+          if (countLines(stripIndexLines(b.raw)) !== countLines(t)) {
+            throw new Error(`translation changed the line count of ${f.path}`)
+          }
+          return t
+        })
+        .join('')
+      artifacts.write(path.join('files', `${f.target}.patch`), translated)
+      patches.push({ path: f.target, text: translated })
+    } catch (err) {
+      warnings.push(`${f.path}: ${err.message}`)
+    }
+  }
+  artifacts.write('apply.patch', patches.map(p => p.text).join(''))
+
+  const noteFacts = notes.map(n => {
+    const data = parseNote(n.text)?.data ?? {}
+    return {
+      version: n.version,
+      ...Object.fromEntries(PLUGIN_NOTE_FIELDS.map(k => [k, data[k] ?? null])),
+    }
+  })
+  // **Dependencies move with the release.** The plugin's declarations at the version installed —
+  // read from the mirror at `from`, which only moves when the surface is stamped, so a re-run after
+  // rejects (whose anchor may already be patched forward) still diffs from the right baseline —
+  // against the new ones. Without this a release that added, re-ranged or dropped a dependency
+  // left the host failing `plugin check` until somebody edited `package.json` by hand.
+  const shownFrom = m.tryShow(from, pluginManifestPath)
+  let fromManifest = installedManifest
+  if (shownFrom.ok) {
+    try {
+      fromManifest = JSON.parse(shownFrom.out)
+    } catch {
+      // Unreadable at `from`: the installed anchor is the next-best statement of what was declared.
+    }
+  }
+  const deps = targetManifest
+    ? dependencyDelta(fromManifest, targetManifest, {
+        packageJsons: { ...packageJsonsFor(fromManifest), ...packageJsonsFor(targetManifest) },
+        installed: installedDependencyDeclarations(host),
+        // Only a package a plugin brought in may go: one the host declared first (the kit's own,
+        // at the very range the plugin happened to declare too) is the host's.
+        addedByPlugins: addedByPlugins(host.plugins, id),
+      })
+    : { changes: [], install: {}, remove: {}, clashes: [] }
+
+  // Crons this release stops declaring that nothing else in the app still runs.
+  const staleCrons = targetManifest
+    ? cronsToDrop(
+        host,
+        { crons: [...manifestCrons(installedManifest), ...manifestCrons(fromManifest)] },
+        targetManifest,
+        others
+      )
+    : []
+  const planDoc = {
+    id,
+    from: m.commitOf(from),
+    rehearsal,
+    to: { ref: to, commit: m.commitOf(to), version: toVersion },
+    files,
+    notes: noteFacts,
+    appOwnedLeft,
+    replaced,
+    removed: goneRemoved,
+    removedButEdited: editedGone,
+    hostFiles: { left: hostFilesLeft, seeded: newSeeds.map(s => s.target) },
+    claudeHooks: { file: CLAUDE_SETTINGS_FILE, added: settings.added, removed: settings.removed },
+    warnings,
+    dependencies: deps.changes,
+    dependencyClashes: deps.clashes,
+    cronsRemoved: staleCrons,
+  }
+  artifacts.write('plan.json', `${JSON.stringify(planDoc, null, 2)}\n`)
+  if (args.json) out(JSON.stringify(planDoc, null, 2))
+  // Under --json stdout is the ONE document above; the prose plan is the same facts.
+  const say = args.json ? () => {} : out
+
+  say(
+    `${id}  ${source.version ?? '?'} → ${toVersion ?? to}`,
+    `  source    ${readFrom}${rehearsal ? ' (rehearsal)' : ''}${subdir ? `#${subdir}` : ''}`,
+    `  files     ${files.length} changed: ${added.length - replaced.length} added, ${replaced.length} replaced (unchanged since install), ${patches.length} patched` +
+      `, ${goneRemoved.length} removed, ${editedGone.length} no longer shipped but edited here (left)`,
+    `  artifacts ${path.relative(REPO_ROOT, workRoot)}`
+  )
+  if (notes.length > 0) {
+    say('', 'Release notes:')
+    for (const n of noteFacts) {
+      say(`  ${n.version}`)
+      for (const key of PLUGIN_NOTE_FIELDS) {
+        const v = n[key]
+        if (v && (!Array.isArray(v) || v.length > 0))
+          say(`    ${key}: ${Array.isArray(v) ? v.join('; ') : v}`)
+      }
+    }
+  }
+  if (goneRemoved.length > 0) {
+    say(
+      '',
+      'Removed (this release no longer ships them, and they are unchanged since install):',
+      ...goneRemoved.map(f => `  ${f}`)
+    )
+  }
+  if (editedGone.length > 0) {
+    say(
+      '',
+      'Left in place (this release no longer ships them, and you changed them — keep them as',
+      'your own code, or `git rm` them):',
+      ...editedGone.map(f => `  ${f}`)
+    )
+  }
+  if (appOwnedLeft.length > 0) {
+    say(
+      '',
+      'Left alone (appOwned paths are yours; the release changed these upstream):',
+      ...appOwnedLeft.map(f => `  ${f}`)
+    )
+  }
+  if (hostFilesLeft.length > 0) {
+    say(
+      '',
+      'Left alone (host files are yours; the release changed these upstream — compare by hand):',
+      ...hostFilesLeft.map(f => `  ${f}`)
+    )
+  }
+  if (newSeeds.length > 0) {
+    say(
+      '',
+      'Host files this release adds (seeded, then yours):',
+      ...newSeeds.map(s => `  ${s.target}`)
+    )
+  }
+  say(...renderClaudeSettingsChange(settings, 'Claude Code hooks replaced'))
+  if (staleCrons.length > 0) {
+    say(
+      '',
+      'Crons removed from both tomls (this release no longer declares them, and nothing else does):',
+      ...staleCrons.map(c => `  "${c}"`)
+    )
+  }
+  say('', ...renderDependencyDelta(deps))
+  // Two sources for one question: a release may raise its floor in a NOTE, or simply by changing
+  // the manifest — and the manifest's is the one that ends up recorded on the surface, so checking
+  // only the notes would let an upgrade stamp a range this kit does not satisfy.
+  const below = floor =>
+    Boolean(floor) && (!BARE_VERSION.test(floor) || compareVersions(host.kitVersion, floor) < 0)
+  const floors = noteFacts.filter(n => below(n.requires_kit))
+  const declaredFloor = floorOf(targetManifest)
+  const manifestFloor = below(declaredFloor) ? declaredFloor : null
+  if (floors.length > 0 || manifestFloor) {
+    warn(
+      '',
+      `error: this kit is ${host.kitVersion}, and ${id} needs more:`,
+      ...floors.map(n => `  ${n.version} needs kit ${n.requires_kit} or newer`),
+      ...(manifestFloor ? [`  ${toVersion ?? to} declares minKit ${manifestFloor}`] : []),
+      '',
+      'Upgrade the kit first (`pnpm kit:upgrade`), then come back to this.'
+    )
+    return 6
+  }
+  const touched = [...new Set(noteFacts.flatMap(n => n.touches_registries ?? []))]
+  if (touched.length > 0) {
+    say(
+      '',
+      `touches_registries: ${touched.join(', ')} — re-check those barrel lines after applying.`
+    )
+  }
+  for (const w of warnings) say(`  warning: ${w}`)
+  // A range another installed plugin cannot live with is REFUSED here, unlike `add`'s warning:
+  // `add` is choosing to bring a plugin in, while an upgrade writing it would quietly turn a
+  // working peer red at its next `plugin check`. Nothing has been written yet.
+  if (deps.clashes.length > 0) {
+    warn(
+      '',
+      `error: ${id} ${toVersion ?? to} declares dependency ranges another installed plugin cannot use:`,
+      ...deps.clashes.map(c => `  ${describeClash(c)}`),
+      '',
+      'Nothing written. Upgrade the other plugin first, or agree a range both declare.'
+    )
+    return 6
+  }
+
+  if (!args.apply) {
+    say('', 'Nothing written to your tree. Re-run with --apply.')
+    return 0
+  }
+
+  // A release can start or stop serving public sites, and the tomls have to follow it. Computed
+  // before the first write: a toml with no array to rewrite must stop an upgrade whole.
+  let routed = []
+  let lostPatterns = []
+  if (targetManifest && declaresPublicSites(targetManifest)) {
+    routed = transformWranglerTomlsOrStop(applyWorkerFirstAll)
+  } else if (
+    targetManifest &&
+    declaresPublicSites(installedManifest) &&
+    !others.some(declaresPublicSites)
+  ) {
+    const prefixes = [...others, targetManifest].flatMap(o => o.apiPrefixes ?? [])
+    ;({ routed, lost: lostPatterns } = restoreWranglerTomls(prefixes))
+  }
+
+  // On `--continue` the files are already there, resolved by hand: patching them again would only
+  // reject again, and rewriting an added file would undo whatever was done to it since.
+  const pendingRejects = args.continue
+    ? patches.map(p => `${p.path}.rej`).filter(r => existsSync(abs(r)))
+    : []
+  if (pendingRejects.length > 0) {
+    stop(
+      4,
+      `error: ${pendingRejects.length} reject(s) remain — resolve each by hand and delete it:`,
+      ...pendingRejects.map(r => `  ${r}`)
+    )
+  }
+  if (!args.continue)
+    for (const rel of added) writeInto(rel, readFileSync(path.join(workRoot, 'added', rel)))
+  for (const s of args.continue ? [] : newSeeds) {
+    writeInto(
+      s.target,
+      materialise(m.showRaw(to, subdir === '' ? s.path : `${subdir}/${s.path}`), host.names, s.path)
+    )
+  }
+  writeClaudeSettings(settings)
+  for (const rel of skillDeletes) rmSync(abs(rel), { force: true })
+  for (const rel of goneRemoved) {
+    rmSync(abs(rel), { force: true })
+    pruneEmptyDirs(rel, surface.paths ?? [])
+  }
+  // A skill the new release no longer declares goes as a WHOLE directory — the surface stops
+  // naming it below, so anything left would be a file no surface claims.
+  for (const dir of droppedSkills) rmSync(abs(skillTarget(dir)), { recursive: true, force: true })
+  let rejected = 0
+  const rejectedPaths = []
+  if (patches.length > 0 && !args.continue) {
+    const combined = path.join(workRoot, 'apply.patch')
+    const check = gitQuiet([
+      '-c',
+      'core.autocrlf=false',
+      'apply',
+      '--check',
+      '--whitespace=nowarn',
+      '-p1',
+      combined,
+    ])
+    if (check.ok) {
+      git(['-c', 'core.autocrlf=false', 'apply', '--whitespace=nowarn', '-p1', combined])
+    } else {
+      for (const p of patches) {
+        const one = path.join(workRoot, 'files', `${p.path}.patch`)
+        const r = gitQuiet([
+          '-c',
+          'core.autocrlf=false',
+          'apply',
+          '--reject',
+          '--whitespace=nowarn',
+          '-p1',
+          one,
+        ])
+        if (!r.ok) {
+          rejected += 1
+          rejectedPaths.push(p.path)
+        }
+      }
+    }
+  }
+  // The plugin's own notes are kept beside it, in the host's vocabulary-free corner: they describe
+  // the PLUGIN's releases, which is what the next upgrade's `from` is read against.
+  for (const n of notes) writeInto(`docs/plugins/${id}/upgrades/${path.basename(n.file)}`, n.text)
+  // `add` copies every note file, the unversioned ones (`README.md`, `unreleased.md`) too; an
+  // upgrade that left those at the installed release would leave a tree no fresh install has.
+  const notesDir = subdir === '' ? 'docs/upgrades' : `${subdir}/docs/upgrades`
+  const listedNotes = m.quiet(['ls-tree', '--name-only', `${to}:${notesDir}`]).out.trim()
+  for (const f of listedNotes === '' ? [] : listedNotes.split('\n')) {
+    if (!f.endsWith('.md') || /^\d+\.\d+\.\d+\.md$/.test(f)) continue
+    writeInto(`docs/plugins/${id}/upgrades/${f}`, m.quiet(['show', `${to}:${notesDir}/${f}`]).out)
+  }
+
+  // The anchor: the same copy `add` writes — the target's `rocketflare-plugin.json`, translated,
+  // then formatted below with the rest. Never patched (above), so it is never a reject. `remove`
+  // and the next upgrade read this file, so a stale one would have them act on the manifest of the
+  // release before this.
+  const anchorWritten = Boolean(targetManifest)
+  if (anchorWritten) {
+    writeInto(surface.anchor, materialise(m.showRaw(to, pluginManifestPath), host.names))
+  }
+
+  // The new release declares no `coreEdits` (refused above), so every line the INSTALLED release
+  // wrote is reverted here, from its own manifest: a host moving to a release with a `dev` block
+  // ends up with the kit's files as the kit wrote them.
+  const coreEditFiles = []
+  const coreEditKept = []
+  if (targetManifest) {
+    for (const [file, edits] of coreEditsByFile(installedManifest)) {
+      if (edits.length === 0 || !existsSync(abs(file))) continue
+      for (const line of revertCoreEditsInFile(host, file, edits, others)) {
+        coreEditKept.push(`${file}: ${line}`)
+      }
+      coreEditFiles.push(file)
+    }
+  }
+
+  writeWranglerTomls(routed)
+
+  // API prefixes the installed release declared and the target does not — and no other installed
+  // plugin still needs — come out of `run_worker_first`, or they stay there for ever beside the
+  // kit's own entries (analytics 3.4.x's `/mcp`, #178). Provisioning only ever adds patterns.
+  const droppedPrefixes = targetManifest
+    ? (installedManifest.apiPrefixes ?? []).filter(
+        p =>
+          !(targetManifest.apiPrefixes ?? []).includes(p) &&
+          !others.some(o => (o.apiPrefixes ?? []).includes(p))
+      )
+    : []
+  const prunedPatterns = new Set()
+  if (droppedPrefixes.length > 0) {
+    writeWranglerTomls(
+      transformWranglerTomls(text => {
+        const pruned = pruneWorkerFirst(text, droppedPrefixes)
+        for (const p of pruned.removed) prunedPatterns.add(p)
+        return pruned.text
+      })
+    )
+  }
+
+  // Crons the installed release declared and the target does not come out of `[triggers] crons`
+  // in both tomls, or a copy keeps firing the old schedule beside the new one (connectors went
+  // "*/15 * * * *" → "17 * * * *" and copies ran both). Provisioning only ever adds crons. Read
+  // from both the anchor and the release at `from`: on `--continue` the anchor is already new.
+  const prunedCrons = new Set()
+  if (staleCrons.length > 0) {
+    writeWranglerTomls(
+      transformWranglerTomls(text => {
+        const pruned = pruneCrons(text, staleCrons)
+        for (const c of pruned.removed) prunedCrons.add(c)
+        return pruned.text
+      })
+    )
+  }
+
+  // What this upgrade wrote, in the host's layout: translation lengthens names (an app slug longer
+  // than the kit's pushes a line past the column limit, or reorders imports), so an upgrade that
+  // skipped this failed the copy's `pnpm lint` on files nobody had touched. A file with a reject
+  // beside it is left as it is, so its hunks still line up with the `.rej`.
+  formatWritten(
+    [
+      ...new Set([
+        ...added,
+        ...patches.map(p => p.path).filter(p => !rejectedPaths.includes(p)),
+        ...coreEditFiles,
+        ...(anchorWritten ? [surface.anchor] : []),
+      ]),
+    ].filter(p => !p.startsWith(SKILLS_ROOT) && existsSync(abs(p)))
+  )
+
+  // After the files, so a failed `pnpm add` stops with the plugin's code in place and the surface
+  // unstamped — and a re-run diffs from the same `from`, finding done what is done.
+  changeDependencies(deps.install, deps.remove)
+  const kept = deps.changes.filter(c => c.action === 'keep')
+  const installs = deps.changes.filter(c => c.action === 'install').length
+  const removals = deps.changes.filter(c => c.action === 'remove').length
+
+  out(
+    '',
+    `✔ ${added.length - replaced.length} added, ${replaced.length} replaced, ${patches.length - rejected} patched` +
+      (goneRemoved.length > 0 ? `, ${goneRemoved.length} removed` : '') +
+      (rejected > 0 ? `, ${rejected} with rejects (*.rej beside the file)` : '') +
+      (appOwnedLeft.length > 0 ? `, ${appOwnedLeft.length} appOwned left alone` : '') +
+      (hostFilesLeft.length > 0 ? `, ${hostFilesLeft.length} host file(s) left alone` : '') +
+      (newSeeds.length > 0 ? `, ${newSeeds.length} host file(s) seeded` : ''),
+    ...(editedGone.length > 0
+      ? [
+          `  ${editedGone.length} file(s) this release no longer ships were left in place, because you changed them:`,
+          ...editedGone.map(f => `    ${f}`),
+        ]
+      : []),
+    ...(settings.changed ? [`✔ Claude Code hooks replaced in ${CLAUDE_SETTINGS_FILE}`] : []),
+    ...(coreEditFiles.length > 0
+      ? [`✔ old core edit(s) reverted in ${coreEditFiles.join(', ')}`]
+      : []),
+    ...coreEditKept.map(k => `  kept (the kit or another plugin owns it): ${k}`),
+    ...(prunedPatterns.size > 0
+      ? [
+          `✔ run_worker_first: removed ${[...prunedPatterns].join(', ')} from both tomls — ` +
+            'API prefixes this release no longer declares',
+        ]
+      : []),
+    ...(prunedCrons.size > 0
+      ? [
+          `✔ [triggers] crons: removed ${[...prunedCrons].map(c => `"${c}"`).join(', ')} from both tomls — ` +
+            'crons this release no longer declares',
+        ]
+      : []),
+    ...(installs + removals > 0
+      ? [`✔ dependencies: ${installs} installed or re-ranged, ${removals} removed`]
+      : []),
+    ...kept.map(c => `  kept ${c.pkg} ${c.name} — ${c.reason}`),
+    ...(lostPatterns.length > 0
+      ? renderSteps([reprovisionStep(lostPatterns)], 'Steps that remain')
+      : [])
+  )
+  const recordFile = host.sidecarIds.includes(id) ? host.sidecarPath : host.manifestPath
+  const raw = JSON.parse(readFileSync(recordFile, 'utf8'))
+  const entry = raw.surfaces.find(s => s.id === id)
+  // Recorded whether or not rejects remain: `package.json` has already changed, and a re-run finds
+  // those installs satisfied ('none'), so this run is the only one that knows it put them there.
+  // A surface with no record yet starts one here — its older packages stay unrecorded, so kept.
+  const nextAdded = nextAddedDependencies(entry.addedDependencies, deps)
+  const recordChanged =
+    JSON.stringify(nextAdded) !== JSON.stringify(entry.addedDependencies ?? null)
+  entry.addedDependencies = nextAdded
+  if (rejected === 0) {
+    entry.history = [
+      ...(entry.history ?? []),
+      {
+        from: source.commit ?? from,
+        to: m.commitOf(to),
+        at: new Date().toISOString().slice(0, 10),
+        ...(rehearsal ? { rehearsal } : {}),
+      },
+    ]
+    // A tag names its version; a branch (or a bare commit) does not, so the version recorded is
+    // the one the target's own manifest declares — never the old one beside the new commit.
+    entry.source = {
+      ...entry.source,
+      version: toVersion ?? targetManifest?.version ?? entry.source.version,
+      commit: m.commitOf(to),
+    }
+    // `requires` is REFRESHED from the manifest at the version just installed, never left at what
+    // the plugin said on the day it was first installed. Frozen, a plugin that raised its floor or
+    // gained a plugin dependency stays recorded as wanting the old one — and `plugin check`,
+    // `kit:upgrade` and `kit:release` all read the surface, so all three would keep agreeing with
+    // a statement that is no longer true. Nothing ELSE on the entry is rewritten here.
+    if (targetManifest) {
+      entry.minKit = floorOf(targetManifest)
+      entry.requires = {
+        surfaces: targetManifest.requires?.surfaces ?? [],
+        plugins: targetManifest.requires?.plugins ?? [],
+      }
+      // The skill directories are the one part of `paths` a release can move: it may add a skill
+      // or stop shipping one, and `remove` deletes exactly what the surface names.
+      entry.paths = [
+        ...new Set([
+          ...(entry.paths ?? []).filter(p => !p.startsWith(SKILLS_ROOT)),
+          ...targetSkills.map(d => `${skillTarget(d)}**`),
+        ]),
+      ]
+      // Every host file either release declared stays recorded: an entry a release drops is still
+      // the developer's file on disk, and nothing else would say whose it is.
+      const hostGlobs = allHostFiles.flatMap(e => [e.path, `${e.path}/**`])
+      if (hostGlobs.length > 0)
+        entry.hostFiles = [...new Set([...(entry.hostFiles ?? []), ...hostGlobs])]
+    }
+    writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
+    out(
+      `✔ surface '${id}' stamped at ${toVersion ?? `${targetManifest?.version ? `${targetManifest.version}, ` : ''}${m.commitOf(to).slice(0, 12)}`}`
+    )
+    out(...writeDeclarations(targetManifest ?? {}))
+  } else {
+    if (recordChanged) writeManifestFile(recordFile, raw, { format: !host.sidecarIds.includes(id) })
+    out(
+      'The surface is NOT stamped while rejects remain. Resolve each *.rej by hand, delete it, then',
+      `run \`pnpm plugin upgrade ${id}${args.to ? ` --to ${args.to}` : ''} --continue\`.`
+    )
+  }
+  const migrations = noteFacts.flatMap(n => n.migrations ?? [])
+  if (migrations.length > 0) {
+    out(
+      '',
+      'This upgrade changes the schema. The HOST generates the migration:',
+      `  pnpm db:generate --name plugin-${id}-${toVersion ?? 'upgrade'}`,
+      ...migrations.map(x => `    ${x}`)
+    )
+  }
+  if (rejected > 0) {
+    out('', 'Verify, once the rejects are resolved: pnpm plugin check && pnpm gate')
+    return 4
+  }
+  const audit = auditAfterApply(args)
+  if (audit === 0) out('', 'Verify: pnpm gate')
+  return audit
+}
+
+// ---------------------------------------------------------------- remove
+
+/**
+ * A file the new release no longer ships, as it stands in the host: `absent` (already gone),
+ * `unchanged` (its bytes are the installed release's, as `add` wrote them: translated into the
+ * app's names, and formatted) or `edited` (the app changed it, or the installed release's bytes
+ * cannot be read to compare — never deleted on a guess).
+ */
+function goneFileState(f, { m, from, inRepo, names }) {
+  if (!existsSync(abs(f.target))) return 'absent'
+  const shown = m.tryShow(from, inRepo(f.path))
+  if (!shown.ok) return 'edited'
+  const disk = lstatSync(abs(f.target)).isSymbolicLink()
+    ? Buffer.from(readlinkSync(abs(f.target)))
+    : readFileSync(abs(f.target))
+  const pristine = Buffer.from(materialise(m.showRaw(from, inRepo(f.path)), names, f.path))
+  if (disk.equals(pristine)) return 'unchanged'
+  if (isBinary(pristine)) return 'edited'
+  return disk.equals(Buffer.from(formattedLikeAdd(f.target, pristine))) ? 'unchanged' : 'edited'
+}
+
+/**
+ * Remove the directories a removal left empty, from the file's up, stopping at the first that
+ * holds anything and never above the plugin's own roots (the literal start of each `paths` glob).
+ */
+function pruneEmptyDirs(rel, paths) {
+  const roots = paths.map(p => p.replace(/\/?\*.*$/, '').replace(/\/$/, '')).filter(Boolean)
+  let dir = path.posix.dirname(rel)
+  while (dir && dir !== '.' && roots.some(r => dir.startsWith(`${r}/`))) {
+    const full = abs(dir)
+    if (!existsSync(full) || readdirSync(full).length > 0) return
+    rmSync(full, { recursive: true, force: true })
+    dir = path.posix.dirname(dir)
+  }
+}
+
+/** Every file on disk under a host-relative path. */
+function filesUnder(rel) {
+  if (!existsSync(abs(rel))) return []
+  if (!lstatSync(abs(rel)).isDirectory()) return [rel]
+  return readdirSync(abs(rel), { withFileTypes: true }).flatMap(e =>
+    e.isDirectory() ? filesUnder(`${rel}/${e.name}`) : [`${rel}/${e.name}`]
+  )
+}
+
+/** What `add` would have left on disk for these bytes: it runs biome over what it copies. */
+function formattedLikeAdd(rel, bytes) {
+  const r = runBiome(['check', '--write', `--stdin-file-path=${rel}`], {
+    input: bytes,
+    stdio: ['pipe', 'pipe', 'ignore'],
+  })
+  return r.status === 0 && r.stdout?.length > 0 ? r.stdout : bytes
+}
+
+/**
+ * Files under a plugin's appOwned paths that a developer changed or added since the pinned commit.
+ * When the pinned commit cannot be read every file is reported `unverified`: a removal must not
+ * assume a file it could not compare is safe to delete.
+ */
+function changedAppOwnedFiles(manifest, surface, host, args) {
+  const owned = pluginAppOwned(manifest)
+  if (owned.length === 0) return []
+  const onDisk = owned.flatMap(filesUnder)
+  const source = surface.source ?? {}
+  const subdir = (source.subdir ?? '').replace(/^\/|\/$/g, '')
+  const inRepo = rel => (subdir === '' ? rel : `${subdir}/${rel}`)
+  let m = null
+  try {
+    m = source.commit
+      ? ensureMirror(source.repo, pluginMirrorDir(source.repo), {
+          fetch: args.fetch,
+          cwd: REPO_ROOT,
+          warn,
+        })
+      : null
+  } catch {
+    m = null
+  }
+  if (!m?.resolves(source.commit)) {
+    return onDisk.map(file => ({ path: file, reason: 'unverified' }))
+  }
+  const pinned = new Set(owned.flatMap(p => m.listFiles(source.commit, inRepo(p))))
+  return onDisk.flatMap(rel => {
+    if (!pinned.has(inRepo(rel))) return [{ path: rel, reason: 'added' }]
+    // A symlink is its target, as git stores it; reading through one to a directory throws.
+    const disk = lstatSync(abs(rel)).isSymbolicLink()
+      ? Buffer.from(readlinkSync(abs(rel)))
+      : readFileSync(abs(rel))
+    const pristine = Buffer.from(
+      materialise(m.showRaw(source.commit, inRepo(rel)), host.names, rel)
+    )
+    return disk.equals(pristine) || disk.equals(Buffer.from(formattedLikeAdd(rel, pristine)))
+      ? []
+      : [{ path: rel, reason: 'changed' }]
+  })
+}
+
+function cmdRemove(args, host) {
+  const id = args.positional[0]
+  if (!id) stop(2, 'error: remove needs a plugin id', '', USAGE)
+  const surface = findSurface(host, id)
+  if (args.apply) requireClean(args)
+
+  // A plugin another plugin depends on is not removable, and the check is not advisory: the
+  // dependent's code imports the four published entries of this one, so removing it is a build
+  // failure with no obvious cause.
+  const dependents = host.plugins.filter(
+    p => p.id !== id && (p.requires?.plugins ?? []).some(r => parsePluginRequirement(r).id === id)
+  )
+  if (dependents.length > 0) {
+    warn(
+      `error: ${dependents.map(d => `'${d.id}'`).join(', ')} ${dependents.length === 1 ? 'requires' : 'require'} '${id}'.`,
+      'Remove them first, or drop the requirement from their manifests.'
+    )
+    return 6
+  }
+
+  const directories = surfaceDirectories(surface).filter(d => existsSync(abs(d)))
+  const barrels = BARREL_KINDS.filter(k =>
+    hasBarrelLine(readFileSync(abs(BARRELS[k].file), 'utf8'), k, id)
+  )
+  const anchorManifest = existsSync(abs(surface.anchor))
+    ? JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
+    : {}
+  // Exactly this plugin's hooks come out of the settings file, found by the skill directory their
+  // command names, so a hook the developer or another plugin added is never touched.
+  const settings = plannedClaudeSettings(host, id, [])
+  // Host files stay: they were seeded for the developer and are theirs. Listed, never deleted.
+  const hostFilesLeft = pluginHostFiles(anchorManifest)
+    .map(e => e.path)
+    .filter(p => existsSync(abs(p)))
+  refuseUnsafePaths(
+    id,
+    [{ anchor: surface.anchor, paths: surface.paths, coreEdits: anchorManifest.coreEdits }],
+    [
+      ...directories,
+      ...coreEditsByFile(anchorManifest).keys(),
+      ...(settings.changed ? [CLAUDE_SETTINGS_FILE] : []),
+    ]
+  )
+  const tables = anchorManifest.schema?.tables ?? []
+  const appOwnedEdits = changedAppOwnedFiles(anchorManifest, surface, host, args)
+  // Another installed plugin still serving public sites still needs every request.
+  const remaining = installedManifests(host, id)
+  const restoreRouting = declaresPublicSites(anchorManifest) && !remaining.some(declaresPublicSites)
+  const remainingPrefixes = remaining.flatMap(m => m.apiPrefixes ?? [])
+  // Restoring marks a list that lost prefixes; a mark nothing is missing for any more goes.
+  const { routed, lost: lostPatterns } = restoreRouting
+    ? restoreWranglerTomls(remainingPrefixes)
+    : { routed: transformWranglerTomls(t => settleReprovision(t, remainingPrefixes)), lost: [] }
+  // The plugin's crons go with it, unless another unit, an app domain or the kit still runs a task
+  // on the same expression (two plugins may share "17 * * * *"). Both tomls, so they stay equal.
+  const staleCrons = cronsToDrop(host, anchorManifest, null, remaining)
+  const cronsRemoved = new Set()
+  const tomls = routed.map(([file, text]) => {
+    const pruned = pruneCrons(text, staleCrons)
+    for (const c of pruned.removed) cronsRemoved.add(c)
+    return [file, pruned.text]
+  })
+
+  const say = (...lines) => {
+    if (!args.json) out(...lines)
+  }
+  say(
+    `Remove ${id}@${surface.source?.version ?? '?'} from ${host.label}`,
+    '',
+    'Deletes',
+    ...directories.map(d => `  ${d}`),
+    ...(directories.length === 0 ? ['  (no directories — already gone)'] : []),
+    ...(appOwnedEdits.length > 0
+      ? [
+          '',
+          'Your files under appOwned paths (deleted only with --force-app-owned)',
+          ...appOwnedEdits.map(e => `  ${e.reason.padEnd(11)}${e.path}`),
+        ]
+      : []),
+    '',
+    'Barrel lines removed',
+    ...barrels.map(k => `  ${BARRELS[k].file}  —  ${barrelLines(k, id).join('  +  ')}`),
+    ...(barrels.length === 0 ? ['  (none)'] : []),
+    ...renderClaudeSettingsChange(settings, 'Claude Code hooks removed'),
+    ...(cronsRemoved.size > 0
+      ? ['', 'Crons removed from both tomls', ...[...cronsRemoved].map(c => `  "${c}"`)]
+      : []),
+    ...(hostFilesLeft.length > 0
+      ? [
+          '',
+          'Left in place — host files the plugin seeded are yours; delete them by hand if you',
+          'no longer want them:',
+          ...hostFilesLeft.map(p => `  ${p}`),
+        ]
+      : []),
+    '',
+    `Surface '${id}' dropped from ${path.basename(host.sidecarIds.includes(id) ? host.sidecarPath : host.manifestPath)}`
+  )
+  // What is LEFT, classified. Most of it is `human`, and that is the honest answer rather than a
+  // gap: a migration full of `DROP TABLE`, an `--archive` copy taken or knowingly skipped, a
+  // `deleted_classes` migration that deletes a Durable Object namespace and everything in it, and
+  // live Cloudflare resources that may still hold somebody's data. Provisioning creates a plugin's
+  // resources (decision 12) and deliberately never deletes one.
+  const steps = removeSteps(anchorManifest, {
+    archive: args.archive,
+    // Read from the toml rather than assumed: the tag is append-only, so the next one is the next
+    // free number after every `plugin-<id>-v<n>` this Worker has already told Cloudflare about.
+    migrationTag: nextPluginMigrationTag(tomlMigrationTags(), id),
+    lostPatterns,
+  })
+  if (args.json) {
+    out(
+      JSON.stringify(
+        {
+          plugin: { id, version: surface.source?.version ?? null },
+          deletes: { directories, barrels: barrels.map(k => BARRELS[k].file), tables },
+          claudeHooks: { file: CLAUDE_SETTINGS_FILE, removed: settings.removed },
+          cronsRemoved: [...cronsRemoved],
+          hostFilesLeft,
+          appOwned: appOwnedEdits,
+          steps,
+        },
+        null,
+        2
+      )
+    )
+  } else {
+    out(...renderSteps(steps, 'Steps — nothing below is done for you'))
+  }
+
+  if (!args.apply) {
+    say('', 'Nothing written. Re-run with --apply to remove it.')
+    if (appOwnedEdits.length > 0) say('That also needs --force-app-owned; see the list above.')
+    return 0
+  }
+
+  if (appOwnedEdits.length > 0 && !args.forceAppOwned) {
+    warn(
+      '',
+      `error: ${appOwnedEdits.length} file(s) under ${id}'s appOwned paths are yours, and removing the plugin would delete them.`,
+      'Nothing written. Copy out what you want to keep, then re-run with --apply --force-app-owned.'
+    )
+    return 6
+  }
+
+  if (args.archive && tables.length > 0) writeArchiveMigration(id, tables)
+  for (const d of directories) rmSync(abs(d), { recursive: true, force: true })
+  for (const kind of barrels) {
+    const file = abs(BARRELS[kind].file)
+    writeFileSync(file, removeBarrelLine(readFileSync(file, 'utf8'), kind, id))
+  }
+  // The exact inverse of what `add` wrote, so uninstalling does not strand an alias pointing at
+  // a directory that has just been deleted.
+  const removedEdits = coreEditsByFile(anchorManifest)
+  const keptEdits = []
+  for (const [file, edits] of removedEdits) {
+    if (!existsSync(abs(file))) continue
+    for (const line of revertCoreEditsInFile(host, file, edits, remaining)) {
+      keptEdits.push(`${file}: ${line}`)
+    }
+  }
+  writeWranglerTomls(tomls)
+  writeClaudeSettings(settings)
+  const dropped = dropSurface(host, id)
+  say(
+    '',
+    `✔ ${directories.length} director(ies) deleted`,
+    `✔ ${barrels.length} barrel line(s) removed`,
+    ...(removedEdits.size > 0
+      ? [`✔ core edit(s) reverted in ${[...removedEdits.keys()].join(', ')}`]
+      : []),
+    ...keptEdits.map(k => `  kept (the kit or another plugin owns it): ${k}`),
+    ...(restoreRouting ? ['✔ run_worker_first and not_found_handling restored in both tomls'] : []),
+    ...(cronsRemoved.size > 0
+      ? [
+          `✔ [triggers] crons: removed ${[...cronsRemoved].map(c => `"${c}"`).join(', ')} from both tomls`,
+        ]
+      : []),
+    ...(settings.changed
+      ? [`✔ ${settings.removed.length} Claude Code hook(s) removed from ${CLAUDE_SETTINGS_FILE}`]
+      : []),
+    ...(hostFilesLeft.length > 0
+      ? [`  left in place (yours): ${hostFilesLeft.join(', ')} — \`rm -r\` them if unwanted`]
+      : []),
+    `✔ surface dropped from ${dropped.map(f => path.basename(f)).join(', ') || '(nowhere — it was not recorded)'}`,
+    ...renderSteps(steps, 'Steps that remain')
+  )
+  return 0
+}
+
+/**
+ * `pnpm db:generate --custom` then fill the file it made.
+ *
+ * The journal is what names the file, and drizzle-kit chooses that name — so the new entry is
+ * found by diffing the journal around the call rather than by predicting it.
+ */
+function writeArchiveMigration(id, tables) {
+  const journalPath = abs('apps/web/migrations/meta/_journal.json')
+  const before = new Set(JSON.parse(readFileSync(journalPath, 'utf8')).entries.map(e => e.tag))
+  const r = spawnSync(
+    'pnpm',
+    ['--dir', 'apps/web', 'db:generate', '--custom', '--name', `plugin-${id}-archive`],
+    {
+      cwd: REPO_ROOT,
+      stdio: 'inherit',
+    }
+  )
+  if (r.status !== 0)
+    stop(1, 'error: `pnpm db:generate --custom` failed — nothing has been deleted')
+  const tag = JSON.parse(readFileSync(journalPath, 'utf8'))
+    .entries.map(e => e.tag)
+    .find(t => !before.has(t))
+  if (!tag) stop(1, 'error: db:generate wrote no new journal entry — nothing has been deleted')
+  const file = `apps/web/migrations/${tag}.sql`
+  writeFileSync(abs(file), archiveSql(id, tables))
+  out(
+    `✔ ${file} carries the archive copy of ${tables.join(', ')} — run pnpm db:migrate BEFORE the drop`
+  )
+}
+
+/**
+ * Every `[[migrations]]` tag already in the production toml. Read textually rather than parsed: the
+ * tomls are patched at the string level everywhere else for the same reason (`patch-toml.ts`), and
+ * this script has no TOML dependency.
+ */
+function tomlMigrationTags() {
+  const file = abs('apps/web/wrangler.toml')
+  if (!existsSync(file)) return []
+  return [...readFileSync(file, 'utf8').matchAll(/^tag\s*=\s*"([^"]+)"/gm)].map(m => m[1])
+}
+
+// ---------------------------------------------------------------- list / check
+
+function cmdList(args, host) {
+  if (args.available) return cmdListAvailable(args, host)
+  out(...renderList(host.plugins, { sidecarIds: host.sidecarIds }))
+  return 0
+}
+
+/**
+ * The repositories to read. `PLUGIN_CATALOGUES` (a JSON array of `{ repo, commercial }`) replaces
+ * the published ones — the test seam, and a way to point at a private mirror; unset, it is the
+ * published list.
+ */
+function catalogueSources() {
+  const override = process.env.PLUGIN_CATALOGUES
+  if (!override) return PLUGIN_CATALOGUES
+  try {
+    const parsed = JSON.parse(override)
+    if (Array.isArray(parsed) && parsed.every(s => typeof s?.repo === 'string')) return parsed
+  } catch {}
+  stop(2, 'error: PLUGIN_CATALOGUES must be a JSON array of { "repo", "commercial" }')
+}
+
+/**
+ * One repository read at its newest release tag through the same mirror `add` uses, or null when
+ * it cannot be read. Always fetched (`fresh`): a cached mirror would be a stale list.
+ */
+function readCatalogue(source, { fetch = true } = {}) {
+  let m
+  try {
+    m = ensureMirror(source.repo, pluginMirrorDir(source.repo), {
+      fresh: fetch,
+      fetch,
+      quiet: true,
+      cwd: REPO_ROOT,
+    })
+  } catch (err) {
+    return { error: err instanceof Error ? err.message : String(err) }
+  }
+  // Each plugin at its newest release (#181): the newest lockstep `X.Y.Z` tag for every plugin
+  // in it, and a plugin's own `<id>-vX.Y.Z` tag where that is at least as new.
+  const tags = m.run(['tag', '--list']).trim().split('\n').filter(Boolean)
+  const readAt = ref => {
+    const files = m.listFiles(ref)
+    m.prefetch(ref, catalogueReads(files))
+    const read = rel => {
+      const r = m.tryShow(ref, rel)
+      return r.ok ? r.out : null
+    }
+    return { files, read }
+  }
+  const { lockstep } = newestReleases(tags)
+  const atLockstep = lockstep ? readAt(lockstep) : null
+  const plugins = new Map(
+    (atLockstep ? catalogueEntries(atLockstep.files, atLockstep.read) : []).map(p => [
+      p.id,
+      { ...p, tag: lockstep },
+    ])
+  )
+  const { own } = newestReleases(tags, { inLockstep: id => plugins.has(id) })
+  const tag = lockstep ?? [...own.values()][0] ?? null
+  if (!tag) return { error: `${source.repo} has no release tag` }
+  const base = atLockstep ?? readAt(tag)
+  for (const [id, ownTag] of own) {
+    const at = readAt(ownTag)
+    const entry = catalogueEntries(at.files, at.read).find(p => p.id === id)
+    if (entry) plugins.set(id, { ...entry, tag: ownTag })
+  }
+  return {
+    repo: source.repo,
+    tag,
+    commercial: Boolean(source.commercial),
+    licence: source.commercial
+      ? licenceTerms(base.files, base.read, { repo: source.repo, ref: tag })
+      : null,
+    plugins: [...plugins.values()].sort((a, b) => a.id.localeCompare(b.id)),
+    tags,
+  }
+}
+
+/** A bare plugin id (`analytics`, `analytics@3.13.0`): no path, no URL, no `owner/repo`. */
+export function isBareId(spec) {
+  const { target } = splitRef(spec)
+  return /^[a-z][a-z0-9-]*$/.test(target) && !existsSync(target)
+}
+
+/**
+ * `add <id>`: the id looked up in the same catalogue `list --available` reads, as the repository,
+ * the ref (the one typed, else the repository's newest release tag) and `--subdir` (the one
+ * typed, else where the catalogue found it). The open repository failing is exit 3; a commercial
+ * one failing is read as "not licensed" and skipped; an id in neither is not published.
+ */
+function resolveBareId(spec, args) {
+  const { target: id, ref } = splitRef(spec)
+  process.env.GIT_TERMINAL_PROMPT = '0'
+  for (const source of catalogueSources()) {
+    const c = readCatalogue(source, { fetch: args.fetch })
+    if (c.error) {
+      if (source.commercial) continue
+      stop(
+        3,
+        `error: cannot read the plugin catalogue to find '${id}' (${c.error}) — check the network and your git access to ${repoDisplayName(source.repo)}, or pass the repository`
+      )
+    }
+    const entry = c.plugins.find(p => p.id === id)
+    if (!entry) continue
+    // A typed bare version is the plugin's own `<id>-vX.Y.Z` when that tag exists (#181).
+    const typed =
+      ref && c.tags.includes(pluginReleaseTag(id, ref)) ? pluginReleaseTag(id, ref) : ref
+    return {
+      spec: `${c.repo}@${typed ?? entry.tag ?? c.tag}`,
+      subdir: args.subdir ?? entry.subdir,
+    }
+  }
+  stop(
+    1,
+    `error: '${id}' is not a published plugin (\`pnpm plugin list --available\` lists them) and not a path.`,
+    'Pass its repository: pnpm plugin add <repo>[@ref] [--subdir <dir>]'
+  )
+}
+
+/**
+ * `list --available`: every plugin the published repositories hold at their newest tag. The
+ * open repository failing is an error (exit 3, one line); a commercial one failing is silence —
+ * the person is simply not licensed to read it.
+ */
+function cmdListAvailable(args, host) {
+  if (!args.fetch) stop(2, 'error: list --available always reads the repositories; drop --no-fetch')
+  process.env.GIT_TERMINAL_PROMPT = '0'
+  const catalogues = []
+  for (const source of catalogueSources()) {
+    const c = readCatalogue(source)
+    if (c.error) {
+      if (source.commercial) continue
+      stop(
+        3,
+        `error: cannot read the plugin catalogue (${c.error}) — check the network and your git access to ${repoDisplayName(source.repo)}`
+      )
+    }
+    catalogues.push(c)
+  }
+  if (args.json) out(JSON.stringify(catalogueJson(catalogues, host.plugins), null, 2))
+  else out(...renderCatalogue(catalogues, host.plugins))
+  return 0
+}
+
+/**
+ * Audit every installed plugin. One line per failure and exit 1 on any — this is the thing
+ * `/rf-preflight` and CI run, so it says what is wrong rather than how to fix it.
+ */
+/** The directories under `.claude/skills/` in this host — every skill, kit and plugin alike. */
+function hostSkillDirs() {
+  const root = abs(SKILLS_ROOT)
+  if (!existsSync(root)) return []
+  return readdirSync(root, { withFileTypes: true })
+    .filter(e => e.isDirectory())
+    .map(e => e.name)
+    .sort()
+}
+
+/**
+ * **`uses` is re-derived, not trusted** — the recorded `uses` was a measurement of the plugin's
+ * tree at export, and a tree edited since (an import added in the plugin's repository after
+ * publishing) is invisible to a check that reads only the record. So, per installed plugin:
+ *
+ * 1. **Deep imports** — every module specifier in the plugin's own files (a `typeof import('…')`
+ *    included), by the one rule (`pluginImportFindings`, `isDeclaredForPlugins`). Each FAILS,
+ *    except a published crossing recorded for this release, which is reported.
+ * 2. **The record against the source** (`usesDrift`). Used and not recorded, on a declared entry:
+ *    the manifest is older than the code. It FAILS for a manifest whose export recorded `hashes`
+ *    (written by this kit's `plugin export`, which writes `uses` and `hashes` together, so a stale
+ *    record is the author's to regenerate) and is a WARNING for one without (every plugin
+ *    published before hashes were recorded: they cannot change retroactively). Recorded and not
+ *    used: a warning (it claims more than it uses, which hides nothing). A derived symbol this kit
+ *    does not provide FAILS like a recorded one.
+ * 3. **Hashes** (`hashDrift`), when the manifest recorded them and this checkout has the plugin
+ *    ledger (the kit; a copy has none and compares names only): a used symbol whose row is gone
+ *    FAILS; a changed shape, or a changed or vanished type it reaches, WARNS. Whether
+ *    a change is compatible is declared by the release that made it (the deprecation rule), which
+ *    is what will turn the warning into a pass or a failure.
+ * 4. **Deprecations** (`deprecatedUses`), by name over the derived `uses`, hashes or not: each
+ *    deprecated row the source uses WARNS with its replacement; never a failure.
+ */
+function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }) {
+  const id = s.id
+  const version = s.source?.version ?? anchor.version ?? null
+  const usesLine = jsonKeyLine(anchorSource, 'uses')
+  const files = pluginCodeDirectories(s)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+  for (const f of pluginImportFindings(files, file => readFileSync(abs(file), 'utf8'), {
+    pluginId: id,
+    version,
+  })) {
+    if (f.recorded) {
+      add('warn', `${id}:recorded-crossing:${f.file}:${f.line}`, {
+        file: f.file,
+        line: f.line,
+        problem: `imports '${f.specifier}', a recorded crossing for ${id} ${f.recorded.through} and earlier (${f.recorded.reason})`,
+        fix: `its next release imports a declared entry instead: ${f.message.split(' — ').pop()}`,
+      })
+    } else {
+      add('fail', `${id}:deep-import:${f.file}:${f.line}`, {
+        file: f.file,
+        line: f.line,
+        problem: `imports '${f.specifier}', past the declared entries — a plugin imports only from them`,
+        fix: f.message.split(' — ').pop(),
+      })
+    }
+  }
+
+  const derived = usesOf(REPO_ROOT, id)
+  const exportedWithHashes = anchor.hashes !== undefined && anchor.hashes !== null
+  const drift = usesDrift(anchor.uses, derived)
+  for (const u of drift.unrecorded) {
+    add(exportedWithHashes ? 'fail' : 'warn', `${id}:uses-unrecorded:${u.entry}:${u.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `does not record ${u.symbol} from ${u.entry}, which the plugin's source imports`,
+      fix: exportedWithHashes
+        ? `re-run \`pnpm plugin export ${id} <dir>\` (or \`--in-place\` for a plugin authored here) and commit the manifest it writes`
+        : 'nothing to do for a published release; its next `pnpm plugin export` records it',
+    })
+  }
+  for (const u of drift.unused) {
+    add('warn', `${id}:uses-unused:${u.entry}:${u.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `records ${u.symbol} from ${u.entry}, which the plugin's source no longer imports`,
+      fix: `its next \`pnpm plugin export ${id}\` drops it`,
+    })
+  }
+  const recordedKeys = new Set(
+    missingFrom(anchor.uses, ledger).map(m => `${m.entry} :: ${m.symbol}`)
+  )
+  for (const gone of missingFrom(derived, ledger)) {
+    if (recordedKeys.has(`${gone.entry} :: ${gone.symbol}`)) continue
+    add('fail', `${id}:surface:${gone.entry}:${gone.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `its source uses ${gone.symbol} from ${gone.entry}, which this kit no longer provides`,
+      fix:
+        gone.suggestion ??
+        `${gone.symbol} is gone from the kit's public API — see docs/plugin-api.md for what replaces it`,
+    })
+  }
+
+  // A deprecated row the source uses WARNS, by name, whether or not the manifest recorded hashes
+  // (every plugin published before they were recorded included). Never a failure: a deprecated
+  // form keeps working until the release that removes it.
+  for (const d of deprecatedUses(derived, pluginLedger)) {
+    add('warn', `${id}:deprecated:${d.entry}:${d.symbol}`, {
+      file: s.anchor,
+      line: usesLine,
+      problem: `uses ${d.symbol} from ${d.entry}, which is deprecated`,
+      fix: d.use ? `use ${d.use} instead` : 'see docs/plugin-api.md for its replacement',
+    })
+  }
+
+  if (!exportedWithHashes) return
+  if (!pluginLedger) {
+    notes.push(
+      `${id}: records hashes, and this checkout has no plugin ledger (${PLUGIN_LEDGER_FILE}), so its uses are compared by name only`
+    )
+    return
+  }
+  const hashes = hashDrift(anchor.uses, anchor.hashes, pluginLedger)
+  for (const m of hashes.missing) {
+    add('fail', `${id}:hash-missing:${m.entry}:${m.symbol}`, {
+      file: s.anchor,
+      line: jsonKeyLine(anchorSource, 'hashes'),
+      problem: `was built against ${m.symbol} from ${m.entry}, which has no row in this kit's ledger`,
+      fix: 'see docs/plugin-api.md for what replaces it, then release the plugin',
+    })
+  }
+  for (const c of hashes.changed) {
+    const what = [
+      ...(c.own ? [`its own signature (${c.entry}#${c.symbol})`] : []),
+      ...c.through.map(k => `${k}, which it reaches`),
+    ].join('; ')
+    add('warn', `${id}:hash-changed:${c.entry}:${c.symbol}`, {
+      file: s.anchor,
+      line: jsonKeyLine(anchorSource, 'hashes'),
+      problem: `uses ${c.symbol} from ${c.entry}, whose shape changed since the plugin was exported: ${what}`,
+      fix: `if the kit's release notes do not call the change compatible, rebuild the plugin against this kit, run its tests, and re-export (\`pnpm plugin export ${id}\`)`,
+    })
+  }
+  if (hashes.goneRefs.length > 0) {
+    add('warn', `${id}:hash-gone-refs`, {
+      file: s.anchor,
+      line: jsonKeyLine(anchorSource, 'hashes'),
+      problem: `was built against types this kit no longer has: ${hashes.goneRefs.join(', ')}`,
+      fix: `rebuild the plugin against this kit, run its tests, and re-export (\`pnpm plugin export ${id}\`)`,
+    })
+  }
+}
+
+/**
+ * **The shape a plugin takes before it is split into a package and examples** (`./lib/plugin-shape.mjs`,
+ * docs/CONCEPTS.md §16): the kit's own thin-route and thin-page rules over the
+ * plugin's trees, the platform it reaches past the context, the roles it names, the calls that
+ * record no actor and the deprecated members no ledger row names. Every finding WARNS — a
+ * released plugin cannot satisfy a rule retroactively — and becomes a failure when plugins move
+ * into packages. Read from the plugin's source, so a copy's own plugin gets the same warnings.
+ */
+function checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings }) {
+  const id = s.id
+  const files = pluginCodeDirectories(s)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+  const sources = files
+    .filter(f => /\.[cm]?[jt]sx?$/.test(f))
+    .map(file => ({ file, text: readFileSync(abs(file), 'utf8') }))
+  const deprecated = new Set(
+    deprecatedUses(usesOf(REPO_ROOT, id), pluginLedger).map(d => `${d.entry}#${d.symbol}`)
+  )
+  const actorForms = []
+  for (const [entry, names] of Object.entries(usesOf(REPO_ROOT, id) ?? {})) {
+    for (const symbol of names ?? []) {
+      if (deprecated.has(`${entry}#${symbol}`)) continue
+      if (ledger.has(entry, `${symbol}As`))
+        actorForms.push({ entry, symbol, replacement: `${symbol}As` })
+    }
+  }
+  const ownBindings = new Set(
+    (Array.isArray(anchor.bindings) ? anchor.bindings : [])
+      .map(b => b?.binding ?? b?.name)
+      .filter(b => typeof b === 'string')
+  )
+  // A recorded exception (`shapeExceptions`) turns its file's finding into a note naming the
+  // reason; one that excuses nothing warns, so a stale record does not outlive its cause.
+  const exceptions = shapeExceptionsOf(anchor)
+  const excused = new Set()
+  for (const p of shapeProblems(id, sources, { kitBindings, ownBindings, actorForms })) {
+    const recorded = exceptions.find(e => e.rule === p.rule && e.file === p.file)
+    if (recorded) {
+      excused.add(recorded)
+      notes.push(
+        `${id}: shape:${p.rule} in ${p.file} recorded as not a role use — ${recorded.reason}`
+      )
+      continue
+    }
+    add('warn', `${id}:shape:${p.rule}:${p.file}`, {
+      file: p.file,
+      line: p.line,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+  for (const e of exceptions) {
+    if (excused.has(e)) continue
+    add('warn', `${id}:shape:exception-unused:${e.file}`, {
+      file: s.anchor,
+      line: null,
+      problem: `records a ${e.rule} exception for ${e.file}, which ${e.rule} no longer finds anything in`,
+      fix: 'delete the entry from "shapeExceptions"',
+    })
+  }
+  if (kitBindings.size === 0) {
+    notes.push(
+      `${id}: no binding names to judge (apps/web/worker-configuration.d.ts is missing: run \`pnpm types\`), so platform reads were not checked`
+    )
+  }
+}
+
+/**
+ * **The engine / scaffold sort** (`./lib/plugin-sort.mjs`, docs/CONCEPTS.md §16): which files
+ * become the plugin's sealed package and which are copied into the app as an example domain when
+ * plugins move into packages. One `unsorted` warning for a manifest that declares neither
+ * `scaffold` nor `entries`; otherwise the boundary between the two, each finding a WARNING under
+ * `<id>:shape:<kind>:<file>`. Exit code unchanged.
+ */
+function checkSort(s, anchor, { add }) {
+  const id = s.id
+  const sources = pluginCodeFiles(s).map(file => ({
+    file,
+    text: /\.[cm]?[jt]sx?$/.test(file) ? readFileSync(abs(file), 'utf8') : '',
+  }))
+  for (const p of sortProblems(id, anchor, sources, { anchor: s.anchor })) {
+    add('warn', `${id}:shape:${p.kind}:${p.file}`, {
+      file: p.file,
+      line: p.line,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+}
+
+/**
+ * `check --source`: the recorded `scaffold.hashes` against the scaffold files as they are, for a
+ * plugin's SOURCE (its own repository's host, or a plugin authored in this checkout). One warning
+ * per plugin naming every file whose hash differs, is missing, or has none. Never run in an app's
+ * plain `check`: there a differing scaffold file is the app's edit, which is the point of the hashes.
+ */
+function checkScaffoldHashes(s, anchor, anchorSource, { add }) {
+  const recorded = anchor?.scaffold?.hashes
+  if (!recorded || typeof recorded !== 'object') return
+  const current = currentScaffoldHashes(s, anchor) ?? {}
+  const files = [...new Set([...Object.keys(recorded), ...Object.keys(current)])].sort()
+  const stale = files.filter(f => recorded[f] !== current[f])
+  if (stale.length === 0) return
+  const what = f => (!(f in current) ? `${f} (gone)` : !(f in recorded) ? `${f} (new)` : f)
+  add('warn', `${s.id}:scaffold-hashes`, {
+    file: s.anchor,
+    line: jsonKeyLine(anchorSource, 'scaffold'),
+    problem: `records scaffold.hashes that no longer match ${stale.length} scaffold file(s): ${stale.map(what).join(', ')}`,
+    fix: `re-export before the release: \`pnpm plugin export ${s.id} <plugin repo>\` (or \`pnpm plugin export ${s.id} --in-place\` for a plugin authored in this checkout)`,
+  })
+}
+
+/** Every file under an installed plugin's code trees, repo-relative. */
+function pluginCodeFiles(surface) {
+  return pluginCodeDirectories(surface)
+    .filter(d => existsSync(abs(d)))
+    .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+}
+
+/** `scaffold.hashes` for an installed plugin's manifest (null when it declares no scaffold). */
+function currentScaffoldHashes(surface, manifest) {
+  return scaffoldHashes(manifest, pluginCodeFiles(surface), file => readFileSync(abs(file)))
+}
+
+function cmdCheck(args, host) {
+  const findings = []
+  const ledger = requireLedger()
+  // The kit's plugin ledger (hashes), or null in a copy: there `uses` is compared by name only.
+  const pluginLedger = readPluginLedger(REPO_ROOT)
+  // The binding names the kit declares, read once and only when a plugin is checked.
+  let bindings = null
+  const kitBindings = () => {
+    if (bindings === null) {
+      try {
+        bindings = bindingNames(REPO_ROOT)
+      } catch {
+        bindings = new Set()
+      }
+    }
+    return bindings
+  }
+  /**
+   * One finding, carrying the EDIT rather than only the complaint.
+   *
+   * `fail` changes the exit code; `warn` reports and does not. **There is no longer a tier a
+   * plugin opts into**: the two PREDICTED numbers that used to decide it — a kit range and a
+   * contract version — are gone, and nothing left here is a rule a released plugin cannot
+   * retroactively satisfy. Every plugin is checked strictly; `warn` is kept for the findings that
+   * are not faults in the plugin at all.
+   */
+  const add = (severity, key, d) => {
+    // Right after `add|upgrade --apply` the host has not generated the migration yet — that is the
+    // plan's NEXT step (`pnpm db:generate`), not a fault in what was just written. So the audit an
+    // apply ends with says it as a note; `pnpm plugin check` on its own stays strict.
+    if (args.pendingMigrations && key.endsWith(':migration')) {
+      notes.push(`next: ${d.fix}`)
+      return
+    }
+    findings.push({
+      id: key,
+      severity,
+      kind: 'agent',
+      assert: 'pnpm plugin check',
+      file: d.file,
+      line: d.line ?? null,
+      problem: d.problem,
+      fix: d.fix,
+      message: renderDiagnostic(d),
+    })
+  }
+  // Things worth SAYING that are not faults — a state the kit itself is legitimately in, or a
+  // silence somebody should know about. Printed either way; they never change the exit code.
+  const notes = []
+  // Every plugin's parsed manifest, kept for the checks that are about the COMBINATION rather than
+  // about one plugin: two plugins cannot share a table name, and neither of them is wrong alone.
+  const anchors = []
+  // The host's Claude Code settings, read once: every plugin's hooks are checked against it.
+  const settingsText = readClaudeSettings()
+  let claudeSettings = null
+  try {
+    claudeSettings = settingsText === null ? {} : JSON.parse(settingsText)
+  } catch (err) {
+    add('fail', 'claude-settings', {
+      file: CLAUDE_SETTINGS_FILE,
+      problem: `is not valid JSON (${err instanceof Error ? err.message : String(err)})`,
+      fix: 'fix the syntax — Claude Code ignores a settings file it cannot parse, hooks included',
+    })
+  }
+  for (const s of host.plugins) {
+    const id = s.id
+    const vendored = isVendored(s.source, host.kitRepo)
+    if (!existsSync(abs(s.anchor))) {
+      add('fail', `${id}:anchor`, {
+        file: s.anchor,
+        problem: `is missing, and the surface says '${id}' is installed`,
+        fix:
+          `reinstall it with \`pnpm plugin add ${s.source?.repo ?? '<repo>'} --apply\`, or drop ` +
+          `the '${id}' surface from ${path.basename(host.manifestPath)}`,
+      })
+      continue
+    }
+    // Two plugins are not held to a kit range, for the same reason in two shapes.
+    //
+    // A VENDORED plugin is version-locked to the kit it ships inside, so its range describes that
+    // kit rather than a claim about compatibility. Checking it makes the kit fail against itself
+    // for the whole of the release in which the range is raised.
+    //
+    // A plugin being AUTHORED — recorded in the sidecar, inside the kit itself — is in exactly the
+    // same position: the working tree it is written against is the release that has not been cut
+    // yet, so its floor is always one bump ahead of `package.json` until `pnpm kit:release` runs.
+    // That is the authoring loop working, not a fault, and failing it here would mean the gate
+    // could never be green on the branch that raises the floor. In an APP (where `isKit` is false)
+    // a `--local` plugin is still checked: there the range is a real claim about somebody's kit.
+    // Narrower than it looks: the range is still CHECKED, and a plugin whose range this kit
+    // already satisfies passes on its own merits. What is skipped is the failure an uncut release
+    // guarantees — and only in the kit, for a plugin recorded in the sidecar, which is exactly the
+    // authoring loop.
+    // Read ONCE, and before anything that reports against it: every diagnostic below wants a line
+    // number in this file, and a manifest that will not parse has to be a finding rather than a
+    // stack trace out of `cmdCheck` that says nothing about which plugin it came from.
+    const anchorSource = readFileSync(abs(s.anchor), 'utf8')
+    let anchor
+    try {
+      anchor = JSON.parse(anchorSource)
+    } catch (err) {
+      add('fail', `${id}:manifest-json`, {
+        file: s.anchor,
+        problem: `is not valid JSON (${err instanceof Error ? err.message : String(err)})`,
+        fix: 'fix the syntax — every other check on this plugin reads this file',
+      })
+      continue
+    }
+    anchors.push({ surface: s, source: anchorSource, manifest: anchor })
+
+    // Every field, naming the field and its legal values.
+    for (const p of pluginManifestProblems(anchor)) {
+      add('fail', `${id}:manifest:${p.field || 'root'}`, {
+        file: s.anchor,
+        line: p.field ? jsonKeyLine(anchorSource, p.field) : null,
+        problem: p.problem,
+        fix: p.fix,
+      })
+    }
+    // Hourly at a minimum by default: a warning, not a failure — a released plugin cannot change
+    // its schedule retroactively, and a few genuinely need one. An app's own domain is held to it
+    // strictly (`tests/config/units.test.ts`), the way #244 treated cron tasks.
+    for (const expression of manifestCrons(anchor)) {
+      const sub = subHourlyCronProblem(expression)
+      if (sub)
+        add('warn', `${id}:cron:${expression}`, {
+          file: s.anchor,
+          line: jsonKeyLine(anchorSource, 'crons'),
+          ...sub,
+        })
+    }
+
+    const authoredHere = host.isKit && host.sidecarIds.includes(id)
+    for (const problem of checkRequirements({
+      requires: s.requires,
+      // A plugin AUTHORED here names the floor of a release that has not been cut yet, so it is
+      // always one bump ahead of `package.json` until `pnpm kit:release` runs. That is the
+      // authoring loop working, not a fault — and only in the kit, for a sidecar plugin.
+      minKit: authoredHere ? null : floorOf(s),
+      kitVersion: host.kitVersion,
+      presentSurfaces: host.presentSurfaces,
+      installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
+      vendored,
+    })) {
+      add('fail', `${id}:requires`, {
+        file: s.anchor,
+        line: jsonKeyLine(anchorSource, 'requires'),
+        problem,
+        fix: `satisfy it, or amend "requires" in ${s.anchor} to describe what this plugin needs`,
+      })
+    }
+    // A plugin that declares no floor is beyond every gate there is — `checkRequirements` skips
+    // it, `unsupportedForKit` skips it, and `kit:upgrade` would carry it across a major version
+    // without a word. That is the plugin's choice to make, but not silently.
+    if (!vendored && floorOf(s) === null) {
+      notes.push(`${id}: declares no minKit, so no kit version is ever checked against it`)
+    }
+
+    // **Compatibility, OBSERVED.** Every symbol the plugin names of the host surface, against what
+    // this kit's ledger actually provides. This is the check the two predicted numbers were
+    // standing in for, and unlike them it cannot be stale: `uses` is derived from the plugin's own
+    // imports and the ledger is generated from the kit's own source.
+    for (const gone of missingFrom(anchor.uses, ledger)) {
+      add('fail', `${id}:surface:${gone.entry}:${gone.symbol}`, {
+        file: s.anchor,
+        line: jsonKeyLine(anchorSource, 'uses'),
+        problem: `uses ${gone.symbol} from ${gone.entry}, which this kit no longer provides`,
+        fix:
+          gone.suggestion ??
+          `${gone.symbol} is gone from the kit's public API — see docs/plugin-api.md for what replaces it, then release the plugin`,
+      })
+    }
+    checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger })
+    checkShape(s, anchor, { add, notes, ledger, pluginLedger, kitBindings: kitBindings() })
+    checkSort(s, anchor, { add })
+    if (args.source) checkScaffoldHashes(s, anchor, anchorSource, { add })
+    for (const kind of BARREL_KINDS) {
+      const half = BARRELS[kind].half(id)
+      const ships = existsSync(abs(half))
+      const wired = hasBarrelLine(readFileSync(abs(BARRELS[kind].file), 'utf8'), kind, id)
+      if (ships && !wired) {
+        add('fail', `${id}:barrel:${kind}`, {
+          file: BARRELS[kind].file,
+          problem: `has no line for '${id}', and ${half} is on disk`,
+          fix: `add:  ${barrelLines(kind, id).join('  +  ')}`,
+        })
+      }
+      if (!ships && wired) {
+        add('fail', `${id}:barrel:${kind}`, {
+          file: BARRELS[kind].file,
+          problem: `names '${id}', and ${half} is not on disk`,
+          fix: `remove:  ${barrelLines(kind, id).join('  +  ')}`,
+        })
+      }
+    }
+    const rejects = surfaceDirectories(s)
+      .filter(d => existsSync(abs(d)))
+      .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+      .filter(f => f.endsWith('.rej'))
+    for (const f of rejects) {
+      add('fail', `${id}:reject`, {
+        file: f,
+        problem: 'is a rejected hunk an upgrade left behind',
+        fix: `apply it into ${f.replace(/\.rej$/, '')} by reading both, then delete ${f}`,
+      })
+    }
+
+    // **Skills, both ways.** A declared skill missing from `.claude/skills/` is one nobody's agent
+    // will ever find; one that is there but misnamed or undescribed never triggers; and a
+    // directory under this plugin's namespace that it does NOT declare is invisible to `remove`,
+    // so uninstalling would leave instructions behind for code that no longer exists.
+    const declaredSkills = pluginSkillDirs(anchor)
+    for (const dir of declaredSkills) {
+      const file = `${skillTarget(dir)}SKILL.md`
+      const problems = skillFileProblems(
+        dir,
+        existsSync(abs(file)) ? readFileSync(abs(file), 'utf8') : null
+      )
+      for (const problem of problems) {
+        add('fail', `${id}:skill:${dir}`, {
+          file: existsSync(abs(file)) ? file : s.anchor,
+          line: existsSync(abs(file)) ? 1 : jsonKeyLine(anchorSource, 'skills'),
+          problem,
+          fix: existsSync(abs(file))
+            ? `set the frontmatter to "name: ${dir}" and a one-paragraph "description:" saying when to use it`
+            : `reinstall it with \`pnpm plugin upgrade ${id}\` (or \`plugin remove\` + \`add\`), or drop "${dir}" from "skills"`,
+        })
+      }
+    }
+    for (const dir of undeclaredSkillDirs(
+      id,
+      declaredSkills,
+      hostSkillDirs(),
+      host.plugins.map(p => p.id)
+    )) {
+      add('fail', `${id}:skill-undeclared:${dir}`, {
+        file: skillTarget(dir),
+        problem: `is in '${id}'s namespace and '${id}' does not declare it in "skills"`,
+        fix: `add "${dir}" to "skills" in ${s.anchor} (and ship it at skills/${dir}/), or delete ${skillTarget(dir)}`,
+      })
+    }
+
+    // **Claude Code hooks, both ways**, like skills. A declared hook missing from the settings file
+    // never runs; one the settings file attributes to this plugin that it does not declare is
+    // invisible to the next upgrade's replacement; one whose script is gone fails on every event.
+    if (claudeSettings) {
+      const declaredHooks = pluginClaudeHooks(anchor)
+      const key = h => JSON.stringify([h.event, h.matcher ?? null, h.command, h.timeout ?? null])
+      const present = ownedClaudeHooks(
+        claudeSettings,
+        id,
+        host.plugins.map(p => p.id)
+      )
+      for (const h of declaredHooks.filter(d => !present.some(p => key(p) === key(d)))) {
+        add('fail', `${id}:claude-hook:${h.event}`, {
+          file: CLAUDE_SETTINGS_FILE,
+          problem: `lacks the ${h.event} hook '${id}' declares (${h.command})`,
+          fix: `reinstall it with \`pnpm plugin upgrade ${id}\` (or \`plugin remove\` + \`add\`), or drop it from "claudeHooks" in ${s.anchor}`,
+        })
+      }
+      for (const h of present.filter(p => !declaredHooks.some(d => key(d) === key(p)))) {
+        add('fail', `${id}:claude-hook-undeclared:${h.event}`, {
+          file: CLAUDE_SETTINGS_FILE,
+          problem: `carries a ${h.event} hook running '${id}'s skill (${h.command}) that '${id}' does not declare`,
+          fix: `delete that hook from ${CLAUDE_SETTINGS_FILE}, or declare it in "claudeHooks" in ${s.anchor}`,
+        })
+      }
+      for (const h of declaredHooks) {
+        const parsed = parseClaudeHookCommand(h.command)
+        if (!parsed) continue
+        const script = `${skillTarget(parsed.dir)}${parsed.script}`
+        if (!existsSync(abs(script))) {
+          add('fail', `${id}:claude-hook-script:${h.event}`, {
+            file: script,
+            problem: `is missing, and '${id}'s ${h.event} hook runs it`,
+            fix: `reinstall it with \`pnpm plugin upgrade ${id}\`, or drop the hook from "claudeHooks"`,
+          })
+        }
+      }
+    }
+
+    // A DO or Workflow class reaches the Worker through the sixth barrel and nowhere else, so
+    // `workerExports` is checkable rather than advisory — and it is checked BOTH ways. A name in
+    // the manifest that the file does not export is a binding pointed at nothing, and
+    // `wrangler deploy` refuses the whole script for it; a class the file exports that the
+    // manifest does not name is invisible to `pnpm provision cloudflare <env>`, which reads that
+    // list to write the `[[durable_objects.bindings]]` / `[[workflows]]` block — so it deploys
+    // with no binding at all.
+    const declaredExports = anchor.workerExports ?? []
+    const workerHalf = BARRELS.worker.half(id)
+    const shipsWorkerHalf = existsSync(abs(workerHalf))
+    if (declaredExports.length > 0 && !shipsWorkerHalf) {
+      add('fail', `${id}:worker-half`, {
+        file: workerHalf,
+        problem: `is missing, and ${s.anchor} declares workerExports (${declaredExports.join(', ')})`,
+        fix:
+          `create it, re-exporting ${declaredExports.join(', ')} — Cloudflare resolves a binding's ` +
+          'class_name against the named exports of src/worker.ts, which this barrel half feeds',
+      })
+    }
+    if (shipsWorkerHalf) {
+      // `opaque` is an `export *`, whose names need the module resolved to enumerate. Both
+      // directions are skipped for one rather than guessed: reporting "declares OrdersHub and does
+      // not export it" against a star re-export that plainly does teaches an author to distrust
+      // the whole audit.
+      const { names, opaque } = workerExportNames(readFileSync(abs(workerHalf), 'utf8'))
+      if (declaredExports.length === 0) {
+        add('fail', `${id}:worker-undeclared`, {
+          file: s.anchor,
+          line: jsonKeyLine(anchorSource, 'workerExports'),
+          problem: `declares no workerExports, and ${workerHalf} is on disk`,
+          fix:
+            `set "workerExports" to [${names.map(n => `"${n}"`).join(', ')}] — provisioning reads ` +
+            'that list to write the binding block, so a class missing from it gets no binding',
+        })
+      }
+      if (!opaque) {
+        for (const name of declaredExports.filter(n => !names.includes(n))) {
+          add('fail', `${id}:worker-missing:${name}`, {
+            file: workerHalf,
+            problem: `does not export ${name}, which ${s.anchor} declares in workerExports`,
+            fix:
+              `add \`export { ${name} } from './<module>'\` here, or drop "${name}" from ` +
+              'workerExports — wrangler deploy refuses the script for a class_name nothing exports',
+          })
+        }
+        for (const name of names.filter(n => !declaredExports.includes(n))) {
+          add('fail', `${id}:worker-extra:${name}`, {
+            file: s.anchor,
+            line: jsonKeyLine(anchorSource, 'workerExports'),
+            problem: `does not declare ${name}, which ${workerHalf} exports`,
+            fix:
+              `add "${name}" to "workerExports" — a class the manifest does not name is invisible ` +
+              'to `pnpm provision cloudflare <env>`, which writes its binding block',
+          })
+        }
+      }
+    }
+
+    // **A Durable Object is state the FK cascade cannot reach.** Deleting a tenant is one SQL
+    // DELETE plus the `tenant.purge` job (D7), and that job is the ONLY thing that ever visits a
+    // deleted tenant's state outside Postgres — through each plugin's `onTenantDeleted`. A plugin
+    // that keeps a DO and declares no hook leaves one organisation's data live for ever, silently,
+    // and no other check can see it: its TABLES are gone, so everything else reads as clean.
+    const doBindings = (anchor.bindings ?? []).filter(b => b?.type === 'durable_object')
+    if (doBindings.length > 0) {
+      const tree = `apps/web/src/plugins/${id}`
+      const declaresHook =
+        existsSync(abs(tree)) &&
+        walk(abs(tree)).some(
+          f =>
+            /\.tsx?$/.test(f) &&
+            declaresProperty(readFileSync(abs(`${tree}/${f}`), 'utf8'), 'onTenantDeleted')
+        )
+      if (!declaresHook) {
+        const which = doBindings.map(b => b.binding ?? b.className ?? '?').join(', ')
+        add('fail', `${id}:on-tenant-deleted`, {
+          file: `${tree}/index.ts`,
+          problem: `declares the durable_object binding(s) ${which} and no hooks.onTenantDeleted`,
+          fix:
+            'add `hooks: { onTenantDeleted: async (db, tenantId, env) => { … } }` to the ' +
+            "ServerPlugin and delete this plugin's Durable Object state there. Derive every " +
+            'instance name from the tenant id and loop the names you DECLARE — nothing enumerates ' +
+            'the instances of a namespace, so only derived keys are reachable',
+        })
+      }
+    }
+
+    // A member the kit renamed still works — the host reads the old name when the new one is
+    // absent — so this is a warning, never a failure: a released plugin keeps passing until the
+    // kit release that removes the old name, whose porting note says so.
+    const serverTree = `apps/web/src/plugins/${id}`
+    if (existsSync(abs(serverTree))) {
+      const seen = new Map()
+      for (const f of walk(abs(serverTree))) {
+        if (!/\.tsx?$/.test(f) || /(^|\/)tests?\//.test(f)) continue
+        for (const m of deprecatedServerMembers(readFileSync(abs(`${serverTree}/${f}`), 'utf8')))
+          if (!seen.has(m.name)) seen.set(m.name, { ...m, file: `${serverTree}/${f}` })
+      }
+      for (const m of seen.values())
+        add('warn', `${id}:deprecated:${m.name}`, {
+          file: m.file,
+          problem: `declares \`${m.name}\`, which the kit renamed \`${m.replacement}\``,
+          fix: m.fix,
+        })
+    }
+
+    // **The MCP server's paths are core's.** The host refuses a plugin mounted there at load, but
+    // that is a crash on boot; this says the same thing before anything runs. A plugin's tools
+    // reach MCP clients through `ServerPlugin.tools` — it never needs a mount or auth of its own.
+    if (existsSync(abs(serverTree))) {
+      for (const f of walk(abs(serverTree))) {
+        if (!/\.tsx?$/.test(f) || /(^|\/)tests?\//.test(f)) continue
+        for (const path of reservedMountPaths(readFileSync(abs(`${serverTree}/${f}`), 'utf8')))
+          add('fail', `${id}:reserved-path:${path}`, {
+            file: `${serverTree}/${f}`,
+            problem: `mounts ${path}, which core reserves for the MCP server and its authorization server`,
+            fix:
+              'move the mount under /api/<plugin id>, and give an MCP client this data as a tool ' +
+              "in ServerPlugin.tools (surfaces: ['mcp', …]) — the host's /mcp lists it for you",
+          })
+      }
+    }
+
+    // Two separate things a plugin with tables owes, and neither is visible from the other side.
+    const tables = (anchor.schema?.tables ?? []).filter(
+      t => !(anchor.schema?.rlsExcluded ?? []).includes(t)
+    )
+    if ((anchor.schema?.tables ?? []).length > 0) {
+      const tags = JSON.parse(
+        readFileSync(abs('apps/web/migrations/meta/_journal.json'), 'utf8')
+      ).entries.map(e => e.tag)
+      if (!tags.some(t => t.includes(`plugin-${id}`))) {
+        add('fail', `${id}:migration`, {
+          file: 'apps/web/migrations/meta/_journal.json',
+          problem: `names no migration for '${id}', which declares tables (${anchor.schema.tables.join(', ')})`,
+          fix: `pnpm db:generate --name plugin-${id}-${anchor.version ?? '0.0.0'} && pnpm db:migrate`,
+        })
+      }
+    }
+
+    // **Declared dependencies are really installed.** `plugin add --apply` runs `pnpm --dir <pkg>
+    // add <name>@<range>` and nothing ever looked again — so an install whose `pnpm add` failed
+    // part-way, or a `remove` whose printed `pnpm remove` somebody ran, leaves a plugin whose
+    // imports cannot resolve while every other check here reads as perfectly clean.
+    for (const d of missingDependencies(anchor, packageJsonsFor(anchor))) {
+      if (d.have === null) {
+        add('fail', `${id}:dependency:${d.name}`, {
+          file: `${d.pkg}/package.json`,
+          problem: `does not list ${d.name}, which ${s.anchor} declares at ${d.range}`,
+          fix: `pnpm --dir ${d.pkg} add ${d.name}@${d.range}`,
+        })
+        continue
+      }
+      // A range OUTSIDE the declared one is not the same fault: `package.json` is `manual` in
+      // `.rocketflare.json`, so an operator is entitled to have pinned it themselves and no kit
+      // upgrade reconciles it. One inside it (`^2.3.0` for `^2.2.4`) never reaches here. The fix
+      // names the edit, not `pnpm add <name>@<range>`, which writes `^<resolved>` instead.
+      add('fail', `${id}:dependency-range:${d.name}`, {
+        file: `${d.pkg}/package.json`,
+        line: jsonKeyLine(readHostPackageJsonSource(d.pkg), d.name),
+        problem: `pins ${d.name} at ${d.have}, outside the ${d.range} ${s.anchor} declares`,
+        fix:
+          `set "${d.name}": "${d.range}" (or a range inside it) in ${d.pkg}/package.json and run ` +
+          `\`pnpm install\`, or set "dependencies"."${d.pkg}"."${d.name}" in ${s.anchor} to ` +
+          `${d.have} — whichever range both can live with`,
+      })
+    }
+
+    // **Plugin imports resolve.** An import that resolves to nothing types as `any`, and every
+    // type-level check over it then passes without checking anything — so an unresolved import
+    // fails here instead (and a tree with no node_modules fails as one: run `pnpm install`).
+    // Only the trees the host compiles: an example under `docs/plugins/<id>/` imports relative to
+    // where a reader will copy it, and nothing ever builds it where it sits.
+    const pluginSourceFiles = pluginCodeDirectories(s)
+      .filter(d => existsSync(abs(d)))
+      .flatMap(d => walk(abs(d)).map(f => `${d}/${f}`))
+      .filter(f => /\.[cm]?[jt]sx?$/.test(f))
+    if (pluginSourceFiles.length > 0) {
+      for (const d of unresolvedPluginImports(pluginSourceFiles, { repoRoot: REPO_ROOT })) {
+        add('fail', `${id}:unresolved-dependency:${d.file}`, {
+          file: d.file,
+          line: d.line,
+          problem: d.message,
+          fix: `install the missing module with \`pnpm add\` or update the import in ${d.file}`,
+        })
+      }
+    }
+
+    // **The tenant-isolation test the kit cannot write for you.** A plugin's tables are
+    // tenant-scoped like every other, and no kit suite can see them — which is why both
+    // `docs/CONCEPTS.md` §16 and `.claude/rules/kit/testing-plugins.md` say a plugin MUST own this test, and
+    // why nothing verified it until now. With agents writing plugins, the one area the kit treats
+    // as non-negotiable was the one with no enforcement at all.
+    if (tables.length > 0) {
+      const testDir = `apps/web/src/plugins/${id}/tests/api`
+      const testFiles = existsSync(abs(testDir))
+        ? walk(abs(testDir)).filter(f => /\.tsx?$/.test(f))
+        : []
+      // A helper that makes the organisations may live in a test-support file the test imports
+      // (one or two hops, inside the plugin's own tests tree), and counts there.
+      const testsTree = `apps/web/src/plugins/${id}/tests/`
+      const readTest = rel => (existsSync(abs(rel)) ? readFileSync(abs(rel), 'utf8') : null)
+      const proven = testFiles.some(
+        f =>
+          isolationEvidenceFollowing(`${testDir}/${f}`, readTest, {
+            within: rel => rel.startsWith(testsTree),
+          }).ok
+      )
+      if (!proven) {
+        add('fail', `${id}:isolation`, {
+          file: `${testDir}/`,
+          problem: `has no test proving another organisation cannot read ${tables.join(', ')}`,
+          fix:
+            'add a case that creates a SECOND tenant and drives the real mount as it — copy the ' +
+            "describe('tenant isolation') block from apps/web/src/plugins/example-feature/tests/" +
+            'api/routes/notes.test.ts. This proves such a test EXISTS, not that it is correct',
+        })
+      }
+    }
+  }
+  // **Tool names (MCP).** One list goes to chat, agents and every MCP client, so a name is unique
+  // across core and every plugin and is one every surface accepts. The tool builder keeps the first
+  // and drops the rest at runtime; this names them before that silently happens. Best effort: a
+  // name a static read cannot resolve is left to the runtime check.
+  const toolDeclarations = []
+  const egressDeclarations = []
+  const toolBuilders = []
+  for (const { manifest } of anchors) {
+    const tree = `apps/web/src/plugins/${manifest.id}`
+    if (!existsSync(abs(tree))) continue
+    const sources = walk(abs(tree))
+      .filter(f => /\.tsx?$/.test(f) && !/(^|\/)tests?\//.test(f))
+      .map(f => ({ file: `${tree}/${f}`, text: readFileSync(abs(`${tree}/${f}`), 'utf8') }))
+    const sharedDir = `packages/shared/src/plugins/${manifest.id}`
+    const sharedText = existsSync(abs(sharedDir))
+      ? walk(abs(sharedDir))
+          .filter(f => /\.ts$/.test(f))
+          .map(f => readFileSync(abs(`${sharedDir}/${f}`), 'utf8'))
+          .join('\n')
+      : ''
+    const constants = stringConstants([sharedText, ...sources.map(x => x.text)].join('\n'))
+    for (const { file, text } of sources) {
+      const tools = declaredTools(text, constants)
+      if (tools.length > 0) toolDeclarations.push({ pluginId: manifest.id, file, tools })
+      const egress = declaredToolEgress(text, constants)
+      if (egress.length > 0)
+        egressDeclarations.push({ pluginId: manifest.id, kind: 'plugin', file, tools: egress })
+    }
+    const entry = sources.find(x => x.file === `${tree}/index.ts`)
+    toolBuilders.push({
+      pluginId: manifest.id,
+      builder: entry ? declaresToolBuilder(entry.text) : false,
+    })
+    // **A multipart route under the 1 MB cap.** Server sources only: the UI half reads no request.
+    const serverSources = sources.filter(s => !/\/ui\//.test(s.file.slice(tree.length)))
+    for (const p of uploadBodyProblems(manifest.id, serverSources)) {
+      add(p.severity, `${p.pluginId}:${p.kind}`, {
+        file: p.file,
+        line: p.line,
+        problem: p.problem,
+        fix: p.fix,
+      })
+    }
+  }
+  for (const p of toolProblems(toolDeclarations)) {
+    add(p.severity, `${p.pluginId}:tool-${p.kind}:${p.tool}`, {
+      file: p.file,
+      problem: p.problem,
+      fix: p.fix,
+    })
+  }
+  // **Egress, read as a VALUE.** Can each tool send this organisation's data outside it? A type
+  // cannot say — `as Tool` casts are common, and a unit's tools exist only once `tools(ctx)` is
+  // called — so this CALLS every builder with a stub context and reads `egress` off what comes
+  // back, and reads every `defineTool` call for what it could not show. A tool with no answer is a
+  // FAILURE (`egress` is required; the runtime refuses it too): `<id>:egress:<tool>`.
+  if (host.plugins.length > 0) {
+    const report = readToolEgressReport()
+    if (!report) {
+      notes.push(
+        "the egress value check could not run (`pnpm --dir apps/web exec tsx scripts/tool-egress.ts`), so every plugin's tools were read statically"
+      )
+    } else {
+      for (const u of report.unreadable) {
+        if (u.kind === 'plugin')
+          notes.push(
+            `${u.unit}: tools(ctx) could not be called with the stub context (${u.error}), so its egress was read statically`
+          )
+      }
+    }
+    for (const p of egressProblems(report, egressDeclarations, toolBuilders)) {
+      add(p.severity, p.kind === 'egress' ? `${p.unit}:egress:${p.tool}` : `${p.unit}:${p.kind}`, {
+        file: p.file,
+        problem: p.problem,
+        fix: p.fix,
+      })
+    }
+    // **The trifecta and `maxAutonomy`**, over the same values — and the trifecta over the static
+    // read too, for a builder that queries before it builds: warnings in this release.
+    for (const p of governanceProblems(report, egressDeclarations)) {
+      add(p.severity, p.id, { file: p.file, problem: p.problem, fix: p.fix })
+    }
+  }
+  // **Two plugins declaring one table name.** The prefix convention is what keeps them apart and
+  // nothing enforces it, because nothing derives a table name from an id — so the collision is the
+  // checkable half, and it is checked here, where every manifest is in hand. Nothing else sees it:
+  // TS2308 catches a duplicated EXPORT name, not a duplicated `pgTable('orders')`, and past that
+  // point drizzle-kit emits DDL for one name twice and `plugin remove` drops the other's table.
+  for (const clash of tableClashes(anchors.map(a => a.manifest))) {
+    const entry = anchors.find(a => a.manifest.id === clash.id)
+    if (!entry) continue
+    const others = clash.others.map(o => `'${o}'`).join(', ')
+    add('fail', `${clash.id}:table:${clash.table}`, {
+      file: entry.surface.anchor,
+      line: jsonKeyLine(entry.source, 'schema.tables'),
+      problem: `declares the table ${clash.table}, which ${others} also declares`,
+      fix:
+        'rename one of them and release that plugin — every table starts with the first ' +
+        `hyphen-separated segment of its plugin's id ('${clash.id}' → ` +
+        `'${clash.id.split('-')[0]}_*'), and two plugins cannot share a host with one name ` +
+        "between them: a single DROP TABLE takes the other plugin's data",
+    })
+  }
+  // **Units: plugins and the app's own domains together** (docs/CONCEPTS.md §17) — ids, edges,
+  // table namespaces and the import walk, the same findings `tests/config/units.test.ts` fails on.
+  // A `warn` (another unit's table used directly) never changes the exit code.
+  for (const f of unitFindings(REPO_ROOT, { manifest: host.manifest })) {
+    add(f.severity, `${f.unit}:unit-${f.kind}:${f.file}:${f.line ?? 0}`, {
+      file: f.file,
+      line: f.line,
+      problem: f.problem,
+      fix: f.fix,
+    })
+  }
+  // **Events (D42).** The name rule itself is a manifest problem (above); what needs every manifest
+  // in hand is a name two plugins declare, and what needs the source is a name the manifest lists
+  // and the shared entry never declares — the manifest is the only part `check` can read without
+  // evaluating TypeScript, so it must not drift from the code.
+  for (const clash of eventClashes(anchors.map(a => a.manifest))) {
+    const entry = anchors.find(a => a.manifest.id === clash.id)
+    if (!entry) continue
+    add('fail', `${clash.id}:event:${clash.event}`, {
+      file: entry.surface.anchor,
+      line: jsonKeyLine(entry.source, 'events'),
+      problem: `declares the event ${clash.event}, which ${clash.others.map(o => `'${o}'`).join(', ')} also declares`,
+      fix: `every event is '<plugin id>.<name>': rename it '${clash.id}.<name>' in "events" and in the shared entry`,
+    })
+  }
+  for (const { surface, source, manifest } of anchors) {
+    const events = Array.isArray(manifest.events) ? manifest.events : []
+    if (events.length === 0) continue
+    const sharedDir = `packages/shared/src/plugins/${manifest.id}`
+    const sharedSource = existsSync(abs(sharedDir))
+      ? walk(abs(sharedDir))
+          .filter(f => /\.ts$/.test(f))
+          .map(f => readFileSync(abs(`${sharedDir}/${f}`), 'utf8'))
+          .join('\n')
+      : ''
+    for (const name of undeclaredManifestEvents(events, sharedSource)) {
+      add('fail', `${manifest.id}:event-undeclared:${name}`, {
+        file: surface.anchor,
+        line: jsonKeyLine(source, 'events'),
+        problem: `lists the event ${name}, which ${sharedDir}/ never declares`,
+        fix: `add '${name}': <zod payload schema> to the shared entry's \`events\`, or drop it from "events"`,
+      })
+    }
+  }
+  // A prefix `add` has not provisioned yet is the plan's next step; one a removal dropped is not.
+  for (const file of wranglerTomls()) {
+    const text = readFileSync(abs(file), 'utf8')
+    if (!awaitsReprovision(text)) continue
+    for (const { surface, manifest } of anchors) {
+      const missing = missingWorkerFirstPatterns(text, manifest.apiPrefixes ?? [])
+      if (missing.length === 0) continue
+      add('fail', `${manifest.id}:worker-first:${file}`, {
+        file,
+        problem: `run_worker_first lacks ${missing.join(', ')}, the API prefixes of ${surface.id}`,
+        fix: 'pnpm provision cloudflare <env> for the environment this toml deploys',
+      })
+    }
+  }
+  const failures = findings.filter(f => f.severity === 'fail')
+  const warnings = findings.filter(f => f.severity === 'warn')
+
+  // The audit as DATA. Every failure `check` can report is agent-fixable — it is a statement about
+  // this tree, not a decision about somebody's data — so each carries `kind: 'agent'` and the one
+  // assertion that settles it. A `human` failure would be a contradiction: nothing here waits.
+  //
+  // `warnings` is the second list rather than a flag on the first, because `ok` has to keep meaning
+  // "this exits 0". A rule a released plugin cannot retroactively satisfy belongs in the output and
+  // not in the exit code (`auditSeverity`).
+  if (args.json) {
+    out(
+      JSON.stringify(
+        {
+          ok: failures.length === 0,
+          plugins: host.plugins.map(s => ({
+            id: s.id,
+            version: s.source?.version ?? null,
+            vendored: isVendored(s.source, host.kitRepo),
+            local: host.sidecarIds.includes(s.id),
+            minKit: floorOf(s),
+          })),
+          failures,
+          warnings,
+          notes,
+        },
+        null,
+        2
+      )
+    )
+    return failures.length === 0 ? 0 : 1
+  }
+  for (const n of notes) out(`note: ${n}`)
+  for (const w of warnings) out(`warn: ${w.message}`)
+
+  if (host.plugins.length === 0 && failures.length === 0) {
+    out('No plugins installed — nothing to check.')
+    return 0
+  }
+  if (failures.length === 0) {
+    out(`✔ ${host.plugins.length} plugin(s) check out: ${host.plugins.map(p => p.id).join(', ')}`)
+    const vendored = host.plugins.filter(p => isVendored(p.source, host.kitRepo)).map(p => p.id)
+    if (vendored.length > 0) {
+      out(`  (${vendored.join(', ')} vendored — shipped inside the kit, so minKit is not checked)`)
+    }
+    // Only the ones whose floor this kit does NOT yet reach are worth a line: an author on the
+    // branch that raises the floor sees why they were let through, and an author whose floor is
+    // already met sees nothing, because nothing was skipped for them.
+    const ahead = host.isKit
+      ? host.plugins.filter(p => {
+          const floor = floorOf(p)
+          return (
+            host.sidecarIds.includes(p.id) &&
+            floor &&
+            (!BARE_VERSION.test(floor) || compareVersions(host.kitVersion, floor) < 0)
+          )
+        })
+      : []
+    if (ahead.length > 0) {
+      out(
+        `  (${ahead.map(p => `${p.id} wants kit ${floorOf(p)}`).join(', ')} — authored here, and the kit release it names is not cut yet)`
+      )
+    }
+    return 0
+  }
+  warn(...failures.map(f => `✖ ${f.message}`))
+  return 1
+}
+
+// ---------------------------------------------------------------- export
+
+/**
+ * Copy an installed plugin back out into a plugin repository checkout — the other half of the
+ * authoring loop, and the only command that is MEANT to be run inside the kit.
+ */
+function cmdExport(args, host) {
+  const [id, dir] = args.positional
+  if (args.inPlace) return exportInPlace(id, host, args)
+  if (!id || !dir) stop(2, 'error: export needs a plugin id and a target directory', '', USAGE)
+  const surface = findSurface(host, id)
+  const target = path.resolve(dir)
+  mkdirSync(target, { recursive: true })
+
+  let copied = 0
+  for (const d of [...surfaceDirectories(surface), `docs/plugins/${id}`]) {
+    if (!existsSync(abs(d))) continue
+    // A skill goes back to where a plugin ships it — `skills/<dir>/`, never `.claude/`, which in a
+    // plugin repository is that repository's own tooling and is never copied into a host.
+    const out = d.startsWith(SKILLS_ROOT) ? `skills/${d.slice(SKILLS_ROOT.length)}` : d
+    for (const rel of walk(abs(d))) {
+      // `docs/plugins/<id>/upgrades/` is the HOST's copy of the plugin's release notes, written by
+      // `add` from the plugin's own `docs/upgrades/` — exporting it would plant a stale second
+      // copy in the plugin repository. Anything else under `docs/plugins/<id>/` is the plugin's.
+      if (d === `docs/plugins/${id}` && rel.split(path.sep)[0] === 'upgrades') continue
+      const file = path.join(target, out, rel)
+      mkdirSync(path.dirname(file), { recursive: true })
+      writeFileSync(file, readFileSync(abs(`${d}/${rel}`)))
+      copied += 1
+    }
+  }
+  const anchor = JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
+  const { uses, hashes } = exportedUses(id, anchor, args)
+  const { hashes: _stale, ...unhashed } = anchor
+  const manifest = {
+    ...unhashed,
+    repo: anchor.repo ?? surface.source?.repo,
+    subdir: anchor.subdir ?? surface.source?.subdir ?? '',
+    anchor: surface.anchor,
+    // **`uses` is DERIVED here, never carried over from the anchor.** It is a measurement of the
+    // tree being exported, so re-deriving it is what keeps a plugin's declared surface true of the
+    // code it actually ships — the whole reason compatibility is observed rather than predicted.
+    uses,
+    // The hash of every row it uses, at this kit (`usesHashes`): what `plugin check` and
+    // `plugin add` compare with the installing kit's rows. Only where the manifest already
+    // carried them, or `--hashes` asked (`exportedUses`): hashes taken from one kit's ledger mean
+    // nothing to a kit that publishes another, or none.
+    ...(hashes ? { hashes } : {}),
+    minKit: floorOf(anchor),
+    // The skill directories are the HOST's half of a declared skill, derived from "skills" at
+    // every install — carrying them in "paths" would be a second statement of the same thing.
+    // The plugin's OWN `paths` when it declared them; the host's additions (`docs/plugins/<id>/**`
+    // for the notes it copies, each skill's host directory) are re-derived at every install.
+    paths:
+      anchor.paths ??
+      (surface.paths ?? []).filter(
+        p => !p.startsWith(SKILLS_ROOT) && p !== `docs/plugins/${id}/**`
+      ),
+    registries: surface.registries,
+  }
+  // `scaffold.hashes`, when the plugin sorts its files: each scaffold file AS RELEASED, so moving
+  // the scaffold into an app later can tell the app's edits from the release.
+  const sorted = withScaffoldHashes(manifest, currentScaffoldHashes(surface, manifest))
+  // **Both copies get the same manifest, as the same bytes.** The loop above copied the HOST's
+  // anchor, which still holds the `uses` it was installed with, so a plugin repository kept two
+  // manifests that disagreed. `add` writes the anchor from the release manifest (the source of
+  // truth), so this changes nothing a host installs; it keeps the repository's own copy true.
+  // Both are formatted as `add` leaves the anchor in a host (Biome, at the anchor's path), so the
+  // two are byte-identical and re-exporting an untouched plugin rewrites nothing.
+  const json = formattedLikeAdd(surface.anchor, Buffer.from(`${JSON.stringify(sorted, null, 2)}\n`))
+  writeFileSync(path.join(target, PLUGIN_MANIFEST_FILE), json)
+  writeFileSync(path.join(target, surface.anchor), json)
+  out(
+    `✔ ${copied} file(s) + ${PLUGIN_MANIFEST_FILE} written to ${target}` +
+      ` (and ${surface.anchor}, the same manifest)`,
+    ...hashesLine(hashes, anchor, args),
+    '',
+    'That directory is now a plugin repository. `git init && git add -A && git commit` it, then',
+    `install it back with \`pnpm plugin add ${target} --local\`.`
+  )
+  return 0
+}
+
+/**
+ * `uses` re-derived from the plugin's tree, and — where this checkout has the plugin ledger —
+ * `hashes`, the row hash of each used symbol and of every type those reach. `hashes` is null
+ * without a ledger (a copy): never an empty object, which would read as "uses nothing hashed".
+ */
+function derivedUses(id) {
+  const uses = usesOf(REPO_ROOT, id)
+  const pluginLedger = readPluginLedger(REPO_ROOT)
+  return { uses, hashes: pluginLedger ? usesHashes(uses, pluginLedger) : null }
+}
+
+/**
+ * What an export records: `uses` always; `hashes` only where the installed manifest already
+ * carried them, or `--hashes` asked — never added silently. Hashes are taken from THIS kit's plugin
+ * ledger, and a plugin released for a kit that publishes no ledger (0.52 and before), or another
+ * one, would carry rows that kit cannot compare and a later one may not have. `--no-hashes` drops
+ * them. `--hashes` with no ledger here stops: there is nothing to take them from.
+ */
+function exportedUses(id, anchor, args) {
+  const derived = derivedUses(id)
+  const had = anchor.hashes !== undefined && anchor.hashes !== null
+  const want = args.hashes ?? had
+  if (args.hashes === true && !derived.hashes) {
+    stop(
+      1,
+      `error: --hashes needs this checkout's plugin ledger (${PLUGIN_LEDGER_FILE}), and there is none.`,
+      'Export from the kit repository, or leave the flag off.'
+    )
+  }
+  return { uses: derived.uses, hashes: want ? derived.hashes : null }
+}
+
+/** The line an export prints about `hashes`: what it did, and why when it wrote none. */
+function hashesLine(hashes, anchor, args) {
+  if (hashes) return [`  hashes: ${Object.keys(hashes).length} recorded from ${PLUGIN_LEDGER_FILE}`]
+  if (args.hashes === false && anchor.hashes) return ['  hashes: dropped (--no-hashes)']
+  return [
+    '  hashes: none recorded (the manifest had none; `--hashes` records them for a kit that publishes this ledger)',
+  ]
+}
+
+/**
+ * `export <id> --in-place`: rewrite `uses` and `hashes` in the installed manifest (the anchor),
+ * keeping every other field and its order. For a plugin authored or vendored in this checkout,
+ * whose anchor IS its manifest; `plugin check` then holds the record to the source exactly.
+ */
+function exportInPlace(id, host, args) {
+  if (!id) stop(2, 'error: export --in-place needs a plugin id', '', USAGE)
+  const surface = findSurface(host, id)
+  const anchor = JSON.parse(readFileSync(abs(surface.anchor), 'utf8'))
+  const { uses, hashes } = exportedUses(id, anchor, args)
+  const next = {}
+  for (const [key, value] of Object.entries(anchor)) {
+    if (key === 'hashes') continue
+    next[key] = key === 'uses' ? uses : value
+    if (key === 'uses' && hashes) next.hashes = hashes
+  }
+  if (!('uses' in next)) {
+    next.uses = uses
+    if (hashes) next.hashes = hashes
+  }
+  const sorted = withScaffoldHashes(next, currentScaffoldHashes(surface, next))
+  writeFileSync(abs(surface.anchor), `${JSON.stringify(sorted, null, 2)}\n`)
+  formatWritten([surface.anchor])
+  const symbols = Object.values(uses).reduce((n, names) => n + names.length, 0)
+  out(
+    `✔ ${surface.anchor}: uses ${symbols} symbol(s)` +
+      (hashes
+        ? `, ${Object.keys(hashes).length} hash(es) recorded`
+        : readPluginLedger(REPO_ROOT)
+          ? ' — no hashes (the manifest had none; `--hashes` records them)'
+          : ` — no plugin ledger in this checkout (${PLUGIN_LEDGER_FILE}), so no hashes`) +
+      (sorted.scaffold?.hashes
+        ? `; ${Object.keys(sorted.scaffold.hashes).length} scaffold file hash(es)`
+        : '')
+  )
+  return 0
+}
+
+// ---------------------------------------------------------------- main
+
+const COMMANDS = {
+  add: cmdAdd,
+  upgrade: cmdUpgrade,
+  remove: cmdRemove,
+  list: cmdList,
+  check: cmdCheck,
+  export: cmdExport,
+}
+
+function main(argv) {
+  const args = parseArgs(argv)
+  if (args.help) {
+    out(USAGE)
+    return 0
+  }
+  if (args.error) {
+    warn(`error: ${args.error}`, '', USAGE)
+    return 2
+  }
+  const command = COMMANDS[args.command]
+  if (!command) {
+    warn(`error: unknown command '${args.command}'`, '', USAGE)
+    return 2
+  }
+  if (args.rehearse && args.command !== 'upgrade') {
+    warn('error: --rehearse is an option of upgrade only (a rehearsal)', '', USAGE)
+    return 2
+  }
+  if (args.source && args.command !== 'check') {
+    warn('error: --source is an option of check only', '', USAGE)
+    return 2
+  }
+  return command(args, loadHost())
+}
+
+try {
+  process.exitCode = main(process.argv.slice(2))
+} catch (err) {
+  if (err instanceof Stop) {
+    warn(...err.lines)
+    process.exitCode = err.code
+  } else {
+    warn(`error: ${err instanceof Error ? err.message : String(err)}`)
+    process.exitCode = err?.exitCode ?? 1
+  }
+}

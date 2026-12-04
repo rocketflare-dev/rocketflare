@@ -16,11 +16,11 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
+import { testDatabaseUrl } from '@rocketflare/kit-testkit/fixtures/db'
+import { isEphemeralTestRun } from '@rocketflare/kit-testkit/internal/db-safety'
+import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
 import postgres from 'postgres'
 import { afterAll, describe, expect, it } from 'vitest'
-import { runMigrations } from '../../scripts/migrate'
-import { testDatabaseUrl } from '../helpers/db'
-import { isEphemeralTestRun } from '../helpers/db-safety'
 
 /**
  * Skipped on a remote target (`pnpm test` on a Neon gate branch): it needs TCP to the server and

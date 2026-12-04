@@ -3,17 +3,18 @@
  * answer 403 pending_approval; the admin decides (join / new_org / reject) — see admin.test.ts for
  * the decision matrix, this file covers the requester side.
  */
-import { and, eq } from 'drizzle-orm'
-import { describe, expect, it } from 'vitest'
-import { accessRequests } from '@/db/schema'
+
 import {
   createTestSession,
   createTestTenant,
   createTestUser,
   sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { and, eq } from 'drizzle-orm'
+import { describe, expect, it } from 'vitest'
+import { accessRequests } from '@/db/schema'
 
 const db = setupTestDatabase()
 

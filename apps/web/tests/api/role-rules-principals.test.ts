@@ -1,6 +1,6 @@
 // @vitest-fixture-agents
 /**
- * Pins (`tests/helpers/pins.ts`): the role decisions every principal OTHER than a page request
+ * Pins (`packages/kit-testkit/src/internal/pins.ts`): the role decisions every principal OTHER than a page request
  * reads, as each role is answered TODAY — an agent run's requester (its admin flag, its read scope,
  * the units it opens), a plugin's request context and tool context (`isAdmin`, `isUnitAdmin`,
  * `isOwner`, the scope's bypass), an MCP client (who may connect under which policy), who is told
@@ -30,6 +30,29 @@ import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access
 import { runRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { updateMcpSettings } from '@rocketflare/kit-mcp/internal/settings'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestSession,
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import {
+  testContractsMiddleware,
+  testDatabaseMiddleware,
+  testHost,
+  testUnitsMiddleware,
+} from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import {
+  seedDocument,
+  seedEntity,
+  seedFact,
+} from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { pinFile } from '@rocketflare/kit-testkit/internal/pins'
 import { contracts } from '@rocketflare/shared/contracts'
 import { Hono } from 'hono'
 import { afterAll, beforeAll, describe, it } from 'vitest'
@@ -40,25 +63,6 @@ import { requestCtx, toolCtx } from '@/plugins/api'
 import { recipientsFor } from '../../../../packages/kit-agents/src/interrupts/hitl'
 import { requestInterrupt } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { resolveMcpMember } from '../../../../packages/kit-mcp/src/caller'
-import {
-  createTestSession,
-  createTestTenant,
-  createTestUser,
-  linkUserToTenant,
-  sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import {
-  testContractsMiddleware,
-  testDatabaseMiddleware,
-  testHost,
-  testUnitsMiddleware,
-} from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { seedDocument, seedEntity, seedFact } from '../helpers/knowledge-facts'
-import { pinFile } from '../helpers/pins'
-import { request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

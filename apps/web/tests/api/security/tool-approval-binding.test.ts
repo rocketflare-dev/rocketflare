@@ -9,6 +9,10 @@ import {
   runToolLoop,
   type Tool,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
+import { ADMIT_ALL, FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
 import { agentRuns } from '@/db/schema'
@@ -18,10 +22,6 @@ import {
   requestInterrupt,
   resolveInterrupt,
 } from '../../../../../packages/kit-agents/src/interrupts/interrupts'
-import { ADMIT_ALL, FakeChatClient } from '../../helpers/ai'
-import { createTestTenantWithUser } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { FIXTURE_AGENT } from '../../helpers/fixture-agents'
 
 const db = setupTestDatabase()
 

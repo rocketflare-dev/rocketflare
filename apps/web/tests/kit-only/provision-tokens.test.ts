@@ -1,5 +1,5 @@
 /**
- * `scripts/provision/env-file.ts` — the pure half of `apps/web/.provision.env` handling (config
+ * `packages/kit-tools/src/provision/env-file.ts` — the pure half of `apps/web/.provision.env` handling (config
  * project, no filesystem): parsing with `.dev.vars` conventions, comment-preserving upsert, the
  * mask, the env-beats-file resolver, the missing-token hint, and that a registered token value can
  * never come out of `redact()`. Fixture values are obviously fake.
@@ -13,8 +13,12 @@ import {
   resolveToken,
   secretValuesOf,
   upsertEnvFile,
-} from '../../scripts/provision/env-file'
-import { clearRegisteredSecrets, redact, registerSecrets } from '../../scripts/provision/redact'
+} from '../../../../packages/kit-tools/src/provision/env-file'
+import {
+  clearRegisteredSecrets,
+  redact,
+  registerSecrets,
+} from '../../../../packages/kit-tools/src/provision/redact'
 
 const FILE = `# header comment — never a credential
 # another line

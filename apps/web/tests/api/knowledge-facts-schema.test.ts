@@ -10,10 +10,10 @@
 import { chunks, documents, knowledgeEntities, knowledgeFacts } from '@rocketflare/kit-ai/schema'
 import { EMBEDDING_DIM } from '@rocketflare/kit-contracts/ai/config'
 import { rows } from '@rocketflare/kit-core/db/client'
+import { createTestTenant } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { and, eq, sql } from 'drizzle-orm'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createTestTenant } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
 
 const db = setupTestDatabase()
 const embedding = Array.from({ length: EMBEDDING_DIM }, (_, i) => (i === 0 ? 1 : 0))

@@ -61,17 +61,17 @@ the code against your threat model; it spends model budget, so it runs only when
 **One command.** Read [`scripts/install.sh`](scripts/install.sh) first — it is short — then:
 
 ```bash
-curl -fsSL https://rocketflare.dev/install.sh | bash -s -- myapp   # clone → detach → bash scripts/bootstrap.sh
+curl -fsSL https://rocketflare.dev/install.sh | bash -s -- myapp   # clone → detach → bash packages/kit-tools/bin/bootstrap.sh
 ```
 
 **By hand**, if you would rather see each step (macOS or Linux; Windows through WSL2):
 
 ```bash
 git clone https://github.com/rocketflare-dev/rocketflare.git myapp && cd myapp
-bash scripts/detach.sh                                                            # your history starts here
+bash packages/kit-tools/bin/detach.sh                                                            # your history starts here
 git remote add origin git@github.com:<you>/myapp.git                              # your own repo, when ready
 
-bash scripts/bootstrap.sh          # checks Node 26 / pnpm 10 / Docker, generates the local secret, starts
+bash packages/kit-tools/bin/bootstrap.sh          # checks Node 26 / pnpm 10 / Docker, generates the local secret, starts
                                    # Postgres, migrates, seeds demo data, starts the app and opens the
                                    # browser signed in as the demo owner. Re-runnable.
                                    #   --offline  skip the Cloudflare login: local Workers AI off (DEV_WORKERS_AI=off in .dev.vars)
@@ -184,7 +184,7 @@ rocketflare/          workspace root: package.json (scripts delegate via pnpm -r
                       consumed as TypeScript source through the workspace link (no build step)
 ```
 
-Everything runs from the root: `pnpm bootstrap` (= `bash scripts/bootstrap.sh` once Node and pnpm
+Everything runs from the root: `pnpm bootstrap` (= `bash packages/kit-tools/bin/bootstrap.sh` once Node and pnpm
 exist; `--offline` / `--online` switch local Workers AI through `.dev.vars`), `pnpm preflight` (the read-only check),
 `pnpm dev`, `pnpm seed` / `pnpm seed --demo`, `pnpm test`, `pnpm cli …`, `pnpm design:docs`
 (`docs/design/*.md` → HTML pages in your brand at `docs/design/html/`; `--open`, `--check`,

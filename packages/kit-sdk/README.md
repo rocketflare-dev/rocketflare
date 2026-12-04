@@ -18,7 +18,8 @@ generated from source: `docs/plugin-api.md`.
 Imports: `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-ai`,
 `@rocketflare/kit-agents`, `@rocketflare/kit-ui`.
 
-Imported by: no other kit package. The app imports it: the plugin API entries under
+Imported by: `@rocketflare/kit-tools` and `@rocketflare/kit-testkit` (the unit types the plugin
+checks and the fixtures read). The app imports it: the plugin API entries under
 `apps/web/src/plugins/api/` re-export it, and the app's unit lists (`apps/web/src/app.ts`,
 `app-ui.ts`, `plugins/server.ts`, `plugins/ui.ts`) take their types from `plugin-types`.
 
@@ -128,7 +129,7 @@ same slots through `defineDomain`.
 
 - **A unit imports the host only through a declared entry, and receives everything else as
   injected context.** Changing a member of a declared entry changes the plugin API: regenerate
-  `docs/plugin-api.md` and `docs/plugin-surface.json` (`node scripts/plugin-api-doc.mjs`). Tests:
+  `docs/plugin-api.md` and `docs/plugin-surface.json` (`node packages/kit-tools/bin/plugin-api-doc.mjs`). Tests:
   `apps/web/tests/config/plugins.test.ts`, `apps/web/tests/config/plugin-api-load-order.test.ts`.
 - **The SDK imports nothing of the platform.** Its files take the neutral `Platform` from the
   context; the app's `@/plugins/api` is where the Cloudflare objects are accepted. Test:

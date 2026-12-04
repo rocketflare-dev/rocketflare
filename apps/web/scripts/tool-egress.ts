@@ -7,7 +7,7 @@
  * finding.
  *
  * The app's entry: it reads the app's units and agents and hands them to the report
- * (`scripts/lib/tool-egress.ts`), which imports neither.
+ * (`packages/kit-tools/src/dev/tool-egress.ts`), which imports neither.
  *
  * Everything else the builders log goes to stderr, so stdout stays the one document. Exit 0
  * whatever it finds (the findings are the caller's to raise); 1 only if the check itself crashed.
@@ -18,7 +18,7 @@ for (const level of ['log', 'info', 'warn', 'debug'] as const) {
 
 try {
   // Imported after the redirect above, so nothing the app logs as it loads reaches stdout.
-  const { toolEgressReport } = await import('./lib/tool-egress')
+  const { toolEgressReport } = await import('@rocketflare/kit-tools/dev/tool-egress')
   const { agentDirectory } = await import('../src/api/services/agents/registry')
   const { kit } = await import('../src/kit')
   const report = await toolEgressReport({

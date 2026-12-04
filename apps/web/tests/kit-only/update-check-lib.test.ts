@@ -1,6 +1,6 @@
 /**
- * `scripts/lib/update-check-lib.mjs` — the decisions behind the `SessionStart` hook that tells a
- * copy of the kit about a newer release once per session (`scripts/kit-update-check.mjs`): who is
+ * `packages/kit-tools/src/upgrade/update-check-lib.mjs` — the decisions behind the `SessionStart` hook that tells a
+ * copy of the kit about a newer release once per session (`packages/kit-tools/bin/update-check.mjs`): who is
  * checked at all, how long an answer is trusted, which tag is newest, what changed, and the one
  * message Claude is handed. The `config` project: no database, no network.
  */
@@ -17,8 +17,8 @@ import {
   rawFileUrl,
   skipReason,
   updateMessage,
-} from '../../../../scripts/lib/update-check-lib.mjs'
-import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+} from '../../../../packages/kit-tools/src/upgrade/update-check-lib.mjs'
+import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const REPO = 'https://github.com/rocketflare-dev/rocketflare.git'

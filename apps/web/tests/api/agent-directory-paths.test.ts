@@ -1,7 +1,7 @@
 // @vitest-fixture-agents
 /**
  * Which agents a run is resolved from, on every path that starts or runs one. Each path must find
- * an agent a PLUGIN registered (the fixture plugin, `tests/helpers/fixture-agents.ts`), and must
+ * an agent a PLUGIN registered (the fixture plugin, `packages/kit-testkit/src/fixtures/fixture-agents.ts`), and must
  * find the app's own definition of it — the one a test writes into `AGENTS` — not a copy:
  *
  * - the route, `POST /api/agents/runs`;
@@ -27,6 +27,18 @@ import {
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { createFakeWorkflowStep } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
 import { eventCtx } from '@rocketflare/kit-sdk/emit'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { runAgent } from '@rocketflare/kit-testkit/internal/agent-runs'
+import { deliverEvents } from '@rocketflare/kit-testkit/internal/events'
 import type { AgentKey } from '@rocketflare/shared/ai/agents'
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq } from 'drizzle-orm'
@@ -35,14 +47,6 @@ import { z } from 'zod'
 import { AGENTS } from '@/api/services/agents/registry'
 import { agentRuns } from '@/db/schema'
 import { listAgents, listBindableAgents } from '@/plugins/api'
-import { runAgent } from '../helpers/agent-runs'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { deliverEvents } from '../helpers/events'
-import { FIXTURE_AGENT, FIXTURE_AGENT_B } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
 
 const db = setupTestDatabase()
 

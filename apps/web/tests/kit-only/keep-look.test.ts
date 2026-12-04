@@ -1,6 +1,6 @@
 /**
  * Keeping an app's own look across a release whose look added tokens, and the two traps the
- * look tooling had around it (`scripts/lib/brand.mjs`, `scripts/design-docs.mjs`):
+ * look tooling had around it (`packages/kit-tools/src/design/brand.mjs`, `packages/kit-tools/bin/design-docs.mjs`):
  *
  * - `--add-missing-tokens`: every token of the kit's look the app lacks, derived from the app's
  *   own palette, written into its blocks, held to the contrast floors; no token the app has moves.
@@ -24,12 +24,15 @@ import {
   fontsourcePackage,
   hexOf,
   rotateHue,
-} from '../../../../scripts/lib/brand.mjs'
-import { checkTheme, themeTokens } from '../../../../scripts/lib/contrast.mjs'
-import { applyReplacements, deriveNames } from '../../../../scripts/lib/rename-lib.mjs'
+} from '../../../../packages/kit-tools/src/design/brand.mjs'
+import { checkTheme, themeTokens } from '../../../../packages/kit-tools/src/design/contrast.mjs'
+import {
+  applyReplacements,
+  deriveNames,
+} from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
-const SCRIPT = path.join(REPO, 'scripts/design-docs.mjs')
+const SCRIPT = path.join(REPO, 'packages/kit-tools/bin/design-docs.mjs')
 const TOKENS = 'apps/web/src/shared/theme-tokens.css'
 const THEME = 'apps/web/src/ui/theme.css'
 const HTML = 'apps/web/src/ui/index.html'

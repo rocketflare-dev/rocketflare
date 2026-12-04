@@ -1,11 +1,14 @@
 /**
- * `scripts/lib/json-format.mjs` — JSON in Biome's layout, so a file a script rewrites
+ * `packages/kit-tools/src/repository/json-format.mjs` — JSON in Biome's layout, so a file a script rewrites
  * (`.rocketflare.json` after `pnpm kit:upgrade` or the rename) passes the copy's own lint.
  * The `config` project: no database. The round trip over the kit's REAL manifest is kit-only
  * (`tests/kit-only/json-format-manifest.test.ts`): a copy's manifest is its own.
  */
 import { describe, expect, it } from 'vitest'
-import { formatJson, JSON_LINE_WIDTH } from '../../../../scripts/lib/json-format.mjs'
+import {
+  formatJson,
+  JSON_LINE_WIDTH,
+} from '../../../../packages/kit-tools/src/repository/json-format.mjs'
 
 describe('formatJson', () => {
   it('puts an array of primitives on one line when it fits, and expands objects', () => {

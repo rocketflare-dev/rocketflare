@@ -7,6 +7,9 @@
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type { AnyServerPlugin, PluginSeedContext } from '@rocketflare/kit-sdk/plugin-types'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import { contracts } from '@rocketflare/shared/contracts'
 import { FEATURE_FLAGS, FEATURE_KEYS, type FeatureDefinition } from '@rocketflare/shared/features'
 import type { FeatureName } from '@rocketflare/shared/permissions'
@@ -18,10 +21,7 @@ import {
   applySeedFeatures,
   runPluginSeedHooks,
   seedFeatureSetter,
-} from '../../scripts/lib/seed-features'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
+} from '../../../../packages/kit-tools/src/seed/seed-features'
 
 const db = setupTestDatabase()
 const cfg = loadConfig(createTestEnv())

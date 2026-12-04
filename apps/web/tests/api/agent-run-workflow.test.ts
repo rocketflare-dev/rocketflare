@@ -24,6 +24,11 @@ import {
   createFakeWorkflowStep,
   type FakeWorkflowStepOptions,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/cloudflare-workers'
+import { FakeChatClient, type FakeScript } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { and, eq } from 'drizzle-orm'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { agentDirectory } from '@/api/services/agents/registry'
@@ -35,11 +40,6 @@ import {
   resolveInterrupt,
 } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
-import { FakeChatClient, type FakeScript } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
 
 /** The app's Workflow class, declared as `worker.ts` declares it. */
 class AgentRunWorkflow extends createAgentRunWorkflow(kit) {}

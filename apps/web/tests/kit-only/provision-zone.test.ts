@@ -1,5 +1,5 @@
 /**
- * `scripts/provision/cloudflare-dns.ts` pure helpers (config project, no network): which answers
+ * `packages/kit-tools/src/provision/cloudflare-dns.ts` pure helpers (config project, no network): which answers
  * preflight must resolve to a Cloudflare zone, and the one sentence it fails with when a domain is
  * not on the account. `provision.ts` itself runs `main()` on import, so only the helper module is
  * imported here.
@@ -9,7 +9,7 @@ import {
   hostsNeedingZone,
   missingZoneHint,
   WORKERS_DEV,
-} from '../../scripts/provision/cloudflare-dns'
+} from '../../../../packages/kit-tools/src/provision/cloudflare-dns'
 
 describe('hostsNeedingZone', () => {
   it('needs nothing for workers.dev hosts with email skipped', () => {

@@ -19,14 +19,15 @@ import { execFileSync } from 'node:child_process'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import { RESERVED_PLUGIN_IDS } from '@rocketflare/kit-testkit/fixtures/plugins'
+import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
-import { recipeProblems } from '../../../../scripts/lib/examples-lib.mjs'
-import { readManifest } from '../../../../scripts/lib/manifest.mjs'
-import { KIT } from '../../../../scripts/lib/rename-lib.mjs'
-import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
-import { planTests } from '../../../../scripts/lib/test-plan.mjs'
-import type { Manifest } from '../../../../scripts/lib/upgrade-lib.d.mts'
+import { planTests } from '../../../../packages/kit-tools/src/gate/test-plan.mjs'
+import { recipeProblems } from '../../../../packages/kit-tools/src/plugins/examples-lib.mjs'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
+import { KIT } from '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
+import type { Manifest } from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.d.mts'
 import {
   classifyPath,
   commandNamesKitOnly,
@@ -34,8 +35,7 @@ import {
   KIT_ONLY_PROJECT,
   kitOnlyGlobs,
   matchesAny,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
-import { RESERVED_PLUGIN_IDS } from '../helpers/plugins'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
 const committed = rawManifest as unknown as Manifest
@@ -50,7 +50,7 @@ const manifest = (readManifest().manifest ?? committed) as Manifest
 const { isKit } = readManifest()
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
-// Tracked AND untracked-but-not-ignored — the same file set `scripts/rename.mjs` walks. A new file
+// Tracked AND untracked-but-not-ignored — the same file set `packages/kit-tools/bin/rename.mjs` walks. A new file
 // that nobody has classified yet should fail this suite before it is committed, not after.
 const tracked = execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard'], {
   cwd: REPO_ROOT,
@@ -156,7 +156,7 @@ describe('never-port and manual lists', () => {
     // Such a file is untranslated in an adopted tree. Porting it TRANSLATED would apply a patch
     // whose context cannot match — a silent, guaranteed conflict.
     const { EXCLUDED_PATHS, EXCLUDED_PREFIXES } = await import(
-      '../../../../scripts/lib/rename-lib.mjs'
+      '../../../../packages/kit-tools/src/setup/rename-lib.mjs'
     )
     const excluded = [
       // Only entries that still exist: the list keeps a couple of paths from older layouts so an

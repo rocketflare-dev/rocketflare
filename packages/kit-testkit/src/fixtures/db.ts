@@ -1,0 +1,170 @@
+/**
+ * Test database harness: the same `runMigrations` the deploy script uses, a shared pooled
+ * handle via `getScriptDatabase`, and `cleanDatabase` that truncates every public table
+ * (tolerating zero — an unmigrated database has none). Guarded by `safetyCheck()` so it can
+ * never run against anything but a localhost database under NODE_ENV=test (or an opted-in Neon
+ * gate branch).
+ */
+
+import { readFileSync } from 'node:fs'
+import {
+  closeAllDatabases,
+  type Database,
+  getScriptDatabase,
+  type KitDatabase,
+  rows,
+} from '@rocketflare/kit-core/db/client'
+import { openScriptSql, waitForDatabase } from '@rocketflare/kit-tools/database/internal/sql'
+import { runMigrations } from '@rocketflare/kit-tools/database/migrate'
+import {
+  checkoutComment,
+  checkoutDatabaseName,
+  checkoutPath,
+  ENV_TEST_FILE,
+  envTestDatabaseName,
+} from '@rocketflare/kit-tools/gate/test-db'
+import { sql } from 'drizzle-orm'
+import { checkTestDatabaseEnv } from '../internal/db-safety'
+import { rememberRealDatabase } from '../real-db'
+import { needTestApp, testApp } from './test-app'
+
+// The harness opens the database the app runs over the app's whole schema, its domains' and
+// installed plugins' tables included, as `kit.database` does: the app hands the schema in.
+needTestApp()
+
+export function testDatabaseUrl(): string {
+  safetyCheck()
+  return process.env.DATABASE_URL as string
+}
+
+/**
+ * Refuses unless NODE_ENV=test and the database is local Postgres — or, only under
+ * `pnpm test` on a gate branch, a throwaway Neon GATE branch the caller names and binds to the URL
+ * (`../internal/db-safety.ts` has the rules and why each exists).
+ */
+export function safetyCheck(): void {
+  checkTestDatabaseEnv(process.env)
+}
+
+/**
+ * Shared pooled handle for fixtures/assertions (max 5 connections per fork).
+ *
+ * `rememberRealDatabase` is what makes the `@testkit/unit` builders able to refuse a handle nobody
+ * handed out. It is registered HERE rather than in the test kit's own entry so that the
+ * blessing follows the HANDLE, whichever import path a test reached this function through — a core
+ * test importing `@rocketflare/kit-testkit/fixtures/db` and a plugin importing `@testkit/integration` get the same object
+ * and the same answer.
+ *
+ * The handle is opened over the app's schema, which the app hands the test kit when its setup file
+ * loads it (`./test-app.ts`) — usually after this is called, at the top of a test file. So what is
+ * returned stands for the pooled handle and opens it on first use; every later use reaches the
+ * handle the pool holds then, so a file that runs after `closeTestDatabases()` gets a fresh one,
+ * as calling this again always did.
+ */
+export function setupTestDatabase(): Database {
+  const url = testDatabaseUrl()
+  let handle = handedOut.get(url)
+  if (!handle) {
+    handle = rememberRealDatabase(
+      pooledHandle(() => getScriptDatabase(url, process.env, testApp().schema))
+    )
+    handedOut.set(url, handle)
+  }
+  return handle
+}
+
+const handedOut = new Map<string, Database>()
+
+/**
+ * A handle of `open()`'s own type that is the one `open()` answers, read on every access. Methods are bound to that
+ * handle, so a query builder, a transaction or `db.query.*` runs on it exactly; `instanceof` and
+ * drizzle's `is()` see its prototype. `constructor` is not bound, so its statics stay readable.
+ */
+function pooledHandle<D extends object>(open: () => D): D {
+  return new Proxy(Object.create(null) as object, {
+    get(_target, prop) {
+      const db = open()
+      const value = Reflect.get(db, prop, db)
+      return typeof value === 'function' && prop !== 'constructor' ? value.bind(db) : value
+    },
+    set(_target, prop, value) {
+      return Reflect.set(open(), prop, value)
+    },
+    has(_target, prop) {
+      return Reflect.has(open(), prop)
+    },
+    getPrototypeOf() {
+      return Reflect.getPrototypeOf(open())
+    },
+  }) as D
+}
+
+/**
+ * Create the local test database `DATABASE_URL` names when it does not exist yet — this checkout's
+ * own (`packages/kit-tools/src/gate/test-db.mjs`, which `vitest.config.ts` pointed the URL at), so the first run in
+ * a new worktree needs no step of its own. Over TCP whatever the suite driver: the database is
+ * local, and the Neon proxy can only reach a database that already exists. A database made for
+ * this checkout is labelled with its path, which is what `pnpm test:db:prune` reads. Two runs
+ * racing to create it are both fine: the loser sees `duplicate_database`. Never on a remote
+ * target: a gate branch is the database.
+ */
+export async function ensureTestDatabase(): Promise<void> {
+  safetyCheck()
+  if (process.env.TEST_DATABASE_EPHEMERAL === '1') return
+  const target = new URL(process.env.DATABASE_URL as string)
+  const name = decodeURIComponent(target.pathname.slice(1))
+  const admin = new URL(target)
+  admin.pathname = '/postgres'
+  const tcp = { DATABASE_DRIVER: 'postgres' }
+  await waitForDatabase(admin.toString(), tcp, 15)
+  const sql = openScriptSql(admin.toString(), tcp)
+  try {
+    const found = await sql.query('SELECT 1 FROM pg_database WHERE datname = $1', [name])
+    if (found.length > 0) return
+    const ident = `"${name.replaceAll('"', '""')}"`
+    try {
+      await sql.query(`CREATE DATABASE ${ident}`)
+    } catch (error) {
+      // 42P04 duplicate_database; 23505 when two CREATEs race on pg_database's unique index.
+      const code = (error as { code?: unknown }).code
+      if (code === '42P04' || code === '23505') return
+      throw error
+    }
+    let base: string | null = null
+    try {
+      base = envTestDatabaseName(readFileSync(ENV_TEST_FILE, 'utf8'))
+    } catch {}
+    const realPath = checkoutPath()
+    if (base && name === checkoutDatabaseName(base, realPath)) {
+      const comment = checkoutComment(realPath).replaceAll("'", "''")
+      await sql.query(`COMMENT ON DATABASE ${ident} IS '${comment}'`)
+    }
+  } finally {
+    await sql.end()
+  }
+}
+
+/** Same code path as `pnpm db:migrate` — `CREATE EXTENSION vector` then drizzle migrate. */
+export async function runTestMigrations(): Promise<void> {
+  await runMigrations(testDatabaseUrl(), { quiet: true, maxAttempts: 15 })
+}
+
+/** TRUNCATE every table in `public` (drizzle's bookkeeping lives in schema `drizzle`). */
+export async function cleanDatabase(db: KitDatabase): Promise<void> {
+  safetyCheck()
+  const tables = rows<{ ident: string }>(
+    await db.execute(sql`
+      SELECT quote_ident(table_name::text) AS ident
+      FROM information_schema.tables
+      WHERE table_schema = 'public' AND table_type = 'BASE TABLE'
+      ORDER BY table_name`)
+  )
+  if (tables.length === 0) return
+  await db.execute(
+    sql.raw(`TRUNCATE TABLE ${tables.map(r => r.ident).join(', ')} RESTART IDENTITY CASCADE`)
+  )
+}
+
+export async function closeTestDatabases(): Promise<void> {
+  await closeAllDatabases()
+}

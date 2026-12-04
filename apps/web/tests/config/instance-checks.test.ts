@@ -12,16 +12,16 @@
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { CONDITIONAL_ACTIONS } from '@rocketflare/kit-core/permissions/internal'
+import { fileOf } from '@rocketflare/kit-tools/repository/kit-files'
+import { listPackages } from '@rocketflare/kit-tools/repository/source-roots'
 import { describe, expect, it } from 'vitest'
-import { fileOf } from '../../../../scripts/lib/kit-files.mjs'
-import { listPackages } from '../../../../scripts/lib/source-roots.mjs'
 
 const REPO = path.join(import.meta.dirname, '../../../..')
 const SRC = path.join(REPO, 'apps/web/src')
 
 /**
  * `file: action Subject` → the check behind the gate. A kit file is named by package and subpath,
- * an app file by its path (`scripts/lib/kit-files.mjs`), so an entry holds wherever the file is.
+ * an app file by its path (`packages/kit-tools/src/repository/kit-files.mjs`), so an entry holds wherever the file is.
  */
 const GATES: Record<string, string> = {
   'kit-agents/runs/run-reads: read AgentRun':

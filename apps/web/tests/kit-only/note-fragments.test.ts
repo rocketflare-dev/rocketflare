@@ -15,6 +15,10 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
 import {
+  listFragments,
+  unreleasedVerdict,
+} from '../../../../packages/kit-tools/bin/release-check.mjs'
+import {
   APP_STEPS,
   appStepsOf,
   breakingWithoutAppStep,
@@ -26,9 +30,8 @@ import {
   REPLANT_RELEASE,
   recordsPortingNote,
   replantNotice,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import { listItems, mergeNotes } from '../../../../scripts/release.mjs'
-import { listFragments, unreleasedVerdict } from '../../../../scripts/release-check.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -422,8 +425,15 @@ describe('unreleasedVerdict — the check that requires a note', () => {
   })
 })
 
+/** A command's file: kit-tools' bin when it has one, else the kit's own `scripts/` (the release
+ * cutter, the 0.x upgrader). */
+const commandFile = (root: string, script: string) => {
+  const bin = path.join(root, 'packages/kit-tools/bin', script)
+  return existsSync(bin) ? bin : path.join(root, 'scripts', script)
+}
+
 const node = (script: string, args: string[], cwd: string) =>
-  spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', script), ...args], {
+  spawnSync(process.execPath, [commandFile(REPO_ROOT, script), ...args], {
     cwd,
     encoding: 'utf8',
   })

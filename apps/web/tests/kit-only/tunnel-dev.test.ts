@@ -4,7 +4,7 @@
  * wrangler drops whatever follows one, so the flag must come straight after the script name.
  */
 import { describe, expect, it } from 'vitest'
-import { tunnelChildren } from '../../scripts/lib/tunnel-dev.mjs'
+import { tunnelChildren } from '../../../../packages/kit-tools/src/dev/tunnel-dev.mjs'
 
 describe('pnpm dev:tunnel', () => {
   it('passes APP_URL to wrangler as a flag it reads, not after a --', () => {

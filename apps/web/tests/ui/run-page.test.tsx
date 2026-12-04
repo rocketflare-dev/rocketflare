@@ -14,6 +14,7 @@
  *   `['agent-run-agui']` — the key the stream owns — untouched.
  */
 
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
 import { WebSocketProvider } from '@rocketflare/kit-ui/components/shell/WebSocketProvider'
 import { formatDuration, runWaitMs } from '@rocketflare/kit-ui/display/format'
 import { RUN_POLL_MS, runOwesAnswer, runPollInterval } from '@rocketflare/kit-ui/hooks/useAgents'
@@ -25,7 +26,6 @@ import { queryKeys } from '../../../../packages/kit-ui/src/api/query-keys'
 import { useToastStore } from '../../../../packages/kit-ui/src/components/shared/Toast'
 import { websocketClient } from '../../../../packages/kit-ui/src/streams/websocketClient'
 import { useWebSocketStore } from '../../../../packages/kit-ui/src/streams/websocketStore'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
 import {
   errorResponse,
   IDS,
@@ -38,7 +38,9 @@ import {
 } from './helpers/renderWithProviders'
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-agents')).withFixtureShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-agents')).withFixtureShared(
+    await importOriginal()
+  )
 )
 
 const RUN_ID = '99999999-9999-4999-8999-999999999999'

@@ -185,7 +185,7 @@ export function readPlugins(root) {
   return pluginsFromTree(files, f => readFileSync(path.join(root, f), 'utf8'))
 }
 
-// ------------------------------------------------- release tags (#181), as scripts/lib/git-lib.mjs
+// ------------------------------------------------- release tags (#181), as packages/kit-tools/src/repository/git-lib.mjs
 
 const PLUGIN_TAG = /^([a-z][a-z0-9-]*)-v(\d+\.\d+\.\d+)$/
 
@@ -216,7 +216,7 @@ export function lsRemoteTags(lsRemote) {
  * (`lockstep`, null when there is none) holds every plugin it contains, and a plugin's own
  * `<id>-vX.Y.Z` tag replaces it for that plugin when it is at least as new, or when the lockstep
  * tag does not hold the plugin at all (`inLockstep(id)` false) — `own`, id → tag.
- * The same rule `pnpm plugin` resolves by (`releaseCandidates` in `scripts/lib/git-lib.mjs`).
+ * The same rule `pnpm plugin` resolves by (`releaseCandidates` in `packages/kit-tools/src/repository/git-lib.mjs`).
  */
 export function newestReleases(tags, { inLockstep = () => true } = {}) {
   const parsed = tags.map(tag => ({ tag, ...parseReleaseTag(tag) })).filter(t => t.version)
@@ -443,7 +443,7 @@ const output = (name, value) => {
 /**
  * Why `ref` cannot be the plugins ref, or null. Every job installs with `pnpm plugin add
  * <repo>@<ref>`, from the kit ref under test, and that splits off a ref only when it holds no '/'
- * or ':' (`splitRef` in `scripts/plugin.mjs`): `feature/x` would be read as part of the repository
+ * or ':' (`splitRef` in `packages/kit-tools/bin/plugin.mjs`): `feature/x` would be read as part of the repository
  * path, so the resolve step refuses it rather than let every job fail at the install.
  */
 export function pluginsRefProblem(ref) {

@@ -1,6 +1,6 @@
 /**
  * Every tool the kit ships answers `egress` and `readsContent` (read as values, through the same
- * check a copy runs), and `pnpm plugin check`'s egress warnings (`scripts/lib/plugin-lib.mjs`):
+ * check a copy runs), and `pnpm plugin check`'s egress warnings (`packages/kit-tools/src/plugins/internal/plugin-lib.mjs`):
  * from the values when the builder could be called, statically when it could not. Kit-only: it
  * pins the kit's own tool list, which a copy extends.
  */
@@ -15,16 +15,16 @@ import {
   stubToolContext,
   type ToolUnit,
 } from '@rocketflare/kit-ai/tool-loop/internal/egress'
-import { describe, expect, it } from 'vitest'
-import { loadConfig } from '@/config'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
 import {
   declaredToolEgress,
   declaresToolBuilder,
   egressProblems,
   stringConstants,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { testHost } from '../helpers/entry-points'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
+import { loadConfig } from '@/config'
 
 /**
  * The plugins and example domains the kit itself ships. CI also installs published plugins, which

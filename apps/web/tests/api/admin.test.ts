@@ -7,6 +7,17 @@ import { setGlobalAdmin } from '@rocketflare/kit-core/admin/internal/admin'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { ensureAccessRequest } from '@rocketflare/kit-core/identity/admission'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestGlobalAdmin,
+  createTestSession,
+  createTestTenant,
+  createTestTenantWithUser,
+  createTestUser,
+  sessionCookieHeader,
+  uniqueId,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { and, eq, ne, sql } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import {
@@ -17,17 +28,6 @@ import {
   userSessions,
   users,
 } from '@/db/schema'
-import {
-  createTestGlobalAdmin,
-  createTestSession,
-  createTestTenant,
-  createTestTenantWithUser,
-  createTestUser,
-  sessionCookieHeader,
-  uniqueId,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -54,7 +54,7 @@ describe('globalAdminMiddleware', () => {
     const res = await request('/api/admin/users', { headers: cookie })
     expect(res.status).toBe(403)
     expect(await json(res)).toMatchObject({ statusCode: 403, code: 'forbidden' })
-    const { createTestApiKey } = await import('../helpers/auth')
+    const { createTestApiKey } = await import('@rocketflare/kit-testkit/fixtures/auth')
     const { key } = await createTestApiKey(db, tenant.id, user.id)
     expect(
       (await request('/api/admin/users', { headers: { Authorization: `Bearer ${key}` } })).status

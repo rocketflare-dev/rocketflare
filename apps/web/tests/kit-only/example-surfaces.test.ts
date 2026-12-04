@@ -2,7 +2,7 @@
  * An example surface (`kind: "example"` in `.rocketflare.json`) is removable: an app deletes its
  * `paths` and its registry lines, and the gate stays green with no other test edit. That holds
  * only while no test OUTSIDE the surface leans on the example — names its agent key, or imports
- * one of its files. Core tests use the fixture agents instead (`tests/helpers/fixture-agents.ts`).
+ * one of its files. Core tests use the fixture agents instead (`packages/kit-testkit/src/fixtures/fixture-agents.ts`).
  *
  * Two checks per example surface, over every test file in the checkout (tracked or new):
  *
@@ -143,7 +143,7 @@ const NAMES_AS_DATA: Record<string, readonly string[]> = {
     'apps/web/tests/ui/route-pins-areas.test.tsx',
   ],
   'example-sales': [
-    'apps/evals/kit/facts.ts',
+    'packages/kit-evals/src/facts.ts',
     'apps/evals/tests/facts.test.ts',
     'apps/evals/tests/scoring.test.ts',
     'apps/web/tests/api/agent-directory-paths.test.ts',
@@ -228,7 +228,7 @@ describe.each(examples.map(s => [s.id, s] as const))('example surface %s', (_id,
     expect(
       offenders,
       `these name '${key}' but are not in ${surface.id}'s paths — use the fixture unit ` +
-        '(tests/helpers/fixture-agents.ts), or add the file to the surface'
+        '(packages/kit-testkit/src/fixtures/fixture-agents.ts), or add the file to the surface'
     ).toEqual([])
   })
 

@@ -7,15 +7,15 @@
 import { createRouter } from '@rocketflare/kit-core/http/router'
 import { admitUser } from '@rocketflare/kit-core/identity/admission'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { createTestTenant, createTestUser, uniqueId } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it, vi } from 'vitest'
 import { loadConfig } from '@/config'
 import { oauthProviders, tenants, users } from '@/db/schema'
 import { kit } from '@/kit'
 import { identityFor, type PluginSignInInput, provisionFor } from '@/plugins/api'
-import { createTestTenant, createTestUser, uniqueId } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { request } from '../../helpers/request'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')

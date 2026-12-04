@@ -1,12 +1,11 @@
 /**
- * One test database per checkout (`scripts/lib/test-db.mjs`, docs/CONCEPTS.md §4): the name is a
+ * One test database per checkout (`packages/kit-tools/src/gate/test-db.mjs`, docs/CONCEPTS.md §4): the name is a
  * pure function of `.env.test`'s database and the checkout's real path, only a local URL naming
  * that database is rewritten, and prune only ever lists databases carrying the checkout label.
  */
 import { mkdtempSync, realpathSync, rmSync, symlinkSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
 import {
   applyCheckoutDatabase,
   CHECKOUT_ROOT,
@@ -18,7 +17,8 @@ import {
   parseCheckoutComment,
   planPrune,
   rewriteDatabaseUrl,
-} from '../../../../scripts/lib/test-db.mjs'
+} from '@rocketflare/kit-tools/gate/test-db'
+import { describe, expect, it } from 'vitest'
 
 const ENV_TEST = [
   'DATABASE_URL=postgresql://test:test@localhost:5433/myapp_test',

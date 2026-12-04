@@ -41,7 +41,7 @@ The package is **private**; publishing it is an app decision (docs/DEPLOY.md).
   `routeLines` is the NDJSON read. A tolerant read passes a view DERIVED from the response
   (`getMeRoute.response.partial()`), never a schema of its own. No kit command holds a path
   literal under `/api` or `/auth`. A new command: the contract first, then the command, then the
-  area's suite in `apps/web/tests/kit/conformance/routes/<area>.ts`
+  area's suite in `packages/kit-testkit/src/conformance/routes/<area>.ts`
 - `packages/kit-cli/src/errors.ts` — `CliError { exitCode, hint }`, `NotLoggedInError`, the `EXIT_*` constants.
   Commands throw; they never print errors or call `process.exit()`
 - `packages/kit-cli/src/config.ts` — `~/.rocketflare/config.json` (`ROCKETFLARE_CONFIG_DIR` relocates it; tests use a temp

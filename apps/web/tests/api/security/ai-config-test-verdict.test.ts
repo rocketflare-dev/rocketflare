@@ -5,14 +5,14 @@
 import { createServer, type Server } from 'node:http'
 import type { AddressInfo } from 'node:net'
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
-import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import {
   createTestSession,
   createTestTenantWithUser,
   sessionCookieHeader,
-} from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { json, request } from '../../helpers/request'
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 
 const db = setupTestDatabase()
 const BODY = 'UPSTREAM-PAGE-TEXT from the configured host'

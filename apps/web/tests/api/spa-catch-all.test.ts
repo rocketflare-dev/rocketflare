@@ -4,8 +4,8 @@
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it, vi } from 'vitest'
-import { request } from '../helpers/request'
 
 const SHELL = '<!doctype html>'
 const NAVIGATE = { 'Sec-Fetch-Mode': 'navigate', Accept: 'text/html' }

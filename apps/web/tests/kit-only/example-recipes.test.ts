@@ -18,8 +18,8 @@ import {
   recipeProblems,
   removableSurfaces,
   requiredBy,
-} from '../../../../scripts/lib/examples-lib.mjs'
-import { readManifest } from '../../../../scripts/lib/manifest.mjs'
+} from '../../../../packages/kit-tools/src/plugins/examples-lib.mjs'
+import { readManifest } from '../../../../packages/kit-tools/src/repository/manifest.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 const { manifest } = readManifest(REPO_ROOT)

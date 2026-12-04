@@ -1,4 +1,4 @@
-import type { DefaultPluginEntry, Manifest } from './lib/upgrade-lib.mjs'
+import type { DefaultPluginEntry, Manifest } from '../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 
 export const USAGE: string
 export const CI_PLUGINS_FILE: string

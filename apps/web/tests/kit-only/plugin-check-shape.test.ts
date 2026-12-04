@@ -1,17 +1,18 @@
 /**
  * `pnpm plugin check` over the shape a plugin takes before it is split into an engine and copied
- * examples (`shapeProblems` in `scripts/lib/plugin-shape.mjs`), on fixture sources. Every finding
+ * examples (`shapeProblems` in `packages/kit-tools/src/plugins/plugin-shape.mjs`), on fixture sources. Every finding
  * is a WARNING — a released plugin cannot satisfy a rule retroactively — so this pins what each
  * rule sees and what it leaves alone. Kit tooling, so kit-only.
  */
+
+import { pluginManifestProblems } from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { describe, expect, it } from 'vitest'
-import { pluginManifestProblems } from '../../../../scripts/lib/plugin-lib.mjs'
 import {
   SHAPE_RULES,
   shapeExceptionProblems,
   shapeExceptionsOf,
   shapeProblems,
-} from '../../../../scripts/lib/plugin-shape.mjs'
+} from '../../../../packages/kit-tools/src/plugins/plugin-shape.mjs'
 
 const P = 'apps/web/src/plugins/gamma'
 const rulesOf = (problems: { rule: string }[]) => problems.map(p => p.rule)

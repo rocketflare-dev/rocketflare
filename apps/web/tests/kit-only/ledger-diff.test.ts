@@ -12,10 +12,17 @@
  * The `kit-only` project: no database.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
+import { checkUnreleasedExports } from '../../../../packages/kit-tools/bin/release-check.mjs'
+import {
+  exportDeclarations,
+  fragmentProblems,
+  noteProblems,
+  parseNote,
+} from '../../../../packages/kit-tools/src/upgrade/upgrade-lib.mjs'
 import {
   checkExports,
   type Declaration,
@@ -40,14 +47,7 @@ import {
   loadTypeScript,
   renderLedger,
 } from '../../../../scripts/lib/ledger-hash.mjs'
-import {
-  exportDeclarations,
-  fragmentProblems,
-  noteProblems,
-  parseNote,
-} from '../../../../scripts/lib/upgrade-lib.mjs'
 import { releaseLedger } from '../../../../scripts/release.mjs'
-import { checkUnreleasedExports } from '../../../../scripts/release-check.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const FX = path.join(REPO_ROOT, 'apps/web/tests/kit-only/__ledger_diff_fixture__')
@@ -844,8 +844,15 @@ describe('released ledgers are the files at the tag', () => {
 
 // ---- both scripts, end to end ---------------------------------------------------------------------
 
+/** A command's file: kit-tools' bin when it has one, else the kit's own `scripts/` (the release
+ * cutter, the 0.x upgrader). */
+const commandFile = (root: string, script: string) => {
+  const bin = path.join(root, 'packages/kit-tools/bin', script)
+  return existsSync(bin) ? bin : path.join(root, 'scripts', script)
+}
+
 const node = (script: string, args: string[], cwd: string) =>
-  spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', script), ...args], {
+  spawnSync(process.execPath, [commandFile(REPO_ROOT, script), ...args], {
     cwd,
     encoding: 'utf8',
   })

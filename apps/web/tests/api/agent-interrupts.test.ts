@@ -51,6 +51,12 @@ import {
   type TestEnv,
   testRuns,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import { createTestTenantWithUser } from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { FIXTURE_AGENT } from '@rocketflare/kit-testkit/fixtures/fixture-agents'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { eq } from 'drizzle-orm'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { z } from 'zod'
@@ -67,12 +73,6 @@ import {
   resolveInterrupt,
 } from '../../../../packages/kit-agents/src/interrupts/interrupts'
 import { listArtifacts } from '../../../../packages/kit-agents/src/runs/artifacts'
-import { FakeChatClient } from '../helpers/ai'
-import { createTestTenantWithUser } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { FIXTURE_AGENT } from '../helpers/fixture-agents'
-import { testPlatform } from '../helpers/platform'
 
 const state: { client: ChatClient | null } = { client: null }
 
@@ -102,7 +102,7 @@ function fakeLogger() {
 const original = AGENTS[FIXTURE_AGENT]
 
 /**
- * Swap the fixture agent's definition for the run under test (`tests/helpers/fixture-agents.ts`,
+ * Swap the fixture agent's definition for the run under test (`packages/kit-testkit/src/fixtures/fixture-agents.ts`,
  * installed in the plugin barrels by the `api-fixtures` project, so no example agent is borrowed) — the swap is undone after every test, so no later file sharing the registry sees it.
  */
 function installAgent(

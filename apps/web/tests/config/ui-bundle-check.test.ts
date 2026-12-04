@@ -1,5 +1,5 @@
 /**
- * `scripts/check-ui-bundle.mjs` over fixture builds. The eager entry is the chunk `index.html`
+ * `packages/kit-tools/bin/check-ui-bundle.mjs` over fixture builds. The eager entry is the chunk `index.html`
  * loads, not "the chunk named `index-*`": Rollup names a shared chunk after its own entry module,
  * so a dependency whose entry file is `index.js` (react-markdown, imported by two lazy pages)
  * becomes a second `index-<hash>.js`. From the build's report beside `dist/ui`: one copy of each
@@ -10,7 +10,10 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
-import { checkUiBundle, measureUiBundle } from '../../scripts/check-ui-bundle.mjs'
+import {
+  checkUiBundle,
+  measureUiBundle,
+} from '../../../../packages/kit-tools/bin/check-ui-bundle.mjs'
 
 const made: string[] = []
 afterEach(() => {

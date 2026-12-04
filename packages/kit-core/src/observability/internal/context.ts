@@ -26,7 +26,7 @@ export function withActiveSpan<T>(span: TraceHandle, fn: () => T): T {
 /**
  * Run `fn` as an EVALUATION: every trace started inside it is marked `rocketflare.eval=true`,
  * so a backend — and `ai_spans` — can tell an eval run from production traffic. The eval targets
- * (`apps/evals/kit`) drive the real chat route and the real agent runtime in-process, so a scope is
+ * (`packages/kit-evals`) drive the real chat route and the real agent runtime in-process, so a scope is
  * the only way to say so without a flag threaded through every signature, or one a request could
  * set for itself. Nothing in the Worker ever enters it.
  */

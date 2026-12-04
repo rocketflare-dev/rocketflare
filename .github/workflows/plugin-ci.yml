@@ -286,8 +286,13 @@ jobs:
           # names neither the clone nor the plugin. Two commits is all that assertion needs.
           git clone --depth 2 --branch "${{ matrix.kit }}" --quiet "$url" kit
           git -C kit config remote.origin.url "$KIT_REPO"
-          if [ ! -f kit/scripts/plugin.mjs ]; then
-            echo "::error::kit ${{ matrix.kit }} has no scripts/plugin.mjs — it predates plugins. Raise minKit."
+          # The plugin tool is kit-tools' command from 1.0, and `scripts/plugin.mjs` in a 0.x tag.
+          if [ -f kit/packages/kit-tools/bin/plugin.mjs ]; then
+            echo "KIT_PLUGIN=packages/kit-tools/bin/plugin.mjs" >> "$GITHUB_ENV"
+          elif [ -f kit/scripts/plugin.mjs ]; then
+            echo "KIT_PLUGIN=scripts/plugin.mjs" >> "$GITHUB_ENV"
+          else
+            echo "::error::kit ${{ matrix.kit }} has no plugin tool — it predates plugins. Raise minKit."
             exit 1
           fi
       # The pnpm version comes from the KIT's `packageManager`, not from this repository — a plugin
@@ -404,4 +409,4 @@ jobs:
       # place it runs on an older floor, and it is cheap.
       - name: pnpm plugin check
         working-directory: kit
-        run: node scripts/plugin.mjs check
+        run: node "$KIT_PLUGIN" check

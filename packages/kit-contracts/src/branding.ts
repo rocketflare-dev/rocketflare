@@ -4,7 +4,7 @@ const LOGIN_PANEL_ARTS = ['rocket', 'type', 'none'] as const
 export type LoginPanelArt = (typeof LOGIN_PANEL_ARTS)[number]
 export const loginPanelArtSchema = z.enum(LOGIN_PANEL_ARTS)
 
-/** The same limit `designTagline` in `scripts/lib/rename-lib.mjs` holds `app.tagline` to. */
+/** The same limit `designTagline` in `packages/kit-tools/src/setup/rename-lib.mjs` holds `app.tagline` to. */
 const TAGLINE_MAX_LENGTH = 160
 
 export const taglineSchema = z

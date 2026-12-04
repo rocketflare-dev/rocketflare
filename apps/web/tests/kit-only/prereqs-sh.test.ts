@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/prereqs.sh` — what `bootstrap.sh` knows about Windows through WSL2 before any Node
+ * `packages/kit-tools/src/setup/prereqs.sh` — what `bootstrap.sh` knows about Windows through WSL2 before any Node
  * exists: detecting WSL, refusing a Windows binary that WSL's shared PATH exposed (the `corepack`
  * that dies with "/bin/sh^M: bad interpreter"), and the fix lines for a root-only distro, Docker
  * Desktop's integration switched off, and no Node version manager. Each case sources the file in a
@@ -11,7 +11,7 @@ import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { describe, expect, it } from 'vitest'
 
-const LIB = resolve(__dirname, '../../../../scripts/lib/prereqs.sh')
+const LIB = resolve(__dirname, '../../../../packages/kit-tools/src/setup/prereqs.sh')
 
 function sh(script: string, env: Record<string, string> = {}) {
   const result = spawnSync('bash', ['-c', `set -u; . "${LIB}"; ${script}`], {

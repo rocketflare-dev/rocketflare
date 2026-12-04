@@ -150,5 +150,5 @@ derived from their palette, held to the contrast floors, and never changes a tok
 show them the `added …` lines and the app, and tune any value they dislike in place. Both
 commands warn when `@theme` names a face the app does not load and print the `main.tsx` import
 and the `pnpm --filter ./apps/web add …` to run: do both, or the app renders in the fallback face.
-A copy whose own `scripts/design-docs.mjs` predates a fix runs the newer kit's instead:
-`node <kit>/scripts/design-docs.mjs --root <app> --from <kit> --add-missing-tokens`.
+A copy whose own `packages/kit-tools/bin/design-docs.mjs` predates a fix runs the newer kit's instead:
+`node <kit>/packages/kit-tools/bin/design-docs.mjs --root <app> --from <kit> --add-missing-tokens`.

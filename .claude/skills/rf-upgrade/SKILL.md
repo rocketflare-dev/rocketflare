@@ -22,7 +22,7 @@ those files before you see them. If you find yourself typing out a file the plan
 `skipped-surface-absent`, stop — you are about to break someone's app.
 
 **Often you arrive here from the update check.** In a copy, a `SessionStart` hook
-(`scripts/kit-update-check.mjs`) tells Claude once per session when `kit.repo` has a newer release
+(`packages/kit-tools/bin/update-check.mjs`) tells Claude once per session when `kit.repo` has a newer release
 than `kit.version`, with each release's one-line summary. That message is a pointer, not a plan: start at
 step 1 as usual. Silence it with `ROCKETFLARE_UPDATE_CHECK=0`; force a re-check by deleting
 `.claude/kit-update-check.json` (it caches the answer for a day).
@@ -59,7 +59,7 @@ plan the later ones. From 0.44.1 on, the target's upgrader takes over, and the n
 what the old one left (the vendored plugin, the kit's website links). Check this BEFORE the first
 plan: an old upgrader plans the far jump without complaint, and the stop is otherwise only in a
 later release's note. In the 0.44.1 hop, look for the kit's own URLs rewritten into the app's
-domain in live code as well as docs — `PLUGIN_CATALOGUE_URL` in `scripts/lib/plugin-lib.mjs` is
+domain in live code as well as docs — `PLUGIN_CATALOGUE_URL` in `packages/kit-tools/src/plugins/internal/plugin-lib.mjs` is
 the usual one — and put them back (`rocketflare.dev/...`); the next hop repairs any you miss. A
 current upgrader refuses a jump across the stop with `error: a copy on X goes to 0.44.1 first`.
 
@@ -203,10 +203,10 @@ new token names). Do not write the ~17 tokens per theme by hand. Once the releas
 (the release just applied: before `--continue`, `.rocketflare.json` still records the old one): it writes every
 token of the look their blocks lack, derived from their palette and held to the contrast floors,
 changes none they have, and prints an `added …` line per token — show them those lines. Before
-that release is applied, their own `scripts/design-docs.mjs` is the older one; run the kit's
+that release is applied, their own `packages/kit-tools/bin/design-docs.mjs` is the older one; run the kit's
 script on the copy instead, from a checkout of the kit at that release (the upgrade's mirror gives
 one: `git clone -q --branch <version> .upgrade/kit.git <tmp>/kit`), then
-`node <tmp>/kit/scripts/design-docs.mjs --root . --from <tmp>/kit --add-missing-tokens`. Never
+`node <tmp>/kit/packages/kit-tools/bin/design-docs.mjs --root . --from <tmp>/kit --add-missing-tokens`. Never
 run it without `--root`: it would work on the kit checkout, and refuses to. Exit 1 means a
 pair failing against a token of theirs already (`pnpm design:docs --contrast` lists them): ask
 before you change one. If they took the default look instead (`--adopt-default-look`), act on

@@ -1,15 +1,19 @@
 /**
- * The unit inventory lists each unit's public functions as `node scripts/unit-doors.mjs` wrote
+ * The unit inventory lists each unit's public functions as `node packages/kit-tools/bin/unit-doors.mjs` wrote
  * them to `units/public-functions.json` — every unit in the file with its functions and callers,
  * every other unit with none.
  */
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { describe, expect, it } from 'vitest'
 import doors from '@/units/public-functions.json'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
 
 const db = setupTestDatabase()
 

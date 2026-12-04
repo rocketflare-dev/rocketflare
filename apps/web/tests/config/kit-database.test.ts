@@ -63,14 +63,14 @@ import type * as cloudflareDb from '@rocketflare/kit-platform-cloudflare/databas
 import type * as cloudflare from '@rocketflare/kit-platform-cloudflare/platform'
 import type { TestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import type * as secrets from '@rocketflare/kit-sdk/secrets'
+import type * as auth from '@rocketflare/kit-testkit/fixtures/auth'
+import type * as testDb from '@rocketflare/kit-testkit/fixtures/db'
+import type * as facts from '@rocketflare/kit-testkit/fixtures/knowledge-facts'
+import type * as mcpHelpers from '@rocketflare/kit-testkit/fixtures/mcp'
+import type * as agentRuns from '@rocketflare/kit-testkit/internal/agent-runs'
 import { describe, expect, expectTypeOf, it } from 'vitest'
 import type * as appSchema from '@/db/schema'
 import { reviewersOfFacts } from '../../../../packages/kit-ai/src/knowledge/facts/notify'
-import type * as agentRuns from '../helpers/agent-runs'
-import type * as auth from '../helpers/auth'
-import type * as testDb from '../helpers/db'
-import type * as facts from '../helpers/knowledge-facts'
-import type * as mcpHelpers from '../helpers/mcp'
 
 describe('the database seam', () => {
   it('queries exactly the schema it was handed', async () => {

@@ -11,12 +11,12 @@ import {
   RLS_EXCLUDED_TABLES,
   RLS_REVOKED_TABLES,
 } from '@rocketflare/kit-core/db/internal/rls'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import { sql } from 'drizzle-orm'
 import { getTableConfig, PgTable } from 'drizzle-orm/pg-core'
 import { describe, expect, it } from 'vitest'
 import * as schema from '@/db/schema'
 import { serverPlugins } from '@/plugins/server'
-import { setupTestDatabase } from '../helpers/db'
 
 const db = setupTestDatabase()
 

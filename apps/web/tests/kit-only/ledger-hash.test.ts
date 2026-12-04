@@ -7,8 +7,8 @@
  * (`node scripts/kit-ledger.mjs --check` and `--registries`), not here.
  */
 import path from 'node:path'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
 import { describe, expect, it } from 'vitest'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import { packageEntries } from '../../../../scripts/lib/ledger-entries.mjs'
 import {
   createLedgerHasher,

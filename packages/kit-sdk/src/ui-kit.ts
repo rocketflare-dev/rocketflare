@@ -6,7 +6,7 @@
  * The split is the whole design. `./ui-wiring` is what the UI entry may import, because that file
  * ships in the main bundle for every reader. This module is what a lazy PAGE imports, because a
  * page ships in its own chunk and only for the people who open it. `uiEntryIssues` in
- * `tests/helpers/plugins.ts` enforces the line.
+ * `packages/kit-testkit/src/fixtures/plugins.ts` enforces the line.
  *
  * **Everything the core pages use is here on purpose.** All the exports of
  * `components/shared` are re-exported rather than a chosen subset, because the failure mode of a

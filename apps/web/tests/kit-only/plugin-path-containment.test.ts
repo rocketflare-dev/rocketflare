@@ -20,9 +20,12 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
+import {
+  awaitsReprovision,
+  classifyPluginFile,
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { awaitsReprovision, classifyPluginFile } from '../../../../scripts/lib/plugin-lib.mjs'
-import { patchTomlFile } from '../../scripts/provision/patch-toml'
+import { patchTomlFile } from '../../../../packages/kit-tools/src/provision/patch-toml'
 
 const KIT_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -82,6 +85,11 @@ function makeHost(
     mkdirSync(path.dirname(path.join(host, file)), { recursive: true })
     cpSync(path.join(KIT_ROOT, file), path.join(host, file), { recursive: true })
   }
+  // The tooling a copy runs, without its node_modules (the host's own resolve what it imports).
+  cpSync(path.join(KIT_ROOT, 'packages/kit-tools'), path.join(host, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   const manifest = JSON.parse(readFileSync(path.join(KIT_ROOT, '.rocketflare.json'), 'utf8'))
   manifest.surfaces = manifest.surfaces.filter((s: { kind?: string }) => s.kind !== 'plugin')
   edit?.(manifest)
@@ -105,8 +113,15 @@ function makeHost(
   return host
 }
 
+/** A command's file: kit-tools' bin when it has one, else the kit's own `scripts/` (the release
+ * cutter, the 0.x upgrader). */
+const commandFile = (root: string, script: string) => {
+  const bin = path.join(root, 'packages/kit-tools/bin', script)
+  return existsSync(bin) ? bin : path.join(root, 'scripts', script)
+}
+
 function run(host: string, script: string, args: string[]) {
-  const r = spawnSync(process.execPath, [path.join(host, 'scripts', script), ...args], {
+  const r = spawnSync(process.execPath, [commandFile(host, script), ...args], {
     cwd: host,
     encoding: 'utf8',
     env: gitEnv,

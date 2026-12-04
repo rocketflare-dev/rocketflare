@@ -13,9 +13,9 @@
  */
 
 import path from 'node:path'
+import { pluginIdOfPath } from '../../packages/kit-tools/src/plugins/internal/surface.mjs'
+import { packageOfPath } from '../../packages/kit-tools/src/repository/source-roots.mjs'
 import { entryTier, movedPathOf } from '../lib/kit-packages.mjs'
-import { packageOfPath } from '../lib/source-roots.mjs'
-import { pluginIdOfPath } from '../lib/surface.mjs'
 
 const posix = path.posix
 
@@ -182,10 +182,15 @@ export function rewriteImport({ importer, target, specifier, tierOf, subpathOf }
     const spec = relativeSpecifier(importer.dest, target.dest, specifier)
     return { specifier: spec, kind: spec === specifier ? 'unchanged' : 'relative' }
   }
+  // A file with no subpath (a command beside `src/`, run by its path) has no name to import.
+  const named = (pkg, file) => {
+    const sub = subpathOf(pkg, file)
+    return sub === null ? null : packageSpecifier(pkg, sub)
+  }
   if (target.pkg && target.dest !== target.file) {
     const tier = tierOf(target.pkg, target.file)
-    const spec = packageSpecifier(target.pkg, subpathOf(target.pkg, target.file))
-    if (!tier) return { specifier: spec, kind: 'private' }
+    const spec = named(target.pkg, target.file)
+    if (!tier || spec === null) return { specifier: spec, kind: 'private' }
     return { specifier: spec, kind: spec === specifier ? 'unchanged' : 'package' }
   }
   if (importer.pkg && importer.dest !== importer.file) {
@@ -193,8 +198,8 @@ export function rewriteImport({ importer, target, specifier, tierOf, subpathOf }
     // this run (by name), or the shell (an escape the move cannot express).
     if (target.pkg) {
       const tier = tierOf(target.pkg, target.file)
-      const spec = packageSpecifier(target.pkg, subpathOf(target.pkg, target.file))
-      return { specifier: spec, kind: tier ? 'package' : 'private' }
+      const spec = named(target.pkg, target.file)
+      return { specifier: spec, kind: tier && spec !== null ? 'package' : 'private' }
     }
     return { specifier, kind: 'escape' }
   }
@@ -504,6 +509,19 @@ export const ALONE_REGISTRATIONS = Object.freeze({
 })
 
 /**
+ * The bindings a package compiled alone registers, in place of an app's `Cloudflare.Env`: the
+ * test and eval kits hand the test env (`TestEnv`, the registered bindings plus secrets) to the
+ * agent runtime, whose binding type (`AgentRunEnv`, the jobs queue) is all optional. Against the
+ * read-only record of unknowns a package alone sees otherwise, that is TypeScript's weak-type
+ * error (TS2559); registered, it is the binding the runtime reads. A neutral type: a type that
+ * carries a Cloudflare one would cross the platform boundary (`cloudflare-alias`).
+ */
+export const ALONE_BINDINGS = Object.freeze({
+  'kit-testkit': [['kit-agents/definition', 'AgentRunEnv']],
+  'kit-evals': [['kit-agents/definition', 'AgentRunEnv']],
+})
+
+/**
  * The registrations package `id` compiles against: those of the highest of `ALONE_REGISTRATIONS`'
  * packages among itself and `deps` (the kit packages it imports), or null when it reaches none.
  */
@@ -521,14 +539,14 @@ export const ALONE_REGISTRY_FILE = 'registry.test-d.ts'
  * (`aloneRegistrationsOf`), or null for none. A module of its own package is imported relatively
  * (from `src/`), another package's by name; package names first, as the lint sorts them.
  */
-export function aloneRegistrySource(id, reg) {
+export function aloneRegistrySource(id, reg, bindings = ALONE_BINDINGS[id] ?? []) {
   if (!reg) return null
   const spec = key => {
     const [pkg, ...rest] = key.split('/')
     return pkg === id ? `./${rest.join('/')}` : `@rocketflare/${key}`
   }
   const imports = new Map()
-  for (const [key, name] of [...reg.schema, ...reg.config]) {
+  for (const [key, name] of [...reg.schema, ...reg.config, ...bindings]) {
     const s = spec(key)
     imports.set(s, [...(imports.get(s) ?? []), name])
   }
@@ -557,6 +575,16 @@ export function aloneRegistrySource(id, reg) {
     '  }',
     '}',
     '',
+    ...(bindings.length > 0
+      ? [
+          "declare module '@rocketflare/kit-contracts/registry/registry' {",
+          '  interface KitRegistry {',
+          `    bindings: ${bindings.map(([, n]) => n).join(' & ')}`,
+          '  }',
+          '}',
+          '',
+        ]
+      : []),
   ]
   return lines.join('\n')
 }

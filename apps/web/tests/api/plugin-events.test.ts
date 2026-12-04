@@ -1,5 +1,5 @@
 // @vitest-isolate
-// Mocks the plugin barrels to install the fixture events plugin (tests/helpers/fixture-events.ts),
+// Mocks the plugin barrels to install the fixture events plugin (packages/kit-testkit/src/fixtures/fixture-events.ts),
 // so this file needs its own module registry.
 /**
  * Plugin events and agent triggers (D42), end to end through the real queue consumer:
@@ -32,15 +32,12 @@ import {
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import { eventCtx } from '@rocketflare/kit-sdk/emit'
-import { makeJobCtx } from '@testkit/unit'
-import { and, eq } from 'drizzle-orm'
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { agentDirectory } from '@/api/services/agents/registry'
-import { loadConfig } from '@/config'
-import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
-import { kit } from '@/kit'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
 import {
   BINDABLE_AGENT,
   FIXTURE_EVENTS_ID,
@@ -50,19 +47,30 @@ import {
   PLAIN_AGENT,
   THING_HAPPENED,
   TRIGGERED_AGENT,
-} from '../helpers/fixture-events'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
+} from '@rocketflare/kit-testkit/fixtures/fixture-events'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import { makeJobCtx } from '@testkit/unit'
+import { and, eq } from 'drizzle-orm'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { agentDirectory } from '@/api/services/agents/registry'
+import { loadConfig } from '@/config'
+import { activityEvents, agentRuns, pluginEvents, tenants } from '@/db/schema'
+import { kit } from '@/kit'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()
 
 vi.mock('@rocketflare/shared/plugins', async importOriginal =>
-  (await import('../helpers/fixture-events')).withFixtureEventsShared(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsShared(
+    await importOriginal()
+  )
 )
 vi.mock('@/plugins/server', async importOriginal =>
-  (await import('../helpers/fixture-events')).withFixtureEventsServer(await importOriginal())
+  (await import('@rocketflare/kit-testkit/fixtures/fixture-events')).withFixtureEventsServer(
+    await importOriginal()
+  )
 )
 
 const db = setupTestDatabase()

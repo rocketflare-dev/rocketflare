@@ -6,8 +6,6 @@
  */
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { kitFile } from '../../../../scripts/lib/kit-files.mjs'
 import {
   droppedCrons,
   isSubHourlyCron,
@@ -15,8 +13,10 @@ import {
   manifestCrons,
   pruneCrons,
   subHourlyCronProblem,
-} from '../../../../scripts/lib/plugin-lib.mjs'
-import { parseToml } from '../../../../scripts/lib/toml-lite.mjs'
+} from '@rocketflare/kit-tools/plugins/internal/plugin-lib'
+import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
+import { describe, expect, it } from 'vitest'
+import { parseToml } from '../../../../packages/kit-tools/src/repository/toml-lite.mjs'
 import { withoutAddedCrons } from './added-plugins'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')

@@ -9,7 +9,7 @@ Why this exists: a Cloudflare token that can deploy a Worker can also bind **any
 account into it (another app's KV, R2, queue, database). A deployer that owns the token can check
 every binding against what this app is allowed before anything goes live.
 
-This page is the contract. The client side is `scripts/deployer.mjs` (no dependencies); any service
+This page is the contract. The client side is `packages/kit-tools/bin/deployer.mjs` (no dependencies); any service
 that implements the endpoints below can deploy a kit app.
 
 ## The flow
@@ -112,7 +112,7 @@ Allowed only on an `approved` ticket (otherwise **409**). Request:
   payload. A deployer should recompute it from what it received and refuse a mismatch; it is a
   check on the transfer, not a credential.
 - `source` (optional, likewise): `bundle` when the job deploys the staging release bundle
-  (`scripts/bundle.mjs fetch` → `source=bundle`, passed as `DEPLOYER_SOURCE`), `build` when it
+  (`packages/kit-tools/bin/bundle.mjs fetch` → `source=bundle`, passed as `DEPLOYER_SOURCE`), `build` when it
   built the bytes itself — staging always, production with no bundle. A deployer may refuse a
   `bundle` upload whose `digest` differs from what staging uploaded for the same version (with a
   409); a `build` one can only be compared and warned about.
@@ -176,9 +176,9 @@ byte-identical under either toml, and every binding and var reaches the deployer
 
 | Job | Does |
 |---|---|
-| `staging` | after the dry run, `node scripts/bundle.mjs pack` → `apps/web/dist/launch-bundle-<tag>.tgz`; uploads it as the `launch-bundle` workflow artifact once `activate` succeeded |
-| `release-bundle` | `contents: write`, no install: `node scripts/bundle.mjs attach` verifies the bundle against the checkout and attaches it to the tag's release — creating a **draft** when there is none — then `node scripts/bundle.mjs prune` deletes old unpromoted bundle drafts. Never fails the run (staging is already live): a failed attach is a warning and a summary line, and production builds from the tag |
-| `production` | `node scripts/bundle.mjs fetch`: the published release's asset → verify → unpack into `dist/deploy` and `dist/ui`, then skip `build:ui` and the dry run (`source=bundle`). No release or no asset → `source=build`, today's build. Rollback (`workflow_dispatch environment=production` at a tag) takes the same path |
+| `staging` | after the dry run, `node packages/kit-tools/bin/bundle.mjs pack` → `apps/web/dist/launch-bundle-<tag>.tgz`; uploads it as the `launch-bundle` workflow artifact once `activate` succeeded |
+| `release-bundle` | `contents: write`, no install: `node packages/kit-tools/bin/bundle.mjs attach` verifies the bundle against the checkout and attaches it to the tag's release — creating a **draft** when there is none — then `node packages/kit-tools/bin/bundle.mjs prune` deletes old unpromoted bundle drafts. Never fails the run (staging is already live): a failed attach is a warning and a summary line, and production builds from the tag |
+| `production` | `node packages/kit-tools/bin/bundle.mjs fetch`: the published release's asset → verify → unpack into `dist/deploy` and `dist/ui`, then skip `build:ui` and the dry run (`source=bundle`). No release or no asset → `source=build`, today's build. Rollback (`workflow_dispatch environment=production` at a tag) takes the same path |
 
 **The asset** `launch-bundle-<tag>.tgz` (ustar + gzip, entries sorted, mtime 0, mode 0644 — the
 same inputs give the same bytes):
@@ -242,7 +242,7 @@ not support the client's version answers `start` with **400** and `supported`.
 
 ## Testing
 
-`apps/web/tests/kit-only/deployer.test.ts` runs `scripts/deployer.mjs` against a fake deployer and a
+`apps/web/tests/kit-only/deployer.test.ts` runs `packages/kit-tools/bin/deployer.mjs` against a fake deployer and a
 fake OIDC endpoint: the whole flow, the payload (its `digest` and `source` included), the masking,
 rejection, timeout and `finish` with no ticket. It is the executable half of this page. Build once: `bundle-lib.test.ts` (pack/unpack,
 the digest, every verification failure, the two workflow decisions) and `bundle.test.ts` (the real

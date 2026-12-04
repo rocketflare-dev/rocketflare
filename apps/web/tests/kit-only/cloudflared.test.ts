@@ -1,5 +1,5 @@
 /**
- * `scripts/lib/cloudflared.mjs` — `pnpm dev:tunnel` installs cloudflared lazily: the package is no
+ * `packages/kit-tools/src/dev/cloudflared.mjs` — `pnpm dev:tunnel` installs cloudflared lazily: the package is no
  * longer in `onlyBuiltDependencies`, so its postinstall (a ~38 MB download of the latest release)
  * never runs. The wrapper follows cfld's own order — override, PATH, managed binary — and only
  * installs when all three miss. No network: every side effect is injected.
@@ -13,7 +13,7 @@ import {
   ensureCloudflared,
   managedBinaryPath,
   planCloudflared,
-} from '../../scripts/lib/cloudflared.mjs'
+} from '../../../../packages/kit-tools/src/dev/cloudflared.mjs'
 
 const PKG = '/fake/node_modules/cloudflared'
 const BIN = managedBinaryPath(PKG)
@@ -151,7 +151,9 @@ describe('workspace wiring', () => {
 
   it('dev:tunnel goes through the wrapper', () => {
     const pkg = JSON.parse(readFileSync(path.join(__dirname, '../../package.json'), 'utf8'))
-    expect(pkg.scripts['dev:tunnel']).toMatch(/^node scripts\/cfld\.mjs /)
-    expect(pkg.scripts.cfld).toBe('node scripts/cfld.mjs')
+    expect(pkg.scripts['dev:tunnel']).toMatch(
+      /^node \.\.\/\.\.\/packages\/kit-tools\/bin\/cfld\.mjs /
+    )
+    expect(pkg.scripts.cfld).toBe('node ../../packages/kit-tools/bin/cfld.mjs')
   })
 })

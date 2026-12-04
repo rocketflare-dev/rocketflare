@@ -31,7 +31,7 @@ concepts and logic go in an **app domain** instead (`apps/web/src/<id>/`, `defin
 hand-written line in `src/app.ts` and its twins — `docs/CONCEPTS.md` §20). An app-owned plugin
 stays a plugin unless its owner moves it with the recipe in `docs/CONCEPTS.md` §20 (copy the trees,
 `pnpm plugin remove --apply --allow-dirty`, `defineDomain`). Both are units: same slots, same namespaces, and one boundary check
-(`scripts/lib/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
+(`packages/kit-tools/src/plugins/units.mjs`) — a plugin never imports a domain, never shares a domain's id, and never
 defines a table in a domain's namespace. A reader takes the server list as a required
 argument (`unitsOf(c)` on a request, `ctx.units` elsewhere — a plugin context carries it as
 `PluginContext.units`), the UI reads the assembly's units (`useKitUi().units`, `kitUi.units`); a new registry does the same, never the plugin barrel.
@@ -51,7 +51,7 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
   injected and are entries instead: `@/db/schema/kit` for a table file (imported by RELATIVE path —
   drizzle-kit bundles it and resolves no tsconfig alias) and the split UI kit.
   `@testkit/{integration,unit}` is for its tests; `@/host/<id>/…` (its OWN id) for the host files it
-  seeded. `tests/helpers/plugins.ts` enforces it. **Annotate
+  seeded. `packages/kit-testkit/src/fixtures/plugins.ts` enforces it. **Annotate
   the context explicitly**: `ctx.notFound()` narrows (`never`) only on an explicitly typed target,
   so `const ctx = requestCtx(c)` leaves the row possibly undefined. **Every context carries
   `ctx.platform`** (the neutral `Platform`): its queue, store, hub, models and run engine are what
@@ -106,7 +106,7 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
   the barrel — import from `@/plugins/api`), and once your manifest carries `hashes`, an import it does
   not record fails too: re-export.
 - **Changed a member of a declared entry** (`plugins/api/**`, `@/plugins/types`, `@/db/schema/kit`,
-  shared/CLI plugin APIs, `@testkit/*`)? Run `node scripts/plugin-api-doc.mjs`, commit its output.
+  shared/CLI plugin APIs, `@testkit/*`)? Run `node packages/kit-tools/bin/plugin-api-doc.mjs`, commit its output.
 
 ## Namespacing
 
@@ -314,7 +314,7 @@ the CLI command `<id>`; skills `<id>` / `<id>-<what>`; AG-UI CUSTOM events `<id>
   function a domain's `public.ts` or a plugin's server entry exports — the boundary check fails
   one that is not, in both). The
   inventory lists each one with its callers from `units/public-functions.json`: run
-  `node scripts/unit-doors.mjs` after adding, removing or importing one. Such a
+  `node packages/kit-tools/bin/unit-doors.mjs` after adding, removing or importing one. Such a
   call is not gated by your grants or access mode (the caller's door decided), but an admin may
   turn your unit OFF for an organisation, and then your code must not run: the wrapper throws
   `DomainUnavailableError` (404 `domain_unavailable`, from `@/plugins/api`), which a caller that

@@ -4,6 +4,21 @@
  * request's redirect URI is never cached; the nightly sweep drops a stale cache row nobody refers
  * to; and a `resource` that does not decode is `invalid_target`, not a server error.
  */
+
+import {
+  createTestTenant,
+  createTestUser,
+  linkUserToTenant,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { connectMcp, mcpTestEnv } from '@rocketflare/kit-testkit/fixtures/mcp'
+import {
+  authorizePath,
+  browserGet,
+  CLAUDE_LIKE_REDIRECT,
+  seedOAuthClient,
+  validAuthorize,
+} from '@rocketflare/kit-testkit/internal/oauth'
 import { eq, inArray, like } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { loadConfig } from '@/config'
@@ -15,16 +30,6 @@ import {
   resolveOAuthClient,
 } from '../../../../../packages/kit-mcp/src/cimd'
 import { runPruneMcp } from '../../../../../packages/kit-mcp/src/retention'
-import { createTestTenant, createTestUser, linkUserToTenant } from '../../helpers/auth'
-import { setupTestDatabase } from '../../helpers/db'
-import { connectMcp, mcpTestEnv } from '../../helpers/mcp'
-import {
-  authorizePath,
-  browserGet,
-  CLAUDE_LIKE_REDIRECT,
-  seedOAuthClient,
-  validAuthorize,
-} from '../../helpers/oauth'
 
 const db = setupTestDatabase()
 const env = mcpTestEnv()

@@ -8,6 +8,14 @@
 
 import { createTestEnv } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
 import {
+  createTestSession,
+  createTestTenantWithUser,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
+import {
   agentListResponseSchema,
   createAgentRunResponseSchema,
 } from '@rocketflare/shared/ai/agents'
@@ -17,10 +25,6 @@ import {
   summaryDocumentTitle,
 } from '@/api/services/agents/examples/summarize-text'
 import { fieldsFromJsonSchema } from '../../../../packages/kit-ui/src/components/agents/fields/schemaFields'
-import { createTestSession, createTestTenantWithUser, sessionCookieHeader } from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { json, request } from '../helpers/request'
-import { withKitDefaultRoles } from '../helpers/roles'
 
 // The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
 withKitDefaultRoles()

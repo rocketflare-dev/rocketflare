@@ -26,6 +26,18 @@ import {
   stubs,
   type TestEnv,
 } from '@rocketflare/kit-platform-cloudflare/testing/internal/bindings'
+import { FakeChatClient } from '@rocketflare/kit-testkit/fixtures/ai'
+import {
+  createTestSession,
+  createTestTenantWithUser,
+  createTestUser,
+  linkUserToTenant,
+  sessionCookieHeader,
+} from '@rocketflare/kit-testkit/fixtures/auth'
+import { setupTestDatabase } from '@rocketflare/kit-testkit/fixtures/db'
+import { testHost } from '@rocketflare/kit-testkit/fixtures/entry-points'
+import { testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
+import { json, request } from '@rocketflare/kit-testkit/fixtures/request'
 import { contracts } from '@rocketflare/shared/contracts'
 import type { JobEnvelope } from '@rocketflare/shared/jobs'
 import { and, asc, eq, sql } from 'drizzle-orm'
@@ -34,18 +46,6 @@ import { loadConfig } from '@/config'
 import { aiUsage } from '@/db/schema'
 import { kit } from '@/kit'
 import { handleDocumentContextualize } from '../../../../packages/kit-ai/src/knowledge/documents/document-contextualize'
-import { FakeChatClient } from '../helpers/ai'
-import {
-  createTestSession,
-  createTestTenantWithUser,
-  createTestUser,
-  linkUserToTenant,
-  sessionCookieHeader,
-} from '../helpers/auth'
-import { setupTestDatabase } from '../helpers/db'
-import { testHost } from '../helpers/entry-points'
-import { testPlatform } from '../helpers/platform'
-import { json, request } from '../helpers/request'
 
 const state: { client: FakeChatClient | null } = { client: null }
 
