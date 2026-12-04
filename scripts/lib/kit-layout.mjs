@@ -962,7 +962,7 @@ export const LAYOUT = Object.freeze({
       guard:
         'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives',
       upgrade:
-        'the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
+        'the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report and the rules for the files that run code), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
       design:
@@ -1151,6 +1151,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/upgrade-run.d.mts': 'with its module',
       'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
       'upgrade/upgrade-report.d.mts': 'with its module',
+      'upgrade/runs-code.mjs':
+        'the scaffold files that run code without the app importing them (hooks, workflows, scripts, containers), by rule, for `kit:upgrade`’s report',
+      'upgrade/runs-code.d.mts': 'with its module',
     },
   },
 

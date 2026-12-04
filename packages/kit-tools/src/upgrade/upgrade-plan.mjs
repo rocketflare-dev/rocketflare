@@ -83,6 +83,7 @@ import {
   readLock,
   scaffoldHash,
 } from './release-manifest.mjs'
+import { runsCodeEntry } from './runs-code.mjs'
 import { applyFilePatchAcross, createFilePatch, formatPatch, parsePatch } from './unified-diff.mjs'
 
 /** The plan's and the JSON report's own format; it rises only when a field changes meaning. */
@@ -330,6 +331,7 @@ export function planUpgrade(input) {
     to: input.target.version,
     commit: input.target.commit,
     refusals: [],
+    runsCode: [],
     writes: [],
     diffs: [],
     packages: { swapped: [], added: [], removed: [], patched: [], ejected: [] },
@@ -413,7 +415,18 @@ export function planUpgrade(input) {
     'packages'
   )
 
-  const scaffold = planScaffold(plan, { root, base, target, lock, format, kitManifest, asApp })
+  const seen = new Map()
+  const scaffold = planScaffold(plan, {
+    root,
+    base,
+    target,
+    lock,
+    format,
+    kitManifest,
+    asApp,
+    seen,
+  })
+  planRunsCode(plan, seen)
   planManifest(plan, { base, target, kitManifest, today })
   planReport(plan, { root, base, target, ownership })
 
@@ -483,6 +496,7 @@ function finish(plan, status) {
   if (status === 'refused') {
     plan.writes = []
     plan.commands = []
+    plan.runsCode = []
   }
   return plan
 }
@@ -972,7 +986,7 @@ export function withOverrides(text, entries) {
 /**
  * Decide every scaffold file and return the lock's scaffold half as the upgrade leaves it.
  */
-function planScaffold(plan, { root, base, target, lock, format, kitManifest, asApp }) {
+function planScaffold(plan, { root, base, target, lock, format, kitManifest, asApp, seen }) {
   const baseFiles = scaffoldOf(base)
   const targetFiles = scaffoldOf(target)
   const scaffold = { ...(lock.scaffold ?? {}) }
@@ -1050,6 +1064,11 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
     const before = kitBefore ? renderedBase.get(rel) : null
     const after = kitAfter ? renderedTarget.get(rel) : null
     const isKits = untouched && before && sameBytes(before.bytes, appNorm.bytes)
+    // The kit's file before and after, in the app's names, for the files that run code.
+    seen.set(rel, {
+      before: before?.bytes ?? kitBefore?.bytes ?? null,
+      after: after?.bytes ?? null,
+    })
     const diffPath = `diffs/scaffold/${rel}.diff`
     const kitDiff = () => {
       const text = createFilePatch(
@@ -1140,6 +1159,7 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
       continue
     }
     const written = withCarried(rel, after)
+    seen.get(rel).after = written.bytes
     scaffold[rel] = hashOf(rel, nextNormalised(rel, written))
     // The release changed the kit's file, and rendered into this app it is still the same bytes
     // (a root `package.json` whose only change was the kit's version): nothing to write.
@@ -1160,6 +1180,40 @@ function planScaffold(plan, { root, base, target, lock, format, kitManifest, asA
     }
   }
   return scaffold
+}
+
+/**
+ * The report's "Files that run code": every scaffold file the plan replaces, adds or removes, or
+ * leaves alone with the kit's diff, that runs code without the app importing it (the rules:
+ * `./runs-code.mjs`). A file the app deleted is not listed: nothing of it runs. `seen` maps each
+ * file the release changed to the kit's bytes before and after, in the app's names.
+ */
+function planRunsCode(plan, seen) {
+  const s = plan.scaffold
+  const classes = [
+    ['replaced', s.replaced, 'replaced'],
+    ['added', s.added, 'added'],
+    ['removed', s.removed, 'removed'],
+    ['changedByApp', s.changedByApp, 'leftAlone'],
+    ['ownSinceBirth', s.ownSinceBirth, 'leftAlone'],
+    ['keptRemovedByKit', s.keptRemovedByKit, 'leftAlone'],
+    ['appFileThere', s.appFileThere, 'leftAlone'],
+  ]
+  const text = bytes => (bytes == null ? null : Buffer.from(bytes).toString('utf8'))
+  for (const [scaffold, files, change] of classes) {
+    for (const f of files) {
+      const kit = seen.get(f.path)
+      const entry = runsCodeEntry(f.path, text(kit?.before), text(kit?.after))
+      if (!entry) continue
+      plan.runsCode.push({
+        ...entry,
+        change,
+        scaffold,
+        diff: change === 'leftAlone' ? (f.diff ?? f.kit ?? null) : null,
+      })
+    }
+  }
+  plan.runsCode.sort((a, b) => byteOrder(a.path, b.path))
 }
 
 /**

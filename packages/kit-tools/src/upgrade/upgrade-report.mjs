@@ -18,7 +18,7 @@ export const UNDO_TEST_DATABASE =
 
 /** What authenticates a release, said once in every report. */
 export const AUTHENTICATION =
-  "The release was checked against its own release.json: every sealed package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit tags are not signed. Compare the commit above with the release's published commit if that matters here."
+  "The release was checked against its own release.json: every sealed package's files present, none extra, each hashing as listed. That proves the download is whole; it does not prove who published it, because kit releases are not signed (signing is planned with the long-term-support versions). Compare the commit above with the release's published commit if that matters here."
 
 /** The report as JSON: the plan less the bytes it would write. */
 export function reportJson(plan, extra = {}) {
@@ -35,6 +35,49 @@ export function reportJson(plan, extra = {}) {
 
 const list = (items, line) => items.map(i => `- ${line(i)}`)
 const code = s => `\`${s}\``
+
+/** Where a left-alone file sits, in the words of the report's scaffold sections. */
+const LEFT_ALONE = Object.freeze({
+  changedByApp: 'the app changed it',
+  ownSinceBirth: "it is the app's own since birth",
+  keptRemovedByKit: 'the release removes it, and the app changed it',
+  appFileThere: 'new in the release, and the app has its own file there',
+})
+
+/** The heading of the section listing the files that run code, in the report and the plan's output. */
+export const RUNS_CODE_HEADING = 'Files that run code'
+export const RUNS_CODE_INTRO =
+  "These files run on their own trigger, not through the app's imports. One replaced or added runs the release's content the next time its trigger fires; one left alone keeps the app's, and the kit's change is in its diff. Read each before `--apply`."
+
+/**
+ * The lines of the "Files that run code" section, one item per file (with the scripts or the build
+ * command that changed beneath it), or none when the list is empty. `at` renders a diff's path.
+ */
+export function runsCodeLines(entries, at = p => code(p)) {
+  const out = []
+  for (const e of entries) {
+    const what =
+      e.change === 'replaced'
+        ? 'replaced (the app had not changed it)'
+        : e.change === 'added'
+          ? 'added by the release'
+          : e.change === 'removed'
+            ? 'removed (the app had not changed it)'
+            : `left alone (${LEFT_ALONE[e.scaffold] ?? e.scaffold}); the kit's change is ${e.diff ? at(e.diff) : 'not written'}`
+    out.push(`- ${code(e.path)}: ${what}. Runs: ${e.trigger}.`)
+    for (const c of e.scripts ?? []) {
+      out.push(
+        `  - script ${code(c.script)}: ${c.from === null ? '(none)' : code(c.from)} → ${c.to === null ? '(removed)' : code(c.to)}`
+      )
+    }
+    if (e.build) {
+      out.push(
+        `  - \`[build]\`: ${e.build.from === null ? '(none)' : code(e.build.from.replaceAll('\n', ' ⏎ '))} → ${e.build.to === null ? '(removed)' : code(e.build.to.replaceAll('\n', ' ⏎ '))}`
+      )
+    }
+  }
+  return out
+}
 
 /** The report as Markdown. `diffDir` is where the diffs it names were written, relative to root. */
 export function reportMarkdown(plan, { diffDir, run = null } = {}) {
@@ -85,6 +128,8 @@ export function reportMarkdown(plan, { diffDir, run = null } = {}) {
     if (intro) out.push(intro, '')
     out.push(...lines, '')
   }
+  // First of the classes: these run on their own once written, so they are read before the rest.
+  section(RUNS_CODE_HEADING, runsCodeLines(plan.runsCode ?? [], at), RUNS_CODE_INTRO)
   const p = plan.packages
   section('Sealed packages replaced', [
     ...list(

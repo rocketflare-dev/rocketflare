@@ -1,4 +1,5 @@
 /** Hand-written types for `upgrade-plan.mjs` (the workspace has no `allowJs`). */
+import type { RunsCodeEntry } from './runs-code.mjs'
 
 /** Bytes to write (`file`, `exec`, `symlink`: the link's text) or a path to delete. */
 export interface PlannedWrite {
@@ -37,6 +38,12 @@ export interface UpgradePlan {
   to: string
   commit: string
   refusals: Refusal[]
+  /** Scaffold files the upgrade touches that run code the app does not import (`runs-code.mjs`). */
+  runsCode: (RunsCodeEntry & {
+    change: 'replaced' | 'added' | 'removed' | 'leftAlone'
+    scaffold: string
+    diff: string | null
+  })[]
   writes: PlannedWrite[]
   diffs: { path: string; text?: string; bytes?: Buffer }[]
   packages: {

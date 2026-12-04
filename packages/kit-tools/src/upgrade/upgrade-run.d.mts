@@ -26,3 +26,5 @@ export function runUpgrade(options: {
   today?: string
 }): { exitCode: number; plan?: UpgradePlan; report?: { md: string; json: string } }
 export function summaryLines(plan: UpgradePlan): string[]
+export const UNSIGNED: string
+export function runsCodeOutput(plan: UpgradePlan, rootRel: string): string[]
