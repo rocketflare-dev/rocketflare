@@ -40,7 +40,7 @@ and the route helpers read what it set), so it is divided into folders, not into
 | `admin/` | the global admin console, the one cross-tenant surface |
 | `config/` | the config builder every package declares its slice with, the config type registry, the var readers |
 | `crypto/` | ids, random tokens, one-way hashes and the canonical JSON they hash |
-| `db/` | the database client, tenant scoping, row-level security, the column helpers every table uses |
+| `db/` | the database client, tenant scoping, row-level security, the column helpers every table uses, the SQL supplements |
 | `email/` | outbound transactional email, the inbound email dispatcher, recipient addresses |
 | `events/` | plugin events: the registry, emit, subscribers and delivery |
 | `features/` | feature flags: the one check a gate makes, where a flag comes from, the stored half |

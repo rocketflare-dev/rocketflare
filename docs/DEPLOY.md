@@ -443,7 +443,10 @@ A `neon` Worker holds nothing else: `loadConfig` fails at startup without `DATAB
   transaction-mode pooler is safe for RLS enforce and retrieval.
 - **Migrations use the direct host too.** `packages/kit-tools/src/database/migrate.ts` strips `-pooler` from any Neon host it
   is given, so the CI `DATABASE_URL` secret may be either form. A pooled backend can carry a stale
-  `default_transaction_read_only` GUC that blocks DDL; the source app hit exactly that.
+  `default_transaction_read_only` GUC that blocks DDL; the source app hit exactly that. After the
+  migrations it applies the kit's SQL supplements on the same direct host, every deploy, in one
+  transaction (`docs/CONCEPTS.md` §4): an upgraded package's supplement needs no migration, and a
+  failing one fails the migrate step, naming it, before `wrangler deploy` runs.
 - `packages/kit-tools/src/database/db-roles.ts` (RLS role) also needs the direct host — `ALTER DEFAULT PRIVILEGES` and `CREATE ROLE`
   are session-level DDL.
 - Neon's owner role (`neondb_owner`) is **not a superuser** — it has `CREATEROLE` and is a

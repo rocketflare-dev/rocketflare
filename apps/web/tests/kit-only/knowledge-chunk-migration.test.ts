@@ -72,7 +72,8 @@ describe.skipIf(EPHEMERAL)(`migration 0027 on a 0.36.1 database${SKIPPED}`, () =
     await admin.unsafe(`CREATE DATABASE ${scratchName}`)
     created = true
     folder = folderUpTo(LAST_BEFORE)
-    await runMigrations(scratchUrl(), { migrationsFolder: folder, quiet: true, env })
+    // A history cut short: the supplements wait for the full run below.
+    await runMigrations(scratchUrl(), { migrationsFolder: folder, quiet: true, env, schema: false })
 
     const scratch = postgres(scratchUrl(), { max: 1, onnotice: () => {} })
     try {

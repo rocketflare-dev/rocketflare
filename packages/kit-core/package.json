@@ -24,6 +24,7 @@
     "./db/internal/rls": "./src/db/internal/rls.ts",
     "./db/internal/tenant-scope": "./src/db/internal/tenant-scope.ts",
     "./db/internal/text": "./src/db/internal/text.ts",
+    "./db/supplements": "./src/db/supplements.ts",
     "./email/internal/email-address": "./src/email/internal/email-address.ts",
     "./email/internal/inbound": "./src/email/internal/inbound.ts",
     "./events/internal/emit": "./src/events/internal/emit.ts",

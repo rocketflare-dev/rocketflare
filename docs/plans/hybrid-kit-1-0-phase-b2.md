@@ -546,7 +546,10 @@ converts on the first run.
 - `migrate` runs the composed units' supplements after the drizzle migrations on every run,
   in unit order. The existing `schema-supplements.test.ts` becomes the kit-core host test that
   checks each one exists.
-- The supplements run under the fixed role `rocketflare_app` (the role rename itself is B4's).
+- The supplements run as the migration owner, like the migrations; the grants phase then gives
+  the app role access to what they create. (This line first said they run under the app role;
+  that role cannot create objects. Corrected when the slice was built: see "As built: SQL
+  supplements".)
 - Migrations stay the app's (`apps/web/migrations/`, carried by the replant). A package never
   ships a migration.
 
@@ -916,3 +919,147 @@ These scans exclude the Node-only packages by name:
 - `pnpm bootstrap` past preflight (it would create a dev database).
 - The test kit still imports kit-platform-cloudflare's testing internals in 12 files (the
   binding fakes and the Workflow step double). Only the platform is taken from the hand-in.
+
+## As built: SQL supplements
+
+Slice S7, on `kit/b2-sql` from `kit/1.0-phase-b` at `47c59232`.
+
+**Before.** One supplement existed: kit-agents' foreign key from `ai_usage.agent_run_id` to
+`agent_runs.id` (`packages/kit-agents/src/supplements.ts`), a plain array no code read except one
+test. Nothing applied it as a supplement. It reached databases only because its statement had been
+pasted by hand into migration `0046_kit-ai-usage-run-fk.sql`, in place of the `DROP CONSTRAINT`
+drizzle-kit wrote. So on every path (dev `db:migrate`, the test and eval setups, `db:migrate:ci` on
+deploy and `provision migrate`, a renamed copy, which carries the journal) it was the journal that
+applied it, once. The unit contract had no `sqlSupplements` field; no plugin or domain could declare
+one, and nothing would have run it. The test checked that each supplement's text appeared verbatim
+in some migration. A copy that applied the generated `DROP` unedited lost the key silently, and a
+later change to a supplement would have needed another hand-pasted migration.
+
+**Now.**
+
+- **Declaration.** `@rocketflare/kit-core/db/supplements` (public, new): `sqlSupplements(unitId,
+  [{ name, sql }])` returns a declaration branded with `Symbol.for('rocketflare.sqlSupplements')`.
+  A unit exports it from its schema slice beside its tables; kit-agents' `schema.ts` now
+  re-exports `./supplements` (`AGENTS_SQL_SUPPLEMENTS`, unit `kit:agents`).
+- **Which units.** The migrator reads the app's schema barrel, `apps/web/src/db/schema/index.ts`,
+  which `drizzle.config.ts` already reads and which loads under plain Node with no aliases and no
+  `cloudflare:` imports (checked with tsx from `/tmp`). That barrel is already the line a copy
+  removes with a unit ("its tables leave with its line"), so a removed chat or knowledge unit takes
+  its supplements with its tables, by the same edit. `src/kit.ts` is not read: it imports the
+  platform. This is the one mechanism. The supplements are not a unit-object field, because the unit
+  objects are only reachable through `kit.ts`.
+- **Order.** The kit's units in `KIT_UNIT_ORDER` (the order of `KIT_UNIT_IDS`, which is the order
+  `src/kit.ts` composes them), then every other declaring unit by id; within a unit, as declared. A
+  plugin or a domain may declare supplements the same way, since the migrator reads the whole
+  barrel. But no plugin entry exports `sqlSupplements` yet (B3's engines will import it as a
+  package), and a domain's own objects belong in the app's journal as a custom migration.
+- **Applying.** `runMigrations` loads the supplements before it connects (a barrel that does not
+  load fails the run before it migrates). After the drizzle migrations it applies them in one
+  transaction, on every run, over the same driver as the run: postgres.js, or the Neon `Pool`
+  through `openScriptSql`. Nothing in the change is driver-specific outside
+  `kit-tools/src/database/internal/sql.ts`, which already was the scripts' seam.
+- **Where the barrel is found.** `schema` defaults to `src/db/schema/index.ts` in the folder holding
+  the migrations folder (drizzle.config.ts's layout), so every existing caller gets it with no
+  change: `db:migrate`, `db:migrate:ci` (deploy, the deployer, `provision migrate`), the testkit's
+  setup, the driver conformance suite, the eval setup and `db:generate`'s scratch check. A missing
+  file is an error. `schema: false` skips the supplements; only the kit-only test that applies a
+  0.36.1 history first passes it.
+- **Failure.** The run fails with `SQL supplement '<name>' of unit '<unit>' failed, so none was
+  applied: <Postgres message>`, and the transaction rolls every supplement back. The migrations
+  themselves stay applied; they are already committed by drizzle's own transaction. `db:migrate`
+  then stops before the grants phase, and a deploy stops before `wrangler deploy`.
+- **Composition checks.** A unit declared twice, a name repeated in a unit, or an empty name or
+  statement is refused.
+
+**The idempotency rule** (`kit-core/src/db/supplements.ts` and `.claude/rules/kit/database.md`):
+
+- One statement per supplement.
+- Running it again on a database that has its object changes nothing.
+- A changed statement in a later release changes the object: use `CREATE OR REPLACE` for a
+  function, view or trigger; `IF NOT EXISTS` for an extension or index; a `DO` block that checks
+  the catalogue for a constraint. A kind with no `OR REPLACE` takes a new name and drops the old
+  one `IF EXISTS`.
+- Nothing Postgres refuses in a transaction (`CONCURRENTLY`, `VACUUM`).
+- It may rely on every table, and on the supplements of earlier units only.
+
+This is checked mechanically in the only way that holds for arbitrary SQL. The test runs
+`runMigrations` again, and then every composed supplement again, over the migrated test database,
+and compares a catalogue fingerprint: constraints, indexes, non-extension functions, triggers,
+views, policies, extensions, and the app role's grants. A non-idempotent statement either errors
+(the test fails) or changes the fingerprint (the test fails).
+
+**Retiring a supplement.** Nothing drops the object of a supplement a release stops declaring, or
+of a unit a copy removed; this is the same as a table whose drop nobody writes. A release that
+retires one ships a dropping supplement in its place. For 1.0 this does not matter: the only
+supplement is kit-agents', and kit-agents is not removable.
+
+**Roles.** The design said supplements run "under the fixed role `rocketflare_app`". They cannot,
+and do not: that role has DML only (no DDL) and is subject to RLS. They run as the migration owner
+(`DATABASE_URL`'s user), like the migrations, so the owner owns their objects as it owns the tables.
+Between the role phase and the grants phase of `db:migrate`, the grants phase gives the app role
+whatever a supplement makes among tables, views and sequences; functions are executable by PUBLIC
+by default. The role is `APP_ROLE`: `rocketflare_app` in the kit, and `<snake>_app` in a renamed
+copy (translated by the rename, open question 14). A supplement that names it must use `APP_ROLE`.
+The rule also forbids `SECURITY DEFINER` over a tenant table, since the owner bypasses RLS. No role
+was renamed.
+
+**Measured.**
+
+- Catalogue equality. On this checkout's test database (`rocketflare_test_c2310058`), a
+  `pg_catalog` dump was taken after migrating with the base code: extensions, functions, triggers,
+  views, matviews, policies, RLS flags, table and sequence grants, owners, constraints, indexes,
+  default ACLs, schema ACLs and the migration count, 1,160 lines. It was identical (sorted) after
+  the new migrator ran, and after the full `pnpm test`.
+- A fresh scratch database (`rf_b2sql_scratch`, created and dropped by exact name) was migrated
+  twice by the real commands: `db-roles --phase=role` → `bin/migrate.ts` → `--phase=grants`. It
+  printed `SQL supplements applied (1)`. The second run's dump equalled the first's, and both
+  equalled the test database's.
+- On the same scratch database, the foreign key was dropped by hand and `bin/migrate.ts` re-run
+  under `DATABASE_DRIVER=neon` through the local Neon proxy. The key came back, and the dump again
+  equalled the original. This is the case of a copy that once applied drizzle's `DROP`.
+- `drizzle-kit generate`: "No schema changes, nothing to migrate".
+- `schema-supplements.test.ts`: 7 tests (was 4), 1.6 s for the file. It passes under `postgres`,
+  and under `neon` through the proxy (`GATE_SUITE_DRIVER=neon`). The "verbatim in a migration"
+  test is gone, because the migrator now applies the statement. New tests cover:
+  - the composed list and its order;
+  - the composition refusals;
+  - the missing-barrel error;
+  - migrate-twice and supplements-twice;
+  - a failing supplement named and rolled back.
+- Full `pnpm test`, four steps, all green:
+  - web: 451 files, 6,738 tests;
+  - config: 190 files, 2,230 tests;
+  - cli: 283 tests;
+  - evals: 50 tests;
+  - the driver pass under `neon`: 3 files, 20 tests.
+- `pnpm test kit-only`: 139 files, 2,328 tests.
+
+**Where the test lives.** `apps/web/tests/api/schema-supplements.test.ts`, beside where it was.
+`packages/kit-core/tests/` and its `testDirs` wiring do not exist on this base; the tests slice
+(`kit/b2-tests`) carries the file to `packages/kit-core/tests/api/`.
+
+**Other changes.**
+
+- Generated files, each regenerated by its command:
+  - `pnpm kit:ledger`: 5,280 → 5,292 rows. Added are kit-core's `db/supplements` module (7 rows),
+    kit-agents' two schema constants, and kit-tools' `applySqlSupplements`,
+    `loadSqlSupplements` and `schemaBesideMigrations`. Changed are the `RunMigrationsOptions`,
+    `AgentsSchema` and `@/plugins/api/peers#AllTables` hashes.
+  - `node scripts/codemod/layout.mjs --write`: the tree and kit-core's `exports`.
+  - `pnpm plugin export example-feature --in-place`: the `AllTables` hash.
+- `scripts/lib/kit-layout.mjs` (an `added` entry, and the `db/` purpose) and
+  `scripts/lib/kit-packages.mjs` (`db/supplements` among kit-core's public entries).
+- `tests/kit-only/schema-slices.test.ts` lists the two new barrel names as added since the split,
+  and counts `supplements.ts` among the files a slice re-exports.
+- `tests/kit-only/knowledge-chunk-migration.test.ts` passes `schema: false` for its part-way history.
+
+**Not verified.**
+
+- A real Neon branch (`TEST_DATABASE_BRANCH`) and a real deploy. The Neon path is proven only
+  through the local proxy.
+- `pnpm eval`'s setup at runtime (it typechecks, and the barrel loads from any cwd).
+- A renamed scratch copy was not gated in this slice.
+- Two `db:migrate` runs at once against one database. The supplements' transaction does not
+  serialise them, as before for `CREATE EXTENSION` and drizzle.
+- Published plugins that recorded `@/plugins/api/peers#AllTables` will see `plugin check`'s
+  "changed since the plugin was exported" warning, because the barrel's type gained two constants.

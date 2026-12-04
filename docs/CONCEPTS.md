@@ -895,6 +895,17 @@ path); no per-PR previews.
   `CREATE ROLE`s at once are absorbed (`packages/kit-tools/tests/api/db-roles-concurrency.test.ts`). `db:generate` applies every migration to a scratch database on the
   local dev Postgres whenever it writes one, and names the statement Postgres refused (drizzle-kit
   can order a composite FK before the UNIQUE it needs); outside the gate, skipped for a non-local URL.
+- **SQL supplements**: an object a table file cannot declare (a function, trigger, view,
+  extension, grant, or a constraint naming a higher package's table) is kept as idempotent SQL by
+  the unit that owns it (`sqlSupplements`, `@rocketflare/kit-core/db/supplements`), exported from
+  its schema slice. `migrate.ts` applies every one the app's schema barrel exports after the
+  migrations, on every run and on every path (`db:migrate`, `db:migrate:ci` on deploy and
+  provision, the test and eval setups, `db:generate`'s scratch check), in one transaction: the
+  kit's units first in their composed order, then others by id. So a package's changed supplement
+  reaches the database with no migration, and a unit removed from the barrel takes its
+  supplements with it. A failure fails the run, naming unit and supplement, and applies none.
+  Today there is one, kit-agents' `ai_usage.agent_run_id` foreign key
+  (`tests/api/schema-supplements.test.ts`; the authoring rule is `.claude/rules/kit/database.md`).
 - **Cross-tenant allow-list**: `tests/config/unscoped-allowlist.test.ts` fails a function that
   queries a `tenant_id` table without naming a tenant. Each exception carries a reason. It does
   not prove `admin.ts` is the only cross-tenant surface.
@@ -933,7 +944,12 @@ the kit only through the local Neon proxy: against a real Neon branch, the owner
 `ALTER ROLE`s on an app role someone else created, the connection count and the time limits are
 the caller's to prove. Concurrent `db:migrate` runs against ONE database are not serialised:
 the role step retries its conflicts, but `CREATE EXTENSION` and the drizzle migrator itself can
-still race there (two deploys of one app at once).
+still race there (two deploys of one app at once). SQL supplements: nothing drops the object of
+a supplement a release stops declaring or of a unit a copy removed (the release ships a dropping
+supplement instead); idempotency is proved by running each one again over the migrated test
+database, not by a check on the statement itself; a plugin or a domain may declare one the same
+way, but no plugin entry exports the declaration yet, and a domain's own objects belong in the
+app's journal as a custom migration.
 
 ## 5. Background work and realtime
 
