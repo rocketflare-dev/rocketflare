@@ -5,8 +5,9 @@
  * budgets, autonomy targets, inventory, egress report, requesters, placements and flags. The
  * fixture was written once, before the change, by the same reads over the old signatures; every
  * one here passes `kit.units`. Updated since, on purpose, for the response-headers middleware (one
- * more `ALL /*` after the security headers) and `example-hr`'s policy search tool (its rows in
- * the tool lists, the inventory and the egress report).
+ * more `ALL /*` after the security headers), `example-hr`'s policy search tool (its rows in
+ * the tool lists, the inventory and the egress report), and each mount's middleware registered on
+ * `prefix/*` alone (Hono's `/x/*` matches `/x` too, so the bare `ALL /x` twin ran it twice).
  */
 
 import { readFileSync } from 'node:fs'
