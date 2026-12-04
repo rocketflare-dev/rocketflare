@@ -12,6 +12,8 @@ export interface Item {
   state: ItemState
   reason?: string
   commit?: string
+  /** The item loop's one-line note, set by `done`. */
+  note?: string
   source?: Record<string, unknown>
 }
 export interface Phase {
@@ -42,6 +44,8 @@ export interface ReplantState {
   items: Item[]
   head: string | null
   rebuilt?: string | false
+  /** The item loop's own record (`next-lib.mjs`): steps found done, and the finish commit. */
+  loop?: { phases?: Record<string, 'done'>; finished?: string }
 }
 export interface History {
   release: { version: string | null; commit: string | null }

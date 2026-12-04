@@ -21,7 +21,14 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import * as kitTools from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 import * as replant from '../../../../scripts/lib/replant.mjs'
 
-const { REPLANT_GUIDE, REPLANT_RELEASE } = replant
+const { REPLANT_RELEASE } = replant
+/**
+ * 0.52.3's own guide, which it prints when it refuses a release tag itself, before any hand-over:
+ * a released upgrader cannot be changed, so a 0.52.3 copy keeps saying this.
+ */
+const GUIDE_0_52_3 =
+  '`/rf-replant` (not shipped yet; until it is, read §18 "Replant: how an existing copy crosses" ' +
+  "in the kit's docs/plans/hybrid-kit-1-0.md)"
 const REPO = path.resolve(__dirname, '../../../..')
 const MANIFEST =
   readdirSync(REPO).find(f => /^\.[a-z0-9-]+\.json$/.test(f) && !f.includes('local')) ?? ''
@@ -103,14 +110,17 @@ function commitKit(
   if (tag) git(kit, ['tag', tag])
 }
 
-/** A renamed copy on `version`, whose own upgrader is the one released at `upgrader`. */
-function makeApp(name: string, version: string, upgrader: string) {
+/**
+ * A renamed copy on `version`, whose own upgrader is the one released at `upgrader`. `provenance`
+ * names its provenance file (a copy renamed before the kit kept the file's name has its own).
+ */
+function makeApp(name: string, version: string, upgrader: string, provenance = MANIFEST) {
   const app = path.join(tmp, name)
   mkdirSync(app)
   writeUpgraderAt(upgrader, app)
   writeAt(
     app,
-    MANIFEST,
+    provenance,
     manifestAt(
       version,
       { slug: 'acme', display: 'Acme', domain: 'acme.example.com' },
@@ -135,10 +145,17 @@ function expectUntouched(app: string) {
   expect(readdirSync(path.join(app, '.upgrade'))).not.toContain('work')
 }
 
-/** The refusal a copy on `from` hears for `to`, with the newest 0.x release it can still port. */
+/**
+ * The refusal a copy on `from` hears for `to`, with the newest 0.x release it can still port: the
+ * commands name the kit's repository from the copy's provenance file and the copy's own checkout.
+ */
 const refusal = (from: string, to: string) => [
   `error: ${to} is reached by replanting, not by \`kit:upgrade\`. This copy is on ${from}, and no`,
-  `Replant: ${REPLANT_GUIDE}.`,
+  `Replant from a checkout of the kit at ${REPLANT_RELEASE}:`,
+  `  git clone --branch ${REPLANT_RELEASE} ${kit} `,
+  `/kit-${REPLANT_RELEASE} && pnpm install`,
+  '  node scripts/replant.mjs check ',
+  'Guide: docs/REPLANT.md in that checkout.',
   `\`pnpm kit:upgrade --to ${LAST_OLD} --apply\``,
 ]
 
@@ -167,6 +184,7 @@ beforeAll(() => {
   kit = path.join(tmp, 'kit')
   mkdirSync(kit)
   git(kit, ['init', '-q', '-b', 'main'])
+  commitKit('0.40.0')
   commitKit(BEFORE_REFUSAL)
   commitKit(LAST_OLD)
   commitKit(REPLANT_RELEASE, refuserFiles())
@@ -225,7 +243,7 @@ describe(`a ${LAST_OLD} copy`, () => {
       expect(r.stderr).toContain(
         `error: ${REPLANT_RELEASE} is reached by replanting, not by \`kit:upgrade\`.`
       )
-      expect(r.stderr).toContain(`Replant: ${REPLANT_GUIDE}.`)
+      expect(r.stderr).toContain(`Replant: ${GUIDE_0_52_3}.`)
       expectUntouched(app)
     }
   )
@@ -237,7 +255,8 @@ describe(`a ${LAST_OLD} copy`, () => {
     expect(r.stderr).toContain(
       `error: next is reached by replanting, not by \`kit:upgrade\`. This copy is on ${LAST_OLD}`
     )
-    expect(r.stderr).toContain(`Replant: ${REPLANT_GUIDE}.`)
+    expect(r.stderr).toContain('git clone --branch 1.0.0 ')
+    expect(r.stderr).toContain('/rf-replant ')
     // Already on the newest 0.x release: there is nothing older to suggest.
     expect(r.stderr).not.toContain('fixes meanwhile')
     expectUntouched(app)
@@ -302,10 +321,82 @@ describe('the refuser, run as a hand-over runs it', () => {
   })
 })
 
+describe('the replant guide in the refusal', () => {
+  it('is these lines, exactly, for a 0.51+ copy whose kit is on GitHub', () => {
+    expect(
+      replant.replantRefusal({
+        from: '0.52.2',
+        to: '1.0.0',
+        newestOld: '0.52.3',
+        repo: 'https://github.com/acme/kit.git',
+        root: '/Users/me/work/my app',
+      })
+    ).toEqual([
+      'error: 1.0.0 is reached by replanting, not by `kit:upgrade`. This copy is on 0.52.2, and no',
+      'kit release from 1.0.0 on is ported into a 0.x copy.',
+      '',
+      'Replant from a checkout of the kit at 1.0.0:',
+      '  git clone --branch 1.0.0 https://github.com/acme/kit.git /Users/me/work/kit-1.0.0',
+      '  cd /Users/me/work/kit-1.0.0 && pnpm install',
+      "  node scripts/replant.mjs check '/Users/me/work/my app'",
+      "Then open Claude Code in /Users/me/work/kit-1.0.0 and run /rf-replant '/Users/me/work/my app'.",
+      'Guide: docs/REPLANT.md in that checkout (to read before cloning: https://github.com/acme/kit/blob/1.0.0/docs/REPLANT.md).',
+      'Nothing in this app is changed until `plant`, which works on a new branch in its own worktree.',
+      '',
+      "The 0.x line's fixes meanwhile: `pnpm kit:upgrade --to 0.52.3 --apply`.",
+    ])
+  })
+
+  /** This checkout's refuser, run from `app` as a 0.x upgrader's hand-over runs it. */
+  const handedOver = (app: string) =>
+    spawnSync(process.execPath, [path.join(REPO, SCRIPT), '--apply', '--to', REPLANT_RELEASE], {
+      cwd: app,
+      encoding: 'utf8',
+      env: {
+        ...process.env,
+        [replant.UPGRADE_ROOT_ENV]: app,
+        [replant.UPGRADE_DELEGATED_ENV]: '1',
+      },
+    })
+
+  it('tells a copy below 0.51.0 to take the newest 0.x release first', () => {
+    const old = makeApp('below', '0.40.0', BEFORE_REFUSAL)
+    git(old, ['clone', '-q', '--bare', kit, '.upgrade/kit.git'])
+    const r = handedOver(old)
+    expect(r.status, r.stderr).toBe(1)
+    expect(r.stderr).toContain(
+      `First take ${LAST_OLD} with this app's own upgrader (\`pnpm kit:upgrade --to ${LAST_OLD} --apply\`, then`
+    )
+    expect(r.stderr).toContain(
+      'the replant starts from 0.51.0 or later, and this app is on 0.40.0.'
+    )
+    expect(r.stderr).toContain(`git clone --branch ${REPLANT_RELEASE} ${kit} `)
+    // The first step already names the newest 0.x release: no second pointer to it.
+    expect(r.stderr).not.toContain('fixes meanwhile')
+    expect(git(old, ['status', '--porcelain', '--untracked-files=all'])).toBe('')
+  })
+
+  it('reads a renamed provenance file, and names no kit word of its own', () => {
+    const renamed = makeApp('renamed', BEFORE_REFUSAL, BEFORE_REFUSAL, '.acme.json')
+    const r = handedOver(renamed)
+    expect(r.status, r.stderr).toBe(1)
+    expect(r.stderr).toContain(`This copy is on ${BEFORE_REFUSAL}`)
+    expect(r.stderr).toContain(`git clone --branch ${REPLANT_RELEASE} ${kit} `)
+    expect(r.stderr).toContain(`node scripts/replant.mjs check ${renamed}`)
+    const slug = JSON.parse(readFileSync(path.join(REPO, MANIFEST), 'utf8')).kit.name as string
+    expect(r.stderr.toLowerCase()).not.toContain(slug.toLowerCase())
+  })
+})
+
 describe('the refuser and kit-tools agree', () => {
   it('on the replant release, its guide and the hand-over variables', () => {
     expect(replant.REPLANT_RELEASE).toBe(kitTools.REPLANT_RELEASE)
-    expect(replant.REPLANT_GUIDE).toBe(kitTools.REPLANT_GUIDE)
+    expect(replant.REPLANT_FIRST_PIN).toBe(kitTools.REPLANT_FIRST_PIN)
+    expect(replant.REPLANT_DOC).toBe(kitTools.REPLANT_DOC)
+    for (const repo of [null, 'https://github.com/acme/kit.git', '/srv/git/kit.git']) {
+      expect(replant.replantGuideLine({ repo })).toBe(kitTools.replantGuideLine({ repo }))
+      expect(replant.guideUrl(repo)).toBe(kitTools.guideUrl(repo))
+    }
     expect(replant.UPGRADE_ROOT_ENV).toBe(kitTools.UPGRADE_ROOT_ENV)
     expect(replant.UPGRADE_DELEGATED_ENV).toBe(kitTools.UPGRADE_DELEGATED_ENV)
     expect(replant.preReplantLine()).toBe(kitTools.preReplantLine())
@@ -316,6 +407,9 @@ describe('the refuser and kit-tools agree', () => {
       { from: '0.51.0', to: '1.0.0', newestOld: '0.52.3' },
       { from: '0.52.3', to: 'next', newestOld: '0.52.3' },
       { from: '0.51.0', to: '1.1.0', newestOld: null },
+      { from: '0.40.0', to: '1.0.0', newestOld: '0.52.3', repo: '/srv/kit', root: '/w/my app' },
+      { from: 'the 0.x line', to: '1.0.0', newestOld: null, repo: null, root: '/w/app' },
+      { from: '0.52.2', to: '1.0.0', newestOld: '0.52.3', repo: 'git@github.com:a/b.git' },
     ]) {
       expect(replant.replantRefusal(args)).toEqual(kitTools.replantRefusal(args))
     }

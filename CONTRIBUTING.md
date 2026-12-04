@@ -198,9 +198,10 @@ adds one step, because rocketflare.dev keeps its own copy of the release list.
    `replant: true` marks it, and the note opens with the notice that says so, which is also its
    `CHANGELOG.md` line and so the one line an old copy's update check shows. `replant: true` on any
    other version is refused. A `breaking: true` change needs no registered app-side step: the 1.x
-   upgrade report puts each note's "How to apply" in front of the person. When the
-   replant skill ships, update `REPLANT_GUIDE` (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`), the one place
-   that points at it.
+   upgrade report puts each note's "How to apply" in front of the person. The refusal's text is
+   `replantGuide()`, twice and identical (`packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs`
+   and `scripts/lib/replant.mjs`, held equal by `upgrade-replant.test.ts`): it names the first pin
+   the replant takes (`REPLANT_FIRST_PIN`) and the guide, `docs/REPLANT.md`.
    It also dispatches the plugin matrix (`plugin-matrix.yml`) against `main` before it writes
    anything, waits up to 10 minutes at the end, and prints `✔` or `⚠ <plugin> fails on main:
    <step>, <run>`. A warning, never a block: decide whether to fix the plugin or the kit first.
@@ -613,7 +614,16 @@ node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since
 node scripts/replant.mjs carry <worktree> [--apply] [--only <seam>] [--json]  # phase 3: the mechanical carries
 node scripts/replant.mjs guidance <worktree> [--apply]    # the copy's own guidance text, to its 1.0 homes
 node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, sorted by their 1.0 homes
+node scripts/replant.mjs rewrite <worktree> [--apply]     # the own code's imports onto 1.0's modules
+node scripts/replant.mjs next <worktree> [--json] [--kind k] [--id id]  # the item loop: one item, marked doing
+node scripts/replant.mjs done <worktree> <id> --note "…" [--rung r] [--also id]…  # close it (a commit)
+node scripts/replant.mjs done <worktree> <id> --deferred "…" | --owner "…"      # or set it aside
+node scripts/replant.mjs finish <worktree> [--apply] [--no-gate]  # acceptance, the report, the skill removed
 ```
+
+The person's guide is `docs/REPLANT.md`; the agent's is `/rf-replant`
+(`.claude/skills/rf-replant/`, with `loop.md` for each kind and rung and `seams.md` for the 1.0
+seams), both `kitOnly`.
 
 - **What plant writes.** A branch `replant/<version>` from the copy's `main`, checked out in a
   new worktree beside the copy (`<copy>-replant`, or `--worktree`), and commits on that branch:
@@ -674,6 +684,21 @@ node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, so
   commit once with a `Replant-Item` trailer per finished item, record every item in the state, and
   write nothing on a second run. The rule tables are the headers of
   `scripts/replant/guidance-lib.mjs` and `scripts/replant/tests-sort-lib.mjs`.
+- **The item loop** (`next`, `done`, `finish`; `scripts/replant/next-lib.mjs` heads with the order
+  and why). `next` takes in the inventory's edited files and the rewriter's findings
+  (`rewrite.json`) as items, keeping their ids, then prints one: a deterministic step not run yet
+  first, then carry leftovers, imports with the sealed edit they depend on, scaffold edits (with a
+  three-way proposal beside the state), sealed edits by the ladder (each rung's evidence and
+  `kit:own` commands), tests (the three texts), guidance, `main`'s later commits, and
+  `db:generate` last. An item `doing` with uncommitted changes is shown again with its diff; a
+  change that belongs to no item is refused. `done` commits the item (`Replant-Item`, and
+  `Replant-Rung`) after checking that something changed or `--nothing` says why, that a sealed
+  edit names its rung and its `kit:own` record exists, `kit:verify` and Biome on the changed files;
+  `--deferred`/`--owner` are empty commits (`Replant-Deferred`/`Replant-Owner`, the reason in the
+  body), so the loop rebuilds from the branch. `finish` refuses with any item open, runs install,
+  `kit:verify` and the gate, commits `docs/app/replant-<version>.md`, removes the skill and prints
+  the database step and the hand-over (never run). `plant` places the skill in the worktree,
+  ignored through `info/exclude` (`next-skill.mjs`).
 - **Tests**: `apps/web/tests/kit-only/replant-*.test.ts` on git fixtures
   (`fixtures/replant-kit.ts`): a kit whose 1.0-like release runs the real rename, a 0.x copy,
   kills at every step. The carry's (`fixtures/replant-carry.ts`) take the real texts of the files it

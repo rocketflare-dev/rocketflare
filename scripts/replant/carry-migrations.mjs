@@ -10,11 +10,11 @@
  */
 import { existsSync } from 'node:fs'
 import path from 'node:path'
-import { pathToFileURL } from 'node:url'
 import {
   readKitManifest,
   readReplanted,
 } from '../../packages/kit-tools/src/upgrade/release-manifest.mjs'
+import { isEntry } from './common.mjs'
 import { carryMigrations } from './migrations-carry.mjs'
 
 /** @param {string[]} argv @returns {{ code: number, lines: string[] }} */
@@ -68,7 +68,7 @@ export function main(argv) {
   return asked ? 0 : code
 }
 
-if (import.meta.url === pathToFileURL(process.argv[1] ?? '').href) {
+if (isEntry(import.meta.url)) {
   const { code, lines } = carryMigrationsCommand(process.argv.slice(2))
   for (const line of lines) (code === 0 ? console.log : console.error)(line)
   process.exit(code)

@@ -9,7 +9,7 @@ import {
   compareVersions,
   crossesReplant,
   preReplantLine,
-  REPLANT_GUIDE,
+  replantGuideLine,
   stopBefore,
   VERSION_RE,
 } from './internal/upgrade-lib.mjs'
@@ -128,7 +128,7 @@ export function changelogSummaries(text, from, to) {
  * update offered is `latestBefore` — the newest release the copy can port, with `summaries` for it
  * — and the replant release is named apart, as something the copy replants onto and never ports.
  */
-export function updateMessage({ current, latest, latestBefore = null, summaries }) {
+export function updateMessage({ current, latest, latestBefore = null, summaries, repo = null }) {
   if (!latest || compareVersions(latest, current) <= 0) return null
   if (crossesReplant(current, latest)) {
     const lines =
@@ -136,7 +136,7 @@ export function updateMessage({ current, latest, latestBefore = null, summaries 
         ? updateLines({ current, latest: latestBefore, summaries })
         : []
     lines.push(
-      `Rocketflare kit ${latest} is out, and it is NOT an upgrade for this app: an app on ${preReplantLine()} does not port it (\`pnpm kit:upgrade\` refuses to cross to it); it replants onto it, guided by ${REPLANT_GUIDE}. Do not suggest \`/rf-upgrade\` for ${latest}.`,
+      `Rocketflare kit ${latest} is out, and it is NOT an upgrade for this app: an app on ${preReplantLine()} does not port it (\`pnpm kit:upgrade\` refuses to cross to it); it replants onto it: ${replantGuideLine({ repo })}. Do not suggest \`/rf-upgrade\` for ${latest}.`,
       lines.length > 0
         ? 'Tell the user this ONCE, in one or two sentences, at the start of your first reply — then carry on with what they asked. Suggest `/rf-upgrade` for the update above (it plans before it changes anything). Do not start an upgrade or a replant unless they ask. To silence this check: ROCKETFLARE_UPDATE_CHECK=0.'
         : 'Mention this ONCE, in one sentence, at the start of your first reply — then carry on with what they asked. Do not start a replant unless they ask. To silence this check: ROCKETFLARE_UPDATE_CHECK=0.'

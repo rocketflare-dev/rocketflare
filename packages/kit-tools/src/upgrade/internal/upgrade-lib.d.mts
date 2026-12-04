@@ -393,8 +393,19 @@ export function stopBefore(
 ): UpgradeStop | null
 /** The release a copy replants onto rather than ports; its note says `replant: true`. */
 export const REPLANT_RELEASE: string
-/** Where a copy learns how to replant: the one place to update when the replant skill ships. */
-export const REPLANT_GUIDE: string
+/** The oldest release a copy replants from. */
+export const REPLANT_FIRST_PIN: string
+/** The replant guide's path in the kit's repository. */
+export const REPLANT_DOC: string
+/** The guide's web address for a repository on GitHub, else null. */
+export function guideUrl(repo: string | null | undefined, ref?: string): string | null
+/** The replant in one sentence (the update check, the release notice). */
+export function replantGuideLine(options?: { repo?: string | null }): string
+/** How to replant, as lines a person runs as written. */
+export function replantGuide(
+  provenance: { version?: string | null; repo?: string | null } | null,
+  options?: { root?: string | null; newestOld?: string | null }
+): string[]
 /** The line a copy below the replant release is on (`0.x`). */
 export function preReplantLine(): string
 /** Is `from → to` a crossing of the replant release? Non-`X.Y.Z` sides never are. */
@@ -410,4 +421,8 @@ export function replantRefusal(args: {
   from: string
   to: string
   newestOld?: string | null
+  /** The copy's `kit.repo`: the repository the guide says to clone. */
+  repo?: string | null
+  /** The copy's checkout, named in the commands. */
+  root?: string | null
 }): string[]

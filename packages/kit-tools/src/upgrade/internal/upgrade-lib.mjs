@@ -149,14 +149,11 @@ export function stopBefore(from, to, stops = upgradeStops()) {
  */
 export const REPLANT_RELEASE = '1.0.0'
 
-/**
- * Where a copy learns how to replant — THE one place to update when the replant skill ships
- * (today `/rf-replant` is only the plan's name for it). Every refusal, the update check and the
- * notice that opens the replant release's note read it.
- */
-export const REPLANT_GUIDE =
-  '`/rf-replant` (not shipped yet; until it is, read §18 "Replant: how an existing copy crosses" ' +
-  "in the kit's docs/plans/hybrid-kit-1-0.md)"
+/** The oldest release a copy replants from: its migrations are the replant release's own. */
+export const REPLANT_FIRST_PIN = '0.51.0'
+
+/** The guide to the replant, in the kit's repository at the replant release. */
+export const REPLANT_DOC = 'docs/REPLANT.md'
 
 /** The line a copy below the replant release is on: `0.x` for `1.0.0`. */
 export function preReplantLine() {
@@ -199,25 +196,93 @@ export function replantNotice(version = REPLANT_RELEASE) {
     `**An app on kit ${line} does not port ${version}: it replants.** ` +
     `\`pnpm kit:upgrade\` refuses to cross to ${version}, and these notes are not steps for it: ` +
     `the app moves onto a fresh ${version} tree in its own repository, carrying its own code, ` +
-    `migrations and settings over, guided by ${REPLANT_GUIDE}. Until it replants it stays on the ` +
+    `migrations and settings over, with ${replantGuideLine()}. Until it replants it stays on the ` +
     `${line} line and takes its fixes as before (\`pnpm kit:upgrade --to <the newest ${line} ` +
     'release>`).'
   )
 }
 
+/** `name` beside the folder `root` (an absolute POSIX path), or `name` alone without a root. */
+function siblingOf(root, name) {
+  if (!root) return name
+  return `${root.replace(/\/+$/, '').replace(/[^/]*$/, '')}${name}`
+}
+
+/** `s` quoted for a POSIX shell when it needs it. */
+function shellQuote(s) {
+  return /^[A-Za-z0-9_./:@%+=,-]+$/.test(s) ? s : `'${s.replaceAll("'", `'\\''`)}'`
+}
+
 /**
- * What the upgrader says when asked to cross the replant release, as lines: why, what to do
- * instead, and the newest release this copy CAN port (`newestOld`, when newer than `from`).
+ * Where the replant guide can be read in a browser before anything is cloned: the file at the
+ * replant release's tag, for a repository on GitHub. Null for any other host.
  */
-export function replantRefusal({ from, to, newestOld = null }) {
+export function guideUrl(repo, ref = REPLANT_RELEASE) {
+  const m =
+    /^(?:https:\/\/|ssh:\/\/git@|git@)github\.com[/:]([\w.-]+)\/([\w.-]+?)(?:\.git)?\/?$/.exec(
+      repo ?? ''
+    )
+  return m ? `https://github.com/${m[1]}/${m[2]}/blob/${ref}/${REPLANT_DOC}` : null
+}
+
+/**
+ * The replant in one sentence, for a place with no room for the steps (the update check, the
+ * replant release's notice). `repo` is the copy's `kit.repo` when known. The same text as
+ * `scripts/lib/replant.mjs`'s (`tests/kit-only/upgrade-replant.test.ts` holds them equal).
+ */
+export function replantGuideLine({ repo = null } = {}) {
+  const url = guideUrl(repo)
+  const where = repo ? `the kit's repository (${repo})` : "the kit's repository"
+  return `\`/rf-replant\`, run from a checkout of ${where} at ${REPLANT_RELEASE}; the guide is ${REPLANT_DOC} there${url ? ` (${url})` : ''}`
+}
+
+/**
+ * How to replant, as lines a person runs as written (the refuser's text, `scripts/lib/replant.mjs`,
+ * which a 0.x copy runs; this copy is the one the tests and the kit's tooling read).
+ * `provenance` is `{ version, repo }`; `root` the app's checkout.
+ */
+export function replantGuide(provenance, { root = null, newestOld = null } = {}) {
+  const from = provenance?.version ?? null
+  const repo = provenance?.repo ?? null
+  const app = root ? shellQuote(root) : "<this app's path>"
+  const bench = shellQuote(siblingOf(root, `kit-${REPLANT_RELEASE}`))
+  const lines = []
+  if (from && /^\d+\.\d+\.\d+$/.test(from) && compareVersions(from, REPLANT_FIRST_PIN) < 0) {
+    const target = newestOld ?? `the newest ${preReplantLine()} release`
+    lines.push(
+      `First take ${target} with this app's own upgrader (\`pnpm kit:upgrade${newestOld ? ` --to ${newestOld}` : ''} --apply\`, then`,
+      `commit it): the replant starts from ${REPLANT_FIRST_PIN} or later, and this app is on ${from}.`,
+      ''
+    )
+  }
+  const url = guideUrl(repo)
+  lines.push(
+    `Replant from a checkout of the kit at ${REPLANT_RELEASE}:`,
+    `  git clone --branch ${REPLANT_RELEASE} ${repo ? shellQuote(repo) : "<the kit's repository: kit.repo in this app's provenance file>"} ${bench}`,
+    `  cd ${bench} && pnpm install`,
+    `  node scripts/replant.mjs check ${app}`,
+    `Then open Claude Code in ${bench} and run /rf-replant ${app}.`,
+    `Guide: ${REPLANT_DOC} in that checkout${url ? ` (to read before cloning: ${url})` : ''}.`,
+    'Nothing in this app is changed until `plant`, which works on a new branch in its own worktree.'
+  )
+  return lines
+}
+
+/**
+ * What the upgrader says when asked to cross the replant release, as lines: why, how to replant
+ * (`replantGuide`), and the newest release this copy CAN port (`newestOld`, when newer than `from`).
+ */
+export function replantRefusal({ from, to, newestOld = null, repo = null, root = null }) {
   const line = preReplantLine()
+  const version = /^\d+\.\d+\.\d+$/.test(from ?? '') ? from : null
   const lines = [
     `error: ${to} is reached by replanting, not by \`kit:upgrade\`. This copy is on ${from}, and no`,
     `kit release from ${REPLANT_RELEASE} on is ported into a ${line} copy.`,
     '',
-    `Replant: ${REPLANT_GUIDE}.`,
+    ...replantGuide({ version, repo }, { root, newestOld }),
   ]
-  if (newestOld && compareVersions(newestOld, from) > 0) {
+  const below = version !== null && compareVersions(version, REPLANT_FIRST_PIN) < 0
+  if (!below && newestOld && version !== null && compareVersions(newestOld, version) > 0) {
     lines.push(
       '',
       `The ${line} line's fixes meanwhile: \`pnpm kit:upgrade --to ${newestOld} --apply\`.`

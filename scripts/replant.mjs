@@ -11,6 +11,9 @@
  *     node scripts/replant.mjs carry <worktree>      phase 3: the mechanical carries, a commit each
  *     node scripts/replant.mjs guidance <worktree>   the copy's own guidance text, to its 1.0 homes
  *     node scripts/replant.mjs tests <worktree>      the copy's tests, sorted by their 1.0 homes
+ *     node scripts/replant.mjs next <worktree>       the item loop: the one item to work on now
+ *     node scripts/replant.mjs done <worktree> <id>  the item loop: close it (a commit), or set it aside
+ *     node scripts/replant.mjs finish <worktree>     acceptance, the report, the skill removed
  *
  * Each command is `scripts/replant/<command>.mjs`, which exports `main(argv, io)` returning the
  * exit code (`io`: `{ log, warn }`, each taking lines). `plant` and `refresh` print a plan unless
@@ -19,7 +22,7 @@
  *
  * Exit codes: 0 ok · 1 refused or failed · 2 usage.
  */
-import { existsSync } from 'node:fs'
+import { existsSync, realpathSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 
@@ -41,10 +44,13 @@ export const COMMANDS = Object.freeze({
   guidance:
     "the copy's own text in CLAUDE.md, rules, kit documents and rf-* skills, to its 1.0 homes",
   tests: "the copy's tests: unchanged kit tests dropped, changed ones by home, its own carried",
+  next: 'the item loop: the one item to work on now, with what it needs (marks it doing)',
+  done: 'the item loop: close an item (a commit with its trailer), or set it aside',
+  finish: 'the end of the loop: acceptance, the report, the temporary skill removed',
 })
 
 /** A command whose module is not named after it. */
-const MODULE_OF = Object.freeze({ tests: 'tests-sort' })
+const MODULE_OF = Object.freeze({ tests: 'tests-sort', done: 'next-done' })
 
 export const USAGE = `usage: node scripts/replant.mjs <command> [args] [--help]
 
@@ -83,7 +89,17 @@ export async function dispatch(command, argv) {
   return await mod.main(argv)
 }
 
-if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+// By real path: started through a symlink (macOS's `/tmp`), a plain compare ran nothing, exit 0.
+const isEntry = () => {
+  try {
+    return (
+      realpathSync(path.resolve(process.argv[1])) === realpathSync(fileURLToPath(import.meta.url))
+    )
+  } catch {
+    return false
+  }
+}
+if (process.argv[1] && isEntry()) {
   try {
     process.exitCode = await dispatch(process.argv[2], process.argv.slice(3))
   } catch (err) {

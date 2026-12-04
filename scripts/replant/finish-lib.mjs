@@ -1,0 +1,236 @@
+/**
+ * The replant report: what was carried, re-made, dropped, set aside and left for the owner, and
+ * what the person does next. Built from the branch's history (every item's commit carries its
+ * trailer, its rung and, as the subject, its one-line note), the inventory, and the app's
+ * `.rocketflare.json`, so it can be written again from the branch alone. `finish.mjs` writes it to
+ * `docs/app/replant-<version>.md`. Kit repository only.
+ */
+import { TRAILER } from './common.mjs'
+import { groupOf, LOOP_TRAILER } from './next-lib.mjs'
+
+/** `| a | b |` with the pipes and newlines of each cell escaped. */
+const row = cells =>
+  `| ${cells
+    .map(c =>
+      String(c ?? '')
+        .replaceAll('|', '\\|')
+        .replace(/\s*\n\s*/g, ' ')
+    )
+    .join(' | ')} |`
+
+/** Every item commit of the branch: `{ id → { commit, note, rung } }`, from the trailers. */
+export function itemCommits(commits) {
+  const out = {}
+  for (const c of commits) {
+    const rung = c.trailers[LOOP_TRAILER.rung]?.[0] ?? null
+    const note = (c.subject ?? '').replace(/^Replant [^:]+: /, '')
+    for (const id of c.trailers[TRAILER.item] ?? []) out[id] = { commit: c.sha, note, rung }
+  }
+  return out
+}
+
+/** The commands of the database step, for this app (the workbench's `docs/replant/database.md`). */
+export function databaseSteps({ workbench, legacyRole, version }) {
+  const r = `node ${workbench}/scripts/replant.mjs`
+  return [
+    'Rehearse on a copy of production data first: a Neon branch of production, or a restored dump in a',
+    'scratch database. Never production for the rehearsal. From the replant worktree:',
+    '',
+    '```sh',
+    '# 1. Before: a snapshot (row counts, policies, grants, roles). Read-only.',
+    `DATABASE_URL=<branch> DATABASE_DRIVER=<neon|postgres> ${r} parity snapshot before.json`,
+    "# 2. The replanted app's migrate against the same branch (the role phase renames the role),",
+    '#    with DATABASE_URL set to the branch:',
+    'pnpm db:migrate',
+    '# 3. After, and the compare:',
+    `DATABASE_URL=<branch> ${r} parity snapshot after.json`,
+    `${r} parity compare before.json after.json --role-map ${legacyRole}=rocketflare_app`,
+    '```',
+    '',
+    '`compare` exits 0 only when every count, policy, grant and role attribute is equal. Keep the',
+    'snapshots out of every repository. Then staging (its deploy migrates), then production.',
+    '',
+    `Rollback: \`ALTER ROLE rocketflare_app RENAME TO ${legacyRole};\` as the migration owner, then redeploy`,
+    `the 0.x Worker. The columns ${version} added stay (additive); the app then stays on its 0.x line until it`,
+    `replants again. The runbook: docs/replant/database.md in the workbench (${workbench}).`,
+  ]
+}
+
+/** The hand-over commands: printed, never run. */
+export function handOverSteps({ workbench, wt, copyRoot, branch, main }) {
+  return [
+    '```sh',
+    `# ${main}'s commits since the branch point, as items; work each (next, done) before going on:`,
+    `node ${workbench}/scripts/replant.mjs refresh ${wt} --apply`,
+    `# record ${main}'s tip as merged; the tree stays the replant's:`,
+    `git -C ${wt} merge -s ours --no-edit ${main}`,
+    `# ${main} takes the replant (a fast-forward, in the app's own checkout):`,
+    `git -C ${copyRoot} checkout ${main} && git -C ${copyRoot} merge --ff-only ${branch}`,
+    '```',
+    '',
+    'Then the owner pushes, when they choose. Nothing here pushes.',
+  ]
+}
+
+/**
+ * The report's Markdown. `inventory` is the inventory's JSON; `items` the state's items;
+ * `commits` the branch's item commits (`itemCommits`); `ownership` the app's record;
+ * `dropped` the tests step's dropped list; `checks` what `finish` ran; `others` the branch's
+ * commits that carry no `Replant-*` trailer.
+ */
+export function renderReport({
+  state,
+  inventory,
+  items,
+  commits,
+  ownership,
+  dropped = [],
+  checks = [],
+  others = [],
+  legacyRole,
+}) {
+  const v = state.release.version
+  const s = inventory?.summary
+  const L = [
+    `# Replant to ${v}`,
+    '',
+    `${state.copy.app?.display ?? 'This app'} was replanted from kit ${state.copy.pin} to ${v} on the branch \`${state.branch}\`, planted ${state.at}, from \`${state.copy.main}\` at \`${state.copy.base?.slice(0, 12)}\`. This file is the record of what was carried, re-made, dropped and left; it is written by \`replant finish\` and is the app's own.`,
+    '',
+  ]
+  if (s) {
+    L.push(
+      '## What the inventory found',
+      '',
+      row(['Measure', 'Count']),
+      row(['---', '---']),
+      row(['Tracked files', s.tracked]),
+      row(['Identical to the kit, dropped (the fresh tree brings them)', s.identical?.all]),
+      row(['Own files, carried', Object.values(s.own ?? {}).reduce((a, b) => a + b, 0)]),
+      row([
+        'Edited kit files (scaffold / sealed / retired)',
+        `${s.edited?.scaffold ?? 0} / ${s.edited?.sealed ?? 0} / ${s.edited?.gone ?? 0}`,
+      ]),
+      row(['Changed kit tests', s.tests?.changed]),
+      row(['Edited guidance files', s.guidance?.edited]),
+      row([
+        'Regenerated or machinery, never carried',
+        Object.values(s.regenerated ?? {}).reduce((a, b) => a + b, 0),
+      ]),
+      row(['Mechanical carries', Object.values(s.carry ?? {}).reduce((a, b) => a + b, 0)]),
+      ''
+    )
+  }
+  const byState = st =>
+    items.filter(i => i.state === st && i.kind !== 'carry' && i.kind !== 'recorded')
+  const order = Object.keys(commits)
+  const done = items
+    .filter(i => i.state === 'done' && commits[i.id] && groupOf(i) !== 'phase')
+    .sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))
+  const worked = done.filter(
+    i => i.kind === 'carry-leftover' || (i.kind !== 'carry' && !i.id.startsWith('carry:'))
+  )
+  L.push('## How each item was closed', '')
+  if (worked.length === 0) L.push('No item needed work.', '')
+  else {
+    L.push(
+      row(['Item', 'Kind', 'Rung', 'What was done', 'Commit']),
+      row(['---', '---', '---', '---', '---'])
+    )
+    for (const i of worked) {
+      const c = commits[i.id]
+      L.push(row([`\`${i.id}\``, i.kind, c.rung ?? '', c.note, `\`${c.commit.slice(0, 12)}\``]))
+    }
+    L.push('')
+  }
+  const owned = Object.entries(ownership ?? {})
+  L.push('## Kit code this app owns', '')
+  if (owned.length === 0) L.push('None: every sealed package is as the release shipped it.', '')
+  else {
+    L.push(row(['Piece', 'Mode', 'Kind', 'Reason']), row(['---', '---', '---', '---']))
+    for (const [piece, rec] of owned) {
+      L.push(
+        row([
+          `\`${piece}\``,
+          rec.mode,
+          rec.kind ?? '',
+          rec.reason ?? (rec.to ? `copied to \`${rec.to}\`` : ''),
+        ])
+      )
+    }
+    L.push(
+      '',
+      'A patch of `kind: fix` is a kit bug worth reporting upstream. Each patch and copy-out is a place 1.0 had no seam for what this app does.',
+      ''
+    )
+  }
+  const deferred = byState('deferred')
+  const owner = byState('owner')
+  L.push('## Set aside', '')
+  if (deferred.length === 0) L.push('None.', '')
+  else for (const i of deferred) L.push(`- \`${i.id}\` (${i.kind}): ${i.reason ?? ''}`)
+  if (deferred.length) L.push('')
+  L.push('## Waiting on the owner', '')
+  if (owner.length === 0) L.push('None.', '')
+  else for (const i of owner) L.push(`- \`${i.id}\` (${i.kind}): ${i.reason ?? ''}`)
+  if (owner.length) L.push('')
+  const regenerated = (inventory?.files ?? []).filter(f => f.class === 'regenerated')
+  L.push('## Dropped, not carried', '')
+  if (regenerated.length) {
+    L.push(
+      'Generated files and kit machinery the copy had changed (1.0 brings or regenerates its own):',
+      ''
+    )
+    for (const f of regenerated) L.push(`- \`${f.path}\` (${f.kind ?? 'regenerated'})`)
+    L.push('')
+  }
+  if (dropped.length) {
+    L.push(
+      'Kit tests the copy had changed, dropped by rule (the intent belongs in an app test):',
+      ''
+    )
+    for (const d of dropped) L.push(`- \`${d.path}\`: ${d.why}`)
+    L.push('')
+  }
+  if (!regenerated.length && !dropped.length)
+    L.push('Nothing beyond the kit files the copy left alone.', '')
+  if (others.length) {
+    L.push(
+      '## Other commits on the branch',
+      '',
+      'Commits that carry no item (a fix the gate asked for, made by hand):',
+      '',
+      ...others.map(c => `- \`${c.sha.slice(0, 12)}\` ${c.subject}`),
+      ''
+    )
+  }
+  L.push('## Checks run by `finish`', '')
+  for (const c of checks) L.push(`- \`${c.command}\`: ${c.result}`)
+  L.push(
+    '',
+    '## What the person does next',
+    '',
+    `1. Review the branch: \`git log --oneline ${state.copy.base?.slice(0, 12)}..${state.branch}\`, and this report.`,
+    "2. Compare `docs/roles-table.md` with the old app's permissions (who may do what): a difference is a cell to set or a question for the owner.",
+    '3. The database, on a branch of production data (below). Nothing here touches a real database.',
+    "4. A staging deploy of the branch, with the owner's go-ahead (it needs a push): health, sign-in, every page of the app's own areas and plugins, one agent run, one upload.",
+    "5. The owner's sign-off, then the hand-over (below).",
+    '',
+    '### The database',
+    '',
+    ...databaseSteps({ workbench: '<kit-1.0>', legacyRole, version: v }),
+    '',
+    '### The hand-over',
+    '',
+    "`<kit-1.0>` is the kit checkout at the release, `<replant>` this worktree, `<app>` the app's own checkout.",
+    '',
+    ...handOverSteps({
+      workbench: '<kit-1.0>',
+      wt: '<replant>',
+      copyRoot: '<app>',
+      branch: state.branch,
+      main: state.copy.main,
+    }),
+    ''
+  )
+  return `${L.join('\n')}\n`
+}

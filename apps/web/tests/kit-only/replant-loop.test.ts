@@ -1,0 +1,690 @@
+/**
+ * The replant's item loop (`next`, `done`, `finish`) over a small worktree made by hand: a plant
+ * commit with its trailers, a state file, an inventory in a workbench folder, and the rewriter's
+ * findings. It holds one item of every kind, so the order `next` uses and what each kind prints
+ * are checked without a real plant; `kit:verify` and Biome are stubs the test can fail.
+ * The skill's placement by a real `plant` (never committed, never in `git status`) is checked on
+ * the shared replant fixture. Reads no live tree: every repository here is a temporary one.
+ */
+import { spawnSync } from 'node:child_process'
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { main as finish } from '../../../../scripts/replant/finish.mjs'
+import { main as next } from '../../../../scripts/replant/next.mjs'
+import { main as done } from '../../../../scripts/replant/next-done.mjs'
+import { orderedOpen } from '../../../../scripts/replant/next-lib.mjs'
+import {
+  EXCLUDE_LINE,
+  excludeFileOf,
+  removeSkill,
+  SKILL_DIR,
+} from '../../../../scripts/replant/next-skill.mjs'
+import type { Item } from '../../../../scripts/replant/state.mjs'
+import { ENV, fakePnpm, git, replantWorld } from './fixtures/replant-kit'
+
+const REPO = path.resolve(__dirname, '../../../..')
+const V = '1.0.0'
+const SLUG = 'acme'
+const SEAMS = [
+  'migrations',
+  'tomls',
+  'dev-vars',
+  'config',
+  'brand',
+  'theme',
+  'runtime-names',
+  'hooks',
+  'ci',
+  'assembly',
+  'provenance',
+  'own',
+]
+
+const made: string[] = []
+const savedEnv = { ...process.env }
+afterAll(() => {
+  for (const d of made) rmSync(d, { recursive: true, force: true })
+  process.env = savedEnv
+})
+beforeAll(() => {
+  // In-process commands commit through git: the same hermetic identity as the fixture's.
+  for (const k of [
+    'GIT_CONFIG_NOSYSTEM',
+    'GIT_CONFIG_GLOBAL',
+    'GIT_AUTHOR_NAME',
+    'GIT_AUTHOR_EMAIL',
+    'GIT_COMMITTER_NAME',
+    'GIT_COMMITTER_EMAIL',
+  ]) {
+    process.env[k] = ENV[k]
+  }
+})
+
+const tmp = (prefix: string) => {
+  const d = mkdtempSync(path.join(os.tmpdir(), prefix))
+  made.push(d)
+  return d
+}
+const write = (root: string, rel: string, text: string) => {
+  mkdirSync(path.dirname(path.join(root, rel)), { recursive: true })
+  writeFileSync(path.join(root, rel), text)
+}
+
+/** Captured io for a command run in-process. */
+function io() {
+  const out: string[] = []
+  return {
+    out,
+    text: () => out.join('\n'),
+    io: {
+      log: (...l: unknown[]) => out.push(...l.map(String)),
+      warn: (...l: unknown[]) => out.push(...l.map(String)),
+    },
+  }
+}
+async function run(cmd: typeof next, argv: string[]) {
+  const c = io()
+  const code = await cmd(argv, c.io)
+  return { code, out: c.text() }
+}
+
+const SEALED_TEXT = `export function slug(s: string): string {\n  return s.toLowerCase()\n}\n`
+const SCAFFOLD_TEXT = `export const health = { status: 'ok' }\n`
+const COPY_SCAFFOLD = `export const health = { status: 'ok', region: 'eu' }\n`
+
+/**
+ * A replant worktree with one open item of every kind. `opts.carried: false` leaves `carry:own`
+ * open (so `next` shows the carry step first).
+ */
+function world(opts: { carried?: boolean } = {}) {
+  const wb = tmp('rf-loop-kit-')
+  const wt = tmp('rf-loop-wt-')
+  cpSync(path.join(REPO, SKILL_DIR), path.join(wb, SKILL_DIR), { recursive: true })
+  git(wt, 'init', '-q', '-b', 'replant/1.0.0')
+  // The copy's main before the plant: a plant commit always has a parent.
+  git(wt, 'commit', '-q', '--allow-empty', '-m', 'the copy at its branch point')
+  write(wt, '.gitignore', 'node_modules/\n.upgrade/\n# the fake pnpm writes one\npnpm-lock.yaml\n')
+  write(
+    wt,
+    '.rocketflare.json',
+    `${JSON.stringify({ kit: { version: V }, ownership: {} }, null, 2)}\n`
+  )
+  write(
+    wt,
+    'packages/kit-tools/bin/verify.mjs',
+    'process.exit(process.env.FAKE_VERIFY_FAIL ? 1 : 0)\n'
+  )
+  write(wt, 'packages/kit-core/src/text/slug.ts', SEALED_TEXT)
+  write(wt, 'packages/kit-ui/src/components/Empty.tsx', 'export const Empty = () => null\n')
+  write(wt, 'apps/web/src/api/routes/health.ts', SCAFFOLD_TEXT)
+  write(wt, 'apps/web/src/orders/routes.ts', "import { orderNo } from '../api/utils/text'\n")
+  write(wt, 'apps/web/tests/api/health.test.ts', "it('works', () => {})\n")
+  write(wt, 'CLAUDE.md', '# App\n')
+  write(
+    wt,
+    'node_modules/.bin/biome',
+    '#!/bin/sh\nfor f in "$@"; do case "$f" in *lint-fails*) exit 1;; esac; done\nexit 0\n'
+  )
+  chmodSync(path.join(wt, 'node_modules/.bin/biome'), 0o755)
+  git(wt, 'add', '-A')
+  git(
+    wt,
+    'commit',
+    '-q',
+    '-m',
+    `Replant ${V}: plant\n\nReplant-Release: ${V}\nReplant-Release-Commit: ${'a'.repeat(40)}\nReplant-From: 0.51.4\nReplant-Phase: plant`
+  )
+  const base = 'b'.repeat(40)
+  const copyOid = spawnSync('git', ['hash-object', '-w', '--stdin'], {
+    cwd: wt,
+    input: COPY_SCAFFOLD,
+    encoding: 'utf8',
+  }).stdout.trim()
+
+  // The inventory, in the workbench, taken at the branch point.
+  const inv = path.join(wb, '.upgrade/replant', SLUG)
+  const diff = (id: string, file: string, minus: string, plus: string) => {
+    write(
+      inv,
+      `diffs/${id}.diff`,
+      `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1 +1 @@\n-${minus}\n+${plus}\n`
+    )
+    return `diffs/${id}.diff`
+  }
+  const files = [
+    {
+      id: 'edited-scaffold',
+      class: 'edited',
+      path: 'apps/web/src/api/routes/health.ts',
+      home: {
+        path: 'apps/web/src/api/routes/health.ts',
+        kind: 'scaffold',
+        kitChange: { added: 0, removed: 0 },
+      },
+      evidence: { copyOid },
+      diff: diff(
+        'edited-scaffold',
+        'apps/web/src/api/routes/health.ts',
+        "status: 'ok' }",
+        "status: 'ok', region: 'eu' }"
+      ),
+    },
+    {
+      id: 'edited-core',
+      class: 'edited',
+      path: 'apps/web/src/api/utils/text.ts',
+      home: {
+        path: 'packages/kit-core/src/text/slug.ts',
+        kind: 'sealed',
+        package: 'kit-core',
+        module: './text/slug',
+        tier: 'public',
+        kitChange: { added: 0, removed: 0 },
+      },
+      diff: diff('edited-core', 'apps/web/src/api/utils/text.ts', '', 'export const orderNo = 1'),
+    },
+    {
+      id: 'edited-ui',
+      class: 'edited',
+      path: 'apps/web/src/ui/components/Empty.tsx',
+      home: {
+        path: 'packages/kit-ui/src/components/Empty.tsx',
+        kind: 'sealed',
+        package: 'kit-ui',
+        module: './components/Empty',
+        tier: 'private',
+      },
+      diff: diff('edited-ui', 'apps/web/src/ui/components/Empty.tsx', 'null', '<p/>'),
+    },
+    {
+      id: 'edited-gone',
+      class: 'edited',
+      path: 'apps/web/src/api/old.ts',
+      home: { path: null, kind: 'gone' },
+      diff: diff('edited-gone', 'apps/web/src/api/old.ts', 'a', 'b'),
+    },
+    {
+      id: 'edited-carried',
+      class: 'edited',
+      path: 'apps/web/wrangler.toml',
+      home: { kind: 'scaffold' },
+    },
+  ]
+  write(
+    inv,
+    'inventory.json',
+    JSON.stringify({ copy: { head: base }, summary: { tracked: 9 }, files })
+  )
+
+  const item = (id: string, kind: string, paths: string[], state = 'todo', source = {}) => ({
+    id,
+    kind,
+    paths,
+    state,
+    source,
+  })
+  const items = [
+    ...SEAMS.filter(s => opts.carried !== false || s !== 'own').map(s =>
+      item(`carry:${s}`, 'carry', [], 'done')
+    ),
+    item('edited-carried', 'carry', ['apps/web/wrangler.toml'], 'done'),
+    item('carry:migrations:generate', 'carry-leftover', ['apps/web/migrations'], 'todo', {
+      description: 'the database step',
+    }),
+    item('carry:tomls:conflict:X', 'carry-leftover', ['apps/web/wrangler.toml'], 'todo', {
+      description: 'X: both changed it',
+      inventory: 'edited-carried',
+    }),
+    item('test-reconcile-1', 'test-reconcile', ['apps/web/tests/api/health.test.ts']),
+    item('guidance-1', 'guidance-own-text', ['CLAUDE.md']),
+    item('main:abc', 'main-change', ['apps/web/src/x.ts'], 'todo', {
+      commit: 'c'.repeat(40),
+      subject: 'later work',
+    }),
+    item('plugin-later', 'plugin-carry', ['apps/web/src/plugins/p']),
+    ...(opts.carried === false ? [] : [item('phase:rewrite', 'phase', [], 'done')]),
+  ]
+  const state = {
+    format: 1,
+    release: { version: V, commit: 'a'.repeat(40), tree: null, source: wb },
+    workbench: wb,
+    copy: {
+      root: null,
+      main: 'main',
+      base,
+      pin: '0.51.4',
+      app: { slug: SLUG, display: 'Acme', domain: 'acme.example' },
+    },
+    branch: 'replant/1.0.0',
+    worktree: wt,
+    at: '2026-12-04',
+    phases: [
+      { id: 'plant', state: 'done', commit: git(wt, 'rev-parse', 'HEAD') },
+      { id: 'install', state: 'done' },
+      { id: 'examples', state: 'done' },
+    ],
+    inventory: null,
+    refresh: null,
+    items,
+    head: git(wt, 'rev-parse', 'HEAD'),
+    loop: { phases: { guidance: 'done', tests: 'done' } },
+  }
+  const dir = path.join(wt, '.upgrade', `replant-${V}`)
+  write(dir, 'state.json', JSON.stringify(state, null, 2))
+  write(
+    dir,
+    'rewrite.json',
+    JSON.stringify({
+      items: [
+        {
+          id: 'app-added-to-kit-module-1',
+          kind: 'app-added-to-kit-module',
+          file: 'apps/web/src/orders/routes.ts',
+          line: 1,
+          specifier: '../api/utils/text',
+          names: ['orderNo'],
+          detail: '`orderNo` is the copy’s own: move it',
+          definedIn: 'apps/web/src/api/utils/text.ts',
+          moveTo: 'apps/web/src/acme/api/utils/text.ts',
+        },
+      ],
+    })
+  )
+  for (const id of ['test-reconcile-1']) {
+    for (const [f, t] of [
+      ['kit-at-pin.ts', 'a\n'],
+      ['copy.ts', 'b\n'],
+      [`kit-at-${V}.ts`, 'c\n'],
+    ]) {
+      write(dir, `tests/${id}/${f}`, t)
+    }
+  }
+  const stateOf = () => JSON.parse(readFileSync(path.join(dir, 'state.json'), 'utf8'))
+  return { wt, wb, stateOf }
+}
+
+const EXPECTED_ORDER = [
+  'carry:tomls:conflict:X',
+  'edited-core',
+  'app-added-to-kit-module-1',
+  'edited-scaffold',
+  'edited-ui',
+  'edited-gone',
+  'test-reconcile-1',
+  'guidance-1',
+  'main:abc',
+  'plugin-later',
+  'carry:migrations:generate',
+]
+
+describe('replant next: one item at a time, in a fixed order', () => {
+  let w: ReturnType<typeof world>
+  beforeAll(() => {
+    w = world()
+  })
+
+  it('takes the inventory and the rewriter in, minus what a carry covered', async () => {
+    const r = await run(next, [w.wt, '--json'])
+    expect(r.code, r.out).toBe(0)
+    const ids = w.stateOf().items.map((i: Item) => i.id)
+    for (const id of [
+      'edited-scaffold',
+      'edited-core',
+      'edited-ui',
+      'edited-gone',
+      'app-added-to-kit-module-1',
+    ]) {
+      expect(ids).toContain(id)
+    }
+    expect(ids.filter((i: string) => i === 'edited-carried')).toHaveLength(1)
+  })
+
+  it('orders every kind: carry, imports after the edit they need, scaffold, sealed, tests, guidance, main, other, database', () => {
+    const open = orderedOpen(
+      w
+        .stateOf()
+        .items.filter((i: Item) => i.state !== 'done')
+        .map((i: Item) => ({ ...i, state: 'todo' as const }))
+    )
+    expect(open.map(i => i.id)).toEqual(EXPECTED_ORDER)
+  })
+
+  it('prints what each kind needs, marks it doing, and moves on once it is set aside', async () => {
+    const seen: string[] = []
+    const texts: Record<string, string> = {}
+    for (let n = 0; n < EXPECTED_ORDER.length; n++) {
+      const r = await run(next, [w.wt, '--json'])
+      expect(r.code, r.out).toBe(0)
+      const j = JSON.parse(r.out)
+      seen.push(j.item.id)
+      texts[j.item.id] = j.text.join('\n')
+      expect(w.stateOf().items.find((i: Item) => i.id === j.item.id).state).toBe('doing')
+      const d = await run(done, [w.wt, j.item.id, '--deferred', 'set aside to see the next one'])
+      expect(d.code, d.out).toBe(0)
+    }
+    expect(seen).toEqual(EXPECTED_ORDER)
+    expect(texts['edited-core']).toMatch(/1 obsolete/)
+    expect(texts['edited-core']).toMatch(/3 move {6}the app's orderNo added here/)
+    expect(texts['edited-core']).toContain(
+      '4 copy-out  pnpm kit:own kit-core/src/text/slug.ts copy-out --apply'
+    )
+    expect(texts['edited-core']).toContain('pnpm kit:own kit-core patch --reason')
+    expect(texts['edited-core']).toContain('--also <id>')
+    expect(texts['edited-core']).toContain('+export const orderNo = 1')
+    expect(texts['edited-ui']).toContain(
+      '4 copy-out  not offered: kit-ui/src/components/Empty.tsx is private'
+    )
+    expect(texts['edited-ui']).toContain("6 eject     the owner's decision only")
+    expect(texts['edited-gone']).toContain('1.0 home: none (1.0 retired this file)')
+    expect(texts['edited-scaffold']).toContain(
+      "the kit did not change this file between the pin and 1.0: the copy's file, whole"
+    )
+    expect(
+      readFileSync(
+        path.join(w.wt, `.upgrade/replant-${V}/proposals/apps/web/src/api/routes/health.ts`),
+        'utf8'
+      )
+    ).toBe(COPY_SCAFFOLD)
+    expect(texts['app-added-to-kit-module-1']).toContain(
+      "move to: apps/web/src/orders/ (the importer's domain; a domain imports only its own folder, so not apps/web/src/acme/api/utils/text.ts)"
+    )
+    expect(texts['test-reconcile-1']).toContain(
+      `git diff --no-index .upgrade/replant-${V}/tests/test-reconcile-1/kit-at-pin.ts .upgrade/replant-${V}/tests/test-reconcile-1/copy.ts`
+    )
+    expect(texts['test-reconcile-1']).toContain('Never weaken or delete an assertion')
+    expect(texts['guidance-1']).toContain('rf-agent-docs/check.mjs')
+    expect(texts['main:abc']).toContain("main's commit cccccccccccc: later work")
+    expect(texts['plugin-later']).toContain('Fields:')
+    expect(texts['carry:migrations:generate']).toContain('pnpm db:generate --name replant')
+    expect(texts['carry:migrations:generate']).toContain('db-check')
+    // Every item set aside: nothing open, and the deferrals are commits with their reasons.
+    const last = await run(next, [w.wt])
+    expect(last.out).toMatch(/No open item left\. 11 set aside/)
+    expect(git(w.wt, 'log', '--format=%(trailers:key=Replant-Deferred,valueonly)', '-1')).toBe(
+      'carry:migrations:generate'
+    )
+  })
+
+  it('takes a set-aside item back with --id, and rebuilds the deferrals from the branch', async () => {
+    const statePath = path.join(w.wt, `.upgrade/replant-${V}/state.json`)
+    const s = w.stateOf()
+    for (const i of s.items) if (i.state === 'deferred') i.state = 'todo'
+    writeFileSync(statePath, JSON.stringify(s))
+    const r = await run(next, [w.wt, '--id', 'edited-ui', '--json'])
+    expect(r.code, r.out).toBe(0)
+    const after = w.stateOf().items
+    expect(after.find((i: Item) => i.id === 'edited-ui').state).toBe('doing')
+    expect(after.find((i: Item) => i.id === 'edited-core').state).toBe('deferred')
+    expect(after.find((i: Item) => i.id === 'edited-core').reason).toBe(
+      'set aside to see the next one'
+    )
+  })
+})
+
+describe('replant next: a step not run yet comes first', () => {
+  it('names the carry while a seam is not committed', async () => {
+    const w = world({ carried: false })
+    const r = await run(next, [w.wt])
+    expect(r.code, r.out).toBe(0)
+    expect(r.out).toMatch(/^Next: phase:carry/)
+    expect(r.out).toContain('the mechanical carries not committed yet: own')
+    expect(r.out).toMatch(/replant\.mjs' carry '.*' --apply|replant\.mjs carry .* --apply/)
+  })
+})
+
+describe('replant next: resume', () => {
+  it('shows a doing item again with its uncommitted diff, and refuses changes that belong to no item', async () => {
+    const w = world()
+    const first = await run(next, [w.wt, '--json'])
+    expect(JSON.parse(first.out).item.id).toBe('carry:tomls:conflict:X')
+    write(w.wt, 'apps/web/wrangler.toml', 'X = "app"\n')
+    const again = await run(next, [w.wt])
+    expect(again.out).toMatch(/^Resume: carry:tomls:conflict:X/)
+    expect(again.out).toContain('Uncommitted, from before')
+    expect(again.out).toContain('apps/web/wrangler.toml')
+    const closed = await run(done, [w.wt, 'carry:tomls:conflict:X', '--note', "kept the app's X"])
+    expect(closed.code, closed.out).toBe(0)
+    write(w.wt, 'stray.txt', 'x\n')
+    const refused = await run(next, [w.wt])
+    expect(refused.code).toBe(1)
+    expect(refused.out).toContain('changes that belong to no item: stray.txt')
+  })
+})
+
+describe('replant next --id', () => {
+  it('takes another item while the doing one has nothing uncommitted, and refuses once it has', async () => {
+    const w = world()
+    const first = await run(next, [w.wt, '--json'])
+    expect(JSON.parse(first.out).item.id).toBe('carry:tomls:conflict:X')
+    const other = await run(next, [w.wt, '--id', 'main:abc', '--json'])
+    expect(other.code, other.out).toBe(0)
+    const items = w.stateOf().items
+    expect(items.find((i: Item) => i.id === 'carry:tomls:conflict:X').state).toBe('todo')
+    expect(items.find((i: Item) => i.id === 'main:abc').state).toBe('doing')
+    write(w.wt, 'apps/web/src/x.ts', 'export const x = 1\n')
+    const refused = await run(next, [w.wt, '--id', 'guidance-1'])
+    expect(refused.code).toBe(1)
+    expect(refused.out).toContain('main:abc is doing, with uncommitted changes')
+  })
+})
+
+describe('replant done', () => {
+  it('commits the item with its trailers, the rung and the linked import', async () => {
+    const w = world()
+    await run(next, [w.wt, '--id', 'edited-core'])
+    write(w.wt, 'apps/web/src/acme/api/utils/text.ts', 'export const orderNo = 1\n')
+    write(
+      w.wt,
+      'apps/web/src/orders/routes.ts',
+      "import { orderNo } from '../acme/api/utils/text'\n"
+    )
+    const r = await run(done, [
+      w.wt,
+      'edited-core',
+      '--rung',
+      'move',
+      '--also',
+      'app-added-to-kit-module-1',
+      '--note',
+      'orderNo moved to the app',
+    ])
+    expect(r.code, r.out).toBe(0)
+    expect(git(w.wt, 'log', '-1', '--format=%s')).toBe(`Replant ${V}: orderNo moved to the app`)
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Item,valueonly)')).toBe(
+      'edited-core\napp-added-to-kit-module-1'
+    )
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Rung,valueonly)')).toBe('move')
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+    const items = w.stateOf().items
+    expect(items.find((i: Item) => i.id === 'app-added-to-kit-module-1').state).toBe('done')
+  })
+
+  it('refuses when nothing was touched, a sealed edit with no rung, and obsolete with changes', async () => {
+    const w = world()
+    await run(next, [w.wt, '--id', 'edited-scaffold'])
+    const none = await run(done, [
+      w.wt,
+      'edited-scaffold',
+      '--rung',
+      'scaffold',
+      '--note',
+      'the region field',
+    ])
+    expect(none.code).toBe(1)
+    expect(none.out).toContain('nothing changed')
+    write(w.wt, 'apps/web/src/other.ts', 'x\n')
+    const elsewhere = await run(done, [
+      w.wt,
+      'edited-scaffold',
+      '--rung',
+      'scaffold',
+      '--note',
+      'the region field',
+    ])
+    expect(elsewhere.out).toContain("none of this item's paths changed")
+    rmSync(path.join(w.wt, 'apps/web/src/other.ts'))
+    const nothing = await run(done, [
+      w.wt,
+      'edited-scaffold',
+      '--nothing',
+      '--note',
+      'not needed: 1.0 has it',
+    ])
+    expect(nothing.code, nothing.out).toBe(0)
+
+    await run(next, [w.wt, '--id', 'edited-ui'])
+    write(w.wt, 'packages/kit-ui/src/components/Empty.tsx', 'export const Empty = () => 1\n')
+    const noRung = await run(done, [w.wt, 'edited-ui', '--note', 'the empty state restyled'])
+    expect(noRung.out).toContain('names its rung')
+    const obsolete = await run(done, [
+      w.wt,
+      'edited-ui',
+      '--rung',
+      'obsolete',
+      '--note',
+      'the empty state restyled',
+    ])
+    expect(obsolete.out).toContain('obsolete means 1.0 already does it')
+    const patch = await run(done, [
+      w.wt,
+      'edited-ui',
+      '--rung',
+      'patch',
+      '--note',
+      'the empty state restyled',
+    ])
+    expect(patch.out).toContain('records no patch of kit-ui')
+  })
+
+  it('refuses on a kit:verify that is not clean, and on Biome failing the changed files', async () => {
+    const w = world()
+    await run(next, [w.wt, '--id', 'guidance-1'])
+    write(w.wt, 'CLAUDE.md', '# App\n\nOwn text.\n')
+    process.env.FAKE_VERIFY_FAIL = '1'
+    try {
+      const r = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
+      expect(r.code).toBe(1)
+      expect(r.out).toContain('`pnpm kit:verify` is not clean')
+    } finally {
+      delete process.env.FAKE_VERIFY_FAIL
+    }
+    write(w.wt, 'lint-fails.ts', 'x\n')
+    const lint = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
+    expect(lint.code).toBe(1)
+    expect(lint.out).toContain('Biome finds problems')
+    rmSync(path.join(w.wt, 'lint-fails.ts'))
+    const ok = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
+    expect(ok.code, ok.out).toBe(0)
+  })
+
+  it('records an owner question as an empty commit, and next moves on', async () => {
+    const w = world()
+    await run(next, [w.wt, '--id', 'edited-ui'])
+    const r = await run(done, [w.wt, 'edited-ui', '--owner', 'Eject kit-ui, or drop the restyle?'])
+    expect(r.code, r.out).toBe(0)
+    expect(git(w.wt, 'log', '-1', '--format=%b')).toContain(
+      'Question: Eject kit-ui, or drop the restyle?'
+    )
+    expect(w.stateOf().items.find((i: Item) => i.id === 'edited-ui').state).toBe('owner')
+    const n = await run(next, [w.wt, '--json'])
+    expect(JSON.parse(n.out).item.id).not.toBe('edited-ui')
+  })
+})
+
+describe('replant finish', () => {
+  it('refuses while an item is open, then writes the report and removes the skill', async () => {
+    const w = world()
+    // `next` places the skill in the worktree, as plant does.
+    await run(next, [w.wt, '--json'])
+    expect(existsSync(path.join(w.wt, SKILL_DIR, 'SKILL.md'))).toBe(true)
+    const open = await run(finish, [w.wt, '--apply', '--no-gate'])
+    expect(open.code).toBe(1)
+    expect(open.out).toMatch(/item\(s\) still open/)
+
+    // Close everything: the first doing one by owner, the rest set aside or done.
+    for (let n = 0; n < 20; n++) {
+      const step = await run(next, [w.wt, '--json'])
+      if (!step.out.startsWith('{')) break
+      const id = JSON.parse(step.out).item.id
+      const closed =
+        id === 'edited-ui'
+          ? await run(done, [w.wt, id, '--owner', 'Eject kit-ui, or drop the restyle?'])
+          : id === 'edited-gone'
+            ? await run(done, [w.wt, id, '--deferred', 'its job moved: later'])
+            : await run(done, [
+                w.wt,
+                id,
+                ...(id.startsWith('edited-') ? ['--rung', 'obsolete'] : []),
+                '--nothing',
+                '--note',
+                `nothing needed for ${id}`,
+              ])
+      expect(closed.code, closed.out).toBe(0)
+    }
+    git(w.wt, 'commit', '-q', '--allow-empty', '-m', 'a fix the gate asked for')
+    const byHand = git(w.wt, 'rev-parse', 'HEAD').slice(0, 12)
+    const pnpmBin = fakePnpm()
+    made.push(pnpmBin)
+    const PATH = process.env.PATH
+    process.env.PATH = `${pnpmBin}${path.delimiter}${PATH}`
+    let r: { code: number; out: string }
+    try {
+      r = await run(finish, [w.wt, '--apply', '--no-gate'])
+    } finally {
+      process.env.PATH = PATH
+    }
+    expect(r.code, r.out).toBe(0)
+    const report = readFileSync(path.join(w.wt, `docs/app/replant-${V}.md`), 'utf8')
+    expect(report).toContain(
+      '| `edited-core` | edit-sealed | obsolete | nothing needed for edited-core |'
+    )
+    expect(report).toContain('- `edited-ui` (edit-sealed): Eject kit-ui, or drop the restyle?')
+    expect(report).toContain('- `edited-gone` (edit-gone): its job moved: later')
+    expect(report).toContain('`pnpm gate`: not run (--no-gate)')
+    expect(report).toContain('merge -s ours --no-edit main')
+    expect(report).toContain(`- \`${byHand}\` a fix the gate asked for`)
+    expect(report).not.toContain(w.wt)
+    expect(git(w.wt, 'log', '-1', '--format=%(trailers:key=Replant-Phase,valueonly)')).toBe(
+      'finish'
+    )
+    expect(r.out).toContain('Left for the owner or set aside:')
+    expect(existsSync(path.join(w.wt, SKILL_DIR))).toBe(false)
+    expect(readFileSync(excludeFileOf(w.wt), 'utf8')).not.toContain(EXCLUDE_LINE)
+    expect(git(w.wt, 'status', '--porcelain')).toBe('')
+  })
+})
+
+describe('the skill a real plant places', () => {
+  let fixture: ReturnType<typeof replantWorld>
+  beforeAll(() => {
+    fixture = replantWorld()
+  })
+  afterAll(() => fixture?.cleanup())
+
+  it('is in the worktree, never committed and never in git status, and removeSkill takes it out', () => {
+    const { copy, wt } = fixture.freshCopy()
+    const r = fixture.planted(copy, wt)
+    expect(r.code, r.out).toBe(0)
+    expect(existsSync(path.join(wt, SKILL_DIR, 'SKILL.md'))).toBe(true)
+    expect(existsSync(path.join(wt, SKILL_DIR, 'loop.md'))).toBe(true)
+    expect(git(wt, 'status', '--porcelain', '--untracked-files=all')).toBe('')
+    expect(git(wt, 'ls-files', SKILL_DIR)).toBe('')
+    expect(git(wt, 'log', '--all', '--format=%H', '--', SKILL_DIR)).toBe('')
+    // The copy's own checkout has no such folder; the shared exclude line changes nothing there.
+    expect(git(copy.root, 'status', '--porcelain')).toBe('')
+    removeSkill(wt)
+    expect(existsSync(path.join(wt, SKILL_DIR))).toBe(false)
+    expect(readFileSync(excludeFileOf(wt), 'utf8')).not.toContain(EXCLUDE_LINE)
+  })
+})

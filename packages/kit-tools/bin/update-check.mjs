@@ -116,6 +116,7 @@ async function main() {
     latest: answer.latest,
     latestBefore: answer.latestBefore ?? null,
     summaries: answer.summaries,
+    repo,
   })
   if (!message) return
   process.stdout.write(

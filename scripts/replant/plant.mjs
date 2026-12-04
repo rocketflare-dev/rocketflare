@@ -63,6 +63,7 @@ import {
   undoCommand,
   WORKBENCH,
 } from './common.mjs'
+import { placeSkill, SKILL_DIR } from './next-skill.mjs'
 import { dropStage } from './release.mjs'
 import {
   newState,
@@ -499,6 +500,8 @@ function planLines(run_, options) {
     examples.remove.length
       ? `  4. remove the examples the copy does not have: ${examples.remove.join(', ')}: one commit`
       : '  4. no example to remove: the copy has every one 1.0 brings',
+    `  5. place the rf-replant skill in the worktree (${SKILL_DIR}), never committed: the repository's`,
+    '     info/exclude ignores it, and `finish` removes both',
     '',
     `Undo, at any point: ${undoCommand({ copyRoot: copy.root, worktree: run_.worktree, branch: options.branch })}`,
   ]
@@ -604,9 +607,12 @@ function apply(run_, options, io) {
   writeState(state)
   checkpoint('state')
   const ctx = { wt, state, stage: run_.stage, names, io, guard }
+  let skill = null
   try {
     if (phaseOf(state, 'plant').state !== 'done') plantPhase(ctx)
     else io.log(`✔ plant: ${phaseOf(state, 'plant').commit.slice(0, 12)} (already done)`)
+    // The loop's skill, for a session opened in the worktree: placed once the tree is planted.
+    skill = placeSkill(wt, WORKBENCH)
     if (phaseOf(state, 'install').state !== 'done') {
       if (!options.install && !installed(wt)) {
         io.log(
@@ -636,7 +642,12 @@ function apply(run_, options, io) {
   io.log(
     '',
     `Planted: ${options.branch} in ${wt}. The copy's checkout and its branches are as they were; nothing was pushed.`,
-    `Next: in the worktree, \`pnpm kit:verify\` and \`pnpm gate\`; then the app's own work is carried (status: node ${quote(path.join(WORKBENCH, 'scripts/replant.mjs'))} status ${quote(wt)}).`,
+    ...(skill
+      ? [
+          `The rf-replant skill is placed in the worktree (${SKILL_DIR}), ignored through the repository's info/exclude and never committed; \`finish\` removes it.`,
+        ]
+      : []),
+    `Next: the carries (node ${quote(path.join(WORKBENCH, 'scripts/replant.mjs'))} carry ${quote(wt)}), then \`next\` for each step after.`,
     `Undo: ${undo}`
   )
   return { exitCode: EXIT.ok, worktree: wt }

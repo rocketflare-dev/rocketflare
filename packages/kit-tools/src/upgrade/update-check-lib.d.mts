@@ -46,4 +46,6 @@ export function updateMessage(input: {
   latest: string | null
   latestBefore?: string | null
   summaries: ReleaseSummary[]
+  /** The app's `kit.repo`: where the replant guide is, when the newest release is a replant. */
+  repo?: string | null
 }): string | null

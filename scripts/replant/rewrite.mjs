@@ -307,6 +307,8 @@ export async function planRewrite(options) {
   const files = []
   const items = []
   const writes = new Map()
+  /** Old paths of moved own files the carry left as the copy's bytes: removed with `--apply`. */
+  const removals = []
   try {
     const todo = [
       ...own.map(p => ({ from: p, to: placeOf(p), carried: true })),
@@ -360,7 +362,14 @@ export async function planRewrite(options) {
           text: r.text,
           format: r.changed,
           current: present ? readFileSync(abs, 'utf8') : null,
+          raw: source,
         })
+        // The own-files carry put the copy's bytes at the old path; a file this run moves leaves
+        // that copy behind unless it is removed (only while it is still exactly the copy's).
+        if (f.from !== f.to && !kitTarget.has(f.from)) {
+          const old = path.join(worktree, f.from)
+          if (existsSync(old) && readFileSync(old, 'utf8') === source) removals.push(f.from)
+        }
       } else if (r.changed) {
         record.status = 'rewrite'
         writes.set(f.to, { text: r.text, format: true, current: source })
@@ -394,11 +403,16 @@ export async function planRewrite(options) {
       rmSync(stage, { recursive: true, force: true })
     }
   }
-  // A carried file already in the worktree: the same text is unchanged; different text was
-  // edited after the earlier run (an item fixed by hand) and is never overwritten.
+  // A carried file already in the worktree: the same text is unchanged; the copy's own bytes,
+  // untouched since the own-files carry put them there, are rewritten; any other text was edited
+  // after an earlier run (an item fixed by hand) and is never overwritten.
   for (const [p, w] of writes) {
     const record = files.find(f => f.path === p)
     if (record?.status !== 'pending') continue
+    if (w.current !== w.text && w.current === w.raw) {
+      record.status = 'carry'
+      continue
+    }
     record.status = w.current === w.text ? 'unchanged' : 'edited'
     writes.delete(p)
   }
@@ -424,6 +438,11 @@ export async function planRewrite(options) {
       writeFileSync(abs, w.text)
       written.push(p)
     }
+    for (const p of removals) {
+      if (writeProblem(worktree, p)) continue
+      rmSync(path.join(worktree, p))
+      written.push(p)
+    }
   }
   const sortedItems = items.sort((a, b) =>
     a.file < b.file ? -1 : a.file > b.file ? 1 : a.line - b.line || (a.id < b.id ? -1 : 1)
@@ -443,6 +462,7 @@ export async function planRewrite(options) {
     files,
     items: sortedItems,
     summary: summarise(files, sortedItems),
+    removed: removals,
     written,
   }
   if (options.apply) {
@@ -507,6 +527,9 @@ export function renderPlan(plan, { applied = false } = {}) {
         `  ${f.status === 'carry' ? '+' : '~'} ${f.path}${f.moved ? ` (from ${f.from})` : ''}: ${c.specifiers ?? 0} specifier(s), ${c.statements ?? 0} declaration(s)${f.items ? `, ${f.items} item(s)` : ''}`
       )
     }
+  }
+  for (const p of plan.removed ?? []) {
+    out.push(`  - ${p}: the copy's bytes the own-files carry left at the old path (the file moved)`)
   }
   const refused = plan.files.filter(f => f.status === 'refused')
   for (const f of refused) out.push(`  ! ${f.path}: ${f.reason}`)

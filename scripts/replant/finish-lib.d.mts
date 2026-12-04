@@ -1,0 +1,25 @@
+/** Hand-written types for `finish-lib.mjs` (the workspace has no `allowJs`). Keep in step with it. */
+import type { Item, ReplantState } from './state.mjs'
+
+export function itemCommits(
+  commits: readonly { sha: string; subject?: string; trailers: Record<string, string[]> }[]
+): Record<string, { commit: string; note: string; rung: string | null }>
+export function databaseSteps(args: { workbench: string; legacyRole: string; version: string }): string[]
+export function handOverSteps(args: {
+  workbench: string
+  wt: string
+  copyRoot: string | null
+  branch: string
+  main: string
+}): string[]
+export function renderReport(args: {
+  state: ReplantState
+  inventory: Record<string, unknown> | null
+  items: readonly Item[]
+  commits: Record<string, { commit: string; note: string; rung: string | null }>
+  ownership: Record<string, Record<string, unknown>>
+  dropped?: readonly { path: string; why: string }[]
+  checks?: readonly { command: string; result: string }[]
+  others?: readonly { sha: string; subject: string }[]
+  legacyRole: string
+}): string
