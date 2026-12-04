@@ -122,11 +122,18 @@ function kitManifest(repo: string, version: string) {
   }
 }
 
+/** Files added to the fixture kit's two releases (null deletes one from 1.0.0). */
+export interface KitExtra {
+  old?: Record<string, string | Buffer>
+  next?: Record<string, string | Buffer | null>
+}
+
 /**
- * The kit with releases 0.51.0 (old shape) and 1.0.0 (the replant release). `release(version,
+ * The kit with releases 0.51.0 (old shape) and 1.0.0 (the replant release), each with `extra`'s
+ * files. `release(version,
  * files)` tags another (files null delete), regenerating the release manifest.
  */
-export function replantKit(): Kit {
+export function replantKit(extra: KitExtra = {}): Kit {
   const dir = mkdtempSync(path.join(os.tmpdir(), 'rf-rpkit-'))
   const write = (rel: string, text: string | Buffer | null) => {
     const abs = path.join(dir, rel)
@@ -151,7 +158,7 @@ export function replantKit(): Kit {
     gitIn(dir, 'tag', version)
     return gitIn(dir, 'rev-parse', 'HEAD').trim()
   }
-  for (const [rel, text] of Object.entries(OLD_FILES)) write(rel, text)
+  for (const [rel, text] of Object.entries({ ...OLD_FILES, ...extra.old })) write(rel, text)
   write('.rocketflare.json', formatJson(kitManifest(dir, '0.51.0')))
   tag('0.51.0', false)
   // 0.40.0 for the "pin too old" refusal: the same tree, an older number.
@@ -176,6 +183,7 @@ export function replantKit(): Kit {
   const pkg = JSON.parse(readFileSync(path.join(dir, 'package.json'), 'utf8'))
   pkg.scripts['lint:fix'] = 'echo lint'
   write('package.json', `${JSON.stringify(pkg, null, 2)}\n`)
+  for (const [rel, text] of Object.entries(extra.next ?? {})) write(rel, text)
   tag('1.0.0', true)
   return {
     dir,
@@ -320,8 +328,8 @@ export function git(cwd: string, ...args: string[]): string {
  * One test file's material: the kit, a 0.51 copy that never had the gadget example (its template),
  * and every folder made from them, removed by `cleanup()`.
  */
-export function replantWorld() {
-  const kit = replantKit()
+export function replantWorld(extra: KitExtra = {}) {
+  const kit = replantKit(extra)
   const template = oldCopy(kit)
   template.write('apps/web/src/gadget/index.ts', null)
   template.commit('remove the gadget example')
