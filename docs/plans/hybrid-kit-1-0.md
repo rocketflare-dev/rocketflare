@@ -2115,6 +2115,13 @@ shown, file by file, before the move (S2) runs.
   41 app test files, held by a baseline that only shrinks; a copy's full `pnpm test` still runs
   (and fails) the package tests of a removed unit until the gate tiers are built; the two CI
   plugins' own tests were reported failing 9 cases locally where CI passes, to be reconciled.
+- **B2 decisions settled (2026-12-04):** the owner agreed every recommendation in the B2
+  design's Part 0 (Q1–Q15), "for now": two ownership commands (`kit:verify`, `kit:own`),
+  whole-package eject, the release manifest in kit-tools, `.rocketflare.lock.json`, an upgrade
+  aborts when a patch no longer applies, the exit test is every package ejected, provisioning
+  sealed, the 0.x upgrader's suite deleted with the cut, package tests in a copy run only for a
+  patched or ejected package. Started the same day: the 0.x upgrader cut (S2), the manifest,
+  lock and `kit:verify` (S4), the copy's gate tiers (rest of S5).
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**

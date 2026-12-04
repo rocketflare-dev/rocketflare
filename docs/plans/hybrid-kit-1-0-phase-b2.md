@@ -30,6 +30,9 @@ deleted after the counts were taken. Their rules are given in full where a count
 
 Each decision can be answered in one line. All are measured or prototyped unless marked *judged*.
 
+**Settled on 2026-12-04:** the owner agreed the recommendation in every row, Q1 to Q15, "for
+now". Read each Recommendation cell as the decision.
+
 | # | Decision | Options | What was measured | Recommendation |
 |---|---|---|---|---|
 | **Q1** | How many ownership commands? | (a) the plan's four: `kit:verify`, `kit:copy-out`, `kit:patch`, `kit:eject`; (b) two: `kit:verify` and `kit:own <piece> copy-out\|patch\|eject\|release` | All three ways write the same record (a piece, a mode, a reason, a version), so the upgrader reads one key either way. | **(b) two commands.** One verb to learn, one record, one undo (`release`). The names are fixed in 1.0.0 (Part 6). |
