@@ -2280,6 +2280,16 @@ shown, file by file, before the move (S2) runs.
   knowledge search, and the richer side nav model; the sign-in frame and the rest wait for the
   pilot. Started: B3 P2 (assembly helpers), P3 (plugin packages sealed and owned), P4 (the API
   hash table), and the five seams.
+- **B3 P2 merged (2026-12-04, `kit/b3-p2`):** `@rocketflare/kit-sdk/assembly`: `withRoutes` and
+  `withPages` (with `PluginRoutes`, `PluginPages`) attach a scaffold's routers and pages to its
+  engine and return the same unit type; a wrong prefix or an empty assembly does not compile.
+  The manifest gains `scaffold.assembly { server, ui, cli }`, from which the barrel lines are
+  derived. An old-shape plugin loads unchanged with one `no-assembly` warning. Once a plugin
+  declares an assembly, an engine file importing its own scaffold fails `plugin check` and the
+  units test. The example is converted (`server.ts`, `ui.ts`; the engine's UI half is
+  `ui/engine.ts` until P7). Read against the other eleven plugins: the helpers fit all but the
+  commercial site builder, which needs its own design. Surface: 896 members. Not run: any
+  published plugin converted; `plugin upgrade` from the old shape to an assembled release.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
