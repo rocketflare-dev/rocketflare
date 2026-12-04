@@ -115,6 +115,23 @@ and `apps/web/src/brand.ts`, never from a literal. The rename never touches a se
 (`packages/kit-*`, `SEALED_PACKAGE_PATH` in `src/setup/internal/rename-lib.mjs`): every app holds
 the same bytes, under the kit's own names.
 
+### The API table
+
+`api.json` (beside `release.json`) lists every kit member a plugin may import, keyed
+`<entry>#<name>` as a plugin's manifest spells it in `uses`: the plugin entries and the public
+entries of `kit-sdk`, `kit-contracts`, `kit-testkit` and the CLI's plugin API. Each has the
+ledger's signature hash, the members it names (`refs`), and a state. A member is current,
+deprecated (`use`, `since`) or listed under `removed` (`in`, `use`). Kit-internal types a member
+reaches sit under `through`. `format` is the file's version; a reader ignores keys it does not
+know. To keep the file small, entries are grouped, a member with only a hash is written as its
+hash, a re-export points at the member it re-exports, and an entry that re-exports a package entry
+whole is written as that entry's name.
+
+The kit generates it with each release; an app never edits it, and `kit:upgrade` replaces it
+with the release's. `src/plugins/internal/api-table.mjs` reads it, and its `compareWithApiTable`
+is the one comparison `pnpm plugin check|add|upgrade|list` make (`docs/KIT-API.md`, "What a
+plugin's `uses` and `hashes` mean").
+
 ### The release manifest and `kit:verify`
 
 `release.json` (beside `src/`) is the release manifest: for each of the twelve sealed packages its

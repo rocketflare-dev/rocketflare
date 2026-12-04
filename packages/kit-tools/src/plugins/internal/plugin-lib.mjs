@@ -1944,6 +1944,7 @@ export function renderAddPlan(plan) {
     for (const p of plan.problems) lines.push(`  ✖ ${p}`)
   }
   for (const w of plan.hashWarnings ?? []) lines.push(`  ⚠ ${w}`)
+  for (const n of plan.apiNotes ?? []) lines.push(`  · ${n}`)
 
   lines.push('', `Files (${plan.files.filter(f => f.role === 'copy' || f.role === 'note').length})`)
   for (const [root, count] of Object.entries(plan.byRoot)) lines.push(`  ${pad(root, 44)}${count}`)
@@ -2331,6 +2332,7 @@ export function addPlanJson(plan) {
     vendored: plan.vendored,
     problems: plan.problems,
     hashWarnings: plan.hashWarnings ?? [],
+    apiNotes: plan.apiNotes ?? [],
     installable: plan.problems.length === 0,
     files: {
       copied: plan.files.filter(f => f.role === 'copy' || f.role === 'note').length,
@@ -2373,14 +2375,15 @@ const indent = text =>
     .map(l => `  ${l}`)
 
 /** `pnpm plugin list` — one line per installed plugin. */
-export function renderList(surfaces, { sidecarIds = [] } = {}) {
+export function renderList(surfaces, { sidecarIds = [], api = new Map() } = {}) {
   if (surfaces.length === 0) return ['No plugins installed.']
   return surfaces.map(s => {
     const src = s.source ?? {}
     return (
       `${pad(s.id, 24)}${pad(src.version ?? '?', 10)}` +
       `${pad(`${src.repo ?? '?'}${src.subdir ? `#${src.subdir}` : ''}`, 56)}` +
-      `${s.installedAt ?? '?'}${sidecarIds.includes(s.id) ? '  (local)' : ''}`
+      `${pad(s.installedAt ?? '?', 12)}${api.has(s.id) ? pad(api.get(s.id), 22) : ''}` +
+      `${sidecarIds.includes(s.id) ? '  (local)' : ''}`
     ).trimEnd()
   })
 }
@@ -2768,6 +2771,17 @@ export function pluginManifestProblems(manifest) {
         'delete it and re-run `pnpm plugin export` — derived, never hand-written'
       )
     }
+  }
+  // The kit release `hashes` were taken from: written by `plugin export` beside them.
+  if (
+    m.hashesFrom !== undefined &&
+    !(isStr(m.hashesFrom) && /^\d+\.\d+\.\d+$/.test(m.hashesFrom))
+  ) {
+    bad(
+      'hashesFrom',
+      `declares hashesFrom ${JSON.stringify(m.hashesFrom)}`,
+      'delete it and re-run `pnpm plugin export` — it is the kit version the hashes came from'
+    )
   }
 
   if (m.requires !== undefined && !isObj(m.requires)) {

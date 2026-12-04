@@ -75,7 +75,10 @@ jobs:
       # entries. `--check` fails when a committed file differs from a fresh one (run
       # `pnpm kit:ledger` and commit what it writes); `--registries` fails when a row's hash moves
       # with the app's registry (a row naming the app's agent keys, job types, schema or config
-      # instead of the kit type). The kit's check, not a copy's: a copy publishes no ledger.
+      # instead of the kit type). The same run writes the plugin entries' rows and the API table
+      # (`packages/kit-tools/api.json`, what `pnpm plugin check|add|upgrade` compare a plugin's
+      # recorded hashes with), so `--check` holds those too. The kit's check, not a copy's: a copy
+      # publishes no ledger, and its sealed kit-tools carries the table as released.
       - name: docs/ledger is up to date and independent of the app's registry
         run: |
           node scripts/kit-ledger.mjs --check

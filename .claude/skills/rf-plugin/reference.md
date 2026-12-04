@@ -206,14 +206,16 @@ Field notes, in the order they bite:
   difference — every symbol `uses` names that the ledger does not carry fails the install, naming
   the symbol and the import that replaces it. A hand-written `uses` is a claim rather than a
   measurement, which is the failure mode all of this replaced.
-- **`hashes`** sits beside `uses` and is derived with it: `{ "<entry>#<name>": "<hash>" }`, the kit's
-  row hash at export of every symbol in `uses` and of every type those reach (the kit's
-  `docs/ledger/plugin-entries.json`). `plugin add` and `plugin check` compare it with the installing
-  kit's rows: a used row that is gone is an error; a changed hash is a WARNING naming the symbol and
-  what changed under it (whether a change is compatible is the kit release's to declare). Written
-  only where that ledger exists (the kit and a plugin repository's kit checkout); a copy has none,
-  and there everything is checked by name. A manifest without `hashes` (every release exported
-  before it) is checked by name, as before. An older kit ignores the key.
+- **`hashes`** sits beside `uses` and is derived with it: `{ "<entry>#<name>": "<hash>" }`, the
+  signature hash at export of every symbol in `uses` and of every type those reach, from the kit's
+  API table (`packages/kit-tools/api.json`, shipped in every app); **`hashesFrom`** is the kit
+  release that table belongs to. `plugin add`, `upgrade`, `check` and `list` compare them with the
+  installing kit's table: a removed or missing member refuses `add`/`upgrade` (no flag overrides)
+  and fails `check`; a member whose own signature changed refuses `add`/`upgrade` unless
+  `--accept-changed` (whether a change is compatible is the kit release's to declare) and warns at
+  `check`; a changed type it only reaches, a deprecated member and an unrecorded hash warn. A
+  manifest without `hashes` (every release exported before them) is checked by name, with one line
+  telling its author to run `pnpm plugin export`. An older kit ignores both keys.
 - **`requires.kit` and `requires.pluginApi` are gone**, and a manifest still carrying either fails
   LOUDLY naming the replacement rather than being ignored. Both were predictions about kits that did
   not exist yet, and both went stale (`docs/CONCEPTS.md` §16).

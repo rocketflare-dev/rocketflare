@@ -18,22 +18,18 @@ import { afterAll, describe, expect, it } from 'vitest'
 import type { Ledger } from '../../src/plugins/internal/surface.mjs'
 import {
   canonicalSpecifier,
-  hashDrift,
   importSpecifiers,
   isDeclaredForPlugins,
   LEDGER_ENTRIES,
   ledgerEntryOfModule,
   missingFrom,
   moduleImports,
-  PLUGIN_LEDGER_FILE,
   PUBLISHED_PLUGIN_CROSSINGS,
   pluginIdOfPath,
   readLedger,
-  readPluginLedger,
   recordedCrossing,
   resolveSpecifier,
   usesDrift,
-  usesHashes,
   usesOf,
 } from '../../src/plugins/internal/surface.mjs'
 
@@ -424,85 +420,5 @@ describe('uses, recorded against derived', () => {
       unused: [{ entry: '@/plugins/api', symbol: 'gone' }],
     })
     expect(usesDrift(undefined, {})).toEqual({ unrecorded: [], unused: [] })
-  })
-})
-
-describe('hashes, recorded against the plugin ledger', () => {
-  type FixtureRow = { hash: string | null; refs?: string[]; deprecated?: unknown }
-  const ledgerOf = (rows: Record<string, FixtureRow>) => {
-    const root = fixtureRepo({
-      [PLUGIN_LEDGER_FILE]: JSON.stringify({
-        rows: Object.fromEntries(
-          Object.entries(rows).map(([k, r]) => [k, { kind: 'type', refs: [], ...r }])
-        ),
-      }),
-    })
-    const ledger = readPluginLedger(root)
-    if (!ledger) throw new Error('fixture ledger did not read')
-    return ledger
-  }
-  const rows: Record<string, FixtureRow> = {
-    '@/plugins/api#toolCtx': { hash: 'aaaaaaaaaaaa', refs: ['ToolCtx'] },
-    '@/plugins/api#ToolCtx': { hash: 'bbbbbbbbbbbb', refs: ['Database'] },
-    '@/plugins/api#Database': { hash: 'cccccccccccc' },
-    '@rocketflare/shared/jobs#JobType': { hash: null },
-  }
-  const uses = { '@/plugins/api': ['toolCtx'], '@rocketflare/shared/jobs': ['JobType'] }
-  const without = (key: string) =>
-    Object.fromEntries(Object.entries(rows).filter(([k]) => k !== key))
-
-  it('records each used row and every row it reaches, never a registry-shaped one', () => {
-    expect(usesHashes(uses, ledgerOf(rows))).toEqual({
-      '@/plugins/api#Database': 'cccccccccccc',
-      '@/plugins/api#ToolCtx': 'bbbbbbbbbbbb',
-      '@/plugins/api#toolCtx': 'aaaaaaaaaaaa',
-    })
-    expect(usesHashes(uses, null)).toEqual({})
-  })
-
-  it('finds a change through refs, a missing row, a vanished ref and a deprecation', () => {
-    const recorded = usesHashes(uses, ledgerOf(rows))
-    expect(hashDrift(uses, recorded, ledgerOf(rows))).toEqual({
-      missing: [],
-      changed: [],
-      goneRefs: [],
-      deprecated: [],
-    })
-    const moved = ledgerOf({ ...rows, '@/plugins/api#Database': { hash: '000000000000' } })
-    expect(hashDrift(uses, recorded, moved).changed).toEqual([
-      {
-        entry: '@/plugins/api',
-        symbol: 'toolCtx',
-        own: false,
-        through: ['@/plugins/api#Database'],
-      },
-    ])
-    const own = ledgerOf({
-      ...rows,
-      '@/plugins/api#toolCtx': {
-        hash: '111111111111',
-        refs: ['ToolCtx'],
-        deprecated: { since: null, use: 'agentCtx' },
-      },
-    })
-    expect(hashDrift(uses, recorded, own).changed).toEqual([
-      { entry: '@/plugins/api', symbol: 'toolCtx', own: true, through: [] },
-    ])
-    expect(hashDrift(uses, recorded, own).deprecated).toEqual([
-      { entry: '@/plugins/api', symbol: 'toolCtx', use: 'agentCtx' },
-    ])
-    expect(hashDrift(uses, recorded, ledgerOf(without('@/plugins/api#toolCtx'))).missing).toEqual([
-      { entry: '@/plugins/api', symbol: 'toolCtx' },
-    ])
-    expect(hashDrift(uses, recorded, ledgerOf(without('@/plugins/api#Database'))).goneRefs).toEqual(
-      ['@/plugins/api#Database']
-    )
-  })
-
-  it('compares nothing without a ledger (a copy) or without recorded hashes (a published release)', () => {
-    const empty = { missing: [], changed: [], goneRefs: [], deprecated: [] }
-    expect(hashDrift(uses, { '@/plugins/api#toolCtx': 'ffffffffffff' }, null)).toEqual(empty)
-    expect(hashDrift(uses, undefined, ledgerOf(rows))).toEqual(empty)
-    expect(readPluginLedger(fixtureRepo({ 'x.txt': '' }))).toBeNull()
   })
 })

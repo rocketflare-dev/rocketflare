@@ -18,6 +18,7 @@
     "./gate/test-db": "./src/gate/test-db.mjs",
     "./gate/test-tiers": "./src/gate/test-tiers.mjs",
     "./guard/internal/kit-guard-rules": "./src/guard/internal/kit-guard-rules.mjs",
+    "./plugins/internal/api-table": "./src/plugins/internal/api-table.mjs",
     "./plugins/internal/examples-lib": "./src/plugins/internal/examples-lib.mjs",
     "./plugins/internal/plugin-lib": "./src/plugins/internal/plugin-lib.mjs",
     "./plugins/internal/surface": "./src/plugins/internal/surface.mjs",

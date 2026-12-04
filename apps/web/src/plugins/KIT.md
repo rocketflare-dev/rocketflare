@@ -138,8 +138,11 @@ kit-sdk forms (the deprecated `@/plugins/api` wrappers still fill in the app's).
 - **It composes, never redefines** — core tables, auth, tenancy, cross-cutting middleware are CORE
   changes. A tenant credential goes through `sealSecret` / `openSecret`, never its own crypto.
 - **Compatibility is OBSERVED, not versioned**: a top-level `minKit` floor (bare `X.Y.Z`) and
-  `uses` + `hashes` (written by `pnpm plugin export`, **never by hand**), checked as
-  `uses \ ledger` and each hash against this kit's row. `plugin check` re-derives `uses` from your
+  `uses` + `hashes` + `hashesFrom` (written by `pnpm plugin export`, **never by hand**), compared
+  with this kit's API table (`packages/kit-tools/api.json`, every member a plugin may import with
+  its signature hash): a removed member refuses `add`/`upgrade` and fails `check`; a member whose
+  own signature changed refuses `add`/`upgrade` unless `--accept-changed`; a deprecated one, or a
+  changed type it reaches, warns. With no `hashes`, by name. `plugin check` re-derives `uses` from your
   source: an import past the declared entries fails (`@rocketflare/kit-sdk/ai` is the SDK file behind
   the barrel — import from `@/plugins/api`), and once your manifest carries `hashes`, an import it does
   not record fails too: re-export.

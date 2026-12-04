@@ -80,6 +80,13 @@ export const GUARD_RULES = [
     regenerate: 'pnpm kit:upgrade',
   },
   {
+    id: 'api-table',
+    tier: 'generated',
+    paths: ['packages/kit-tools/api.json'],
+    why: 'Every kit member a plugin may import, with its signature hash: `pnpm plugin check|add|upgrade` compare a plugin with it, and an upgrade replaces it whole.',
+    regenerate: 'pnpm kit:upgrade',
+  },
+  {
     id: 'kit-lock',
     tier: 'generated',
     paths: ['.rocketflare.lock.json'],

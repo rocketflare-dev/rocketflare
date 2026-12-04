@@ -88,11 +88,16 @@ blocks and **"Nothing written. Read the plan, then re-run with --apply to instal
 - `Requirements` — four `✔` lines or one `✖` per unmet requirement: the kit is at or above the
   plugin's `minKit` floor (or `⚠` when it declares none, meaning no kit version is ever checked
   against it); **`surface`, the measured one** — every symbol the plugin `uses` is in this kit's
-  ledger (with the count of recorded `hashes`, when it has them); then `surfaces` and `plugins`. A
-  `⚠` line below them is a recorded hash that differs from this kit's row: report it, it does not
-  stop the install. **Any `✖` is exit 6 and nothing is written** — report it
-  and stop. A surface `✖` names the symbol and the import that replaces it, so it is actionable
-  without reading anything else.
+  API table (`packages/kit-tools/api.json`); then `surfaces` and `plugins`. An API `✖` is a
+  member the kit removed or does not have, or one whose own signature changed since the plugin's
+  export: it names the member, the plugin file that imports it, and the way on (`pnpm plugin
+  upgrade <id>`; a newer kit; for a changed signature only, re-run with `--accept-changed` once the
+  person has read that the release notes call it compatible: **never pass it on your own**, and no
+  flag installs a removed member). A `⚠` line is a warning (a deprecated member and its
+  replacement, a changed type the member only reaches): report it, it does not stop the install.
+  The `·` lines say how the plugin was compared (by its recorded hashes, or by name only, with the
+  command its author runs to record them). **Any `✖` is exit 6 and nothing is written** — report it
+  and stop.
 - `Files (n)` — a count per root, plus `(not copied) migrations/` for any install fragment.
 - `Skills` — only when the plugin ships agent skills: each `.claude/skills/<dir>/` it installs.
   If one is named `<id>-setup`, run it straight after the install. For the rest, tell the person the skill exists and what it is for
@@ -318,9 +323,9 @@ compatibility, and only one of them is written by a person: a top-level **`minKi
 supports, a floor with no ceiling — and **`uses`**, the host symbols it imports. **Never hand-write
 `uses`**: `pnpm plugin export` derives it from the plugin's own imports, and a hand-written one is
 exactly the prediction this replaced. Re-export after any change to what the plugin imports, and
-paste the block it writes into the manifest — `uses`, and `hashes` beside it only where the
-manifest already had them or `--hashes` asks (the row hash of everything it uses, from the kit's
-ledger: never for a release meant for a kit that publishes no ledger; `--no-hashes` drops them).
+paste the block it writes into the manifest — `uses`, and `hashes` and `hashesFrom` beside it (the
+signature hash of everything it uses, from the kit's API table, `packages/kit-tools/api.json`, and
+the release that table belongs to; none on a kit that ships no table; `--no-hashes` drops them).
 Export writes the same manifest to the anchor `plugin.json` in the tree, as the same Biome-formatted
 bytes, so re-exporting an untouched plugin changes neither file. `plugin check` re-derives
 `uses` from the source: once a manifest carries `hashes`, an import it does not record fails, and

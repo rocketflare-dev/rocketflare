@@ -375,6 +375,8 @@ export interface AddPlan {
   problems: string[]
   /** Hash drift that does not stop the install: a changed shape, a deprecated row. */
   hashWarnings?: string[]
+  /** How the plugin was compared with the kit's API table (by hash, or by name and why). */
+  apiNotes?: string[]
   files: Array<{ path: string } & FileClassification>
   byRoot: Record<string, number>
   barrels: BarrelKind[]
@@ -423,7 +425,7 @@ export function renderSteps(steps: readonly PlanStep[], heading?: string): strin
 export function addPlanJson(plan: AddPlan): Record<string, unknown>
 export function renderList(
   surfaces: readonly Surface[],
-  options?: { sidecarIds?: readonly string[] }
+  options?: { sidecarIds?: readonly string[]; api?: ReadonlyMap<string, string> }
 ): string[]
 
 // ---------------------------------------------------------------- the catalogue
