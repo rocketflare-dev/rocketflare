@@ -1349,7 +1349,7 @@ What tests are written against: the two front doors (`@testkit/integration`, `@t
 | `conformance/` | 4 | the suites an app runs over its own composition: the database driver, the role matrix, the units’ hooks |
 | `conformance/platform/` | 10 | one suite per platform capability, run over the app’s platform |
 | `conformance/routes/` | 27 | one suite per route contract, run over the app’s routes, and their host *Size: one suite per route contract plus their host, each run by the app’s route conformance test; split, they would be grouped by nothing but count.* |
-| `fixtures/` | 21 | what the app’s own tests build on: the app under test, the database, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures |
+| `fixtures/` | 21 | what the app’s own tests build on: the app under test and the units it composes, the database, the Worker bindings’ fakes, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures *Size: every public fixture an app test imports, one module per concern, each its own `fixtures/<name>` entry: a subfolder would rename public entries an app already imports.* |
 | `internal/` | 10 | kit-internal modules of the root |
 | `setup/` | 5 | what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard |
 
