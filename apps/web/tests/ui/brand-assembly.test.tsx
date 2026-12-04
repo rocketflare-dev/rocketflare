@@ -15,6 +15,7 @@ import { render, screen, waitFor, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
 import { MemoryRouter, Route, Routes } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { BRAND } from '@/brand'
 import Login from '@/ui/pages/Login'
 import {
   createTestQueryClient,
@@ -57,7 +58,7 @@ describe("the app's brand on the sign-in card", () => {
     expect(screen.getByText('Harbour Ops')).toBeInTheDocument()
     expect(screen.getByTestId('fixture-mark')).toBeInTheDocument()
     expect(screen.getByTestId('fixture-art')).toBeInTheDocument()
-    expect(screen.queryByText('Rocketflare')).toBeNull()
+    expect(screen.queryByText(BRAND.name)).toBeNull()
   })
 
   it("sets the brand's tagline on the type panel when the deployment gives none", async () => {

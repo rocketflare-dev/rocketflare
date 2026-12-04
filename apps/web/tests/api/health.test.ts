@@ -10,14 +10,14 @@ import { describe, expect, it } from 'vitest'
 import type { AppConfig } from '@/config'
 
 describe('GET /api/health', () => {
-  it('returns ok with version and env', async () => {
+  it("returns ok with version and env, and the app's name as its env sets it", async () => {
     const res = await request('/api/health')
     expect(res.status).toBe(200)
     expect(await json(res)).toEqual({
       status: 'ok',
       version: 'test',
       env: 'development',
-      name: 'Rocketflare Test',
+      name: createTestEnv().APP_NAME,
     })
     expect(res.headers.get('X-Content-Type-Options')).toBe('nosniff')
     expect(res.headers.get('X-Request-Id')).toBeTruthy()
