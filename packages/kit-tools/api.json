@@ -378,7 +378,7 @@
     "@rocketflare/kit-cli/plugins/api": {
       "ActionWrapper": { "hash": "f81b73a63967", "refs": ["CommandContext"] },
       "AnyCliPlugin": { "hash": "c2fbbea61fa7", "refs": ["CliPlugin","@rocketflare/kit-contracts/plugins/api#SharedPlugin"] },
-      "ApiClient": { "hash": "65f7cc5042f1", "refs": ["ApiResponse","RequestOptions"] },
+      "ApiClient": { "hash": "7d09f4d30b93", "refs": ["ApiResponse","RequestOptions"] },
       "ApiResponse": "34875a57207d",
       "CliApiError": { "hash": "d387ac85557e", "refs": ["CliError"] },
       "CliError": "0b8e2f7e7d6e",
@@ -390,7 +390,7 @@
       "EXIT_FORBIDDEN": "1d8ab30b98cb",
       "EXIT_NOT_LOGGED_IN": "21353434c35a",
       "EXIT_OK": "994de5cb3b0e",
-      "FetchLike": "664c69d289ef",
+      "FetchLike": "81fb5baff01e",
       "NotLoggedInError": { "hash": "8763e52a2f6c", "refs": ["CliError"] },
       "OpenLike": "da3f11e363d6",
       "Output": "75921c5d64d6",
@@ -2405,6 +2405,15 @@
       "testRuns": { "hash": "4e1e3f8c045c", "refs": ["TestEnv","kit-core/./platform/types#RunEngine"] },
       "waitOnExecutionContext": { "hash": "2809b19821d2", "refs": ["kit-platform-cloudflare/./testing/internal/bindings#TestExecutionContext"] },
       "workflowStepOf": { "hash": "06215b209c95", "refs": ["kit-core/./testing/internal/runs#RunInvocation","kit-platform-cloudflare/./testing/internal/cloudflare-workers#WorkflowStep"] }
+    },
+    "@rocketflare/kit-testkit/fixtures/cli": {
+      "CommandTestOptions": { "hash": "e615aca759e4", "refs": ["@rocketflare/kit-contracts/registry/contracts#KitContracts","Route","kit-cli/./cli-names#CliNames"] },
+      "FetchLike": "81fb5baff01e",
+      "Route": "744a352ab339",
+      "TEST_CLI_NAMES": { "hash": "41c15e5b634a", "refs": ["kit-cli/./cli-names#CliNames"] },
+      "commandTestContext": { "hash": "33b0cb2efa57", "refs": ["@rocketflare/kit-cli/plugins/api#CommandContext","@rocketflare/kit-cli/plugins/api#Output","CommandTestOptions","kit-cli/./logger#Logger"] },
+      "jsonResponse": "0565401308c8",
+      "mockFetch": { "hash": "30dce4a61215", "refs": ["@rocketflare/kit-cli/plugins/api#FetchLike","Route"] }
     },
     "@rocketflare/kit-testkit/fixtures/composition": {
       "composedUnits": "8b2f0e6e5689",

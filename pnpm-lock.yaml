@@ -55,6 +55,9 @@ importers:
         specifier: ^4.6.7
         version: 4.6.7
     devDependencies:
+      '@rocketflare/kit-testkit':
+        specifier: workspace:*
+        version: link:../../packages/kit-testkit
       '@rocketflare/kit-tools':
         specifier: workspace:*
         version: link:../../packages/kit-tools
@@ -776,6 +779,9 @@ importers:
       '@rocketflare/kit-ai':
         specifier: workspace:*
         version: link:../kit-ai
+      '@rocketflare/kit-cli':
+        specifier: workspace:*
+        version: link:../kit-cli
       '@rocketflare/kit-contracts':
         specifier: workspace:*
         version: link:../kit-contracts

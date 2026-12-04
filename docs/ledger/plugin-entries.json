@@ -6,7 +6,7 @@
   "rows": {
     "'../api' (apps/cli/src/plugins/api.ts)#ActionWrapper": { "kind": "type", "hash": "f81b73a63967", "refs": ["CommandContext"] },
     "'../api' (apps/cli/src/plugins/api.ts)#AnyCliPlugin": { "kind": "type", "hash": "c2fbbea61fa7", "refs": ["CliPlugin","SharedPlugin"] },
-    "'../api' (apps/cli/src/plugins/api.ts)#ApiClient": { "kind": "interface", "hash": "65f7cc5042f1", "refs": ["ApiResponse","HttpMethod","RequestOptions","UploadFile","UploadOptions"] },
+    "'../api' (apps/cli/src/plugins/api.ts)#ApiClient": { "kind": "interface", "hash": "7d09f4d30b93", "refs": ["ApiResponse","HttpMethod","RequestOptions","UploadFile","UploadOptions"] },
     "'../api' (apps/cli/src/plugins/api.ts)#ApiResponse": { "kind": "interface", "hash": "34875a57207d", "refs": [] },
     "'../api' (apps/cli/src/plugins/api.ts)#CliApiError": { "kind": "class", "hash": "d387ac85557e", "refs": ["CliError"] },
     "'../api' (apps/cli/src/plugins/api.ts)#CliError": { "kind": "class", "hash": "0b8e2f7e7d6e", "refs": [] },
@@ -18,7 +18,7 @@
     "'../api' (apps/cli/src/plugins/api.ts)#EXIT_FORBIDDEN": { "kind": "const", "hash": "1d8ab30b98cb", "refs": [] },
     "'../api' (apps/cli/src/plugins/api.ts)#EXIT_NOT_LOGGED_IN": { "kind": "const", "hash": "21353434c35a", "refs": [] },
     "'../api' (apps/cli/src/plugins/api.ts)#EXIT_OK": { "kind": "const", "hash": "994de5cb3b0e", "refs": [] },
-    "'../api' (apps/cli/src/plugins/api.ts)#FetchLike": { "kind": "type", "hash": "664c69d289ef", "refs": [] },
+    "'../api' (apps/cli/src/plugins/api.ts)#FetchLike": { "kind": "type", "hash": "81fb5baff01e", "refs": [] },
     "'../api' (apps/cli/src/plugins/api.ts)#NotLoggedInError": { "kind": "class", "hash": "8763e52a2f6c", "refs": ["CliError"] },
     "'../api' (apps/cli/src/plugins/api.ts)#OpenLike": { "kind": "type", "hash": "da3f11e363d6", "refs": [] },
     "'../api' (apps/cli/src/plugins/api.ts)#Output": { "kind": "interface", "hash": "75921c5d64d6", "refs": [] },

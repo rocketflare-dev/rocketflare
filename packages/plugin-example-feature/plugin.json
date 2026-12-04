@@ -109,7 +109,7 @@
   },
   "hashes": {
     "@rocketflare/kit-cli/plugins/api#ActionWrapper": "f81b73a63967",
-    "@rocketflare/kit-cli/plugins/api#ApiClient": "65f7cc5042f1",
+    "@rocketflare/kit-cli/plugins/api#ApiClient": "7d09f4d30b93",
     "@rocketflare/kit-cli/plugins/api#ApiResponse": "34875a57207d",
     "@rocketflare/kit-cli/plugins/api#CliPlugin": "73d404a8caee",
     "@rocketflare/kit-cli/plugins/api#Column": "b9a36baaad99",

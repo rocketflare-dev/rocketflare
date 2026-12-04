@@ -16,9 +16,9 @@ Reading it: a path containing `/internal/` is kit-internal (another kit package 
 - [kit-platform-cloudflare](#kit-platform-cloudflare) (21 files)
 - [kit-ui](#kit-ui) (181 files)
 - [kit-sdk](#kit-sdk) (30 files)
-- [kit-cli](#kit-cli) (29 files)
+- [kit-cli](#kit-cli) (28 files)
 - [kit-tools](#kit-tools) (151 files)
-- [kit-testkit](#kit-testkit) (83 files)
+- [kit-testkit](#kit-testkit) (84 files)
 - [kit-evals](#kit-evals) (18 files)
 - [Public subpaths, before and after](#public-subpaths-before-and-after)
 
@@ -1101,7 +1101,7 @@ The CLI framework and the generic commands, as factories the app’s cli.ts asse
 |---|---:|---|
 | `.` | 9 | the program’s parts: context, config file, API client, auth, routes, errors, output, names |
 | `commands/` | 17 | one file per command, named like the command |
-| `plugins/` | 3 | the API and types a plugin’s CLI commands are written against |
+| `plugins/` | 2 | the API and types a plugin’s CLI commands are written against |
 
 <details><summary>Every file</summary>
 
@@ -1133,7 +1133,6 @@ The CLI framework and the generic commands, as factories the app’s cli.ts asse
 | `logger.ts` | `apps/cli/src/utils/logger.ts` | public | `@rocketflare/kit-cli/logger` |
 | `output.ts` | `apps/cli/src/utils/output.ts` | public | `@rocketflare/kit-cli/output` |
 | `plugins/api.ts` | `apps/cli/src/plugins/api.ts` | public | `@rocketflare/kit-cli/plugins/api` |
-| `plugins/testing.ts` | (added) | public | `@rocketflare/kit-cli/plugins/testing` |
 | `plugins/types.ts` | `apps/cli/src/plugins/types.ts` | public | `@rocketflare/kit-cli/plugins/types` |
 | `routes.ts` | `apps/cli/src/routes.ts` | private |  |
 
@@ -1142,10 +1141,6 @@ The CLI framework and the generic commands, as factories the app’s cli.ts asse
 Placements that are a judgement:
 
 - `apps/cli/src/utils/` → `./`: no utils/ folder: logger and output join the program’s parts at the root (10 modules).
-
-Added after the move (no 0.x path):
-
-- `plugins/testing.ts`: a command's in-process test context, public: a domain's or plugin's CLI test uses it instead of copying the kit's helpers.
 
 ## kit-tools
 
@@ -1443,7 +1438,7 @@ What tests are written against: the two front doors (`@testkit/integration`, `@t
 | `conformance/` | 4 | the suites an app runs over its own composition: the database driver, the role matrix, the units’ hooks |
 | `conformance/platform/` | 10 | one suite per platform capability, run over the app’s platform |
 | `conformance/routes/` | 27 | one suite per route contract, run over the app’s routes, and their host *Size: one suite per route contract plus their host, each run by the app’s route conformance test; split, they would be grouped by nothing but count.* |
-| `fixtures/` | 22 | what the app’s own tests build on: the app under test and the units it composes, the database, the Worker bindings’ fakes, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures *Size: every public fixture an app test imports, one module per concern, each its own `fixtures/<name>` entry: a subfolder would rename public entries an app already imports.* |
+| `fixtures/` | 23 | what the app’s own tests build on: the app under test and the units it composes, the database, the Worker bindings’ fakes, sign-in, roles, the platform, requests, AI doubles, plugins, MCP, knowledge facts, the fixture agents and events, the UI fixtures *Size: every public fixture an app test imports, one module per concern, each its own `fixtures/<name>` entry: a subfolder would rename public entries an app already imports.* |
 | `internal/` | 10 | kit-internal modules of the root |
 | `setup/` | 5 | what vitest runs around the tests: the global and per-file setup, which files share a registry, the latency factor, the network guard |
 
@@ -1496,6 +1491,7 @@ What tests are written against: the two front doors (`@testkit/integration`, `@t
 | `fixtures/ai.ts` | `apps/web/tests/helpers/ai.ts` | public | `@rocketflare/kit-testkit/fixtures/ai` |
 | `fixtures/auth.ts` | `apps/web/tests/helpers/auth.ts` | public | `@rocketflare/kit-testkit/fixtures/auth` |
 | `fixtures/bindings.ts` | (added) | public | `@rocketflare/kit-testkit/fixtures/bindings` |
+| `fixtures/cli.ts` | (added) | public | `@rocketflare/kit-testkit/fixtures/cli` |
 | `fixtures/composition.ts` | (added) | public | `@rocketflare/kit-testkit/fixtures/composition` |
 | `fixtures/db.ts` | `apps/web/tests/helpers/db.ts` | public | `@rocketflare/kit-testkit/fixtures/db` |
 | `fixtures/entry-points.ts` | `apps/web/tests/helpers/entry-points.ts` | public | `@rocketflare/kit-testkit/fixtures/entry-points` |
@@ -1544,6 +1540,7 @@ Placements that are a judgement:
 
 Added after the move (no 0.x path):
 
+- `fixtures/cli.ts`: a CLI command's in-process test context, public: a domain's or a plugin's CLI test uses it instead of copying kit-cli's own helpers.
 - `fixtures/agent-runs.ts`: a run of a real agent step by step (start, continue, answer, read back): the public door an app’s agent tests use, where they reached the run engine’s internals.
 - `fixtures/bindings.ts`: the Worker bindings’ in-memory fakes an app test builds its env from, re-exported from the Cloudflare package’s kit-internal module: the public door an app’s tests use.
 - `fixtures/composition.ts`: the units the app under test composes, read from the list it hands the test kit: what an app test and a conformance suite ask before asserting over a unit.
@@ -1598,9 +1595,9 @@ The eval kit the app’s suites (`apps/evals/suites`) run on: targets over the a
 | kit-platform-cloudflare | 10 | 1 | 9 |
 | kit-ui | 120 | 48 | 72 |
 | kit-sdk | 29 | 2 | 25 (+2 new) |
-| kit-cli | 26 | 2 | 23 (+1 new) |
+| kit-cli | 25 | 2 | 23 |
 | kit-tools | 21 | 19 | 0 (+2 new) |
-| kit-testkit | 70 | 22 | 43 (+5 new) |
+| kit-testkit | 71 | 22 | 43 (+6 new) |
 | kit-evals | 3 | 0 | 3 |
 
 <details><summary>kit-contracts</summary>
@@ -2054,7 +2051,6 @@ The eval kit the app’s suites (`apps/evals/suites`) run on: targets over the a
 | `@rocketflare/kit-cli/utils/logger` | `@rocketflare/kit-cli/logger` |
 | `@rocketflare/kit-cli/utils/output` | `@rocketflare/kit-cli/output` |
 | `@rocketflare/kit-cli/plugins/api` | (same) |
-| (added) | `@rocketflare/kit-cli/plugins/testing` |
 | `@rocketflare/kit-cli/plugins/types` | (same) |
 
 </details>
@@ -2136,6 +2132,7 @@ The eval kit the app’s suites (`apps/evals/suites`) run on: targets over the a
 | `@rocketflare/kit-testkit/helpers/ai` | `@rocketflare/kit-testkit/fixtures/ai` |
 | `@rocketflare/kit-testkit/helpers/auth` | `@rocketflare/kit-testkit/fixtures/auth` |
 | (added) | `@rocketflare/kit-testkit/fixtures/bindings` |
+| (added) | `@rocketflare/kit-testkit/fixtures/cli` |
 | (added) | `@rocketflare/kit-testkit/fixtures/composition` |
 | `@rocketflare/kit-testkit/helpers/db` | `@rocketflare/kit-testkit/fixtures/db` |
 | `@rocketflare/kit-testkit/helpers/entry-points` | `@rocketflare/kit-testkit/fixtures/entry-points` |

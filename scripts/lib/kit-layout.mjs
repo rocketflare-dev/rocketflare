@@ -959,10 +959,6 @@ export const LAYOUT = Object.freeze({
     ],
     large: {},
     single: {},
-    added: {
-      'plugins/testing.ts':
-        "a command's in-process test context, public: a domain's or plugin's CLI test uses it instead of copying the kit's helpers",
-    },
   },
 
   'kit-tools': {
@@ -1264,6 +1260,8 @@ export const LAYOUT = Object.freeze({
     },
     single: {},
     added: {
+      'fixtures/cli.ts':
+        "a CLI command's in-process test context, public: a domain's or a plugin's CLI test uses it instead of copying kit-cli's own helpers",
       'fixtures/agent-runs.ts':
         'a run of a real agent step by step (start, continue, answer, read back): the public door an app’s agent tests use, where they reached the run engine’s internals',
       'fixtures/bindings.ts':

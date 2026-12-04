@@ -1,9 +1,9 @@
 /**
  * The example sales domain's `leads` command, run in-process against a recorded answer: a domain's
- * CLI test is written with the kit's test context (`@rocketflare/kit-cli/plugins/testing`), not a
+ * CLI test is written with the kit's test context (`@rocketflare/kit-testkit/fixtures/cli`), not a
  * copy of the kit's own helpers.
  */
-import { commandTestContext, jsonResponse } from '@rocketflare/kit-cli/plugins/testing'
+import { commandTestContext, jsonResponse } from '@rocketflare/kit-testkit/fixtures/cli'
 import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
 import { runLeadsList } from './index'

@@ -1,5 +1,5 @@
 /**
- * Testing a command in-process, as the kit tests its own: a context that is logged in, whose
+ * Testing a CLI command in-process, as kit-cli tests its own: a context that is logged in, whose
  * `fetch` answers from a table of routes and records every call, and whose output and log are kept
  * in memory. A domain's or a plugin's CLI test imports this instead of copying the kit's helpers.
  *
@@ -17,15 +17,15 @@
 import { randomUUID } from 'node:crypto'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
+import { type CliNames, envNames } from '@rocketflare/kit-cli/cli-names'
+import { createConfigStore } from '@rocketflare/kit-cli/config'
+import type { CommandContext } from '@rocketflare/kit-cli/context'
+import { createMemoryLogger } from '@rocketflare/kit-cli/logger'
+import { createMemoryOutput } from '@rocketflare/kit-cli/output'
+import type { FetchLike } from '@rocketflare/kit-cli/plugins/api'
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
-import type { FetchLike } from '../api'
-import { type CliNames, envNames } from '../cli-names'
-import { createConfigStore } from '../config'
-import type { CommandContext } from '../context'
-import { createMemoryLogger } from '../logger'
-import { createMemoryOutput } from '../output'
 
-export type { FetchLike } from '../api'
+export type { FetchLike } from '@rocketflare/kit-cli/plugins/api'
 
 /** One route's answer, from the request's URL and init. */
 export type Route = (url: URL, init: RequestInit) => Response | Promise<Response>

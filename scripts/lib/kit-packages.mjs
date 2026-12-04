@@ -1258,8 +1258,6 @@ const CLI_ENTRIES = Object.freeze([
   // are built from.
   'plugins/api',
   'plugins/types',
-  // A command's in-process test context: what a domain's or a plugin's CLI test is written with.
-  'plugins/testing',
   // The program's parts the app's `cli.ts` assembles: context, config, errors, output, names.
   'cli-names',
   'config',
@@ -1371,6 +1369,7 @@ const TESTKIT_ENTRIES = Object.freeze([
   'fixtures/ai',
   'fixtures/auth',
   'fixtures/bindings',
+  'fixtures/cli',
   'fixtures/composition',
   'fixtures/db',
   'fixtures/entry-points',

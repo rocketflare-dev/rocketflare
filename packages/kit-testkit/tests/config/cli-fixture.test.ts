@@ -1,16 +1,24 @@
 /**
- * `@rocketflare/kit-cli/plugins/testing`, the test context a domain's or a plugin's CLI test is
+ * `@rocketflare/kit-testkit/fixtures/cli`, the test context a domain's or a plugin's CLI test is
  * written with: logged in from its own environment (no file read or written), its fetch answering
  * by pathname and recording each call, output and log in memory; logged out, `requireClient`
  * refuses as the CLI does.
  */
 import { existsSync } from 'node:fs'
+import { EXIT_NOT_LOGGED_IN, exitCodeFor } from '@rocketflare/kit-cli/errors'
+import { requireClient } from '@rocketflare/kit-cli/plugins/api'
 import { contracts } from '@rocketflare/shared/contracts'
 import { describe, expect, it } from 'vitest'
-import { EXIT_NOT_LOGGED_IN, exitCodeFor } from '../../src/errors'
-import { requireClient } from '../../src/plugins/api'
-import { commandTestContext, jsonResponse, TEST_CLI_NAMES } from '../../src/plugins/testing'
-import { captureError } from './helpers'
+import { commandTestContext, jsonResponse, TEST_CLI_NAMES } from '../../src/fixtures/cli'
+
+async function captureError(promise: Promise<unknown>): Promise<any> {
+  try {
+    await promise
+  } catch (error) {
+    return error
+  }
+  throw new Error('expected promise to reject')
+}
 
 describe('commandTestContext', () => {
   it('is logged in, answers from its routes, records the call and keeps the output', async () => {
