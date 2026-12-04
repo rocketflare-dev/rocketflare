@@ -10,7 +10,7 @@ import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   applyFilePatch,
-  applyFilePatchMoved,
+  applyFilePatchAcross,
   createFilePatch,
   formatPatch,
   isBinary,
@@ -244,61 +244,56 @@ describe('writing a patch (kit:own <package> patch --save)', () => {
   })
 })
 
-describe('applying a part whose hunks moved (what an upgrade re-applies a patch with)', () => {
+describe('carrying a part across a release (what an upgrade re-applies a patch with)', () => {
   const lines = (n: number, tag = 'l') => Array.from({ length: n }, (_, i) => `${tag}${i + 1}\n`)
   const base = lines(20).join('')
   const edited = base.replace('l10\n', 'ten\n')
-  const part = () => {
-    const parsed = parsePatch(createFilePatch('packages/kit-x/f.ts', base, edited))
+  const partOf = (from: string, to: string) => {
+    const parsed = parsePatch(createFilePatch('packages/kit-x/f.ts', from, to))
     if ('error' in parsed) throw new Error(parsed.error)
     return parsed.files[0] as NonNullable<(typeof parsed.files)[0]>
   }
+  const part = () => partOf(base, edited)
 
-  it('applies where the header says, offset 0', () => {
-    expect(applyFilePatchMoved(base, part())).toEqual({ text: edited, offsets: [0] })
+  it('a file the release did not change: applied where the header says, offset 0', () => {
+    expect(applyFilePatchAcross(base, base, part())).toEqual({ text: edited, offsets: [0] })
   })
 
-  it('follows lines added above the hunk, and reports how far it moved', () => {
+  it('follows lines the release added or removed above the hunk, and reports how far it moved', () => {
     const moved = `${lines(3, 'new').join('')}${base}`
-    expect(applyFilePatchMoved(moved, part())).toEqual({
+    expect(applyFilePatchAcross(base, moved, part())).toEqual({
       text: `${lines(3, 'new').join('')}${edited}`,
       offsets: [3],
     })
-    // Lines removed above move it the other way.
-    expect(applyFilePatchMoved(base.replace('l1\nl2\n', ''), part())).toMatchObject({
+    expect(applyFilePatchAcross(base, base.replace('l1\nl2\n', ''), part())).toMatchObject({
       offsets: [-2],
     })
   })
 
-  it('matches exactly, never with fuzz: one changed context line and the hunk matches nowhere', () => {
-    const r = applyFilePatchMoved(base.replace('l9\n', 'l9 changed\n'), part())
-    expect(r).toEqual({
-      error: 'hunk 1 of 1 match nowhere',
-      failed: [{ hunk: 1, header: '@@ -7,7 +7,7 @@', at: 7 }],
-    })
+  it('fails when the release changed a line the hunk reads, never fuzzing', () => {
+    const r = applyFilePatchAcross(base, base.replace('l9\n', 'l9 changed\n'), part())
+    expect(r).toMatchObject({ failed: [{ hunk: 1, header: '@@ -7,7 +7,7 @@', at: 7 }] })
+    expect('error' in r && r.error).toMatch(/the release changed or removed the lines it needs/)
   })
 
-  it('takes the nearest match, the earlier on a tie', () => {
-    // The hunk's lines twice, 3 lines before and 3 after where the header says.
-    const block = base.split('\n').slice(6, 13).join('\n')
-    const twice = `${lines(3, 'a').join('')}${block}\n${lines(6, 'b').join('')}${block}\n`
-    const parsed = parsePatch(
-      createFilePatch(
-        'f.ts',
-        `${lines(6, 'x').join('')}${block}\n`,
-        `${lines(6, 'x').join('')}${block.replace('l10', 'ten')}\n`
-      )
-    )
-    if ('error' in parsed) throw new Error(parsed.error)
-    const r = applyFilePatchMoved(twice, parsed.files[0] as never)
-    expect(r).toMatchObject({ offsets: [-3] })
-    expect('text' in r && r.text.indexOf('ten')).toBe(twice.indexOf('l10'))
+  it('a block that appears twice: the hunk stays on its own copy, wherever the other one lands', () => {
+    // The patch edits the SECOND of two identical blocks. The release adds lines at the top, so
+    // the FIRST block now sits nearer the hunk's old line: a search would have picked it.
+    const block = lines(9, 'step').join('')
+    const file = `// one\n${block}// two\n${block}// three\n`
+    const at = file.lastIndexOf('step5\n')
+    const mine = `${file.slice(0, at)}step50\n${file.slice(at + 'step5\n'.length)}`
+    const top = lines(12, 'new').join('')
+    const r = applyFilePatchAcross(file, `${top}${file}`, partOf(file, mine))
+    expect(r).toEqual({ text: `${top}${mine}`, offsets: [12] })
   })
 
-  it('reverses: the patched text back to the release', () => {
-    expect(applyFilePatchMoved(edited, part(), { reverse: true })).toEqual({
-      text: base,
-      offsets: [0],
-    })
+  it('a hunk whose lines the release removed fails, even if the same lines remain elsewhere', () => {
+    const block = lines(9, 'step').join('')
+    const file = `// one\n${block}// two\n${block}// three\n`
+    const at = file.lastIndexOf('step5\n')
+    const mine = `${file.slice(0, at)}step50\n${file.slice(at + 'step5\n'.length)}`
+    const r = applyFilePatchAcross(file, `// one\n${block}// three\n`, partOf(file, mine))
+    expect(r).toMatchObject({ failed: [{ hunk: 1 }] })
   })
 })

@@ -108,6 +108,22 @@ describe('the tamper case', () => {
     )
   })
 
+  it('reports a file git ignores inside a package (it could shadow a module), not build output', () => {
+    // `alpha.ts` beside a shipped `alpha.tsx` would be resolved first; an ignore rule hides it from
+    // `git status`, not from the checks.
+    const t = sealedTree()
+    t.write('.gitignore', 'node_modules/\n**/dist/\n*.log\npackages/kit-alpha/src/shadow/\n')
+    t.git('add', '.gitignore')
+    t.git('commit', '-qm', 'ignore')
+    t.write('packages/kit-alpha/src/shadow/alpha.ts', 'export const alpha = 1\n')
+    t.write('packages/kit-alpha/dist/index.js', 'built\n')
+    t.write('packages/kit-alpha/node_modules/x/index.js', 'dep\n')
+    t.write('packages/kit-alpha/debug.log', 'log\n')
+    expect(differences(verifyTree(t.root))).toEqual([
+      'extra packages/kit-alpha/src/shadow/alpha.ts',
+    ])
+  })
+
   it('reports a package folder removed entirely as one difference', () => {
     const t = sealedTree()
     rmSync(path.join(t.root, 'packages/kit-alpha'), { recursive: true })
@@ -192,6 +208,10 @@ describe('dependencies (check 4)', () => {
       },
     ])
     expect(renderReport(report)).toContain('kit-alpha: hono 4.14.0, the release has 4.13.16')
+    // The exact command that resolves it to the release's version, leaving package.json shipped.
+    expect(renderReport(report)).toContain(
+      'pnpm --filter ./packages/kit-alpha update hono@4.13.16 && git checkout -- packages/kit-alpha/package.json && pnpm install'
+    )
   })
 
   it('accepts it when the app overrides it, in .rocketflare.json or pnpm-workspace.yaml', () => {
@@ -285,6 +305,19 @@ describe('ownership (checks 2 and 3)', () => {
     expect(differences(report)).toEqual([])
     expect(report.exitCode).toBe(EXIT.clean)
     expect(report.packages?.find(p => p.id === 'kit-alpha')?.state).toBe('patched')
+  })
+
+  it('refuses a patch with a part that climbs out of its package, never skipping it', () => {
+    const t = patched(t =>
+      t.write(ALPHA, "export const alpha = 'patched'\nexport const beta = 'b'\n")
+    )
+    const patch = readFileSync(path.join(t.root, 'patches/kit-alpha.patch'), 'utf8')
+    const climbing = 'packages/kit-alpha/../../evil.txt'
+    t.write(
+      'patches/kit-alpha.patch',
+      `${patch}diff --git a/${climbing} b/${climbing}\nnew file mode 100644\n--- /dev/null\n+++ b/${climbing}\n@@ -0,0 +1 @@\n+x\n`
+    )
+    expect(differences(verifyTree(t.root))).toEqual(['patch-unreadable patches/kit-alpha.patch'])
   })
 
   it('fails a patched package edited beyond its patch, and one whose patch is gone', () => {

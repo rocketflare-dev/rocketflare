@@ -268,6 +268,16 @@ export function verifyReleaseTree(dir, files, { version = null } = {}) {
       `${RELEASE_MANIFEST} names release ${manifest.kit?.version ?? 'none'}, not the tag ${version}`
     )
   }
+  // Two paths one case-insensitive disk (macOS, Windows) cannot hold apart.
+  const folded = new Map()
+  for (const rel of files) {
+    const key = rel.normalize('NFC').toLowerCase()
+    if (folded.has(key)) {
+      problems.push(
+        `${folded.get(key)} and ${rel} differ only by case: a checkout on macOS or Windows holds one of them`
+      )
+    } else folded.set(key, rel)
+  }
   const inTree = {}
   for (const rel of files) {
     const parts = rel.split('/')

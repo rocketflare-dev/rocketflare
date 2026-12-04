@@ -14,7 +14,7 @@ import {
   buildReleaseManifest,
   formatReleaseManifest,
 } from '../../../../packages/kit-tools/src/upgrade/release-manifest.mjs'
-import { untrackedPackageFiles } from '../../../../scripts/release.mjs'
+import { renamedByCaseSince, untrackedPackageFiles } from '../../../../scripts/release.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 const UPGRADE = path.join(REPO_ROOT, 'packages/kit-tools/bin/upgrade.mjs')
@@ -60,6 +60,19 @@ describe('the release hand-off', () => {
     writeFileSync(path.join(dir, 'packages/kit-alpha/src/new.ts'), 'export const n = 1\n')
     writeFileSync(path.join(dir, 'docs.md'), 'not a package file\n')
     expect(untrackedPackageFiles(dir)).toEqual(['packages/kit-alpha/src/new.ts'])
+  })
+
+  it('names a file renamed by case only since the previous tag: no app on macOS could take it', () => {
+    const dir = tree(FILES)
+    git(dir, 'add', '-A')
+    git(dir, 'commit', '-q', '-m', 'kit')
+    git(dir, 'tag', '1.0.0')
+    expect(renamedByCaseSince('1.0.0', dir)).toEqual([])
+    git(dir, 'mv', 'packages/kit-alpha/src/a.ts', 'packages/kit-alpha/src/A.ts')
+    expect(renamedByCaseSince('1.0.0', dir)).toEqual([
+      ['packages/kit-alpha/src/a.ts', 'packages/kit-alpha/src/A.ts'],
+    ])
+    expect(renamedByCaseSince('no-such-tag', dir)).toEqual([])
   })
 
   it('--verify-release passes a committed tree that matches its manifest, and fails one that does not', () => {

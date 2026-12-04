@@ -152,60 +152,69 @@ export function applyFilePatch(text, filePart, { reverse = false } = {}) {
 }
 
 /**
- * Apply one file part to `text` the way `git apply` does with no fuzz: every line of every hunk
- * (its context and the lines it removes) must match exactly, but a hunk may sit at another line
- * than its header says, as long as it stays after the hunk before it. The nearest match to the
- * header's line wins, earlier on a tie. This is what an upgrade re-applies a recorded patch with:
- * a release that adds lines above a hunk moves it without changing it.
+ * Carry one file part across a release: the part applies to `baseText` exactly (it was made, or
+ * last saved, against it), and the release turned `baseText` into `targetText`. Each hunk goes to
+ * where the release's own edit script moved its lines: every line the hunk reads (its context and
+ * the lines it removes) must be one the release kept, in one run, and the hunk lands on the same
+ * lines in `targetText`. A hunk is never searched for, so a block of lines that appears twice
+ * cannot pull it to the wrong copy, and one whose lines the release changed or removed fails: the
+ * release and the patch changed the same place. Lines added or removed above a hunk move it; the
+ * distance is reported.
  *
  * `{ text, offsets }` (each hunk's distance from its header's line), or `{ error, failed }` naming
- * every hunk that matches nowhere: `[{ hunk, header, at }]`, `header` as the patch writes it.
+ * every hunk that cannot be carried: `[{ hunk, header, at }]`, `header` as the patch writes it.
  */
-export function applyFilePatchMoved(text, filePart, { reverse = false } = {}) {
-  const source = splitLines(text)
-  const from = reverse ? '+' : '-'
-  const to = reverse ? '-' : '+'
+export function applyFilePatchAcross(baseText, targetText, filePart) {
+  const header = h => `@@ -${h.oldStart},${h.oldLines} +${h.newStart},${h.newLines} @@`
+  if (baseText === targetText) {
+    const same = applyFilePatch(targetText, filePart)
+    if (!('error' in same)) return { text: same.text, offsets: filePart.hunks.map(() => 0) }
+  }
+  const before = splitLines(baseText)
+  const after = splitLines(targetText)
+  // Where the release put each line it kept: base line index → target line index, -1 if changed.
+  const kept = new Int32Array(before.length + 1).fill(-1)
+  let i = 0
+  let j = 0
+  for (const step of editScript(before, after)) {
+    if (step.op === ' ') {
+      kept[i] = j
+      i += 1
+      j += 1
+    } else if (step.op === '-') i += 1
+    else j += 1
+  }
+  kept[before.length] = after.length
   const out = []
   const offsets = []
   const failed = []
   let cursor = 0
   for (const [n, hunk] of filePart.hunks.entries()) {
-    const start = reverse ? hunk.newStart : hunk.oldStart
-    const count = reverse ? hunk.newLines : hunk.oldLines
-    const want = count === 0 ? start : start - 1
-    const expected = hunk.lines.filter(l => l.op !== to).map(l => l.text)
-    const matchesAt = at => {
-      if (at < cursor || at + expected.length > source.length) return false
-      for (let k = 0; k < expected.length; k += 1) if (source[at + k] !== expected[k]) return false
-      return true
+    const want = hunk.oldLines === 0 ? hunk.oldStart : hunk.oldStart - 1
+    const expected = hunk.lines.filter(l => l.op !== '+').map(l => l.text)
+    // A hunk with no old lines (an insert with no context) is placed before the line it names.
+    let at = want >= 0 && want <= before.length ? kept[want] : -1
+    if (expected.length === 0 && at === -1 && want === 0) at = 0
+    let fits = at >= cursor && at + expected.length <= after.length
+    for (let k = 0; fits && k < expected.length; k += 1) {
+      fits = kept[want + k] === at + k && after[at + k] === expected[k]
     }
-    let found = -1
-    // A hunk with no old lines (a new file, or an insert with no context) only fits where it says.
-    const reach = expected.length === 0 ? 0 : source.length
-    for (let d = 0; d <= reach && found === -1; d += 1) {
-      if (matchesAt(want - d)) found = want - d
-      else if (d > 0 && matchesAt(want + d)) found = want + d
-    }
-    if (found === -1) {
-      failed.push({
-        hunk: n + 1,
-        header: `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`,
-        at: start,
-      })
+    if (!fits) {
+      failed.push({ hunk: n + 1, header: header(hunk), at: hunk.oldStart })
       continue
     }
-    out.push(...source.slice(cursor, found))
-    out.push(...hunk.lines.filter(l => l.op !== from).map(l => l.text))
-    offsets.push(found - want)
-    cursor = found + expected.length
+    out.push(...after.slice(cursor, at))
+    out.push(...hunk.lines.filter(l => l.op !== '-').map(l => l.text))
+    offsets.push(at - want)
+    cursor = at + expected.length
   }
   if (failed.length > 0) {
     return {
-      error: `hunk${failed.length > 1 ? 's' : ''} ${failed.map(f => f.hunk).join(', ')} of ${filePart.hunks.length} match nowhere`,
+      error: `hunk${failed.length > 1 ? 's' : ''} ${failed.map(f => f.hunk).join(', ')} of ${filePart.hunks.length}: the release changed or removed the lines ${failed.length > 1 ? 'they need' : 'it needs'}`,
       failed,
     }
   }
-  out.push(...source.slice(cursor))
+  out.push(...after.slice(cursor))
   return { text: out.join(''), offsets }
 }
 

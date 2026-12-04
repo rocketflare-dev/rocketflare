@@ -392,18 +392,24 @@ export function inNamespace(unit, table) {
  */
 const normRepo = repo =>
   typeof repo === 'string' ? repo.replace(/\.git$/, '').replace(/\/$/, '') : null
+/** A repository URL's last path segment: `https://github.com/o/rocketflare.git` → `rocketflare`. */
+const repoName = repo => normRepo(repo)?.split(/[/:]/).filter(Boolean).at(-1) ?? null
 
 export function exampleIdsOf(manifest) {
   const kitRepo = manifest?.kit?.repo ?? null
+  const kitName = manifest?.kit?.name ?? null
   const norm = normRepo
   const ids = new Set()
   for (const s of manifest?.surfaces ?? []) {
     if (s.kind === 'example') ids.add(s.id)
+    // The kit's vendored plugin names the kit's repository with no subfolder. An app may point
+    // `kit.repo` at a mirror of the kit afterwards, so the repository's name (the kit's, which the
+    // rename never changes) counts as well as the URL.
     if (
       s.kind === 'plugin' &&
       s.source &&
-      norm(s.source.repo) === norm(kitRepo) &&
-      !s.source.subdir
+      !s.source.subdir &&
+      (norm(s.source.repo) === norm(kitRepo) || (kitName && repoName(s.source.repo) === kitName))
     ) {
       ids.add(s.id)
     }

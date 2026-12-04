@@ -7,7 +7,15 @@
  * between calls, `git status` at Stop, the lint reading the file from disk.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import {
+  cpSync,
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
@@ -113,6 +121,23 @@ describe('the guard in a renamed copy', () => {
       expect(reason).toContain('pnpm kit:own kit-core eject --reason "…"')
       expect(reason).toContain('tenantIsolation()')
     }
+  })
+
+  it('refuses the same edit however the path is spelled: `..`, a symlink into the package, another case', () => {
+    symlinkSync(path.join(copy, 'packages/kit-core/src'), path.join(copy, 'apps/web/src/core-link'))
+    const deny = (file: string) =>
+      hook({
+        hook_event_name: 'PreToolUse',
+        tool_name: 'Edit',
+        tool_input: { file_path: file, old_string: 'a', new_string: 'b' },
+      })?.hookSpecificOutput?.permissionDecision
+    expect(deny(path.join(copy, 'apps/../packages/kit-core/src/db/client.ts'))).toBe('deny')
+    expect(deny(path.join(copy, 'apps/web/src/core-link/db/client.ts'))).toBe('deny')
+    expect(deny(path.join(copy, 'apps/web/src/core-link/db/new.ts'))).toBe('deny')
+    // On a case-insensitive disk (macOS, Windows) `Packages/Kit-Core` is the package.
+    const folded = path.join(copy, 'Packages/Kit-Core/src/db/client.ts')
+    if (existsSync(folded)) expect(deny(folded)).toBe('deny')
+    rmSync(path.join(copy, 'apps/web/src/core-link'))
   })
 
   it('is silent for a package ownership opens for a patch', () => {

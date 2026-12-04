@@ -86,7 +86,9 @@ describe('refusals', () => {
     expect(r.out).toContain(
       "the patch patches/kit-alpha.patch does not apply to release 1.0.1's kit-alpha"
     )
-    expect(r.out).toContain('packages/kit-alpha/src/alpha.ts: hunk 1 of 1 match nowhere')
+    expect(r.out).toContain(
+      'packages/kit-alpha/src/alpha.ts: hunk 1 of 1: the release changed or removed the lines it needs'
+    )
     expect(r.out).toContain('hunk 1 @@ -2,7 +2,7 @@')
     expect(r.out).toContain('pnpm kit:own kit-alpha release --apply')
     expect(r.plan.status).toBe('refused')

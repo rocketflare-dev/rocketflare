@@ -68,4 +68,5 @@ export interface VerifyReport {
 export function verifyTree(root: string, options?: { lister?: 'git' | 'walk' }): VerifyReport
 export function waysOut(pkg: PackageReport): { way: string; command: string }[]
 export function renderReport(report: VerifyReport): string
+export function pinCommand(d: DependencyDifference): string
 export function saveLock(root: string, report: VerifyReport): { written: string } | { error: string }

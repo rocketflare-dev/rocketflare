@@ -109,6 +109,7 @@ import {
   sectionOf,
   VERSION_RE,
 } from '../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
+import { caseOnlyRenames } from '../packages/kit-tools/src/upgrade/upgrade-plan.mjs'
 import { ciPluginEntries, readCiPlugins } from './default-plugins.mjs'
 import { writeReleaseManifest } from './kit-manifest.mjs'
 import { ledgerGate, noteExports, withExports } from './lib/ledger-diff.mjs'
@@ -835,6 +836,25 @@ export function untrackedPackageFiles(repoRoot) {
   return out.split('\0').filter(Boolean).sort()
 }
 
+/** `[from, to]` for each file renamed by case only between the tag `previous` and the index. */
+export function renamedByCaseSince(previous, repoRoot) {
+  const list = args =>
+    execFileSync('git', ['-c', 'core.quotePath=false', ...args], {
+      cwd: repoRoot,
+      encoding: 'utf8',
+    })
+      .split('\0')
+      .filter(Boolean)
+  try {
+    return caseOnlyRenames(
+      list(['ls-tree', '-r', '-z', '--name-only', previous]),
+      list(['ls-files', '-z'])
+    )
+  } catch {
+    return [] // no such tag here (a test's scratch tree): nothing to compare
+  }
+}
+
 async function main(argv) {
   const { root: repoRoot, rest, error } = resolveRepoRoot(argv)
   if (error) {
@@ -1192,6 +1212,17 @@ async function main(argv) {
   // the tag holds only what is committed. An untracked file there would make the release fail its
   // own manifest, and every upgrade to it refuse.
   const untracked = ctx.kind === 'kit' ? untrackedPackageFiles(repoRoot) : []
+  // A file renamed by case only is no change to git on macOS or Windows, so an app there cannot
+  // take it: every upgrade to the release would refuse.
+  const renamedByCase =
+    ctx.kind === 'kit' && jobs[0]?.previous ? renamedByCaseSince(jobs[0].previous, repoRoot) : []
+  if (renamedByCase.length > 0) {
+    warn(
+      `error: files renamed by case only since ${jobs[0].previous}, which an upgrade on a case-insensitive disk refuses. Give each a new name:`,
+      ...renamedByCase.map(([from, to]) => `  ${from} → ${to}`)
+    )
+    return 1
+  }
   if (untracked.length > 0) {
     warn(
       'error: untracked files under packages/kit-*: release.json would list them and the tag would not hold them. Commit or delete them first:',

@@ -31,6 +31,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node
 import path from 'node:path'
 import { formatWritten, runBiome } from '../gate/biome-run.mjs'
 import { testTiers, writtenFormEdits } from '../gate/test-tiers.mjs'
+import { containedPath, writePathProblem } from '../repository/repo-paths.mjs'
 import {
   appPathProblem,
   convertLocalEdits,
@@ -50,6 +51,7 @@ import {
   hashSealedFiles,
   isKitRepository,
   KIT_MANIFEST,
+  kitManifestProblem,
   LOCK_FILE,
   listSealedFiles,
   PACKAGES_DIR,
@@ -139,6 +141,24 @@ export function exportsOf(pkg, file) {
           subpath.split('/').includes('internal') || file.split('/').includes('internal')
         out.push({ subpath, tier: internal ? 'kit-internal' : 'public' })
       }
+    } else if (target && typeof target === 'object') {
+      for (const value of Object.values(target)) visit(subpath, value)
+    }
+  }
+  const exp = pkg?.exports
+  if (typeof exp === 'string') visit('.', exp)
+  else if (exp && typeof exp === 'object') for (const [k, v] of Object.entries(exp)) visit(k, v)
+  return out
+}
+
+/** Every public export of a package that names one file: `[{ subpath, file }]`. */
+function publicEntries(pkg) {
+  const out = []
+  const visit = (subpath, target) => {
+    if (typeof target === 'string') {
+      const file = target.replace(/^\.\//, '')
+      if (!subpath.split('/').includes('internal') && !file.split('/').includes('internal'))
+        out.push({ subpath, file })
     } else if (target && typeof target === 'object') {
       for (const value of Object.values(target)) visit(subpath, value)
     }
@@ -301,6 +321,8 @@ export function ownContext(root) {
   const kitManifest = readKitManifest(root)
   if (!kitManifest)
     return { error: `${KIT_MANIFEST} is missing or unreadable: this is not a copy of the kit` }
+  const unreadable = kitManifestProblem(kitManifest)
+  if (unreadable) return { error: unreadable }
   if (isKitRepository(kitManifest)) {
     return {
       error: `this is the kit repository (${KIT_MANIFEST} \`app\` is null): its packages are edited in place, so there is nothing to own. kit:own runs in an app.`,
@@ -542,7 +564,7 @@ function planPatchOpen(ctx, plan, id, request) {
 
 /** The package's differences from the release: `[{ file, kind: changed|missing|extra }]`. */
 function packageDifferences(ctx, id) {
-  const listing = listSealedFiles(ctx.root)
+  const listing = listSealedFiles(ctx.root, { ignored: true })
   const tree =
     hashSealedFiles(ctx.root, {
       lister: listing.lister,
@@ -575,9 +597,10 @@ function savedPatch(ctx, id) {
 }
 
 function recoverAdvice(ctx, rels) {
+  const version = ctx.release.kit?.version ?? '<version>'
   return [
     `git log --oneline -- ${rels[0]}   (find a commit where the file is the release's, then: git checkout <commit> -- <file>)`,
-    `or fetch the kit at v${ctx.release.kit?.version ?? '<version>'} and copy the file from it`,
+    `or run \`pnpm kit:upgrade --to ${version}\` once (it fetches release ${version} into .upgrade/${version}/tree/, where kit:own finds the file), or copy the file from the kit's tag ${version}`,
   ]
 }
 
@@ -895,6 +918,34 @@ function planCopyOut(ctx, plan, piece, request) {
       patchInstead
     )
   }
+  const linked = writePathProblem(ctx.root, to)
+  if (linked) return refuse(plan, `--to ${to}: it ${linked}`)
+  // Public entries that re-export the module (a barrel): an app file importing one of them keeps
+  // the package's module, since only imports naming the module itself move to the copy.
+  const barrelNames = []
+  for (const entry of publicEntries(pkg)) {
+    if (entry.file === file || !files.has(entry.file)) continue
+    let body
+    try {
+      body = readFileSync(path.join(ctx.root, PACKAGES_DIR, id, entry.file), 'utf8')
+    } catch {
+      continue
+    }
+    if (
+      specifiers(body).some(
+        sp => sp.spec.startsWith('.') && resolveRelative(files, entry.file, sp.spec) === file
+      )
+    ) {
+      barrelNames.push(specifierOf(pkg.name, entry.subpath))
+    }
+  }
+  const throughBarrel = barrelNames.length
+    ? appSourceFiles(ctx.root).filter(rel =>
+        specifiers(readFileSync(path.join(ctx.root, rel), 'utf8')).some(sp =>
+          barrelNames.includes(sp.spec)
+        )
+      )
+    : []
   const destAbs = path.join(ctx.root, to)
   const destText = Buffer.from(text, 'utf8')
   const copyExists = existsSync(destAbs)
@@ -929,6 +980,11 @@ function planCopyOut(ctx, plan, piece, request) {
     importers: importers.map(i => i.path),
     specifiers: names,
   }
+  if (throughBarrel.length) {
+    plan.notes.push(
+      `${throughBarrel.length} app file(s) import it through ${barrelNames.join(', ')}, which re-export${barrelNames.length === 1 ? 's' : ''} the package's own ${file}: they keep the package's module until their imports name the copy: ${throughBarrel.slice(0, 5).join(', ')}${throughBarrel.length > 5 ? ', …' : ''}`
+    )
+  }
   plan.notes.push(
     `${id} stays sealed; other kit packages keep importing their own ${file}.`,
     `An upgrade never touches ${to}; it reports when the release changes ${PACKAGES_DIR}/${key}, with the diff.`
@@ -957,7 +1013,7 @@ function planRelease(ctx, plan, piece, request) {
     )
     return finish(ctx, plan, changed)
   }
-  if (record.mode === 'eject') return planReleaseEject(ctx, plan, key)
+  if (record.mode === 'eject') return planReleaseEject(ctx, plan, key, request)
   return planReleasePatch(ctx, plan, key, request)
 }
 
@@ -997,9 +1053,19 @@ function diffFromRelease(ctx, id, differences, limit = 200) {
   }
 }
 
-function planReleaseEject(ctx, plan, id) {
+function planReleaseEject(ctx, plan, id, request) {
   const { differences } = packageDifferences(ctx, id)
-  if (differences.length) {
+  if (differences.length && request.discard) {
+    // The app's changes go: every differing file back to the release's bytes, then sealed.
+    const unknown = restoreReleaseBytes(ctx, plan, id, differences, new Map())
+    if (unknown.length) {
+      return refuse(
+        plan,
+        `the release's bytes of ${unknown.join(', ')} are not here: not in this app's git history, not in a kit mirror`,
+        recoverAdvice(ctx, unknown)
+      )
+    }
+  } else if (differences.length) {
     const diff = diffFromRelease(ctx, id, differences)
     plan.diff = diff.text
     return refuse(
@@ -1007,12 +1073,12 @@ function planReleaseEject(ctx, plan, id) {
       `${id} differs from release ${ctx.release.kit?.version ?? '?'} in ${differences.length} file(s), so it cannot be sealed again:\n${differences.map(d => `  ${d.kind} ${PACKAGES_DIR}/${id}/${d.file}`).join('\n')}${diff.unknown.length ? `\n(no shipped bytes here to diff: ${diff.unknown.join(', ')})` : ''}`,
       [
         `keep the changes as a patch instead: pnpm kit:own ${id} patch --reason "…", then pnpm kit:own ${id} patch --save`,
-        `or put the release's bytes back (git checkout <a commit where it was sealed> -- ${PACKAGES_DIR}/${id}), then release again`,
+        `or drop them and seal it as release ${ctx.release.kit?.version ?? '?'} has it: pnpm kit:own ${id} release --discard`,
       ]
     )
   }
   const changed = setRecord(ctx, plan, id, null)
-  plan.summary = `seal ${id} again: it is the release's bytes`
+  plan.summary = `seal ${id} again: ${differences.length ? `its ${differences.length} changed file(s) put back to` : 'it is'} the release's bytes`
   planTiers(ctx, plan)
   plan.notes.push(
     `kit:verify checks ${id} again, the guard refuses edits to it, and its tests leave the gate.`
@@ -1047,30 +1113,7 @@ function planReleasePatch(ctx, plan, id, request) {
       ]
     )
   }
-  const unknown = []
-  for (const d of differences) {
-    const rel = `${PACKAGES_DIR}/${id}/${d.file}`
-    const expected = ctx.release.packages[id].files[d.file] ?? null
-    if (!expected) {
-      plan.ops.deletes.push(rel)
-      plan.writes.push({ path: rel, action: 'delete', why: 'not in the release' })
-      continue
-    }
-    const bytes = shippedBytes(ctx.root, rel, expected, {
-      part: saved.parts.get(d.file) ?? null,
-      version: ctx.release.kit?.version,
-    })
-    if (!bytes) {
-      unknown.push(rel)
-      continue
-    }
-    plan.ops.files.push({ path: rel, bytes })
-    plan.writes.push({
-      path: rel,
-      action: d.kind === 'missing' ? 'create' : 'write',
-      why: "the release's bytes",
-    })
-  }
+  const unknown = restoreReleaseBytes(ctx, plan, id, differences, saved.parts)
   if (unknown.length) {
     return refuse(
       plan,
@@ -1100,6 +1143,39 @@ function planReleasePatch(ctx, plan, id, request) {
   return finish(ctx, plan, changed)
 }
 
+/**
+ * Plan each differing file of a package back to the release's bytes (a file the release does not
+ * have is deleted). `parts` are the saved patch's parts by file, for finding the shipped bytes.
+ * Returns the paths whose shipped bytes are not here.
+ */
+function restoreReleaseBytes(ctx, plan, id, differences, parts) {
+  const unknown = []
+  for (const d of differences) {
+    const rel = `${PACKAGES_DIR}/${id}/${d.file}`
+    const expected = ctx.release.packages[id].files[d.file] ?? null
+    if (!expected) {
+      plan.ops.deletes.push(rel)
+      plan.writes.push({ path: rel, action: 'delete', why: 'not in the release' })
+      continue
+    }
+    const bytes = shippedBytes(ctx.root, rel, expected, {
+      part: parts.get(d.file) ?? null,
+      version: ctx.release.kit?.version,
+    })
+    if (!bytes) {
+      unknown.push(rel)
+      continue
+    }
+    plan.ops.files.push({ path: rel, bytes })
+    plan.writes.push({
+      path: rel,
+      action: d.kind === 'missing' ? 'create' : 'write',
+      why: "the release's bytes",
+    })
+  }
+  return unknown
+}
+
 // ------------------------------------------------------------------ applying
 
 /**
@@ -1110,6 +1186,9 @@ function planReleasePatch(ctx, plan, id, request) {
 export function applyPlan(root, plan) {
   if (plan.status !== 'plan') throw new Error(`a ${plan.status} plan is not applied`)
   const written = []
+  // Every path checked before the first write: none climbs out or passes through a symlink.
+  for (const rel of [...plan.ops.files.map(f => f.path), ...plan.ops.deletes])
+    containedPath(root, rel)
   for (const f of plan.ops.files) {
     mkdirSync(path.dirname(path.join(root, f.path)), { recursive: true })
     writeFileSync(path.join(root, f.path), f.bytes)

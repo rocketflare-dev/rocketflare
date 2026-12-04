@@ -6,9 +6,11 @@ export interface RunInfo {
   resume?: string | null
   commands: { id: string; command: string; status: string }[]
   installed: boolean
+  testDatabase?: string
 }
 
 export const UNDO: string
+export const UNDO_TEST_DATABASE: string
 export const AUTHENTICATION: string
 export function reportJson(plan: UpgradePlan, extra?: Record<string, unknown>): Record<string, unknown>
 export function reportMarkdown(plan: UpgradePlan, options: { diffDir: string; run?: RunInfo | null }): string

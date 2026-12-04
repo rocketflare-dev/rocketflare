@@ -219,6 +219,25 @@ describe('plugins and domains together', () => {
     }
     expect(readUnits(root, { manifest }).map(u => u.example)).toEqual([true, true])
     expect(fails(unitFindings(root, { manifest }))).toEqual([])
+    // An app that fetches the kit from its own mirror: the vendored plugin still names the kit's
+    // repository, whose name is the kit's.
+    const mirrored = {
+      kit: { name: 'kit', repo: 'git@git.example.internal:mirrors/upstream-kit.git' },
+      surfaces: manifest.surfaces,
+    }
+    expect(readUnits(root, { manifest: mirrored }).map(u => u.example)).toEqual([true, true])
+    // Another repository's plugin with no subfolder is not the kit's.
+    const other = {
+      kit: { name: 'kit', repo: 'https://github.com/o/kit.git' },
+      surfaces: [
+        { id: 'example-hr', kind: 'example' },
+        { id: 'example-feature', kind: 'plugin', source: { repo: 'https://github.com/o/other' } },
+      ],
+    }
+    expect(readUnits(root, { manifest: other }).map(u => [u.id, u.example])).toEqual([
+      ['example-feature', false],
+      ['example-hr', true],
+    ])
   })
 
   it('fails a domain table outside its own namespace', () => {

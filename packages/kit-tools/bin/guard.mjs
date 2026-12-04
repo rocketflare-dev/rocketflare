@@ -50,6 +50,7 @@ import {
   toRepoPath,
 } from '../src/guard/kit-guard-lib.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
+import { kitManifestProblem } from '../src/upgrade/release-manifest.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 const EDIT_TOOLS = new Set(['Edit', 'Write', 'MultiEdit', 'NotebookEdit'])
@@ -65,12 +66,17 @@ const readJson = file => {
 const roots = () => {
   const out = [ROOT]
   try {
-    out.push(realpathSync(ROOT))
+    out.push(realpathSync.native(ROOT))
   } catch {}
   return out
 }
 
-/** The tool's path with symlinks resolved (macOS `/var` is `/private/var`); the file may not exist yet. */
+/**
+ * The file a tool's path names, as the disk resolves it: `..` folded, symlinks followed (macOS
+ * `/var` is `/private/var`; an app folder linked into a package is the package), and spelled as
+ * the disk spells it (`Packages/Kit-Ui` is `packages/kit-ui` on a case-insensitive disk). The file
+ * itself may not exist yet.
+ */
 function realFile(file) {
   if (typeof file !== 'string' || !path.isAbsolute(file)) return file
   let dir = path.dirname(file)
@@ -80,10 +86,17 @@ function realFile(file) {
     dir = path.dirname(dir)
   }
   try {
-    return path.join(realpathSync(dir), ...rest)
+    return path.join(realpathSync.native(dir), ...rest)
   } catch {
     return file
   }
+}
+
+/** The repository path a tool's path writes to, or null when it is outside the checkout. */
+function repoPathOf(raw) {
+  if (typeof raw !== 'string' || raw === '') return null
+  const abs = path.resolve(ROOT, raw)
+  return toRepoPath(roots(), realFile(abs)) ?? toRepoPath(roots(), abs)
 }
 
 const stateFile = sessionId => path.join(os.tmpdir(), 'rocketflare-guard', stateName(sessionId))
@@ -110,7 +123,8 @@ function main() {
     return
   }
   const manifest = readJson(path.join(ROOT, MANIFEST_FILE))
-  if (!manifest) return
+  // A manifest a later release's tools wrote is not read: the guard stands down rather than guess.
+  if (!manifest || kitManifestProblem(manifest)) return
   const settings = guardSettings(manifest, process.env, kitPackages(ROOT))
   if (!settings.lint && !settings.core) return
   const event = payload.hook_event_name
@@ -125,7 +139,7 @@ function main() {
     if (!EDIT_TOOLS.has(payload.tool_name)) return
     const input = payload.tool_input ?? {}
     const raw = input.file_path ?? input.notebook_path
-    const rel = toRepoPath(roots(), raw) ?? toRepoPath(roots(), realFile(raw))
+    const rel = repoPathOf(raw)
     if (!rel) return
     const state = loadState(sessionId)
     if (event === 'PreToolUse') {
