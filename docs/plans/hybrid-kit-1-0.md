@@ -2585,6 +2585,26 @@ shown, file by file, before the move (S2) runs.
   misleading message). Designed, not built: a per-case waiver in the route conformance suite
   (`RouteHost.waive`). Open for the owner: the kit's default roles applied at test-kit setup
   for every package test, not per file; the waiver in 1.0.0 or 1.1.
+- **CI failure after the kit fixes, fixed on the branch (2026-12-04):** one replant test failed
+  once with ENOENT while `cpSync` copied a fixture repository straight after a kit-sized
+  commit; inferred cause, not reproduced: git's detached `gc --auto` moving objects under the
+  copy. The two fixture builders that copy repositories now set `gc.auto=0` and
+  `maintenance.auto=false`. If it recurs, the diagnosis was wrong.
+- **Default roles by rule, and the conformance waiver, merged (2026-12-04, `kit/kitfix2`):**
+  (1) Every test under a `kit-*` or `plugin-*` package's `tests/` runs under the kit's default
+  role cells, set by `packages/kit-testkit/src/setup/kit-roles.ts` in every web project and
+  read from kit-core, never `@/kit`; the per-file line is gone from 117 files;
+  `withAppRoleMatrix()` is the named opt-out (two files). App-owned tests ask the matrix for
+  a role (`roleThatCan`, `roleThatCannot`, `roleWhere`, `roleCan`, `tenantRoleKeys`) and
+  skip with a reason when none fits; seven keep `withKitDefaultRoles()` with the reason in a
+  comment. A renamed copy with every package ejected and a heavily changed matrix: 0
+  failures. (2) `RouteHost.waive`: `'<contract> <case id>'` to a reason of at least 30
+  characters; the case is skipped with the reason shown; an unmatched waiver fails. 134 named
+  cases, classified in `conformance/routes/cases.ts`: 74 behaviour (waivable), 47 permission
+  (only as `{ reason, replacedBy }` naming an app test that holds the case key), 12
+  authentication and every generated sign-in case, and 1 tenant isolation (never). The case
+  keys are public (`packages/kit-testkit/ROUTE-CASES.md`, generated), renamed only through
+  `ROUTE_CASE_ALIASES`. Surface: 916 members.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
