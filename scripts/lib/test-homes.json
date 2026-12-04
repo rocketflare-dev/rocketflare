@@ -1,0 +1,5242 @@
+[
+  {
+    "from": "apps/cli/tests/agents-audit.test.ts",
+    "to": "packages/kit-cli/tests/cli/agents-audit.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/agents.test.ts",
+    "to": "packages/kit-cli/tests/cli/agents.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/api.test.ts",
+    "to": "packages/kit-cli/tests/cli/api.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/commands.test.ts",
+    "to": "packages/kit-cli/tests/cli/commands.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/config.test.ts",
+    "to": "packages/kit-cli/tests/cli/config.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/contracts-context.test.ts",
+    "to": "packages/kit-cli/tests/cli/contracts-context.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/contracts-paths.test.ts",
+    "to": "packages/kit-cli/tests/cli/contracts-paths.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/entry.test.ts",
+    "to": "packages/kit-cli/tests/cli/entry.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/evals.test.ts",
+    "to": "packages/kit-cli/tests/cli/evals.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/example-commands.test.ts",
+    "to": "apps/cli/tests/example-commands.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/cli/tests/knowledge.test.ts",
+    "to": "packages/kit-cli/tests/cli/knowledge.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/login.test.ts",
+    "to": "packages/kit-cli/tests/cli/login.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/names.test.ts",
+    "to": "packages/kit-cli/tests/cli/names.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/output.test.ts",
+    "to": "packages/kit-cli/tests/cli/output.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/route-pins-examples.test.ts",
+    "to": "packages/kit-cli/tests/cli/route-pins-examples.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/route-pins.test.ts",
+    "to": "packages/kit-cli/tests/cli/route-pins.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/cli/tests/traces.test.ts",
+    "to": "packages/kit-cli/tests/cli/traces.test.ts",
+    "home": "kit-cli",
+    "kind": "unit",
+    "rule": "cli",
+    "reason": "the CLI"
+  },
+  {
+    "from": "apps/evals/tests/compare.test.ts",
+    "to": "apps/evals/tests/compare.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's `scripts/lib.mjs` (`pnpm eval`)"
+  },
+  {
+    "from": "apps/evals/tests/conflict-chat.test.ts",
+    "to": "packages/kit-evals/tests/evals/conflict-chat.test.ts",
+    "home": "kit-evals",
+    "kind": "unit",
+    "rule": "evals",
+    "reason": "the eval kit"
+  },
+  {
+    "from": "apps/evals/tests/corpus.test.ts",
+    "to": "packages/kit-evals/tests/evals/corpus.test.ts",
+    "home": "kit-evals",
+    "kind": "unit",
+    "rule": "evals",
+    "reason": "the eval kit"
+  },
+  {
+    "from": "apps/evals/tests/datasets.test.ts",
+    "to": "apps/evals/tests/datasets.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's datasets parse"
+  },
+  {
+    "from": "apps/evals/tests/facts.test.ts",
+    "to": "packages/kit-evals/tests/evals/facts.test.ts",
+    "home": "kit-evals",
+    "kind": "unit",
+    "rule": "evals",
+    "reason": "the eval kit"
+  },
+  {
+    "from": "apps/evals/tests/scoring.test.ts",
+    "to": "packages/kit-evals/tests/evals/scoring.test.ts",
+    "home": "kit-evals",
+    "kind": "unit",
+    "rule": "evals",
+    "reason": "the eval kit"
+  },
+  {
+    "from": "apps/evals/tests/skill-target.test.ts",
+    "to": "packages/kit-evals/tests/evals/skill-target.test.ts",
+    "home": "kit-evals",
+    "kind": "unit",
+    "rule": "evals",
+    "reason": "the eval kit"
+  },
+  {
+    "from": "apps/evals/tests/transcript.test.ts",
+    "to": "packages/kit-evals/tests/evals/transcript.test.ts",
+    "home": "kit-evals",
+    "kind": "unit",
+    "rule": "evals",
+    "reason": "the eval kit"
+  },
+  {
+    "from": "apps/web/tests/api/access-requests.test.ts",
+    "to": "packages/kit-core/tests/api/access-requests.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "access requests (org)"
+  },
+  {
+    "from": "apps/web/tests/api/access-visibility.test.ts",
+    "to": "packages/kit-ai/tests/api/access-visibility.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/activity.test.ts",
+    "to": "packages/kit-core/tests/api/activity.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the activity feed"
+  },
+  {
+    "from": "apps/web/tests/api/actor-record-mutations.test.ts",
+    "to": "packages/kit-agents/tests/api/actor-record-mutations.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/actor-record-pins.test.ts",
+    "to": "packages/kit-core/tests/api/actor-record-pins.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the actor record"
+  },
+  {
+    "from": "apps/web/tests/api/admin-console-rules.test.ts",
+    "to": "packages/kit-core/tests/api/admin-console-rules.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/admin-member-count.test.ts",
+    "to": "packages/kit-core/tests/api/admin-member-count.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/admin.test.ts",
+    "to": "packages/kit-core/tests/api/admin.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/agent-audit.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-audit.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-autonomy.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-autonomy.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-children.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-children.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-decisions.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-decisions.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-directory-paths.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-directory-paths.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "which agents a run resolves"
+  },
+  {
+    "from": "apps/web/tests/api/agent-durable-loop.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-durable-loop.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-hitl.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-hitl.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-interrupt-routes.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-interrupt-routes.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run, driven through the Workflow class"
+  },
+  {
+    "from": "apps/web/tests/api/agent-interrupts.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-interrupts.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-loop-admission.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-loop-admission.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-models.test.ts",
+    "to": "packages/kit-ai/tests/api/agent-models.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/agent-recordings.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-recordings.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-replay.test.ts",
+    "to": "apps/web/tests/api/agent-replay.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/api/agent-research.test.ts",
+    "to": "apps/web/tests/api/agent-research.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-access.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-access.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-activity.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-activity.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-domains.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-domains.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "runs under a domain"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-engine.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-engine.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run, driven through the Workflow class"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-no-provider.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-no-provider.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run with no provider"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-routes.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-routes.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the run routes"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-rules.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-rules.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-runtime.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-runtime.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run, driven through the Workflow class"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-settled-off-step.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-settled-off-step.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run, driven through the Workflow class"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-settled.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-settled.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run, driven through the Workflow class"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-stream.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-stream.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-subject.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-run-subject.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run, driven through the Workflow class"
+  },
+  {
+    "from": "apps/web/tests/api/agent-run-workflow.test.ts",
+    "to": "apps/web/tests/api/agent-run-workflow.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/api/agent-runs-non-exclusive.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-runs-non-exclusive.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-runs.test.ts",
+    "to": "apps/web/tests/api/agent-runs.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/api/agent-stats.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-stats.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "run statistics"
+  },
+  {
+    "from": "apps/web/tests/api/agent-sweeper.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-sweeper.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-tools.test.ts",
+    "to": "packages/kit-ai/tests/api/agent-tools.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/agent-triage-research.test.ts",
+    "to": "apps/web/tests/api/agent-triage-research.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/api/agent-versions.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-versions.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agent-volume.test.ts",
+    "to": "packages/kit-agents/tests/api/agent-volume.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agents-governance-guards.test.ts",
+    "to": "packages/kit-agents/tests/api/agents-governance-guards.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agents-governance-rules.test.ts",
+    "to": "packages/kit-agents/tests/api/agents-governance-rules.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agui-projection.test.ts",
+    "to": "packages/kit-agents/tests/api/agui-projection.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/agui-run.test.ts",
+    "to": "packages/kit-ai/tests/api/agui-run.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/ai-config-rules.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-config-rules.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/ai-config-test-limit.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-config-test-limit.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the model-config test route"
+  },
+  {
+    "from": "apps/web/tests/api/ai-config.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-config.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/ai-prompt-models-rules.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-prompt-models-rules.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/ai-prompts.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-prompts.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/ai-reads-rules.test.ts",
+    "to": "packages/kit-agents/tests/api/ai-reads-rules.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/ai-resolve-order.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-resolve-order.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/ai-routes-guards.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-routes-guards.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/ai-usage.test.ts",
+    "to": "packages/kit-ai/tests/api/ai-usage.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/auth-cli.test.ts",
+    "to": "packages/kit-core/tests/api/auth-cli.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/auth-dev-login.test.ts",
+    "to": "packages/kit-core/tests/api/auth-dev-login.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/auth-magic-link.test.ts",
+    "to": "packages/kit-core/tests/api/auth-magic-link.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/auth-oauth.test.ts",
+    "to": "packages/kit-core/tests/api/auth-oauth.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/auth-oidc.test.ts",
+    "to": "packages/kit-core/tests/api/auth-oidc.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/auth-session.test.ts",
+    "to": "packages/kit-core/tests/api/auth-session.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/auth-sso-required.test.ts",
+    "to": "packages/kit-core/tests/api/auth-sso-required.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/autonomy-limits-surfaces.test.ts",
+    "to": "packages/kit-ai/tests/api/autonomy-limits-surfaces.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/autonomy-limits.test.ts",
+    "to": "packages/kit-agents/tests/api/autonomy-limits.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/budget-overrides-rules.test.ts",
+    "to": "packages/kit-agents/tests/api/budget-overrides-rules.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/chat-compaction.test.ts",
+    "to": "packages/kit-ai/tests/api/chat-compaction.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/chat-stats.test.ts",
+    "to": "packages/kit-ai/tests/api/chat-stats.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/chat-tools.test.ts",
+    "to": "packages/kit-ai/tests/api/chat-tools.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/chat-without-knowledge.test.ts",
+    "to": "packages/kit-ai/tests/api/chat-without-knowledge.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/chat.test.ts",
+    "to": "packages/kit-ai/tests/api/chat.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/conversations-rules.test.ts",
+    "to": "packages/kit-ai/tests/api/conversations-rules.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/db-roles-concurrency.test.ts",
+    "to": "packages/kit-tools/tests/api/db-roles-concurrency.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the database roles step"
+  },
+  {
+    "from": "apps/web/tests/api/db-roles.test.ts",
+    "to": "packages/kit-tools/tests/api/db-roles.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the database roles step"
+  },
+  {
+    "from": "apps/web/tests/api/deferred-close.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/api/deferred-close.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/api/document-content.test.ts",
+    "to": "packages/kit-ai/tests/api/document-content.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/document-convert-job.test.ts",
+    "to": "packages/kit-ai/tests/api/document-convert-job.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/document-index-job.test.ts",
+    "to": "packages/kit-ai/tests/api/document-index-job.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/document-reembed.test.ts",
+    "to": "packages/kit-ai/tests/api/document-reembed.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/document-upload.test.ts",
+    "to": "packages/kit-ai/tests/api/document-upload.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/domain-access.test.ts",
+    "to": "packages/kit-core/tests/api/domain-access.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "domain access"
+  },
+  {
+    "from": "apps/web/tests/api/domain-budgets.test.ts",
+    "to": "packages/kit-agents/tests/api/domain-budgets.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/domain-grant-admin-rules.test.ts",
+    "to": "packages/kit-core/tests/api/domain-grant-admin-rules.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "domain grants"
+  },
+  {
+    "from": "apps/web/tests/api/domain-grants.test.ts",
+    "to": "packages/kit-core/tests/api/domain-grants.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "domain grants"
+  },
+  {
+    "from": "apps/web/tests/api/domain-switch-identity.test.ts",
+    "to": "packages/kit-core/tests/api/domain-switch-identity.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/domains-untouched.test.ts",
+    "to": "packages/kit-core/tests/api/domains-untouched.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "domains"
+  },
+  {
+    "from": "apps/web/tests/api/email-inbound.test.ts",
+    "to": "packages/kit-core/tests/api/email-inbound.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the inbound email dispatcher"
+  },
+  {
+    "from": "apps/web/tests/api/email.test.ts",
+    "to": "packages/kit-core/tests/api/email.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/feature-flags.test.ts",
+    "to": "packages/kit-core/tests/api/feature-flags.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "feature flags"
+  },
+  {
+    "from": "apps/web/tests/api/feedback.test.ts",
+    "to": "packages/kit-agents/tests/api/feedback.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "run feedback (`ai_feedback`)"
+  },
+  {
+    "from": "apps/web/tests/api/file-access-rules.test.ts",
+    "to": "packages/kit-core/tests/api/file-access-rules.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "files"
+  },
+  {
+    "from": "apps/web/tests/api/files.test.ts",
+    "to": "packages/kit-core/tests/api/files.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "files"
+  },
+  {
+    "from": "apps/web/tests/api/group-admin-rules.test.ts",
+    "to": "packages/kit-core/tests/api/group-admin-rules.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "groups"
+  },
+  {
+    "from": "apps/web/tests/api/groups.test.ts",
+    "to": "packages/kit-core/tests/api/groups.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "groups"
+  },
+  {
+    "from": "apps/web/tests/api/health.test.ts",
+    "to": "apps/web/tests/api/health.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's assembly: health, CORS and cookies as the app mounts them"
+  },
+  {
+    "from": "apps/web/tests/api/home-spend.test.ts",
+    "to": "packages/kit-ai/tests/api/home-spend.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "named",
+    "reason": "Home's spend part"
+  },
+  {
+    "from": "apps/web/tests/api/home.test.ts",
+    "to": "packages/kit-core/tests/api/home.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "Home"
+  },
+  {
+    "from": "apps/web/tests/api/identity-sign-in-flows.test.ts",
+    "to": "packages/kit-core/tests/api/identity-sign-in-flows.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/ingest-retrieval.test.ts",
+    "to": "packages/kit-ai/tests/api/ingest-retrieval.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/inventory-public-functions.test.ts",
+    "to": "apps/web/tests/api/inventory-public-functions.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's `units/public-functions.json`"
+  },
+  {
+    "from": "apps/web/tests/api/invitations.test.ts",
+    "to": "packages/kit-core/tests/api/invitations.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/job-actor-pins.test.ts",
+    "to": "packages/kit-core/tests/api/job-actor-pins.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the actor a job runs as"
+  },
+  {
+    "from": "apps/web/tests/api/job-actor.test.ts",
+    "to": "packages/kit-core/tests/api/job-actor.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the actor a job runs as"
+  },
+  {
+    "from": "apps/web/tests/api/jobs-consumer.test.ts",
+    "to": "packages/kit-core/tests/api/jobs-consumer.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/jobs-producer.test.ts",
+    "to": "packages/kit-core/tests/api/jobs-producer.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/keys-inbox-activity-rules.test.ts",
+    "to": "packages/kit-core/tests/api/keys-inbox-activity-rules.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/keys.test.ts",
+    "to": "packages/kit-core/tests/api/keys.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/kit-unit-deployment-features.test.ts",
+    "to": "packages/kit-core/tests/api/kit-unit-deployment-features.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "deployment features"
+  },
+  {
+    "from": "apps/web/tests/api/kit-units-governance.test.ts",
+    "to": "packages/kit-core/tests/api/kit-units-governance.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "kit units under governance"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-browse.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-browse.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "named",
+    "reason": "knowledge browsing"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-context.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-context.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-document-rules.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-document-rules.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-extract.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-extract.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-facts-rules.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-facts-rules.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-facts-schema.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-facts-schema.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-facts-visibility.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-facts-visibility.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-promote.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-promote.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-rerank.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-rerank.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-review.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-review.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-search-filters.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-search-filters.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-structure.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-structure.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/knowledge-unit-collections.test.ts",
+    "to": "packages/kit-ai/tests/api/knowledge-unit-collections.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/mcp-admin-rules.test.ts",
+    "to": "packages/kit-mcp/tests/api/mcp-admin-rules.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/api/mcp-oauth-admission.test.ts",
+    "to": "packages/kit-mcp/tests/api/mcp-oauth-admission.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "named",
+    "reason": "MCP OAuth admission"
+  },
+  {
+    "from": "apps/web/tests/api/mcp-oauth.test.ts",
+    "to": "packages/kit-mcp/tests/api/mcp-oauth.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/api/mcp-plugin-tools.test.ts",
+    "to": "packages/kit-mcp/tests/api/mcp-plugin-tools.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a plugin's tools over MCP"
+  },
+  {
+    "from": "apps/web/tests/api/mcp-server.test.ts",
+    "to": "packages/kit-mcp/tests/api/mcp-server.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the MCP server"
+  },
+  {
+    "from": "apps/web/tests/api/mcp-settings.test.ts",
+    "to": "packages/kit-mcp/tests/api/mcp-settings.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/api/members.test.ts",
+    "to": "packages/kit-core/tests/api/members.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "members"
+  },
+  {
+    "from": "apps/web/tests/api/neon-pool-errors.test.ts",
+    "to": "packages/kit-core/tests/api/neon-pool-errors.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the database client under the Neon pool"
+  },
+  {
+    "from": "apps/web/tests/api/notifications-hub.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/api/notifications-hub.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/api/notifications.test.ts",
+    "to": "packages/kit-core/tests/api/notifications.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/org-admin-rules.test.ts",
+    "to": "packages/kit-core/tests/api/org-admin-rules.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/owner-of-record-pins.test.ts",
+    "to": "packages/kit-core/tests/api/owner-of-record-pins.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the role matrix"
+  },
+  {
+    "from": "apps/web/tests/api/platform-knowledge.test.ts",
+    "to": "packages/kit-ai/tests/api/platform-knowledge.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-agent-runs.test.ts",
+    "to": "packages/kit-sdk/tests/api/plugin-agent-runs.test.ts",
+    "home": "kit-sdk",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-events.test.ts",
+    "to": "packages/kit-sdk/tests/api/plugin-events.test.ts",
+    "home": "kit-sdk",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-hand-built-contexts.test.ts",
+    "to": "packages/kit-sdk/tests/api/plugin-hand-built-contexts.test.ts",
+    "home": "kit-sdk",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-ingest.test.ts",
+    "to": "packages/kit-ai/tests/api/plugin-ingest.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-request-ctx.test.ts",
+    "to": "packages/kit-core/tests/api/plugin-request-ctx.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-resolve-owner-tenant.test.ts",
+    "to": "packages/kit-core/tests/api/plugin-resolve-owner-tenant.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-stream-chat.test.ts",
+    "to": "packages/kit-sdk/tests/api/plugin-stream-chat.test.ts",
+    "home": "kit-sdk",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the plugin API's chat stream"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-tenant-status-hook.test.ts",
+    "to": "packages/kit-core/tests/api/plugin-tenant-status-hook.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/plugin-tools.test.ts",
+    "to": "packages/kit-ai/tests/api/plugin-tools.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/prompt-visibility-rules.test.ts",
+    "to": "packages/kit-ai/tests/api/prompt-visibility-rules.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/public-sites.test.ts",
+    "to": "packages/kit-sdk/tests/api/public-sites.test.ts",
+    "home": "kit-sdk",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/api/queue-dispatch.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/api/queue-dispatch.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/api/rate-limit.test.ts",
+    "to": "packages/kit-core/tests/api/rate-limit.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/realtime-nudges.test.ts",
+    "to": "packages/kit-core/tests/api/realtime-nudges.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/rls-coverage.test.ts",
+    "to": "apps/web/tests/api/rls-coverage.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every tenant table of the composed schema has its policy"
+  },
+  {
+    "from": "apps/web/tests/api/role-rules-authority.test.ts",
+    "to": "packages/kit-core/tests/api/role-rules-authority.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/role-rules-backstops.test.ts",
+    "to": "packages/kit-core/tests/api/role-rules-backstops.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/role-rules-principals.test.ts",
+    "to": "packages/kit-core/tests/api/role-rules-principals.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the role matrix"
+  },
+  {
+    "from": "apps/web/tests/api/role-rules-reads.test.ts",
+    "to": "packages/kit-core/tests/api/role-rules-reads.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the role matrix"
+  },
+  {
+    "from": "apps/web/tests/api/roles-added-role.test.ts",
+    "to": "packages/kit-core/tests/api/roles-added-role.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "an added role"
+  },
+  {
+    "from": "apps/web/tests/api/roles-administer-without-reading.test.ts",
+    "to": "packages/kit-core/tests/api/roles-administer-without-reading.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the role matrix"
+  },
+  {
+    "from": "apps/web/tests/api/roles-chat-only-member.test.ts",
+    "to": "packages/kit-ai/tests/api/roles-chat-only-member.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/roles-conformance-matrices.test.ts",
+    "to": "apps/web/tests/api/roles-conformance-matrices.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the roles suite over matrices an app may compose"
+  },
+  {
+    "from": "apps/web/tests/api/roles-conformance.test.ts",
+    "to": "apps/web/tests/api/roles-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the roles suite over the composed matrix"
+  },
+  {
+    "from": "apps/web/tests/api/roles-fixture-app.test.ts",
+    "to": "packages/kit-core/tests/api/roles-fixture-app.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/roles-surfaces.test.ts",
+    "to": "packages/kit-core/tests/api/roles-surfaces.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "abilities on every surface"
+  },
+  {
+    "from": "apps/web/tests/api/roster-readiness-pins.test.ts",
+    "to": "packages/kit-core/tests/api/roster-readiness-pins.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the member roster"
+  },
+  {
+    "from": "apps/web/tests/api/route-conformance.test.ts",
+    "to": "apps/web/tests/api/route-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the route suites over the composed routes"
+  },
+  {
+    "from": "apps/web/tests/api/rules-sql-agreement.test.ts",
+    "to": "packages/kit-core/tests/api/rules-sql-agreement.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the rules-to-SQL interpreter"
+  },
+  {
+    "from": "apps/web/tests/api/run-access-pins.test.ts",
+    "to": "packages/kit-agents/tests/api/run-access-pins.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "who may act on a run"
+  },
+  {
+    "from": "apps/web/tests/api/run-requester.test.ts",
+    "to": "packages/kit-core/tests/api/run-requester.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/scheduled-prune.test.ts",
+    "to": "packages/kit-core/tests/api/scheduled-prune.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/scheduled.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/api/scheduled.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/api/schema-invariants.test.ts",
+    "to": "apps/web/tests/api/schema-invariants.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the composed schema's migrations keep the invariants"
+  },
+  {
+    "from": "apps/web/tests/api/schema-relations-chat.test.ts",
+    "to": "apps/web/tests/api/schema-relations-chat.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the shell's relations for chat; leaves with feature-chat"
+  },
+  {
+    "from": "apps/web/tests/api/schema-relations-knowledge.test.ts",
+    "to": "apps/web/tests/api/schema-relations-knowledge.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the shell's relations for knowledge; leaves with feature-knowledge"
+  },
+  {
+    "from": "apps/web/tests/api/schema-relations.test.ts",
+    "to": "apps/web/tests/api/schema-relations.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the shell's `relations.ts` spreading the packages' parts"
+  },
+  {
+    "from": "apps/web/tests/api/schema-supplements.test.ts",
+    "to": "apps/web/tests/api/schema-supplements.test.ts",
+    "home": "app",
+    "kind": "left",
+    "rule": "named",
+    "reason": "moved to kit-core with the SQL supplements runner"
+  },
+  {
+    "from": "apps/web/tests/api/security/agent-run-budget-accounting.test.ts",
+    "to": "packages/kit-agents/tests/api/security/agent-run-budget-accounting.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/security/agent-run-exclusive-slot.test.ts",
+    "to": "packages/kit-agents/tests/api/security/agent-run-exclusive-slot.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run's exclusive slot"
+  },
+  {
+    "from": "apps/web/tests/api/security/agent-run-tenant-suspension.test.ts",
+    "to": "packages/kit-agents/tests/api/security/agent-run-tenant-suspension.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "a run, driven through the Workflow class"
+  },
+  {
+    "from": "apps/web/tests/api/security/agent-run-tree-spend.test.ts",
+    "to": "packages/kit-agents/tests/api/security/agent-run-tree-spend.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/security/ai-config-concurrent-saves.test.ts",
+    "to": "packages/kit-core/tests/api/security/ai-config-concurrent-saves.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/ai-config-stored-credential.test.ts",
+    "to": "packages/kit-ai/tests/api/security/ai-config-stored-credential.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "named",
+    "reason": "model configs"
+  },
+  {
+    "from": "apps/web/tests/api/security/ai-config-test-verdict.test.ts",
+    "to": "packages/kit-ai/tests/api/security/ai-config-test-verdict.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the model-config test verdict"
+  },
+  {
+    "from": "apps/web/tests/api/security/api-key-account-scope.test.ts",
+    "to": "packages/kit-core/tests/api/security/api-key-account-scope.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "API keys"
+  },
+  {
+    "from": "apps/web/tests/api/security/api-key-scopes.test.ts",
+    "to": "packages/kit-core/tests/api/security/api-key-scopes.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "API keys"
+  },
+  {
+    "from": "apps/web/tests/api/security/chat-approval-gates.test.ts",
+    "to": "packages/kit-ai/tests/api/security/chat-approval-gates.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/cli-login-confirmation.test.ts",
+    "to": "packages/kit-core/tests/api/security/cli-login-confirmation.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the CLI sign-in"
+  },
+  {
+    "from": "apps/web/tests/api/security/global-admin-lifecycle.test.ts",
+    "to": "packages/kit-core/tests/api/security/global-admin-lifecycle.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/identity-events.test.ts",
+    "to": "packages/kit-core/tests/api/security/identity-events.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "identity events"
+  },
+  {
+    "from": "apps/web/tests/api/security/invitation-authority.test.ts",
+    "to": "packages/kit-core/tests/api/security/invitation-authority.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/invitation-issuer-admission.test.ts",
+    "to": "packages/kit-core/tests/api/security/invitation-issuer-admission.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/invitation-mail-limits.test.ts",
+    "to": "packages/kit-core/tests/api/security/invitation-mail-limits.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "invitations"
+  },
+  {
+    "from": "apps/web/tests/api/security/knowledge-document-delete.test.ts",
+    "to": "packages/kit-ai/tests/api/security/knowledge-document-delete.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/knowledge-external-resync.test.ts",
+    "to": "packages/kit-ai/tests/api/security/knowledge-external-resync.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/knowledge-extract-long-values.test.ts",
+    "to": "packages/kit-ai/tests/api/security/knowledge-extract-long-values.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/knowledge-prefer-authority.test.ts",
+    "to": "packages/kit-ai/tests/api/security/knowledge-prefer-authority.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/knowledge-visibility-producer.test.ts",
+    "to": "packages/kit-ai/tests/api/security/knowledge-visibility-producer.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/knowledge-visibility-readers.test.ts",
+    "to": "packages/kit-ai/tests/api/security/knowledge-visibility-readers.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/like-search-literal.test.ts",
+    "to": "packages/kit-sdk/tests/api/security/like-search-literal.test.ts",
+    "home": "kit-sdk",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/api/security/magic-link-verify-origin.test.ts",
+    "to": "packages/kit-core/tests/api/security/magic-link-verify-origin.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/mail-subject-single-line.test.ts",
+    "to": "packages/kit-core/tests/api/security/mail-subject-single-line.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/mcp-call-limits.test.ts",
+    "to": "packages/kit-mcp/tests/api/security/mcp-call-limits.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/api/security/mcp-oauth-clients.test.ts",
+    "to": "packages/kit-mcp/tests/api/security/mcp-oauth-clients.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/api/security/mcp-visibility.test.ts",
+    "to": "packages/kit-mcp/tests/api/security/mcp-visibility.test.ts",
+    "home": "kit-mcp",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/api/security/microsoft-sign-in-email.test.ts",
+    "to": "packages/kit-core/tests/api/security/microsoft-sign-in-email.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/oauth-flow-cookie.test.ts",
+    "to": "packages/kit-core/tests/api/security/oauth-flow-cookie.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/oidc-only-sign-in.test.ts",
+    "to": "packages/kit-core/tests/api/security/oidc-only-sign-in.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/plugin-identity-admission.test.ts",
+    "to": "packages/kit-core/tests/api/security/plugin-identity-admission.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/plugin-member-checks.test.ts",
+    "to": "packages/kit-ai/tests/api/security/plugin-member-checks.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/plugin-prefix-body-limit.test.ts",
+    "to": "packages/kit-core/tests/api/security/plugin-prefix-body-limit.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/realtime-socket-revocation.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/api/security/realtime-socket-revocation.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/api/security/requester-urls.test.ts",
+    "to": "packages/kit-ai/tests/api/security/requester-urls.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the tool context's requester URLs"
+  },
+  {
+    "from": "apps/web/tests/api/security/return-path-rule.test.ts",
+    "to": "packages/kit-core/tests/api/security/return-path-rule.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/session-cookie-scope.test.ts",
+    "to": "packages/kit-core/tests/api/security/session-cookie-scope.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/sign-in-mail-per-recipient.test.ts",
+    "to": "packages/kit-core/tests/api/security/sign-in-mail-per-recipient.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/suspended-tenant-jobs.test.ts",
+    "to": "packages/kit-ai/tests/api/security/suspended-tenant-jobs.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/api/security/tenant-creation-features.test.ts",
+    "to": "packages/kit-core/tests/api/security/tenant-creation-features.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/tenant-creation.test.ts",
+    "to": "packages/kit-core/tests/api/security/tenant-creation.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/tool-approval-binding.test.ts",
+    "to": "packages/kit-agents/tests/api/security/tool-approval-binding.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/api/security/upload-bodies-bypass-the-worker.test.ts",
+    "to": "packages/kit-core/tests/api/security/upload-bodies-bypass-the-worker.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/security/ws-upgrade-origin.test.ts",
+    "to": "packages/kit-core/tests/api/security/ws-upgrade-origin.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the realtime upgrade"
+  },
+  {
+    "from": "apps/web/tests/api/seed-features.test.ts",
+    "to": "packages/kit-tools/tests/api/seed-features.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the seed"
+  },
+  {
+    "from": "apps/web/tests/api/spa-catch-all.test.ts",
+    "to": "apps/web/tests/api/spa-catch-all.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's asset catch-all"
+  },
+  {
+    "from": "apps/web/tests/api/tenancy-single-identity.test.ts",
+    "to": "packages/kit-core/tests/api/tenancy-single-identity.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/tenancy-single.test.ts",
+    "to": "packages/kit-core/tests/api/tenancy-single.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/tenant-purge.test.ts",
+    "to": "packages/kit-core/tests/api/tenant-purge.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/api/tenants.test.ts",
+    "to": "packages/kit-core/tests/api/tenants.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "tenants"
+  },
+  {
+    "from": "apps/web/tests/api/test-database.test.ts",
+    "to": "packages/kit-testkit/tests/api/test-database.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the per-checkout test database"
+  },
+  {
+    "from": "apps/web/tests/api/testkit.test.ts",
+    "to": "packages/kit-testkit/tests/api/testkit.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the integration harness"
+  },
+  {
+    "from": "apps/web/tests/api/tool-actor.test.ts",
+    "to": "packages/kit-ai/tests/api/tool-actor.test.ts",
+    "home": "kit-ai",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the tool context's actor"
+  },
+  {
+    "from": "apps/web/tests/api/traces.test.ts",
+    "to": "packages/kit-agents/tests/api/traces.test.ts",
+    "home": "kit-agents",
+    "kind": "host",
+    "rule": "named",
+    "reason": "traces"
+  },
+  {
+    "from": "apps/web/tests/api/unit-deployment-features.test.ts",
+    "to": "packages/kit-core/tests/api/unit-deployment-features.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "deployment features"
+  },
+  {
+    "from": "apps/web/tests/api/units-hooks-conformance.test.ts",
+    "to": "apps/web/tests/api/units-hooks-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the hooks suite over the composed units"
+  },
+  {
+    "from": "apps/web/tests/api/units-hooks-order.test.ts",
+    "to": "packages/kit-core/tests/api/units-hooks-order.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "unit hooks"
+  },
+  {
+    "from": "apps/web/tests/api/uploads-sigv4.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/api/uploads-sigv4.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "host",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/api/uploads.test.ts",
+    "to": "packages/kit-core/tests/api/uploads.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "uploads"
+  },
+  {
+    "from": "apps/web/tests/api/visibility-registry.test.ts",
+    "to": "packages/kit-core/tests/api/visibility-registry.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the visibility registry"
+  },
+  {
+    "from": "apps/web/tests/api/ws-identity.test.ts",
+    "to": "packages/kit-core/tests/api/ws-identity.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the realtime upgrade"
+  },
+  {
+    "from": "apps/web/tests/api/ws.test.ts",
+    "to": "packages/kit-core/tests/api/ws.test.ts",
+    "home": "kit-core",
+    "kind": "host",
+    "rule": "named",
+    "reason": "the realtime upgrade"
+  },
+  {
+    "from": "apps/web/tests/config/actor.test.ts",
+    "to": "packages/kit-core/tests/config/actor.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/added-role-refusals.test.ts",
+    "to": "packages/kit-core/tests/config/added-role-refusals.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/agent-concurrent-tools.test.ts",
+    "to": "packages/kit-ai/tests/config/agent-concurrent-tools.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/agent-directory.test.ts",
+    "to": "apps/web/tests/config/agent-directory.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's agent registry and who imports it"
+  },
+  {
+    "from": "apps/web/tests/config/agent-interrupts.test.ts",
+    "to": "packages/kit-contracts/tests/config/agent-interrupts.test.ts",
+    "home": "kit-contracts",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-contracts"
+  },
+  {
+    "from": "apps/web/tests/config/agent-key-typing.test.ts",
+    "to": "packages/kit-agents/tests/config/agent-key-typing.test.ts",
+    "home": "kit-agents",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/config/agent-loop-journal.test.ts",
+    "to": "packages/kit-agents/tests/config/agent-loop-journal.test.ts",
+    "home": "kit-agents",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/config/agent-loop.test.ts",
+    "to": "packages/kit-ai/tests/config/agent-loop.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/agent-policy.test.ts",
+    "to": "packages/kit-ai/tests/config/agent-policy.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/agent-recording.test.ts",
+    "to": "packages/kit-agents/tests/config/agent-recording.test.ts",
+    "home": "kit-agents",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-agents"
+  },
+  {
+    "from": "apps/web/tests/config/agent-replay-script.test.ts",
+    "to": "apps/web/tests/config/agent-replay-script.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's `scripts/agent-replay.ts` entry"
+  },
+  {
+    "from": "apps/web/tests/config/agent-tool-loop-interrupt.test.ts",
+    "to": "packages/kit-ai/tests/config/agent-tool-loop-interrupt.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/agui-contract.test.ts",
+    "to": "packages/kit-ai/tests/config/agui-contract.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/ai-client.test.ts",
+    "to": "packages/kit-ai/tests/config/ai-client.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the model client"
+  },
+  {
+    "from": "apps/web/tests/config/bindings-registry.test.ts",
+    "to": "apps/web/tests/config/bindings-registry.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's `src/env.ts` registering its bindings"
+  },
+  {
+    "from": "apps/web/tests/config/chat-history.test.ts",
+    "to": "packages/kit-ai/tests/config/chat-history.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/chunking.test.ts",
+    "to": "packages/kit-ai/tests/config/chunking.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/cloudflare-database-url.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/cloudflare-database-url.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/config-builder.test.ts",
+    "to": "packages/kit-core/tests/config/config-builder.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the config builder"
+  },
+  {
+    "from": "apps/web/tests/config/conformance-marker.test.ts",
+    "to": "packages/kit-testkit/tests/config/conformance-marker.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the conformance marker"
+  },
+  {
+    "from": "apps/web/tests/config/contracts-carrier.test.ts",
+    "to": "packages/kit-core/tests/config/contracts-carrier.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the contracts carrier"
+  },
+  {
+    "from": "apps/web/tests/config/contracts-object.test.ts",
+    "to": "packages/kit-contracts/tests/config/contracts-object.test.ts",
+    "home": "kit-contracts",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-contracts"
+  },
+  {
+    "from": "apps/web/tests/config/db-safety.test.ts",
+    "to": "packages/kit-testkit/tests/config/db-safety.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the database safety check"
+  },
+  {
+    "from": "apps/web/tests/config/decisions.test.ts",
+    "to": "packages/kit-ai/tests/config/decisions.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "decisions"
+  },
+  {
+    "from": "apps/web/tests/config/deferred-work.test.ts",
+    "to": "packages/kit-core/tests/config/deferred-work.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/deployment-features.test.ts",
+    "to": "packages/kit-core/tests/config/deployment-features.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/document-helpers.test.ts",
+    "to": "packages/kit-ui/tests/config/document-helpers.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/config/domain-roles.test.ts",
+    "to": "packages/kit-core/tests/config/domain-roles.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/driver-conformance.test.ts",
+    "to": "apps/web/tests/config/driver-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the driver suite stays a conformance suite"
+  },
+  {
+    "from": "apps/web/tests/config/driver-results.test.ts",
+    "to": "apps/web/tests/config/driver-results.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "raw results only through rows()/affected(), over every source root"
+  },
+  {
+    "from": "apps/web/tests/config/egress-guard.test.ts",
+    "to": "packages/kit-ai/tests/config/egress-guard.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/enqueue-behaviour.test.ts",
+    "to": "packages/kit-core/tests/config/enqueue-behaviour.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/env-schema.test.ts",
+    "to": "packages/kit-core/tests/config/env-schema.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/event-names-registry.test.ts",
+    "to": "packages/kit-core/tests/config/event-names-registry.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/features.test.ts",
+    "to": "packages/kit-core/tests/config/features.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "feature-flag evaluation"
+  },
+  {
+    "from": "apps/web/tests/config/global-scope.test.ts",
+    "to": "apps/web/tests/config/global-scope.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the Worker loads without a global-scope operation"
+  },
+  {
+    "from": "apps/web/tests/config/guidance-split.test.ts",
+    "to": "apps/web/tests/config/guidance-split.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's guidance files are split as the guard expects"
+  },
+  {
+    "from": "apps/web/tests/config/host-slice.test.ts",
+    "to": "packages/kit-core/tests/config/host-slice.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the host carrier (`platform/host`)"
+  },
+  {
+    "from": "apps/web/tests/config/instance-checks.test.ts",
+    "to": "apps/web/tests/config/instance-checks.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "no name-only CASL check, over every source root"
+  },
+  {
+    "from": "apps/web/tests/config/isolation-contract.test.ts",
+    "to": "apps/web/tests/config/isolation-contract.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every test file that mocks a module is isolated"
+  },
+  {
+    "from": "apps/web/tests/config/jobs-dispatch.test.ts",
+    "to": "packages/kit-core/tests/config/jobs-dispatch.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/kit-database.test.ts",
+    "to": "packages/kit-core/tests/config/kit-database.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the database seam (`db/client`)"
+  },
+  {
+    "from": "apps/web/tests/config/kit-guard-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/kit-guard-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/kit-manifest.test.ts",
+    "to": "apps/web/tests/config/kit-manifest.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's `.rocketflare.json` is well formed"
+  },
+  {
+    "from": "apps/web/tests/config/kit-with.test.ts",
+    "to": "packages/kit-tools/tests/config/kit-with.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/knowledge-chat-cards.test.ts",
+    "to": "packages/kit-ai/tests/config/knowledge-chat-cards.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/knowledge-context.test.ts",
+    "to": "packages/kit-ai/tests/config/knowledge-context.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/knowledge-entity-types.test.ts",
+    "to": "packages/kit-ai/tests/config/knowledge-entity-types.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/knowledge-extraction.test.ts",
+    "to": "packages/kit-ai/tests/config/knowledge-extraction.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/knowledge-judge.test.ts",
+    "to": "packages/kit-ai/tests/config/knowledge-judge.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/knowledge-not-installed.test.ts",
+    "to": "packages/kit-sdk/tests/config/knowledge-not-installed.test.ts",
+    "home": "kit-sdk",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/config/knowledge-sources.test.ts",
+    "to": "packages/kit-ai/tests/config/knowledge-sources.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the knowledge tool's platform sources"
+  },
+  {
+    "from": "apps/web/tests/config/latency-factor.test.ts",
+    "to": "packages/kit-testkit/tests/config/latency-factor.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the latency factor"
+  },
+  {
+    "from": "apps/web/tests/config/mcp-cimd.test.ts",
+    "to": "packages/kit-mcp/tests/config/mcp-cimd.test.ts",
+    "home": "kit-mcp",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/config/mcp-plugin-seam.test.ts",
+    "to": "packages/kit-tools/tests/config/mcp-plugin-seam.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/mcp.test.ts",
+    "to": "packages/kit-mcp/tests/config/mcp.test.ts",
+    "home": "kit-mcp",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-mcp"
+  },
+  {
+    "from": "apps/web/tests/config/migration-check.test.ts",
+    "to": "packages/kit-tools/tests/config/migration-check.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/model-traits.test.ts",
+    "to": "packages/kit-contracts/tests/config/model-traits.test.ts",
+    "home": "kit-contracts",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-contracts"
+  },
+  {
+    "from": "apps/web/tests/config/network-guard.test.ts",
+    "to": "packages/kit-testkit/tests/config/network-guard.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the network guard"
+  },
+  {
+    "from": "apps/web/tests/config/node-apis.test.ts",
+    "to": "apps/web/tests/config/node-apis.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "no process.env or Node-only API in Worker or browser code"
+  },
+  {
+    "from": "apps/web/tests/config/observability.test.ts",
+    "to": "packages/kit-core/tests/config/observability.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "tracing"
+  },
+  {
+    "from": "apps/web/tests/config/package-boundary.test.ts",
+    "to": "packages/kit-tools/tests/config/package-boundary.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the package rule (`repository/source-roots`)"
+  },
+  {
+    "from": "apps/web/tests/config/package-typecheck.test.ts",
+    "to": "packages/kit-tools/tests/config/package-typecheck.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "each package's own typecheck"
+  },
+  {
+    "from": "apps/web/tests/config/page-identity.test.ts",
+    "to": "packages/kit-tools/tests/config/page-identity.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/permissions.test.ts",
+    "to": "packages/kit-core/tests/config/permissions.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/platform-ai-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-ai-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the ai platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-ai.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-ai.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/platform-conformance-imports.test.ts",
+    "to": "apps/web/tests/config/platform-conformance-imports.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the platform suites import no runtime"
+  },
+  {
+    "from": "apps/web/tests/config/platform-converter-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-converter-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the converter platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-email-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-email-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the email platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-email.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-email.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/platform-jobs-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-jobs-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the jobs platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-jobs.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-jobs.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the jobs member of the platform"
+  },
+  {
+    "from": "apps/web/tests/config/platform-limits-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-limits-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the limits platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-mailer-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-mailer-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the mailer platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-public-site-switches.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-public-site-switches.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/platform-rate-limits.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-rate-limits.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/platform-realtime-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-realtime-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the realtime platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-realtime.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-realtime.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/platform-runs-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-runs-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the runs platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-runs.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-runs.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/platform-storage-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-storage-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the storage platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/platform-storage.test.ts",
+    "to": "packages/kit-platform-cloudflare/tests/config/platform-storage.test.ts",
+    "home": "kit-platform-cloudflare",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-platform-cloudflare"
+  },
+  {
+    "from": "apps/web/tests/config/platform-switches-conformance.test.ts",
+    "to": "apps/web/tests/config/platform-switches-conformance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "runs the switches platform suite over the platforms"
+  },
+  {
+    "from": "apps/web/tests/config/plugin-api-load-order.test.ts",
+    "to": "apps/web/tests/config/plugin-api-load-order.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "`@/plugins/api` loads before any plugin module"
+  },
+  {
+    "from": "apps/web/tests/config/plugin-context-platform.test.ts",
+    "to": "packages/kit-sdk/tests/config/plugin-context-platform.test.ts",
+    "home": "kit-sdk",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/config/plugin-list-agents.test.ts",
+    "to": "apps/web/tests/config/plugin-list-agents.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "`listAgents()` over the app's registered agents"
+  },
+  {
+    "from": "apps/web/tests/config/plugin-signed-state.test.ts",
+    "to": "packages/kit-sdk/tests/config/plugin-signed-state.test.ts",
+    "home": "kit-sdk",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the plugin API's signed state"
+  },
+  {
+    "from": "apps/web/tests/config/plugin-ui-kit-graph.test.ts",
+    "to": "apps/web/tests/config/plugin-ui-kit-graph.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the plugin UI kit's import graph"
+  },
+  {
+    "from": "apps/web/tests/config/plugin-workflow-ctx.test.ts",
+    "to": "packages/kit-core/tests/config/plugin-workflow-ctx.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/plugins.test.ts",
+    "to": "apps/web/tests/config/plugins.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every installed plugin is well formed"
+  },
+  {
+    "from": "apps/web/tests/config/pricing.test.ts",
+    "to": "packages/kit-contracts/tests/config/pricing.test.ts",
+    "home": "kit-contracts",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-contracts"
+  },
+  {
+    "from": "apps/web/tests/config/prompt-keys-registry.test.ts",
+    "to": "packages/kit-ai/tests/config/prompt-keys-registry.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/public-mounts.test.ts",
+    "to": "packages/kit-core/tests/config/public-mounts.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the host's guards on public mounts"
+  },
+  {
+    "from": "apps/web/tests/config/requester-urls.test.ts",
+    "to": "packages/kit-ai/tests/config/requester-urls.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/rerank.test.ts",
+    "to": "packages/kit-ai/tests/config/rerank.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/role-matrix.test.ts",
+    "to": "packages/kit-core/tests/config/role-matrix.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/roles-table.test.ts",
+    "to": "apps/web/tests/config/roles-table.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's committed `docs/roles-table.md`"
+  },
+  {
+    "from": "apps/web/tests/config/route-contracts.test.ts",
+    "to": "packages/kit-contracts/tests/config/route-contracts.test.ts",
+    "home": "kit-contracts",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-contracts"
+  },
+  {
+    "from": "apps/web/tests/config/run-timeline.test.ts",
+    "to": "apps/web/tests/config/run-timeline.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's run page's timeline"
+  },
+  {
+    "from": "apps/web/tests/config/runtime-names.test.ts",
+    "to": "apps/web/tests/config/runtime-names.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the names the app runs under"
+  },
+  {
+    "from": "apps/web/tests/config/schema-fields-nullable.test.ts",
+    "to": "packages/kit-ui/tests/config/schema-fields-nullable.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/config/search-text-config.test.ts",
+    "to": "packages/kit-ai/tests/config/search-text-config.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/security-headers.test.ts",
+    "to": "packages/kit-core/tests/config/security-headers.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/security/email-link-logging.test.ts",
+    "to": "packages/kit-core/tests/config/security/email-link-logging.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/security/mcp-cors-paths.test.ts",
+    "to": "packages/kit-core/tests/config/security/mcp-cors-paths.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/seed-accounts.test.ts",
+    "to": "apps/web/tests/config/seed-accounts.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's seed entry hands the accounts"
+  },
+  {
+    "from": "apps/web/tests/config/seed-features.test.ts",
+    "to": "packages/kit-tools/tests/config/seed-features.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/seed-run-events.test.ts",
+    "to": "packages/kit-tools/tests/config/seed-run-events.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/shared-imports.test.ts",
+    "to": "apps/web/tests/config/shared-imports.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the contracts packages' import rule"
+  },
+  {
+    "from": "apps/web/tests/config/source-files.test.ts",
+    "to": "packages/kit-testkit/tests/config/source-files.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the source-file list"
+  },
+  {
+    "from": "apps/web/tests/config/startup-error.test.ts",
+    "to": "packages/kit-testkit/tests/config/startup-error.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the startup error"
+  },
+  {
+    "from": "apps/web/tests/config/storage.test.ts",
+    "to": "packages/kit-core/tests/config/storage.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/strip-control-chars.test.ts",
+    "to": "packages/kit-core/tests/config/strip-control-chars.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/test-factories.test.ts",
+    "to": "packages/kit-testkit/tests/config/test-factories.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the test factories"
+  },
+  {
+    "from": "apps/web/tests/config/testkit-alias.test.ts",
+    "to": "apps/web/tests/config/testkit-alias.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "`@testkit` is registered in the app's two configs only"
+  },
+  {
+    "from": "apps/web/tests/config/testkit-contributions.test.ts",
+    "to": "packages/kit-testkit/tests/config/testkit-contributions.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "`@testkit/unit`'s helpers"
+  },
+  {
+    "from": "apps/web/tests/config/theme-names.test.ts",
+    "to": "apps/web/tests/config/theme-names.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the two theme names, over every source root"
+  },
+  {
+    "from": "apps/web/tests/config/tool-ctx.test.ts",
+    "to": "packages/kit-core/tests/config/tool-ctx.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/tool-egress.test.ts",
+    "to": "apps/web/tests/config/tool-egress.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every composed unit's tools answer `egress`"
+  },
+  {
+    "from": "apps/web/tests/config/tool-governance.test.ts",
+    "to": "apps/web/tests/config/tool-governance.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every composed unit's tool set passes the trifecta rule"
+  },
+  {
+    "from": "apps/web/tests/config/tool-surfaces.test.ts",
+    "to": "packages/kit-ai/tests/config/tool-surfaces.test.ts",
+    "home": "kit-ai",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ai"
+  },
+  {
+    "from": "apps/web/tests/config/ui-bundle-check.test.ts",
+    "to": "packages/kit-tools/tests/config/ui-bundle-check.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/ui-bundle.test.ts",
+    "to": "apps/web/tests/config/ui-bundle.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's eager chunk carries no lazy area"
+  },
+  {
+    "from": "apps/web/tests/config/ui-lint-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/ui-lint-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-tools"
+  },
+  {
+    "from": "apps/web/tests/config/ui-shell-csp.test.ts",
+    "to": "apps/web/tests/config/ui-shell-csp.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's index.html and its CSP"
+  },
+  {
+    "from": "apps/web/tests/config/ui-shell-identity.test.ts",
+    "to": "apps/web/tests/config/ui-shell-identity.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's index.html identity"
+  },
+  {
+    "from": "apps/web/tests/config/ui-single-copy.test.ts",
+    "to": "apps/web/tests/config/ui-single-copy.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "one copy of each shared UI library"
+  },
+  {
+    "from": "apps/web/tests/config/ui-sources.test.ts",
+    "to": "apps/web/tests/config/ui-sources.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every UI package reaches the stylesheet"
+  },
+  {
+    "from": "apps/web/tests/config/units-dispatch.test.ts",
+    "to": "packages/kit-core/tests/config/units-dispatch.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "job and cron dispatch over the units"
+  },
+  {
+    "from": "apps/web/tests/config/units-grants.test.ts",
+    "to": "packages/kit-core/tests/config/units-grants.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "grants, features and Home parts over the units"
+  },
+  {
+    "from": "apps/web/tests/config/units-import-order.test.ts",
+    "to": "apps/web/tests/config/units-import-order.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's unit lists' import order"
+  },
+  {
+    "from": "apps/web/tests/config/units.test.ts",
+    "to": "apps/web/tests/config/units.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the boundary check over the app's units"
+  },
+  {
+    "from": "apps/web/tests/config/unscoped-allowlist.test.ts",
+    "to": "apps/web/tests/config/unscoped-allowlist.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "every unscoped tenant-table query is on the list"
+  },
+  {
+    "from": "apps/web/tests/config/validate.test.ts",
+    "to": "packages/kit-core/tests/config/validate.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-core"
+  },
+  {
+    "from": "apps/web/tests/config/visibility-resources.test.ts",
+    "to": "packages/kit-core/tests/config/visibility-resources.test.ts",
+    "home": "kit-core",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the restrictable resources"
+  },
+  {
+    "from": "apps/web/tests/config/wrangler-parity.test.ts",
+    "to": "apps/web/tests/config/wrangler-parity.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's two tomls have one shape"
+  },
+  {
+    "from": "apps/web/tests/config/ws-pg-relay.test.ts",
+    "to": "packages/kit-testkit/tests/config/ws-pg-relay.test.ts",
+    "home": "kit-testkit",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the WebSocket relay"
+  },
+  {
+    "from": "apps/web/tests/driver/driver.test.ts",
+    "to": "apps/web/tests/driver/driver.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "driver",
+    "reason": "the driver suite"
+  },
+  {
+    "from": "apps/web/tests/driver/identity.test.ts",
+    "to": "apps/web/tests/driver/identity.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "driver",
+    "reason": "the driver suite"
+  },
+  {
+    "from": "apps/web/tests/driver/unreachable.test.ts",
+    "to": "apps/web/tests/driver/unreachable.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "driver",
+    "reason": "the driver suite"
+  },
+  {
+    "from": "apps/web/tests/example-hr/api/example-hr.test.ts",
+    "to": "apps/web/tests/example-hr/api/example-hr.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/example-hr/api/policies.test.ts",
+    "to": "apps/web/tests/example-hr/api/policies.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/example-hr/config/ui-entry.test.ts",
+    "to": "apps/web/tests/example-hr/config/ui-entry.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/example-hr/ui/leave-nav.test.tsx",
+    "to": "apps/web/tests/example-hr/ui/leave-nav.test.tsx",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/example-hr/ui/leave-query-keys.test.tsx",
+    "to": "apps/web/tests/example-hr/ui/leave-query-keys.test.tsx",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/example-sales/api/example-sales.test.ts",
+    "to": "apps/web/tests/example-sales/api/example-sales.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/example-sales/api/prompt-visibility.test.ts",
+    "to": "apps/web/tests/example-sales/api/prompt-visibility.test.ts",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/example-sales/ui/lead-query-keys.test.tsx",
+    "to": "apps/web/tests/example-sales/ui/lead-query-keys.test.tsx",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/kit-only/actor-constructions.test.ts",
+    "to": "apps/web/tests/kit-only/actor-constructions.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/actor-rule.test.ts",
+    "to": "apps/web/tests/kit-only/actor-rule.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/agent-docs-imports.test.ts",
+    "to": "apps/web/tests/kit-only/agent-docs-imports.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/agent-docs-links.test.ts",
+    "to": "apps/web/tests/kit-only/agent-docs-links.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/agent-docs-renamed.test.ts",
+    "to": "apps/web/tests/kit-only/agent-docs-renamed.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/ai-units-removal.test.ts",
+    "to": "apps/web/tests/kit-only/ai-units-removal.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/biome-packages.test.ts",
+    "to": "apps/web/tests/kit-only/biome-packages.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/bootstrap-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/bootstrap-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/brand-look.test.ts",
+    "to": "packages/kit-tools/tests/config/brand-look.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/brand-values.test.ts",
+    "to": "apps/web/tests/kit-only/brand-values.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/bundle-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/bundle-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/bundle.test.ts",
+    "to": "packages/kit-tools/tests/config/bundle.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/ci-plugins.test.ts",
+    "to": "apps/web/tests/kit-only/ci-plugins.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/ci-workflows.test.ts",
+    "to": "apps/web/tests/kit-only/ci-workflows.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/cloudflared.test.ts",
+    "to": "packages/kit-tools/tests/config/cloudflared.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/codemod-b1.test.ts",
+    "to": "apps/web/tests/kit-only/codemod-b1.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/codemod-layout.test.ts",
+    "to": "apps/web/tests/kit-only/codemod-layout.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/config-golden.test.ts",
+    "to": "apps/web/tests/kit-only/config-golden.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/config-slices.test.ts",
+    "to": "apps/web/tests/kit-only/config-slices.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/config-type.test.ts",
+    "to": "apps/web/tests/kit-only/config-type.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/contract-builders.test.ts",
+    "to": "apps/web/tests/kit-only/contract-builders.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/contracts-composition.test.ts",
+    "to": "apps/web/tests/kit-only/contracts-composition.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/cron-rules.test.ts",
+    "to": "apps/web/tests/kit-only/cron-rules.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/default-matrix.test.ts",
+    "to": "apps/web/tests/kit-only/default-matrix.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/deployer.test.ts",
+    "to": "packages/kit-tools/tests/config/deployer.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/design-docs.test.ts",
+    "to": "packages/kit-tools/tests/config/design-docs.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/detach-sh.test.ts",
+    "to": "packages/kit-tools/tests/config/detach-sh.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/dev-ai.test.ts",
+    "to": "packages/kit-tools/tests/config/dev-ai.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/dev-db-port.test.ts",
+    "to": "packages/kit-tools/tests/config/dev-db-port.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/dev-ports.test.ts",
+    "to": "packages/kit-tools/tests/config/dev-ports.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/dev-wrangler-launch.test.ts",
+    "to": "packages/kit-tools/tests/config/dev-wrangler-launch.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/example-recipes.test.ts",
+    "to": "apps/web/tests/kit-only/example-recipes.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/example-surfaces.test.ts",
+    "to": "apps/web/tests/kit-only/example-surfaces.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/examples-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/examples-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/gate-changed.test.ts",
+    "to": "packages/kit-tools/tests/config/gate-changed.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/gate-string.test.ts",
+    "to": "apps/web/tests/kit-only/gate-string.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/gate.test.ts",
+    "to": "packages/kit-tools/tests/config/gate.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/guidance-split-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/guidance-split-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/guidance-stubs.test.ts",
+    "to": "apps/web/tests/kit-only/guidance-stubs.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/json-format-manifest.test.ts",
+    "to": "apps/web/tests/kit-only/json-format-manifest.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/json-format.test.ts",
+    "to": "packages/kit-tools/tests/config/json-format.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/keep-look.test.ts",
+    "to": "packages/kit-tools/tests/config/keep-look.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-boundaries-lib.test.ts",
+    "to": "apps/web/tests/kit-only/kit-boundaries-lib.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-boundaries.test.ts",
+    "to": "apps/web/tests/kit-only/kit-boundaries.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-conformance.test.ts",
+    "to": "apps/web/tests/kit-only/kit-conformance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-files-parse.test.ts",
+    "to": "apps/web/tests/kit-only/kit-files-parse.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-files.test.ts",
+    "to": "apps/web/tests/kit-only/kit-files.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-guard-hook.test.ts",
+    "to": "packages/kit-tools/tests/config/kit-guard-hook.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-host-pairs.test.ts",
+    "to": "apps/web/tests/kit-only/kit-host-pairs.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-makeup.test.ts",
+    "to": "apps/web/tests/kit-only/kit-makeup.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-manifest.test.ts",
+    "to": "apps/web/tests/kit-only/kit-manifest.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-only-mentions.test.ts",
+    "to": "apps/web/tests/kit-only/kit-only-mentions.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-package-manifests.test.ts",
+    "to": "apps/web/tests/kit-only/kit-package-manifests.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-packages-moved.test.ts",
+    "to": "apps/web/tests/kit-only/kit-packages-moved.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-thin-pages.test.ts",
+    "to": "apps/web/tests/kit-only/kit-thin-pages.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-wide-params.test.ts",
+    "to": "apps/web/tests/kit-only/kit-wide-params.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-widening.test.ts",
+    "to": "apps/web/tests/kit-only/kit-widening.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-with-checkout.test.ts",
+    "to": "apps/web/tests/kit-only/kit-with-checkout.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/kit-workflow.test.ts",
+    "to": "apps/web/tests/kit-only/kit-workflow.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/knowledge-chunk-migration.test.ts",
+    "to": "apps/web/tests/kit-only/knowledge-chunk-migration.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/ledger-diff.test.ts",
+    "to": "apps/web/tests/kit-only/ledger-diff.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/ledger-hash.test.ts",
+    "to": "apps/web/tests/kit-only/ledger-hash.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/lite-parsers.test.ts",
+    "to": "packages/kit-tools/tests/config/lite-parsers.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/manifest-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/manifest-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/note-fragments.test.ts",
+    "to": "apps/web/tests/kit-only/note-fragments.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/nudge-hooks.test.ts",
+    "to": "apps/web/tests/kit-only/nudge-hooks.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/package-readmes.test.ts",
+    "to": "apps/web/tests/kit-only/package-readmes.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/package-typecheck-gate.test.ts",
+    "to": "apps/web/tests/kit-only/package-typecheck-gate.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/patch-toml-shipped.test.ts",
+    "to": "apps/web/tests/kit-only/patch-toml-shipped.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/patch-toml.test.ts",
+    "to": "packages/kit-tools/tests/config/patch-toml.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-catalogue.test.ts",
+    "to": "apps/web/tests/kit-only/plugin-catalogue.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-check-mcp.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-check-mcp.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-check-shape.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-check-shape.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-check-sort.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-check-sort.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-check-uploads.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-check-uploads.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-ci.test.ts",
+    "to": "apps/web/tests/kit-only/plugin-ci.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-dev.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-dev.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-host-seams.test.ts",
+    "to": "apps/web/tests/kit-only/plugin-host-seams.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-matrix.test.ts",
+    "to": "apps/web/tests/kit-only/plugin-matrix.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-path-containment.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-path-containment.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-resources.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-resources.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-skills.test.ts",
+    "to": "apps/web/tests/kit-only/plugin-skills.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-surface.test.ts",
+    "to": "packages/kit-tools/tests/config/plugin-surface.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/plugin-uses-check.test.ts",
+    "to": "apps/web/tests/kit-only/plugin-uses-check.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/prereqs-sh.test.ts",
+    "to": "packages/kit-tools/tests/config/prereqs-sh.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/provision-email.test.ts",
+    "to": "packages/kit-tools/tests/config/provision-email.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/provision-neon.test.ts",
+    "to": "packages/kit-tools/tests/config/provision-neon.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/provision-r2-uploads.test.ts",
+    "to": "packages/kit-tools/tests/config/provision-r2-uploads.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/provision-redact.test.ts",
+    "to": "packages/kit-tools/tests/config/provision-redact.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/provision-tokens.test.ts",
+    "to": "packages/kit-tools/tests/config/provision-tokens.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/provision-zone.test.ts",
+    "to": "packages/kit-tools/tests/config/provision-zone.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/release-ai-binding.test.ts",
+    "to": "packages/kit-tools/tests/config/release-ai-binding.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/release-helpers.test.ts",
+    "to": "apps/web/tests/kit-only/release-helpers.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/release-lib.test.ts",
+    "to": "apps/web/tests/kit-only/release-lib.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/release-root.test.ts",
+    "to": "apps/web/tests/kit-only/release-root.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/release-version-only.test.ts",
+    "to": "packages/kit-tools/tests/config/release-version-only.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rename-lib.test.ts",
+    "to": "apps/web/tests/kit-only/rename-lib.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rename-safe-identifiers.test.ts",
+    "to": "apps/web/tests/kit-only/rename-safe-identifiers.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/replant-entity-types.test.ts",
+    "to": "apps/web/tests/kit-only/replant-entity-types.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/repo-paths.test.ts",
+    "to": "packages/kit-tools/tests/config/repo-paths.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rf-security/guard-hook.test.ts",
+    "to": "apps/web/tests/kit-only/rf-security/guard-hook.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rf-security/guard-snapshot.test.ts",
+    "to": "apps/web/tests/kit-only/rf-security/guard-snapshot.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rf-security/ingest.test.ts",
+    "to": "apps/web/tests/kit-only/rf-security/ingest.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rf-security/public-report.test.ts",
+    "to": "apps/web/tests/kit-only/rf-security/public-report.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rf-security/reverify.test.ts",
+    "to": "apps/web/tests/kit-only/rf-security/reverify.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rf-security/waves.test.ts",
+    "to": "apps/web/tests/kit-only/rf-security/waves.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/role-name-comparisons.test.ts",
+    "to": "apps/web/tests/kit-only/role-name-comparisons.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/roles-golden.test.ts",
+    "to": "apps/web/tests/kit-only/roles-golden.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/rule-paths.test.ts",
+    "to": "apps/web/tests/kit-only/rule-paths.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/runtime-names-guard.test.ts",
+    "to": "apps/web/tests/kit-only/runtime-names-guard.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/runtime-names-rename.test.ts",
+    "to": "apps/web/tests/kit-only/runtime-names-rename.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/schema-slices.test.ts",
+    "to": "apps/web/tests/kit-only/schema-slices.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/source-comment-paths.test.ts",
+    "to": "apps/web/tests/kit-only/source-comment-paths.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/suggested-entry.test.ts",
+    "to": "packages/kit-tools/tests/config/suggested-entry.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/surface.test.ts",
+    "to": "packages/kit-tools/tests/config/surface.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/surfaces-off-packages.test.ts",
+    "to": "apps/web/tests/kit-only/surfaces-off-packages.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/test-db.test.ts",
+    "to": "packages/kit-tools/tests/config/test-db.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/tool-egress.test.ts",
+    "to": "apps/web/tests/kit-only/tool-egress.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/tunnel-dev.test.ts",
+    "to": "packages/kit-tools/tests/config/tunnel-dev.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/units-dispatch-composition.test.ts",
+    "to": "apps/web/tests/kit-only/units-dispatch-composition.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/units-grants-composition.test.ts",
+    "to": "apps/web/tests/kit-only/units-grants-composition.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/units-hooks-composition.test.ts",
+    "to": "apps/web/tests/kit-only/units-hooks-composition.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/units-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/units-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/units-readers-composition.test.ts",
+    "to": "apps/web/tests/kit-only/units-readers-composition.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/update-check-lib.test.ts",
+    "to": "packages/kit-tools/tests/config/update-check-lib.test.ts",
+    "home": "kit-tools",
+    "kind": "unit",
+    "rule": "kit-only",
+    "reason": "a kit-tools module"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-apply.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-apply.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-continue.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-continue.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-domains.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-domains.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-drift.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-drift.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-egress-decision.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-egress-decision.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-field-report.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-field-report.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-guidance.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-guidance.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-lib.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-lib.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-merge.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-merge.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-note-paths.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-note-paths.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-notes.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-notes.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-repairs.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-repairs.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/kit-only/upgrade-replant.test.ts",
+    "to": "apps/web/tests/kit-only/upgrade-replant.test.ts",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "kit-only",
+    "reason": "the kit repository"
+  },
+  {
+    "from": "apps/web/tests/ui/activity-words.test.ts",
+    "to": "packages/kit-ui/tests/ui/activity-words.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/admin-access-requests.test.tsx",
+    "to": "apps/web/tests/ui/admin-access-requests.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/agent-form-summarize-text.test.tsx",
+    "to": "apps/web/tests/ui/agent-form-summarize-text.test.tsx",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/ui/agent-models-settings.test.tsx",
+    "to": "apps/web/tests/ui/agent-models-settings.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/agent-output-research-topic.test.tsx",
+    "to": "apps/web/tests/ui/agent-output-research-topic.test.tsx",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/ui/agent-output-summarize-text.test.tsx",
+    "to": "apps/web/tests/ui/agent-output-summarize-text.test.tsx",
+    "home": "app",
+    "kind": "example",
+    "rule": "example",
+    "reason": "named by an example surface"
+  },
+  {
+    "from": "apps/web/tests/ui/agents-page.test.tsx",
+    "to": "apps/web/tests/ui/agents-page.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/ai-config-form.test.tsx",
+    "to": "apps/web/tests/ui/ai-config-form.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/ai-settings.test.tsx",
+    "to": "apps/web/tests/ui/ai-settings.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/api-client.test.ts",
+    "to": "packages/kit-ui/tests/ui/api-client.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/api-keys.test.tsx",
+    "to": "apps/web/tests/ui/api-keys.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/assembly-nav.test.tsx",
+    "to": "apps/web/tests/kit-only/ui/assembly-nav.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "named",
+    "reason": "the kit's default nav entries"
+  },
+  {
+    "from": "apps/web/tests/ui/assembly-units.test.tsx",
+    "to": "apps/web/tests/kit-only/ui/assembly-units.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "named",
+    "reason": "the kit's default UI assembly"
+  },
+  {
+    "from": "apps/web/tests/ui/avatar-upload.test.tsx",
+    "to": "apps/web/tests/ui/avatar-upload.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/brand-assembly.test.tsx",
+    "to": "apps/web/tests/ui/brand-assembly.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/brand-pins.test.tsx",
+    "to": "apps/web/tests/ui/brand-pins.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/branding.test.tsx",
+    "to": "apps/web/tests/ui/branding.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/chat-hand-over.test.tsx",
+    "to": "packages/kit-ui/tests/ui/chat-hand-over.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/chat-page.test.tsx",
+    "to": "apps/web/tests/ui/chat-page.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/chat-stats-panel.test.tsx",
+    "to": "packages/kit-ui/tests/ui/chat-stats-panel.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/cli-confirm.test.tsx",
+    "to": "apps/web/tests/ui/cli-confirm.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/confirm-modal-focus.test.tsx",
+    "to": "packages/kit-ui/tests/ui/confirm-modal-focus.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/contracts-context.test.tsx",
+    "to": "packages/kit-ui/tests/ui/contracts-context.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/contrast.test.ts",
+    "to": "apps/web/tests/ui/contrast.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's theme keeps the contrast floors"
+  },
+  {
+    "from": "apps/web/tests/ui/dev-accounts.test.ts",
+    "to": "apps/web/tests/ui/dev-accounts.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's brand's dev accounts"
+  },
+  {
+    "from": "apps/web/tests/ui/document-card.test.tsx",
+    "to": "packages/kit-ui/tests/ui/document-card.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/document-view.test.tsx",
+    "to": "apps/web/tests/ui/document-view.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/documents-page.test.tsx",
+    "to": "apps/web/tests/ui/documents-page.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/domain-access.test.tsx",
+    "to": "apps/web/tests/ui/domain-access.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/domain-flows.test.tsx",
+    "to": "apps/web/tests/ui/domain-flows.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/domain-guard.test.tsx",
+    "to": "packages/kit-ui/tests/ui/domain-guard.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/error-boundary.test.tsx",
+    "to": "packages/kit-ui/tests/ui/error-boundary.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/feedback-thumbs.test.tsx",
+    "to": "packages/kit-ui/tests/ui/feedback-thumbs.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/groups.test.tsx",
+    "to": "apps/web/tests/ui/groups.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/home-chat.test.tsx",
+    "to": "apps/web/tests/ui/home-chat.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/home-documents.test.tsx",
+    "to": "apps/web/tests/ui/home-documents.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/home-primitives.test.tsx",
+    "to": "packages/kit-ui/tests/ui/home-primitives.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/home-runs.test.tsx",
+    "to": "apps/web/tests/ui/home-runs.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/home.test.tsx",
+    "to": "apps/web/tests/kit-only/ui/home.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "named",
+    "reason": "the kit's default Home parts"
+  },
+  {
+    "from": "apps/web/tests/ui/invite-accept.test.tsx",
+    "to": "apps/web/tests/ui/invite-accept.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/kit-tokens.test.ts",
+    "to": "apps/web/tests/ui/kit-tokens.test.ts",
+    "home": "app",
+    "kind": "conformance",
+    "rule": "named",
+    "reason": "the app's theme declares every token the kit's UI reads"
+  },
+  {
+    "from": "apps/web/tests/ui/kit-ui.test.tsx",
+    "to": "packages/kit-ui/tests/ui/kit-ui.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/knowledge-browse.test.tsx",
+    "to": "apps/web/tests/ui/knowledge-browse.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/knowledge-entity-page.test.tsx",
+    "to": "apps/web/tests/ui/knowledge-entity-page.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/knowledge-review.test.tsx",
+    "to": "apps/web/tests/ui/knowledge-review.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/login.test.tsx",
+    "to": "apps/web/tests/ui/login.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/magic-link-confirm.test.tsx",
+    "to": "apps/web/tests/ui/magic-link-confirm.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/markdown-images.test.tsx",
+    "to": "packages/kit-ui/tests/ui/markdown-images.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/mcp-settings.test.tsx",
+    "to": "apps/web/tests/ui/mcp-settings.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/member-access-rules.test.tsx",
+    "to": "packages/kit-ui/tests/ui/member-access-rules.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/members-access.test.tsx",
+    "to": "apps/web/tests/ui/members-access.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/modal-autofocus.test.tsx",
+    "to": "packages/kit-ui/tests/ui/modal-autofocus.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/modal-escape.test.tsx",
+    "to": "packages/kit-ui/tests/ui/modal-escape.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/nav-guard.test.tsx",
+    "to": "packages/kit-ui/tests/ui/nav-guard.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/navigation-entries.test.tsx",
+    "to": "apps/web/tests/kit-only/ui/navigation-entries.test.tsx",
+    "home": "kit-only",
+    "kind": "kit-only",
+    "rule": "named",
+    "reason": "the kit's default navigation entries"
+  },
+  {
+    "from": "apps/web/tests/ui/no-tenant-pages.test.tsx",
+    "to": "apps/web/tests/ui/no-tenant-pages.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/oauth-consent.test.tsx",
+    "to": "apps/web/tests/ui/oauth-consent.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/org-switcher.test.tsx",
+    "to": "packages/kit-ui/tests/ui/org-switcher.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/page-header-title.test.tsx",
+    "to": "packages/kit-ui/tests/ui/page-header-title.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/people.test.tsx",
+    "to": "apps/web/tests/ui/people.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/permission-gates.test.tsx",
+    "to": "packages/kit-ui/tests/ui/permission-gates.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/plugin-header.test.tsx",
+    "to": "apps/web/tests/ui/plugin-header.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/plugin-home-cards.test.tsx",
+    "to": "packages/kit-sdk/tests/ui/plugin-home-cards.test.tsx",
+    "home": "kit-sdk",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-sdk"
+  },
+  {
+    "from": "apps/web/tests/ui/plugin-route-tiers.test.tsx",
+    "to": "apps/web/tests/ui/plugin-route-tiers.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/plugin-settings-tabs.test.tsx",
+    "to": "apps/web/tests/ui/plugin-settings-tabs.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/profile-connected-apps.test.tsx",
+    "to": "apps/web/tests/ui/profile-connected-apps.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/profile-sign-in-methods.test.tsx",
+    "to": "apps/web/tests/ui/profile-sign-in-methods.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/prompts-settings.test.tsx",
+    "to": "apps/web/tests/ui/prompts-settings.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/protected-route.test.tsx",
+    "to": "packages/kit-ui/tests/ui/protected-route.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/provenance.test.tsx",
+    "to": "packages/kit-ui/tests/ui/provenance.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/query-keys-collisions.test.ts",
+    "to": "packages/kit-ui/tests/ui/query-keys-collisions.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/query-keys-golden.test.ts",
+    "to": "packages/kit-ui/tests/ui/query-keys-golden.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/query-keys-realtime.test.tsx",
+    "to": "packages/kit-ui/tests/ui/query-keys-realtime.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/query-keys-types.test.ts",
+    "to": "packages/kit-ui/tests/ui/query-keys-types.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "named",
+    "reason": "the query keys' types"
+  },
+  {
+    "from": "apps/web/tests/ui/roles-added-role.test.tsx",
+    "to": "apps/web/tests/ui/roles-added-role.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/route-call.test.ts",
+    "to": "packages/kit-ui/tests/ui/route-call.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/route-pins-agents.test.tsx",
+    "to": "packages/kit-ui/tests/ui/route-pins-agents.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/route-pins-ai.test.tsx",
+    "to": "packages/kit-ui/tests/ui/route-pins-ai.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/route-pins-areas.test.tsx",
+    "to": "packages/kit-ui/tests/ui/route-pins-areas.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/route-pins-auth.test.tsx",
+    "to": "packages/kit-ui/tests/ui/route-pins-auth.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/route-pins-chat.test.tsx",
+    "to": "packages/kit-ui/tests/ui/route-pins-chat.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/route-pins-documents.test.tsx",
+    "to": "packages/kit-ui/tests/ui/route-pins-documents.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/route-pins-knowledge.test.tsx",
+    "to": "packages/kit-ui/tests/ui/route-pins-knowledge.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/router-instance.test.tsx",
+    "to": "apps/web/tests/ui/router-instance.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's router"
+  },
+  {
+    "from": "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
+    "to": "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/run-agent-modal.test.tsx",
+    "to": "apps/web/tests/ui/run-agent-modal.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/run-page.test.tsx",
+    "to": "apps/web/tests/ui/run-page.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/run-stream.test.tsx",
+    "to": "packages/kit-ui/tests/ui/run-stream.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/run-timeline-group.test.tsx",
+    "to": "packages/kit-ui/tests/ui/run-timeline-group.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/run-tool-result-cards.test.tsx",
+    "to": "packages/kit-ui/tests/ui/run-tool-result-cards.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/safe-return-url.test.ts",
+    "to": "packages/kit-ui/tests/ui/safe-return-url.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/search-input.test.tsx",
+    "to": "packages/kit-ui/tests/ui/search-input.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/search-page.test.tsx",
+    "to": "apps/web/tests/ui/search-page.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/select-tenant.test.tsx",
+    "to": "apps/web/tests/ui/select-tenant.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/sidenav.test.tsx",
+    "to": "packages/kit-ui/tests/ui/sidenav.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/sse.test.ts",
+    "to": "packages/kit-ui/tests/ui/sse.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/theme-fallback.test.tsx",
+    "to": "packages/kit-ui/tests/ui/theme-fallback.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/theme-toggle.test.tsx",
+    "to": "packages/kit-ui/tests/ui/theme-toggle.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/toast-over-modal.test.tsx",
+    "to": "packages/kit-ui/tests/ui/toast-over-modal.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/toast.test.tsx",
+    "to": "packages/kit-ui/tests/ui/toast.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/ui-contracts.test.tsx",
+    "to": "packages/kit-ui/tests/ui/ui-contracts.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/ui-entry-load-order.test.ts",
+    "to": "apps/web/tests/ui/ui-entry-load-order.test.ts",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "named",
+    "reason": "the app's UI unit list's import order"
+  },
+  {
+    "from": "apps/web/tests/ui/usage-settings.test.tsx",
+    "to": "apps/web/tests/ui/usage-settings.test.tsx",
+    "home": "app",
+    "kind": "scaffold",
+    "rule": "ui-app",
+    "reason": "the app's pages or shell"
+  },
+  {
+    "from": "apps/web/tests/ui/use-auth.test.tsx",
+    "to": "packages/kit-ui/tests/ui/use-auth.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/websocket-client.test.ts",
+    "to": "packages/kit-ui/tests/ui/websocket-client.test.ts",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  },
+  {
+    "from": "apps/web/tests/ui/websocket-provider.test.tsx",
+    "to": "packages/kit-ui/tests/ui/websocket-provider.test.tsx",
+    "home": "kit-ui",
+    "kind": "unit",
+    "rule": "subject",
+    "reason": "its highest kit import, kit-ui"
+  }
+]
