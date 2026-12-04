@@ -235,6 +235,22 @@ export function apiTableHashes(uses, table) {
   return out
 }
 
+/** `@rocketflare/kit-sdk` for `@rocketflare/kit-sdk/ai`: the kit package an entry names, or null. */
+const kitPackageOfEntry = entry => entry.match(/^(@[^/]+\/kit-[a-z0-9-]+)(?:\/|$)/)?.[1] ?? null
+const packagesOf = new WeakMap()
+/** The kit packages the table holds entries of. */
+function tablePackages(table) {
+  if (!packagesOf.has(table)) {
+    const out = new Set()
+    for (const e of table.entries) {
+      const pkg = kitPackageOfEntry(e)
+      if (pkg) out.add(pkg)
+    }
+    packagesOf.set(table, out)
+  }
+  return packagesOf.get(table)
+}
+
 /**
  * **The comparison**: a plugin's recorded `uses` and `hashes` against an API table.
  *
@@ -261,12 +277,15 @@ export function apiTableHashes(uses, table) {
  *   blindly. The plugin's own tests and typecheck are what judge such a change;
  * - `deprecated` — `use`, `since` (null = this table's release);
  * - `unrecorded` — a used member with a hash in the table and none recorded: cannot be compared;
- * - `gone-refs` — `keys`: recorded rows a member reached that the table no longer has.
+ * - `gone-refs` — `keys`: recorded rows a member reached that the table no longer has;
+ * - `outside-api` — `entry`: a kit package the table does not cover (not part of the plugin API).
  *
  * `status` is `incompatible` when anything is removed, missing or changed. Without recorded `hashes`
  * the comparison is by name only: removed and missing members still count (a name is enough to
  * know it is gone), and the result is `unknown` when nothing is. An entry the table does not cover
- * (a host file, an undeclared package) is never judged. Pure; never throws.
+ * (a host file) is never judged; a subpath of a kit package the table covers that it does not
+ * hold makes each member `missing` (a whole entry gone is no less gone), and an entry of another
+ * kit package is `outside-api`, a warning (nothing can compare it). Pure; never throws.
  */
 export function compareWithApiTable(recorded, table) {
   const result = { status: 'unknown', reason: null, removed: [], changed: [], warnings: [] }
@@ -278,7 +297,18 @@ export function compareWithApiTable(recorded, table) {
   const hashes = isObj(recorded?.hashes) ? recorded.hashes : null
   const used = new Set()
   for (const [entry, names] of Object.entries(uses)) {
-    if (!Array.isArray(names) || !table.entries.has(entry)) continue
+    if (!Array.isArray(names)) continue
+    if (!table.entries.has(entry)) {
+      // A kit package subpath the table does not hold. Of a package the table covers, the
+      // subpath is gone (or never was): each member is missing, never passed. Of another kit
+      // package, it is outside the API a plugin may use: said, since nothing can compare it.
+      const pkg = kitPackageOfEntry(entry)
+      if (!pkg) continue
+      if (!tablePackages(table).has(pkg)) {
+        result.warnings.push({ kind: 'outside-api', key: null, entry, symbol: null })
+        continue
+      }
+    }
     for (const symbol of names) {
       if (typeof symbol !== 'string') continue
       const key = `${entry}#${symbol}`
@@ -368,6 +398,8 @@ export function describeApiFinding(f, table, plugin = {}) {
       return `${who} uses ${member} and recorded no hash for it, so a change to it cannot be seen`
     case 'gone-refs':
       return `${who} was exported against types this kit no longer has: ${f.keys.map(k => `\`${k}\``).join(', ')}`
+    case 'outside-api':
+      return `${who} imports \`${f.entry}\`, which is not part of the kit API a plugin may use (no signature hash covers it), so a kit upgrade may break it unseen`
     default:
       return `${who}: ${f.kind} ${member}`
   }

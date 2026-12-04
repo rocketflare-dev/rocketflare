@@ -7,6 +7,9 @@ export const WORKSPACE_RANGE: string
 export const UNDO: string
 export const NOT_UNDONE: string
 export const UNSIGNED: string
+export const TRUST: string
+export const PLUGIN_MANIFEST_FORMAT: number
+export function packageNameProblem(name: unknown, id: string): string | null
 
 export function packageDirOf(id: string): string
 export function isPackageSource(has: (rel: string) => boolean): boolean
@@ -54,7 +57,7 @@ export function readPackageRelease(
   source: PackageSource,
   options: { id: string; version?: string | null }
 ): PackageRelease
-export function unsupportedManifestProblems(pluginJson: unknown): string[]
+export function unsupportedManifestProblems(pluginJson: unknown, files?: string[] | null): string[]
 export function packageBarrelView(pluginJson: any, packageJson: any): any
 export function packageBarrelKinds(view: any): string[]
 export function scaffoldSources(packageFiles: readonly string[], pluginJson: any): Map<string, string>

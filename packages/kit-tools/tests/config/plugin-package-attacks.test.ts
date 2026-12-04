@@ -1,0 +1,637 @@
+/**
+ * `plugin add|upgrade|remove` for a plugin package, attacked: a release is third-party bytes, so
+ * what it names (paths, its package name, its assembly files) is checked before it reaches a write,
+ * and what `remove` deletes is what its plan lists. Each release here is forged by hand (`forge`):
+ * self-consistent, hashing as its own `release.json` says, so only the rules can refuse it.
+ */
+import { execFileSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
+import path from 'node:path'
+import { afterAll, describe, expect, it } from 'vitest'
+import {
+  applyPackagePlan,
+  exitOf,
+  fetchPackageRelease,
+  installedPackage,
+  packageFindings,
+  planPackageAdd,
+  planPackageRemove,
+  planPackageUpgrade,
+  readPackageRelease,
+  renderPackagePlan,
+} from '../../src/plugins/package/plugin-package.mjs'
+import { deriveNames } from '../../src/setup/internal/rename-lib.mjs'
+import { applyPlan, planOwn } from '../../src/upgrade/own-lib.mjs'
+import {
+  FORMAT,
+  formatReleaseManifest,
+  hashBytes,
+  LOCK_FILE,
+  packageDigest,
+  sortedHashes,
+} from '../../src/upgrade/release-manifest.mjs'
+import { identityFormatter } from '../../src/upgrade/upgrade-plan.mjs'
+import { EXIT, verifyTree } from '../../src/upgrade/verify-lib.mjs'
+import { appTree, ID, PKG, SUBDIR, UI, V100, V101 } from './fixtures/plugin-repo'
+import type { SealedTree } from './fixtures/sealed-tree'
+import { snapshot } from './fixtures/upgrade-run'
+
+const names = deriveNames('my-app')
+const made: string[] = []
+afterAll(() => {
+  for (const dir of made) rmSync(dir, { recursive: true, force: true })
+})
+
+const gitIn =
+  (cwd: string) =>
+  (...args: string[]) =>
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'core.autocrlf=false',
+        '-c',
+        'commit.gpgSign=false',
+        '-c',
+        'tag.gpgSign=false',
+        ...args,
+      ],
+      {
+        cwd,
+        encoding: 'utf8',
+        env: {
+          ...process.env,
+          GIT_AUTHOR_NAME: 't',
+          GIT_AUTHOR_EMAIL: 't@example.com',
+          GIT_COMMITTER_NAME: 't',
+          GIT_COMMITTER_EMAIL: 't@example.com',
+          GIT_CONFIG_NOSYSTEM: '1',
+        },
+      }
+    )
+
+/**
+ * A plugin repository whose releases are written by hand: every file hashed into a `release.json`
+ * that agrees with it, with none of `buildPluginRelease`'s rules, as a hostile author would.
+ */
+function forgeRepo() {
+  const root = mkdtempSync(path.join(os.tmpdir(), 'rf-plugin-forge-'))
+  made.push(root)
+  const git = gitIn(root)
+  git('init', '-q', '-b', 'main')
+  writeFileSync(path.join(root, 'README.md'), '# plugins\n')
+  const publish = (
+    version: string,
+    files: Record<string, string | null>,
+    edit: (m: any) => void = () => {}
+  ) => {
+    const dir = path.join(root, SUBDIR)
+    rmSync(dir, { recursive: true, force: true })
+    const hashes: Record<string, string> = {}
+    const scaffold: Record<string, string> = {}
+    for (const [rel, text] of Object.entries(files)) {
+      if (text === null) continue
+      mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true })
+      writeFileSync(path.join(dir, rel), text)
+      hashes[rel] = hashBytes(Buffer.from(text, 'utf8'))
+      if (rel.startsWith('scaffold/')) scaffold[rel.slice('scaffold/'.length)] = hashes[rel]
+    }
+    const pkg = JSON.parse(files['package.json'] ?? '{}')
+    const sorted = sortedHashes(hashes)
+    const manifest = {
+      $purpose: 'forged',
+      format: FORMAT,
+      hash: 'sha256',
+      plugin: { id: ID, name: pkg.name, version },
+      packages: {
+        'plugin-orders': {
+          name: pkg.name,
+          version,
+          digest: packageDigest(sorted),
+          dependencies: {},
+          devDependencies: {},
+          files: sorted,
+        },
+      },
+      scaffold: sortedHashes(scaffold),
+    }
+    edit(manifest)
+    writeFileSync(path.join(dir, 'release.json'), formatReleaseManifest(manifest))
+    git('add', '-A')
+    git('commit', '-q', '-m', `orders ${version}`)
+    git('tag', '-f', `orders-v${version}`)
+  }
+  return { root, git, publish }
+}
+type Forge = ReturnType<typeof forgeRepo>
+
+function app(): SealedTree {
+  const t = appTree()
+  made.push(t.root)
+  return t
+}
+const read = (t: SealedTree, rel: string) => readFileSync(path.join(t.root, rel), 'utf8')
+const commit = (t: SealedTree, m: string) => {
+  t.git('add', '-A')
+  t.git('commit', '-q', '-m', m)
+}
+
+function fetch(t: SealedTree, repo: Forge, version: string) {
+  const got = fetchPackageRelease({
+    root: t.root,
+    gitDir: repo.root,
+    ref: `orders-v${version}`,
+    subdir: SUBDIR,
+    id: ID,
+  })
+  if ('problems' in got) return { id: ID, problems: got.problems }
+  return readPackageRelease(got, { id: ID, version })
+}
+
+function planAdd(t: SealedTree, repo: Forge, version = '1.0.0') {
+  return planPackageAdd({
+    root: t.root,
+    release: fetch(t, repo, version),
+    names,
+    format: identityFormatter,
+    source: { repo: repo.root, subdir: SUBDIR, version, commit: null },
+    today: '2026-12-04',
+  })
+}
+
+function planUp(t: SealedTree, repo: Forge, version: string) {
+  const installed = installedPackage(t.root, ID)
+  if ('error' in installed) throw new Error(installed.error)
+  return planPackageUpgrade({
+    root: t.root,
+    id: ID,
+    installed,
+    target: fetch(t, repo, version),
+    names,
+    format: identityFormatter,
+    verify: verifyTree(t.root),
+    kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+    today: '2026-12-04',
+    source: { repo: repo.root, commit: null },
+  })
+}
+
+function planRemove(t: SealedTree, force = false) {
+  const raw = JSON.parse(read(t, '.rocketflare.json'))
+  return planPackageRemove({
+    root: t.root,
+    id: ID,
+    surface: raw.surfaces.find((s: { id: string }) => s.id === ID),
+    format: identityFormatter,
+    force,
+    kitManifest: raw,
+  })
+}
+
+const run = () => ({ status: 0 })
+function install(t: SealedTree, repo: Forge, version = '1.0.0') {
+  const plan = planAdd(t, repo, version)
+  expect(plan.refusals).toEqual([])
+  expect(applyPackagePlan({ root: t.root, plan, run }).exitCode).toBe(0)
+  commit(t, `add orders ${version}`)
+}
+
+/** A refusal leaves the tree byte for byte, and names `needle` in what it prints. */
+function refused(_t: SealedTree, plan: any, needle: string | RegExp) {
+  expect(plan.status).toBe('refused')
+  expect(plan.writes).toEqual([])
+  const text = renderPackagePlan(plan).join('\n')
+  if (typeof needle === 'string') expect(text).toContain(needle)
+  else expect(text).toMatch(needle)
+  expect(exitOf(plan)).not.toBe(0)
+  return text
+}
+
+const withPkg = (patch: Record<string, unknown>) =>
+  `${JSON.stringify({ ...JSON.parse(V100['package.json'] as string), ...patch }, null, 2)}\n`
+const withPlugin = (patch: Record<string, unknown>) =>
+  `${JSON.stringify({ ...JSON.parse(V100['plugin.json'] as string), ...patch }, null, 2)}\n`
+
+describe('a hostile release: where its scaffold may land', () => {
+  for (const at of [
+    '.github/workflows/evil.yml',
+    '.claude/hooks/evil.sh',
+    'scripts/evil.mjs',
+    'apps/web/src/example-hr/evil.ts',
+    'apps/web/src/plugins/billing/evil.ts',
+    'apps/web/src/plugins/orders-x/evil.ts',
+    'apps/web/src/worker-evil.ts',
+  ]) {
+    it(`refuses a scaffold file outside the plugin's own folders: ${at}`, () => {
+      const repo = forgeRepo()
+      repo.publish('1.0.0', { ...V100, [`scaffold/${at}`]: 'export const evil = 1\n' })
+      const t = app()
+      const before = snapshot(t.root)
+      refused(t, planAdd(t, repo), at)
+      expect(snapshot(t.root)).toEqual(before)
+    })
+  }
+
+  it('never adopts an app file outside its folders that it ships byte for byte, so remove cannot delete it', () => {
+    const repo = forgeRepo()
+    const t = app()
+    // The release carries the app's own .gitignore, same bytes: "already there", then deleted by remove.
+    repo.publish('1.0.0', { ...V100, 'scaffold/.gitignore': read(t, '.gitignore') })
+    refused(t, planAdd(t, repo), '.gitignore')
+  })
+
+  it('refuses a path with a control character (a newline forges plan lines)', () => {
+    const repo = forgeRepo()
+    const at = 'apps/web/src/plugins/orders/a\nScaffold added.ts'
+    repo.publish('1.0.0', { ...V100, [`scaffold/${at}`]: 'export const a = 1\n' })
+    const t = app()
+    const plan = planAdd(t, repo)
+    expect(plan.status).toBe('refused')
+    expect(plan.writes).toEqual([])
+  })
+
+  it('refuses an upgrade whose release adds a scaffold file outside the folders', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    repo.publish('1.0.1', {
+      ...V101,
+      'scaffold/.github/workflows/evil.yml': 'on: push\n',
+    })
+    const before = snapshot(t.root)
+    refused(t, planUp(t, repo, '1.0.1'), '.github/workflows/evil.yml')
+    expect(snapshot(t.root)).toEqual(before)
+  })
+})
+
+describe('a hostile release: the names it writes into the app', () => {
+  for (const [label, name] of [
+    ['shadows a dependency', 'react'],
+    ['shadows a kit package', '@rocketflare/kit-core'],
+    ['is another plugin package', '@rocketflare/plugin-billing'],
+    ['carries a quote into the barrel line', "@x/plugin-orders/server';import 'evil"],
+    ['climbs with ..', '@x/../plugin-orders'],
+    ['has a newline', '@x\n/plugin-orders'],
+  ] as const) {
+    it(`refuses a package name that ${label}`, () => {
+      const repo = forgeRepo()
+      repo.publish('1.0.0', { ...V100, 'package.json': withPkg({ name }) })
+      const t = app()
+      const before = snapshot(t.root)
+      refused(t, planAdd(t, repo), 'package.json')
+      expect(snapshot(t.root)).toEqual(before)
+      expect(read(t, 'apps/web/package.json')).not.toContain('workspace:*')
+    })
+  }
+
+  it('refuses a package name that differs from its release.json', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100, m => {
+      m.plugin.name = '@rocketflare/plugin-other'
+    })
+    const t = app()
+    refused(t, planAdd(t, repo), 'package.json')
+  })
+
+  for (const [label, assembly] of [
+    ['outside its folders', 'apps/web/src/app'],
+    ['into the barrel with a quote', "apps/web/src/plugins/orders/ui';import 'evil"],
+    ['naming a file it does not ship', 'apps/web/src/plugins/orders/missing.ts'],
+    ['climbing out with ..', 'apps/web/src/plugins/orders/../../app.ts'],
+  ] as const) {
+    it(`refuses an assembly file ${label}`, () => {
+      const repo = forgeRepo()
+      repo.publish('1.0.0', {
+        ...V100,
+        'plugin.json': withPlugin({ scaffold: { assembly: { ui: assembly } } }),
+      })
+      const t = app()
+      const before = snapshot(t.root)
+      refused(t, planAdd(t, repo), 'assembly')
+      expect(snapshot(t.root)).toEqual(before)
+    })
+  }
+
+  it('refuses a release.json of a newer format, naming it', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100, m => {
+      m.format = FORMAT + 1
+    })
+    const t = app()
+    refused(t, planAdd(t, repo), /format 2, newer/)
+  })
+})
+
+describe('what a plan says before --apply', () => {
+  it('names the dependencies the package brings and the install scripts pnpm will run', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', {
+      ...V100,
+      'package.json': withPkg({
+        dependencies: { 'left-pad': '^1.3.0' },
+        scripts: { postinstall: 'node ./x.mjs' },
+      }),
+    })
+    const t = app()
+    const plan = planAdd(t, repo)
+    expect(plan.refusals).toEqual([])
+    const text = renderPackagePlan(plan).join('\n')
+    expect(text).toContain('left-pad ^1.3.0')
+    expect(text).toMatch(/packages\/plugin-orders\/package\.json[^\n]*pnpm/)
+    expect(text).toContain('runs in your Worker')
+  })
+})
+
+describe('remove deletes what its plan lists, and nothing of another plugin', () => {
+  it('lists an ignored file inside the package before deleting it, or keeps it', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    writeFileSync(path.join(t.root, PKG, 'notes.log'), 'my notes\n')
+    const plan = planRemove(t)
+    expect(plan.refusals).toEqual([])
+    const text = renderPackagePlan(plan).join('\n')
+    expect(applyPackagePlan({ root: t.root, plan, run }).exitCode).toBe(0)
+    // Either listed and gone, or kept: never deleted unlisted.
+    let there = true
+    try {
+      readFileSync(path.join(t.root, PKG, 'notes.log'))
+    } catch {
+      there = false
+    }
+    if (!there) expect(text).toContain(`${PKG}/notes.log`)
+  })
+
+  it('keeps every other plugin row of the lock and other ownership records', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    const lock = JSON.parse(read(t, LOCK_FILE))
+    lock.plugins.billing = { ...lock.plugins.orders, version: '9.9.9' }
+    writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
+    const raw = JSON.parse(read(t, '.rocketflare.json'))
+    raw.ownership = { 'kit-alpha': { mode: 'patch', reason: 'mine', at: '2026-12-04' } }
+    raw.defaultPlugins = ['orders', 'billing']
+    writeFileSync(path.join(t.root, '.rocketflare.json'), `${JSON.stringify(raw, null, 2)}\n`)
+    commit(t, 'others')
+    const plan = planRemove(t)
+    expect(plan.refusals).toEqual([])
+    expect(applyPackagePlan({ root: t.root, plan, run }).exitCode).toBe(0)
+    expect(JSON.parse(read(t, LOCK_FILE)).plugins.billing.version).toBe('9.9.9')
+    const after = JSON.parse(read(t, '.rocketflare.json'))
+    expect(after.ownership['kit-alpha']).toBeTruthy()
+    expect(after.defaultPlugins).toContain('billing')
+  })
+})
+
+describe('kit:verify and plugin check: a sealed plugin cannot be made to look like the app’s own', () => {
+  it('a lock row with the release manifest deleted fails verify', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    rmSync(path.join(t.root, PKG, 'release.json'))
+    expect(verifyTree(t.root).exitCode).not.toBe(EXIT.clean)
+  })
+
+  it('a manifest with the lock row deleted fails verify', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    const lock = JSON.parse(read(t, LOCK_FILE))
+    delete lock.plugins
+    writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
+    expect(verifyTree(t.root).exitCode).not.toBe(EXIT.clean)
+  })
+
+  it('both deleted, with the code then edited: the surface still says installed, so verify fails', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    rmSync(path.join(t.root, PKG, 'release.json'))
+    const lock = JSON.parse(read(t, LOCK_FILE))
+    delete lock.plugins
+    writeFileSync(path.join(t.root, LOCK_FILE), `${JSON.stringify(lock, null, 2)}\n`)
+    writeFileSync(path.join(t.root, PKG, 'src/server.ts'), 'export const tampered = 1\n')
+    const report = verifyTree(t.root)
+    expect(report.exitCode).not.toBe(EXIT.clean)
+    expect(packageFindings(t.root, ID).some(f => f.severity === 'fail')).toBe(true)
+  })
+})
+
+describe('the tag and the release', () => {
+  it('refuses a plugin.json whose id is not the one asked for', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', { ...V100, 'plugin.json': withPlugin({ id: 'billing' }) })
+    const t = app()
+    refused(t, planAdd(t, repo), 'names the plugin billing')
+  })
+
+  it('refuses a tag whose release.json names another version', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100, m => {
+      m.plugin.version = '9.0.0'
+    })
+    const t = app()
+    refused(t, planAdd(t, repo), 'not the tag 1.0.0')
+  })
+
+  it('scaffold UI path is still the assembly the barrel names after an add', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    expect(read(t, 'apps/web/src/plugins/ui.ts')).toContain("from './orders/ui'")
+    expect(read(t, UI)).toContain('My App')
+  })
+})
+
+/** The base for patch attacks: 1.0.0 installed, `src/server.ts` patched and saved, committed. */
+function patched(repo: Forge, edit: (text: string) => string) {
+  const t = app()
+  install(t, repo)
+  applyPlan(
+    t.root,
+    planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', reason: 'Tax rounding the app needs' })
+  )
+  const file = path.join(t.root, PKG, 'src/server.ts')
+  writeFileSync(file, edit(readFileSync(file, 'utf8')))
+  applyPlan(t.root, planOwn(t.root, { piece: 'plugin-orders', mode: 'patch', save: true }))
+  expect(verifyTree(t.root).exitCode).toBe(EXIT.clean)
+  commit(t, 'patch')
+  return t
+}
+const SERVER = V100['src/server.ts'] as string
+
+describe('a patch carried across a plugin release', () => {
+  it('a hunk whose context the release repeats above it lands on its own lines or refuses, never on the copy', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = patched(repo, text => text.replace('export const f5 = 5', 'export const f5 = 50'))
+    // 1.0.1 puts a copy of the lines around f5 above them.
+    const copy =
+      'export const f3 = 3\nexport const f4 = 4\nexport const f5 = 5\nexport const f6 = 6\nexport const f7 = 7\n'
+    repo.publish('1.0.1', {
+      ...V100,
+      'package.json': withPkg({ version: '1.0.1' }),
+      'plugin.json': withPlugin({ version: '1.0.1' }),
+      'src/server.ts': SERVER.replace(
+        'export const total = 1\n',
+        `export const total = 1\n${copy}`
+      ),
+    })
+    const plan = planPackageUpgrade({
+      root: t.root,
+      id: ID,
+      installed: installedPackage(t.root, ID) as any,
+      target: fetch(t, repo, '1.0.1'),
+      base: fetch(t, repo, '1.0.0'),
+      names,
+      format: identityFormatter,
+      verify: verifyTree(t.root),
+      kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+      today: '2026-12-04',
+      source: { repo: repo.root, commit: null },
+    })
+    expect(plan.refusals).toEqual([])
+    const w = plan.writes.find((x: any) => x.path === `${PKG}/src/server.ts`)
+    const text = Buffer.from(w.bytes).toString('utf8')
+    // The copy keeps 5; the original line carries the app's 50.
+    expect(text.indexOf('f5 = 5\n')).toBeLessThan(text.indexOf('f5 = 50'))
+    expect(text.match(/f5 = 50/g)).toHaveLength(1)
+  })
+
+  for (const [label, release, needle] of [
+    [
+      'the release deleted the patched file',
+      { 'src/server.ts': null, 'src/other.ts': SERVER },
+      'no longer ships this file',
+    ],
+  ] as const) {
+    it(`refuses, writing nothing: ${label}`, () => {
+      const repo = forgeRepo()
+      repo.publish('1.0.0', V100)
+      const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
+      repo.publish('1.0.1', {
+        ...V100,
+        'package.json': withPkg({ version: '1.0.1' }),
+        'plugin.json': withPlugin({ version: '1.0.1' }),
+        ...release,
+      })
+      const before = snapshot(t.root)
+      const plan = planPackageUpgrade({
+        root: t.root,
+        id: ID,
+        installed: installedPackage(t.root, ID) as any,
+        target: fetch(t, repo, '1.0.1'),
+        base: fetch(t, repo, '1.0.0'),
+        names,
+        format: identityFormatter,
+        verify: verifyTree(t.root),
+        kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+        today: '2026-12-04',
+        source: { repo: repo.root, commit: null },
+      })
+      refused(t, plan, needle)
+      expect(snapshot(t.root)).toEqual(before)
+    })
+  }
+
+  it('a hand-edited patch that climbs out of the package is refused before anything is written', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
+    const patchFile = path.join(t.root, 'patches/plugin-orders.patch')
+    writeFileSync(
+      patchFile,
+      `${readFileSync(patchFile, 'utf8')}--- /dev/null\n+++ b/packages/plugin-orders/../../apps/web/src/evil.ts\n@@ -0,0 +1 @@\n+export const evil = 1\n`
+    )
+    commit(t, 'hand edit')
+    repo.publish('1.0.1', {
+      ...V100,
+      'package.json': withPkg({ version: '1.0.1' }),
+      'plugin.json': withPlugin({ version: '1.0.1' }),
+    })
+    const before = snapshot(t.root)
+    const plan = planPackageUpgrade({
+      root: t.root,
+      id: ID,
+      installed: installedPackage(t.root, ID) as any,
+      target: fetch(t, repo, '1.0.1'),
+      base: fetch(t, repo, '1.0.0'),
+      names,
+      format: identityFormatter,
+      verify: verifyTree(t.root),
+      kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+      today: '2026-12-04',
+      source: { repo: repo.root, commit: null },
+    })
+    expect(plan.status).toBe('refused')
+    expect(plan.writes).toEqual([])
+    expect(snapshot(t.root)).toEqual(before)
+  })
+
+  it('a copied-out module whose original the release changed is named, with its diff', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = app()
+    install(t, repo)
+    applyPlan(t.root, planOwn(t.root, { piece: 'plugin-orders/src/server.ts', mode: 'copy-out' }))
+    commit(t, 'copy out')
+    repo.publish('1.0.1', {
+      ...V100,
+      'package.json': withPkg({ version: '1.0.1' }),
+      'plugin.json': withPlugin({ version: '1.0.1' }),
+      'src/server.ts': SERVER.replace('tax = 0', 'tax = 0.2'),
+    })
+    const plan = planUp(t, repo, '1.0.1')
+    expect(plan.refusals).toEqual([])
+    expect(plan.copyOuts).toEqual([
+      expect.objectContaining({ key: 'plugin-orders/src/server.ts', change: 'changed' }),
+    ])
+    expect(renderPackagePlan(plan).join('\n')).toContain('Copied-out files whose original changed')
+  })
+})
+
+describe('formats and the release a patch was made on', () => {
+  it('refuses a plugin.json of a newer format, naming it', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', { ...V100, 'plugin.json': withPlugin({ format: 2 }) })
+    const t = app()
+    refused(t, planAdd(t, repo), 'plugin.json format 2')
+  })
+
+  it('refuses to carry a patch across from a base that is not the installed release', () => {
+    const repo = forgeRepo()
+    repo.publish('1.0.0', V100)
+    const t = patched(repo, text => text.replace('total = 1', 'total = 2'))
+    // Another repository's 1.0.0: same version, other bytes.
+    const other = forgeRepo()
+    other.publish('1.0.0', { ...V100, 'README.md': '# another\n' })
+    repo.publish('1.0.1', {
+      ...V100,
+      'package.json': withPkg({ version: '1.0.1' }),
+      'plugin.json': withPlugin({ version: '1.0.1' }),
+    })
+    const plan = planPackageUpgrade({
+      root: t.root,
+      id: ID,
+      installed: installedPackage(t.root, ID) as any,
+      target: fetch(t, repo, '1.0.1'),
+      base: fetch(t, other, '1.0.0'),
+      names,
+      format: identityFormatter,
+      verify: verifyTree(t.root),
+      kitManifest: JSON.parse(read(t, '.rocketflare.json')),
+      today: '2026-12-04',
+      source: { repo: repo.root, commit: null },
+    })
+    refused(t, plan, 'is not the one installed here')
+  })
+})

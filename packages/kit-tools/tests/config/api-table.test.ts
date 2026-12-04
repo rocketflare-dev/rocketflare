@@ -226,6 +226,24 @@ describe('compareWithApiTable', () => {
     const gone = compareWithApiTable({ uses: { '@/plugins/api': ['nope'] } }, table)
     expect(gone.status).toBe('incompatible')
     expect(compareWithApiTable({ uses: { '@/host/guide/x': ['y'] } }, table).removed).toEqual([])
+  })
+
+  it('calls every member of a kit subpath the table lacks missing; another kit package is outside the API', () => {
+    // A whole subpath of a package the table covers: gone, not passed over.
+    const gone = compareWithApiTable({ uses: { '@rocketflare/kit-sdk/old': ['thing'] } }, table)
+    expect(gone.status).toBe('incompatible')
+    expect(gone.removed).toEqual([
+      expect.objectContaining({ kind: 'missing', key: '@rocketflare/kit-sdk/old#thing' }),
+    ])
+    // A kit package no plugin entry covers: a warning, by name, since nothing can compare it.
+    const outside = compareWithApiTable({ uses: { '@rocketflare/kit-core/db': ['x'] } }, table)
+    expect(outside.removed).toEqual([])
+    expect(outside.warnings).toEqual([
+      expect.objectContaining({ kind: 'outside-api', entry: '@rocketflare/kit-core/db' }),
+    ])
+    expect(describeApiFinding(outside.warnings[0], table, { id: 'orders' })).toContain(
+      'not part of the kit API'
+    )
     expect(compareWithApiTable(recorded, null)).toMatchObject({
       status: 'unknown',
       reason: 'there is no API table to compare with',

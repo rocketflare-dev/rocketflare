@@ -608,6 +608,27 @@ export function scaffoldPathProblem(rel) {
   return null
 }
 
+/**
+ * The app folders a plugin's scaffold may lay files in, each ending in `/`: its server, test and CLI
+ * folders. A plugin owns these and nothing else of the app, so a release cannot add a workflow, a
+ * hook, a script or a file in another unit's folder, and `plugin remove` never meets a file of its
+ * own outside them.
+ */
+export const pluginScaffoldRoots = pluginId => [
+  `apps/web/src/plugins/${pluginId}/`,
+  `apps/web/tests/plugins/${pluginId}/`,
+  `apps/cli/src/plugins/${pluginId}/`,
+]
+
+/** `scaffoldPathProblem`, and inside one of plugin `pluginId`'s own folders (`pluginScaffoldRoots`). */
+export function pluginScaffoldPathProblem(pluginId, rel) {
+  const bad = scaffoldPathProblem(rel)
+  if (bad) return bad
+  if (!pluginScaffoldRoots(pluginId).some(root => rel.startsWith(root)))
+    return `is outside the plugin's own folders (${pluginScaffoldRoots(pluginId).join(', ')}), where a plugin's scaffold lands`
+  return null
+}
+
 /** The files of the package folder at `dir`, package-relative, in byte order, its manifest left out. */
 export function listPackageFiles(dir, options = {}) {
   let lister = options.lister ?? 'git'
@@ -683,7 +704,7 @@ export function buildPluginRelease(dir, options = {}) {
     hashes[file] = hash
     if (file.startsWith(`${PLUGIN_SCAFFOLD_DIR}/`)) {
       const app = file.slice(PLUGIN_SCAFFOLD_DIR.length + 1)
-      const bad = scaffoldPathProblem(app)
+      const bad = pluginScaffoldPathProblem(id, app)
       if (bad) throw new Error(`${dir}/${file}: the app path ${app} ${bad}`)
       scaffold[app] = hash
     }
@@ -741,7 +762,7 @@ export function pluginManifestProblem(value, id, root = null) {
   }
   const folded = new Map()
   for (const [app, hash] of Object.entries(scaffold)) {
-    const bad = scaffoldPathProblem(app)
+    const bad = pluginScaffoldPathProblem(pluginIdOf(id), app)
     if (bad) return `${label}: the scaffold path '${app}' ${bad}`
     const key = app.normalize('NFC').toLowerCase()
     if (folded.has(key))
@@ -793,14 +814,41 @@ export function readPluginReleaseManifest(root, id) {
  * lists (`kitIds`: the vendored example, upgraded with the kit); `sealed`, installed plugins (a
  * row in the lock's `plugins`, or a `release.json` of their own: either seals the folder, so
  * deleting one alone unseals nothing); `appOwned`, the app's own plugins (neither: never
- * verified, open to edit). `lock` is the parsed lock, read from `root` when not given and needed.
+ * verified, open to edit). A folder `.rocketflare.json` records as a plugin package installed
+ * from a release (a surface with `package`, not `appOwned`, its `source.repo` not `.`) is sealed
+ * too. `lock` is the parsed lock, read from `root` when not given and needed.
  * @param {string} root
  * @param {{ kitIds?: string[], lock?: object | null }} [options]
  */
 export function classifyPluginFolders(root, options = {}) {
-  const kitIds = options.kitIds ?? []
+  // Asked without them (the guard, the test tiers), the kit's ids are its release manifest's: a
+  // plugin folder the kit ships is the kit's in an app too, never the app's own.
+  const kitIds =
+    options.kitIds ??
+    (() => {
+      const read = readReleaseManifest(root)
+      return 'error' in read ? [] : Object.keys(read.manifest.packages)
+    })()
   const out = { kit: [], sealed: [], appOwned: [] }
   let lock = options.lock
+  let installed = null
+  /** The ids `.rocketflare.json` records as plugin packages installed from a release. */
+  const installedIds = () => {
+    const kitManifest = readKitManifest(root)
+    installed ??= new Set(
+      (isKitRepository(kitManifest) ? [] : (kitManifest?.surfaces ?? []))
+        .filter(
+          s =>
+            typeof s?.package === 'string' &&
+            s.package !== '' &&
+            !s.appOwned &&
+            s.source?.repo !== '.' &&
+            typeof s.id === 'string'
+        )
+        .map(s => pluginPackageId(s.id))
+    )
+    return installed
+  }
   for (const id of sealedPackageFolders(root)) {
     if (packageKindOf(id) !== 'plugin') continue
     if (kitIds.includes(id)) {
@@ -818,6 +866,9 @@ export function classifyPluginFolders(root, options = {}) {
       }
       own = lockPluginRow(lock, id) != null
     }
+    // The surface record is the third witness: deleting the manifest and the lock row of a plugin
+    // installed from a release does not make it the app's own while `.rocketflare.json` says so.
+    if (!own) own = installedIds().has(id)
     ;(own ? out.sealed : out.appOwned).push(id)
   }
   return out

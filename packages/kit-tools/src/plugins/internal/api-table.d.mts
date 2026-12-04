@@ -63,6 +63,7 @@ export type ApiFinding =
   | (At & { kind: 'deprecated'; use: string | null; since: string | null })
   | (At & { kind: 'unrecorded' })
   | { kind: 'gone-refs'; key: null; entry: null; symbol: null; keys: string[] }
+  | { kind: 'outside-api'; key: null; entry: string; symbol: null }
 
 export interface ApiComparison {
   status: 'compatible' | 'incompatible' | 'unknown'

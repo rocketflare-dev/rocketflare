@@ -118,7 +118,7 @@
     "kit-tools/./plugins/internal/api-table#API_TABLE_FILE": { "kind": "const", "tier": "kit-internal", "hash": "f174e44e1ec3", "refs": [] },
     "kit-tools/./plugins/internal/api-table#API_TABLE_FORMAT": { "kind": "const", "tier": "kit-internal", "hash": "601307f02c40", "refs": [] },
     "kit-tools/./plugins/internal/api-table#ApiComparison": { "kind": "interface", "tier": "kit-internal", "hash": "4113ca68cad8", "refs": ["ApiFinding"] },
-    "kit-tools/./plugins/internal/api-table#ApiFinding": { "kind": "type", "tier": "kit-internal", "hash": "bf9f7a453d11", "refs": ["At"] },
+    "kit-tools/./plugins/internal/api-table#ApiFinding": { "kind": "type", "tier": "kit-internal", "hash": "ada2b83cad64", "refs": ["At"] },
     "kit-tools/./plugins/internal/api-table#ApiPlugin": { "kind": "interface", "tier": "kit-internal", "hash": "b25040b46cfc", "refs": [] },
     "kit-tools/./plugins/internal/api-table#ApiRange": { "kind": "interface", "tier": "kit-internal", "hash": "4a6d8e6e4e24", "refs": ["ApiComparison"] },
     "kit-tools/./plugins/internal/api-table#ApiTable": { "kind": "interface", "tier": "kit-internal", "hash": "5134d377ad82", "refs": ["ApiTableRemoved","ApiTableRow"] },

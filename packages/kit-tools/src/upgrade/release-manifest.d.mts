@@ -134,6 +134,8 @@ export function readReleaseManifest(
   root: string
 ): { manifest: ReleaseManifest; text: string } | RecordError
 export function scaffoldPathProblem(rel: string): string | null
+export function pluginScaffoldRoots(pluginId: string): string[]
+export function pluginScaffoldPathProblem(pluginId: string, rel: string): string | null
 export function listPackageFiles(
   dir: string,
   options?: { lister?: 'git' | 'walk' }

@@ -173,6 +173,7 @@ import {
   resolveSpecifier,
   usesDrift,
   usesOf,
+  usesOfSources,
 } from '../src/plugins/internal/surface.mjs'
 import { incomingPluginFindings, readUnits, unitFindings } from '../src/plugins/internal/units.mjs'
 import {
@@ -376,7 +377,12 @@ function apiCompatibility(m, files, args) {
     }
   }
   for (const f of result.warnings) {
-    if (f.kind === 'unrecorded' || f.kind === 'gone-refs' || f.kind === 'reaches-changed') {
+    if (
+      f.kind === 'unrecorded' ||
+      f.kind === 'gone-refs' ||
+      f.kind === 'reaches-changed' ||
+      f.kind === 'outside-api'
+    ) {
       verdict.warn.push(describeApiFinding(f, table, plugin))
     }
   }
@@ -4268,6 +4274,46 @@ function packageReleaseAt({ repo, subdir, ref, id, args, local = false }) {
   }
 }
 
+/**
+ * A package plugin's manifest with `uses` widened to what its code really imports, and the
+ * imports its `plugin.json` does not declare, as `entry#name`: a release whose `uses` leaves out a
+ * member it calls is compared on the member all the same, so a stale or hand-trimmed `uses` cannot
+ * carry a removed member past the check. `dir` is the package folder (in the app or a release
+ * tree); its files are read at their app path (`packages/plugin-<id>/…`), as `plugin convert`
+ * derives `uses` (`usesOfSources`).
+ */
+function withActualUses(pj, dir, id) {
+  const sources = []
+  const walkCode = rel => {
+    for (const e of readdirSync(path.join(dir, rel), { withFileTypes: true })) {
+      const at = rel === '' ? e.name : `${rel}/${e.name}`
+      if (e.name === 'node_modules' || e.name === '.git' || at === 'skills') continue
+      if (e.isDirectory()) walkCode(at)
+      else if (e.isFile() && /\.(tsx?|mts|mjs|jsx?)$/.test(e.name))
+        sources.push([`${packageDirOf(id)}/${at}`, readFileSync(path.join(dir, at), 'utf8')])
+    }
+  }
+  if (existsSync(dir)) walkCode('')
+  let actual = {}
+  try {
+    actual = usesOfSources(sources)
+  } catch {}
+  const declared = pj?.uses && typeof pj.uses === 'object' ? pj.uses : {}
+  const uses = {}
+  const undeclared = []
+  for (const entry of [...new Set([...Object.keys(declared), ...Object.keys(actual)])].sort()) {
+    const named = Array.isArray(declared[entry]) ? declared[entry] : []
+    for (const name of actual[entry] ?? [])
+      if (!named.includes(name)) undeclared.push(`${entry}#${name}`)
+    uses[entry] = [...new Set([...named, ...(actual[entry] ?? [])])].sort()
+  }
+  return { pj: { ...pj, uses }, undeclared }
+}
+
+/** The warning `add`, `upgrade` and `check` give for imports a plugin's `uses` leaves out. */
+const undeclaredLine = (id, undeclared) =>
+  `${id} imports ${undeclared.length} kit member(s) its plugin.json \`uses\` does not declare (${undeclared.slice(0, 5).join(', ')}${undeclared.length > 5 ? ', …' : ''}): they are compared by name; its author re-runs \`pnpm plugin export\``
+
 /** `plugin add` for a source that is a plugin package. */
 function cmdAddPackage(args, host, source) {
   const pluginJson = JSON.parse(source.read(PACKAGE_PLUGIN_MANIFEST).toString('utf8'))
@@ -4346,11 +4392,15 @@ function cmdAddPackage(args, host, source) {
     return 6
   }
   const dir = got.release.dir
+  const actual =
+    appOwned || !got.release.manifest
+      ? null
+      : withActualUses(pj, path.join(dir, packageDirOf(id)), id)
   const api =
     appOwned || !got.release.manifest
       ? null
       : apiCompatibility(
-          pj,
+          actual.pj,
           () =>
             Object.keys(got.release.manifest.packages[`plugin-${id}`].files).map(f => ({
               path: `${packageDirOf(id)}/${f}`,
@@ -4358,6 +4408,7 @@ function cmdAddPackage(args, host, source) {
             })),
           args
         )
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
   const work = got.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageAdd({
     root: REPO_ROOT,
@@ -4416,10 +4467,16 @@ function cmdUpgradePackage(args, host, surface) {
     patched && surface.source?.commit && !local
       ? packageReleaseAt({ repo, subdir, ref: surface.source.commit, id, args }).release
       : null
-  const pj = target.release.pluginJson ?? {}
+  const actual = target.release.manifest
+    ? withActualUses(
+        target.release.pluginJson ?? {},
+        path.join(target.release.dir, packageDirOf(id)),
+        id
+      )
+    : null
   const api = target.release.manifest
     ? apiCompatibility(
-        pj,
+        actual.pj,
         () =>
           Object.keys(target.release.manifest.packages[pkgId].files).map(f => ({
             path: `${packageDirOf(id)}/${f}`,
@@ -4428,6 +4485,7 @@ function cmdUpgradePackage(args, host, surface) {
         args
       )
     : null
+  if (api && actual.undeclared.length > 0) api.warn.push(undeclaredLine(id, actual.undeclared))
   const work = target.work ?? pluginWorkDir(REPO_ROOT, id, 'refused')
   const plan = planPackageUpgrade({
     root: REPO_ROOT,
@@ -4575,8 +4633,19 @@ function checkPackagePlugin(s, anchor, add, host) {
     })
   }
   const { table } = apiTable()
-  if (table && recordsHashes(anchor)) {
-    const r = compareWithApiTable({ uses: anchor.uses, hashes: anchor.hashes }, table)
+  // What the package's code imports, declared or not, compared by name at least.
+  const actual = withActualUses(anchor, abs(packageDirOf(id)), id)
+  if (actual.undeclared.length > 0)
+    add('warn', `${id}:uses-undeclared`, {
+      file: s.anchor,
+      problem: undeclaredLine(id, actual.undeclared),
+      fix: 'the plugin’s next release re-exports its manifest',
+    })
+  if (table) {
+    const r = compareWithApiTable(
+      { uses: actual.pj.uses, hashes: recordsHashes(anchor) ? anchor.hashes : null },
+      table
+    )
     for (const f of r.removed) {
       add('fail', `${id}:api:${f.entry}#${f.symbol}`, {
         file: s.anchor,
@@ -4589,6 +4658,13 @@ function checkPackagePlugin(s, anchor, add, host) {
         file: s.anchor,
         problem: `uses ${f.entry} :: ${f.symbol}, whose signature changed since the plugin's release`,
         fix: 'read the kit release notes; the gate proves whether it still compiles',
+      })
+    }
+    for (const f of r.warnings.filter(w => w.kind === 'outside-api')) {
+      add('warn', `${id}:api-outside:${f.entry}`, {
+        file: s.anchor,
+        problem: describeApiFinding(f, table, { id }),
+        fix: 'the plugin should reach the kit through its declared packages (kit-sdk, kit-contracts, kit-testkit, kit-cli)',
       })
     }
   }
