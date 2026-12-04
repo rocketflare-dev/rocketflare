@@ -16,7 +16,7 @@ import {
   EXAMPLE_LEAVE_SUBJECT,
   exampleHrShared,
 } from '@rocketflare/shared/example-hr/index'
-import { defineDomain, requireFeature, toolCtx } from '@/plugins/api'
+import { defineDomain, requireFeature } from '@/plugins/api'
 import { exampleHrRouter } from './server/routes'
 import { seed, seedDemo } from './server/seed'
 import { exampleHrTools } from './server/tools'
@@ -25,7 +25,10 @@ export const exampleHr = defineDomain({
   id: EXAMPLE_HR_ID,
   shared: exampleHrShared,
   mounts: [['/api/example-hr', exampleHrRouter, requireFeature(EXAMPLE_HR_FLAG)]],
-  tools: ctx => exampleHrTools(toolCtx(ctx)),
+  tools: ctx => exampleHrTools(ctx),
+  // A header of the unit's own on every Worker response (static files take `_headers` instead).
+  // A kit-owned name here (CSP, `Cache-Control`, CORS…) would stop the app at start.
+  responseHeaders: { 'X-Example-Hr': 'enabled' },
   // HR's policies are tenant documents in this unit's own knowledge collection, written by
   // `POST /api/example-hr/policies` (`ingestDocument({ domain })`): the kit's search, document list
   // and knowledge tools show them only to people who may open `example-hr` — no slot needed here.

@@ -889,3 +889,120 @@ rest is kitOnly and can follow 1.0.0. A copy replants whenever its owner chooses
 - **Privacy check of this document**: it was searched for every copy's slug, display name,
   domain and repository name, for the names of the copies' plugins and for words seen in their
   diffs; none appears.
+
+---
+
+## As-built: the five seams of Part 9.3 (items 1–5)
+
+Built on `kit/b3-seams`, before 1.0.0 freezes the public API. Each seam extends the unit
+mechanism every unit already uses (`UiPlugin` / `defineDomainUi`, `ServerPlugin` /
+`defineDomain`) and has an app form in a scaffold file, so domains, plugins and the app reach the
+same seam. Everything is data: a unit's UI entry ships in the main bundle, so it declares a GET
+path, a query key and a reader, and kit-ui does the fetching.
+
+**1. Nav badges from units.** `navBadges: { '<id>:<name>': NavBadgeSource }` on a unit or
+`createKitUi({ navBadges })`; an item names it in `badgeKey`, with `badgeTone`
+(`warning` | `accent`, else the quiet count). `useNavBadges` runs one `useQueries` entry per
+source, gated by its guard, reading `count(body)` or `pagination.total`; zero shows nothing. No
+poll: the unit's `entity.changed` nudge invalidates the root. `createKitUi` refuses a key or root
+outside the unit's id, a duplicate key and the kit's two keys (`NavSourceError`).
+
+**2. User-menu items.** `userMenu: UserMenuLink[]` (`{ to, label, icon, guard? }`) on a unit or
+`createKitUi({ userMenu })`: after Profile and Notifications, before Settings and Admin, the app's
+first, each behind its guard and a unit's behind its domain gate.
+
+**3. A richer side nav.** `NavGroup.section` (an `<h2>` heading over its group and the
+unlabelled groups after it; it moves to the next unlabelled survivor when its own group is filtered
+away, never onto a labelled group; hidden in the rail), `NavGroup.action`
+(`NavGroupAction`: `to`, or `event` dispatched as a window `CustomEvent` after the mobile drawer
+closes; a full-width primary button, an icon button with an accessible name in the rail),
+`NavGroup.rows` (`NavRowsSource`: path, queryKey, `select` → `NavRow[]`, icon, `max` 5, `empty`,
+`more`; each row is a nav item, before the static ones, active like any item), `NavItem.activeOn`
+/ `notActiveOn` (honoured by `activeNavTarget`). Each group is a `role="group"` named by its label.
+`composeNav` keeps every group field and merges only plain unlabelled groups. Backwards
+compatible: every existing nav test passes unchanged. `pnpm design:lint`: 0 bans.
+
+**4. Response headers.** `responseHeaders(units, APP_RESPONSE_HEADERS)`
+(`kit-core/http/middleware/response-headers`), mounted as step 4b right after the security
+headers; `ServerPlugin.responseHeaders` / `defineDomain` for a unit, `APP_RESPONSE_HEADERS` in
+`apps/web/src/api/index.ts` for the app. Added only where the response lacks the name, never on a
+101 or a public site's response. Refused when built, naming the header and its owner: the kit's
+security headers (CSP and its report-only form, HSTS, `X-Frame-Options`,
+`X-Content-Type-Options`, `Referrer-Policy`, `Permissions-Policy`), `Set-Cookie`,
+`Cache-Control`, body and framing headers, `Location`, `Vary`, any `Access-Control-*`, a
+malformed name, a CR/LF in a value, and a name two sources set. `NO_INDEX` is an
+`optionalBoolean` in kit-core's slice (`false` in `wrangler.toml`, `true` in
+`wrangler.staging.toml`, parity kept); `securityHeaders` sends `X-Robots-Tag: noindex, nofollow`
+(`NO_INDEX_ROBOTS`) and it wins over a unit's value. **Which responses**: every response the
+Worker produces (API, auth, MCP, errors from later middleware). Static assets and browser
+navigations to the SPA shell are served by the asset layer before the Worker runs, so they get
+neither; their headers belong in a `_headers` file in `apps/web/src/ui/public/`, and the docs say so. `robots.txt`
+(`Disallow: /`) is unchanged: a crawler that obeys it never fetches a page to see a noindex.
+
+**5. Knowledge search filter.** `KnowledgeFilter` = the HTTP `SearchFilters` (`sources`,
+`contentTypes`, `createdFrom` / `createdTo`) plus `sourcePrefixes`, composed by
+`documentFilterPredicate` into the one predicate ANDed with the tenant and visibility predicates
+(`starts_with(documents.source, $p)`, ORed among prefixes): it can only remove hits, and it is the
+same `WHERE` for the dense leg, the keyword leg and the reranked candidates. Server-side only (not
+in `searchFiltersSchema`). `searchKnowledge(ctx, { filters })`; `knowledgeSearchTool(ctx, { name,
+description, filters })` builds the kit's `search_knowledge` under the unit's name, bound to the
+filter (the model's arguments cannot widen it; an empty answer does not list other documents). It
+refuses the kit name, a name outside `^[a-z][a-z0-9_]{0,63}$` and a filter that narrows nothing.
+The kit chat's tool is unchanged.
+
+**In the examples.** `example-hr`: the `Examples` section heading, a pending-leave count on
+Leave (`accent`), a "My leave" account-menu link, an `X-Example-Hr` response header, and
+`example_hr_search_policies` (HR's policy source only). `example-sales`: a `Sales` group with a
+"New lead" action and the latest leads as rows (5, "No leads yet", "All leads"); the page marks the
+row's lead and focuses the form for the action. All inside the example surfaces.
+
+**New public names** (and why each must exist):
+
+| Name | Where | Why |
+|---|---|---|
+| `NavBadgeTone` | kit-ui `navigation/nav-config`, `ui-wiring` | the closed set of tones `badgeTone` takes |
+| `NavGroupAction` | same | a group's primary action, link or event |
+| `NavRow`, `NavRowsSource` | same | rows from data: what `select` returns, and the source |
+| `NavBadgeSource` | same | a unit's or the app's count source (moved from the private hook) |
+| `NavTarget` | same | `activeNavTarget` accepts items with `activeOn` / `notActiveOn` |
+| `UserMenuLink` | kit-ui `plugin-slots`, `ui-wiring` | a user-menu entry |
+| `NavSourceError` | kit-ui `kit-ui` | the start-time refusal, so a test can name it |
+| `navBadges`, `userMenu` | `UiPlugin`, `KitUiInput`, `KitUi` | the slots |
+| `NavItem.badgeTone/activeOn/notActiveOn`, `NavGroup.section/action/rows` | nav model | the model fields |
+| `responseHeaders`, `ResponseHeadersUnit` | kit-core `http/middleware/response-headers` | the middleware and the shape it reads |
+| `ServerPlugin.responseHeaders` | kit-sdk `plugin-types` | the unit slot |
+| `NO_INDEX`, `NO_INDEX_ROBOTS` | kit-core config, `security-headers` | the config key and its one header value |
+| `KnowledgeFilter` | kit-ai retrieval, kit-sdk `knowledge`, `@/plugins/api` | the filter as data |
+| `knowledgeSearchTool`, `KnowledgeSearchToolOptions` | kit-sdk `knowledge`, `@/plugins/api` | a unit's narrowed search tool |
+| `SearchKnowledgeInput.filters`, `searchKnowledgeTool` options `filters/name/description` | kit-sdk, kit-ai | the filter's inputs |
+
+**Coverage of the nine copies' edits** (counts only; a copy counted "partly" still edits for
+what is listed):
+
+| Seam | Copies with the edit | Replaced completely | Partly | What remains |
+|---|---|---|---|---|
+| 1. Nav badges | 4 | 2 | 2 | one badge summing several queries; a unit word beside the count; tightening a kit badge's own guard |
+| 2. User menu | 2 | 0 | 2 | hiding the kit's Settings / Admin links; the menu placed in the side nav |
+| 3. Side nav | 5 | 2 | 3 | path-scoped footer cards; the user menu in the nav footer (inserted items, wholesale reordering and core guards are already the app's own `ui/nav.ts`) |
+| 4. Response headers | 3 | 2 | 0 (1 not covered) | the third copy's change is to static-asset headers (`_headers`, the app's file) and the app-shell CSP with third-party origins, which this seam refuses on purpose |
+| 5. Knowledge filter | 2 | 2 | 0 | none (one more copy's "search about one record" was already `documentId`) |
+
+The per-copy split for seams 1 and 3 is judged from the survey's per-need tallies (which needs
+each copy had), not from re-running each copy against the seams.
+
+**Measured.** New tests: `packages/kit-ui/tests/ui/nav-model.test.tsx` (18),
+`packages/kit-core/tests/config/response-headers.test.ts` (16),
+`packages/kit-core/tests/api/no-index.test.ts` (1), `packages/kit-ai/tests/api/knowledge-filter.test.ts`
+(2), `packages/kit-sdk/tests/api/knowledge-search-tool.test.ts` (1), and example tests
+(`leave-nav` +1, `leads-nav` 2, `policies` +1, `example-hr` +1). Every new test runs well under
+1 s (slowest about 110 ms).
+
+**Not verified.** The knowledge filter's tests ran under the `postgres` driver only; the SQL is a
+plain `starts_with` in the shared predicate, so the `neon` driver suite was not run for it
+separately (the full gate runs the driver suite as usual). Reranking with a filter is covered by
+construction (the reranker sees only filtered candidates), not by a test with a live reranker.
+The nav seams were checked in jsdom, not in a browser (no screenshots of the rail or drawer).
+
+**Privacy check.** Everything written on this branch was searched for the words seen in the
+copies' edits (names, labels, routes, domains, organisations); none appears. Fixtures use neutral
+names (`orders`).

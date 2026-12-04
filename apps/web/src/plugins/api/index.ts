@@ -248,6 +248,8 @@ export type {
 } from '@rocketflare/kit-sdk/jobs'
 export { cronCtx, jobCtx, perTenantTask } from '@rocketflare/kit-sdk/jobs'
 export type {
+  KnowledgeFilter,
+  KnowledgeSearchToolOptions,
   PlatformDocumentInput,
   PlatformDocumentResult,
   PluginIngestFileInput,
@@ -258,7 +260,7 @@ export type {
   SearchKnowledgeInput,
   SearchKnowledgeResult,
 } from '@rocketflare/kit-sdk/knowledge'
-export { PlatformEmbeddingsError } from '@rocketflare/kit-sdk/knowledge'
+export { knowledgeSearchTool, PlatformEmbeddingsError } from '@rocketflare/kit-sdk/knowledge'
 export type {
   AgentTraceContext,
   SpanKind,

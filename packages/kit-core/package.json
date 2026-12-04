@@ -60,6 +60,7 @@
     "./http/middleware/public-sites": "./src/http/middleware/public-sites.ts",
     "./http/middleware/rate-limit": "./src/http/middleware/rate-limit.ts",
     "./http/middleware/request-logger": "./src/http/middleware/request-logger.ts",
+    "./http/middleware/response-headers": "./src/http/middleware/response-headers.ts",
     "./http/middleware/security-headers": "./src/http/middleware/security-headers.ts",
     "./http/middleware/tracing": "./src/http/middleware/tracing.ts",
     "./http/middleware/units": "./src/http/middleware/units.ts",

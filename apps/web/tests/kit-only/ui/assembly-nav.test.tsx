@@ -64,7 +64,8 @@ function session(
 function navOutline(): string[] {
   const nav = screen.getByRole('navigation', { name: 'Main' })
   return [...nav.children].flatMap(group => {
-    const label = group.querySelector('.nav-group-label')?.textContent ?? '—'
+    // The group's own label, not a section heading above it.
+    const label = group.querySelector('[role="group"] > .nav-group-label')?.textContent ?? '—'
     const items = within(group as HTMLElement)
       .queryAllByRole('link')
       .map(a => a.querySelector('span.flex-1')?.textContent ?? '')

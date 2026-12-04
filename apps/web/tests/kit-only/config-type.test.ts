@@ -4,8 +4,8 @@
  * widened a member (to `string`, `unknown` or `any`), dropped one, or let an index signature in
  * fails `pnpm typecheck` here. Kit-only: it pins the kit's own keys, and a copy's `appConfig` adds
  * its own. Two members were added since, on purpose: `APP_SLUG` (the app's machine name, which the
- * jobs queue and the API-key prefix derive from) and `EMAIL_SENDER` (0.52.0: the deployment's
- * email sender).
+ * jobs queue and the API-key prefix derive from) `EMAIL_SENDER` (0.52.0: the deployment's
+ * email sender) and `NO_INDEX` (1.0: ask search engines not to index the app).
  *
  * `OIDC_ROLE_MAP`'s value is the app's roles an issuer may map to (`IdpAppRole`), so an app role
  * added the documented way (`APP_ROLES`, docs/ROLES.md §5) widens it. The member is pinned to that
@@ -75,6 +75,7 @@ interface AppConfigBefore {
   MICROSOFT_CLIENT_ID?: string | undefined
   MICROSOFT_CLIENT_SECRET?: string | undefined
   NEON_LOCAL_PROXY?: string | undefined
+  NO_INDEX: boolean
   OAUTH_ENCRYPTION_KEY?: string | undefined
   OBSERVABILITY_CAPTURE_CONTENT: boolean
   OBSERVABILITY_PRESET?: 'langfuse' | 'phoenix' | 'generic' | undefined

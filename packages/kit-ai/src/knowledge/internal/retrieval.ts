@@ -112,7 +112,20 @@ interface Candidate {
  * reachable from a request body: the `/search` route validates `searchRequestSchema` and passes
  * exactly that, so a client can never widen its own search onto the platform corpus.
  */
-export interface SearchChunksRequest extends SearchRequest {
+/**
+ * What a caller on the server may narrow a search by: the HTTP filters (`SearchFilters`: exact
+ * sources, content types, the dates added) and `sourcePrefixes` — documents whose `source` starts
+ * with any of these (`orders:` is every source the `orders` unit ingests under). Every field ANDs onto
+ * the tenant and visibility predicates, so a filter only ever narrows what the reader may already
+ * see; an empty list in a field means that field does not narrow.
+ */
+export interface KnowledgeFilter extends SearchFilters {
+  sourcePrefixes?: readonly string[]
+}
+
+export interface SearchChunksRequest extends Omit<SearchRequest, 'filters'> {
+  /** The request's filters; on the server it may also carry `sourcePrefixes`. */
+  filters?: KnowledgeFilter
   /**
    * Narrow the TENANT corpus to documents whose `source` is one of these. Absent = every source;
    * `[]` = no tenant documents at all (a platform-only search, which then needs no tenant embedder).
@@ -369,10 +382,15 @@ const DAY_MS = 86_400_000
  * It only ever narrows: the caller ANDs it with the tenant and visibility predicates, never in
  * place of them. Exported for its test.
  */
-export function documentFilterPredicate(filters: SearchFilters | undefined): SQL | undefined {
+export function documentFilterPredicate(filters: KnowledgeFilter | undefined): SQL | undefined {
   if (!filters) return undefined
   return and(
     filters.sources?.length ? inArray(documents.source, [...filters.sources]) : undefined,
+    filters.sourcePrefixes?.length
+      ? or(
+          ...filters.sourcePrefixes.map(prefix => sql`starts_with(${documents.source}, ${prefix})`)
+        )
+      : undefined,
     filters.contentTypes?.length
       ? inArray(documents.contentType, [...filters.contentTypes])
       : undefined,

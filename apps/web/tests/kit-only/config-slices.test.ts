@@ -21,6 +21,7 @@ type CoreKeys =
   | 'LOGIN_PANEL_ART'
   | 'APP_LOGO_URL'
   | 'APP_FAVICON_URL'
+  | 'NO_INDEX'
   | 'RELEASE_VERSION'
   | 'DEPLOYMENT_ID'
   | 'LOG_LEVEL'
@@ -115,6 +116,7 @@ const KEYS = {
     'LOGIN_PANEL_ART',
     'APP_LOGO_URL',
     'APP_FAVICON_URL',
+    'NO_INDEX',
     'RELEASE_VERSION',
     'DEPLOYMENT_ID',
     'LOG_LEVEL',

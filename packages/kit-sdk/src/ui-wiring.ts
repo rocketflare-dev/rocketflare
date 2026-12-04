@@ -23,12 +23,21 @@ export type { TabConfig } from '@rocketflare/kit-ui/components/shared'
 export type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 export { isGuardList, useNavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 export { featureGuard } from '@rocketflare/kit-ui/navigation/feature-guards'
-export type { NavConfig, NavGroup, NavItem } from '@rocketflare/kit-ui/navigation/nav-config'
+export type {
+  NavBadgeTone,
+  NavConfig,
+  NavGroup,
+  NavGroupAction,
+  NavItem,
+  NavRow,
+  NavRowsSource,
+} from '@rocketflare/kit-ui/navigation/nav-config'
 export { defineDomainUi } from './domain'
 export type {
   AnyUiDomain,
   AnyUiPlugin,
   DomainUiDefinition,
+  NavBadgeSource,
   PluginHeaderItem,
   PluginHeaderPlacement,
   PluginHomeCard,
@@ -39,4 +48,5 @@ export type {
   UiDomain,
   UiPlugin,
   UiUnit,
+  UserMenuLink,
 } from './plugin-types'

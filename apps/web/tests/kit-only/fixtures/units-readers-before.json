@@ -36,6 +36,7 @@
     "ALL /*",
     "ALL /*",
     "ALL /*",
+    "ALL /*",
     "ALL /api/*",
     "ALL /auth/*",
     "ALL /mcp",
@@ -502,6 +503,7 @@
     ["lookup_facts", "core"],
     ["list_example_notes", "example-feature"],
     ["example_hr_availability", "example-hr"],
+    ["example_hr_search_policies", "example-hr"],
     ["example_sales_leads", "example-sales"]
   ],
   "surfaces": {
@@ -512,6 +514,7 @@
       ["lookup_facts", "core", null],
       ["list_example_notes", "example-feature", null],
       ["example_hr_availability", "example-hr", null],
+      ["example_hr_search_policies", "example-hr", null],
       ["example_sales_leads", "example-sales", null]
     ],
     "chat:offered": [
@@ -521,6 +524,7 @@
       "lookup_facts",
       "list_example_notes",
       "example_hr_availability",
+      "example_hr_search_policies",
       "example_sales_leads"
     ],
     "agents": [
@@ -530,6 +534,7 @@
       ["lookup_facts", "core", null],
       ["list_example_notes", "example-feature", null],
       ["example_hr_availability", "example-hr", null],
+      ["example_hr_search_policies", "example-hr", null],
       ["example_sales_leads", "example-sales", null]
     ],
     "agents:offered": [
@@ -539,6 +544,7 @@
       "lookup_facts",
       "list_example_notes",
       "example_hr_availability",
+      "example_hr_search_policies",
       "example_sales_leads"
     ],
     "mcp": [
@@ -548,6 +554,7 @@
       ["lookup_facts", "core", null],
       ["list_example_notes", "example-feature", null],
       ["example_hr_availability", "example-hr", null],
+      ["example_hr_search_policies", "example-hr", null],
       ["example_sales_leads", "example-sales", null]
     ],
     "mcp:offered": [
@@ -557,6 +564,7 @@
       "lookup_facts",
       "list_example_notes",
       "example_hr_availability",
+      "example_hr_search_policies",
       "example_sales_leads"
     ]
   },
@@ -1002,6 +1010,16 @@
             "egressGuard": null,
             "egressAccepted": null,
             "surfaces": ["chat", "agents", "mcp"]
+          },
+          {
+            "name": "example_hr_search_policies",
+            "writes": false,
+            "egress": false,
+            "readsContent": true,
+            "approval": "none",
+            "egressGuard": null,
+            "egressAccepted": null,
+            "surfaces": ["chat", "agents", "mcp"]
           }
         ],
         "agents": [],
@@ -1024,11 +1042,11 @@
           "raisedBy": [],
           "trifecta": {
             "violated": false,
-            "readers": [],
+            "readers": ["example_hr_search_policies"],
             "egress": [],
             "answered": []
           },
-          "tools": 1
+          "tools": 2
         },
         "unreadable": null
       },
@@ -1103,12 +1121,13 @@
             "list_documents",
             "lookup_facts",
             "list_example_notes",
+            "example_hr_search_policies",
             "example_sales_leads"
           ],
           "egress": [],
           "answered": []
         },
-        "tools": 7
+        "tools": 8
       },
       "agents": {
         "tier": "suggest",
@@ -1122,12 +1141,13 @@
             "list_documents",
             "lookup_facts",
             "list_example_notes",
+            "example_hr_search_policies",
             "example_sales_leads"
           ],
           "egress": [],
           "answered": []
         },
-        "tools": 7
+        "tools": 8
       }
     },
     "trifectaEnforcement": "refuse"
@@ -1190,6 +1210,15 @@
       },
       {
         "kind": "domain",
+        "unit": "example-hr",
+        "tool": "example_hr_search_policies",
+        "egress": false,
+        "readsContent": true,
+        "requiresApproval": false,
+        "answered": false
+      },
+      {
+        "kind": "domain",
         "unit": "example-sales",
         "tool": "example_sales_leads",
         "egress": false,
@@ -1216,7 +1245,7 @@
         "kind": "domain",
         "unit": "example-hr",
         "builder": true,
-        "returned": 1
+        "returned": 2
       },
       {
         "kind": "domain",

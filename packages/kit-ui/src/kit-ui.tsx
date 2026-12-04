@@ -17,6 +17,7 @@
  */
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
+import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
 import { type ComponentType, createContext, type ReactNode, useContext } from 'react'
 import {
   type AppQueryKeys,
@@ -35,8 +36,10 @@ import type {
   PluginHomeCard,
   PluginSettingsTab,
   QuickLink,
+  UserMenuLink,
 } from './components/plugins/plugin-slots'
 import type { NavGuard } from './hooks/useNavGuard'
+import type { NavBadgeSource } from './navigation/nav-config'
 import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
 
 /** The type parameters of `createKitUi`, so a caller names them from this module. */
@@ -61,6 +64,10 @@ export interface KitUiUnit {
   readonly extensions?: Readonly<Record<string, readonly unknown[]>>
   /** The unit's query families, every root `<id>:`; merged into `kitUi.queryKeys`. */
   readonly queryKeys?: QueryFamilies
+  /** Live counts for its nav items, keyed `<id>:<name>` (`NavItem.badgeKey`). */
+  readonly navBadges?: Readonly<Record<string, NavBadgeSource>>
+  /** Links in the header's account menu. */
+  readonly userMenu?: readonly UserMenuLink[]
 }
 
 /** One core `/settings?tab=` tab, as data: what the settings page and the navigation list show. */
@@ -119,6 +126,10 @@ export interface KitUiInput<
   readonly queryKeys?: A
   /** The app's contracts (`@rocketflare/shared/contracts`): the UI's slice of them. */
   readonly contracts: UiContracts
+  /** Live counts for the app's own nav items (`NavItem.badgeKey`): any key no unit declares. */
+  readonly navBadges?: Readonly<Record<string, NavBadgeSource>>
+  /** The app's own links in the header's account menu, ahead of every unit's. */
+  readonly userMenu?: readonly UserMenuLink[]
 }
 
 export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q = KitQueryKeys> {
@@ -137,6 +148,10 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
   readonly queryKeys: Q
   /** The closed agent, feature and realtime sets the app's units open; `useContracts()` reads. */
   readonly contracts: UiContracts
+  /** Every nav badge source, the app's and each unit's (gated by its domain): `useNavBadges` reads. */
+  readonly navBadges: Readonly<Record<string, NavBadgeSource>>
+  /** The account menu's extra links, the app's then each unit's (gated by its domain). */
+  readonly userMenu: readonly UserMenuLink[]
 }
 
 /**
@@ -173,8 +188,21 @@ function gateUnit<U extends KitUiUnit>(unit: U): U {
     ...(unit.nav && {
       nav: unit.nav.map(group => ({
         ...group,
+        ...(group.action && { action: { ...group.action, guard: gate(group.action.guard) } }),
+        ...(group.rows && { rows: { ...group.rows, guard: gate(group.rows.guard) } }),
         items: group.items.map(item => ({ ...item, guard: gate(item.guard) })),
       })),
+    }),
+    ...(unit.navBadges && {
+      navBadges: Object.fromEntries(
+        Object.entries(unit.navBadges).map(([key, source]) => [
+          key,
+          { ...source, guard: gate(source.guard) },
+        ])
+      ),
+    }),
+    ...(unit.userMenu && {
+      userMenu: unit.userMenu.map(link => ({ ...link, guard: gate(link.guard) })),
     }),
     ...(unit.homeLinks && {
       homeLinks: unit.homeLinks.map(link => ({ ...link, guard: gate(link.guard) })),
@@ -216,6 +244,9 @@ export function createKitUi<
   }
   const units = () => input.units.map(gate) as unknown as U
   const brand = input.brand ?? NEUTRAL_BRAND
+  checkUnitNamespaces(input.units)
+  mergeNavBadges(input.navBadges, input.units)
+  const navBadges = () => mergeNavBadges(input.navBadges, units())
   return Object.freeze({
     get units() {
       return units()
@@ -233,7 +264,63 @@ export function createKitUi<
     devAccounts: devAccounts(brand.devAccountDomain ?? NEUTRAL_DEV_ACCOUNT_DOMAIN),
     queryKeys,
     contracts: input.contracts,
+    get navBadges() {
+      return navBadges()
+    },
+    get userMenu() {
+      return [...(input.userMenu ?? []), ...units().flatMap(u => u.userMenu ?? [])]
+    },
   })
+}
+
+/** A unit's nav badge or nav rows outside its namespace, or a badge key two sources declare. */
+export class NavSourceError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'NavSourceError'
+  }
+}
+
+/**
+ * Every unit's badge keys and the cache keys of its badges and nav rows carry its id, so its
+ * nudge refreshes only its own and a key can never answer for another unit's item. Checked once,
+ * when the assembly is built.
+ */
+function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
+  for (const unit of units) {
+    const problem = (what: string, name: string) => {
+      const why = unitEntityProblem(unit.id, name)
+      if (why) throw new NavSourceError(`the unit '${unit.id}': ${what} ${why}`)
+    }
+    for (const [key, source] of Object.entries(unit.navBadges ?? {})) {
+      problem('nav badge key', key)
+      problem(`nav badge '${key}' query key root`, source.queryKey[0])
+    }
+    for (const group of unit.nav ?? []) {
+      if (group.rows) problem('nav rows query key root', group.rows.queryKey[0])
+    }
+  }
+}
+
+/** The kit's own badge keys (`NavBadgeKey`): resolved by `useNavBadges`, never declared. */
+const KIT_BADGE_KEYS: readonly string[] = ['agentsAwaiting', 'knowledgeReview']
+
+function mergeNavBadges(
+  app: Readonly<Record<string, NavBadgeSource>> | undefined,
+  units: readonly KitUiUnit[]
+): Readonly<Record<string, NavBadgeSource>> {
+  const out: Record<string, NavBadgeSource> = {}
+  for (const key of Object.keys(app ?? {})) {
+    if (KIT_BADGE_KEYS.includes(key)) throw new NavSourceError(`nav badge '${key}' is the kit's`)
+  }
+  Object.assign(out, app)
+  for (const unit of units) {
+    for (const [key, source] of Object.entries(unit.navBadges ?? {})) {
+      if (key in out) throw new NavSourceError(`nav badge '${key}' is declared twice`)
+      out[key] = source
+    }
+  }
+  return out
 }
 
 /** `useKitUi()` with no `<KitUiProvider>` above it. */

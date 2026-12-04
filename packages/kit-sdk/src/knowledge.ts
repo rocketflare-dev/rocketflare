@@ -49,7 +49,11 @@ import {
   PlatformEmbeddingsError,
   prunePlatformText,
 } from '@rocketflare/kit-ai/knowledge/documents/internal/platform-documents'
+import type { KnowledgeFilter } from '@rocketflare/kit-ai/knowledge/internal/retrieval'
+import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
+import type { Tool } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
+  KNOWLEDGE_TOOLS,
   resolveDocumentUploadType,
   SEARCH_MAX_LIMIT,
 } from '@rocketflare/kit-contracts/ai/embeddings'
@@ -63,6 +67,7 @@ import { groups } from '@rocketflare/kit-core/org/internal/tables/groups'
 import { isGovernedUnit, KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { and, eq, inArray } from 'drizzle-orm'
 import type { AccessScope } from './access'
+import type { AgentToolContext } from './ai'
 import type { CronCtx, JobCtx } from './jobs'
 import type { PluginContext, PluginPlatform, PluginUnits } from './types'
 
@@ -378,8 +383,16 @@ export interface SearchKnowledgeInput {
   sources?: readonly string[]
   /** Also search these PLATFORM sources (each `<plugin id>:<kind>`). */
   platformSources?: readonly string[]
+  /**
+   * Narrow further, by what a document records (`KnowledgeFilter`: exact sources, source
+   * prefixes, content types, the dates added). It only ever narrows what the caller's scope may
+   * read: tenant and visibility still apply first.
+   */
+  filters?: KnowledgeFilter
   signal?: AbortSignal
 }
+
+export type { KnowledgeFilter }
 
 export interface SearchKnowledgeHit {
   documentId: string
@@ -457,6 +470,7 @@ export async function searchKnowledge(
       limit,
       sources: input.sources,
       platformSources: input.platformSources,
+      ...(input.filters ? { filters: input.filters } : {}),
       signal: input.signal,
     },
     { lexicalFallback: true }
@@ -486,4 +500,60 @@ export async function searchKnowledge(
       platform: h.platform,
     })),
   }
+}
+
+// ---- A narrowed search tool ----------------------------------------------------------------------
+
+/** What `knowledgeSearchTool` builds a tool from. */
+export interface KnowledgeSearchToolOptions {
+  /** The tool's name, in the unit's namespace (`orders_search_policies`). */
+  name: string
+  /** One sentence telling the model what it searches ("Search the HR policies."). */
+  description: string
+  /** The documents it searches; at least one field must narrow. The model cannot lift it. */
+  filters: KnowledgeFilter
+}
+
+const TOOL_NAME = /^[a-z][a-z0-9_]{0,63}$/
+
+/**
+ * The kit's `search_knowledge` tool, narrowed to the documents `filters` matches on every call:
+ * for a unit's `tools(ctx)` builder or an agent's own tool list, so the model searches only (say)
+ * a domain's policies. The same hybrid retrieval, reranking and answer shape, bound to the
+ * context's scope: tenant and visibility apply first, the filter only narrows. Async because the
+ * retrieval code loads at call time (see `searchKnowledge`).
+ */
+export async function knowledgeSearchTool(
+  ctx: AgentToolContext,
+  options: KnowledgeSearchToolOptions
+): Promise<Tool> {
+  if (!TOOL_NAME.test(options.name) || options.name === KNOWLEDGE_TOOLS.search) {
+    throw new Error(
+      `knowledgeSearchTool: '${options.name}' must be a tool name of your unit's own (lower-case, digits, '_'), not the kit's '${KNOWLEDGE_TOOLS.search}'`
+    )
+  }
+  const f = options.filters
+  const narrows =
+    !!f.sources?.length ||
+    !!f.sourcePrefixes?.length ||
+    !!f.contentTypes?.length ||
+    !!f.createdFrom ||
+    !!f.createdTo
+  if (!narrows) {
+    throw new Error(`knowledgeSearchTool: '${options.name}' has filters that narrow nothing`)
+  }
+  if (!ctx.platform || !ctx.units || !ctx.contracts) {
+    throw new Error(
+      'knowledgeSearchTool: this tool context carries no platform, units or contracts. The kit ' +
+        'builds every tool context with them; a test builds one with makeAgentToolContext (@testkit/unit).'
+    )
+  }
+  const { searchKnowledgeTool } = await import(
+    '@rocketflare/kit-ai/knowledge/tools/search-knowledge'
+  )
+  return searchKnowledgeTool(ctx as CoreAgentToolContext, {
+    name: options.name,
+    description: options.description,
+    filters: options.filters,
+  }) as Tool
 }

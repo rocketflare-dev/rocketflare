@@ -63,6 +63,9 @@ export const EXAMPLE_HR_LEAVE_ENTITY = 'example-hr:leave-requests'
  */
 export const EXAMPLE_HR_AVAILABILITY_TOOL = 'example_hr_availability'
 
+/** HR's policy search: the kit's knowledge search narrowed to `EXAMPLE_HR_POLICY_SOURCE`. */
+export const EXAMPLE_HR_POLICY_SEARCH_TOOL = 'example_hr_search_policies'
+
 export const EXAMPLE_LEAVE_REASON_MAX = 500
 
 export const leaveStatusSchema = z.enum(['pending', 'approved', 'rejected'])

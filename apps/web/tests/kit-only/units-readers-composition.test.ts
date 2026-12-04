@@ -4,7 +4,9 @@
  * patterns, the same routes in the same order, the same tools per surface, the same prompts,
  * budgets, autonomy targets, inventory, egress report, requesters, placements and flags. The
  * fixture was written once, before the change, by the same reads over the old signatures; every
- * one here passes `kit.units`.
+ * one here passes `kit.units`. Updated since, on purpose, for the response-headers middleware (one
+ * more `ALL /*` after the security headers) and `example-hr`'s policy search tool (its rows in
+ * the tool lists, the inventory and the egress report).
  */
 
 import { readFileSync } from 'node:fs'

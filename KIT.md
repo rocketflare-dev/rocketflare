@@ -183,6 +183,7 @@ composed in `src/config.ts`, where an app's own typed vars go (`appConfig`): `AP
 `<slug>-jobs` and the API-key prefix `<snake>_`; `APP_NAME`/`EMAIL_FROM` default from `BRAND.name`) ·
 `APP_NAME` / `APP_TAGLINE` / `LOGIN_PANEL_ART` (`rocket|type|none`) / `APP_LOGO_URL` / `APP_FAVICON_URL`
 (branding, served by `GET /api/health`; unset = the bundled fallback, CONCEPTS §7) ·
+`NO_INDEX` (`true|false`: `X-Robots-Tag: noindex, nofollow` on Worker responses; staging `true`) ·
 `TENANCY_MODE` (`multi|single` — same schema; single auto-joins the one tenant) ·
 `SIGNUP_MODE` (`open|invite_only|approval`; `BOOTSTRAP_ADMIN_EMAILS` seeds the first admin) ·
 `TENANT_SCOPE_MODE` (`off|enforce`, `docs/RLS.md`) · `DEV_COOKIE_SCOPE` (`port|host`, development on http

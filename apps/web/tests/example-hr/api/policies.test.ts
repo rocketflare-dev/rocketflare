@@ -4,7 +4,11 @@
  * lists, opens nor finds it, while a member of a group granted in HR does. Nothing crosses an
  * organisation. The kit's rule itself is pinned in `packages/kit-ai/tests/api/knowledge-unit-collections.test.ts`.
  */
-import { EXAMPLE_HR_FLAG, EXAMPLE_HR_ID } from '@rocketflare/shared/example-hr/index'
+import {
+  EXAMPLE_HR_FLAG,
+  EXAMPLE_HR_ID,
+  EXAMPLE_HR_POLICY_SEARCH_TOOL,
+} from '@rocketflare/shared/example-hr/index'
 import {
   createTestEnv,
   createTestSession,
@@ -17,7 +21,9 @@ import {
   setupTestDatabase,
   stubs,
 } from '@testkit/integration'
+import { makeAgentToolContext } from '@testkit/unit'
 import { describe, expect, it } from 'vitest'
+import { exampleHrTools } from '@/example-hr/server/tools'
 import { allTables } from '@/plugins/api/peers'
 
 const db = setupTestDatabase()
@@ -126,5 +132,23 @@ describe('HR policies', () => {
     const b = await org()
     const { documentId } = await json<{ documentId: string }>(await addPolicy(a.owner))
     expect(await sees(b.owner, documentId)).toEqual({ listed: false, found: false, open: 404 })
+  })
+
+  it('has a policy search tool that finds HR policies and nothing else', async () => {
+    const o = await org()
+    const { documentId } = await json<{ documentId: string }>(await addPolicy(o.owner))
+    // An ordinary document of the organisation's, on the same subject.
+    const other = await request(
+      '/api/ai/documents/ingest',
+      { method: 'POST', headers: o.owner },
+      { env, json: { title: 'Leave notes', text: 'Annual leave notes from the team.' } }
+    )
+    expect(other.status).toBe(201)
+    const ctx = makeAgentToolContext({ db, env, tenantId: o.tenantId, role: 'owner' })
+    const tool = (await exampleHrTools(ctx)).find(t => t.name === EXAMPLE_HR_POLICY_SEARCH_TOOL)
+    const out = JSON.parse((await tool?.handler?.({ query: 'annual leave' })) ?? '{}') as {
+      documents: { documentId: string }[]
+    }
+    expect(out.documents.map(d => d.documentId)).toEqual([documentId])
   })
 })

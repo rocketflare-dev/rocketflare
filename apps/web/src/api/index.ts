@@ -49,6 +49,7 @@ import {
   requestIdMiddleware,
   requestLogger,
 } from '@rocketflare/kit-core/http/middleware/request-logger'
+import { responseHeaders } from '@rocketflare/kit-core/http/middleware/response-headers'
 import { securityHeaders } from '@rocketflare/kit-core/http/middleware/security-headers'
 import { tracerMiddleware } from '@rocketflare/kit-core/http/middleware/tracing'
 import { unitsMiddleware, unitsOf } from '@rocketflare/kit-core/http/middleware/units'
@@ -100,6 +101,14 @@ import { tracesRouter } from './routes/traces'
 import { localUploadRouter, uploadsRouter } from './routes/uploads'
 
 /**
+ * Headers this app adds to every response the Worker answers (never a public site's, a WebSocket
+ * upgrade or a static file: those go in a `_headers` file in `ui/public/`). A route's own value wins; a
+ * name the kit owns is refused when the app is built. To ask search engines to stay away, set
+ * `NO_INDEX = "true"` in the tomls instead.
+ */
+const APP_RESPONSE_HEADERS: Readonly<Record<string, string>> = {}
+
+/**
  * The Hono app over `units` (`kit.units`): every route, the plugin mounts and the prefixes are
  * read from the list here, when the app is BUILT — never at import, so importing this module
  * reads no unit list (`tests/config/units-import-order.test.ts`).
@@ -143,6 +152,9 @@ export function createApp(units: readonly AppUnit[]): Hono<AppEnv> {
   app.use('*', unitsMiddleware(units))
   app.use('*', contractsMiddleware(kit.contracts))
   app.use('*', securityHeaders)
+  // 4b. The app's own headers and every unit's `responseHeaders`, inside the kit's: refused at build
+  //    for a name the kit owns or two sources set (`middleware/response-headers.ts`).
+  app.use('*', responseHeaders(units, APP_RESPONSE_HEADERS))
 
   // 5. Reject oversized bodies before any parsing or DB work. No core route takes a file (uploads
   //    go through `/api/uploads`); a public mount's `bodyLimitBytes` replaces the 1 MB cap beneath

@@ -153,7 +153,9 @@ the notifications page. `settings-path.ts`: `settingsTabPath(id)`.
   `NotificationsBell` and `UserMenu`, and `sidebarFooter`; its `workspace` prop gives a
   workspace-tier route the icon rail, no padding and the full height), `SideNav` (the assembly's
   `nav`, filtered by `filterNavConfig`; one item active, the closest match, `activeNavTarget`; a
-  live count is `NavItem.badgeKey` resolved by `useNavBadges()` inside it), the realtime trio
+  live count is `NavItem.badgeKey` resolved by `useNavBadges()` inside it, from the kit's two keys
+  or the assembly's `navBadges` sources; a group's `section`, `action` and data `rows` render
+  there too), `UserMenu` (the assembly's `userMenu` links after Notifications), the realtime trio
   (`WebSocketProvider`, `WebSocketStatus`, `ConnectionBanner`), `ErrorBoundary`, `BrandFavicon`,
   `EnvironmentBadge` and `ThemeToggle`. `THEMES` in `internal/ThemeToggle.tsx` is the one list of the two
   theme names, which are the same in every app.
