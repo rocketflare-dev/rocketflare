@@ -1258,3 +1258,123 @@ first copy's migration. Dropped by name and re-run; not a defect of the move.
 
 **For S5.** `testDirs` lists every package; a copy's tiers decide which it collects, and the
 tsconfig includes follow. The web project's include is one glob over `packages/kit-*/tests`.
+
+## As built: app tests follow the composed units
+
+Slice S5's composition half, on `kit/b2-compose` from `kit/1.0-phase-b` at `315eb62c`. A copy
+that removes chat, knowledge or both now passes every test under `apps/` with 0 failures. The
+gate tiers (which package tests a copy collects) are not part of it.
+
+**The principle.** An app test asserts over what the app composes, read from the composed units,
+never over a hard-coded list of what the kit ships. A pin of the kit's own makeup is a kit-only
+test. Written down in `packages/kit-testkit/README.md` and `.claude/rules/kit/testing.md`; the
+database rule says how `rls-coverage` reads the platform-read tables.
+
+**The helper.** One mechanism, the unit list the app already hands the test kit
+(`provideTestApp`, `kit.units`); no second registry, no reading `kit.ts` as text.
+
+- `@rocketflare/kit-testkit/fixtures/composition` (public): `composedUnits()` and
+  `composes(unitId)`. Both load the app, so they work while a file is collected (vitest's
+  `describe` takes an async factory). An id that is neither a kit unit's nor composed throws, so a
+  misspelt id cannot turn a suite off.
+- `conformance(contract, title, body, { unit })`: a suite names its unit once, where it is
+  defined, and runs only when the app composes it. In its place an app without the unit sees one
+  skipped test, `not run: the app does not compose kit:chat` (an empty `describe` fails its file).
+  `whenComposed(unit, body)` gates one case. The driver-conformance guard allows that one skip,
+  inside the marker's `notComposed`, and nowhere else, with a test of its own.
+- Every route suite names its unit: chat `route:chat`; knowledge `route:documents`,
+  `route:knowledge`; agents `route:agents`, `budgets`, `domain-grants`, `evals`, `feedback`,
+  `traces`; ai `route:ai`; mcp `route:mcp`; the other 15 `kit:core`.
+- `CoreUnit.platformReadTables` (public, kit-core): the tables every organisation may read. The
+  knowledge unit declares `documents` and `chunks`.
+- `@rocketflare/kit-testkit/fixtures/bindings` (public): the Worker bindings' fakes, re-exported
+  from the Cloudflare package's kit-internal module, which `integration` now re-exports through it.
+
+**Each file.**
+
+| File | What it pinned | Now |
+| --- | --- | --- |
+| `tests/api/route-conformance.test.ts` | every route suite, the `answer` seed a chat message, `restrictTo` a document | calls every suite; each gates itself. `answer` rates an agent run when chat is absent; `restrictTo` answers `false` when knowledge is absent, and the groups suite's P7 then deletes without `force` |
+| `tests/api/rls-coverage.test.ts` | the platform-read tables as `['chunks','documents']` | the live policies equal the composed units' `platformReadTables` |
+| `tests/api/roles-conformance.test.ts`, `-matrices.test.ts` (the roles suite) | a document seeded and probed for D1 | the suite seeds and probes documents only with `kit:knowledge` |
+| `tests/driver/driver.test.ts` (the database suite) | hybrid retrieval over `chunks` | the case is `whenComposed(kit:knowledge)` |
+| `tests/config/tool-egress.test.ts` | `search_knowledge` and `get_document` by name | the report's tools equal the tools the composed units offer, in-process and through tsx |
+| `tests/example-sales/api/prompt-visibility.test.ts` | the `chat` prompt as "a core prompt" | the first `core` prompt in the list |
+| `tests/api/agent-run-workflow.test.ts` | (failed without knowledge) | unchanged: `example-agent-summarize-text` now requires `feature-knowledge` (it ingests its summary behind an approval, the ingester rule), so removing knowledge removes the example and its test |
+| `apps/web/scripts/seed.ts`, `kit-tools/src/seed/seed.ts` | `--demo` wrote conversations and documents | `runSeed` takes `composedUnits`; conversations, documents, their activity and usage rows only when composed; usage rows only for the example agents still there |
+
+**Kit-only pins added** (`tests/kit-only/app-tests-composition.test.ts`, 3 tests): the kit
+composes every kit unit, so every suite runs in the kit exactly as before; every route suite
+names a kit unit, chat's are exactly `route:chat` and knowledge's exactly `route:documents` and
+`route:knowledge`; the platform-read declarations are exactly the knowledge unit's `chunks` and
+`documents`. The tool names and the kit prompts were already pinned kit-only
+(`tool-egress.test.ts` and `ai-units-removal.test.ts` there).
+
+**The planted violations**, each in the full kit, then reverted:
+
+| Plant | Caught by |
+| --- | --- |
+| a platform-read policy on `groups`, created in the test database | `rls-coverage`: 2 failures (the policy set, the platform-read set) |
+| `chunks` dropped from the knowledge unit's declaration | `rls-coverage` and the kit-only pin, 1 each |
+| `describeChatRoutes(host)` deleted | `kit:boundaries`: "conformance('route:chat') is never run" (and lint: the unused import) |
+| the chat suite labelled `kit:knowledge` | the kit-only pin |
+| the chat suite labelled `kit:chatt` | the route conformance file fails to collect, naming the id |
+| `egress` dropped from `get_document` | `tool-egress`: 3 failures, naming the tool |
+| `rulesToSql` answering "every row" for `Document` | the roles suite's D1: 5 failures (`member update Document`) |
+| `apps/web/src/app.ts` importing `kit-core/db/internal/rls` | `test-imports` |
+| a baseline line for an import no file has | `test-imports`: "fixed: delete these lines" |
+
+**App files importing kit-internal modules.** Measured at `315eb62c`: 166 imports in 46 files
+under `apps/`, none in app source. The 24 files that imported the bindings' fakes now use
+`fixtures/bindings`, which brings it to 148 in 41. `test-imports` now holds every file under `apps/` (source too) to no
+kit-internal import beyond `tests/kit-only/fixtures/app-internal-imports-baseline.json`: 148
+imports in 41 files, all tests, which may only shrink (a fixed line must be deleted; the size is
+capped at 148). The rest need a public fixture each or a move to their package; left for the
+owner.
+
+**Test counts in the kit** (per file, before at `315eb62c`, after at the final commit; 0 failures
+both): `kit-only/app-tests-composition` new, 3; `kit-only/test-imports` 3 → 4;
+`config/driver-conformance` 4 → 5. Every other file has the same count, `route-conformance`, the
+roles suites, `rls-coverage`, `tool-egress` and the driver suite included. Web api 2,232; the
+other web projects 6,747 → 6,752; driver under neon 20; cli 283; evals 50.
+
+**Acceptance (§2.4).** Four copies under `~/work/`, renamed `my-app`, each with its own test
+database (dropped by name after), recipes applied with `pnpm examples remove … --apply` and
+`pnpm db:generate`. Knowledge took `example-agent-summarize-text example-agent-triage-research
+example-sales example-agent-research-topic example-hr feature-knowledge`; both added
+`feature-chat`. In each: lint, typecheck and build 0; the tests under `apps/` with
+`packages/*/tests` moved aside; `pnpm db:migrate` and `pnpm seed --demo` on a scratch database of
+the test server; then `pnpm test` with the package tests back.
+
+| Copy | Tests under `apps/` (api · ui · config · driver · cli · evals), failures | `seed --demo` (documents · conversations · runs · usage rows) | `pnpm test` with package tests: failing files |
+| --- | --- | --- | --- |
+| renamed only | 581 · 561 · 639 · 20 · 1 · 12, **0** | 5 · 2 · 21 · 16 | 0 |
+| chat removed | 567 · 545 · 638 · 20 · 1 · 12, **0** | 5 · none · 21 · 6 | 28, all under `packages/` (kit-ai 19, kit-agents 4, kit-core 3, kit-platform-cloudflare 1, kit-tools 1) |
+| knowledge removed | 480 · 484 · 628 · 19 (+1 not composed) · 1 · 9, **0** | none · 2 · 0 · 10 | 62, all under `packages/` (kit-ai 39, kit-core 13, kit-mcp 6, kit-platform-cloudflare 2, kit-agents 1, kit-tools 1) |
+| both removed | 466 · 468 · 627 · 19 (+1) · 1 · 9, **0** | none · none · 0 · 0 | 78, all under `packages/` (kit-ai 50, kit-core 14, kit-mcp 6, kit-agents 5, kit-platform-cloudflare 2, kit-tools 1) |
+
+Runs are 0 without knowledge because both recorded demo runs belong to example agents the
+knowledge recipe removes. The final round ran on the commit that adds this entry; the one before
+it found the seed failing with both removed (an insert of no usage rows), fixed in `4696f2d4`.
+
+Before this slice (`315eb62c`): chat removed failed `route-conformance` (16) and
+`prompt-visibility` (2); both removed failed 74 tests in 7 app files (`route-conformance` 62, the roles suites 5, `agent-run-workflow` 3, `tool-egress` 2, `rls-coverage` 1, the driver suite 1).
+
+The package tests fail in a copy without the unit they test, as expected until a copy's gate
+collects only the packages it composes (the tiers): every failure is under `packages/`, none
+under `apps/`.
+
+**Not verified.**
+
+- The gate tiers: a copy still collects every package's tests, so a copy's own `pnpm test` fails
+  on the package tests of a unit it removed (the table's last column).
+- The CI plugins (analytics 3.18.0, web-knowledge 3.18.0, installed as `kit.yml` does): typecheck
+  and the host's conformance files pass with them; their own tests fail 9 (analytics
+  `scheduled-facts`, an import-time unit-list cycle; web-knowledge's routes file, only in the
+  shared registry) identically at `315eb62c`, so not from this slice.
+- Three CLI tests that spawn `tsx` timed out at 5 s once under heavy machine load in one copy;
+  alone they take 0.3 s, and the final round passed them.
+- The 148 baselined imports.
+- Plugin repositories: the public one uses none of the changed test kit names (it imports
+  `@testkit/integration` and `@testkit/unit` only, `createTestEnv` through `integration`, which
+  still exports it); the private one likewise, by count.
