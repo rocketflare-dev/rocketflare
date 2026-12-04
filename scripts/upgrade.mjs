@@ -12,8 +12,10 @@
  * naming `UPGRADE_ROOT_ENV`, and imports only `scripts/lib/` (`tests/kit-only/upgrade-replant.test.ts`
  * holds all three).
  *
- * The 0.x upgrader itself lives on in the 0.x releases (the last is 0.52.3); an app on 1.0 or later
- * upgrades with the upgrader its kit tools ship.
+ * Kit-only (`.rocketflare.json` `kitOnly`): a 0.x copy reaches it in the release it fetched, never
+ * in its own tree, and a copy born from 1.0 never has it. The 0.x upgrader itself lives on in the
+ * 0.x releases (the last is 0.52.3); an app on 1.0 or later upgrades with kit-tools' own
+ * `packages/kit-tools/bin/upgrade.mjs`.
  *
  * Exit 1, always.
  */

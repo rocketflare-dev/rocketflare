@@ -149,3 +149,6 @@ export function releaseLedger(options: {
   lines: string[]
   exports: ReturnType<typeof import('./lib/ledger-diff.mjs').noteExports>
 }>
+
+/** Files git would track under `packages/kit-*` that are not committed: none may be at a release. */
+export function untrackedPackageFiles(repoRoot: string): string[]

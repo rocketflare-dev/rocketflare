@@ -53,15 +53,20 @@ const ALLOWED: Record<string, Record<string, number>> = {
   '.claude/skills/rf-plugin/reference.md': { 'kit:release': 2 },
   // The kit's installer: a list of what a copy never takes from it.
   '.claude/skills/rf-upgrade/porting.md': { 'scripts/install.sh': 1 },
+  // The 0.x steps: a 0.x copy still has its own upgrader at that path (kit-only from 1.0).
+  '.claude/skills/rf-upgrade/SKILL.md': { 'scripts/upgrade.mjs': 2 },
   // The installer a new copy is made with, read before running it.
   'README.md': { 'scripts/install.sh': 1 },
   // "Kit repository only: `pnpm kit:release` does this step instead" in the release steps.
   'SETUP.md': { 'kit:release': 1 },
   // §13 (releases, notes, the rename), §16 (plugin CI), the decision table and §18's release audit.
+  // §13 also describes the 0.x upgrader and its 1.0 refuser, which 0.x copies run from the kit.
   'docs/CONCEPTS.md': {
     'kit:release': 8,
+    'scripts/lib/replant.mjs': 1,
     'scripts/plugin-matrix.mjs': 1,
     'scripts/release.mjs': 1,
+    'scripts/upgrade.mjs': 5,
   },
   // The release section: version-only releases, defaultPlugins' CI reader, the site nudge.
   'docs/DEPLOY.md': {
@@ -73,7 +78,8 @@ const ALLOWED: Record<string, Record<string, number>> = {
   'docs/SECURITY-AUDIT.md': { 'kit:release': 1 },
   // How a porting note is written and folded into a release: the kit's process, read by copies
   // only to understand the notes they receive.
-  'docs/upgrades/README.md': { 'kit:release': 5, 'scripts/release.mjs': 2 },
+  // And what a release must hold at its tag for the 1.x upgrader to take it.
+  'docs/upgrades/README.md': { 'kit:release': 6, 'scripts/release.mjs': 2 },
 }
 
 /** The root and package scripts the rename removes: each runs a kit-only file or project. */

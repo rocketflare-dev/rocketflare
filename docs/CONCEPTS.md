@@ -2795,9 +2795,10 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   assembles the app. The public API has a ledger and a deprecation rule (§21,
   `docs/KIT-API.md`). Kit guidance is split from the app's (`KIT.md` beside each `CLAUDE.md`,
   below). The role matrix is app data (`docs/ROLES.md`). A plugin manifest sorts its files into
-  engine and `scaffold` (§16). **Not built:** the new upgrader and the replant. Until the new upgrader is built the kit has none:
-  `scripts/upgrade.mjs` is the 0.x refuser (below), and the upgrader the rest of this section
-  describes is the 0.x line's, which 0.x copies run.
+  engine and `scaffold` (§16). The 1.x upgrader is `pnpm kit:upgrade`
+  (`packages/kit-tools/bin/upgrade.mjs`, below). **Not built:** the replant. `scripts/upgrade.mjs`
+  is the 0.x refuser (below), kit-only; the 0.x upgrader paragraphs further down describe the code
+  0.x copies run.
 - **The seal: `release.json`, the lock and `kit:verify`.** `packages/kit-tools/release.json` is
   the release manifest: per sealed package its name, version, resolved third-party versions, a
   digest, and the sha256 of every file as git stores it (every file git lists under
@@ -2807,7 +2808,7 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   contracts package `@rocketflare/shared` they import, keep their scope; so do the RLS role
   `rocketflare_app` and the security sandbox's names). It then writes `.rocketflare.lock.json`:
   the hash of the manifest it verifies against, each package's digest as shipped (and as patched),
-  and the sha256 of every scaffold file as born, for the upgrader's three-way merge. `pnpm
+  and the sha256 of every scaffold file as born, which an upgrade decides by (no merge). `pnpm
   kit:verify` is the gate's first step: (1) each sealed package's files are the release's bytes;
   (2) a package `.rocketflare.json` `ownership` records as patched is the release plus
   `patches/<package>.patch`, applied in memory; (3) an ejected one is skipped; (4)
@@ -2822,8 +2823,8 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   and 2 when it cannot verify (no manifest, a newer format, line endings git rewrote, an
   `ownership` or `overrides` it cannot read). It needs no git. In the kit repository it
   holds the tree to the committed manifest, so a package edit regenerates it (CONTRIBUTING.md).
-  Formats and rules: `packages/kit-tools/README.md`. **Gaps:** the scaffold half of the lock is
-  written but nothing reads it yet; a 0.x copy has no lock and is not sealed. The lock pins the
+  Formats and rules: `packages/kit-tools/README.md`. **Gaps:** a 0.x copy has no lock and is not
+  sealed. The lock pins the
   hash of `release.json`, which only a release (or `--save` with kit-tools ejected) changes:
   `kit:own` writes the lock's package half and never that hash, so no `kit:own` command can
   strand an app on a manifest it no longer has.
@@ -2881,8 +2882,9 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   permanent refuser over one self-contained library, `scripts/lib/replant.mjs`: whatever the flags,
   it prints the replant guide, exits 1 and writes nothing. So 1.x keeps it at that path, naming
   `UPGRADE_ROOT_ENV` and importing only `scripts/lib/` (`tests/kit-only/upgrade-replant.test.ts`
-  runs the released 0.52.2 and 0.52.3 upgraders against it). A copy made from 1.0 carries the
-  refuser too, as its `kit:upgrade`, until the 1.x upgrader takes that script name. The SessionStart update
+  runs the released 0.52.2 and 0.52.3 upgraders against it). The refuser and its library are
+  kit-only: a 0.x upgrader reads them from the kit's tag, and a copy made from 1.0 has neither (its
+  `kit:upgrade` is the 1.x upgrader). The SessionStart update
   check in such a copy still announces 1.0.0, with its CHANGELOG line, which is the replant
   notice; from 1.0 on the check offers a 0.x copy only the newest 0.x release and names 1.0 as a
   replant. The 0.52 maintenance line is cut from tag 0.52.2 just before 1.0 reaches `main`.
@@ -2974,7 +2976,9 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   settings file, so kit hooks cannot live apart from the app's; each kit hook entry calls a
   kit-owned script and stays stable. `AGENTS.md` symlinks to the root `CLAUDE.md`. In a fresh copy
   every `CLAUDE.md` is the kit's stub: the import and an ownership comment (the root adds a
-  `## This app` heading, which `/rf-adapt` fills). `kit:upgrade` classes a changed kit-owned
+  `## This app` heading, which `/rf-adapt` fills). The 1.x `kit:upgrade` never writes an
+  app-owned guidance file and replaces a kit one only while the app has not changed it (else the
+  kit's diff); the 0.x one classes a changed kit-owned
   file `replaced` (written whole, never patched) after moving the copy's own text out of it into
   the app's file beside it (`packages/kit-tools/src/upgrade/guidance-split.mjs`: blocks equal to any kit release's are
   the kit's; the rest is loaded app text, or, when it resembles a kit line, kept in an HTML comment
@@ -3039,8 +3043,39 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   database → `false`; a queue, an unreadable package or nothing either way → no proposal, ask),
   the line it rests on, and the question *Can this tool send your data outside your organisation
   (to another service, email, webhook, or the internet)?*
+- **The 1.x upgrader**: `pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]`
+  (`packages/kit-tools/bin/upgrade.mjs`; the plan `src/upgrade/upgrade-plan.mjs`, the run
+  `upgrade-run.mjs`, the report `upgrade-report.mjs`, fetching `release-tree.mjs`). A plan by
+  default; `--apply` writes it. It needs a copy on 1.0.0 or later with its lock, a clean git tree,
+  `.upgrade/` ignored, a readable `ownership`, kit-tools not ejected and `kit:verify` clean; each
+  refusal says why and writes nothing to the app. It fetches `kit.repo` into `.upgrade/kit.git`
+  (blobless) and writes the base and target trees to `.upgrade/<version>/tree/`, every path
+  checked (`repo-paths.mjs`) and each tree checked against its own `release.json`; the base's
+  manifest must hash as the lock says. Tags are not signed: that proves a release whole, not who
+  made it, and the report names the commit. **The target's upgrader decides**: the copy's runs the
+  target's `bin/upgrade.mjs` from the tree (or a patched copy of kit-tools under
+  `.upgrade/<version>/handover/`, when the app patches it) with `KIT_UPGRADE_ROOT` and
+  `--no-fetch`; that code imports only `node:` and relative files. Everything is decided before
+  the first write. A sealed package is replaced by the target's files; a patched one is replaced,
+  then its patch applied by exact lines (a hunk may move, never fuzz) and saved again, and one
+  that does not apply refuses the upgrade, naming the hunks and the ways out; an ejected one is
+  left with the kit's diff; a copied-out original's change is written as a diff. A scaffold file
+  the lock says is untouched, and that the base release rendered into the app (the rename's
+  translation, the kit-only stripping, the tiers, the app's Biome) gives byte for byte, is
+  replaced by the target rendered the same way; any other is left alone with the kit's diff. The
+  unit lists and the app's guidance are never written; a new file is added unless the app has one
+  there, or it belongs to an example (a new one, or one the app removed). **No three-way merge.**
+  Then it runs `pnpm install`, the generators, `drizzle-kit generate` (a migration file; never a
+  database), `verify --save`, the test tiers and the gate, stopping at the first failure; the
+  report (`.upgrade/<version>/report.{md,json}`) says where it got to. Undo is
+  `git checkout -- . && git clean -fd`: nothing is written outside the tree but the ignored
+  `.upgrade/`, and nothing is committed. **Gaps:** no rename of a file across releases is
+  followed (the old path is removed, the new one added); dependencies are ranges, not a catalog,
+  so `pnpm install` may resolve versions the release was not tested with (`kit:verify` names
+  them); the kit's change to a guidance file the app edited is a diff, not the 0.x split.
 - **The 0.x upgrader** (`scripts/upgrade.mjs` up to 0.52.3; from 1.0 that path is the refuser
-  above): a blobless mirror in `.upgrade/`. It classifies paths, drops absent
+  above, kit-only). The function names in this and the next paragraph are the 0.x releases'
+  `scripts/lib/upgrade-lib.mjs`; 1.x has none of them. A blobless mirror in `.upgrade/`. It classifies paths, drops absent
   surfaces and plugin-owned files (a vendored plugin's are ported as core — it has no release chain
   of its own), translates through the same `applyReplacements()` as the rename,
   then patches. A file whose patch no longer applies (usually hunk context the copy's own formatter
@@ -4429,9 +4464,11 @@ manifest, no barrel line, no `pnpm plugin`; it is written in place and listed by
   settles of its own runs and of the units it `dependsOn`, the same edge as `public.ts`. Flags default off; `pnpm seed` turns them on
   and `--demo` adds rows. `kind: "example"` surfaces in `.rocketflare.json`: they reach FRESH copies
   only.
-- **Upgrades** (§13): the five lists are `skipped-app-owned` — a kit change to one never lands, and
-  `kit:upgrade` creates each, empty, only where it is missing. A `kind: "example"` surface a later
-  release adds is classified absent, reported "available, not applied", and recorded absent in the
+- **Upgrades** (§13): the 1.x `kit:upgrade` never writes the five lists (a kit change to one is a
+  diff in the report) and adds none of a `kind: "example"` surface's files when a later release
+  adds the example. In the 0.x line the lists are `skipped-app-owned` — a kit change to one never
+  lands, and `kit:upgrade` creates each, empty, only where it is missing. A `kind: "example"`
+  surface a later release adds is classified absent, reported "available, not applied", and recorded absent in the
   copy's manifest at the stamp. "Adds" means the kit's manifest at the release the copy upgrades
   from does not list it (`arrivingExamples`): an example a copy deleted, files and entry, is in
   that base and stays deleted.

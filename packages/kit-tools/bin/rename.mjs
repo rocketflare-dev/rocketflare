@@ -668,7 +668,7 @@ costs and how to read it are in \`docs/SECURITY-AUDIT.md\`.
 
 /**
  * Record the app's names in `.rocketflare.json`, which the pass itself skips (it names the KIT).
- * That `app` block is what later tells `scripts/upgrade.mjs` how to translate a kit diff into
+ * That `app` block is what later tells `kit:upgrade` how to translate a release's files into
  * this app's names — and a non-null `app` is also what tells the kit's own release checks that
  * this is a copy, not the kit.
  */

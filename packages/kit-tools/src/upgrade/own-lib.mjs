@@ -19,7 +19,7 @@
  * hashes, not bytes): the file on disk when it still hashes as shipped; the saved patch applied in
  * reverse to the file on disk; any version of the file in the app's own git history (the index,
  * then commits from HEAD back), each also with the saved patch reversed; the kit's mirror of the
- * release (`.upgrade/<version>/`) when an upgrade left one. A file none of these gives back is named,
+ * release (`.upgrade/<version>/tree/`) when an upgrade left one. A file none of these gives back is named,
  * with the commands that would recover it, and nothing is written.
  *
  * **Binary files**: a recorded patch holds text only (a NUL byte in the first 8,000 bytes is
@@ -275,7 +275,7 @@ export function shippedBytes(root, rel, expected, { part = null, version = null 
     return null
   })
   if (version) {
-    const mirror = path.join(root, '.upgrade', version, rel)
+    const mirror = path.join(root, '.upgrade', version, 'tree', rel)
     tries.push(() => (existsSync(mirror) ? readFileSync(mirror) : null))
   }
   for (const t of tries) {

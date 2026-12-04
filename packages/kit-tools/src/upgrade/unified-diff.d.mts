@@ -29,6 +29,19 @@ export function applyFilePatch(
   filePart: FilePart,
   options?: { reverse?: boolean }
 ): { text: string } | { error: string }
+export interface FailedHunk {
+  /** 1-based, in the file part. */
+  hunk: number
+  /** `@@ -a,b +c,d @@` as the patch has it. */
+  header: string
+  /** The line its header names, on the side being matched. */
+  at: number
+}
+export function applyFilePatchMoved(
+  text: string,
+  filePart: FilePart,
+  options?: { reverse?: boolean }
+): { text: string; offsets: number[] } | { error: string; failed: FailedHunk[] }
 export const CONTEXT_LINES: number
 export function isBinary(bytes: Uint8Array): boolean
 export function createFilePatch(

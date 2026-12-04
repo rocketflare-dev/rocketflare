@@ -21,7 +21,7 @@
     "design:docs": "node packages/kit-tools/bin/design-docs.mjs",
     "design:lint": "node packages/kit-tools/bin/design-lint.mjs",
     "examples": "node packages/kit-tools/bin/examples.mjs",
-    "kit:upgrade": "node scripts/upgrade.mjs",
+    "kit:upgrade": "node packages/kit-tools/bin/upgrade.mjs",
     "kit:verify": "node packages/kit-tools/bin/verify.mjs",
     "kit:own": "node packages/kit-tools/bin/own.mjs",
     "kit:release": "node scripts/release.mjs",

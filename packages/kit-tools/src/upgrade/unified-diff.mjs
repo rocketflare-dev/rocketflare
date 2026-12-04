@@ -151,6 +151,64 @@ export function applyFilePatch(text, filePart, { reverse = false } = {}) {
   return { text: out.join('') }
 }
 
+/**
+ * Apply one file part to `text` the way `git apply` does with no fuzz: every line of every hunk
+ * (its context and the lines it removes) must match exactly, but a hunk may sit at another line
+ * than its header says, as long as it stays after the hunk before it. The nearest match to the
+ * header's line wins, earlier on a tie. This is what an upgrade re-applies a recorded patch with:
+ * a release that adds lines above a hunk moves it without changing it.
+ *
+ * `{ text, offsets }` (each hunk's distance from its header's line), or `{ error, failed }` naming
+ * every hunk that matches nowhere: `[{ hunk, header, at }]`, `header` as the patch writes it.
+ */
+export function applyFilePatchMoved(text, filePart, { reverse = false } = {}) {
+  const source = splitLines(text)
+  const from = reverse ? '+' : '-'
+  const to = reverse ? '-' : '+'
+  const out = []
+  const offsets = []
+  const failed = []
+  let cursor = 0
+  for (const [n, hunk] of filePart.hunks.entries()) {
+    const start = reverse ? hunk.newStart : hunk.oldStart
+    const count = reverse ? hunk.newLines : hunk.oldLines
+    const want = count === 0 ? start : start - 1
+    const expected = hunk.lines.filter(l => l.op !== to).map(l => l.text)
+    const matchesAt = at => {
+      if (at < cursor || at + expected.length > source.length) return false
+      for (let k = 0; k < expected.length; k += 1) if (source[at + k] !== expected[k]) return false
+      return true
+    }
+    let found = -1
+    // A hunk with no old lines (a new file, or an insert with no context) only fits where it says.
+    const reach = expected.length === 0 ? 0 : source.length
+    for (let d = 0; d <= reach && found === -1; d += 1) {
+      if (matchesAt(want - d)) found = want - d
+      else if (d > 0 && matchesAt(want + d)) found = want + d
+    }
+    if (found === -1) {
+      failed.push({
+        hunk: n + 1,
+        header: `@@ -${hunk.oldStart},${hunk.oldLines} +${hunk.newStart},${hunk.newLines} @@`,
+        at: start,
+      })
+      continue
+    }
+    out.push(...source.slice(cursor, found))
+    out.push(...hunk.lines.filter(l => l.op !== from).map(l => l.text))
+    offsets.push(found - want)
+    cursor = found + expected.length
+  }
+  if (failed.length > 0) {
+    return {
+      error: `hunk${failed.length > 1 ? 's' : ''} ${failed.map(f => f.hunk).join(', ')} of ${filePart.hunks.length} match nowhere`,
+      failed,
+    }
+  }
+  out.push(...source.slice(cursor))
+  return { text: out.join(''), offsets }
+}
+
 // ------------------------------------------------------------------ writing a patch
 
 /** Lines of context around each change, as `git diff` writes them. */

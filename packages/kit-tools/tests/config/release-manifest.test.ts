@@ -16,8 +16,10 @@ import {
   FORMAT,
   formatLock,
   formatReleaseManifest,
+  GENERATED_FILES,
   hashBytes,
   hashPath,
+  isScaffoldPath,
   LOCK_FILE,
   listSealedFiles,
   lockfileEntries,
@@ -28,6 +30,7 @@ import {
   readReleaseManifest,
   SCAFFOLD_EXCLUDED,
   scaffoldFiles,
+  scaffoldHash,
   sealedPackageOf,
   shippedPackages,
 } from '../../src/upgrade/release-manifest.mjs'
@@ -244,5 +247,29 @@ describe('the lock file', () => {
     expect(lock.manifest).toBe(hashBytes(Buffer.from(read.text)))
     expect(Object.keys(lock.scaffold)).toEqual(['a.ts', 'z.ts'])
     expect(lock.packages['kit-alpha']).toEqual({ shipped: 'a', patched: 'b' })
+  })
+})
+
+describe('the scaffold rule an upgrade decides by', () => {
+  it('leaves out generated files and the changelog: a command or the app writes them', () => {
+    for (const rel of [...GENERATED_FILES, 'CHANGELOG.md', 'pnpm-lock.yaml', LOCK_FILE]) {
+      expect(isScaffoldPath(rel), rel).toBe(false)
+    }
+    expect(isScaffoldPath('apps/web/migrations/0001_x.sql')).toBe(false)
+    expect(isScaffoldPath('packages/kit-core/src/a.ts')).toBe(false)
+    expect(isScaffoldPath('apps/web/src/app.ts')).toBe(true)
+  })
+
+  it('reads the root package.json version as 0.0.0: the app numbering its releases is no change', () => {
+    const at = (v: string) => Buffer.from(`{\n  "name": "acme",\n  "version": "${v}"\n}\n`)
+    expect(scaffoldHash('package.json', at('0.1.0'))).toBe(
+      scaffoldHash('package.json', at('2.3.4'))
+    )
+    expect(scaffoldHash('package.json', at('0.1.0'))).not.toBe(hashBytes(at('0.1.0')))
+    // Only the root's: a workspace package's version is its own bytes.
+    expect(scaffoldHash('apps/web/package.json', at('0.1.0'))).toBe(hashBytes(at('0.1.0')))
+    expect(scaffoldHash('apps/web/package.json', at('0.1.0'))).not.toBe(
+      scaffoldHash('apps/web/package.json', at('2.3.4'))
+    )
   })
 })

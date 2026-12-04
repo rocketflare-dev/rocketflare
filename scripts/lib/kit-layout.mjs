@@ -962,7 +962,7 @@ export const LAYOUT = Object.freeze({
       guard:
         'the edit guard the agent hooks run: its tiers (generated, sealed, open, steer), rules and the seam advice a sealed refusal gives',
       upgrade:
-        'the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
+        'the update check, the release manifest, the lock file and `kit:verify`, the ownership record and `kit:own`, the unified diffs a patch is made of, `kit:upgrade` (a release fetched and checked, the plan, the run, the report), the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split',
       setup:
         'a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch',
       design:
@@ -1114,7 +1114,10 @@ export const LAYOUT = Object.freeze({
         'wrangler-dev.mjs',
       ]),
     },
-    large: {},
+    large: {
+      upgrade:
+        'one family over one record: verify, own and upgrade all read the release manifest, the lock, the ownership record and the patch format, and the upgrader runs from a fetched release by relative imports alone, so a split would make every module import across it',
+    },
     single: {
       deploy: 'the deploy bundle’s library; its two commands, `bundle` and `deployer`, are bins',
     },
@@ -1137,6 +1140,17 @@ export const LAYOUT = Object.freeze({
       'upgrade/own-lib.mjs':
         '`kit:own`: the plans for copy-out, patch, eject and release, carried out on `--apply`, and where the shipped bytes come from',
       'upgrade/own-lib.d.mts': 'with its module',
+      'upgrade/release-tree.mjs':
+        'a release as `kit:upgrade` reads it: the mirror, its tags, the tree written out with every path checked, and checked against its own release manifest',
+      'upgrade/release-tree.d.mts': 'with its module',
+      'upgrade/upgrade-plan.mjs':
+        '`kit:upgrade`’s decisions, all made before a write: the sealed packages, the patches re-applied, the scaffold files against the lock, `.rocketflare.json` and the report’s sections',
+      'upgrade/upgrade-plan.d.mts': 'with its module',
+      'upgrade/upgrade-run.mjs':
+        '`kit:upgrade` end to end: the preconditions, the fetch, the hand-over to the target release’s upgrader, the writes and the commands after them',
+      'upgrade/upgrade-run.d.mts': 'with its module',
+      'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
+      'upgrade/upgrade-report.d.mts': 'with its module',
     },
   },
 

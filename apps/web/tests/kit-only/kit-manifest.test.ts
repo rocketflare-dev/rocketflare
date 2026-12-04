@@ -48,7 +48,7 @@ describe('.rocketflare.json in the kit', () => {
 
   it('carries the two prose keys that stop it being deleted as cruft', () => {
     expect(committed.$purpose).toMatch(/kit:upgrade/)
-    expect(committed.$doNotDelete).toMatch(/--adopt/)
+    expect(committed.$doNotDelete).toMatch(/kit:upgrade/)
   })
 
   it('pins a version that matches the root package.json', () => {
@@ -144,18 +144,14 @@ describe('the tooling the kit ships', () => {
     }
   })
 
-  it('sends a copy nothing from scripts/ but the refuser and its library', () => {
+  it('sends a copy nothing from scripts/: the refuser and its library are kit-only too', () => {
     // `scripts/` is the kit repository's own: the maintainer commands, and the refuser a 0.x
-    // copy's upgrader reaches in the kit's history. A copy keeps the refuser only because its
-    // `kit:upgrade` names it.
+    // copy's upgrader reaches in the kit's history (in the fetched release, never in a copy). A
+    // copy's `kit:upgrade` is kit-tools' own command.
     const globs = kitOnlyGlobs(committed)
     const shipped = tracked.filter(f => f.startsWith('scripts/') && !matchesAny(f, globs))
-    expect(shipped.sort()).toEqual([
-      'scripts/lib/replant.d.mts',
-      'scripts/lib/replant.mjs',
-      'scripts/upgrade.mjs',
-    ])
-    expect(root.scripts['kit:upgrade']).toBe('node scripts/upgrade.mjs')
+    expect(shipped.sort()).toEqual([])
+    expect(root.scripts['kit:upgrade']).toBe('node packages/kit-tools/bin/upgrade.mjs')
   })
 
   it("strips exactly the maintainer hooks the kit's own settings name", () => {

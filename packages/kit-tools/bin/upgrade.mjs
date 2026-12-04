@@ -1,0 +1,88 @@
+#!/usr/bin/env node
+/**
+ * `pnpm kit:upgrade`: take this app from the kit release it is on to a later one. A plan by
+ * default; `--apply` writes it, then installs, regenerates, verifies and runs the gate.
+ *
+ *     pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]
+ *     node packages/kit-tools/bin/upgrade.mjs --verify-release <dir>
+ *
+ * `--verify-release <dir>` checks a release tree (a checkout at a tag) against its own
+ * `release.json`, as an upgrade checks what it fetched: `pnpm kit:release` names it.
+ *
+ * The steps, the hand-over to the target release's upgrader (`KIT_UPGRADE_ROOT`) and why an
+ * applied upgrade is always undone by git alone: `../src/upgrade/upgrade-run.mjs`. The decisions:
+ * `../src/upgrade/upgrade-plan.mjs`. The report: `../src/upgrade/upgrade-report.mjs`.
+ *
+ * This file and everything it imports use only `node:` modules and relative paths: it runs from
+ * the fetched release, which has no `node_modules`.
+ *
+ * Exit codes: 0 planned, applied or already there · 1 refused or failed · 2 usage.
+ */
+import { readFileSync } from 'node:fs'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { listTree, verifyReleaseTree } from '../src/upgrade/release-tree.mjs'
+import { EXIT, runUpgrade, UPGRADE_ROOT_ENV } from '../src/upgrade/upgrade-run.mjs'
+
+const TOOLS_DIR = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+
+function ownVersion() {
+  try {
+    return (
+      JSON.parse(readFileSync(path.join(TOOLS_DIR, 'release.json'), 'utf8')).kit?.version ?? null
+    )
+  } catch {
+    return null
+  }
+}
+
+/** `--verify-release <dir>`: the tree at `dir`'s HEAD against its own release.json. */
+function verifyRelease(dir) {
+  const listed = listTree(dir, 'HEAD')
+  if ('problems' in listed) {
+    for (const p of listed.problems) console.error(`  ${p}`)
+    return EXIT.refused
+  }
+  const check = verifyReleaseTree(
+    dir,
+    listed.entries.map(e => e.path)
+  )
+  if (check.problems.length) {
+    console.error(`✖ ${dir}: the committed tree does not match its release.json`)
+    for (const p of check.problems) console.error(`  ${p}`)
+    return EXIT.refused
+  }
+  console.log(
+    `✔ release ${check.manifest.kit?.version}: every sealed package matches its release.json`
+  )
+  return EXIT.ok
+}
+
+function main(argv) {
+  const at = argv.indexOf('--verify-release')
+  if (at !== -1) {
+    const dir = argv[at + 1]
+    if (!dir) {
+      console.error('usage: node packages/kit-tools/bin/upgrade.mjs --verify-release <dir>')
+      return EXIT.usage
+    }
+    return verifyRelease(path.resolve(dir))
+  }
+  const handedOver = Boolean(process.env[UPGRADE_ROOT_ENV])
+  const root = handedOver
+    ? path.resolve(process.env[UPGRADE_ROOT_ENV])
+    : path.resolve(TOOLS_DIR, '..', '..')
+  return runUpgrade({
+    root,
+    argv,
+    self: { version: ownVersion(), toolsDir: TOOLS_DIR },
+    handedOver,
+  }).exitCode
+}
+
+try {
+  process.exitCode = main(process.argv.slice(2))
+} catch (err) {
+  console.error(`kit:upgrade: ${err instanceof Error ? (err.stack ?? err.message) : String(err)}`)
+  process.exitCode = EXIT.refused
+}

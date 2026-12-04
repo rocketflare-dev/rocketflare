@@ -2255,3 +2255,231 @@ has left the kit, "every kit package is ejected: this app has left the kit and t
 **For later slices.** S8 calls `leftTheKit(readKitManifestFile(root), kitPackages(root))` and
 `packageMode(manifest, 'kit-tools') === 'eject'` before planning. S10's CONCEPTS pass should keep
 the §13 "Ejecting every package" paragraph and the guard paragraph's last sentence.
+
+---
+
+## As built: `kit:upgrade`, the upgrader after 1.0 (S8)
+
+Built on `kit/b2-upgrader`, from `kit/1.0-phase-b` at `19ef361e`.
+
+**What was built.**
+
+- **`pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]`** is now
+  `node packages/kit-tools/bin/upgrade.mjs` (88 lines). It is thin over four modules in
+  `src/upgrade/`: `release-tree.mjs` (307 lines: the mirror, listing and extracting a tag, and
+  checking a tree against its own `release.json`), `upgrade-plan.mjs` (1,276: every decision),
+  `upgrade-run.mjs` (574: preconditions, the hand-over, the writes, the commands) and
+  `upgrade-report.mjs` (271). It runs as a plan by default and writes only with `--apply`.
+  Exit codes: 0 planned, applied or already there; 1 refused or failed; 2 usage.
+- **Preconditions, in order.** Each one refuses with its reason and writes nothing to the app:
+  1. `app` is set and the version is at least 1.0.0.
+  2. The lock is present.
+  3. The tree is clean (`--untracked-files=all`).
+  4. `.upgrade/` is ignored.
+  5. `ownership` is readable.
+  6. kit-tools is not ejected.
+  7. `verifyTree` is clean.
+  8. `kit.repo` is set.
+  9. The target is valid and not older than the current release (if it is the same, the
+     upgrader prints `Already on …`).
+- **Fetch and check.**
+  - The mirror is fetched with `ensureMirror`. The base is `kit.commit` when the mirror has it,
+    else the tag.
+  - Both trees are listed with `git ls-tree`. Each path goes through `repoPathProblem`, so
+    submodules and unknown modes are refused before any extraction.
+  - Both trees are written under `.upgrade/<v>/tree/`, and each is checked against its own
+    `release.json` (`verifyReleaseTree`).
+  - The base's `release.json` must hash to the lock's `manifest`.
+- **The hand-over.** The copy's upgrader runs
+  `node .upgrade/<B>/tree/packages/kit-tools/bin/upgrade.mjs <argv> --no-fetch` with
+  `KIT_UPGRADE_ROOT=<root>`.
+  - When the app patches kit-tools, the target's kit-tools is copied to
+    `.upgrade/<B>/handover/packages/kit-tools` and the app's patch is applied to that copy. A
+    patch that does not apply refuses the upgrade.
+  - A handed-over run refuses a target that is not its own `release.json` version.
+  - The closure is `node:` modules and relative imports only. A test runs the bin from a copy
+    with no `node_modules`.
+- **The plan.** Every byte is decided before the first write.
+  - **Sealed packages:** replaced by the target's files.
+  - **Patched packages:** the patch is re-applied with `applyFilePatchMoved`: exact lines, the
+    nearest offset (the earlier one on a tie), never fuzz. It is then re-saved with
+    `createFilePatch`, in the patch's own part order. One part that fails refuses the whole
+    upgrade (`patch-does-not-apply`), naming the hunks, with three ways out.
+  - **Ejected packages:** left alone; the kit's diff goes under `diffs/eject/`.
+  - **Copy-outs:** the original's diff goes under `diffs/copy-out/`.
+  - **A package removed by the release** while the app owns a piece of it: refused.
+  - `release.json` is written explicitly, because it is not in its own file list.
+- **Scaffold files.** A file counts as *untouched* when the lock hash equals
+  `scaffoldHash(rel, normalised(app))`. Normalising reads the tier entries `asApp` and strips
+  the app's recorded override lines from `pnpm-workspace.yaml`. A file counts as *the kit's*
+  only when, in addition, `render(base)` gives the normalised app bytes. In that case it is
+  replaced with `render(target)`. The render pipeline:
+  1. `applyReplacements` (not for excluded or binary files);
+  2. `stripKitOnlyWiring` on the package.json files;
+  3. the app's root version;
+  4. `stripKitOnlyHooks`;
+  5. the tiers' written form;
+  6. the app's Biome, in batch, over a stage folder.
+
+  Every other file is left alone, with the kit's diff:
+  - changed by the app;
+  - the app's own since birth (including the unit lists and `guidance.app`);
+  - deleted by the app.
+
+  A new file is added unless the app already has one there, or it belongs to an example: one
+  the app removed, or one new in the release. A file the release deletes is deleted only when it
+  is untouched. A render that equals the app's bytes is not rewritten (a root `package.json`
+  whose only change is the kit's version). There is no three-way merge.
+- **`.rocketflare.json`.** Only `kit`, `history` (`{from, to, at, versions}`) and the
+  release-owned keys are updated. App keys are never taken from the release, and
+  `retiredSurfaces` is kit-only.
+- **Writes, then commands.**
+  - Before writing, the tree is checked again for cleanliness. Each write first removes the
+    file or link already there, so a write never follows a symlink.
+  - `state.json` records `writing`, then `commands`, then `done` or `failed`. Each command is
+    marked `running` and then `done` or `failed`.
+  - The commands, through an injectable runner, stopping at the first failure:
+    1. `pnpm install --no-frozen-lockfile`
+    2. `plugin-api-doc`
+    3. `unit-doors`
+    4. `pnpm types`
+    5. `pnpm --filter ./apps/web exec drizzle-kit generate --name kit-<v-dashed>`
+    6. `verify.mjs --save`
+    7. `test-tiers.mjs --write`
+    8. `pnpm gate` (`--no-gate` drops it)
+  - Nothing is committed.
+- **Lock rule changes** (the lock's format stays 1):
+  - the scaffold half leaves out `GENERATED_FILES` and `CHANGELOG.md`;
+  - `scaffoldHash` reads the root `package.json` `version` as `0.0.0`, so an app numbering its own
+    releases is not a change.
+- **Retarget.**
+  - `scripts/upgrade.mjs` and `scripts/lib/replant.{mjs,d.mts}` are kitOnly. The kit keeps them,
+    so a 0.52.x upgrader still finds the refuser at the tag (`upgrade-replant.test.ts`
+    stays green).
+  - About 30 dead 0.x exports and helpers left `internal/upgrade-lib.mjs` (−413 lines):
+    `matchingRelease`, `kitSiteRepairs`, `withOwnLook`, `arrivingExamples`, `upgraderHandoff`
+    and others. `APP_OWNED_PATHS` is reused.
+- **own-lib's three promises are delivered:**
+  - a patch is re-applied (and refuses when it does not apply);
+  - an ejected package is left alone with the kit's diff;
+  - a copy-out reports the module's change with the diff.
+
+  `release` reads shipped bytes from `.upgrade/<version>/tree/`.
+- **Release side** (`scripts/release.mjs`):
+  - `untrackedPackageFiles` refuses a kit release with an uncommitted file under
+    `packages/kit-*`. `release.json` would list that file and the tag would not hold it.
+  - The "Then:" line runs `node packages/kit-tools/bin/upgrade.mjs --verify-release .` between
+    the commit and the tag. Covered by `tests/kit-only/release-upgrade-handoff.test.ts`.
+  - What a release must hold at its tag: the committed `release.json`, `docs/upgrades/<v>.md`,
+    and a current `docs/ledger/`. These are written up in `docs/upgrades/README.md`.
+- **Found and fixed.** `ensureMirror` compared `remote get-url origin`, which applies
+  `url.<base>.insteadOf`. With such a rule (an SSH rule for GitHub, or a local mirror), every run
+  after the first refused. It now reads `config --get remote.origin.url`.
+
+**Frozen in 1.0.0, with real examples** (from the end-to-end proof).
+
+- **The lock** (`.rocketflare.lock.json`, format 1):
+  `{"$purpose": "…", "format": 1, "hash": "sha256", "kit": {"version": "1.0.1"},
+  "manifest": "be4b5925…c1824a8", "packages": {"kit-core": {"shipped": "81c19b8b…"},
+  "kit-mcp": {"shipped": "706955cb…", "patched": "79f774e8…"}, …},
+  "scaffold": {"<path>": "<sha256>", …}}`. The proof copy had 735 scaffold entries.
+- **The mirror layout:**
+  - `.upgrade/kit.git`: a blobless bare clone; `remote.origin.url` is `kit.repo` as written.
+  - `.upgrade/<v>/tree/`: the release at its tag, checked.
+  - `.upgrade/<v>/stage/`: the Biome stage.
+  - `.upgrade/<v>/handover/packages/kit-tools/`: patched kit-tools only.
+  - `.upgrade/<v>/diffs/{scaffold,copy-out,eject}/…`: the diffs.
+  - `.upgrade/<v>/report.{md,json}` and `.upgrade/<v>/state.json`.
+- **The hand-over:** `KIT_UPGRADE_ROOT=/path/to/app node
+  .upgrade/1.0.1/tree/packages/kit-tools/bin/upgrade.mjs --to 1.0.1 --apply --no-fetch`. The
+  bin path is `packages/kit-tools/bin/upgrade.mjs`.
+- **Report JSON** (`format: 1`). The top-level keys, from the proof:
+  - `format`, `status` (`plan|refused|writing|applied|failed`), `from`, `to`, `commit`, `refusals`;
+  - `packages {swapped, added, removed, patched, ejected}`, `copyOuts`;
+  - `scaffold {replaced, added, removed, changedByApp, ownSinceBirth, deletedByApp,
+    keptRemovedByKit, appFileThere, skippedSurface}`;
+  - `manifestKeys`, `regenerated`, `dependencies`, `database {migrations, supplements,
+    warnings}`, `exportChanges`, `notes`, `commands`;
+  - `writes [{path, kind, section}]`, `diffs [path]`, `authentication`, `undo`, `run {summary,
+    commands, installed}`.
+
+  A patched entry, from the proof: `{"id": "kit-mcp", "files":
+  ["packages/kit-mcp/src/listing.ts"], "drift": [{"file": "packages/kit-mcp/src/listing.ts",
+  "offsets": [1]}], "resaved": true, "changed": 1}`. Fields may be added; none renamed.
+
+**Tests** (kit-tools `config`, local git only, no network, no install):
+- `upgrade-apply.test.ts` (8): the central §19 case, apply, a second release (with an arriving
+  example skipped), a failing command (with per-command state), a death between writes, and the
+  override helpers.
+- `upgrade-refusals.test.ts` (9): the patch, an ejected kit-tools, an unowned difference, a dirty
+  tree, a manifest mismatch, `.git/config`, `..`, a symlink, and an ordinary add.
+- `upgrade-handover.test.ts` (9): the tree hand-over, the patched hand-over, a patch failing at
+  hand-over, the wrong version, no `node_modules`, `insteadOf`, and Biome reflow with a 2-letter
+  and a 36-letter app name.
+- Unit cases for `applyFilePatchMoved` (5) and the scaffold rule (2).
+
+Under machine load (load average 6–9) most cases took 0.4–0.9 s, and some reached about 1.1 s.
+
+**End-to-end proof** (`/private/tmp/rf-b2up-proof`, deleted afterwards; scratch database
+`acme_desk_test_8f0a93c8` dropped by name).
+
+1. A clone of this branch was tagged 1.0.0, detached and renamed to `acme-desk "Acme Desk"`.
+   The copy then got four changes:
+   - `kit:own kit-ui/src/components/agents/RunStatusBadge.tsx copy-out --apply`;
+   - a `kit-mcp` patch (`DAY_MS = 86_400_000`), saved;
+   - `docs/POSITIONING.md` edited;
+   - `.github/workflows/evals.yml` deleted.
+2. Release 1.0.1 changed:
+   - another line of `listing.ts`, adding a line above the hunk;
+   - the copied-out original;
+   - `BrandMark.tsx` (untouched by the app);
+   - `POSITIONING.md`;
+   - `evals.yml`.
+
+   It also added `docs/GLOSSARY.md`, a `feature_flags.note` column and a porting note. The
+   release passed `--verify-release`.
+3. `kit.repo` stayed the kit's GitHub URL, and git fetched it from the local clone through
+   `insteadOf`. Pointing `kit.repo` itself at a local path fails two of the copy's own tests;
+   see below.
+4. The plan ran in 6.1 s and left `git status` empty: 2 packages replaced, 1 patched (moved +1),
+   1 copy-out changed, scaffold 1 replaced / 2 added / 1 changed by the app / 1 deleted by the
+   app, 1 porting note, 10 files to write.
+5. `--apply` ran in 49 s, gate included:
+   - `kit:verify` clean on 1.0.1, and the lock was re-saved;
+   - `0049_kit-1-0-1.sql` = `ALTER TABLE "feature_flags" ADD COLUMN "note" text;`;
+   - the patch was re-saved at `@@ -24,7 +24,7 @@`;
+   - the full `pnpm gate` passed: 372 + 1,572 + 20 tests plus the other packages', with build.
+6. Release 1.0.2 rewrote `DAY_MS`. `--apply` was refused with exit 1: `the patch
+   patches/kit-mcp.patch does not apply to release 1.0.2's kit-mcp … hunk 1 of 1 match
+   nowhere`. `git status` was empty and `kit:verify` was still clean on 1.0.1.
+7. A first `--apply` hit the scratch database left by an earlier run, where the column already
+   existed. This was a proof artefact. Undoing with `git checkout -- . && git clean -fd && pnpm
+   install` returned the copy to clean before the rerun.
+
+**Uncertainties and not verified.**
+
+- **Authentication.** Tags are not signed. A release is proven whole against its own
+  `release.json`, not proven to be the kit's. The report names the commit. No signing was
+  invented.
+- **Dependencies.** There is no pnpm catalog: packages declare ranges, so `pnpm install` may
+  resolve versions the release was not tested with. `kit:verify` names a mismatch after the
+  install. §5.1 step 7's "the target's `catalog:`" is not built.
+- **Guidance.** `$guidance` changed meaning: a kit guidance file the app changed is now left
+  alone with a diff, not split (the 0.x guidance split is not run by the 1.x upgrader).
+- **Not run during an upgrade:**
+  - `pnpm db:generate --check` (the scratch-database check). The upgrader runs `drizzle-kit
+    generate` only, so it never connects to a database; the report tells the person to run the
+    check.
+  - `pnpm db:migrate`.
+- **Not exercised:**
+  - a rename across releases (it is seen as a removal plus an addition);
+  - a release that removes a package;
+  - a `pnpm-workspace.yaml` override carried end to end in a real copy (fixture only);
+  - Windows paths and CRLF;
+  - a multi-release jump in a real copy (fixture only);
+  - `kit:own … release` reading from `.upgrade/<v>/tree/`.
+- **Found, not this slice's.** In a copy whose `kit.repo` is not the kit's GitHub URL:
+  - `tests/config/kit-manifest.test.ts` fails (it requires a GitHub URL);
+  - `units.test.ts` fails, because `exampleIdsOf` decides that `example-feature` is the kit's
+    vendored example by comparing its `source.repo` with `kit.repo`. An app that points
+    `kit.repo` at an internal mirror loses the example exemption.

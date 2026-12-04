@@ -1,0 +1,578 @@
+/**
+ * `pnpm kit:upgrade` from start to end: the preconditions, the fetch, the hand-over to the target
+ * release's own upgrader, the plan, and (with `--apply`) the writes and the commands after them.
+ *
+ * **Atomicity.** The upgrade needs a clean git tree, and every check comes before the first write:
+ * both releases fetched and verified, every patch applied to the target in memory, every scaffold
+ * file decided, every path checked. Then it writes the planned files, and only then runs commands.
+ * It writes nothing outside the work tree except under the git-ignored `.upgrade/`, and commits
+ * nothing, so `git checkout -- . && git clean -fd` is always a complete undo of the files, at any
+ * point, a crash between two writes included. A command that fails stops the run; the report says
+ * which, what is left to run, and how to undo. No database is touched: `drizzle-kit generate`
+ * reads the schema and writes a migration file.
+ *
+ * **The hand-over.** Only the target release's upgrader plans and writes, so a release can change
+ * how it is applied. The upgrader that runs first checks the preconditions, fetches and verifies
+ * the target, then runs `node .upgrade/<version>/tree/packages/kit-tools/bin/upgrade.mjs` with the
+ * same arguments plus `--no-fetch`, with `KIT_UPGRADE_ROOT` set to the app's root, and exits with
+ * its code. When the app patched kit-tools, the target's kit-tools is first copied to
+ * `.upgrade/<version>/handover/packages/kit-tools` and patched there (a patch that does not apply
+ * refuses); when the app ejected it, the upgrade refuses. A run that was handed over never hands
+ * over again, and refuses unless its own release is the target. The upgrader imports nothing but
+ * `node:` modules and its own relative files, so it runs from the mirror with no `node_modules`.
+ */
+import { spawnSync } from 'node:child_process'
+import {
+  chmodSync,
+  cpSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readdirSync,
+  readFileSync,
+  rmdirSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from 'node:fs'
+import path from 'node:path'
+import { formatJson } from '../repository/json-format.mjs'
+import { compareVersions, UPGRADE_ROOT_ENV, VERSION_RE } from './internal/upgrade-lib.mjs'
+import { readOwnership } from './ownership.mjs'
+import {
+  byteOrder,
+  KIT_MANIFEST,
+  PATCHES_DIR,
+  RELEASE_MANIFEST,
+  readKitManifest,
+  readLock,
+} from './release-manifest.mjs'
+import {
+  extractTree,
+  FIRST_UPGRADABLE,
+  listTree,
+  manifestHash,
+  mirrorVersions,
+  openKitMirror,
+  prefetchReleases,
+  tagCommit,
+  treeDirOf,
+  UPGRADE_DIR,
+  upgradeDirIgnored,
+  verifyReleaseTree,
+  workDirOf,
+} from './release-tree.mjs'
+import { applyFilePatchMoved, parsePatch } from './unified-diff.mjs'
+import { planUpgrade, writeProblem } from './upgrade-plan.mjs'
+import { UNDO, writeReport } from './upgrade-report.mjs'
+import { renderReport, EXIT as VERIFY_EXIT, verifyTree } from './verify-lib.mjs'
+
+export { UPGRADE_ROOT_ENV }
+
+/** Exit codes: 0 planned, applied, or already there · 1 refused or failed · 2 usage. */
+export const EXIT = Object.freeze({ ok: 0, refused: 1, usage: 2 })
+
+export const USAGE = `usage: pnpm kit:upgrade [--to X.Y.Z] [--apply] [--no-gate] [--no-fetch]
+
+  pnpm kit:upgrade                 the plan for the newest release: what would change, and why
+  pnpm kit:upgrade --to 1.2.0      the plan for that release
+  pnpm kit:upgrade --apply         write it, then install, regenerate, verify and gate
+  --no-gate                        stop after kit:verify (run \`pnpm gate\` yourself)
+  --no-fetch                       use the mirror in .upgrade/kit.git as it is
+
+The plan and the report: .upgrade/<version>/report.md (and report.json).
+Undo an applied upgrade: ${UNDO}
+
+exit: 0 planned, applied or already there · 1 refused or failed · 2 usage`
+
+export function parseArgs(argv) {
+  const args = { to: null, apply: false, gate: true, fetch: true }
+  for (let i = 0; i < argv.length; i += 1) {
+    const a = argv[i]
+    if (a === '--help' || a === '-h') return { help: true }
+    if (a === '--apply') args.apply = true
+    else if (a === '--no-gate') args.gate = false
+    else if (a === '--no-fetch') args.fetch = false
+    else if (a === '--to' && argv[i + 1]) {
+      args.to = argv[i + 1]
+      i += 1
+    } else if (a.startsWith('--to=')) args.to = a.slice('--to='.length)
+    else return { error: `unknown argument '${a}'` }
+  }
+  if (args.to !== null && !VERSION_RE.test(args.to)) {
+    return {
+      error: `--to takes a release, X.Y.Z (a branch or a commit is not a release): '${args.to}'`,
+    }
+  }
+  return args
+}
+
+/** The default runner: one command in `root`, its output shown. `{ status }`. */
+export function spawnRunner(root) {
+  return (cmd, args) => {
+    const r = spawnSync(cmd, args, { cwd: root, stdio: 'inherit', env: process.env })
+    return { status: r.status ?? 1, error: r.error?.message ?? null }
+  }
+}
+
+/**
+ * The whole upgrade. `self` names this upgrader: `{ version, binDir }` (its release and its
+ * `bin/` folder); `handedOver` is true when another upgrader ran this one.
+ *
+ * @param {{
+ *   root: string,
+ *   argv: string[],
+ *   self: { version: string | null, toolsDir: string },
+ *   handedOver?: boolean,
+ *   run?: (cmd: string, args: string[]) => { status: number, error?: string | null },
+ *   format?: (files: Map<string, string>, label: string) => Map<string, string>,
+ *   handover?: boolean,
+ *   log?: (line: string) => void,
+ *   warn?: (line: string) => void,
+ *   afterWrite?: (index: number, rel: string) => void,
+ *   today?: string,
+ * }} options
+ * @returns {{ exitCode: number, plan?: any, report?: { md: string, json: string } }}
+ */
+export function runUpgrade(options) {
+  const { root } = options
+  const log = options.log ?? (l => console.log(l))
+  const warn = options.warn ?? (l => console.error(l))
+  const args = parseArgs(options.argv)
+  if ('help' in args) {
+    log(USAGE)
+    return { exitCode: EXIT.ok }
+  }
+  if ('error' in args) {
+    warn(`kit:upgrade: ${args.error}\n\n${USAGE}`)
+    return { exitCode: EXIT.usage }
+  }
+  const refuse = (reason, ways = []) => {
+    warn(`kit:upgrade: refused: ${reason}`)
+    for (const w of ways) warn(`  ${w}`)
+    if (ways.length) warn('')
+    warn('Nothing was written.')
+    return { exitCode: EXIT.refused }
+  }
+
+  // 1. Preconditions.
+  const kitManifest = readKitManifest(root)
+  if (!kitManifest) return refuse(`${KIT_MANIFEST} is missing or unreadable at ${root}`)
+  if (kitManifest.app == null) {
+    return refuse(
+      'this is the kit repository (`.rocketflare.json` `app` is null): it has no release to upgrade from'
+    )
+  }
+  const current = kitManifest.kit?.version
+  if (typeof current !== 'string' || !VERSION_RE.test(current)) {
+    return refuse(`${KIT_MANIFEST} \`kit.version\` is not a release: ${JSON.stringify(current)}`)
+  }
+  if (compareVersions(current, FIRST_UPGRADABLE) < 0) {
+    return refuse(
+      `this app is on ${current}; an app below ${FIRST_UPGRADABLE} replants (docs/upgrades/README.md)`
+    )
+  }
+  const lock = readLock(root)
+  if ('error' in lock) {
+    return refuse(
+      lock.error === 'missing'
+        ? '.rocketflare.lock.json is missing, so a scaffold file the app changed cannot be told from one it did not'
+        : lock.message
+    )
+  }
+  const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  if (status.status !== 0)
+    return refuse(`${root} is not a git checkout: the undo of an upgrade is git`)
+  if (status.stdout.trim() !== '') {
+    const lines = status.stdout.trim().split('\n')
+    return refuse('the git tree is not clean, so git could not undo the upgrade', [
+      ...lines.slice(0, 10),
+      ...(lines.length > 10 ? [`… and ${lines.length - 10} more`] : []),
+      'Commit or stash these first (git stash -u), then run it again.',
+    ])
+  }
+  if (!upgradeDirIgnored(root)) {
+    return refuse(
+      `${UPGRADE_DIR}/ is not ignored by git: add it to .gitignore, commit, and run it again`
+    )
+  }
+  const ownership = readOwnership(kitManifest)
+  if (ownership.problems.length) {
+    return refuse('`.rocketflare.json` `ownership` or `overrides` is malformed', ownership.problems)
+  }
+  if (ownership.packages['kit-tools']?.mode === 'eject') {
+    return refuse(
+      'kit-tools is ejected: the app owns its upgrader, so a release cannot be applied by the kit’s',
+      [
+        'pnpm kit:own kit-tools release --apply   (give it back; the release’s kit-tools then runs the upgrade)',
+        'or upgrade by hand from the release’s porting notes',
+      ]
+    )
+  }
+  const verified = verifyTree(root)
+  if (verified.exitCode !== VERIFY_EXIT.clean) {
+    warn(renderReport(verified))
+    return refuse(
+      verified.exitCode === VERIFY_EXIT.cannotVerify
+        ? '`pnpm kit:verify` cannot verify this tree'
+        : 'a sealed package differs from its release and the app does not own the difference (above)'
+    )
+  }
+
+  // 2. Fetch, and verify both releases.
+  const repo = kitManifest.kit?.repo
+  if (typeof repo !== 'string' || repo === '')
+    return refuse(`${KIT_MANIFEST} \`kit.repo\` is not set`)
+  let mirror
+  try {
+    mirror = openKitMirror(root, repo, { fetch: args.fetch, warn })
+  } catch (err) {
+    return refuse(`cannot read the kit's repository ${repo}: ${err.message}`)
+  }
+  const versions = mirrorVersions(mirror)
+  const target = args.to ?? versions.at(-1)
+  if (!target) return refuse(`${repo} has no release tags`)
+  if (!versions.includes(target))
+    return refuse(`${repo} has no release ${target} (newest: ${versions.at(-1) ?? 'none'})`)
+  if (compareVersions(target, current) < 0)
+    return refuse(`${target} is older than this app's ${current}`)
+  if (target === current) {
+    log(`Already on ${current}${args.to ? '' : `, the newest release`}. Nothing to do.`)
+    return { exitCode: EXIT.ok }
+  }
+  if (options.handedOver && options.self.version !== target) {
+    return refuse(
+      `this upgrader is release ${options.self.version ?? 'unknown'}'s, and was handed release ${target}`
+    )
+  }
+  const baseRef =
+    typeof kitManifest.kit?.commit === 'string' && mirror.resolves(kitManifest.kit.commit)
+      ? kitManifest.kit.commit
+      : tagCommit(mirror, current)
+  if (!baseRef)
+    return refuse(`${repo} has neither the commit this app records nor the tag ${current}`)
+  const fetched = {}
+  if (!options.handedOver) prefetchReleases(mirror.dir, [baseRef, `refs/tags/${target}`])
+  for (const [name, version, ref] of [
+    ['base', current, baseRef],
+    ['target', target, `refs/tags/${target}`],
+  ]) {
+    const dir = treeDirOf(root, version)
+    // A run that was handed over reads the trees the first run wrote (its own files among them).
+    const out =
+      options.handedOver && existsSync(dir)
+        ? listedTree(mirror.dir, ref)
+        : extractTree(mirror.dir, ref, dir, { fetch: false })
+    if ('problems' in out) {
+      return refuse(`release ${version}'s tree has paths that may not be written`, out.problems)
+    }
+    const check = verifyReleaseTree(dir, out.files, { version })
+    if (check.problems.length) {
+      return refuse(`release ${version} does not match its own ${RELEASE_MANIFEST}`, check.problems)
+    }
+    if (name === 'base' && manifestHash(check.text) !== lock.lock.manifest) {
+      return refuse(
+        `release ${version} as fetched is not the release this app's lock records (its ${RELEASE_MANIFEST} hashes differently): the tag may have moved`
+      )
+    }
+    fetched[name] = { dir, files: out.files, modes: out.modes, version, commit: out.commit }
+  }
+
+  // 3. The hand-over.
+  if (!options.handedOver && options.handover !== false) {
+    return handOver({
+      root,
+      argv: options.argv,
+      target: fetched.target,
+      ownership,
+      log,
+      warn,
+      refuse,
+    })
+  }
+
+  // 4–5. The plan: every decision, before any write.
+  const workDir = workDirOf(root, target)
+  const plan = planUpgrade({
+    root,
+    base: fetched.base,
+    target: fetched.target,
+    workDir,
+    format: options.format,
+    today: options.today,
+  })
+  const rootRel = `${UPGRADE_DIR}/${target}`
+  if (plan.status === 'refused') {
+    const report = writeReport(workDir, plan, { rootRel })
+    for (const r of plan.refusals) {
+      warn(`kit:upgrade: refused: ${r.reason}`)
+      for (const d of r.details) warn(`  ${d}`)
+      if (r.ways.length) warn('Ways out:')
+      for (const w of r.ways) warn(`  ${w}`)
+    }
+    warn(`Nothing in the app was written. The report: ${path.relative(root, report.md)}`)
+    return { exitCode: EXIT.refused, plan, report }
+  }
+  if (!args.gate) plan.commands = plan.commands.filter(c => c.id !== 'gate')
+  if (!args.apply) {
+    const report = writeReport(workDir, plan, { rootRel })
+    log(summaryLines(plan).join('\n'))
+    log(
+      `\nThe plan: ${path.relative(root, report.md)}. Nothing was written; \`--apply\` writes it.`
+    )
+    return { exitCode: EXIT.ok, plan, report }
+  }
+  return applyPlan({
+    root,
+    plan,
+    workDir,
+    rootRel,
+    run: options.run ?? spawnRunner(root),
+    log,
+    warn,
+    afterWrite: options.afterWrite,
+  })
+}
+
+/** A few lines a person reads first. */
+export function summaryLines(plan) {
+  const s = plan.scaffold
+  const p = plan.packages
+  const n = (xs, word) => `${xs.length} ${word}`
+  return [
+    `Upgrade ${plan.from} → ${plan.to} (commit ${plan.commit.slice(0, 12)})`,
+    `  packages: ${n(p.swapped, 'replaced')}, ${n(p.added, 'added')}, ${n(p.removed, 'removed')}, ${n(p.patched, 'patched')} (re-applied), ${n(p.ejected, 'ejected')} (left alone)`,
+    `  copied-out originals changed: ${plan.copyOuts.length}`,
+    `  scaffold: ${n(s.replaced, 'replaced')}, ${n(s.added, 'added')}, ${n(s.removed, 'removed')}; left alone: ${n(s.changedByApp, 'changed by the app')}, ${n(s.ownSinceBirth, "the app's own since birth")}, ${n(s.deletedByApp, 'deleted by the app')}, ${n(s.appFileThere, 'new where the app has a file')}, ${n(s.skippedSurface, 'of removed parts')}`,
+    `  porting notes: ${plan.notes.length}${plan.notes.some(x => x.manual) ? ' (steps for a person)' : ''}; files to write: ${plan.writes.length}`,
+  ]
+}
+
+// ------------------------------------------------------------------ the hand-over
+
+/** What `extractTree` returns, from the mirror alone, for a tree already written. */
+function listedTree(gitDir, ref) {
+  const listed = listTree(gitDir, ref)
+  if ('problems' in listed) return listed
+  const r = spawnSync('git', ['rev-parse', `${ref}^{commit}`], { cwd: gitDir, encoding: 'utf8' })
+  return {
+    commit: r.stdout.trim(),
+    files: listed.entries.map(e => e.path).sort(byteOrder),
+    modes: Object.fromEntries(listed.entries.map(e => [e.path, e.kind])),
+  }
+}
+
+function handOver({ root, argv, target, ownership, log, warn, refuse }) {
+  let toolsDir = path.join(target.dir, 'packages', 'kit-tools')
+  if (
+    ownership.packages['kit-tools']?.mode === 'patch' &&
+    existsSync(path.join(root, PATCHES_DIR, 'kit-tools.patch'))
+  ) {
+    const dest = path.join(workDirOf(root, target.version), 'handover', 'packages', 'kit-tools')
+    rmSync(dest, { recursive: true, force: true })
+    mkdirSync(path.dirname(dest), { recursive: true })
+    cpSync(toolsDir, dest, { recursive: true, verbatimSymlinks: true })
+    const patched = applyToolsPatch(root, dest)
+    if (patched.problems.length) {
+      return refuse(
+        'the app’s patch to kit-tools does not apply to the release’s kit-tools, so its upgrader cannot run',
+        [
+          ...patched.problems,
+          'pnpm kit:own kit-tools release --apply   (give the patch back, upgrade, then make the edit again)',
+        ]
+      )
+    }
+    toolsDir = dest
+  }
+  const bin = path.join(toolsDir, 'bin', 'upgrade.mjs')
+  if (!existsSync(bin))
+    return refuse(`release ${target.version} has no packages/kit-tools/bin/upgrade.mjs`)
+  log(`Handing over to release ${target.version}'s upgrader (${path.relative(root, bin)}).`)
+  const r = spawnSync(
+    process.execPath,
+    [bin, ...argv.filter(a => a !== '--no-fetch'), '--no-fetch'],
+    {
+      cwd: root,
+      stdio: 'inherit',
+      env: { ...process.env, [UPGRADE_ROOT_ENV]: root },
+    }
+  )
+  if (r.status === null) {
+    warn(
+      `kit:upgrade: release ${target.version}'s upgrader did not run: ${r.error?.message ?? r.signal}`
+    )
+    return { exitCode: EXIT.refused }
+  }
+  return { exitCode: r.status }
+}
+
+/** Apply `patches/kit-tools.patch` to the copy at `dest`. `{ problems }`. */
+function applyToolsPatch(root, dest) {
+  const prefix = 'packages/kit-tools/'
+  const parsed = parsePatch(readFileSync(path.join(root, PATCHES_DIR, 'kit-tools.patch'), 'latin1'))
+  if ('error' in parsed) return { problems: [parsed.error] }
+  const problems = []
+  const writes = []
+  for (const part of parsed.files) {
+    const rel = part.newPath ?? part.oldPath
+    if (!rel.startsWith(prefix)) {
+      problems.push(`${rel}: outside ${prefix}`)
+      continue
+    }
+    const file = rel.slice(prefix.length)
+    const abs = path.join(dest, file)
+    const problem = writeProblem(dest, file)
+    if (problem) {
+      problems.push(`${rel} ${problem}`)
+      continue
+    }
+    const text = part.oldPath === null ? '' : existsSync(abs) ? readFileSync(abs, 'latin1') : null
+    if (text === null) {
+      problems.push(`${rel}: the release does not ship it`)
+      continue
+    }
+    const out = applyFilePatchMoved(text, part)
+    if ('error' in out) problems.push(`${rel}: ${out.error}`)
+    else writes.push([abs, part.newPath === null ? null : out.text])
+  }
+  if (problems.length) return { problems }
+  for (const [abs, text] of writes) {
+    if (text === null) rmSync(abs, { force: true })
+    else {
+      mkdirSync(path.dirname(abs), { recursive: true })
+      writeFileSync(abs, Buffer.from(text, 'latin1'))
+    }
+  }
+  return { problems: [] }
+}
+
+// ------------------------------------------------------------------ applying
+
+function writeState(workDir, state) {
+  writeFileSync(path.join(workDir, 'state.json'), formatJson(state))
+}
+
+/** Remove the folders a delete left empty, up to (not including) the root. */
+function pruneEmpty(root, rel) {
+  let dir = path.dirname(rel)
+  while (dir !== '.' && dir !== '') {
+    const abs = path.join(root, dir)
+    try {
+      if (readdirSync(abs).length > 0) return
+      rmdirSync(abs)
+    } catch {
+      return
+    }
+    dir = path.dirname(dir)
+  }
+}
+
+/** Write one planned entry. A file or link already there is removed first: a write never follows a link. */
+function writeEntry(root, w) {
+  const problem = writeProblem(root, w.path)
+  if (problem) throw new Error(`refusing to write ${w.path}: it ${problem}`)
+  const abs = path.join(root, w.path)
+  try {
+    if (!lstatSync(abs).isDirectory()) rmSync(abs, { force: true })
+  } catch {}
+  if (w.kind === 'delete') {
+    pruneEmpty(root, w.path)
+    return
+  }
+  mkdirSync(path.dirname(abs), { recursive: true })
+  if (w.kind === 'symlink') symlinkSync(w.bytes.toString('utf8'), abs)
+  else {
+    writeFileSync(abs, w.bytes)
+    if (w.kind === 'exec') chmodSync(abs, 0o755)
+  }
+}
+
+function applyPlan({ root, plan, workDir, rootRel, run, log, warn, afterWrite }) {
+  // The tree is checked once more: nothing may have changed since the plan read it.
+  const status = spawnSync('git', ['status', '--porcelain', '--untracked-files=all'], {
+    cwd: root,
+    encoding: 'utf8',
+  })
+  if (status.status !== 0 || status.stdout.trim() !== '') {
+    warn(
+      'kit:upgrade: refused: the git tree changed while the upgrade was planning. Nothing was written.'
+    )
+    return { exitCode: EXIT.refused, plan }
+  }
+  mkdirSync(workDir, { recursive: true })
+  const commands = plan.commands.map(c => ({
+    id: c.id,
+    command: [c.cmd, ...c.args].join(' '),
+    status: 'not run',
+  }))
+  const state = {
+    format: 1,
+    from: plan.from,
+    to: plan.to,
+    phase: 'writing',
+    written: 0,
+    of: plan.writes.length,
+    commands,
+    undo: UNDO,
+  }
+  writeState(workDir, state)
+  plan.status = 'writing'
+  writeReport(workDir, plan, {
+    rootRel,
+    run: {
+      summary:
+        'The upgrade was writing files when this report was written; if it is still this, it stopped part way. Undo with git, below, and run it again.',
+      commands,
+      installed: false,
+    },
+  })
+  for (const [i, w] of plan.writes.entries()) {
+    writeEntry(root, w)
+    state.written = i + 1
+    afterWrite?.(i, w.path)
+  }
+  state.phase = 'commands'
+  writeState(workDir, state)
+  log(`Wrote ${plan.writes.length} file${plan.writes.length === 1 ? '' : 's'}.`)
+
+  let failed = null
+  let installed = false
+  for (const [i, c] of plan.commands.entries()) {
+    log(`\n▸ ${commands[i].command}`)
+    // Recorded before and after each command, so a run killed mid-command says which.
+    commands[i].status = 'running'
+    writeState(workDir, state)
+    const r = run(c.cmd, c.args)
+    if (c.id === 'install') installed = true
+    if (r.status !== 0) {
+      commands[i].status = `failed (exit ${r.status}${r.error ? `: ${r.error}` : ''})`
+      failed = i
+      break
+    }
+    commands[i].status = 'done'
+    writeState(workDir, state)
+  }
+  const rest = failed === null ? [] : commands.slice(failed)
+  const resume = rest.length ? rest.map(c => c.command).join(' && ') : null
+  state.phase = failed === null ? 'done' : 'failed'
+  writeState(workDir, state)
+  plan.status = failed === null ? 'applied' : 'failed'
+  const runInfo = {
+    summary:
+      failed === null
+        ? `Applied: ${plan.writes.length} files written, every command passed. Nothing was committed: review with \`git status\` and \`git diff\`, then commit.`
+        : `Stopped: ${commands[failed].command} ${commands[failed].status}. Every planned file was written; the commands after it did not run.`,
+    resume,
+    commands,
+    installed,
+  }
+  const report = writeReport(workDir, plan, { rootRel, run: runInfo })
+  log(`\n${runInfo.summary}`)
+  if (resume) log(`To finish, fix what failed, then:\n  ${resume}`)
+  log(`To undo: ${UNDO}${installed ? ' && pnpm install' : ''}`)
+  log(`The report: ${path.relative(root, report.md)}`)
+  return { exitCode: failed === null ? EXIT.ok : EXIT.refused, plan, report }
+}
