@@ -9,8 +9,9 @@ provisioning of a deployment, the seed, the design tools and the local dev stack
 over its whole schema, its units, its brand): `apps/web/scripts/seed.ts`,
 `apps/web/scripts/agent-replay.ts`, `apps/web/scripts/tool-egress.ts`. The kit repository's own
 maintainer tooling (the release cutter, the ledger, the boundary check, the codemod, the nudges)
-stays under `scripts/` and never reaches a copy; so does the 0.x upgrader, `scripts/upgrade.mjs`,
-with its copies of the libraries it needs beside it.
+stays under `scripts/` and never reaches a copy. Also under `scripts/`, and in every copy:
+`scripts/upgrade.mjs` with its one library, `scripts/lib/replant.mjs` — the refuser a 0.x copy's
+`kit:upgrade` hands its run to, and a 1.x copy's `kit:upgrade` until the 1.x upgrader ships here.
 
 ## Where it sits
 
@@ -40,7 +41,7 @@ rules (Node APIs, the driver seam, theme and class names) leave it out by name.
 | `repository/` | reading and writing the checkout: the manifest, where kit files and sources are, what a module exports, git, a path that came from elsewhere, the small JSON, TOML and YAML readers |
 | `seed/` | the seed library the app’s `apps/web/scripts/seed.ts` hands its database and units to: demo data, features, run events |
 | `setup/` | a new checkout: the bootstrap’s steps, its prerequisites, the rename, the local dev ports and the Workers AI switch |
-| `upgrade/` | the update check and what the present upgrader shares with the other commands: its library, the egress decision, the guidance split |
+| `upgrade/` | the update check, the upgrade library the other commands share (release notes, globs, the rename’s kit-only stripping) and the guidance split |
 
 The commands sit beside `src/`, in `bin/`: one file per command, run by its path, never imported
 by name. Every command, and the scripts that run it:

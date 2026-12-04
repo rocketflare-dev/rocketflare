@@ -2783,8 +2783,9 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   `docs/KIT-API.md`). Kit guidance is split from the app's (`KIT.md` beside each `CLAUDE.md`,
   below). The role matrix is app data (`docs/ROLES.md`). A plugin manifest sorts its files into
   engine and `scaffold` (§16). **Not built:** the `packages/kit-*` directories, seals and hashes,
-  copy-out, patch and eject, the new upgrader, and the replant. Until then the upgrader below
-  still ports diffs.
+  copy-out, patch and eject, the new upgrader, and the replant. Until the new upgrader is built
+  the kit has none: `scripts/upgrade.mjs` is the 0.x refuser (below), and the upgrader the rest of
+  this section describes is the 0.x line's, which 0.x copies run.
 - **For an app.** The scaffold is yours to edit, rewrite or delete. A block is used through its
   public API. When a block does not fit, the plan gives four levels: use it, copy one piece out,
   record a patch, or eject the whole package (it stops being swapped). Migrations stay in the
@@ -2796,12 +2797,15 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   the release from a fragment carrying it, with a notice at its top that an app on 0.x
   replants rather than ports it (`replantNotice`; the one place naming the replant guide is
   `REPLANT_GUIDE`, still the plan's name `/rf-replant`). That release alone is exempt from the
-  app-step rule below; the field is refused on any other version. `kit:upgrade` refuses to carry
-  a copy below it across it, `--force` included, and with no `--to` aims such a copy at the newest
-  0.x release; within 1.x it upgrades as before. A 0.52.x copy's own upgrader knows none of this,
-  but it hands every run to the target release's `scripts/upgrade.mjs` (from 0.44.0 on), which
-  refuses — so 1.x must keep that script at that path, naming `UPGRADE_ROOT_ENV` and importing
-  only `scripts/lib/` (`tests/kit-only/upgrade-replant.test.ts` pins it). The SessionStart update
+  app-step rule below; the field is refused on any other version. 0.52.3's `kit:upgrade` refuses
+  to carry a copy below it across it, `--force` included, and with no `--to` aims such a copy at
+  the newest 0.x release. An older 0.x copy's own upgrader knows none of this, but it hands every
+  run to the target release's `scripts/upgrade.mjs` (from 0.44.0 on). From 1.0 that file is a
+  permanent refuser over one self-contained library, `scripts/lib/replant.mjs`: whatever the flags,
+  it prints the replant guide, exits 1 and writes nothing. So 1.x keeps it at that path, naming
+  `UPGRADE_ROOT_ENV` and importing only `scripts/lib/` (`tests/kit-only/upgrade-replant.test.ts`
+  runs the released 0.52.2 and 0.52.3 upgraders against it). A copy made from 1.0 carries the
+  refuser too, as its `kit:upgrade`, until the 1.x upgrader takes that script name. The SessionStart update
   check in such a copy still announces 1.0.0, with its CHANGELOG line, which is the replant
   notice; from 1.0 on the check offers a 0.x copy only the newest 0.x release and names 1.0 as a
   replant. The 0.52 maintenance line is cut from tag 0.52.2 just before 1.0 reaches `main`.
@@ -2949,15 +2953,16 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   many releases the jump spans. `pnpm kit:upgrade --decide <id>` walks it: on a terminal, one
   question per item and ONE confirmation that writes every answer, then Biome; without one (an
   agent's run) it writes the proposals to `.upgrade/decisions/<id>.json` for the person to
-  confirm, and `--decide <id> --apply` writes them. The one today is `tool-egress`
-  (`packages/kit-tools/src/upgrade/egress-decision.mjs`): every app-owned tool without an `egress` answer — its
+  confirm, and `--decide <id> --apply` writes them. The one in the 0.x line is `tool-egress`
+  (`scripts/lib/egress-decision.mjs` in the 0.x releases): every app-owned tool without an `egress` answer — its
   domains, core it appended to, any plugin not owned by a repository of its own; never a terminal
   tool — with an answer proposed from a static read of the handler and the functions it calls
   (fetch, email, a webhook, an outside URL, a publish or a remote MCP call → `true`; only the
   database → `false`; a queue, an unreadable package or nothing either way → no proposal, ask),
   the line it rests on, and the question *Can this tool send your data outside your organisation
   (to another service, email, webhook, or the internet)?*
-- **`scripts/upgrade.mjs`**: a blobless mirror in `.upgrade/`. It classifies paths, drops absent
+- **The 0.x upgrader** (`scripts/upgrade.mjs` up to 0.52.3; from 1.0 that path is the refuser
+  above): a blobless mirror in `.upgrade/`. It classifies paths, drops absent
   surfaces and plugin-owned files (a vendored plugin's are ported as core — it has no release chain
   of its own), translates through the same `applyReplacements()` as the rename,
   then patches. A file whose patch no longer applies (usually hunk context the copy's own formatter

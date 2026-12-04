@@ -6,10 +6,10 @@
  * release it came from. What is true of ANY manifest is in `tests/config/kit-manifest.test.ts`,
  * which travels.
  *
- * The `kit-only` project: no database, no filesystem beyond `git ls-files`.
+ * The `kit-only` project: no database; it reads only the kit's own tracked files.
  */
 import { execFileSync } from 'node:child_process'
-import { existsSync, statSync } from 'node:fs'
+import { existsSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import rawManifest from '../../../../.rocketflare.json'
@@ -23,6 +23,7 @@ import {
   KIT_ONLY_PATHS,
   kitOnlyGlobs,
   matchesAny,
+  stripKitOnlyHooks,
 } from '../../../../packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs'
 
 // A JSON import widens every literal to `string`; the manifest's shape is the lib's contract.
@@ -127,9 +128,10 @@ describe('never-port, kit-only and manual lists in the kit', () => {
 })
 
 describe('the tooling the kit ships', () => {
-  it('includes the upgrade and release tooling it promises', () => {
+  it('includes the release tooling and the 0.x hand-over refuser it promises', () => {
     for (const f of [
       'scripts/upgrade.mjs',
+      'scripts/lib/replant.mjs',
       'packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs',
       'packages/kit-tools/src/upgrade/internal/upgrade-lib.d.mts',
       'packages/kit-tools/bin/release-check.mjs',
@@ -140,6 +142,28 @@ describe('the tooling the kit ships', () => {
     ]) {
       expect(existsSync(path.join(REPO_ROOT, f)), f).toBe(true)
     }
+  })
+
+  it('sends a copy nothing from scripts/ but the refuser and its library', () => {
+    // `scripts/` is the kit repository's own: the maintainer commands, and the refuser a 0.x
+    // copy's upgrader reaches in the kit's history. A copy keeps the refuser only because its
+    // `kit:upgrade` names it.
+    const globs = kitOnlyGlobs(committed)
+    const shipped = tracked.filter(f => f.startsWith('scripts/') && !matchesAny(f, globs))
+    expect(shipped.sort()).toEqual([
+      'scripts/lib/replant.d.mts',
+      'scripts/lib/replant.mjs',
+      'scripts/upgrade.mjs',
+    ])
+    expect(root.scripts['kit:upgrade']).toBe('node scripts/upgrade.mjs')
+  })
+
+  it("strips exactly the maintainer hooks the kit's own settings name", () => {
+    const own = readFileSync(path.join(REPO_ROOT, '.claude/settings.json'), 'utf8')
+    const { text } = stripKitOnlyHooks(own, kitOnlyGlobs(committed))
+    const commands = JSON.stringify(JSON.parse(text))
+    expect(commands).not.toMatch(/nudge/)
+    expect(commands).toContain('update-check.mjs')
   })
 })
 

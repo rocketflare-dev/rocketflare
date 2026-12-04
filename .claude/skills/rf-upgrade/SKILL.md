@@ -69,6 +69,11 @@ ships, §18 "Replant: how an existing copy crosses" of the kit's `docs/plans/hyb
 and with no `--to` it plans the newest 0.x release instead. Do not try to port 1.0 note by note;
 take the 0.x fixes, and tell the person a replant is a separate piece of work they start.
 
+**A copy on 1.0 or later has no upgrader yet.** Its `pnpm kit:upgrade` runs `scripts/upgrade.mjs`,
+which from 1.0 is only the refuser a 0.x copy's upgrader reaches: it says the 0.x upgrader is
+retired, exits 1 and writes nothing. The rest of this skill describes the 0.x upgrader. In such a
+copy, stop here and tell the person the 1.x upgrader has not shipped.
+
 ## 2. Plan
 
 ```

@@ -1,8 +1,9 @@
 /**
- * Every path a plugin or a kit release names stays inside its root: `plugin add`, `plugin upgrade`
- * and `kit:upgrade` refuse it before anything is written, and the plan names what will be written.
+ * Every path a plugin release names stays inside its root: `plugin add` and `plugin upgrade`
+ * refuse it before anything is written, and the plan names what will be written. (The 0.x
+ * upgrader's own cases went with it; the 1.x upgrader brings its own.)
  *
- * These run the real scripts over a throwaway host. Plugin and kit trees that carry `..` or `.git`
+ * These run the real commands over a throwaway host. Plugin trees that carry `..` or `.git`
  * entries cannot be made with ordinary `git add`, so they are assembled with `git mktree`. The
  * `config` project: no database, no network.
  */
@@ -72,7 +73,6 @@ function makeHost(
     'packages/shared/tsconfig.json',
   ]
   for (const file of [
-    'scripts',
     'package.json',
     'docs/plugin-api.md',
     'docs/plugin-surface.json',
@@ -110,19 +110,16 @@ function makeHost(
   return host
 }
 
-/** A command's file: kit-tools' bin when it has one, else the kit's own `scripts/` (the release
- * cutter, the 0.x upgrader). */
-const commandFile = (root: string, script: string) => {
-  const bin = path.join(root, 'packages/kit-tools/bin', script)
-  return existsSync(bin) ? bin : path.join(root, 'scripts', script)
-}
-
 function run(host: string, script: string, args: string[]) {
-  const r = spawnSync(process.execPath, [commandFile(host, script), ...args], {
-    cwd: host,
-    encoding: 'utf8',
-    env: gitEnv,
-  })
+  const r = spawnSync(
+    process.execPath,
+    [path.join(host, 'packages/kit-tools/bin', script), ...args],
+    {
+      cwd: host,
+      encoding: 'utf8',
+      env: gitEnv,
+    }
+  )
   return { status: r.status, output: `${r.stdout ?? ''}\n${r.stderr ?? ''}` }
 }
 
@@ -375,65 +372,6 @@ describe('plugin upgrade and remove keep recorded paths inside the plugin', () =
     expect(result.status).toBe(1)
     expect(result.output).toContain('../outside-upgrade/t.txt')
     expect(readFileSync(outside, 'utf8')).toBe('ANCHOR\n')
-  })
-})
-
-describe('kit:upgrade keeps every release path inside the repository', () => {
-  /** A copy of the kit at 1.0.0 whose kit repository publishes `files` at 2.0.0. */
-  function upgradeFixture(name: string, files: Record<string, string>) {
-    const { url, commits } = bareRepository(name, [
-      ['1.0.0', { 'kept.txt': 'one\n' }],
-      ['2.0.0', { 'kept.txt': 'one\n', ...files }],
-    ])
-    const host = makeHost(name, manifest => {
-      manifest.app = { slug: 'acme', display: 'Acme', domain: 'acme.example' }
-      manifest.kit = {
-        ...(manifest.kit as object),
-        repo: url,
-        version: '1.0.0',
-        commit: commits['1.0.0'],
-      }
-    })
-    return host
-  }
-
-  it('refuses a release that adds a file under .git and leaves .git alone', () => {
-    const host = upgradeFixture('kit-git', { '.git/config': '[core]\n\tfsmonitor = x\n' })
-    const before = readFileSync(path.join(host, '.git/config'), 'utf8')
-    const { status, output } = run(host, 'upgrade.mjs', ['--apply', '--force'])
-    expect(status).toBe(1)
-    expect(output).toContain('.git/config')
-    expect(readFileSync(path.join(host, '.git/config'), 'utf8')).toBe(before)
-  })
-
-  it('refuses a release path that climbs out, on a plan run as well as with --apply', () => {
-    const climb = Array(7).fill('..').join('/')
-    const host = upgradeFixture('kit-climb', { [`x/${climb}/escaped.txt`]: 'bytes\n' })
-    expect(run(host, 'upgrade.mjs', ['--force']).status).toBe(1)
-    expect(existsSync(path.join(host, '../escaped.txt'))).toBe(false)
-    expect(existsSync(path.join(host, 'escaped.txt'))).toBe(false)
-    expect(run(host, 'upgrade.mjs', ['--force', '--apply']).status).toBe(1)
-    expect(existsSync(path.join(host, '../escaped.txt'))).toBe(false)
-    expect(existsSync(path.join(host, 'escaped.txt'))).toBe(false)
-  })
-
-  it('refuses an added file reached through a symlink in this copy', () => {
-    const outside = path.join(root, 'kit-symlink-target')
-    mkdirSync(outside, { recursive: true })
-    const host = upgradeFixture('kit-symlink', { 'link/escaped.txt': 'bytes\n' })
-    symlinkSync(outside, path.join(host, 'link'))
-    git(host, ['add', '.'])
-    git(host, ['commit', '-q', '-m', 'link'])
-    const { status } = run(host, 'upgrade.mjs', ['--apply', '--force'])
-    expect(status).toBe(1)
-    expect(existsSync(path.join(outside, 'escaped.txt'))).toBe(false)
-  })
-
-  it('still lands an ordinary added file', () => {
-    const host = upgradeFixture('kit-plain', { 'added/file.txt': 'new\n' })
-    const { status } = run(host, 'upgrade.mjs', ['--apply', '--force'])
-    expect(status).toBe(0)
-    expect(readFileSync(path.join(host, 'added/file.txt'), 'utf8')).toBe('new\n')
   })
 })
 

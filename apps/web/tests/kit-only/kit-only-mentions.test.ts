@@ -44,6 +44,8 @@ const RELEASED_NOTE = /^docs\/upgrades\/(\d+\.\d+\.\d+\.md|rollups\/)/
 const ALLOWED: Record<string, Record<string, number>> = {
   // The "in the kit repository only" porting-note paragraph and the commands block's pointer to it.
   'KIT.md': { 'kit:release': 2 },
+  // Where each kit test's home is recorded, marked "kit repository only" where it is named.
+  '.claude/rules/kit/testing.md': { 'scripts/lib/test-homes.json': 1 },
   // Why `/rf-agent-docs` expects the scripts the rename removed (`kitOnlyScripts`) to be missing.
   '.claude/skills/rf-agent-docs/SKILL.md': { 'kit:release': 1, 'test:kit-only': 1 },
   // A plugin repository releases with the same script; the kit's check of `defaultPlugins`.

@@ -75,7 +75,7 @@ the local suite under `neon` instead (kit.yml's backstop; a way to chase a seam 
 
 **Kit-only tests** (`docs/CONCEPTS.md` §13) live in `apps/web/tests/kit-only/` (their jsdom ones in
 `kit-only/ui/`) and nowhere else: a test belongs there when it is true of the kit repository and of
-nothing made from it — the porting notes and the root version being the kit's (`upgrade-notes`),
+nothing made from it — the porting notes and the root version being the kit's (`release-notes`),
 the release and rename machinery (`release-lib`, `release-root`, `rename-lib`,
 `rename-safe-identifiers`), the maintainer nudge hooks, the plugin CI that plugin repositories call
 from the kit, the manifest's kit-state claims (`kit-only/kit-manifest.test.ts`), the 0.x upgrader

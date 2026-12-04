@@ -1,6 +1,6 @@
 /**
  * Hand-written types for `upgrade-lib.mjs` (the workspace has no `allowJs`). Keep in step with
- * the exports there; `apps/web/tests/kit-only/upgrade-lib.test.ts` is what typechecks against this.
+ * the exports there; `packages/kit-tools/tests/config/upgrade-lib.test.ts` is what typechecks against this.
  */
 import type { Names } from '../../setup/internal/rename-lib.d.mts'
 
@@ -310,7 +310,7 @@ export interface NoteCheckOptions {
 
 /**
  * Everything wrong with one porting note, as sentences — the ONE statement of the note schema,
- * read by `release-check.mjs` and by `upgrade-notes.test.ts`.
+ * read by `release-check.mjs` and by `release-notes.test.ts`.
  */
 /** A note's length guide: past it the tools warn, they never fail. */
 export const NOTE_LINES_GUIDE: number

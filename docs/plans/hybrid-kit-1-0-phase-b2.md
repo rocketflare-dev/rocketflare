@@ -1381,3 +1381,145 @@ under `apps/`.
 - Plugin repositories: the public one uses none of the changed test kit names (it imports
   `@testkit/integration` and `@testkit/unit` only, `createTestEnv` through `integration`, which
   still exports it); the private one likewise, by count.
+
+## As built: the 0.x upgrader cut to its refuser
+
+Slice S2, on `kit/b2-cut` from `kit/1.0-phase-b` at `6ea57cbf`. The 2,286-line 0.x upgrader is
+gone; `scripts/upgrade.mjs` is a 30-line refuser over one self-contained library.
+
+**The refuser.** `scripts/lib/replant.mjs` (+ `replant.d.mts`) imports only `node:` modules and
+names no kit token, because a 0.x copy translates every extracted `scripts/lib/` file through its
+rename map and this file is on no copy's exclusion list. It finds the provenance file by shape
+(a root `.<name>.json` with a `kit` block and an `app` key), reads only `--to` from the forwarded
+flags and accepts every other flag. Whatever the flags it exits 1 and writes nothing:
+- a 0.x copy: 0.52.3's own refusal text, word for word, plus "the 0.x line's fixes meanwhile:
+  `pnpm kit:upgrade --to <newest 0.x> --apply`" when the mirror has a newer 0.x tag;
+- a copy on 1.0 or later: "the 0.x upgrader is retired";
+- the kit itself (`app: null`): nothing to upgrade.
+
+`REPLANT_RELEASE` and `REPLANT_GUIDE` are duplicated in kit-tools' upgrade library (the update
+check and the release cutter read them there); `upgrade-replant.test.ts` holds them equal.
+
+**Who reaches it.** 0.52.3 refuses a tag target, or a branch whose manifest says 1.0 or later,
+itself, before any hand-over. A 0.44.0–0.52.2 copy hands every run to it, and so does 0.52.3 for
+an unstamped branch (a manifest still below 1.0). `--continue`, `--decide`, `--adopt`, `--help`
+and an unknown flag are handled by the copy's own upgrader before any hand-over (the last exits 2
+with its usage), so the refuser never sees them from a real copy; it is tested with them anyway.
+
+**Deviation from §5.7: the refuser ships to copies.** `scripts/upgrade.mjs` and `replant.*` are
+not `kitOnly`. Making them kitOnly strips `kit:upgrade` from every copy's `package.json` (the
+rename's `stripKitOnlyWiring`) and turns every shipped mention of `kit:upgrade` into a kit-only
+mention. So until S8 a copy made from 1.0 has `pnpm kit:upgrade` running the refuser, which says
+the 0.x upgrader is retired. **S8 retargets `kit:upgrade` to the new upgrader and then makes
+`scripts/upgrade.mjs` and `scripts/lib/replant.*` kitOnly** (the kit keeps them at that path for
+0.x hand-overs). `kit-manifest.test.ts` pins today's state: a copy receives from `scripts/` only
+those three files.
+
+**Deleted.**
+- `scripts/lib/`: all 38 duplicates of kit-tools modules. A scan of real imports found each used
+  only by the old upgrader, its tests or `upgrade-replant`; every maintainer script already
+  imported kit-tools' copy. 38 → 0. `scripts/` now holds 61 tracked files, 3 shipped (was 99, 41
+  shipped: the 38, `upgrade.mjs`, `test-homes.{mjs,json}`, which are now kitOnly).
+- `scripts/upgrade-drift.{mjs,d.mts}` (the 0.44.1 hop helper; it lives on the 0.x line) and its
+  test.
+- `packages/kit-tools/src/upgrade/egress-decision.{mjs,d.mts}` (private, imported by nothing
+  else; `kit-layout.mjs` and the tree regenerated).
+- Ten of the eleven test files Q11 named. The `kit:upgrade` describe of
+  `plugin-path-containment.test.ts` (4 cases), which ran the old upgrader.
+- `UPGRADER_0X` in `scripts/lib/test-homes.mjs`.
+
+**Kept, deviating from Q11.** Two test files covered live code, not the upgrader:
+- `upgrade-notes.test.ts` → `tests/kit-only/release-notes.test.ts` (195 tests): the release-note
+  chain guard, which is release discipline.
+- 41 cases of `upgrade-lib.test.ts` → `packages/kit-tools/tests/config/upgrade-lib.test.ts`
+  (ships): globs, `isKitManifest`, the rename's kit-only stripping (`stripKitOnlyWiring`,
+  `stripKitOnlyHooks`), `isVendored`, the default-plugin readers, `isDeployable` (release-check),
+  `splitDiff` / `translateBlock` (`plugin upgrade`), `parseNote`, `mirror().isAncestor`,
+  `stopBefore` (the update check), `notePath`.
+
+**`upgrade-replant.test.ts`** (6 → 35 tests) runs the real released upgraders, extracted from
+tags 0.52.2 and 0.52.3 with `git archive`, against a fixture kit whose 1.0.0 carries this
+checkout's refuser: a 0.52.2 copy for `--to 1.0.0` with each flag set (none, `--apply`,
+`--dry-run`, `--apply --apply-deletes --3way`, `--force`, `--json`, `--include-kit-tooling
+--from 0.52.2`), exit 1, the guide, a clean tree, no `.upgrade/work`; the refuser carried
+byte-equal through the copy's name map; a 0.52.3 copy refusing itself per flag set; 0.52.3
+handing an unstamped branch over; the refuser run directly as a hand-over for every flag plus
+`--continue`, `--decide`, `--adopt`, `--help` and an unknown one; the retired and the kit
+messages; agreement with kit-tools; the import rule and no kit slug in `replant.mjs`.
+
+**What S8 must re-cover** (§5.6). Gone with no 1.x counterpart yet: release-path containment
+(`.git/config`, a climbing path, a symlink, an ordinary add — the four deleted cases); the report
+shape; the git fixture builders (a kit at two tags and a renamed copy — `upgrade-replant`'s
+`git archive` builder is the nearest). Kept: the note parser and the guidance-split tests (in
+kit-tools). Gone by design: merge, continue, repairs, egress decision, field report, drift,
+domains, note paths. kit-tools' `upgrade-lib.mjs` still exports the 0.x upgrader's pure
+functions with no caller and no test now (`classifyPath`, `absentSurfaces`, `retiredManual`,
+`localEditFor`, `dropAppliedRemovals`, `kitSiteRepairs`, `matchingRelease`, `upgraderLeftBehind`,
+`manifestDefaults`, `withOwnLook`, `noteReportLines`, `upgraderHandoff` and kin): S8 reuses or
+deletes them.
+
+**References swept.** `.rocketflare.json` (kitOnly; `$retiredSurfaces` prose), `CONTRIBUTING.md`,
+`docs/CONCEPTS.md` §13/§19 (the refuser, the 0.x upgrader named as the 0.x line's),
+`docs/upgrades/README.md`, the `release-1-0-replant` fragment (its "within 1.x it upgrades as
+before" was no longer true), `/rf-upgrade` (a 1.x copy has no upgrader yet), `.claude/rules/kit/tools.md`
+and `testing.md`, `plugin-ci.yml`'s comment, kit-tools' README and upgrade-lib headers,
+`release-check.mjs`'s message, `kit-only-mentions` (one allowance: `testing.md`'s "kit repository
+only" mention of `test-homes.json`). Outside the slice, smallest edits: `rename-lib.mjs`'s
+`EXCLUDED` lost four `scripts/lib/{rename,upgrade}-lib` entries for files that no longer exist
+(the rename belongs to `kit/b2-verify`).
+
+**Proof.** Scratch copies under `/tmp` cloned at tags 0.52.3 and 0.52.2, renamed
+`my-app` (`node scripts/rename.mjs my-app --domain example.com --force --skip-install`), committed,
+`kit.repo` pointed at a clone of this branch with `1.0.0` tagged on `68fd4c95` and an untagged
+branch `next`. Every run exited 1 with nothing changed outside the git-ignored `.upgrade/` and no
+`.upgrade/work`:
+
+```
+[0.52.3] $ pnpm kit:upgrade --to 1.0.0            (and the same with --apply)
+✔ 1/6 kit       mirror .upgrade/kit.git ready (/private/tmp/rf-b2cut-proof/kit)
+error: 1.0.0 is reached by replanting, not by `kit:upgrade`. This copy is on 0.52.3, and no
+kit release from 1.0.0 on is ported into a 0.x copy.
+
+Replant: `/rf-replant` (not shipped yet; until it is, read §18 "Replant: how an existing copy crosses" in the kit's docs/plans/hybrid-kit-1-0.md).
+
+[0.52.3] $ pnpm kit:upgrade --to next --apply
+  upgrader    next's, not this copy's (.upgrade/tool/ref/scripts/upgrade.mjs) — it knows every fix up to next
+error: next is reached by replanting, … (as above)
+
+[0.52.2] $ pnpm kit:upgrade --to 1.0.0            (and the same with --apply)
+  upgrader    1.0.0's, not this copy's (.upgrade/tool/1.0.0/scripts/upgrade.mjs) — it knows every fix up to 1.0.0
+error: 1.0.0 is reached by replanting, … This copy is on 0.52.2, …
+
+The 0.x line's fixes meanwhile: `pnpm kit:upgrade --to 0.52.3 --apply`.
+```
+
+`--to 1.0.0 --apply --force --3way --bogus-flag` on 0.52.2 exits 2 with its own usage, before
+any hand-over. The scratch tree was deleted.
+
+**Numbers.** The files touched, run in a clone of `6ea57cbf` and then on this branch back to
+back (`vitest --reporter=json`, file end minus start; machine load 20–30 from other gates, so
+times run high against the design's 121 s):
+
+| | Tests | Summed file time |
+| --- | --- | --- |
+| The 11 files Q11 named | 349 | 142.8 s |
+| …of which kept (`upgrade-notes` → `release-notes`, 41 of `upgrade-lib`) | 236 | 0.6 s after |
+| `upgrade-drift` | 11 | 4.0 s |
+| `plugin-path-containment` | 31 → 27 | 59.4 → 27.7 s |
+| `upgrade-replant` | 6 → 35 | 18.3 → 17.4 s |
+| `kit-manifest` | 15 → 17 | 0.5 → 0.5 s |
+| All touched files | 424 → 327 (−97) | 225.4 → 46.7 s (−179 s) |
+
+The full gate on `68fd4c95`: green, 9,240 tests (web 2,232 + 6,655, driver 20, CLI 283, evals
+50), test step 223 s, gate 244 s wall, at load 17–23. The base's gate count, 9,337, is derived
+(this count plus the 97 above), not a second full run: the two would not have shared a load. A
+first gate run at load 31 failed 11 api tests on the 5 s timeout, in files this slice does not
+touch; alone they pass in 0.3–1.1 s.
+
+**Not verified.**
+- A copy made from 1.0 by `install.sh` (the published installer clones `main`, which this
+  branch does not reach): the refuser's retired message is tested in a fixture only.
+- 0.44.0–0.52.1 copies: only 0.52.2 and 0.52.3 are run; the older hand-over is the same code
+  path (`upgraderHandoff`), not exercised here.
+- The 0.x maintenance line (cut from 0.52.2 before 1.0 reaches `main`) still needs the deleted
+  upgrader; nothing here touches the tags.

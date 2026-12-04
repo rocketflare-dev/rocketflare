@@ -1,8 +1,10 @@
 /**
- * The pure half of `scripts/upgrade.mjs`: path classification against `.rocketflare.json`, the
- * diff translator, and the release-note parser. No I/O and nothing runs at import time, so
- * `apps/web/tests/kit-only/upgrade-lib.test.ts` can drive it under vitest; `upgrade-lib.d.mts`
- * beside this file is the hand-written type surface (no `allowJs`).
+ * The pure half of the 0.x upgrader (`scripts/upgrade.mjs` up to 0.52.3; from 1.0 that path is a
+ * refuser over `scripts/lib/replant.mjs`): path classification against `.rocketflare.json`, the
+ * diff translator, and the release-note parser, which the rename, `plugin`, the update check and
+ * the release tooling still share. No I/O and nothing runs at import time, so
+ * `packages/kit-tools/tests/config/upgrade-lib.test.ts` can drive it under vitest;
+ * `upgrade-lib.d.mts` beside this file is the hand-written type surface (no `allowJs`).
  *
  * The problem this solves: an adopted copy of the kit has been renamed (`packages/kit-tools/bin/rename.mjs`
  * rewrote `@rocketflare/` to `@myapp/` in every file) and pruned (`docs/ADAPTING.md` §2 told the

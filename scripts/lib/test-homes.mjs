@@ -360,23 +360,6 @@ export const LEFT = Object.freeze({
     'left for the SQL supplements slice, which owns this test and its module',
 })
 
-/** The 0.x upgrader's suite: kit-only until the upgrader is cut to its refuser. */
-export const UPGRADER_0X = Object.freeze(
-  [
-    'apply',
-    'continue',
-    'domains',
-    'egress-decision',
-    'field-report',
-    'guidance',
-    'lib',
-    'merge',
-    'note-paths',
-    'notes',
-    'repairs',
-  ].map(n => `${T}/kit-only/upgrade-${n}.test.ts`)
-)
-
 /** Imports that are the harness, not the subject (rule 7). */
 export function isHarnessImport(target) {
   return (

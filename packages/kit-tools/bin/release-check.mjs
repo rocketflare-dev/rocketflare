@@ -246,7 +246,7 @@ function subdirOf(manifestFile) {
 /**
  * The note schema is `noteProblems` in `packages/kit-tools/src/upgrade/internal/upgrade-lib.mjs` — this is the I/O around it.
  *
- * It used to be stated here in full, and separately in `upgrade-notes.test.ts`, and the two had
+ * It used to be stated here in full, and separately in `release-notes.test.ts`, and the two had
  * drifted: the test accepted a surface a later release RETIRED, this did not, so the tag gate
  * called `docs/upgrades/0.2.0.md` and `0.3.0.md` broken over `feature-analytics` — notes the kit
  * forbids rewriting. `retiredSurfaces` in the manifest is now the one list, and both read it.
