@@ -42,7 +42,7 @@ import {
   writeJsonNew,
   writeNew,
 } from './lib.mjs'
-import { isEntry } from '../../../../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../../../../packages/kit-tools/src/repository/repo-paths.mjs'
 
 // ---------------------------------------------------------------------------------------------
 // Profiles and budgets

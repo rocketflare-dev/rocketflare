@@ -32,7 +32,7 @@
 import { appendFileSync, existsSync, readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
 import { isUiAsset, isWorkerModule, payloadDigest } from '../src/deploy/bundle-lib.mjs'
-import { isEntry } from '../src/repository/entry.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 
 export const PROTOCOL = 1
 

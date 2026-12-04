@@ -2,10 +2,15 @@
  * Home's documents section: each document with where it is, the drop zone when there are none,
  * and nothing for a reader who may not read documents. Removed with the knowledge feature.
  */
+
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { screen, waitFor } from '@testing-library/react'
 import { describe, expect, it } from 'vitest'
 import HomeDocuments, { documentState } from '@/ui/pages/documents/HomeDocuments'
 import { DOC, DOC_ID, renderSection, summary } from './helpers/home-summary'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 describe('HomeDocuments', () => {
   it('lists documents with where each one is', async () => {

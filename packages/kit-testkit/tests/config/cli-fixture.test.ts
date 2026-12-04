@@ -7,9 +7,12 @@
 import { existsSync } from 'node:fs'
 import { EXIT_NOT_LOGGED_IN, exitCodeFor } from '@rocketflare/kit-cli/errors'
 import { requireClient } from '@rocketflare/kit-cli/plugins/api'
-import { contracts } from '@rocketflare/shared/contracts'
+import { buildKitContracts, type KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import { describe, expect, it } from 'vitest'
 import { commandTestContext, jsonResponse, TEST_CLI_NAMES } from '../../src/fixtures/cli'
+
+// The kit's own contracts (the app's type is registry-shaped): the fixture only hands them on.
+const contracts = buildKitContracts([]) as unknown as KitContracts
 
 async function captureError(promise: Promise<unknown>): Promise<any> {
   try {

@@ -19,7 +19,7 @@
 import { execFileSync } from 'node:child_process'
 import fs from 'node:fs'
 import path from 'node:path'
-import { isEntry } from '../../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 import { LAYOUT_PACKAGES } from '../lib/kit-layout.mjs'
 import { KIT_PACKAGES, packageEntries } from '../lib/kit-packages.mjs'
 import { movedFiles, subpathBeforeLayout } from './layout.mjs'

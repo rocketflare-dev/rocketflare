@@ -18,7 +18,7 @@ import {
   splitFindings,
   UI_ROOTS,
 } from '../src/design/ui-lint.mjs'
-import { isEntry } from '../src/repository/entry.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../..')
 

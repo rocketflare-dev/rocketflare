@@ -12,8 +12,8 @@ providers). The app's tests themselves stay in `apps/web/tests/`, and a plugin's
 
 ## Where it sits
 
-Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-contracts`,
-`@rocketflare/kit-core`, `@rocketflare/kit-mcp`, `@rocketflare/kit-platform-cloudflare`,
+Imports: `@rocketflare/kit-agents`, `@rocketflare/kit-ai`, `@rocketflare/kit-cli` (the CLI
+fixture, `fixtures/cli`), `@rocketflare/kit-contracts`, `@rocketflare/kit-core`, `@rocketflare/kit-mcp`, `@rocketflare/kit-platform-cloudflare`,
 `@rocketflare/kit-sdk`, `@rocketflare/kit-tools`, `@rocketflare/kit-ui`.
 
 Imported by: `@rocketflare/kit-evals` (the database and the app under test). The app's tests

@@ -114,7 +114,7 @@
     "@rocketflare/kit-cli/plugins/api#CliPlugin": "73d404a8caee",
     "@rocketflare/kit-cli/plugins/api#Column": "b9a36baaad99",
     "@rocketflare/kit-cli/plugins/api#CommandContext": "00ff9e4c7738",
-    "@rocketflare/kit-cli/plugins/api#FetchLike": "664c69d289ef",
+    "@rocketflare/kit-cli/plugins/api#FetchLike": "81fb5baff01e",
     "@rocketflare/kit-cli/plugins/api#OpenLike": "da3f11e363d6",
     "@rocketflare/kit-cli/plugins/api#Output": "75921c5d64d6",
     "@rocketflare/kit-cli/plugins/api#QueryValue": "8ebacd351057",

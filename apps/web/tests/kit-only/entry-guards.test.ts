@@ -1,6 +1,6 @@
 /**
  * Every script in the repository that is also imported guards its `main` with kit-tools' one
- * `isEntry` (`packages/kit-tools/src/repository/entry.mjs`), which compares real paths. A guard
+ * `isEntry` (`packages/kit-tools/src/repository/repo-paths.mjs`), which compares real paths. A guard
  * comparing `process.argv[1]` with `import.meta.url` as text ran nothing and exited 0 when the
  * script was started through a symlinked path (macOS's `/tmp` is `/private/tmp`): a check that
  * silently passed, and for the security audit's hook, a guard that silently allowed.
@@ -44,7 +44,7 @@ function runLinked(rel: string, args: string[], env: Record<string, string> = {}
 
 describe('the entry guard', () => {
   it('is isEntry everywhere: no source compares process.argv[1] with its own URL by hand', () => {
-    const own = 'packages/kit-tools/src/repository/entry.mjs'
+    const own = 'packages/kit-tools/src/repository/repo-paths.mjs'
     const byHand = sources().filter(file => {
       if (file === own || file === 'apps/web/tests/kit-only/entry-guards.test.ts') return false
       const text = fs.readFileSync(path.join(REPO, file), 'utf8')

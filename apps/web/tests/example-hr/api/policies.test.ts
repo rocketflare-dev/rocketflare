@@ -4,6 +4,8 @@
  * lists, opens nor finds it, while a member of a group granted in HR does. Nothing crosses an
  * organisation. The kit's rule itself is pinned in `packages/kit-ai/tests/api/knowledge-unit-collections.test.ts`.
  */
+
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import {
   EXAMPLE_HR_FLAG,
   EXAMPLE_HR_ID,
@@ -25,6 +27,9 @@ import { makeAgentToolContext } from '@testkit/unit'
 import { describe, expect, it } from 'vitest'
 import { exampleHrTools } from '@/example-hr/server/tools'
 import { allTables } from '@/plugins/api/peers'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 

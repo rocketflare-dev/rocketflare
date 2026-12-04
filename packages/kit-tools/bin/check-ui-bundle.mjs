@@ -35,7 +35,7 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { gzipSync } from 'node:zlib'
 import { UI_BUILD_REPORT } from '../src/design/ui-build-report.mjs'
-import { isEntry } from '../src/repository/entry.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 import { UI_SHARED_LIBRARIES } from '../src/repository/source-roots.mjs'
 
 const DIST = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../../apps/web/dist/ui')

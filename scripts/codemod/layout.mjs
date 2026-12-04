@@ -22,7 +22,7 @@
 
 import fs from 'node:fs'
 import path from 'node:path'
-import { isEntry } from '../../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 import {
   FOLDER_LIMIT,
   LAYOUT,

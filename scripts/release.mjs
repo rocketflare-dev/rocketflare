@@ -74,7 +74,6 @@ import {
 } from '../packages/kit-tools/bin/release-check.mjs'
 import { globToRegExp } from '../packages/kit-tools/src/gate/gate-changed.mjs'
 import { PLUGIN_MANIFEST_FILE } from '../packages/kit-tools/src/plugins/internal/plugin-lib.mjs'
-import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
 import {
   ensureMirror,
   mirrorDirFor,
@@ -90,6 +89,7 @@ import {
   kitFiles,
   kitKeyOf,
 } from '../packages/kit-tools/src/repository/kit-files.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 import {
   changelogSection,
   defaultPluginProblems,

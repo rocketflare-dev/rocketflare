@@ -6,6 +6,7 @@
  * can repair it. Under the kit's own contracts (`testKitUi()`), none of it is offered.
  */
 import { buildKitContracts } from '@rocketflare/kit-contracts/registry/contracts'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { screen, within } from '@testing-library/react'
 import { testKitUi } from '@testkit/integration'
 import { describe, expect, it } from 'vitest'
@@ -20,6 +21,9 @@ import {
   renderWithProviders,
   stubFetch,
 } from './helpers/renderWithProviders'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const withReviewer = () =>
   testKitUi({

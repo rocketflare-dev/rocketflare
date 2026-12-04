@@ -54,7 +54,7 @@ import {
   PLUGIN_LEDGER_FILE,
   pluginIdOfPath,
 } from '../packages/kit-tools/src/plugins/internal/surface.mjs'
-import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 import { movedFiles } from './codemod/layout.mjs'
 import { formatActorMeasure, measureActorRule, readUses } from './lib/kit-actor-rule.mjs'
 import {

@@ -19,7 +19,7 @@
 import fs from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
-import { isEntry } from '../../../../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../../../../packages/kit-tools/src/repository/repo-paths.mjs'
 
 const root = process.env.RF_SECURITY_RUNS ?? path.join(os.homedir(), '.rocketflare', 'security-runs')
 const marker = path.join(root, '.active')

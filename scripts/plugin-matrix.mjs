@@ -35,7 +35,7 @@ import {
 } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
-import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 
 export const PLUGINS_REPO = 'https://github.com/rocketflare-dev/rocketflare-plugins.git'
 export const FULL_HOUSE = 'full-house'

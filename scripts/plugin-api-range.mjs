@@ -27,7 +27,7 @@ import {
   compareVersions,
   parseApiTable,
 } from '../packages/kit-tools/src/plugins/internal/api-table.mjs'
-import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 
 const REPO_ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
 const VERSION_RE = /^\d+\.\d+\.\d+$/

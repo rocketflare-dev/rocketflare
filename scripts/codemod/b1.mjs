@@ -40,7 +40,7 @@ import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { globToRegExp } from '../../packages/kit-tools/src/gate/gate-changed.mjs'
 import { appDomainIds } from '../../packages/kit-tools/src/plugins/internal/units.mjs'
-import { isEntry } from '../../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 import { UI_SHARED_LIBRARIES } from '../../packages/kit-tools/src/repository/source-roots.mjs'
 import { specifierLiterals } from '../../packages/kit-tools/src/repository/specifiers.mjs'
 import {

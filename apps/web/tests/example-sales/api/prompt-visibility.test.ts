@@ -11,6 +11,7 @@ import {
   promptListResponseSchema,
   promptWithResolvedSchema,
 } from '@rocketflare/kit-contracts/ai/prompts'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { EXAMPLE_QUALIFY_LEAD_PROMPT } from '@rocketflare/shared/example-sales/index'
 import {
   createTestSession,
@@ -25,6 +26,9 @@ import {
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
 import { allTables } from '@/plugins/api/peers'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 const db = setupTestDatabase()
 const SALES = 'example-sales'

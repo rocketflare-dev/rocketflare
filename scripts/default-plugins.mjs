@@ -22,8 +22,8 @@
 import { appendFileSync, existsSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
-import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
 import { readManifest } from '../packages/kit-tools/src/repository/internal/manifest.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 import {
   defaultPluginEntries,
   defaultPluginEntryProblems,

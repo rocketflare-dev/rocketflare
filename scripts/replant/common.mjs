@@ -95,7 +95,7 @@ export function gitOut(cwd, args, options) {
 }
 
 /** Whether the module at `metaUrl` is the script node was started with (kit-tools' one guard). */
-export { isEntry } from '../../packages/kit-tools/src/repository/entry.mjs'
+export { isEntry } from '../../packages/kit-tools/src/repository/repo-paths.mjs'
 
 /** The real path of `p` when it exists, else its resolved path with its existing parent real. */
 export function realish(p) {

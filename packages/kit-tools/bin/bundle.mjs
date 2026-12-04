@@ -51,7 +51,7 @@ import {
   unpackBundle,
   verifyBundle,
 } from '../src/deploy/bundle-lib.mjs'
-import { isEntry } from '../src/repository/entry.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 import { readToml } from './deployer.mjs'
 
 /** The largest asset `fetch` downloads; a real bundle is ~1 MB. */

@@ -38,8 +38,8 @@ import { appendFileSync, existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
 import { PLUGIN_MANIFEST_FILE } from '../src/plugins/internal/plugin-lib.mjs'
-import { isEntry } from '../src/repository/entry.mjs'
 import { MANIFEST_FILE } from '../src/repository/internal/manifest.mjs'
+import { isEntry } from '../src/repository/repo-paths.mjs'
 import { aiBindingWarnings } from '../src/setup/bootstrap-lib.mjs'
 import {
   behaviourFiles,

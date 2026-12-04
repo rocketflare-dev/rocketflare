@@ -23,7 +23,7 @@ import {
   tomlArrayExtent,
   workerFirstPatterns,
 } from '../plugins/internal/plugin-lib.mjs'
-import { isEntry } from '../repository/entry.mjs'
+import { isEntry } from '../repository/repo-paths.mjs'
 
 export type DatabaseDriver = 'neon' | 'postgres'
 

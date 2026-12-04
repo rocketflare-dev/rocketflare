@@ -25,7 +25,7 @@
 import { existsSync } from 'node:fs'
 import path from 'node:path'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { isEntry } from '../packages/kit-tools/src/repository/entry.mjs'
+import { isEntry } from '../packages/kit-tools/src/repository/repo-paths.mjs'
 
 const HERE = path.join(path.dirname(fileURLToPath(import.meta.url)), 'replant')
 

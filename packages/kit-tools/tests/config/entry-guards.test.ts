@@ -1,6 +1,6 @@
 /**
  * Every kit-tools command that is also imported guards its `main` with `isEntry`
- * (`src/repository/entry.mjs`), which compares real paths. Started through a symlinked path (macOS's
+ * (`src/repository/repo-paths.mjs`), which compares real paths. Started through a symlinked path (macOS's
  * `/tmp` is `/private/tmp`; a checkout reached through a link) the path node was given and the
  * module's own URL differ; a guard comparing them as text ran nothing and exited 0, so a check
  * started that way silently passed. Here each command is started through a symlink to the
@@ -12,7 +12,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { pathToFileURL } from 'node:url'
 import { afterAll, describe, expect, it } from 'vitest'
-import { isEntry } from '../../src/repository/entry.mjs'
+import { isEntry } from '../../src/repository/repo-paths.mjs'
 
 const REPO = path.resolve(__dirname, '../../../..')
 const dir = mkdtempSync(path.join(tmpdir(), 'entry-guard-'))
@@ -29,12 +29,14 @@ function runLinked(rel: string, args: string[]) {
 }
 
 describe('isEntry', () => {
-  const self = path.join(REPO, 'packages/kit-tools/src/repository/entry.mjs')
+  const self = path.join(REPO, 'packages/kit-tools/src/repository/repo-paths.mjs')
   const url = pathToFileURL(self).href
 
   it('is true for the module’s own file, spelled through a symlink or relative', () => {
     expect(isEntry(url, self)).toBe(true)
-    expect(isEntry(url, path.join(LINK, 'packages/kit-tools/src/repository/entry.mjs'))).toBe(true)
+    expect(isEntry(url, path.join(LINK, 'packages/kit-tools/src/repository/repo-paths.mjs'))).toBe(
+      true
+    )
     expect(isEntry(url, path.relative(process.cwd(), self))).toBe(true)
   })
 

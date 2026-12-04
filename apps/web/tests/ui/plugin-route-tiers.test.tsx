@@ -5,12 +5,16 @@
  */
 
 import type { SessionResponse } from '@rocketflare/kit-contracts/identity/auth'
+import { withKitDefaultRoles } from '@rocketflare/kit-testkit/fixtures/roles'
 import { queryClient } from '@rocketflare/kit-ui/api/queryClient'
 import { render, screen, waitFor } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import App from '@/ui/App'
 import { makeSession, makeTenant, stubFetch, stubSessionFetch } from './helpers/renderWithProviders'
+
+// The kit's default cells: what this file expects is the kit's matrix, whatever the app's is.
+withKitDefaultRoles()
 
 vi.mock('@/plugins/ui', async () => {
   const { lazy } = await import('react')
