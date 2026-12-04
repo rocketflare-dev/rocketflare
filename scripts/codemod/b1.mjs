@@ -674,7 +674,11 @@ function printImports(plan) {
 
 /** Files whose text is history: never rewritten (the notes, the changelog, the plans). */
 const HISTORY = f =>
-  f.startsWith('docs/upgrades/') || f === 'CHANGELOG.md' || f.startsWith('docs/plans/')
+  f.startsWith('docs/upgrades/') ||
+  f === 'CHANGELOG.md' ||
+  f.startsWith('docs/plans/') ||
+  // A migration is applied history: a database records it by its text.
+  /(^|\/)migrations\//.test(f)
 
 /**
  * The move's own inputs: the layout data and the codemod. Their paths are 0.x paths on purpose
