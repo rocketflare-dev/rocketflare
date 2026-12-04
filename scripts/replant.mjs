@@ -8,6 +8,7 @@
  *     node scripts/replant.mjs plant <copy>          phase 2: the branch, the worktree, the 1.0 tree
  *     node scripts/replant.mjs status <worktree>     the phases and items by state
  *     node scripts/replant.mjs refresh <worktree>    main's commits since the plant, as items
+ *     node scripts/replant.mjs carry <worktree>      phase 3: the mechanical carries, a commit each
  *     node scripts/replant.mjs guidance <worktree>   the copy's own guidance text, to its 1.0 homes
  *     node scripts/replant.mjs tests <worktree>      the copy's tests, sorted by their 1.0 homes
  *
@@ -31,6 +32,7 @@ export const COMMANDS = Object.freeze({
   plant: 'phase 2: a new branch and worktree with the 1.0 tree in the copy’s names',
   status: 'where a replant stands: its phases and its items by state',
   refresh: "the copy's main moved on: its new commits as items",
+  carry: 'phase 3: the mechanical carries (tomls, brand, theme, names, hooks…), a commit each',
   rewrite: "the copy's own code onto the 1.0 tree: imports rewritten, the rest as items",
   'carry-migrations':
     "the database, before generating: the carried migrations take the kit's role name",

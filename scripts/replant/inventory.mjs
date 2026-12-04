@@ -425,7 +425,8 @@ export function comparePairs(pairs, { translate, isBinary, formatter }) {
 
 /**
  * The inventory of one copy. Options: `copy` (its path), `kitDir` (a kit checkout with the pin and
- * 1.0 in its history), `to` (1.0's ref), `pin` (overrides the provenance), `layout` (old path → the
+ * 1.0 in its history), `to` (1.0's ref), `ref` (read this commit of the copy, through git alone, instead
+ * of its checkout), `pin` (overrides the provenance), `layout` (old path → the
  * layout's 1.0 path or null), `testHomes` (old path → its `test-homes.json` row), `pluginSources`
  * (local clones of plugin repositories), `biome` (the Biome binary), `biomeConfig` (the
  * workbench's `biome.json`, parsed).
@@ -440,7 +441,13 @@ export async function takeInventory(options) {
   if (!top.ok || realpathSync(top.out.trim()) !== realpathSync(copy)) {
     throw new InventoryError(`${copy} is not the root of a git repository`)
   }
-  const status = workingStatus(copy)
+  // `ref`: one commit read through git alone (the replant's carry reads the copy's branch point
+  // from the replant worktree, which shares its objects); the working tree is then never looked at.
+  const atRef = options.ref ? commitOf(copy, options.ref) : null
+  if (options.ref && !atRef) throw new InventoryError(`${options.ref} is not a commit in ${copy}`)
+  const status = atRef
+    ? { head: atRef, branch: null, changed: [], untracked: [], unmerged: [] }
+    : workingStatus(copy)
   if (!status.head) throw new InventoryError(`${copy} has no commit to read`)
   const copyTree = lsTree(copy, status.head)
   const readCopy = oids => readBlobs(copy, oids)
@@ -705,7 +712,9 @@ export async function takeInventory(options) {
           untracked: status.untracked,
           unmerged: status.unmerged,
         },
-        midUpgrade: midUpgrade(copy, status),
+        midUpgrade: atRef
+          ? { active: false, rejects: [], decisions: false, unmerged: [], upgradeFolder: false }
+          : midUpgrade(copy, status),
       },
       kit: {
         dir: kitDir,
