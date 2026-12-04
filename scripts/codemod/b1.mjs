@@ -718,7 +718,10 @@ export function planStrings(root, plan) {
   const webMoved = new Map(
     [...moved].filter(([f]) => f.startsWith('apps/web/')).map(([f, d]) => [f.slice(9), d])
   )
-  const web = regexOf(webMoved.keys())
+  // Inside `apps/web/`, a path may be written `./tests/setup.ts` (a vitest config's setup files):
+  // that one is relative to the file's own place, so it gets the path from there, not `./` and
+  // the repo path.
+  const web = new RegExp(`(\\./)?${regexOf(webMoved.keys()).source}`, 'g')
   const listed = execFileSync('git', ['ls-files'], { cwd: root, encoding: 'utf8' }).split('\n')
   // Outside `apps/web/` (the kit packages that left it, the guidance), a path written from
   // `apps/web` (`tests/helpers/db.ts`) is read as one only at the start of a path, and only when
@@ -743,10 +746,11 @@ export function planStrings(root, plan) {
     const text = fs.readFileSync(abs, 'utf8')
     let next = text.replace(repo, m => moved.get(m))
     if (f.startsWith('apps/web/')) {
-      next = next.replace(web, (m, _g, at, whole) => {
+      next = next.replace(web, (m, dot, key, at, whole) => {
         // Already a repo path (`apps/web/scripts/…` was rewritten above).
         if (whole.slice(Math.max(0, at - 9), at) === 'apps/web/') return m
-        const dest = webMoved.get(m)
+        const dest = webMoved.get(key)
+        if (dot) return posix.relative(posix.dirname(f), dest)
         return f === 'apps/web/package.json' ? posix.relative('apps/web', dest) : dest
       })
     } else if (webMoved.size > 0) {
