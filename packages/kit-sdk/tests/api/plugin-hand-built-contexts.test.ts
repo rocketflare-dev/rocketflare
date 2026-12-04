@@ -207,7 +207,17 @@ describe('a hand-built agent context, through the plugin API', () => {
     expect(calls).toEqual([])
   })
 
-  it('is refused outright by the SDK adapter, which has no judgement to supply', async () => {
+  it('is judged by the SDK adapter over the context’s own units, as the runtime judges it', async () => {
+    const { tenant } = await createTestTenantWithUser(db, 'member')
+    const withUnits = { ...handBuilt(tenant.id), units: testHost.units } as AgentContext
+    await expect(
+      sdkAgentCtx(withUnits).toolLoop(loop([reader, fetchPage, submit]))
+    ).rejects.toMatchObject({ code: 'trifecta_refused' })
+    expect(client.calls).toHaveLength(0)
+    expect(calls).toEqual([])
+  })
+
+  it('is refused outright by the SDK adapter with no units, which it would judge by', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'member')
     await expect(
       sdkAgentCtx(handBuilt(tenant.id)).toolLoop(loop([reader, accepted, submit]))

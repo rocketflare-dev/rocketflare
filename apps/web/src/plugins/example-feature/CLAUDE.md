@@ -31,8 +31,14 @@ concept, so it would be a domain: `example-hr/` and `example-sales/` show that f
 | `plugin.json` `scaffold` / `entries` | the engine / scaffold sort (`docs/CONCEPTS.md` §16): `api/**`, `ui/pages/**`, `ui/routes.ts`, the CLI tree and `tests/{api,ui}/routes/**` are scaffold, reached by the engine only through `api/mount.ts` and `ui/routes.ts` (`mounts`); the scaffold reaches the engine only through `public.ts`, `ui/public.ts` and the shared contracts (`entries`). `pnpm plugin export example-feature --in-place` records `scaffold.hashes` |
 
 **`ctx.interrupt` is not demonstrated here** — the built-in agent examples cover it. **`services/hooks.ts`
-reaches `feature_flags` through `allTables()`, called inside the function**, never at module scope
-(that module reads the plugin barrel: a cycle).
+reaches `feature_flags` through `allTables(ctx.db)`** (`@rocketflare/kit-sdk/db`): every table the
+handle was opened over.
+
+**It imports no member the app writes.** `toolCtx`, `agentCtx`, `publicCtx`, `identityFor`,
+`provisionFor`, `listBindableAgents` and `allTables` come from their kit-package forms
+(`@rocketflare/kit-sdk/<subpath>`), which take what they need from the context; the app's
+`@/plugins/api` keeps the old forms, deprecated, for published plugins (`pnpm plugin check` warns
+`app-written` with the replacement).
 
 ## Deleting it
 

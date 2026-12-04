@@ -9,6 +9,9 @@
  *
  * The flag is turned on with a per-tenant override, for the reason `notes.test.ts` gives.
  */
+
+import { allTables } from '@rocketflare/kit-sdk/db'
+import { provisionFor } from '@rocketflare/kit-sdk/identity'
 import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
 import {
   createTestEnv,
@@ -24,8 +27,7 @@ import {
 import { makeJobCtx } from '@testkit/unit'
 import { and, eq, sql } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { provisionFor, signState } from '@/plugins/api'
-import { allTables } from '@/plugins/api/peers'
+import { signState } from '@/plugins/api'
 import { EXAMPLE_SSO_PURPOSE } from '../../../public'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
@@ -39,7 +41,7 @@ const PROVIDER = 'plugin:example-feature'
 let tenantId: string
 
 async function setFlagFor(tenant: string, enabled: boolean) {
-  const { featureFlags, tenantFeatureOverrides } = allTables()
+  const { featureFlags, tenantFeatureOverrides } = allTables(db)
   await db
     .insert(featureFlags)
     .values({ key: EXAMPLE_FEATURE_FLAG, state: 'off' })
@@ -77,19 +79,19 @@ async function callbackWith(assertion: Record<string, unknown>) {
 }
 
 async function userByEmail(email: string) {
-  const { users } = allTables()
+  const { users } = allTables(db)
   return db.query.users.findFirst({ where: sql`lower(${users.email}) = ${email}` })
 }
 
 async function membership(userId: string, tenant = tenantId) {
-  const { tenantUsers } = allTables()
+  const { tenantUsers } = allTables(db)
   return db.query.tenantUsers.findFirst({
     where: and(eq(tenantUsers.tenantId, tenant), eq(tenantUsers.userId, userId)),
   })
 }
 
 async function linksOf(userId: string) {
-  const { oauthProviders } = allTables()
+  const { oauthProviders } = allTables(db)
   return db
     .select({ provider: oauthProviders.provider, subject: oauthProviders.providerUserId })
     .from(oauthProviders)
@@ -104,7 +106,7 @@ beforeAll(async () => {
 })
 
 afterAll(async () => {
-  const { tenantFeatureOverrides } = allTables()
+  const { tenantFeatureOverrides } = allTables(db)
   await db
     .delete(tenantFeatureOverrides)
     .where(
@@ -129,7 +131,7 @@ describe('identity.signIn', () => {
     expect(await membership(user.id)).toMatchObject({ role: 'member', source: 'idp' })
     expect(await linksOf(user.id)).toEqual([{ provider: PROVIDER, subject: `demo|${email}` }])
 
-    const { userSessions } = allTables()
+    const { userSessions } = allTables(db)
     const [session] = await db
       .select({ selected: userSessions.selectedTenantId })
       .from(userSessions)
@@ -169,7 +171,7 @@ describe('identity.signIn', () => {
   })
 
   it('refuses a blocked person, whether found by link or by email', async () => {
-    const { users } = allTables()
+    const { users } = allTables(db)
     const blocked = await createTestUser(db, { blockedAt: new Date() })
     const byEmail = await ssoSignIn({ email: blocked.email, tenantId, role: 'member' })
     expect(location(byEmail).searchParams.get('error')).toBe('blocked')
@@ -257,7 +259,7 @@ describe('provisionFor', () => {
   it('single-tenant mode: a leaver is BLOCKED, so the example SSO cannot sign them back in', async () => {
     const singleEnv = createTestEnv({ TENANCY_MODE: 'single' })
     const single = provisionFor(makeJobCtx({ db, env: singleEnv }), 'example-feature')
-    const { tenants } = allTables()
+    const { tenants } = allTables(db)
     // THE tenant of single-tenant mode is the oldest row; any other id is refused.
     const [anchor] = await db.select().from(tenants).orderBy(tenants.createdAt).limit(1)
     const theTenant = anchor?.id ?? ''

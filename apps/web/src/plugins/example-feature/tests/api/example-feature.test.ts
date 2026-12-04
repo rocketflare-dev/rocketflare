@@ -7,6 +7,9 @@
  * The flag is turned on with a per-tenant OVERRIDE, never with the platform row, for the reason
  * `routes/notes.test.ts` gives.
  */
+
+import { listBindableAgents } from '@rocketflare/kit-sdk/ai'
+import { allTables } from '@rocketflare/kit-sdk/db'
 import {
   EXAMPLE_FEATURE_FLAG,
   EXAMPLE_NOTE_CREATED_EVENT,
@@ -26,8 +29,6 @@ import {
 import { makeCronCtx, makeJobCtx, makeToolCtx } from '@testkit/unit'
 import { and, eq, inArray } from 'drizzle-orm'
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest'
-import { listBindableAgents } from '@/plugins/api'
-import { allTables } from '@/plugins/api/peers'
 import { exampleNotes } from '../../db/schema'
 import { onTenantCreated } from '../../services/hooks'
 import { exampleAgentTools, listExampleNotesTool } from '../../tools/list-example-notes'
@@ -46,12 +47,11 @@ let memberId: string
  * The flag, on for THIS FILE'S OWN organisations only, through an override. The platform row
  * exists solely to satisfy the override's foreign key and stays `off`.
  *
- * `feature_flags` is a core table, so it is reached through `allTables()` — the declared way to
- * name the merged schema — and CALLED rather than read at module scope, because that module reads
- * the plugin barrel and a module-scope call closes the cycle with one side still `undefined`.
+ * `feature_flags` is a core table, so it is reached through `allTables(db)`: every table the
+ * handle was opened over, the declared way to name the merged schema.
  */
 async function setFlagFor(tenant: string, enabled: boolean) {
-  const { featureFlags, tenantFeatureOverrides } = allTables()
+  const { featureFlags, tenantFeatureOverrides } = allTables(db)
   await db
     .insert(featureFlags)
     .values({ key: EXAMPLE_FEATURE_FLAG, state: 'off' })
@@ -96,7 +96,7 @@ beforeAll(async () => {
 
 /** Leave the database as we found it — our two override rows go, the `off` platform row stays. */
 afterAll(async () => {
-  const { tenantFeatureOverrides } = allTables()
+  const { tenantFeatureOverrides } = allTables(db)
   await db
     .delete(tenantFeatureOverrides)
     .where(
@@ -238,8 +238,8 @@ describe('list_example_notes over MCP', () => {
 
 describe('its event (D42)', () => {
   it('offers its agent to a picker for the event', async () => {
-    expect((await listBindableAgents(EXAMPLE_NOTE_CREATED_EVENT)).map(a => a.key)).toContain(
-      EXAMPLE_NOTE_STATS_AGENT
-    )
+    expect(
+      (await listBindableAgents(makeJobCtx({ db }), EXAMPLE_NOTE_CREATED_EVENT)).map(a => a.key)
+    ).toContain(EXAMPLE_NOTE_STATS_AGENT)
   })
 })

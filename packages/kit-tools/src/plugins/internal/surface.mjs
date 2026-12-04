@@ -894,6 +894,130 @@ export function isDeclaredForPlugins(file) {
 }
 
 /**
+ * The members of the declared entries that the APP writes (`apps/web/src/plugins/api/*.ts`) rather
+ * than re-exports from a kit package, each with the form in a kit package that replaces it.
+ *
+ * A plugin package is sealed: it imports kit packages and nothing of the app, so a member that
+ * closes over what the app composes (its unit list, its schema, its UI assembly, a platform built
+ * for a context assembled by hand) cannot reach it. Each form here takes what it needs from the
+ * context the plugin was handed instead. The app keeps the old members, deprecated, for published
+ * plugins built before the forms; `pnpm plugin check` warns `app-written` for each one a plugin
+ * still imports, naming the form. `form` is null for a member only the app can build, with the
+ * way a sealed plugin receives it in `reason`.
+ *
+ * Kit-only `tests/kit-only/plugin-app-written.test.ts` holds this list to the entries: every
+ * app-written member is here, each form resolves to a kit package's public export, and each
+ * member with a form is tagged `@deprecated`. The list only shrinks.
+ */
+export const APP_WRITTEN_MEMBERS = Object.freeze({
+  '@/plugins/api#toolCtx': { form: '@rocketflare/kit-sdk/ai#toolCtx', call: 'toolCtx(ctx)' },
+  '@/plugins/api#agentCtx': { form: '@rocketflare/kit-sdk/ai#agentCtx', call: 'agentCtx(ctx)' },
+  '@/plugins/api#publicCtx': {
+    form: '@rocketflare/kit-sdk/public#publicCtx',
+    call: 'publicCtx(c)',
+  },
+  '@/plugins/api#memberCan': {
+    form: '@rocketflare/kit-sdk/public#memberCan',
+    call: 'memberCan(ctx, who, action, subject)',
+  },
+  '@/plugins/api#identityFor': {
+    form: '@rocketflare/kit-sdk/identity#identityFor',
+    call: 'identityFor(c, pluginId)',
+  },
+  '@/plugins/api#provisionFor': {
+    form: '@rocketflare/kit-sdk/identity#provisionFor',
+    call: 'provisionFor(ctx, pluginId)',
+  },
+  '@/plugins/api#ingestDocument': {
+    form: '@rocketflare/kit-sdk/knowledge#ingestDocument',
+    call: 'ingestDocument(ctx, input)',
+  },
+  '@/plugins/api#ingestDocumentFile': {
+    form: '@rocketflare/kit-sdk/knowledge#ingestDocumentFile',
+    call: 'ingestDocumentFile(ctx, input)',
+  },
+  '@/plugins/api#deleteIngestedDocument': {
+    form: '@rocketflare/kit-sdk/knowledge#deleteIngestedDocument',
+    call: 'deleteIngestedDocument(ctx, input)',
+  },
+  '@/plugins/api#ingestPlatformDocument': {
+    form: '@rocketflare/kit-sdk/knowledge#ingestPlatformDocument',
+    call: 'ingestPlatformDocument(ctx, input)',
+  },
+  '@/plugins/api#prunePlatformDocuments': {
+    form: '@rocketflare/kit-sdk/knowledge#prunePlatformDocuments',
+    call: 'prunePlatformDocuments(ctx, input)',
+  },
+  '@/plugins/api#searchKnowledge': {
+    form: '@rocketflare/kit-sdk/knowledge#searchKnowledge',
+    call: 'searchKnowledge(ctx, input)',
+    note: 'on a context that carries `platform`, as a request, tool or job context does',
+  },
+  '@/plugins/api#chatModelAvailable': {
+    form: '@rocketflare/kit-sdk/ai#chatModelAvailable',
+    call: 'chatModelAvailable(ctx, tenantId, promptKey)',
+    note: 'on a context that carries `platform`, as a request, tool or job context does',
+  },
+  '@/plugins/api#listAgents': {
+    form: '@rocketflare/kit-sdk/ai#listAgents',
+    call: 'listAgents(ctx)',
+  },
+  '@/plugins/api#listBindableAgents': {
+    form: '@rocketflare/kit-sdk/ai#listBindableAgents',
+    call: 'listBindableAgents(ctx, event)',
+  },
+  '@/plugins/api#createStepRealtimeFor': {
+    form: '@rocketflare/kit-sdk/realtime-step#stepRealtime',
+    call: 'stepRealtime(ctx.platform.realtime)',
+  },
+  '@/plugins/api#workflowCtx': {
+    form: null,
+    reason:
+      'a Workflow class is built by the platform, outside any context, so only the app can supply its host: a plugin package exports a class factory taking the host, which its worker barrel line calls with the app’s `kit`, and builds the context with `workflowCtxOn` from `@rocketflare/kit-sdk/workflow`',
+  },
+  '@/plugins/api/peers#extensions': {
+    form: '@rocketflare/kit-sdk/units#extensions',
+    call: 'extensions(ctx, key)',
+  },
+  '@/plugins/api/peers#extensionSources': {
+    form: '@rocketflare/kit-sdk/units#extensionSources',
+    call: 'extensionSources(ctx, key)',
+  },
+  '@/plugins/api/peers#allTables': {
+    form: '@rocketflare/kit-sdk/db#allTables',
+    call: 'allTables(ctx.db)',
+  },
+  '@/plugins/api/ui#uiExtensions': {
+    form: '@rocketflare/kit-sdk/ui-kit#useUiExtensions',
+    call: 'useUiExtensions(key)',
+    note: 'a hook: read it where the component renders',
+  },
+  '@/plugins/api/ui#uiExtensionSources': {
+    form: '@rocketflare/kit-sdk/ui-kit#useUiExtensionSources',
+    call: 'useUiExtensionSources(key)',
+    note: 'a hook: read it where the component renders',
+  },
+  '@/plugins/api/ui#navigationEntries': {
+    form: '@rocketflare/kit-sdk/ui-kit#useNavigationEntries',
+    call: 'useNavigationEntries()',
+    note: 'a hook: read it where the component renders',
+  },
+})
+
+/**
+ * What `pnpm plugin check` says of an app-written member a plugin imports: the form to move to,
+ * or how a sealed plugin receives it. Null for a member the app does not write.
+ */
+export function appWrittenAdvice(entry, symbol, members = APP_WRITTEN_MEMBERS) {
+  const m = members[`${entry}#${symbol}`]
+  if (!m) return null
+  if (!m.form) return m.reason
+  const hash = m.form.lastIndexOf('#')
+  const from = `use \`${m.call}\` from \`${m.form.slice(0, hash)}\``
+  return m.note ? `${from} (${m.note})` : from
+}
+
+/**
  * A PUBLISHED plugin's import past the declared entries, recorded rather than hidden. Found by
  * installing the published plugins; each names the plugin, the module it reaches (today's file),
  * why, and `through`: the last release of the plugin known to make it. `pnpm plugin check` and the

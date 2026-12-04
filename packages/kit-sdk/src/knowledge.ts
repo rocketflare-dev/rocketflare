@@ -418,10 +418,9 @@ export interface SearchKnowledgeResult {
 }
 
 /**
- * What `searchKnowledge` reads of its context. `platform` is the context's own (every context the
- * kit builds carries it); a context a plugin assembled by hand from `db`, `config` and `env` has
- * none, and the shell barrel's `searchKnowledge` (`apps/web/src/plugins/api/index.ts`) supplies the
- * app's in its place. `actor` is who reads, carried with the `scope` it reads by: every context the
+ * What the app's deprecated `searchKnowledge` (`@/plugins/api`) reads of its context: `platform`
+ * optional, the app's supplied in its place for a context a plugin assembled by hand from `db`,
+ * `config` and `env`. The form here takes a context that carries `platform`. `actor` is who reads, carried with the `scope` it reads by: every context the
  * kit builds has it (`RequestCtx`, `ToolCtx`, `DetachedCtx`), and it is optional only as the
  * contexts' own is.
  */
@@ -432,11 +431,10 @@ export type SearchKnowledgeContext = Pick<PluginContext, 'db' | 'config' | 'env'
  * The kit's hybrid knowledge search, for a plugin: the caller's tenant documents as its
  * `AccessScope` may read them (narrowed by `sources`), plus — only when named — the platform
  * documents of `platformSources`. Works from any context carrying a scope (`RequestCtx`, `ToolCtx`,
- * `DetachedCtx`). A missing embedder degrades to keyword search (`semantic: 'unavailable'`)
- * rather than a 503. Published as `searchKnowledge` (`apps/web/src/plugins/api/index.ts`), which
- * hands this the platform.
+ * `DetachedCtx`), which carries the platform its embedder and reranker run on. A missing embedder
+ * degrades to keyword search (`semantic: 'unavailable'`) rather than a 503.
  */
-export async function searchKnowledgeWith(
+export async function searchKnowledge(
   ctx: Pick<PluginContext, 'db' | 'config' | 'actor'> & {
     scope: AccessScope
     platform: Pick<PluginPlatform, 'ai'>

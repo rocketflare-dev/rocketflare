@@ -6,9 +6,9 @@
  *   directory built by hand driving the services, and the error for a list with no agents unit,
  *   are kit-agents' test: `packages/kit-agents/tests/config/agent-directory.test.ts`);
  * - a source scan: no file under `services/agents/` but `registry.ts` (and the app-owned
- *   `examples/`), none under `workflows/`, and none under `plugins/api/` but the shell barrel
- *   (`index.ts`, for the zero-context plugin API members) imports the registry — statically, by
- *   type or at call time.
+ *   `examples/`), none under `workflows/`, and none under `plugins/api/` imports the registry —
+ *   statically, by type or at call time. The barrel's zero-context members read the app's unit
+ *   list (`units/app-units`), as every other context does.
  */
 import { readdirSync, readFileSync, statSync } from 'node:fs'
 import path from 'node:path'
@@ -33,7 +33,7 @@ const REGISTRY = path.join(SRC, 'api/services/agents/registry.ts')
 const BARREL = path.join(SRC, 'plugins/api/index.ts')
 
 /** Each allowed importer of the registry, with why. Nothing else under the trees scanned may. */
-const ALLOWED = new Map([[BARREL, 'the shell barrel: the zero-context plugin API members']])
+const ALLOWED = new Map<string, string>()
 
 /** Absolute paths of a kit folder's files (`packages/kit-tools/src/repository/kit-files.mjs`), in place or moved. */
 const kitTree = (key: string | string[]) =>
@@ -79,10 +79,11 @@ describe('the agent registry stays the app’s', () => {
       path.join(REPO, kitFile('kit-agents/runtime/internal/agent-run-body'))
     )
     expect(scanned).toContain(BARREL)
-    expect(importsRegistry(BARREL)).toBe(true)
+    // The scan sees an import of it where there is one: the app's composition imports it.
+    expect(importsRegistry(path.join(SRC, 'kit.ts'))).toBe(true)
   })
 
-  it('is imported by no agent service, no Workflow module and no plugin API module but the barrel', () => {
+  it('is imported by no agent service, no Workflow module and no plugin API module', () => {
     const offenders = scanned
       .filter(f => !ALLOWED.has(f) && importsRegistry(f))
       .map(f => path.relative(REPO, f))

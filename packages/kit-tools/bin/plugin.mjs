@@ -153,6 +153,7 @@ import {
   workerExportNames,
 } from '../src/plugins/internal/plugin-lib.mjs'
 import {
+  appWrittenAdvice,
   deprecatedUses,
   hashDrift,
   missingFrom,
@@ -2719,6 +2720,9 @@ function hostSkillDirs() {
  *    is what will turn the warning into a pass or a failure.
  * 4. **Deprecations** (`deprecatedUses`), by name over the derived `uses`, hashes or not: each
  *    deprecated row the source uses WARNS with its replacement; never a failure.
+ * 5. **App-written members** (`APP_WRITTEN_MEMBERS`): each one the source uses WARNS
+ *    (`app-written`) with the kit-package form a sealed plugin calls instead, in place of its
+ *    `deprecated` warning; never a failure while the old forms ship.
  */
 function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }) {
   const id = s.id
@@ -2784,10 +2788,29 @@ function checkUses(s, anchor, anchorSource, { add, notes, ledger, pluginLedger }
     })
   }
 
+  // A member the APP writes (`APP_WRITTEN_MEMBERS`) WARNS with the kit-package form that replaces
+  // it: a sealed plugin package cannot import an app file. Read from the source, ledger or not, so
+  // a copy (which has no ledger) is told too; it stands in for that member's `deprecated` row.
+  const appWritten = new Set()
+  for (const [entry, names] of Object.entries(derived ?? {})) {
+    for (const symbol of names ?? []) {
+      const advice = appWrittenAdvice(entry, symbol)
+      if (!advice) continue
+      appWritten.add(`${entry}#${symbol}`)
+      add('warn', `${id}:app-written:${entry}:${symbol}`, {
+        file: s.anchor,
+        line: usesLine,
+        problem: `uses ${symbol} from ${entry}, which the app writes: a plugin package cannot import it`,
+        fix: advice,
+      })
+    }
+  }
+
   // A deprecated row the source uses WARNS, by name, whether or not the manifest recorded hashes
   // (every plugin published before they were recorded included). Never a failure: a deprecated
   // form keeps working until the release that removes it.
   for (const d of deprecatedUses(derived, pluginLedger)) {
+    if (appWritten.has(`${d.entry}#${d.symbol}`)) continue
     add('warn', `${id}:deprecated:${d.entry}:${d.symbol}`, {
       file: s.anchor,
       line: usesLine,

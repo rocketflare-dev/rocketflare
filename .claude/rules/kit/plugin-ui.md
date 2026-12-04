@@ -48,9 +48,13 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
   `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.
 - **`extensions`** on `UiPlugin` is the browser's cross-plugin registry (plain data — it ships in the
-  main bundle); the key's owner reads `uiExtensions(key)` from `@/plugins/api/ui` and narrows it.
-- **`listAgents()`** (`@/plugins/api`) is the agent catalogue (`{ key, title, description }`) for a
-  plugin that searches agents; guard it with `read AgentRun` yourself.
+  main bundle); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
+  name a contributor that does not parse) from `@/plugins/api/ui` where the component renders, and
+  narrows it. The plain functions `uiExtensions(key)` / `uiExtensionSources(key)` are the app's,
+  deprecated: a plugin package cannot import them.
+- **`listAgents(ctx)`** (`@rocketflare/kit-sdk/ai`, on the server) is the agent catalogue (`{ key,
+  title, description }`) for a plugin that searches agents; guard it with `read AgentRun` yourself.
+  The no-argument `listAgents()` on `@/plugins/api` is the app's, deprecated.
 - A route's guard, its nav item's and its `homeLinks` entry's are ONE const declared beside them
   (`EXAMPLE_FEATURE_GUARD`), so no link points at a page its reader cannot open. `homeLinks` go
   AHEAD of the core Home links, un-deduplicated.

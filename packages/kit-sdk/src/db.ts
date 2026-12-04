@@ -12,6 +12,7 @@
  * barrel. They live at `apps/web/src/db/schema/kit.ts` — beside `rls.ts`, below the barrel.
  */
 
+import type { RegisteredSchema } from '@rocketflare/kit-core/db/client'
 import type { Tenant } from '@rocketflare/kit-core/schema'
 import type { PluginContext } from './types'
 
@@ -36,6 +37,23 @@ export { affected, isUniqueViolation, pgErrorCode, rows } from '@rocketflare/kit
  */
 export { containsPattern, escapeLike, prefixPattern } from '@rocketflare/kit-core/db/internal/like'
 export type { Tenant } from '@rocketflare/kit-core/schema'
+
+/** The merged drizzle schema: every kit table AND every installed unit's (`allTables`). */
+export type AllTables = RegisteredSchema
+
+/**
+ * The whole schema namespace the database handle was opened over, for a library that takes one
+ * (drizzle-cube's `createCubeApp({ schema })`), or a kit table no schema symbol names
+ * (`allTables(ctx.db).featureFlags`). Any context's `db` (or a hook's, or a transaction's) will do.
+ *
+ * **Know what you are taking on.** This is not "your tables": it is every table in the app, the
+ * kit's and every other installed unit's, and its shape changes when somebody installs a plugin
+ * you have never heard of. Build nothing that assumes a name you did not declare. A query over it
+ * has no tenant predicate unless you add one. Your own tables come from your own schema module.
+ */
+export function allTables(db: { readonly _: { readonly fullSchema: AllTables } }): AllTables {
+  return db._.fullSchema
+}
 
 /**
  * A lifecycle hook: `onTenantCreated`, `onTenantDeleted`, `seed`, `seedDemo`.

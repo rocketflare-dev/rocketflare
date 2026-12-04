@@ -13,7 +13,10 @@ import {
 } from '@rocketflare/kit-testkit/integration'
 import { render, screen, within } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { useUiExtensions } from '../../src/components/plugins/plugin-extensions'
+import {
+  useUiExtensionSources,
+  useUiExtensions,
+} from '../../src/components/plugins/plugin-extensions'
 import SideNav from '../../src/components/shell/SideNav'
 import type { NavGuard } from '../../src/hooks/useNavGuard'
 import {
@@ -166,7 +169,12 @@ describe('the provider', () => {
 })
 
 function ExtensionsProbe() {
-  return <output data-testid="ext">{useUiExtensions('k').join(',')}</output>
+  return (
+    <>
+      <output data-testid="ext">{useUiExtensions('k').join(',')}</output>
+      <output data-testid="ext-sources">{useUiExtensionSources('k').join(',')}</output>
+    </>
+  )
 }
 
 describe('the kit chrome over a fixture assembly', () => {
@@ -211,10 +219,12 @@ describe('the kit chrome over a fixture assembly', () => {
       kitUi: testKitUi({
         units: [
           unit('a', { extensions: { k: ['a1'] } }),
+          unit('quiet'),
           unit('b', { extensions: { k: ['b1', 'b2'] } }),
         ],
       }),
     })
     expect(screen.getByTestId('ext')).toHaveTextContent('a1,b1,b2')
+    expect(screen.getByTestId('ext-sources')).toHaveTextContent('a,b')
   })
 })

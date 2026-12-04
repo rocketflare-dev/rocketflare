@@ -25,7 +25,6 @@
 import {
   type AgentContext,
   type AgentDefinition,
-  type AgentDirectory,
   type AgentInterruptAnswer,
   type AgentInterruptAsk,
   agentDefinitions,
@@ -50,8 +49,13 @@ import { noRequesterUrls } from '@rocketflare/kit-ai/tool-loop/internal/requeste
 import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
 import type { PromptKey } from '@rocketflare/kit-contracts/ai/prompts'
 import type { MembershipRole } from '@rocketflare/kit-contracts/org/tenants'
-import type { AgentKey, RunSubject } from '@rocketflare/kit-contracts/registry/agents'
+import type {
+  AgentKey,
+  BindableAgent,
+  RunSubject,
+} from '@rocketflare/kit-contracts/registry/agents'
 import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
+import type { EventName } from '@rocketflare/kit-core/events/registry'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
@@ -144,6 +148,8 @@ export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units' |
   contracts?: CoreAgentToolContext['contracts']
 }
 export type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
+/** One agent an event can start, as an agent picker lists it (`listBindableAgents`). */
+export type { BindableAgent }
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
 /** Ledger one model call (`ai_usage`). `feature` is `<plugin id>:<what>` or `agent:<key>`. */
 /** 503 `ai_not_configured` — throw it BEFORE any row is written or any stream opens. */
@@ -161,6 +167,12 @@ export interface ToolCtx {
   db: Database
   config: PluginConfig
   env: PluginBindings
+  /**
+   * The capabilities a tool runs on, the run's own: its hosted models (`ai`) and its storage. What
+   * the kit's functions that take a context read (`searchKnowledge(ctx, …)` from a tool). Never one
+   * rebuilt from `env`.
+   */
+  platform: Pick<PluginPlatform, 'ai' | 'storage'>
   scope: AccessScope
   /** The run's tenant — `scope.tenantId`, surfaced because every query needs it. */
   tenantId: string
@@ -230,14 +242,32 @@ function once<T>(read: () => Promise<T>): () => Promise<T> {
 }
 
 /**
- * Adapt the runtime's tool context. The only place a plugin's tools name a core internal. The
- * context must carry its `platform`: `toolCtx` from `@/plugins/api` fills a hand-built one's.
+ * The context with its host parts, or a throw naming the fix: a context the kit builds always
+ * carries them, and a test builds one with `makeAgentToolContext` (`@testkit/unit`).
  */
-export function toolCtx(ctx: CoreAgentToolContext): ToolCtx {
+function hosted(ctx: AgentToolContext): CoreAgentToolContext {
+  const { platform, units, contracts } = ctx
+  if (!platform || !units || !contracts) {
+    throw new Error(
+      'toolCtx: this tool context carries no platform, units or contracts. The kit builds every ' +
+        'tool context with them; a test builds one with makeAgentToolContext (@testkit/unit).'
+    )
+  }
+  return { ...ctx, platform, units, contracts }
+}
+
+/**
+ * Adapt the runtime's tool context. The only place a plugin's tools name a core internal. The
+ * context must carry its `platform`, `units` and `contracts`, as every context the kit builds
+ * does (and the testkit's `makeAgentToolContext`); one without them is refused.
+ */
+export function toolCtx(raw: AgentToolContext): ToolCtx {
+  const ctx = hosted(raw)
   return {
     db: ctx.db,
     config: ctx.cfg,
     env: ctx.env as PluginBindings,
+    platform: ctx.platform,
     scope: ctx.scope,
     tenantId: ctx.scope.tenantId,
     can: ctx.can ?? (() => false),
@@ -438,10 +468,26 @@ export type PluginStructuredOptions<T> = Omit<
 interface AgentCtxOptions {
   /**
    * The admission for a context that carries none (`ctx.admission` is not one the runtime built):
-   * a real judgement of the loop's tools, never an open one. Without it such a loop is refused
-   * (`tool_loop_unadmitted`). The app's `agentCtx` (`@/plugins/api`) supplies it.
+   * a real judgement of the loop's tools, never an open one. Absent, it is the kit's own judgement
+   * of a loop outside the runtime over the context's agents (`ctx.units`): the trifecta refused,
+   * the organisation's autonomy limit applied, every call audited. A context with no units has no
+   * agents to judge by, and its loop is refused (`tool_loop_unadmitted`).
    */
   admitOutsideRuntime?: () => Promise<ToolLoopAdmission>
+}
+
+/**
+ * The kit's judgement of a tool loop run outside the agent runtime (a test calling an agent's
+ * `run` itself): the same rules a run's admission applies, over the agents in the context's units.
+ * Loaded at call time, as `@/plugins/api` always loaded it: the governance module reads the agent
+ * registry, which must stay off this module's load path.
+ */
+async function admitOutsideRuntime<Input>(ctx: AgentContext<Input>): Promise<ToolLoopAdmission> {
+  const [{ admissionOutsideRuntime }, { agentDirectoryOf }] = await Promise.all([
+    import('@rocketflare/kit-agents/governance/loop-admission'),
+    import('@rocketflare/kit-agents/unit'),
+  ])
+  return admissionOutsideRuntime(ctx, agentDirectoryOf(ctx.units))
 }
 
 /**
@@ -459,8 +505,10 @@ export function agentCtx<Input>(
   // of the loop, or none at all, which `runToolLoop` refuses before anything runs.
   const admission = async (): Promise<ToolLoopAdmission> => {
     const given: unknown = ctx.admission
-    if (ToolLoopAdmission.is(given) || !options.admitOutsideRuntime) return ctx.admission
-    return options.admitOutsideRuntime()
+    if (ToolLoopAdmission.is(given)) return ctx.admission
+    if (options.admitOutsideRuntime) return options.admitOutsideRuntime()
+    // No units, no agents to judge by: no admission, which `runToolLoop` refuses.
+    return (ctx as Partial<AgentContext<Input>>).units ? admitOutsideRuntime(ctx) : ctx.admission
   }
   return {
     db: ctx.db,
@@ -521,7 +569,7 @@ export function agentCtx<Input>(
  * explains: `@rocketflare/kit-ai/models/internal/resolve` reads the prompt registry, which reads
  * the plugin barrel.
  */
-export async function chatModelAvailableWith(
+export async function chatModelAvailable(
   ctx: Pick<PluginContext, 'db' | 'config'> & { platform: Pick<PluginPlatform, 'ai'> },
   tenantId: string,
   promptKey: string
@@ -532,8 +580,9 @@ export async function chatModelAvailableWith(
 }
 
 /**
- * What `chatModelAvailable` reads of its context: as `searchKnowledge`'s (`./knowledge`), its own
- * `platform` when the kit built it, the app's in its place when a plugin assembled it by hand.
+ * What the app's deprecated `chatModelAvailable` (`@/plugins/api`) reads of its context: its own
+ * `platform` when the kit built it, the app's in its place when a plugin assembled it by hand. The
+ * form here takes a context that carries `platform`.
  */
 export type ChatModelContext = Pick<PluginContext, 'db' | 'config' | 'env'> &
   Partial<Pick<PluginContext, 'platform'>>
@@ -549,15 +598,33 @@ export interface AgentSummary {
 }
 
 /**
- * Every agent of a directory — the kit's and every installed plugin's — as `{ key, title,
- * description }`, the same catalogue `GET /api/agents` serves. Published as `listAgents()` by the
- * shell barrel (`apps/web/src/plugins/api/index.ts`), which hands it the app's directory; the
- * caller decides who may see it (`read AgentRun` is the kit's guard).
+ * Every agent of the app — the kit's and every installed unit's — as `{ key, title, description }`,
+ * the same catalogue `GET /api/agents` serves, read from the context's units. The caller decides
+ * who may see it (`read AgentRun` is the kit's guard).
  */
-export function listAgentsIn(agents: AgentDirectory): readonly AgentSummary[] {
-  return agentDefinitions(agents).map(({ meta }) => ({
+export async function listAgents(
+  ctx: Pick<PluginContext, 'units'>
+): Promise<readonly AgentSummary[]> {
+  const { agentDirectoryOf } = await import('@rocketflare/kit-agents/unit')
+  return agentDefinitions(agentDirectoryOf(ctx.units)).map(({ meta }) => ({
     key: meta.key,
     title: meta.title,
     description: meta.description,
   }))
+}
+
+/**
+ * The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker
+ * lists — read from the context's units. The same list for every tenant: agents are code. A
+ * browser reads it through `GET /api/agents/bindable?event=` (`read AgentRun`), which answers this.
+ */
+export async function listBindableAgents(
+  ctx: Pick<PluginContext, 'units'>,
+  event: EventName | string
+): Promise<BindableAgent[]> {
+  const [{ bindableAgents }, { agentDirectoryOf }] = await Promise.all([
+    import('@rocketflare/kit-agents/runs/triggers'),
+    import('@rocketflare/kit-agents/unit'),
+  ])
+  return bindableAgents(event, agentDirectoryOf(ctx.units))
 }

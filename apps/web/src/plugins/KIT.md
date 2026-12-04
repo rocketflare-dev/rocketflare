@@ -36,8 +36,8 @@ defines a table in a domain's namespace. A reader takes the server list as a req
 argument (`unitsOf(c)` on a request, `ctx.units` elsewhere — a plugin context carries it as
 `PluginContext.units`), the UI reads the assembly's units (`useKitUi().units`, `kitUi.units`); a new registry does the same, never the plugin barrel.
 The closed sets (job variants, agent keys, flags) come the same way, as `PluginContext.contracts`
-(`contractsOf(c)` on a request); a context a plugin builds by hand without it gets the app's from
-the `@/plugins/api` wrappers, as it gets `platform` and `units`.
+(`contractsOf(c)` on a request); a context a plugin builds by hand without them is refused by the
+kit-sdk forms (the deprecated `@/plugins/api` wrappers still fill in the app's).
 
 ## Boundaries — what a plugin imports, and what it may never do
 
@@ -58,12 +58,26 @@ the `@/plugins/api` wrappers, as it gets `platform` and `units`.
   `enqueue`, `storage()`, `nudge` and the helpers use, never `env` — `ctx.env` is for the plugin's
   own bindings. The plugin SDK is the sealed package `@rocketflare/kit-sdk`
   (`packages/kit-sdk/README.md`), which imports nothing from `@rocketflare/kit-platform-cloudflare`;
-  `api/index.ts`, `api/peers.ts` and `api/ui.ts` here are the app's, over it (the env-taking `createStepRealtimeFor`
-  and `workflowCtx`, `listAgents`, and the platform for a context assembled by hand). A context a
-  plugin's test assembles by hand still works there: `toolCtx` supplies the platform a tool context
-  left out (`AgentToolContext.platform` is optional in the published type only, deprecated, required
-  at 1.0), and `agentCtx` judges the tool loop of an agent context with no admission exactly as the
-  runtime judges a run's (trifecta, autonomy limit, audit), never runs it open. `ctx.apiKeyId` names the API
+  `api/index.ts`, `api/peers.ts` and `api/ui.ts` here are the app's, over it.
+- **Members the APP writes are deprecated: call their kit-sdk forms**, imported from the package
+  (`@rocketflare/kit-sdk/<subpath>`, a declared entry). A plugin becomes a sealed package that can
+  import no app file, so each form takes what it needs from the context instead of the app:
+  `toolCtx`, `agentCtx` (`/ai`), `publicCtx`, `memberCan` (`/public`), `identityFor`,
+  `provisionFor` (`/identity`), `ingestDocument`, `ingestDocumentFile`, `deleteIngestedDocument`,
+  `ingestPlatformDocument`, `prunePlatformDocuments`, `searchKnowledge` (`/knowledge`) and
+  `chatModelAvailable` (`/ai`) under the same names; `listAgents(ctx)`, `listBindableAgents(ctx,
+  event)` (`/ai`), `extensions(ctx, key)`, `extensionSources(ctx, key)` (`/units`), `allTables(ctx.db)`
+  (`/db`), `stepRealtime(ctx.platform.realtime)` for `createStepRealtimeFor(env)`, and on a page the
+  hooks `useUiExtensions(key)`, `useUiExtensionSources(key)`, `useNavigationEntries()`
+  (`/ui-kit`). `pnpm plugin check` warns `app-written` for each old one a plugin imports, naming
+  its form; `APP_WRITTEN_MEMBERS` (`@rocketflare/kit-tools/plugins/internal/surface`) is the list.
+  The old forms differ in one way: a context a test assembled by hand (`{ db, cfg, env, scope }`)
+  gets the app's platform, units and contracts there, and the forms refuse it (build it with
+  `makeAgentToolContext` / `makeJobCtx`). `agentCtx` judges the loop of a context the runtime did
+  not build as the runtime judges a run's (trifecta, autonomy limit, audit), never runs it open.
+  `workflowCtx(step, env, config, logger)` stays the app's: a Workflow class is built outside any
+  context, so a plugin package exports a class factory the app's worker barrel calls with `kit`.
+- `ctx.apiKeyId` names the API
   key a Bearer request came in on (`null` for a browser session; never the secret) — key a
   per-client limit or audit line on it, because `ctx.userId` is the key's CREATOR and every key
   one person made shares it.

@@ -28,13 +28,16 @@
  * `subject` is namespaced by the plugin: `demo|<email>`. A plugin with several connections makes it
  * `<connectionId>|<nameId>`, because two identity providers may both call somebody `jane`.
  */
+
+import { identityFor } from '@rocketflare/kit-sdk/identity'
+import { publicCtx } from '@rocketflare/kit-sdk/public'
 import {
   EXAMPLE_FEATURE_FLAG,
   EXAMPLE_FEATURE_ID,
 } from '@rocketflare/shared/plugins/example-feature/index'
 import { z } from 'zod'
 import type { IdpAppRole, PublicCtx } from '@/plugins/api'
-import { createRouter, identityFor, publicCtx, signState, verifyState } from '@/plugins/api'
+import { createRouter, signState, verifyState } from '@/plugins/api'
 import { EXAMPLE_SSO_PURPOSE, EXAMPLE_SSO_TTL_SECONDS } from '../public'
 
 /**

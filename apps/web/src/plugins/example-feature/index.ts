@@ -18,6 +18,7 @@
  * injected context.*
  */
 
+import { toolCtx } from '@rocketflare/kit-sdk/ai'
 import {
   EXAMPLE_FEATURE_FLAG,
   EXAMPLE_NOTE_STATS_AGENT,
@@ -27,7 +28,7 @@ import {
   exampleFeatureShared,
 } from '@rocketflare/shared/plugins/example-feature/index'
 import type { ServerPlugin } from '@/plugins/api'
-import { requireFeature, toolCtx } from '@/plugins/api'
+import { requireFeature } from '@/plugins/api'
 import { exampleNoteStatsAgent, exampleNoteStatsPrompt } from './agents/note-stats'
 // The routes are scaffold, reached through their one mount; everything else here is engine.
 import { exampleFeaturePublicRouter, exampleFeatureRouter } from './api/mount'

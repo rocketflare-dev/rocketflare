@@ -28,7 +28,7 @@ export const ENTRY_ROLES = {
   '@/plugins/api':
     'The server surface: the context family, and the types a plugin must be able to name.',
   '@/plugins/api/peers':
-    'The two escape hatches that read the whole installed set. Not on the barrel, on purpose.',
+    'The two escape hatches that read the whole installed set, deprecated: their forms take the context (`@rocketflare/kit-sdk/units`, `@rocketflare/kit-sdk/db`).',
   '@/plugins/api/ui-wiring':
     "The only host module a plugin's `ui/index.ts` may import — it ships in the main bundle.",
   '@/plugins/api/ui': 'Components and hooks, for a lazy PAGE. Never for the UI entry.',

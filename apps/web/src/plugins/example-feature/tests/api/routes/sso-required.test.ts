@@ -5,10 +5,11 @@
  * enforcement points, the throwing policy and the break-glass are the kit's to prove, with
  * fixtures, in `tests/api/auth-sso-required.test.ts`.
  */
+
+import { allTables } from '@rocketflare/kit-sdk/db'
 import { createTestUser, json, request, setupTestDatabase, uniqueId } from '@testkit/integration'
 import { eq } from 'drizzle-orm'
 import { describe, expect, it } from 'vitest'
-import { allTables } from '@/plugins/api/peers'
 
 const db = setupTestDatabase()
 
@@ -25,7 +26,7 @@ describe('example ssoPolicy', () => {
     const email = requiredEmail()
     const res = await request('/auth/magic-link/request', { method: 'POST' }, { json: { email } })
     expect(res.status).toBe(202)
-    const { magicLinkTokens } = allTables()
+    const { magicLinkTokens } = allTables(db)
     expect(
       await db.select().from(magicLinkTokens).where(eq(magicLinkTokens.email, email))
     ).toHaveLength(0)

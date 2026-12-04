@@ -14,10 +14,10 @@
  * not a hook.
  */
 
+import { allTables } from '@rocketflare/kit-sdk/db'
 import { EXAMPLE_FEATURE_FLAG } from '@rocketflare/shared/plugins/example-feature/index'
 import { eq } from 'drizzle-orm'
 import type { HookCtx, SeedCtx } from '@/plugins/api'
-import { allTables } from '@/plugins/api/peers'
 import { exampleNotes } from '../db/schema'
 
 /**
@@ -49,12 +49,11 @@ export async function onTenantCreated({ db, tenantId, features }: HookCtx): Prom
  *
  * The flag row belongs to whatever SHIPS the flag, which is this plugin: an app with this plugin
  * removed must not seed state for a key no code reads. `feature_flags` is a CORE table, though,
- * so it is reached through `allTables()` — the declared way to name the merged schema — and
- * **called inside the function rather than at module scope**, because that module reads the plugin
- * barrel and a module-scope call closes the cycle with one side still `undefined`.
+ * so it is reached through `allTables(ctx.db)`: every table the handle was opened over, the
+ * declared way to name the merged schema.
  */
 export async function seedDemo(ctx: SeedCtx): Promise<void> {
-  const { featureFlags } = allTables()
+  const { featureFlags } = allTables(ctx.db)
   await ctx.db
     .insert(exampleNotes)
     .values([

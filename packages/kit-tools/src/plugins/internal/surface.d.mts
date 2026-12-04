@@ -119,6 +119,22 @@ export interface PublishedCrossing {
   through: string
   reason: string
 }
+export interface AppWrittenMember {
+  /** `<package subpath>#<name>` of the kit-package form, or null for a member only the app builds. */
+  form: string | null
+  /** How the form is called, for the message. */
+  call?: string
+  /** What else the caller must know (the context it needs), for the message. */
+  note?: string
+  /** How a sealed plugin receives a member with no form. */
+  reason?: string
+}
+export const APP_WRITTEN_MEMBERS: Readonly<Record<string, AppWrittenMember>>
+export function appWrittenAdvice(
+  entry: string,
+  symbol: string,
+  members?: Readonly<Record<string, AppWrittenMember>>
+): string | null
 export const PUBLISHED_PLUGIN_CROSSINGS: readonly PublishedCrossing[]
 /** The recorded crossing covering `pluginId` at `version` reaching `target`, or null. */
 export function recordedCrossing(

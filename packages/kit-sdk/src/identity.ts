@@ -47,9 +47,9 @@
  * `@rocketflare/kit-core/identity/sign-in/sso-policy`): `signIn` for an address some plugin's
  * connection claims passes only when THIS plugin is one of the claimers; another plugin's IdP
  * asserting it is refused with `sso_required`, exactly like the kit's own methods. The policy
- * arrives as a value, the `SsoCheck` the caller binds to the app's unit list (the app's
- * `@/plugins/api` barrel binds it from `units/sso.ts`, as the sign-in routes do): this module never
- * imports the unit list. `provisionFor` mints no session and is not checked.
+ * runs over the request's own unit list (`kit.units`, as the sign-in routes run it), or over an
+ * `SsoCheck` the caller passes: this module never imports a unit list. `provisionFor` mints no
+ * session and is not checked.
  */
 
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -84,6 +84,7 @@ import {
 } from '@rocketflare/kit-core/identity/sign-in/internal/login-redirects'
 import { establishSession, loginRequestMeta } from '@rocketflare/kit-core/identity/sign-in/login'
 import {
+  evaluateSsoPolicyForAll,
   type SsoCheck,
   ssoAllows,
   ssoRequiredLoginPath,
@@ -525,15 +526,26 @@ export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvis
 
 /**
  * Both halves, bound to this request and this plugin's namespace. `sso` answers the "SSO
- * required" question for the addresses a sign-in involves, bound to the app's unit list; it is
- * required, so no caller can sign anybody in without asking it.
+ * required" question for the addresses a sign-in involves; absent, it is the policy of every
+ * plugin and domain on the request's unit list, as the kit's own sign-in routes ask it. Either
+ * way, no caller can sign anybody in without asking it.
  */
-export function identityFor(c: AppContext, pluginId: string, sso: SsoCheck): PluginIdentity {
+export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): PluginIdentity {
   const db = c.get('db')
   const config = c.get('config')
   const logger = c.get('logger')
   const provider = providerKeyOf(pluginId)
   const host = hostOf(c)
+  const ssoCheck: SsoCheck =
+    sso ??
+    (emails =>
+      evaluateSsoPolicyForAll(
+        host.units.filter((u): u is typeof u & { shared: { id: string } } => 'shared' in u),
+        db,
+        config,
+        emails,
+        logger
+      ))
   const provision = provisionFor(
     {
       db,
@@ -585,7 +597,7 @@ export function identityFor(c: AppContext, pluginId: string, sso: SsoCheck): Plu
       let user = await userBySubject(db, provider, input.subject)
       if (user?.blockedAt) return refuse('blocked')
       // SSO required: only a plugin that claims the address may sign it in.
-      const decision = await sso([input.email, user?.email])
+      const decision = await ssoCheck([input.email, user?.email])
       if (!ssoAllows(decision, { pluginId, connectionId: input.connectionId })) {
         logger.warn({ plugin: pluginId }, 'identity.signIn: another connection requires SSO here')
         const returnUrl = safeRedirectPath(input.redirectTo)

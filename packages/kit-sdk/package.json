@@ -30,6 +30,7 @@
     "./types": "./src/types.ts",
     "./ui-kit": "./src/ui-kit.ts",
     "./ui-wiring": "./src/ui-wiring.ts",
+    "./units": "./src/units.ts",
     "./upload-targets": "./src/upload-targets.ts",
     "./uploads": "./src/uploads.ts",
     "./workflow": "./src/workflow.ts"

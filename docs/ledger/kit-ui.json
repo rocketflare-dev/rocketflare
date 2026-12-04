@@ -134,6 +134,7 @@
     "kit-ui/./components/plugins/PluginHomeCards#pluginHomeCards": { "kind": "function", "tier": "public", "hash": "64b033e4766e", "refs": ["HomeCardsUnit","PluginHomeCard"] },
     "kit-ui/./components/plugins/plugin-extensions#uiExtensionSourcesOf": { "kind": "function", "tier": "public", "hash": "a8657581d9f9", "refs": ["KitUiUnit"] },
     "kit-ui/./components/plugins/plugin-extensions#uiExtensionsOf": { "kind": "function", "tier": "public", "hash": "fea6067eb830", "refs": ["KitUiUnit"] },
+    "kit-ui/./components/plugins/plugin-extensions#useUiExtensionSources": { "kind": "function", "tier": "public", "hash": "c477ffb7e632", "refs": [] },
     "kit-ui/./components/plugins/plugin-extensions#useUiExtensions": { "kind": "function", "tier": "public", "hash": "157def773a7c", "refs": [] },
     "kit-ui/./components/plugins/plugin-slots#HeaderSlotUnit": { "kind": "interface", "tier": "public", "hash": "baf59bb0f4f3", "refs": ["PluginHeaderItem"] },
     "kit-ui/./components/plugins/plugin-slots#HomeCardsUnit": { "kind": "interface", "tier": "public", "hash": "b2b389fb118a", "refs": ["PluginHomeCard"] },

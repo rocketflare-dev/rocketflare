@@ -68,8 +68,8 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Read or write who may see a row | `RequestCtx.visibility` | `@/plugins/api` |
 | Read the reader’s groups and their types | `RequestCtx.groups` | `@/plugins/api` |
 | Escape a handler with a snapshot | `RequestCtx.detached` | `@/plugins/api` |
-| Read what other plugins contributed | `extensions` | `@/plugins/api/peers` |
-| Hand a library the whole schema | `allTables` | `@/plugins/api/peers` |
+| Read what other plugins contributed (deprecated: `extensions(ctx, key)` from `@rocketflare/kit-sdk/units`) | `extensions` | `@/plugins/api/peers` |
+| Hand a library the whole schema (deprecated: `allTables(ctx.db)` from `@rocketflare/kit-sdk/db`) | `allTables` | `@/plugins/api/peers` |
 | Declare a tenant-scoped table | `tenantRef` | `@/db/schema/kit` |
 | Give a table its RLS policy | `tenantIsolation` | `@/db/schema/kit` |
 | Add a nav item and a route | `UiPlugin` | `@/plugins/types` |
@@ -83,6 +83,19 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Prove a cron task is dispatched | `runCron(cron, env, ctx, { unit: '<id>', tenants: [tenant.id] })` (was `dispatchScheduled`, kept as a deprecated alias) | `@testkit/integration` |
 | Build a fake request context | `makeRequestCtx` | `@testkit/unit` |
 | Assert only your own entries in a shared registry | `expectOwnContributions` | `@testkit/unit` |
+
+**Members the app writes have kit-sdk forms; call those.** A plugin is moving to a sealed package
+that imports no app file, so the members of `@/plugins/api` (and `peers`, `ui`) the APP defines
+are deprecated in favour of forms in `@rocketflare/kit-sdk/<subpath>` that take the context:
+`toolCtx`, `agentCtx`, `chatModelAvailable`, `listAgents(ctx)`, `listBindableAgents(ctx, event)`
+(`/ai`); `publicCtx`, `memberCan` (`/public`); `identityFor`, `provisionFor` (`/identity`); the
+knowledge writes and `searchKnowledge` (`/knowledge`); `extensions(ctx, key)`,
+`extensionSources(ctx, key)` (`/units`); `allTables(ctx.db)` (`/db`);
+`stepRealtime(ctx.platform.realtime)` (`/realtime-step`); `useUiExtensions`,
+`useUiExtensionSources`, `useNavigationEntries` (`/ui-kit`). `pnpm plugin check` warns
+`app-written` for each old one still imported, naming its form. The forms refuse a context a test
+assembled by hand without `platform`, `units` and `contracts`: build it with `@testkit/unit`.
+`workflowCtx` stays the app's (a Workflow class is built outside any context).
 
 ## Exit codes (`pnpm plugin --help` is authoritative)
 
@@ -566,7 +579,7 @@ calls another plugin, and never starts an agent it does not own by key from a re
   input })]` — no handler needed.
 - **A picker** ("On submit, start …"): the agent opts in with `bindable: [eventBinding(event,
   { input })]`; the editor lists choices from `GET /api/agents/bindable?event=` (or
-  `listBindableAgents`); the emitting plugin's own handler reads the STORED choice and calls
+  `listBindableAgents(ctx, event)` from `@rocketflare/kit-sdk/ai`); the emitting plugin's own handler reads the STORED choice and calls
   `eventCtx(ctx).startBoundAgent(key)`, which re-checks the opt-in (403 `agent_not_bindable`).
 - **Test** with `deliverEvents(env, db)` from `@testkit/integration` after the emitting request.
   Worked example: `apps/web/src/plugins/example-feature/events/` and `agents/note-stats.ts`.

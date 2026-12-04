@@ -562,7 +562,7 @@ that touches a tenant's data with no actor fails; never add it to the baseline. 
 `ACTOR_EXEMPT` entry in `scripts/lib/kit-actor-rule.mjs` with a kind the checker confirms:
 `deprecated` (the function carries `@deprecated`), `read-only` (its body writes nothing) or
 `by-design` (a reason in words). Eight today: `recordActivity` (deprecated); `notify`,
-`notifyMany`, `recordUsage`, `ingestText` (by design); `requireUnitOn`, `chatModelAvailableWith`
+`notifyMany`, `recordUsage`, `ingestText` (by design); `requireUnitOn`, `chatModelAvailable`
 and the barrel's `chatModelAvailable` (read-only). An exemption that no longer exempts anything
 fails. `pnpm kit:ledger --actors` prints the whole measure, the tiers the rule does not judge
 included.

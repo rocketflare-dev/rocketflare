@@ -7,20 +7,16 @@
  * here. The enforcement rule in `packages/kit-testkit/src/fixtures/plugins.ts` is the sentence this file makes true:
  * *a plugin imports only from declared entries, and receives everything else as injected context.*
  *
- * **This file is the APP's (shell), over the plugin SDK** (every other `plugins/api/*` file, whose
- * members it re-exports unchanged). What is written here needs something only the app has: its
- * agents (`listAgents`), and its choice of runtime — `createStepRealtimeFor(env)` and
- * `workflowCtx(step, env, …)` take Cloudflare's objects, and `searchKnowledge` /
- * `chatModelAvailable` accept a context a plugin assembled by hand from `db`, `config` and `env`,
- * which carries no `platform`, so the app's is built for it. A context the kit built carries its
- * own `platform` (the one its invocation holds) and is used as it is.
+ * **This file is the APP's (shell), over the plugin SDK** (`@rocketflare/kit-sdk`, whose members it
+ * re-exports unchanged). What is written here (at the end) is deprecated, each member naming its
+ * form in a kit package, but `workflowCtx`, which only the app's assembly can build.
  *
  * **Three things are deliberately NOT here.**
  *
- * - `./peers` — `extensions()` and `allTables()` read the whole installed set, which means this
- *   module would read the plugin barrel, which every plugin imports. Keeping it out means the
- *   common path is acyclic; importing it is then a deliberate act with its own file to explain
- *   itself.
+ * - `./peers` — the deprecated `extensions(key)` and `allTables()` read the whole installed set,
+ *   which means this module would read the plugin barrel, which every plugin imports. Their forms
+ *   read the context instead: `extensions(ctx, key)` (`@rocketflare/kit-sdk/units`) and
+ *   `allTables(ctx.db)` (`@rocketflare/kit-sdk/db`).
  * - `./ui` and `./ui-wiring` — React. A plugin's server half must never pull the browser half into
  *   the Worker bundle, and the two UI halves are separately importable for a reason of their own
  *   (one ships in the main bundle, one must not).
@@ -62,6 +58,7 @@ export type {
   AgentInterruptAsk,
   AgentSummary,
   AgentToolContext,
+  BindableAgent,
   ChatMessage,
   ChatModelContext,
   Decision,
@@ -325,19 +322,20 @@ export type {
 } from '@rocketflare/kit-sdk/uploads'
 export type { StepCtx, StepOptions, WorkflowCtx } from '@rocketflare/kit-sdk/workflow'
 export { DuplicateStepNameError } from '@rocketflare/kit-sdk/workflow'
-export type { BindableAgent } from '@rocketflare/shared/ai/agents'
 
 // ---- The app's own members --------------------------------------------------------------------
 //
-// Imported here, after every re-export above, for the same reason: `./identity` reaches the barrel,
-// so it is requested only once `./http` and `./ai` have loaded.
+// Imported here, after every re-export above, for the same reason: what they reach loads only once
+// `./http` and `./ai` have.
+//
+// Each member below but `workflowCtx` is DEPRECATED, and each has a form in a kit package that
+// takes what it needs from the context the plugin was handed (`@rocketflare/kit-sdk/<subpath>`,
+// named in its tag). They stay for published plugins built before those forms, and do two things
+// the forms do not: a context a plugin assembled by hand (a test's `{ db, cfg, env, scope }`) is
+// given the app's platform, units and contracts, and the ones taking no context read the app's
+// own lists. A sealed plugin package cannot import this file, so a plugin moves to the forms.
 
 import type { WorkflowStep } from 'cloudflare:workers'
-import type {
-  AgentContext,
-  AgentDirectory,
-  AnyAgentDefinition,
-} from '@rocketflare/kit-agents/definition'
 import type { EventName } from '@rocketflare/kit-core/events/registry'
 import type { AppContext } from '@rocketflare/kit-core/http/types'
 import { platformWithContracts } from '@rocketflare/kit-core/jobs/validated-jobs'
@@ -345,13 +343,16 @@ import { cloudflarePlatform } from '@rocketflare/kit-platform-cloudflare/platfor
 import { cloudflareRealtime } from '@rocketflare/kit-platform-cloudflare/realtime'
 import { cloudflareStep } from '@rocketflare/kit-platform-cloudflare/step'
 import {
+  type AgentContext,
   type AgentCtx,
   type AgentSummary,
   type AgentToolContext,
   agentCtx as agentCtxIn,
+  type BindableAgent,
   type ChatModelContext,
-  chatModelAvailableWith,
-  listAgentsIn,
+  chatModelAvailable as chatModelAvailableIn,
+  listAgents as listAgentsIn,
+  listBindableAgents as listBindableAgentsIn,
   type ToolCtx,
   toolCtx as toolCtxIn,
 } from '@rocketflare/kit-sdk/ai'
@@ -359,7 +360,7 @@ import type { Actions, Subjects } from '@rocketflare/kit-sdk/auth'
 import type { PluginIdentity, PluginProvision } from '@rocketflare/kit-sdk/identity'
 import {
   identityFor as identityForIn,
-  provisionFor as provisionForCtx,
+  provisionFor as provisionForIn,
 } from '@rocketflare/kit-sdk/identity'
 import type { CronCtx, JobCtx } from '@rocketflare/kit-sdk/jobs'
 import {
@@ -376,7 +377,7 @@ import {
   type SearchKnowledgeContext,
   type SearchKnowledgeInput,
   type SearchKnowledgeResult,
-  searchKnowledgeWith,
+  searchKnowledge as searchKnowledgeIn,
 } from '@rocketflare/kit-sdk/knowledge'
 import {
   memberCan as memberCanIn,
@@ -392,21 +393,9 @@ import type {
   PluginPlatform,
 } from '@rocketflare/kit-sdk/types'
 import { type WorkflowCtx, workflowCtxOn } from '@rocketflare/kit-sdk/workflow'
-import type { BindableAgent } from '@rocketflare/shared/ai/agents'
 import { contracts } from '@rocketflare/shared/contracts'
 import type { AppConfig } from '../../config'
 import { appEnvHost, appUnits } from '../../units/app-units'
-
-/**
- * The app's agents, for the members below that are called with no context — and so no unit list
- * to read them from (`agentDirectoryOf(ctx.units)` is how every context-carrying member reads
- * them). This module is the app's own, so it reads the app's registry; at CALL time, because the
- * registry reads the server barrel, which must stay off this module's load path
- * (`tests/config/plugin-api-load-order.test.ts`).
- */
-async function appAgentDirectory(): Promise<AgentDirectory<AnyAgentDefinition>> {
-  return (await import('../../api/services/agents/registry')).agentDirectory
-}
 
 /**
  * The app's platform over a plugin's bindings, built as the host builds every invocation's
@@ -430,9 +419,7 @@ function platformFor(ctx: {
 
 /**
  * The context itself when the kit built it; a copy carrying the app's platform, unit list and
- * contracts when a plugin assembled it by hand (a test's `{ db, config, logger, env }`), so the
- * declared functions below that read `ctx.platform`, `ctx.units` and `ctx.contracts` behave as
- * they did when they read `ctx.env` and the barrels.
+ * contracts when a plugin assembled it by hand (a test's `{ db, config, logger, env }`).
  */
 function withHost<C extends PluginContext>(ctx: C): C {
   const given = ctx as Partial<PluginContext>
@@ -443,48 +430,6 @@ function withHost<C extends PluginContext>(ctx: C): C {
     units: given.units ?? appUnits(),
     contracts: given.contracts ?? contracts,
   }
-}
-
-/**
- * Adapt the runtime's tool context for a plugin's tools (`./ai`). A context the kit built is used
- * as it is; one a plugin assembled by hand without `platform` gets the app's.
- */
-export function toolCtx(ctx: AgentToolContext): ToolCtx {
-  const platform = ctx.platform ?? appPlatform(ctx.env as PluginBindings, ctx.cfg)
-  return toolCtxIn({
-    ...ctx,
-    platform,
-    units: ctx.units ?? appUnits(),
-    contracts: ctx.contracts ?? contracts,
-  })
-}
-
-/**
- * Adapt the runtime's `AgentContext` for a plugin's agent (`./ai`). A context the runtime built is
- * used as it is. One assembled by hand (a plugin's test) gets the app's platform when it has none,
- * and — when it carries no admission — its tool loops are judged here exactly as the runtime
- * judges a run's: the trifecta refused, the organisation's autonomy limit applied, every call
- * audited (`admissionOutsideRuntime`). Never an open loop.
- */
-export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
-  const given = ctx as Partial<AgentContext<Input>>
-  const own =
-    given.platform && given.units && given.contracts
-      ? ctx
-      : {
-          ...ctx,
-          platform: given.platform ?? appPlatform((given.env ?? {}) as PluginBindings, ctx.cfg),
-          units: given.units ?? appUnits(),
-          contracts: given.contracts ?? contracts,
-        }
-  return agentCtxIn(own, {
-    admitOutsideRuntime: async () => {
-      const { admissionOutsideRuntime } = await import(
-        '@rocketflare/kit-agents/governance/loop-admission'
-      )
-      return admissionOutsideRuntime(own, await appAgentDirectory())
-    },
-  })
 }
 
 /**
@@ -499,10 +444,46 @@ function withHostUnits(c: AppContext): AppContext {
 }
 
 /**
- * Sign people in and provision them as this plugin (`./identity`, over `withHostUnits`), with the
- * app's "SSO required" check bound to this request, as the sign-in routes bind it. `units/sso`
- * reads the unit list, which imports every plugin, and every plugin imports this barrel, so it is
- * imported when a sign-in asks, never at load.
+ * Adapt the runtime's tool context for a plugin's tools.
+ *
+ * @deprecated Use `toolCtx` from `@rocketflare/kit-sdk/ai`: the same, on a context that carries
+ * `platform`, `units` and `contracts`, as every one the kit builds does (a test builds one with
+ * `makeAgentToolContext` from `@testkit/unit`).
+ */
+export function toolCtx(ctx: AgentToolContext): ToolCtx {
+  return toolCtxIn({
+    ...ctx,
+    platform: ctx.platform ?? appPlatform(ctx.env as PluginBindings, ctx.cfg),
+    units: ctx.units ?? appUnits(),
+    contracts: ctx.contracts ?? contracts,
+  })
+}
+
+/**
+ * Adapt the runtime's `AgentContext` for a plugin's agent. A tool loop on a context the runtime
+ * did not build is judged as the runtime judges a run's (never an open loop).
+ *
+ * @deprecated Use `agentCtx` from `@rocketflare/kit-sdk/ai`: the same, on a context that carries
+ * `platform`, `units` and `contracts`, as every one the runtime builds does.
+ */
+export function agentCtx<Input>(ctx: AgentContext<Input>): AgentCtx<Input> {
+  const given = ctx as Partial<AgentContext<Input>>
+  if (given.platform && given.units && given.contracts) return agentCtxIn(ctx)
+  return agentCtxIn({
+    ...ctx,
+    platform: given.platform ?? appPlatform((given.env ?? {}) as PluginBindings, ctx.cfg),
+    units: given.units ?? appUnits(),
+    contracts: given.contracts ?? contracts,
+  })
+}
+
+/**
+ * Sign people in and provision them as this plugin, with the "SSO required" check the app's
+ * sign-in routes ask (`units/sso`). That reads the unit list, which imports every plugin, and
+ * every plugin imports this barrel, so it is imported when a sign-in asks, never at load.
+ *
+ * @deprecated Use `identityFor` from `@rocketflare/kit-sdk/identity`: the same, asking the policy
+ * of the request's own units.
  */
 export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
   const [db, config, logger] = [c.get('db'), c.get('config'), c.get('logger')]
@@ -512,12 +493,22 @@ export function identityFor(c: AppContext, pluginId: string): PluginIdentity {
   })
 }
 
-/** A public handler's context (`./public`, over `withHostUnits`). */
+/**
+ * A public handler's context.
+ *
+ * @deprecated Use `publicCtx` from `@rocketflare/kit-sdk/public`: the same, on a request the app
+ * mounted (its unit list and contracts set).
+ */
 export function publicCtx(c: AppContext): PublicCtx {
   return publicCtxIn(withHostUnits(c))
 }
 
-/** Is this grant still held (`./public`, over `withHost`). */
+/**
+ * Is this grant still held.
+ *
+ * @deprecated Use `memberCan` from `@rocketflare/kit-sdk/public`: the same, on a context that
+ * carries `platform`, `units` and `contracts`.
+ */
 export function memberCan(
   ctx: PluginContext,
   who: { tenantId: string; userId: string },
@@ -527,12 +518,22 @@ export function memberCan(
   return memberCanIn(withHost(ctx), who, action, subject)
 }
 
-/** Provision people into this plugin's organisations (`./identity`, over `withHost`). */
+/**
+ * Provision people into this plugin's organisations.
+ *
+ * @deprecated Use `provisionFor` from `@rocketflare/kit-sdk/identity`: the same, on a context that
+ * carries `platform`, `units` and `contracts`.
+ */
 export function provisionFor(ctx: PluginContext, pluginId: string): PluginProvision {
-  return provisionForCtx(withHost(ctx), pluginId)
+  return provisionForIn(withHost(ctx), pluginId)
 }
 
-/** Index text into an organisation's knowledge (`./knowledge`). */
+/**
+ * Index text into an organisation's knowledge.
+ *
+ * @deprecated Use `ingestDocument` from `@rocketflare/kit-sdk/knowledge`: the same, on a context
+ * that carries `platform`, `units` and `contracts`.
+ */
 export function ingestDocument(
   ctx: PluginContext,
   input: PluginIngestTextInput
@@ -540,7 +541,12 @@ export function ingestDocument(
   return ingestDocumentIn(withHost(ctx), input)
 }
 
-/** Store and index a file into an organisation's knowledge (`./knowledge`). */
+/**
+ * Store and index a file into an organisation's knowledge.
+ *
+ * @deprecated Use `ingestDocumentFile` from `@rocketflare/kit-sdk/knowledge`: the same, on a
+ * context that carries `platform`, `units` and `contracts`.
+ */
 export function ingestDocumentFile(
   ctx: PluginContext,
   input: PluginIngestFileInput
@@ -548,7 +554,12 @@ export function ingestDocumentFile(
   return ingestDocumentFileIn(withHost(ctx), input)
 }
 
-/** The item is gone upstream: delete its document, chunks, grants and stored original. */
+/**
+ * The item is gone upstream: delete its document, chunks, grants and stored original.
+ *
+ * @deprecated Use `deleteIngestedDocument` from `@rocketflare/kit-sdk/knowledge`: the same, on a
+ * context that carries `platform`, `units` and `contracts`.
+ */
 export function deleteIngestedDocument(
   ctx: PluginContext,
   input: { tenantId: string; source: string; externalId: string }
@@ -556,7 +567,12 @@ export function deleteIngestedDocument(
   return deleteIngestedDocumentIn(withHost(ctx), input)
 }
 
-/** Write one platform document, readable by every organisation (`./knowledge`). */
+/**
+ * Write one platform document, readable by every organisation.
+ *
+ * @deprecated Use `ingestPlatformDocument` from `@rocketflare/kit-sdk/knowledge`: the same, on a
+ * context that carries `platform`, `units` and `contracts`.
+ */
 export function ingestPlatformDocument(
   ctx: JobCtx | CronCtx,
   input: PlatformDocumentInput
@@ -564,7 +580,12 @@ export function ingestPlatformDocument(
   return ingestPlatformDocumentIn(withHost(ctx), input)
 }
 
-/** Delete the platform documents of `source` not in `keepExternalIds` (`./knowledge`). */
+/**
+ * Delete the platform documents of `source` not in `keepExternalIds`.
+ *
+ * @deprecated Use `prunePlatformDocuments` from `@rocketflare/kit-sdk/knowledge`: the same, on a
+ * context that carries `platform`, `units` and `contracts`.
+ */
 export function prunePlatformDocuments(
   ctx: JobCtx | CronCtx,
   input: { source: string; keepExternalIds: readonly string[] }
@@ -573,57 +594,59 @@ export function prunePlatformDocuments(
 }
 
 /**
- * The app's agent catalogue: `{ key, title, description }` for every agent. Guard it with `read
- * AgentRun` yourself.
+ * The app's agent catalogue: `{ key, title, description }` for every agent.
+ *
+ * @deprecated Use `listAgents(ctx)` from `@rocketflare/kit-sdk/ai`: the same list, read from the
+ * context's units.
  */
-export async function listAgents(): Promise<readonly AgentSummary[]> {
-  return listAgentsIn(await appAgentDirectory())
+export function listAgents(): Promise<readonly AgentSummary[]> {
+  return listAgentsIn({ units: appUnits() })
 }
 
 /**
- * The agents that opt in (`bindable`) to being started by `event` — what an editor's agent picker
- * lists. The same list for every tenant: agents are code. A browser reads it through
- * `GET /api/agents/bindable?event=` (`read AgentRun`), which answers this.
+ * The agents that opt in (`bindable`) to being started by `event`.
+ *
+ * @deprecated Use `listBindableAgents(ctx, event)` from `@rocketflare/kit-sdk/ai`: the same list,
+ * read from the context's units.
  */
-export async function listBindableAgents(event: EventName | string): Promise<BindableAgent[]> {
-  const [agents, { bindableAgents }] = await Promise.all([
-    appAgentDirectory(),
-    import('@rocketflare/kit-agents/runs/triggers'),
-  ])
-  return bindableAgents(event, agents)
+export function listBindableAgents(event: EventName | string): Promise<BindableAgent[]> {
+  return listBindableAgentsIn({ units: appUnits() }, event)
 }
 
 /**
- * The kit's hybrid knowledge search, for a plugin (`./knowledge`, `searchKnowledgeWith`): the
- * caller's tenant documents as its `AccessScope` may read them (narrowed by `sources`), plus — only
- * when named — the platform documents of `platformSources`. Works from any context carrying a scope
- * (`RequestCtx`, `ToolCtx`, `DetachedCtx`) or one assembled from `db`, `config`, `env` and `scope`.
- * A missing embedder degrades to keyword search (`semantic: 'unavailable'`) rather than a 503.
+ * The kit's hybrid knowledge search, from a context that may carry no `platform` (one assembled
+ * from `db`, `config`, `env` and `scope`): the app's is supplied.
+ *
+ * @deprecated Use `searchKnowledge` from `@rocketflare/kit-sdk/knowledge`: the same search, on a
+ * context that carries `platform` (`RequestCtx`, `ToolCtx`, `DetachedCtx` all do).
  */
 export function searchKnowledge(
   ctx: SearchKnowledgeContext,
   input: SearchKnowledgeInput
 ): Promise<SearchKnowledgeResult> {
-  return searchKnowledgeWith({ ...ctx, platform: platformFor(ctx) }, input)
+  return searchKnowledgeIn({ ...ctx, platform: platformFor(ctx) }, input)
 }
 
 /**
- * Would a chat model resolve for this prompt key and tenant? (`./ai`, `chatModelAvailableWith`).
- * Answers the same question `resolveChat` will, without building a client, so a plugin's route or
- * UI can say "no model" up front instead of failing inside a run.
+ * Would a chat model resolve for this prompt key and tenant, from a context that may carry no
+ * `platform`: the app's is supplied.
+ *
+ * @deprecated Use `chatModelAvailable` from `@rocketflare/kit-sdk/ai`: the same answer, on a
+ * context that carries `platform`.
  */
 export function chatModelAvailable(
   ctx: ChatModelContext,
   tenantId: string,
   promptKey: string
 ): Promise<boolean> {
-  return chatModelAvailableWith({ ...ctx, platform: platformFor(ctx) }, tenantId, promptKey)
+  return chatModelAvailableIn({ ...ctx, platform: platformFor(ctx) }, tenantId, promptKey)
 }
 
 /**
- * Collecting nudges from somewhere with no `waitUntil`, over the hub a plugin's `env` binds. A
- * context the kit built has the same thing without bindings: `stepRealtime(ctx.platform.realtime)`
- * is what its own `nudge` does.
+ * Collecting nudges from somewhere with no `waitUntil`, over the hub a plugin's `env` binds.
+ *
+ * @deprecated Use `stepRealtime(ctx.platform.realtime)` (`@rocketflare/kit-sdk/realtime-step`): the
+ * same, over the hub the context's platform already holds, with no bindings read.
  */
 export function createStepRealtimeFor(env: PluginBindings): StepRealtime {
   return stepRealtime(cloudflareRealtime(env))
@@ -634,6 +657,12 @@ export function createStepRealtimeFor(env: PluginBindings): StepRealtime {
  * the Cloudflare `WorkflowStep` adapted to the neutral `Step`, and the run's platform and database
  * opener built once from its bindings by the app's own `kit.platform` and `kit.database`, exactly
  * as the agent run's Workflow builds its own.
+ *
+ * The app's own, and not deprecated: a Workflow class is built by the platform, outside any
+ * context, so only the app's assembly can supply its host. A sealed plugin package exports a class
+ * FACTORY instead, `createMyWorkflow(host)`, which its worker barrel line calls with the app's
+ * `kit` (as `src/worker.ts` builds `AgentRunWorkflow` with `createAgentRunWorkflow(kit)`), and
+ * builds the context from the host it is handed with `workflowCtxOn` (`@rocketflare/kit-sdk/workflow`).
  */
 export function workflowCtx(
   step: WorkflowStep,

@@ -15,6 +15,8 @@
  * - **The run reads the note itself**, under the run's tenant: the payload carries ids and the
  *   title, never the body.
  */
+
+import { agentCtx } from '@rocketflare/kit-sdk/ai'
 import {
   EXAMPLE_NOTE_CREATED_EVENT,
   EXAMPLE_NOTE_STATS_AGENT,
@@ -25,7 +27,7 @@ import {
 } from '@rocketflare/shared/plugins/example-feature/index'
 import type { z } from 'zod'
 import type { PluginAgent } from '@/plugins/api'
-import { agentCtx, eventBinding, eventTrigger } from '@/plugins/api'
+import { eventBinding, eventTrigger } from '@/plugins/api'
 import { getExampleNote } from '../services/notes'
 
 type Input = z.infer<typeof exampleNoteStatsInputSchema>
