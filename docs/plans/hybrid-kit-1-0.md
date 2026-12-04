@@ -2263,6 +2263,16 @@ shown, file by file, before the move (S2) runs.
   enter 1.0.0; the replant starts from 0.51.0 or later with no hop to 0.52; the pilot is the
   lightest copy. Started: B3 P1 (kit-sdk forms of the app-written members), needed under
   every option.
+- **B3 P1 merged (2026-12-04, `kit/b3-p1`):** 26 plugin-API members were defined in app files
+  (the design counted 21); 25 now have a kit-sdk form that takes the context (new subpath
+  `kit-sdk/units`; `allTables(db)`, `extensions(ctx, key)`, `listAgents(ctx)`,
+  `listBindableAgents`, the two UI extension hooks, `ToolCtx.platform`), and the app's old
+  names are deprecated adapters over them. `workflowCtx` stays the app's: a sealed plugin will
+  export a class factory (described, not built). `plugin check` warns
+  `<id>:app-written:<entry>:<symbol>` with the form to use (35 across the nine public
+  plugins; 0 failures before and after); a kit-only test fails on any new app-written member.
+  The example imports none. Surface: 892 members. Not run: the commercial plugins against
+  this branch; any published plugin on the new forms.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
