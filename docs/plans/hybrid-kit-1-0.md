@@ -2093,6 +2093,21 @@ shown, file by file, before the move (S2) runs.
   must be called inside a hook or a test. Open: `@testkit/*` reaches the test kit's `internal/`;
   the published `install.sh` at release; the test kit's 12 imports of the platform package's
   testing internals.
+- **B2 S7 merged (2026-12-04, `kit/b2-sql`):** the migrator applies the composed units' SQL
+  supplements after the migrations on every run, in one transaction, as the migration owner; it
+  reads them from the app's schema barrel. Before, the one supplement reached a database only
+  because its SQL was pasted into a migration. The catalogue of a full app's database is
+  unchanged.
+- **B2 S3 merged (2026-12-04, `kit/b2-tests`):** 449 test files live in the packages they test
+  (placement rules and table: `scripts/lib/test-homes.{mjs,json}`); the same 9,325 tests pass.
+  An app keeps 129 test files (25 s on a renamed copy without package tests). No file imports
+  another package's private modules, held by `test-imports.test.ts`; 47 modules became
+  kit-internal for it. For S5: `testDirs` still lists every package in a copy; in a copy without
+  knowledge, `roles-conformance` (2 files), `config/tool-egress` and `agent-run-workflow` fail
+  beside the three the design named; app tests may still import kit-internal modules of
+  packages other than the test kit.
+- **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
+  `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
