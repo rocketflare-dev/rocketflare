@@ -533,7 +533,16 @@ export function renderReport(report) {
   const counted = report.packages.filter(p => p.differences.length > 0)
   const release = `release ${report.release.version ?? '?'}`
   const scope = `${plural(report.checked.files, 'file')} in ${plural(report.checked.packages, 'sealed package')}, listed by ${report.lister}, ${report.ms} ms`
-  if (report.status === 'clean') {
+  const ejected = report.packages.filter(p => p.state === 'ejected')
+  if (
+    report.status === 'clean' &&
+    ejected.length > 0 &&
+    ejected.length === report.packages.length
+  ) {
+    lines.push(
+      `kit:verify: every kit package is ejected, so nothing is sealed and nothing is checked: this app has left the kit (${report.ms} ms).`
+    )
+  } else if (report.status === 'clean') {
     lines.push(`kit:verify: clean, every sealed package is ${release} (${scope}).`)
   } else if (report.status === 'cannot-verify') {
     lines.push(`kit:verify: cannot verify (${scope}). ${report.error}`)
@@ -547,9 +556,8 @@ export function renderReport(report) {
       `kit:verify: ${plural(n, 'difference')} in ${plural(counted.length, 'sealed package')} from ${release} (${scope}).`
     )
   }
-  for (const pkg of report.packages) {
-    if (pkg.state === 'ejected') lines.push('', `${pkg.id}: ejected, the app's own (not checked)`)
-  }
+  if (ejected.length > 0) lines.push('')
+  for (const pkg of ejected) lines.push(`${pkg.id}: ejected, the app's own (not checked)`)
   for (const pkg of counted) {
     const state = {
       sealed: 'sealed',

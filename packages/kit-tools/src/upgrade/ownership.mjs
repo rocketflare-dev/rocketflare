@@ -229,6 +229,23 @@ export function packageMode(kitManifest, id) {
   return record && PACKAGE_MODES.includes(record.mode) ? record.mode : null
 }
 
+/**
+ * Whether the app has left the kit: it has kit packages, and `ownership` records every one of them
+ * as ejected. Nothing is then sealed and no release is taken, so the tools that exist for the seal
+ * and for upgrades stand down by themselves: the guard stops steering scaffold edits and the
+ * update check stops offering releases. `kit:own <package> release` on any one of them brings both
+ * back. `packages` is the list of kit packages in the tree (`kitPackages` in the test tiers).
+ * @param {unknown} kitManifest
+ * @param {readonly string[]} packages
+ */
+export function leftTheKit(kitManifest, packages) {
+  return packages.length > 0 && packages.every(id => packageMode(kitManifest, id) === 'eject')
+}
+
+/** The one line that says what leaving the kit changes, for `kit:own` and the guard. */
+export const LEFT_THE_KIT_LINE =
+  'Every kit package is ejected, so this app has left the kit: nothing is sealed and no kit release is taken. The guard stops steering scaffold edits (it still refuses hand edits to generated files) and the update check stops offering releases; `pnpm kit:own <package> release` on any package brings both back (docs/CONCEPTS.md §13).'
+
 // ------------------------------------------------------------------ the writer
 
 /** A record with its fields in the written order. */

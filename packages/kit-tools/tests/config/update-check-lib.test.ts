@@ -7,6 +7,7 @@
 import { readFileSync } from 'node:fs'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
+import { kitPackages } from '../../src/gate/test-tiers.mjs'
 import type { Manifest } from '../../src/upgrade/internal/upgrade-lib.d.mts'
 import {
   CACHE_TTL_MS,
@@ -67,12 +68,34 @@ describe('skipReason', () => {
     expect(skipReason({ source: 'startup', manifest: noVersion, env: {} })).toMatch(/kit\.version/)
   })
 
+  it('skips an app that has left the kit: every package in the tree ejected', () => {
+    const eject = {
+      mode: 'eject',
+      reason: 'This app owns the package as its own code',
+      since: '1.0.0',
+    }
+    const packages = ['kit-core', 'kit-ui']
+    const owning = (ownership: object) => ({ ...copy(), ownership }) as unknown as Manifest
+    const left = owning({ 'kit-core': eject, 'kit-ui': eject })
+    expect(skipReason({ source: 'startup', manifest: left, env: {}, packages })).toMatch(
+      /left the kit/
+    )
+    // One package still sealed (or patched): the app still takes releases.
+    const one = owning({ 'kit-core': eject })
+    expect(skipReason({ source: 'startup', manifest: one, env: {}, packages })).toBeNull()
+    expect(skipReason({ source: 'startup', manifest: left, env: {}, packages: [] })).toBeNull()
+  })
+
   // The real manifest: `app: null` in the kit, stamped by `rename.mjs` in a copy — and this test
   // ships to both, so it asserts the decision each one should get rather than assuming the kit.
+  // A copy that ejected every package (it owns this test then) has left the kit.
   it('stays silent in the kit repository itself and checks a renamed copy — from the real manifest', () => {
     const manifest = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
-    const reason = skipReason({ source: 'startup', manifest, env: {} })
+    const packages = kitPackages(REPO_ROOT)
+    const reason = skipReason({ source: 'startup', manifest, env: {}, packages })
+    const allEjected = packages.every(id => manifest.ownership?.[id]?.mode === 'eject')
     if (manifest.app === null) expect(reason).toMatch(/kit itself/)
+    else if (allEjected) expect(reason).toMatch(/left the kit/)
     else expect(reason).toBeNull()
   })
 })

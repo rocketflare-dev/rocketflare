@@ -7,11 +7,10 @@
  * between calls, `git status` at Stop, the lint reading the file from disk.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { cpSync, mkdirSync, mkdtempSync, readdirSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { GUARD_RULES } from '../../src/guard/internal/kit-guard-rules.mjs'
 
 const REPO_ROOT = path.resolve(__dirname, '../../../..')
 
@@ -167,13 +166,28 @@ describe('the guard in a renamed copy', () => {
     expect(hook({ hook_event_name: 'Stop', stop_hook_active: false })).toBeNull()
   })
 
-  it("lists every route the kit ships, and nothing that isn't one", () => {
-    const routes = readdirSync(path.join(REPO_ROOT, 'apps/web/src/api/routes'))
-      .filter(f => f.endsWith('.ts'))
-      .map(f => `apps/web/src/api/routes/${f}`)
-      .sort()
-    const rule = GUARD_RULES.find(r => r.id === 'kit-routes')
-    expect([...(rule?.paths ?? [])].sort()).toEqual(routes)
+  it('stops steering once every package in the tree is ejected, and still refuses generated files', () => {
+    const eject = {
+      mode: 'eject',
+      reason: 'This app owns every package as its own code',
+      since: '1.0.0',
+    }
+    write(
+      '.rocketflare.json',
+      `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, ownership: { 'kit-core': eject, 'kit-mcp': eject, 'kit-tools': eject }, surfaces: [] }, null, 2)}\n`
+    )
+    const start = hook({ hook_event_name: 'SessionStart', source: 'startup', session_id: 'left' })
+    expect(start.hookSpecificOutput.additionalContext).toContain('this app has left the kit')
+    const pre = (rel: string) =>
+      hook({
+        hook_event_name: 'PreToolUse',
+        session_id: 'left',
+        tool_name: 'Edit',
+        tool_input: { file_path: path.join(copy, rel), old_string: 'a', new_string: 'b' },
+      })
+    expect(pre('apps/web/src/api/index.ts')).toBeNull()
+    expect(pre('packages/kit-core/src/db/client.ts')).toBeNull()
+    expect(pre('docs/plugin-api.md')?.hookSpecificOutput.permissionDecision).toBe('deny')
   })
 
   it('fails open on input it cannot read', () => {

@@ -31,6 +31,8 @@ export function skipReason(input: {
   source?: string
   manifest: Manifest | null
   env: Record<string, string | undefined>
+  /** The kit packages in the tree: every one ejected means the app has left the kit. */
+  packages?: readonly string[]
 }): string | null
 export function freshCache(
   cache: UpdateCache | null,

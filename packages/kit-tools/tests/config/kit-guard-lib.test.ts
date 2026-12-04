@@ -64,17 +64,56 @@ const pre = (rel: string, manifest: object = COPY, state: unknown = null, exists
 
 describe('activation', () => {
   it('runs the core half only in a copy or when asked, and the lint wherever it is enabled', () => {
-    expect(guardSettings({ app: null })).toEqual({ lint: true, core: false })
+    expect(guardSettings({ app: null })).toEqual({ lint: true, core: false, left: false })
     expect(guardSettings({ app: null }, { ROCKETFLARE_GUARD: '1' })).toEqual({
       lint: true,
       core: true,
+      left: false,
     })
-    expect(guardSettings(COPY)).toEqual({ lint: true, core: true })
+    expect(guardSettings(COPY)).toEqual({ lint: true, core: true, left: false })
     expect(guardSettings({ ...COPY, guard: { enabled: false } })).toEqual({
       lint: false,
       core: false,
+      left: false,
     })
-    expect(guardSettings(COPY, { ROCKETFLARE_GUARD: '0' })).toEqual({ lint: false, core: false })
+    expect(guardSettings(COPY, { ROCKETFLARE_GUARD: '0' })).toEqual({
+      lint: false,
+      core: false,
+      left: false,
+    })
+  })
+})
+
+describe('an app that has left the kit (every package ejected)', () => {
+  const PACKAGES = ['kit-core', 'kit-ui']
+  const eject = { mode: 'eject', reason: REASON, since: '1.0.0' }
+  const ejecting = (ownership: Record<string, typeof eject>) => ({ ...COPY, ownership })
+  const left = ejecting({ 'kit-core': eject, 'kit-ui': eject })
+  const settings = guardSettings(left, {}, PACKAGES)
+
+  it('is left only when every package in the tree is ejected, and only in a copy', () => {
+    expect(settings).toEqual({ lint: true, core: true, left: true })
+    expect(guardSettings(ejecting({ 'kit-core': eject }), {}, PACKAGES).left).toBe(false)
+    const patched = ejecting({ 'kit-core': eject, 'kit-ui': { ...eject, mode: 'patch' } })
+    expect(guardSettings(patched, {}, PACKAGES).left).toBe(false)
+    expect(guardSettings(left, {}, []).left).toBe(false)
+    expect(guardSettings({ ...left, app: null }, {}, PACKAGES).left).toBe(false)
+  })
+
+  it('stops steering scaffold, still refuses a generated file, and lets package edits through', () => {
+    const decide = (rel: string) =>
+      preToolDecision({ rel, manifest: left, state: null, settings, exists: true }).decision
+    expect(decide('apps/web/src/api/index.ts')).toBeNull()
+    expect(decide('apps/web/src/api/routes/members.ts')).toBeNull()
+    expect(decide('packages/kit-core/src/http/middleware/csrf.ts')).toBeNull()
+    expect(decide('docs/plugin-api.md')?.reason ?? '').toContain('is generated:')
+  })
+
+  it('says so at the start of a session, without the sealed text', () => {
+    const text = sessionStartText(settings)
+    expect(text).toContain('this app has left the kit')
+    expect(text).toContain('still refuses hand edits to generated files')
+    expect(text).not.toContain('are sealed')
   })
 })
 

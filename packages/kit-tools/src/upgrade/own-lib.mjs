@@ -34,6 +34,8 @@ import { testTiers, writtenFormEdits } from '../gate/test-tiers.mjs'
 import {
   appPathProblem,
   convertLocalEdits,
+  LEFT_THE_KIT_LINE,
+  leftTheKit,
   orderRecord,
   parseOwnershipKey,
   readOwnership,
@@ -744,6 +746,9 @@ function planEject(ctx, plan, ids, request) {
     plan.notes.push(
       "kit-tools is ejected: the tooling is the app's own now, and `pnpm kit:upgrade` will refuse (the app owns its upgrader). kit:verify still checks the other packages against the release.json it ships."
     )
+  }
+  if (changed && leftTheKit({ ownership: plan.ops.ownership }, ctx.packages)) {
+    plan.notes.push(LEFT_THE_KIT_LINE)
   }
   return finish(ctx, plan, changed)
 }

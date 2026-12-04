@@ -19,7 +19,8 @@
  * `src/guard/internal/kit-guard-rules.mjs`. The core
  * half runs in a copy (`.rocketflare.json` `app != null`) or with `ROCKETFLARE_GUARD=1`; the UI
  * half wherever the guard is enabled. `guard.enabled: false` or `ROCKETFLARE_GUARD=0` turns both
- * off. Per-session state is `$TMPDIR/rocketflare-guard/<session_id>.json`.
+ * off. Every kit package ejected (the app has left the kit): steering stops, generated files are
+ * still refused. Per-session state is `$TMPDIR/rocketflare-guard/<session_id>.json`.
  *
  * Known gaps (docs/CONCEPTS.md §13): Claude Code only — an editor or a terminal never sees it —
  * and an edit made through Bash is seen only at Stop, through `git status`.
@@ -32,6 +33,7 @@ import os from 'node:os'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { isUiPath, lintSource } from '../src/design/ui-lint.mjs'
+import { kitPackages } from '../src/gate/test-tiers.mjs'
 import {
   blockOutput,
   denyOutput,
@@ -109,7 +111,7 @@ function main() {
   }
   const manifest = readJson(path.join(ROOT, MANIFEST_FILE))
   if (!manifest) return
-  const settings = guardSettings(manifest, process.env)
+  const settings = guardSettings(manifest, process.env, kitPackages(ROOT))
   if (!settings.lint && !settings.core) return
   const event = payload.hook_event_name
   const sessionId = payload.session_id

@@ -43,6 +43,8 @@ export function readOwnership(
   problems: string[]
 }
 export function packageMode(kitManifest: unknown, id: string): 'patch' | 'eject' | null
+export function leftTheKit(kitManifest: unknown, packages: readonly string[]): boolean
+export const LEFT_THE_KIT_LINE: string
 export function orderRecord<T extends Record<string, unknown>>(record: T): T
 export function orderOwnership(
   ownership: Record<string, OwnershipRecord>

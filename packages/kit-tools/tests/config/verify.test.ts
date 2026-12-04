@@ -347,6 +347,20 @@ describe('ownership (checks 2 and 3)', () => {
     expect(renderReport(report)).toContain("kit-alpha: ejected, the app's own (not checked)")
   })
 
+  it('says an app that ejected every package has left the kit, and lists each one', () => {
+    const eject = { mode: 'eject', reason: 'r', since: '1.0.0' }
+    const t = sealedTree({ ownership: { 'kit-alpha': eject, 'kit-tools': eject } })
+    t.write(ALPHA, 'mine now\n')
+    const report = verifyTree(t.root)
+    expect(report.exitCode).toBe(EXIT.clean)
+    expect(report.checked).toEqual({ packages: 0, files: 0 })
+    const text = renderReport(report)
+    expect(text).toContain('every kit package is ejected')
+    expect(text).toContain('this app has left the kit')
+    expect(text).toContain("kit-alpha: ejected, the app's own (not checked)")
+    expect(text).toContain("kit-tools: ejected, the app's own (not checked)")
+  })
+
   it('keeps a package with a copied-out file sealed', () => {
     const t = sealedTree({
       ownership: {

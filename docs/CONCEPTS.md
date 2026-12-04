@@ -2846,7 +2846,16 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   `patches/<package>.patch` (a git-style diff, text files only: a binary change is refused) and
   the patched digest in the lock. `kit:own <package> eject --reason "…"` (or `--all eject`) makes
   the package the app's: verify skips it, its tests join the app's gate (the test tiers write
-  the tsconfig and Biome lists), and an upgrade no longer replaces it. `release` gives a piece
+  the tsconfig and Biome lists), and an upgrade no longer replaces it. **Ejecting every package**
+  (`--all eject`, kit-tools included) is leaving the kit, and the app keeps working: nothing is
+  sealed, `kit:verify` says the app has left the kit and checks nothing, and the copy's gate runs
+  every package's tests over its own app (proved on a renamed copy by the kit's CI). Two things
+  stand down by themselves, and `kit:own` says so in one line: the guard stops steering scaffold
+  edits (generated files are still refused, since the app's own commands still write them), and
+  the update check stops offering releases. `release` on any one package brings both back.
+  Ejecting kit-tools alone makes `kit:upgrade` refuse (the app owns its upgrader), while
+  `kit:verify` still checks the other packages. A package's host tests of a unit the app removed
+  fail once the app owns that package (a `requires` skip is 1.1). `release` gives a piece
   back: a patch is reversed to the shipped bytes (from the tree if it matches, else the saved
   patch reversed, git's history, or the upgrade mirror; refused with a recovery line if none
   holds them, and refused while edits are unsaved unless `--discard`); an eject is re-sealed only
@@ -3171,7 +3180,9 @@ not. Design, decisions and progress: `docs/plans/hybrid-kit-1-0.md` (kit reposit
   reflexes are asked once, as a transcript notice, and never hold it. `stop_hook_active` is
   honoured and every error is silence. The core half runs in a copy (`app != null`) or with
   `ROCKETFLARE_GUARD=1`; the lint half wherever the guard is on, the kit included;
-  `guard.enabled: false` or `ROCKETFLARE_GUARD=0` turns both off. State is per session in
+  `guard.enabled: false` or `ROCKETFLARE_GUARD=0` turns both off. In an app that has ejected
+  every kit package the core half refuses generated files only: nothing is sealed and no release
+  is taken, so there is nothing to steer for (`leftTheKit`). State is per session in
   `$TMPDIR/rocketflare-guard/<session_id>.json`.
 - **Released history is never rewritten** — every copy pins a commit.
 

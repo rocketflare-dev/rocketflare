@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BRAND } from '@/brand'
 import {
   ConfigError,
   configuredOAuthProviders,
@@ -41,7 +42,8 @@ describe('loadConfig', () => {
 
   it('applies defaults for optional vars', () => {
     const cfg = loadConfig(base)
-    expect(cfg.APP_NAME).toBe('Rocketflare')
+    // The app's name (`src/brand.ts`), the default its config composes: the kit's in the kit.
+    expect(cfg.APP_NAME).toBe(BRAND.name)
     expect(cfg.RELEASE_VERSION).toBe('dev')
     expect(cfg.LOG_LEVEL).toBe('info')
     expect(cfg.BOOTSTRAP_ADMIN_EMAILS).toEqual([])

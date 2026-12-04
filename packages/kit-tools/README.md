@@ -195,6 +195,12 @@ for patch and eject), formats what it wrote with Biome, and runs `kit:verify`.
   the patch file.
 - **eject** records the package as the app's; a patch file it had is deleted (its edits stay in
   the tree). Ejecting `kit-tools` is allowed, but then `kit:upgrade` will refuse.
+- **eject every package** (`--all eject`) is leaving the kit. The gate runs every package's tests
+  over the app, `kit:verify` says the app has left the kit and checks nothing, and two tools stand
+  down by themselves (`leftTheKit` in `src/upgrade/ownership.mjs`, asked with the packages in
+  the tree): the guard stops steering scaffold edits but still refuses generated files, and the
+  update check stops offering releases. `kit:own` says so in one line. `release` on any one
+  package brings both back.
 - **release** gives the piece back. A patch's shipped bytes come, offline, from the tree when it
   matches, else the saved patch reversed, else git's index or history (each with the patch
   reversed too), else the upgrade mirror (`.upgrade/<version>/`); with none it refuses, naming how

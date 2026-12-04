@@ -2123,3 +2123,135 @@ kit-tools' `patch-toml`, and kit-evals' `dataset`.
 - Whether to give the seven survivors their public entries: a unit-check and a contrast-check
   entry in kit-tools, `THEMES`, a replay helper in the test kit, and the manifest checks.
 - The renamed copy's plugin-scope bug in `source-roots.mjs`, which this slice did not fix.
+
+---
+
+## As built: the exit proof (S9)
+
+Built on `kit/b2-exit`, from `kit/1.0-phase-b` at `19ef361e`. Proof 3 and 4 of §3.4 (Q8 b): an
+app leaves the kit with one command and its gate stays green.
+
+**The proof.** A renamed scratch copy, made as `kit.yml`'s `renamed` job makes one (clone, `pnpm
+install --frozen-lockfile`, `rename.mjs my-app --domain example.com --force --skip-install`,
+`pnpm install --no-frozen-lockfile`, `plugin-api-doc.mjs`, `pnpm lint:fix`, `rename.mjs --lock`,
+version 1.2.3, committed), then `pnpm kit:own --all eject --reason "…" --apply` (0.56 s wall,
+`time`), committed, then `pnpm gate` (`/usr/bin/time -p`), one gate at a time, load 5 to 16 from
+other agents:
+
+| Run | Gate | Steps | Tests (cli · evals · api · rest · neon) | Result |
+| --- | --- | --- | --- | --- |
+| at `19ef361e` (before this slice) | 91 s | verify 0 · lint 0 · typecheck 10 · test 80 | 283 · 47 · 2,230 · 5,368 of 5,369 · not run | **1 failure**: kit-core `env-schema.test.ts` expects `APP_NAME` "Rocketflare" |
+| at the final commit | **94 s** | verify 0 · lint 0 · typecheck 9 · test 80 · build 4 | 283 · 47 · 2,230 · 5,375 · 20 | **green** |
+
+Every package's tests are collected (`· package tests: kit-agents (ejected), … kit-ui (ejected)
+collected, over this app`), the typecheck includes them all (proof 4), and `pnpm lint` is green
+right after the eject with no `lint:fix` (Biome reads the twelve unsealed packages: 1,916 files).
+The earlier S6 run's other failures (`plugins.test.ts`, `units-lib`, `verify.test.ts` over the
+checkout) were already fixed; none came back.
+
+**Fixed, by class.**
+
+- *A package test that asserts the kit's name*: `packages/kit-core/tests/config/env-schema.test.ts`
+  now expects `APP_NAME` to default to `BRAND.name` (`@/brand`, the app's own file), which is
+  "Rocketflare" in the kit.
+- *A package test that pins the kit's makeup*: the guard's `kit-routes` list was pinned to
+  `apps/web/src/api/routes` in `kit-guard-hook.test.ts`; in an app that directory is the app's (a
+  removed feature takes its route, an added route joins), so the pin moved to
+  `apps/web/tests/kit-only/guard-kit-routes.test.ts` and the rule's comment no longer names it.
+  Found only by the removal run below; the plain exit passed it.
+- *Noise, not a failure*: `unified-diff.test.ts` read files back with `cat`, printing 20
+  `No such file` lines into every gate (kit and copy); it reads them with `readFileSync` now.
+- *Tools with their own package ejected*: none misbehaved. `kit:verify` exits 0 and listed the
+  twelve as "ejected, the app's own (not checked)" under a headline that said "clean, every sealed
+  package is release 0.52.3 (0 files in 0 sealed packages)"; it now says "every kit package is
+  ejected, so nothing is sealed and nothing is checked: this app has left the kit" and lists the
+  twelve together. The test tiers' written form covers all twelve (`apps/web`, `apps/cli`,
+  `apps/evals` tsconfigs; Biome's skip list emptied).
+
+**Leaving the kit, as a product behaviour.** One predicate, `leftTheKit(manifest, packages)` in
+`packages/kit-tools/src/upgrade/ownership.mjs`: an app (`app != null`) whose `ownership` records
+every `packages/kit-*` folder in the tree as `eject`. Patched or one still sealed is not left.
+Nothing is switched by hand:
+
+- **The guard**: `guardSettings(manifest, env, packages)` gains `left`. The sealed tier is already
+  silent for an ejected package; `left` also stops the steer pause (it exists to keep scaffold
+  close to the kit for upgrades, and there are none). The generated tier stays on: the lockfile,
+  the worker types, the plugin barrels and `docs/plugin-api.md` are still written by the app's own
+  commands, and a hand edit is still undone by the next run. SessionStart says so in one line.
+  `ROCKETFLARE_GUARD=0` / `guard.enabled: false` still turn everything off. *Decision taken here*:
+  "the guard's core half off" is read as "steering off, generated refusals kept"; the owner may
+  want the generated tier off too, which is one line in `preToolDecision`.
+- **The update check**: `skipReason` skips with "every kit package is ejected: the app has left
+  the kit". Ejecting kit-tools alone does not silence it: such an app can still `release` kit-tools
+  and upgrade, and `kit:upgrade` refuses clearly meanwhile.
+- **`kit:own`** prints `LEFT_THE_KIT_LINE` when the eject that leaves every package ejected is
+  applied (`--all` or the last one). `release` on any package brings steering and the check back.
+- Checked on the scratch copy through the real hooks: SessionStart prints the line, a PreToolUse
+  `Edit` on `apps/web/src/api/index.ts` is allowed, `update-check.mjs` prints nothing with
+  `ROCKETFLARE_UPDATE_CHECK=1` set.
+
+**CI.** `kit.yml` job `exit`, "Gate on a renamed copy, every package ejected", beside `renamed`
+and `examples-removed`: the same rename, then `pnpm kit:own --all eject … --apply`, a check that
+`kit:verify` says the app has left the kit, commit, `pnpm gate`. Pinned by
+`tests/kit-only/kit-workflow.test.ts`. Not yet run on GitHub. Its cost, by comparison: on the
+latest `kit/1.0-phase-b` run the `renamed` job took 90 s (a copy gates few package tests) and the
+`plugins` job, which gates the full suite, 4 min 32 s after `kit-checks`' 56 s. The exit job runs
+the full suite too, so expect 4 to 5 minutes, in parallel with the others: it should not lengthen a
+push's wall time (the `plugins` job stays the long pole) but adds about 5 runner minutes per push.
+If that is too much, the place to move it is `push: main` only, or a path filter on
+`packages/**` and the test kit; built on every push for now.
+
+**The removal run (Q6 accepted limit).** The same copy after `pnpm examples remove feature-chat
+--apply` (committed) and `pnpm examples remove example-agent-summarize-text
+example-agent-triage-research example-sales example-agent-research-topic example-hr
+feature-knowledge --apply` (`feature-knowledge` alone is refused: three examples need it), `pnpm
+db:generate`, committed, then `--all eject`. Verify, lint and typecheck green; cli 283 and evals 44
+pass. The gate stops at the first failing test step, so each suite was run alone (`pnpm test api`,
+`ui`, `config`, `driver`):
+
+| Suite | Files failed / run | Tests failed / run |
+| --- | --- | --- |
+| api (api, api-isolated, api-fixtures) | 75 / 236 | 306 / 3,353 (612 skipped: units not composed) |
+| ui | 0 / 92 | 0 / 937 |
+| config | 2 / 195 | 3 / 3,083 |
+| driver | 0 / 3 | 0 / 20 |
+
+**309 failing tests in 77 files, every one under `packages/`**: kit-ai 50 files (235 tests),
+kit-core 14 (41), kit-mcp 6 (19), kit-agents 5 (11), kit-platform-cloudflare 2 (3). Each was read
+and each fails on the removed units: inserts into `conversations`/`documents` (tables dropped),
+404s on `/api/chat`, `/api/agui/run` and `/api/ai/documents*`, the `chat` prompts and
+`chat.compact` job gone, MCP and plugin tool lists without `search_knowledge`/`list_documents`,
+and two config tests reading `api/routes/chat.ts` and `ai-documents.ts`, which the removal deleted.
+The same file counts per package as S5's both-removed row, less kit-tools' one (the `kit-routes`
+pin, now kit-only). No app test fails. A `requires` skip (1.1) would turn these into skips.
+
+**Partial exits** (same copy recipe, one package ejected, gate on the final commit):
+
+| Ejected | Gate | Tests (cli · evals · api · rest · neon) | Result |
+| --- | --- | --- | --- |
+| kit-ui | 43 s | 1 · 12 · 263 · 2,025 · 20 | green; `kit:verify` clean, 1,274 files in 11 sealed packages, kit-ui "ejected (not checked)" |
+| kit-tools | 64 s | 1 · 12 · 269 · 2,705 · 20 | green; `kit:verify` clean, 1,277 files in 11 packages |
+
+With kit-tools ejected, `pnpm kit:upgrade` and `pnpm kit:upgrade --to 1.1.0` exit 1 and write
+nothing, but for the 0.x reason: on this branch `kit:upgrade` is still the 0.x refuser
+(`scripts/upgrade.mjs`), which refuses every 0.52.3-stamped copy before reading `ownership`. The
+1.x upgrader (`kit/b2-upgrader`) must refuse first, before any fetch, with one line naming the
+cause, e.g. "kit-tools is ejected: this app owns its upgrader, so `kit:upgrade` does not run;
+`pnpm kit:own kit-tools release` re-seals it if it still equals the release", and in an app that
+has left the kit, "every kit package is ejected: this app has left the kit and takes no release".
+`leftTheKit` is the predicate to call for the second.
+
+**Not seen.** None of the three slow api files (`roles-surfaces`, `owner-of-record-pins`,
+`ai-routes-guards`) timed out in any run here, so they were not measured.
+
+**Not verified.**
+
+- The `exit` job on a GitHub runner (built and pinned, not run; its time above is an estimate).
+- The guard and update check after `release` of one package in a left app (unit-tested only).
+- Removing chat alone, or knowledge alone, with everything ejected (S5's table predicts subsets of
+  the both-removed failures).
+- A real `kit:upgrade` refusal for an ejected kit-tools (the 1.x upgrader is another slice's).
+
+**For later slices.** S8 calls `leftTheKit(readKitManifestFile(root), kitPackages(root))` and
+`packageMode(manifest, 'kit-tools') === 'eject'` before planning. S10's CONCEPTS pass should keep
+the §13 "Ejecting every package" paragraph and the guard paragraph's last sentence.
