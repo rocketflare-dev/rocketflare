@@ -1402,3 +1402,126 @@ straight from a tag, so it has none of an upgraded copy's drift. Own code that i
 internals heavily was measured only through the kit's own tests (the stress above). The fixture
 test covers `export *`, dynamic `import()`, `require()` and a namespace over a split module (an
 `ambiguous-split` item, not a rewrite); the measure has none of them.
+
+---
+
+## As built: R6, guidance and tests sorting
+
+Built on `kit/b4-r6`. Two commands, kit-only like the rest of `scripts/replant/`:
+`node scripts/replant.mjs guidance <worktree> [--apply] [--json] [--inventory <file>]`
+(`guidance.mjs` over `guidance-lib.mjs`) and `node scripts/replant.mjs tests <worktree> …`
+(`tests-sort.mjs` over `tests-sort-lib.mjs`; the dispatcher's `MODULE_OF` maps the command name to
+the file). What both share is `sort-context.mjs`: the worktree's state (through `status`'s
+`loadWorktreeState`), the inventory's JSON (default `<workbench>/.upgrade/replant/<slug>/inventory.json`,
+refused unless taken at the commit the replant branched from, `state.copy.base`), the kit's texts
+at every release up to the pin translated with the pin's own rename (the inventory's
+`loadPinRename` + `pinTranslator`), a path map from the pin to 1.0 (`renameMap` + `resolveHome` +
+the workbench's layout: the inventory's rule), and the one write: each file judged against HEAD
+and the plant commit (`unchanged` / `write` / `conflict`, never overwriting a file changed since the
+plant), staged by path, one commit with a `Replant-Item` trailer per finished item, then
+`mergeItems` + `writeState`. A worktree with uncommitted tracked changes is refused. A plan by
+default; a second `--apply` writes and commits nothing. Copy texts are read by blob id from the
+worktree's own object store: the copy's checkout is never read or written.
+
+**Guidance homes** (`guidance-lib.mjs` header):
+
+| Old file | The copy's own text goes to | Item |
+|---|---|---|
+| `<dir>/CLAUDE.md` (or a real `AGENTS.md`), `<dir>` in 1.0 and outside a sealed package | `<dir>/CLAUDE.md`: 1.0's stub kept (it opens with `@KIT.md` where a `KIT.md` sits beside it, or one is written), own blocks appended | done, or `guidance-review` when kit-like text is in a comment |
+| the same, `<dir>` gone from 1.0 or inside a sealed package | `docs/app/guidance/<dir>/CLAUDE.parked.md` (renamed so nothing loads it and no check reads it as agent guidance) | `guidance-parked`, naming where the kit's files of `<dir>` went |
+| `.claude/rules/<name>.md` | `.claude/rules/app/<name>.md`, the copy's front matter (`paths:`) first | `guidance-rule-paths` per glob matching nothing in 1.0 ∪ the copy's own files, with what it matched in the copy and where those files went |
+| `docs/<rest>`, `SETUP.md`, `README.md`, other `.claude/` files | `appFileFor`: `docs/app/<rest>`, `docs/app/kit-edits/.claude/…` | as the first row |
+| an edited `rf-*` skill file (class `regenerated` in the inventory) | `docs/app/kit-edits/.claude/skills/rf-<x>/<file>`; a non-markdown one as the inventory's diff, `<file>.diff` | `guidance-skill-edit` / `guidance-skill-diff` |
+| own guidance (`own` under `.claude/`, `docs/`, or a CLAUDE.md anywhere); own and external plugins' guidance | the same path, whole (an own CLAUDE.md where 1.0 put a stub: appended below it) | done; own rules get the glob check |
+| kit guidance the copy left alone / never had | nothing: the fresh tree brings it; counted, never reported as a deletion | — |
+
+Own blocks get mechanical path rewriting: a 0.x kit file or folder whose files all moved by one
+prefix gets its 1.0 path; any other 0.x kit path left in own text is a `guidance-stale-paths` item
+(the doc-references guard is kit-only, so nothing catches it later). Globs are never rewritten. Text
+`separate()` calls edited goes into one HTML comment, each block beside the kit block it shares the
+most words with and the releases that held that block (`kit 0.27.0 to 0.51.4, 35 releases, 78% of
+words shared`). Every auto-loaded file written is measured; one over 40,000 characters is a
+`guidance-size` item with its five largest `#`/`##` sections and, for each, the folder its paths
+name most as the proposed `<folder>/CLAUDE.md` (a proposal, never applied).
+
+`appendSeparated` is not used: its comments say `kit:upgrade <release>` and it has no place for the
+resembled kit line or its release. `renderAppFile` keeps its shape (a heading comment, "under the
+kit's …" comments, one comment for the edited blocks) with the replant's wording. No kit-tools
+file changed.
+
+**Tests: the rule table** (`tests-sort-lib.mjs` header; first that holds decides):
+
+| Case | What happens | Item |
+|---|---|---|
+| kit test (or helper, fixture under `tests/`) the copy left alone | dropped, counted | — |
+| changed, no `test-homes` row | nothing written; three texts | `test-unknown-home` |
+| changed, app home present in 1.0 (scaffold, conformance, example kept) | the copy's version written at the app path; three texts | `test-reconcile` |
+| changed, app home absent (its example removed) | dropped, with the line | — |
+| changed, kit-only home (the kit's default nav, Home, assembly) | dropped, with the line | — |
+| changed, package home, a makeup pin (`MAKEUP_PINS`: the role matrix, nav and Home, the prompt and event registries; by 0.51 path, then by name) | dropped, with the seam that holds it in 1.0 | — |
+| changed, package home, imports a file the inventory classes `edited` with a sealed home | nothing written; three texts | `test-with-edit`, `source.linked` = the edit's item ids |
+| changed, package home, whole `describe`/`it`/`test` blocks whose title path the kit's file at the pin lacks (oxc-parser) | extracted to `<old dir>/<name>.app.test.<ext>`: imports pruned to what is used, top-level setup, enclosing kit `describe`s with only the added children, formatted by the workbench's Biome | done when nothing else changed, else `test-remainder` listing each other change (`changed:`, `removed:`, setup) with three texts |
+| changed, package home, anything else | nothing written; three texts | `test-decide` |
+| own test, fixture or mock (`own`, kind `test`) | carried to the same path (a sealed path: `test-conflict`) | done; `test-helpers` lists each import of a 0.x kit helper whose 1.0 home is kit-internal, private, a package's test or gone, with `TESTKIT_REPLACEMENTS` where the test kit README documents one (`internal/agent-runs` → `@testkit/fixtures/agent-runs`); public moves are left to the import rewriter |
+| app-homed kit test the copy had deleted, back in the fresh tree | nothing deleted | `test-deleted-returns` |
+
+"Three texts" are `.upgrade/replant-<v>/tests/<id>/kit-at-pin.<ext>` (in the copy's names),
+`copy.<ext>` and `kit-at-<v>.<ext>`, beside the state, never committed. Makeup pins come before the
+sealed-edit link: an edit of the matrix becomes cells, so its test goes with it.
+
+**Measured.**
+- Fixture test `apps/web/tests/kit-only/replant-sort.test.ts`: 15 tests, 7.7 s for the file (the
+  `beforeAll` builds the kit and copy, takes the inventory, plants, plans and applies both: about 6
+  s at a load average near 12; the idempotence test 2.8 s; the rest under 0.1 s). It asserts every
+  written file exactly, the items in the state exactly, the trailers of each commit, plan mode
+  writing nothing, a second run committing nothing, and `snapshot()` of the copy unchanged. The
+  fixture kit gains an `extra` option (`replantKit({ old, next })`), unchanged by default; the
+  other replant tests pass with it (97 tests; the two database files need `pnpm test`'s
+  database and were not run here). It reads no live guidance, tests or plugin list: a host with
+  other plugins installed runs it the same.
+- A real run: this branch cloned to `/tmp`, given `kit.version`/`version` 1.0.0, its release
+  manifest regenerated, committed and tagged `1.0.0`; a copy cloned at tag 0.51.4 and renamed with
+  that tag's `scripts/rename.mjs --skip-install ivy Ivy`, Biome-formatted, `kit.commit` recorded,
+  then one commit of edits: an own paragraph (naming a moved kit file, an own folder and a file that
+  does not exist) and a changed list item in `apps/web/src/ui/CLAUDE.md`, an own section in
+  `.claude/rules/api.md`, a changed title in `tests/api/health.test.ts` (app scaffold), an added
+  `describe` in `tests/api/activity.test.ts` (kit-core host), an own `tests/api/invoices.test.ts`
+  importing `../helpers/db` and `../helpers/sweeps`. Inventory 2.4 s; plant 6.5 s;
+  `guidance --apply` 2.3 s: two files written, `apps/web/src/api/services/activity.ts` rewritten to
+  `packages/kit-core/src/activity/activity.ts` in both, the changed list item in a comment beside
+  the kit's (kit 0.27.0 to 0.51.4, 35 releases, 78%), one `guidance-review` item; `tests --apply`
+  2.2 s: 385 unchanged kit test files dropped, `activity.app.test.ts` extracted (imports pruned to
+  the three helpers it uses), `health.test.ts` carried with its three texts, one `test-helpers`
+  item for `../helpers/sweeps` (now kit-internal, no documented replacement); `../helpers/db` not
+  listed (public `fixtures/db`). Second runs: nothing to commit. State deleted: `status` rebuilt the
+  three done items from the trailers, and a rerun of both commands restored the three todo items.
+  In the worktree `@KIT.md` resolves (`apps/web/src/ui/KIT.md`), `rf-agent-docs`' check exits 0
+  (68 warnings: three on the replant's files, the three own paths in the hand edits that exist in
+  no tree; the rest kit text naming kit-only paths, and two line-count warnings), 60 auto-loaded
+  files, none over 40,000 characters, the largest `apps/web/src/plugins/KIT.md` at 39,752 (kit
+  text), 362,404 in all. The copy's HEAD, status, index and index mtime were unchanged. All scratch
+  material deleted.
+
+**Not verified.** No real copy (the slice's rule). The 40,000-character case and the parked
+`CLAUDE.md` were proved on the fixture only (the scratch copy has neither). The extraction handles
+`describe`/`it`/`test`/`suite` with `.each`/`.skip` chains and a literal or template title; blocks
+built in loops or helper functions are not recognised and fall to `test-decide`. An extracted file
+that calls `vi.mock` would also need the isolated project's list (the isolation conformance test
+says so at the gate). A makeup pin is decided by path; a copy that pinned its makeup in another kit
+test lands in `test-decide`. The rewriter rewrites only paths rooted at a top-level folder of the
+pin's tree, never globs nor `src/`-relative short paths.
+
+**For the later slices.**
+- R2 (import rewriter): `tests` carries own tests and the extracted `*.app.test.*` files with
+  their 0.x imports untouched; rewrite them after. Public test-kit moves are counted, not listed.
+  When R2's path map lands, `sort-context.mjs`'s `pathMap` should read it instead of rebuilding.
+- R4/R10: an own CLAUDE.md in a folder 1.0 moved is parked, not moved under
+  `apps/web/src/<slug>/`; the agent moves it where R10 put the folder's own code.
+- R7 (the skill, the agent loop): the items above are the agent's queue. `guidance-review` is
+  read-only for the gate (a comment, not loaded); `test-with-edit` is done with the edit it links
+  (`source.linked`); `test-reconcile`, `test-remainder`, `test-decide` and `test-unknown-home` start
+  from the three texts beside the state; `guidance-size` carries the proposed split in
+  `source.sections`. Mark an item done by committing with its `Replant-Item` trailer. Rerunning
+  either command after the agent edited a file it wrote reports that file `conflict` and leaves it.
+- The inventory's own report still prints `appFileFor`'s home for a `CLAUDE.md`
+  (`docs/app/apps/web/src/ui/CLAUDE.md`); `guidance` uses the table above.

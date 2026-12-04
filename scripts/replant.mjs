@@ -8,6 +8,8 @@
  *     node scripts/replant.mjs plant <copy>          phase 2: the branch, the worktree, the 1.0 tree
  *     node scripts/replant.mjs status <worktree>     the phases and items by state
  *     node scripts/replant.mjs refresh <worktree>    main's commits since the plant, as items
+ *     node scripts/replant.mjs guidance <worktree>   the copy's own guidance text, to its 1.0 homes
+ *     node scripts/replant.mjs tests <worktree>      the copy's tests, sorted by their 1.0 homes
  *
  * Each command is `scripts/replant/<command>.mjs`, which exports `main(argv, io)` returning the
  * exit code (`io`: `{ log, warn }`, each taking lines). `plant` and `refresh` print a plan unless
@@ -34,7 +36,13 @@ export const COMMANDS = Object.freeze({
     "the database, before generating: the carried migrations take the kit's role name",
   'db-check': 'the database, after generating: refuses destructive SQL without a recorded reason',
   parity: 'the database, after migrating: two databases compared, row counts to policies',
+  guidance:
+    "the copy's own text in CLAUDE.md, rules, kit documents and rf-* skills, to its 1.0 homes",
+  tests: "the copy's tests: unchanged kit tests dropped, changed ones by home, its own carried",
 })
+
+/** A command whose module is not named after it. */
+const MODULE_OF = Object.freeze({ tests: 'tests-sort' })
 
 export const USAGE = `usage: node scripts/replant.mjs <command> [args] [--help]
 
@@ -58,7 +66,7 @@ export async function dispatch(command, argv) {
     console.error(`replant: unknown command '${command}'\n\n${USAGE}`)
     return 2
   }
-  const file = path.join(HERE, `${command}.mjs`)
+  const file = path.join(HERE, `${MODULE_OF[command] ?? command}.mjs`)
   if (!existsSync(file)) {
     console.error(
       `replant: \`${command}\` is not on this checkout yet (${path.relative(process.cwd(), file)} is missing).`

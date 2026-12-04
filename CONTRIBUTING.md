@@ -610,6 +610,8 @@ node scripts/replant.mjs plant <copy>                     # the plan; --apply pl
 node scripts/replant.mjs plant <copy> --apply --install   # plant, install and remove missing examples
 node scripts/replant.mjs status <worktree>                # phases and items; rebuilds a lost state
 node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since the plant, as items
+node scripts/replant.mjs guidance <worktree> [--apply]    # the copy's own guidance text, to its 1.0 homes
+node scripts/replant.mjs tests <worktree> [--apply]       # the copy's tests, sorted by their 1.0 homes
 ```
 
 - **What plant writes.** A branch `replant/<version>` from the copy's `main`, checked out in a
@@ -631,6 +633,25 @@ node scripts/replant.mjs refresh <worktree> [--apply]     # main's commits since
   each item's commit) are the durable record: `status` rebuilds the file from them.
 - **Hand-over** (the owner's, never the tool's): in the worktree `git merge -s ours --no-edit main`,
   then `main` fast-forwards to the branch. `refresh` prints it.
+- **Guidance and tests** (`guidance`, `tests`; both read the inventory's JSON, `--inventory`, by
+  default `.upgrade/replant/<slug>/inventory.json` here, taken at the commit the replant branched
+  from). `guidance` writes the copy's own text from each kit guidance file it edited, split from
+  the kit's with `separate()` against every release up to the pin: a `CLAUDE.md`'s below
+  `@KIT.md` in the same folder's `CLAUDE.md` (parked as `docs/app/guidance/<dir>/CLAUDE.parked.md`
+  when 1.0 moved that folder into a package), a rule's into `.claude/rules/app/<name>.md` with its
+  `paths:`, a kit document's into `docs/app/`, an edited `rf-*` skill file's into
+  `docs/app/kit-edits/`; text resembling a kit block goes in an HTML comment beside that block and
+  the releases that held it; own rules, skills and docs are carried whole. A 0.x path in own text
+  gets its 1.0 path where the kit's move gives one, else it is listed; a rule glob matching nothing
+  in 1.0 and a file over 40,000 characters (with its largest sections and a split by folder) are
+  items. `tests` drops the kit tests the copy left alone, sorts each one it changed by its
+  `test-homes.json` home (the app's file with an item to reconcile, dropped where 1.0 made the
+  makeup it pinned app data, linked to the copy's edit of the sealed file it imports, or its added
+  `describe`/`it` blocks extracted to `<name>.app.test.ts`), carries the copy's own tests and lists
+  their imports of helpers 1.0 does not offer an app's test. Both write in the worktree only,
+  commit once with a `Replant-Item` trailer per finished item, record every item in the state, and
+  write nothing on a second run. The rule tables are the headers of
+  `scripts/replant/guidance-lib.mjs` and `scripts/replant/tests-sort-lib.mjs`.
 - **Tests**: `apps/web/tests/kit-only/replant-*.test.ts` on git fixtures
   (`fixtures/replant-kit.ts`): a kit whose 1.0-like release runs the real rename, a 0.x copy,
   kills at every step.
