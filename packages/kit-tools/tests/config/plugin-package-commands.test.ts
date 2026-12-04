@@ -430,6 +430,9 @@ describe('plugin upgrade (a package)', () => {
     const refused = unchanged(t, () => planRemove(t))
     expect(refused.refusals[0].code).toBe('owned')
     const plan2 = unchanged(t, () => planRemove(t, true))
+    const shown = renderPackagePlan(plan2).join('\n')
+    expect(shown).toContain('patches/plugin-orders.patch  (your patch')
+    expect(shown).toContain('ownership plugin-orders dropped')
     expect(plan2.scaffold.removed).toEqual([{ path: EXTRA }])
     expect(plan2.scaffold.kept).toEqual([{ path: UI }])
     expect(apply(t, plan2).exitCode).toBe(0)
@@ -464,7 +467,7 @@ describe('plugin upgrade (a package)', () => {
     expect(JSON.parse(read(t, LOCK_FILE)).plugins).toBeUndefined()
     const raw = JSON.parse(read(t, '.rocketflare.json'))
     expect(raw.surfaces).toEqual([])
-    expect(raw.ownership).toBeUndefined()
+    expect(raw.ownership).toEqual({})
   })
 
   it('a sealed upgrade replaces an untouched scaffold file; a deleted one stays deleted', () => {

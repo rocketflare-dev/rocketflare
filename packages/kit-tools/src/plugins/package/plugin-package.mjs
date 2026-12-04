@@ -558,8 +558,8 @@ function recordsText(root, file, id, surface) {
 function withoutOwnership(text, keys) {
   const raw = JSON.parse(text)
   if (!raw.ownership) return text
+  // Emptied, the record stays `{}`, as `kit:own … release` leaves it.
   for (const key of keys) delete raw.ownership[key]
-  if (Object.keys(raw.ownership).length === 0) delete raw.ownership
   return `${JSON.stringify(raw, null, 2)}\n`
 }
 
@@ -1323,8 +1323,10 @@ export function planPackageRemove(input) {
     for (const file of trackedUnder(root, into)) put(plan, file, { kind: 'delete' }, 'package')
     plan.package.files = plan.writes.length
     if (input.force && mode) {
-      if (existsSync(path.join(root, PATCHES_DIR, `${pkgId}.patch`)))
+      if (existsSync(path.join(root, PATCHES_DIR, `${pkgId}.patch`))) {
         put(plan, `${PATCHES_DIR}/${pkgId}.patch`, { kind: 'delete' }, 'package')
+        plan.package.patchFile = `${PATCHES_DIR}/${pkgId}.patch`
+      }
     }
   }
   for (const key of copyOuts)
@@ -1359,8 +1361,10 @@ export function planPackageRemove(input) {
   const recordsFile = input.recordsFile ?? KIT_MANIFEST
   let recordText = recordsText(root, recordsFile, id, null)
   const ownedKeys = input.force ? [pkgId, ...copyOuts].filter(k => ownership.records[k]) : copyOuts
-  if (recordsFile === KIT_MANIFEST && ownedKeys.length > 0)
+  if (recordsFile === KIT_MANIFEST && ownedKeys.length > 0) {
     recordText = withoutOwnership(recordText, ownedKeys)
+    plan.records.push({ path: recordsFile, what: `ownership ${ownedKeys.join(', ')} dropped` })
+  }
   const records = new Map()
   if (recordsFile === input.sidecar) records.set(recordsFile, Buffer.from(recordText, 'utf8'))
   else texts.set(recordsFile, recordText)
@@ -1424,6 +1428,9 @@ export function renderPackagePlan(plan, { label = 'this app', source = null } = 
       ...(plan.package.appOwned
         ? []
         : [`${packageDirOf(plan.id)}/  ${plan.package.files} file(s)`]),
+      ...(plan.package.patchFile
+        ? [`${plan.package.patchFile}  (your patch: --force-app-owned)`]
+        : []),
       ...s.removed.map(f => `${f.path}  (scaffold, as born)`),
     ])
   section(
