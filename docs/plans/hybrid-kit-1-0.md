@@ -2076,6 +2076,23 @@ shown, file by file, before the move (S2) runs.
   takes the two example domains and two example agents. Open for 1.0: the closed contract sets
   (job types, subjects, the two knowledge flags, the `documents` upload target id) stay whole
   and inert after a removal. Measured, not built: what removing kit-agents would leave.
+- **Phase B2 is designed (`docs/plans/hybrid-kit-1-0-phase-b2.md`, 2026-12-03)**: fifteen
+  decisions for the owner (Part 0), ten slices (Part 8). Taken as recommended, being naming-level:
+  one command file per tool at `packages/kit-tools/bin/<name>`; the test kit's public API is the
+  15 helpers app tests import; the guard's present `sealed` tier becomes `generated`; package
+  tests join the existing vitest projects; the default nav and Home pins go kit-only. Waiting for
+  the owner: two ownership commands instead of four, whole-package eject only, the release
+  manifest and lock file, abort on a patch that no longer applies, the exit test redefined,
+  provisioning sealed, deleting the 0.x upgrader's suite, package tests in a copy.
+- **B2 S1 merged (2026-12-04, `kit/b2-move`):** kit-tools (146 files), kit-testkit (77) and
+  kit-evals (18) are packages; twelve in all. Every pnpm script keeps its name (33 re-pointed);
+  the Claude Code hooks run `packages/kit-tools/bin/guard.mjs` and `update-check.mjs`;
+  `scripts/` holds the kit-only maintainer files, `upgrade.mjs` and copies of the 38 library
+  files it needs (S2 removes them). A renamed copy and an examples-removed copy pass the gate;
+  two published plugins install and pass. `makeSession`, `renderWithProviders` and `rulesFor`
+  must be called inside a hook or a test. Open: `@testkit/*` reaches the test kit's `internal/`;
+  the published `install.sh` at release; the test kit's 12 imports of the platform package's
+  testing internals.
 - **Found by the preparations, to do:**
   - S2 must rewrite CSS `@import` (the UI build breaks otherwise), write each `exports` from
     `expectedExports`, add kit-ui's React and Vite dev types, and rewrite the path in
