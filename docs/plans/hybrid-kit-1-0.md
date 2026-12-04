@@ -2397,6 +2397,18 @@ shown, file by file, before the move (S2) runs.
   the deprecated stubs and tree-plugin support). Small follow-ups: `plugin check <id>`
   scoped to the named plugin; `--accept-changed=<member,…>`; a lock against two plugin
   commands at once; the one-step tree-to-package upgrade before the first plugin major.
+- **B4 R1 merged (2026-12-04, `kit/b4-r1`):** `node scripts/replant/inventory.mjs <copy>`
+  (kit-only; `scripts/replant/{inventory,classify,normalise,git-read}.mjs`): every file of a
+  0.x copy gets one class (identical, own, edited with its 1.0 home, test, guidance,
+  regenerated, carry, plugin, deleted) and a stable id. It reads the copy only through git
+  with `GIT_OPTIONAL_LOCKS=0` (a plain `git status` rewrites the index), translates with the
+  pin's own rename rules extracted from the kit's history, and formats both sides with one
+  Biome. A scratch copy from tag 0.51.4 with five hand edits: 1,614 files, the five classed as
+  expected, no false edit, about 3 s. The rename map: the layout wins where its path exists
+  in 1.0, otherwise git (102 disagreements; the layout data is stale for the 12
+  `agents/tools` files, which are in kit-ai). A pin below 0.51.0 is inventoried and told the
+  replant will refuse it. Not run: a real copy; a copy that reached 0.51 through several
+  upgrade hops.
 - **CI lesson:** `gitleaks` scans every commit, so a fixture that moves keeps its former path in
   `.gitleaks.toml` beside the new one.
 - **Found by the preparations, to do:**
