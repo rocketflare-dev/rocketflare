@@ -322,6 +322,11 @@ export const EXCLUDED_PATHS = Object.freeze([
   'packages/kit-tools/bin/release-check.mjs',
   'packages/kit-tools/src/upgrade/upgrade-lib.mjs',
   'packages/kit-tools/src/upgrade/upgrade-lib.d.mts',
+  // The 0.x upgrader's own copies of the token map and its library, beside `scripts/upgrade.mjs`.
+  'scripts/lib/rename-lib.mjs',
+  'scripts/lib/rename-lib.d.mts',
+  'scripts/lib/upgrade-lib.mjs',
+  'scripts/lib/upgrade-lib.d.mts',
   'apps/web/tests/config/kit-manifest.test.ts',
   'CHANGELOG.md', // the kit's releases, described in the kit's own terms
 ])

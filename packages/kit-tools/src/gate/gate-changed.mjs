@@ -2,8 +2,8 @@
  * `pnpm gate --changed` — the gate over what a branch changed, for local commits
  * (docs/CONCEPTS.md §4). The full `pnpm gate` still runs before a push and in CI; this is the
  * inner loop. Everything here is a pure decision over a list of changed paths, unit-tested in
- * `apps/web/tests/kit-only/gate-changed.test.ts`; `packages/kit-tools/bin/gate.mjs` and `packages/kit-tools/bin/test.mjs` do
- * the git and the spawning.
+ * `apps/web/tests/kit-only/gate-changed.test.ts`; the `gate` and `test` commands
+ * (`packages/kit-tools/bin/`) do the git and the spawning.
  *
  * The rule of the whole file: when in doubt, run more. A path this cannot reason about —
  * configuration, the lockfile, the test harness, the gate itself — makes the run the full gate.
@@ -29,17 +29,14 @@ export const FULL_GATE_TRIGGERS = Object.freeze([
   'apps/web/.env.test',
   'apps/web/docker-compose.test.yml',
   'apps/web/migrations/**',
-  'packages/kit-testkit/src/setup/setup.ts',
-  'packages/kit-testkit/src/setup/api-setup.ts',
+  'packages/kit-testkit/**',
+  'apps/web/tests/test-app.ts',
+  'apps/web/tests/api-fixtures-setup.ts',
   'apps/web/tests/ui/setup.ts',
-  'apps/web/tests/helpers/**',
-  'apps/web/tests/kit/**',
   'apps/web/tests/mocks/**',
   'packages/kit-tools/bin/gate.mjs',
   'packages/kit-tools/bin/test.mjs',
-  'scripts/lib/gate-*',
-  'scripts/lib/test-plan.*',
-  'scripts/lib/test-db.*',
+  'packages/kit-tools/src/gate/**',
 ])
 
 /**

@@ -280,7 +280,7 @@ describe('the edges', () => {
     [`${SRC}/low/uses-platform.ts`]: "import { hub } from '@/platform/hub'\nexport const u = hub",
     [`${SRC}/low/edge.ts`]:
       "import type { WorkflowStep } from 'cloudflare:workers'\nlet b: R2Bucket",
-    'packages/kit-testkit/src/unit.ts': "import { a } from '@/low/a'\nexport const unit = a",
+    'apps/web/tests/kit/unit.ts': "import { a } from '@/low/a'\nexport const unit = a",
   }
 
   it('flags package → later package, package → shell, the plugin rules and the platform rule', () => {
@@ -307,7 +307,7 @@ describe('the edges', () => {
         `${SRC}/high/ours.ts -> ${SRC}/low/a.ts`,
         `${SRC}/app.ts -> ${SRC}/high/b.ts`,
         `${SRC}/low/a.ts -> packages/shared/src/jobs.ts`,
-        'packages/kit-testkit/src/unit.ts -> apps/web/src/low/a.ts',
+        'apps/web/tests/kit/unit.ts -> apps/web/src/low/a.ts',
       ])
     )
   })

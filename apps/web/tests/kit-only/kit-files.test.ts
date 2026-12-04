@@ -73,8 +73,9 @@ describe('the moved folders and the in-place roots', () => {
     const wrong: string[] = []
     let checked = 0
     for (const [file, id] of owner) {
-      // A moved package's own files outside `src/` (its manifest, its type tests) have no subpath.
-      if (!id || subpathOf(id, file) === null) continue
+      // A moved package's own files outside `src/` (its manifest, its type tests) have no subpath;
+      // a module's declarations (`.d.mts`) share its key, which names the module.
+      if (!id || subpathOf(id, file) === null || file.endsWith('.d.mts')) continue
       checked++
       const key = keyOf(id, file)
       try {
@@ -86,7 +87,8 @@ describe('the moved folders and the in-place roots', () => {
       const back = kitKeyOf(file)
       if (back !== `${id}/${placeInPackage(id, file)}`) wrong.push(`${file}: kitKeyOf ${back}`)
     }
-    expect(checked).toBeGreaterThan(900)
+    // 883 modules when kit-tools, kit-testkit and kit-evals moved in (declarations counted apart).
+    expect(checked).toBeGreaterThan(850)
     expect(wrong).toEqual([])
   })
 
@@ -107,7 +109,15 @@ const LABELLED_KEY = new RegExp(`(['"])((?:${PACKAGE_IDS})/[^'"\\s$:#]+): [^'"]+
 /** A call naming its key by a template: allowed only over a folder the call lists itself. */
 const TEMPLATE_KEY = new RegExp(`\`(?:${PACKAGE_IDS})/[^\`]*\\$\\{`, 'g')
 
-const CALLERS = ['apps/web/tests/', 'apps/cli/tests/', 'apps/evals/', 'scripts/']
+const CALLERS = [
+  'apps/web/tests/',
+  'apps/cli/tests/',
+  'apps/evals/',
+  'scripts/',
+  'packages/kit-tools/',
+  'packages/kit-testkit/',
+  'packages/kit-evals/',
+]
 const callerFiles = () =>
   execFileSync('git', ['ls-files', '--cached', '--others', '--exclude-standard', ...CALLERS], {
     cwd: REPO,
@@ -120,6 +130,9 @@ const callerFiles = () =>
         ![
           'apps/web/tests/kit-only/kit-files.test.ts',
           'packages/kit-tools/src/repository/kit-files.mjs',
+          'packages/kit-tools/src/repository/kit-files.d.mts',
+          // The layout's data: its notes quote a key a rename retired, as history.
+          'scripts/lib/kit-layout.mjs',
         ].includes(f)
     )
     .filter(f => /kit-files/.test(readFileSync(path.join(REPO, f), 'utf8')))
@@ -230,27 +243,6 @@ describe('kit-files on a fixture', () => {
       rmSync(root, { recursive: true, force: true })
     }
   }
-
-  it('finds a file in place by its longest root first', () => {
-    withTree(
-      {
-        'apps/web/tests/kit/helpers/a.ts': '',
-        'packages/kit-testkit/src/fixtures/db.ts': '',
-      },
-      repoRoot => {
-        expect(() => kitFile('kit-core/db/nothing', { repoRoot })).toThrow(/names no file/)
-        expect(() => kitFile('kit-nothing/x', { repoRoot })).toThrow(/names no kit package/)
-        // Folder roots: the longest that holds the folder wins.
-        expect(kitDir('kit-testkit/helpers', { repoRoot })).toBe('apps/web/tests/kit/helpers')
-        expect(kitFile('kit-testkit/helpers/db', { repoRoot })).toBe(
-          'packages/kit-testkit/src/fixtures/db.ts'
-        )
-        expect(kitKeyOf('packages/kit-testkit/src/fixtures/db.ts', { repoRoot })).toBe(
-          'kit-testkit/helpers/db.ts'
-        )
-      }
-    )
-  })
 
   it('finds a moved package in its own folder, and only there', () => {
     withTree(

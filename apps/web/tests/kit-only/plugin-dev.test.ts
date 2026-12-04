@@ -190,7 +190,7 @@ describe('dev processes and build steps', () => {
 
   it('build:ui ends with the plugin build steps, so the gate and deploy run them', () => {
     const scripts = JSON.parse(kitFile('apps/web/package.json')).scripts as Record<string, string>
-    expect(scripts['build:ui']).toMatch(/node scripts\/plugin-builds\.mjs$/)
+    expect(scripts['build:ui']).toMatch(/node \.\.\/\.\.\/packages\/kit-tools\/bin\/plugin-builds\.mjs$/)
     expect(scripts.build).toContain('pnpm build:ui')
     expect(scripts.deploy).toContain('pnpm build:ui')
   })

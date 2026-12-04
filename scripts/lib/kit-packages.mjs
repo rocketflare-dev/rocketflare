@@ -51,6 +51,8 @@ const REPO_ROOT = path.resolve(import.meta.dirname, '../..')
 export const SCOPE = Object.freeze([
   'apps/web/src/',
   'apps/cli/src/',
+  // The contracts the kit and the app share: not a kit package's folder, so listed.
+  'packages/shared/src/',
   // The app's eval suites over the eval kit: in scope, so what they import of it is seen.
   'apps/evals/suites/',
   // The app's test setup beside the test kit's, and its hand-in to the test kit (shell): in

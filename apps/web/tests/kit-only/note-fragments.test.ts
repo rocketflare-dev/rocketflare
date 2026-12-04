@@ -425,8 +425,15 @@ describe('unreleasedVerdict — the check that requires a note', () => {
   })
 })
 
+/** A command's file: kit-tools' bin when it has one, else the kit's own `scripts/` (the release
+ * cutter, the 0.x upgrader). */
+const commandFile = (root: string, script: string) => {
+  const bin = path.join(root, 'packages/kit-tools/bin', script)
+  return existsSync(bin) ? bin : path.join(root, 'scripts', script)
+}
+
 const node = (script: string, args: string[], cwd: string) =>
-  spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', script), ...args], {
+  spawnSync(process.execPath, [commandFile(REPO_ROOT, script), ...args], {
     cwd,
     encoding: 'utf8',
   })

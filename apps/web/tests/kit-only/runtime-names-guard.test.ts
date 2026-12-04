@@ -95,8 +95,8 @@ const STOPPED: readonly { file: string; text: string; reason: string }[] = [
 ]
 
 /**
- * Files whose every mention of the kit is allowed, and why: repo paths, a moving kit package's
- * file by package and subpath (`packages/kit-tools/src/repository/kit-files.mjs`).
+ * Files whose every mention of the kit is allowed, and why, by repo path. The kit repository's own
+ * tooling and the 0.x upgrader under `scripts/` sit in no package and are not scanned.
  */
 const FILES: Record<string, string> = {
   // The kit tooling names the kit it manages, its repository, its manifest and its rename.
@@ -104,17 +104,10 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/src/setup/rename-lib.mjs': 'the rename’s tokens are the kit’s names',
   'packages/kit-tools/src/setup/rename-lib.d.mts': 'the rename’s tokens are the kit’s names',
   'packages/kit-tools/bin/detach.sh': 'detaches a copy from the kit’s repository',
-  'scripts/install.sh': 'the kit’s installer',
-  'scripts/upgrade.mjs': 'ports kit releases: names the kit and its manifest',
   'packages/kit-tools/src/upgrade/upgrade-lib.mjs':
     'ports kit releases: names the kit and its manifest',
   'packages/kit-tools/src/upgrade/upgrade-lib.d.mts': 'ports kit releases',
-  'scripts/upgrade-drift.mjs': 'compares a copy to the kit',
-  'scripts/release.mjs': 'the kit’s release',
   'packages/kit-tools/bin/release-check.mjs': 'the kit’s release gates',
-  'scripts/release-site-nudge.mjs': 'the kit maintainers’ site nudge',
-  'scripts/changelog-nudge.mjs': 'the kit maintainers’ changelog nudge',
-  'scripts/lib/nudge-lib.mjs': 'the kit maintainers’ nudges',
   'packages/kit-tools/bin/bootstrap.mjs': 'the kit’s bootstrap: names the kit in its output',
   'packages/kit-tools/bin/bootstrap.sh': 'the kit’s bootstrap',
   'packages/kit-tools/src/setup/bootstrap-lib.mjs': 'the kit’s bootstrap',
@@ -122,8 +115,6 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/bin/plugin.mjs':
     'the plugin installer: the ecosystem’s manifest names the kit',
   'packages/kit-tools/src/plugins/internal/plugin-lib.mjs': 'the plugin installer',
-  'scripts/plugin-matrix.mjs': 'the kit’s plugin matrix',
-  'scripts/default-plugins.mjs': 'installs the kit’s default plugins',
   'packages/kit-tools/bin/design-docs.mjs': 'the design docs name the kit they build on',
   'packages/kit-tools/src/design/design-docs-lib.mjs': 'the design docs name the kit they build on',
   'packages/kit-tools/bin/guard.mjs': 'the kit-core guard',
@@ -135,7 +126,6 @@ const FILES: Record<string, string> = {
   'packages/kit-tools/src/repository/manifest.mjs': 'reads the kit manifest (`.rocketflare.json`)',
   'packages/kit-tools/src/repository/manifest.d.mts': 'reads the kit manifest',
   'packages/kit-tools/bin/security-sandbox.mjs': 'the kit’s security-audit sandbox',
-  'scripts/lib/kit-packages.mjs': 'the kit’s package map',
   'packages/kit-tools/src/plugins/units.mjs': 'the unit boundary check names the kit’s own units',
   'packages/kit-tools/src/repository/source-roots.mjs': 'kit tooling',
   'packages/kit-tools/src/repository/git-lib.mjs': 'kit tooling',
@@ -236,7 +226,7 @@ describe('the guard, on fixtures', () => {
 
   it('passes an allowlisted file, and flags it once its entry is gone', () => {
     const text = "const x = 'rocketflare-www'"
-    const tool = 'scripts/release.mjs'
+    const tool = 'packages/kit-tools/bin/release-check.mjs'
     expect(offenders([{ file: tool, text }], ALLOW)).toEqual([])
     const { [tool]: _gone, ...rest } = FILES
     expect(offenders([{ file: tool, text }], { ...ALLOW, files: rest })).toHaveLength(1)

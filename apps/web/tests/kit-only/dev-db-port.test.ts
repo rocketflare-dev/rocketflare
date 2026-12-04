@@ -38,12 +38,11 @@ const url = (port: number) =>
 function makeTree(port: number | null, published = '') {
   const root = mkdtempSync(path.join(tmpdir(), 'rf-dev-db-'))
   sandboxes.push(root)
-  cpSync(path.join(REPO_ROOT, 'scripts/lib'), path.join(root, 'scripts/lib'), { recursive: true })
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   mkdirSync(path.join(root, 'apps/web/scripts'), { recursive: true })
-  cpSync(
-    path.join(REPO_ROOT, 'packages/kit-tools/bin/dev-db.mjs'),
-    path.join(root, 'packages/kit-tools/bin/dev-db.mjs')
-  )
   writeFileSync(path.join(root, 'apps/web/docker-compose.dev.yml'), 'services: {}\n')
   writeFileSync(path.join(root, 'apps/web/.dev.vars.example'), `DATABASE_URL=${url(5432)}\n`)
   if (port !== null)

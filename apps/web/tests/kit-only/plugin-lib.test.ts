@@ -561,7 +561,7 @@ describe('what a plugin may bring', () => {
       // `pnpm plugin:release`, so cutting a release means having them. They belong to that
       // repository and never to a host, where `scripts/` is the kit's own.
       'scripts/release.mjs',
-      'packages/kit-tools/src/upgrade/upgrade-lib.mjs',
+      'scripts/lib/upgrade-lib.mjs',
       // A pending porting-note fragment: the plugin's next release folds it into a released note,
       // which is all a host ever reads.
       'docs/upgrades/unreleased/new-cube.md',

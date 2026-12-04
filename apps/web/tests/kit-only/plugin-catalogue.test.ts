@@ -243,6 +243,12 @@ function makeHostOnce() {
     recursive: true,
     filter: src => !src.includes(`${path.sep}.upgrade`),
   })
+  // The tooling a copy runs: kit-tools' commands and their sources (no node_modules: the host's
+  // own, at its root, resolve what they import).
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   write(root, 'package.json', readFileSync(path.join(REPO_ROOT, 'package.json'), 'utf8'))
   const m = JSON.parse(readFileSync(path.join(REPO_ROOT, '.rocketflare.json'), 'utf8'))
   m.surfaces = m.surfaces.filter((s: { kind?: string }) => s.kind !== 'plugin')

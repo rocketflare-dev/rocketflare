@@ -5,6 +5,7 @@ paths:
   - apps/web/src/plugins/**/tools/**
   - apps/web/src/plugins/**/index.ts
   - packages/kit-mcp/src/**
+  - packages/kit-tools/src/dev/**
 ---
 
 # Writing a tool (chat, agent runs and MCP)

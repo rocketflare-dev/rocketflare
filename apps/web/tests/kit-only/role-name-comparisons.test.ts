@@ -172,9 +172,20 @@ function comparisons(sources: Iterable<[string, string]>): Record<string, number
   return counts
 }
 
-/** `src/` as above, and every kit package that has its own folder: repo-relative paths. */
+/**
+ * The packages that name roles as data, never as a rule: the seed (the accounts it writes, one per
+ * role), the test kit (a conformance suite asserting the matrix row by row) and the eval kit.
+ */
+const ROLES_AS_DATA = new Set(['kit-tools', 'kit-testkit', 'kit-evals'])
+
+/**
+ * `src/` as above, and every kit package that has its own folder but `ROLES_AS_DATA`:
+ * repo-relative paths.
+ */
 function* kitSources(): Generator<[string, string]> {
-  const moved = listPackages(REPO, { kinds: ['kit'] }).map(p => path.join(REPO, p.dir, 'src'))
+  const moved = listPackages(REPO, { kinds: ['kit'] })
+    .filter(p => !ROLES_AS_DATA.has(p.name))
+    .map(p => path.join(REPO, p.dir, 'src'))
   for (const file of [SRC, ...moved].flatMap(walk)) {
     yield [path.relative(REPO, file).split(path.sep).join('/'), readFileSync(file, 'utf8')]
   }

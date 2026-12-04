@@ -3,10 +3,9 @@ paths:
   - apps/web/src/db/**
   - apps/web/migrations/**
   - apps/web/drizzle.config.ts
-  - packages/kit-tools/src/database/migrate.ts
-  - packages/kit-tools/src/database/db-roles.ts
+  - packages/kit-tools/src/database/**
   - apps/web/scripts/seed.ts
-  - packages/kit-tools/src/seed/seed.ts
+  - packages/kit-tools/src/seed/**
   - packages/kit-core/src/db/**
   - packages/kit-*/src/**/tables/**
   - packages/kit-*/src/schema.ts

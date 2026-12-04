@@ -4,6 +4,7 @@ paths:
   - apps/web/src/worker.ts
   - apps/web/src/kit.ts
   - packages/kit-tools/bin/cf-provision.sh
+  - packages/kit-tools/src/provision/**
   - apps/web/.dev.vars.example
   - packages/kit-platform-cloudflare/**
   - packages/kit-core/src/platform/**

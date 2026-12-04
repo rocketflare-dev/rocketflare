@@ -270,8 +270,12 @@ describe('classifyPath', () => {
   })
 
   it("ports rename-lib verbatim even off a copy's neverPort — ported tools import it (#178)", () => {
-    // Every copy made before 0.44.0 lists it in its own (never-ported) neverPort.
-    const older = { ...manifest, neverPort: [...manifest.neverPort, ...ALWAYS_PORTED_TOOLING] }
+    // Every copy made before 0.44.0 lists it in its own (never-ported) neverPort, beside the 0.x
+    // rename CLI (this checkout's manifest names the CLI where kit-tools keeps it).
+    const older = {
+      ...manifest,
+      neverPort: [...manifest.neverPort, ...ALWAYS_PORTED_TOOLING, 'scripts/rename.mjs'],
+    }
     for (const p of ALWAYS_PORTED_TOOLING) {
       const c = classifyPath(p, { ...base, manifest: older })
       expect(c.class, p).toBe('modified')
@@ -284,7 +288,13 @@ describe('classifyPath', () => {
   })
 
   it('ports the kit tooling untranslated when asked', () => {
-    const c = classifyPath('scripts/rename.mjs', { ...base, includeKitTooling: true })
+    // A 0.x manifest, which lists the rename CLI at its 0.x path.
+    const zeroX = { ...manifest, neverPort: [...manifest.neverPort, 'scripts/rename.mjs'] }
+    const c = classifyPath('scripts/rename.mjs', {
+      ...base,
+      manifest: zeroX,
+      includeKitTooling: true,
+    })
     expect(c.class).toBe('verbatim')
     expect(c.translate).toBe(false)
   })
@@ -445,7 +455,7 @@ describe('stripKitOnlyHooks', () => {
     const { text } = stripKitOnlyHooks(own, kitOnlyGlobs(manifest))
     const commands = JSON.stringify(JSON.parse(text))
     expect(commands).not.toMatch(/nudge/)
-    expect(commands).toContain('kit-update-check.mjs')
+    expect(commands).toContain('update-check.mjs')
   })
 })
 

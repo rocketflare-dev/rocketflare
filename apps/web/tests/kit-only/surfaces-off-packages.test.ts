@@ -6,9 +6,8 @@
  *
  * Every entry of every surface in `.rocketflare.json` is classified by the package map
  * (`scripts/lib/kit-packages.mjs`, the boundary check's own classifier), a glob through the
- * tracked files it matches. The nine packages the first move seals hold none. The three that move
- * later (kit-tools, kit-testkit, kit-evals) hold exactly the entries pinned below, a list that
- * only shrinks. Re-run it with `pnpm test kit-only tests/kit-only/surfaces-off-packages.test.ts`.
+ * tracked files it matches. Every kit package is sealed, so none holds one. Re-run it with
+ * `pnpm test kit-only tests/kit-only/surfaces-off-packages.test.ts`.
  *
  * Kit-only because it judges this checkout's manifest against this checkout's map.
  */
@@ -24,8 +23,8 @@ import { KIT_PACKAGES, SPLIT } from '../../../../scripts/lib/kit-packages.mjs'
 
 const REPO_ROOT = path.resolve(import.meta.dirname, '../../../..')
 
-/** The packages the first move seals. */
-const FIRST_MOVE = [
+/** The sealed packages: every kit package. */
+const SEALED = [
   'kit-contracts',
   'kit-core',
   'kit-ai',
@@ -35,6 +34,9 @@ const FIRST_MOVE = [
   'kit-ui',
   'kit-sdk',
   'kit-cli',
+  'kit-tools',
+  'kit-testkit',
+  'kit-evals',
 ]
 
 interface SurfaceEntry {
@@ -87,30 +89,19 @@ function packageEntries(): string[] {
 describe('surfaces and sealed packages', () => {
   const lines = packageEntries()
 
-  it('name no file of a package the first move seals', () => {
+  it('name no file of a sealed package', () => {
     const sealed = lines.filter(l =>
-      (l.split(' -> ')[1] ?? '').split(',').some(p => FIRST_MOVE.includes(p))
+      (l.split(' -> ')[1] ?? '').split(',').some(p => SEALED.includes(p))
     )
     expect(sealed, 'a surface lists a sealed file: list its scaffold instead').toEqual([])
   })
 
-  it('name only these files of the packages that move later (a list that only shrinks)', () => {
-    expect(lines).toEqual([
-      'feature-agents paths packages/kit-tools/src/dev/agent-replay.ts -> kit-tools',
-      'feature-evals anchor packages/kit-evals/src/index.ts -> kit-evals',
-      'feature-evals paths apps/evals/** -> kit-evals',
-      'demo-seed anchor packages/kit-tools/src/seed/seed.ts -> kit-tools',
-      'demo-seed paths packages/kit-tools/src/seed/seed.ts -> kit-tools',
-      'demo-seed registries packages/kit-tools/src/seed/seed.ts#seedDemo -> kit-tools',
-    ])
-  })
-
-  it('leave nothing to split in a package the first move seals', () => {
-    for (const id of FIRST_MOVE) expect(KIT_PACKAGES.map(p => p.id)).toContain(id)
+  it('leave nothing to split in a sealed package', () => {
+    for (const id of SEALED) expect(KIT_PACKAGES.map(p => p.id)).toContain(id)
     const touching = SPLIT.filter(
       s =>
-        s.into.some(p => FIRST_MOVE.includes(p)) ||
-        FIRST_MOVE.includes(packageOf(s.file) ?? 'shell')
+        s.into.some(p => SEALED.includes(p)) ||
+        SEALED.includes(packageOf(s.file) ?? 'shell')
     )
     expect(touching).toEqual([])
   })

@@ -660,7 +660,6 @@
         "apps/web/tests/ui/run-agent-modal.test.tsx",
         "apps/web/tests/ui/run-agent-modal-callers.test.tsx",
         "apps/web/scripts/agent-replay.ts",
-        "packages/kit-tools/src/dev/agent-replay.ts",
         "apps/web/tests/config/agent-replay-script.test.ts",
         ".claude/skills/rf-agent-replay/**"
       ],
@@ -786,7 +785,7 @@
       "id": "feature-evals",
       "kind": "optional-feature",
       "label": "Developer-run eval suites (apps/evals, pnpm eval, the rf-evals skill)",
-      "anchor": "packages/kit-evals/src/index.ts",
+      "anchor": "apps/evals/vitest.config.ts",
       "paths": ["apps/evals/**", ".claude/skills/rf-evals/**", "docs/EVALS.md"],
       "registries": ["package.json#eval", "pnpm-workspace.yaml"]
     },
@@ -794,11 +793,10 @@
       "id": "demo-seed",
       "kind": "example",
       "label": "The --demo block of the seed script",
-      "anchor": "packages/kit-tools/src/seed/seed.ts",
-      "paths": ["packages/kit-tools/src/seed/seed.ts"],
-      "registries": ["packages/kit-tools/src/seed/seed.ts#seedDemo"],
+      "anchor": "apps/web/scripts/seed.ts",
+      "paths": ["apps/web/scripts/seed.ts"],
       "remove": {
-        "keep": "the --demo workspace of packages/kit-tools/src/seed/seed.ts is the kit’s (its embeddings come from the kit’s deterministic embedder, which the test harness uses too) — trim the demo by hand if you want; the example agents and domains you remove take their demo data with them"
+        "keep": "the --demo workspace that apps/web/scripts/seed.ts runs is kit-tools’ (`@rocketflare/kit-tools/seed/seed`) (its embeddings come from the kit’s deterministic embedder, which the test harness uses too); the example agents and domains you remove take their demo data with them"
       }
     },
     {

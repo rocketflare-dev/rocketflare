@@ -56,11 +56,10 @@ const edit = (event: 'PreToolUse' | 'PostToolUse', rel: string) =>
 beforeAll(() => {
   copy = mkdtempSync(path.join(tmpdir(), 'kit-guard-copy-'))
   stateDir = mkdtempSync(path.join(tmpdir(), 'kit-guard-state-'))
-  cpSync(
-    path.join(REPO_ROOT, 'packages/kit-tools/bin/guard.mjs'),
-    path.join(copy, 'packages/kit-tools/bin/guard.mjs')
-  )
-  cpSync(path.join(REPO_ROOT, 'scripts/lib'), path.join(copy, 'scripts/lib'), { recursive: true })
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(copy, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   write(
     '.rocketflare.json',
     `${JSON.stringify({ kit: { repo: 'https://example.test/kit.git' }, app: { slug: 'acme' }, guard: { enabled: true }, localEdits: [LEDGERED], surfaces: [] }, null, 2)}\n`

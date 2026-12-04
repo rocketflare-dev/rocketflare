@@ -392,11 +392,17 @@ export const SUGGESTED_ENTRY = [
   ['packages/kit-ui/src/hooks', "import { useAuth, usePermissions } from '@/plugins/api/ui'"],
   // The test harness. Longest prefix wins, so the particular modules answer before the catch-all.
   [
-    'apps/web/tests/helpers/auth',
+    'packages/kit-testkit/src/fixtures/auth',
     "import { createTestUser, createTestTenantWithUser, createTestSession, sessionCookieHeader } from '@testkit/integration'",
   ],
-  ['apps/web/tests/helpers/db', "import { setupTestDatabase } from '@testkit/integration'"],
-  ['apps/web/tests/helpers/request', "import { request, json } from '@testkit/integration'"],
+  [
+    'packages/kit-testkit/src/fixtures/db',
+    "import { setupTestDatabase } from '@testkit/integration'",
+  ],
+  [
+    'packages/kit-testkit/src/fixtures/request',
+    "import { request, json } from '@testkit/integration'",
+  ],
   [
     'packages/kit-platform-cloudflare/src/testing/internal/bindings',
     "import { createTestEnv, stubs } from '@testkit/integration'",
@@ -513,6 +519,13 @@ export const FORMER_SUGGESTED_ENTRY = [
   ['apps/cli/src/api', "import { CliApiError } from '../api'"],
   ['apps/cli/src/errors', "import { CliError } from '../api'"],
   ['apps/cli/src/utils/output', "import { renderTable, formatPagination } from '../api'"],
+  // The test harness, before it moved into its package.
+  [
+    'apps/web/tests/helpers/auth',
+    "import { createTestUser, createTestTenantWithUser, createTestSession, sessionCookieHeader } from '@testkit/integration'",
+  ],
+  ['apps/web/tests/helpers/db', "import { setupTestDatabase } from '@testkit/integration'"],
+  ['apps/web/tests/helpers/request', "import { request, json } from '@testkit/integration'"],
 ]
 
 /** The replacement import for a resolved kit module, longest prefix first, else the catch-all. */

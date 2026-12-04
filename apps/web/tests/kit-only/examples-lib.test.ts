@@ -73,7 +73,7 @@ const MANIFEST = {
           { file: 'src/app.ts', entries: ['alpha'], in: 'APP_UNITS' },
           { file: 'src/schema.ts', lines: ["export * from './alpha/db/schema'"] },
         ],
-        run: ['node scripts/regenerate.mjs'],
+        run: ['node packages/kit-tools/bin/regenerate.mjs'],
         steps: ['Delete the alpha rows by hand'],
       },
     },
@@ -233,7 +233,7 @@ describe('the plan', () => {
       'tests/alpha.test.ts',
     ])
     expect(plan.tables).toEqual(['alpha_rows'])
-    expect(plan.run).toEqual(['node scripts/regenerate.mjs'])
+    expect(plan.run).toEqual(['node packages/kit-tools/bin/regenerate.mjs'])
     expect(plan.steps).toEqual(['Delete the alpha rows by hand'])
     const app = plan.writes.find(w => w.file === 'src/app.ts')
     expect(app?.after).toContain('export const APP_UNITS = [] as const satisfies readonly Unit[]')

@@ -9,6 +9,9 @@ paths:
   - apps/cli/vitest.config.ts
   - packages/kit-*/src/testing/**
   - packages/kit-contracts/type-tests/**
+  - packages/kit-*/src/registry.test-d.ts
+  - packages/kit-testkit/src/**
+  - packages/kit-evals/src/**
 ---
 
 # Testing Patterns

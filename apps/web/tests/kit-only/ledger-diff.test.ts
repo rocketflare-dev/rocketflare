@@ -12,7 +12,7 @@
  * The `kit-only` project: no database.
  */
 import { execFileSync, spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterEach, describe, expect, it } from 'vitest'
@@ -844,8 +844,15 @@ describe('released ledgers are the files at the tag', () => {
 
 // ---- both scripts, end to end ---------------------------------------------------------------------
 
+/** A command's file: kit-tools' bin when it has one, else the kit's own `scripts/` (the release
+ * cutter, the 0.x upgrader). */
+const commandFile = (root: string, script: string) => {
+  const bin = path.join(root, 'packages/kit-tools/bin', script)
+  return existsSync(bin) ? bin : path.join(root, 'scripts', script)
+}
+
 const node = (script: string, args: string[], cwd: string) =>
-  spawnSync(process.execPath, [path.join(REPO_ROOT, 'scripts', script), ...args], {
+  spawnSync(process.execPath, [commandFile(REPO_ROOT, script), ...args], {
     cwd,
     encoding: 'utf8',
   })

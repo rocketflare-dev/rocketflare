@@ -1,7 +1,7 @@
 ---
 paths:
   - apps/web/tests/api/**
-  - apps/web/tests/helpers/**
+  - packages/kit-testkit/src/fixtures/**
   - apps/web/src/plugins/*/tests/api/**
   - packages/kit-*/src/testing/**
 ---

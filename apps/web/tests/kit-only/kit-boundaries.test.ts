@@ -73,7 +73,9 @@ function testImports(): Set<string> {
       const at = path.join(dir, e.name)
       if (e.isDirectory()) walk(at)
       else if (/\.test\.tsx?$/.test(e.name))
-        for (const m of readFileSync(at, 'utf8').matchAll(/from '\.{1,2}\/[^']*?([\w-]+)'/g))
+        for (const m of readFileSync(at, 'utf8').matchAll(
+          /from '(?:\.{1,2}\/|@rocketflare\/kit-testkit\/)[^']*?([\w-]+)'/g
+        ))
           names.add(m[1])
     }
   }
@@ -231,8 +233,8 @@ describe('the entry lists', () => {
     )
     for (const id of ids) {
       // The test kit's kit-internal helpers are the ones the kit's own tests import (Q15 of the
-      // Phase B2 design). Those tests still live in apps/web/tests, outside every package, until
-      // they move into theirs, so for the test kit a test importing the module is the reach.
+      // Phase B2 design). Those tests live in apps/web/tests, outside every package, so for the
+      // test kit a test importing the module (by its package name) is the reach.
       const reachedBy =
         id === 'kit-testkit'
           ? (file: string) => testImports().has(path.posix.basename(file).replace(/\.tsx?$/, ''))

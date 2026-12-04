@@ -241,6 +241,12 @@ function makeHost({
     recursive: true,
     filter: src => !src.includes(`${path.sep}.upgrade`),
   })
+  // The tooling a copy runs: kit-tools' commands and their sources (no node_modules: the host's
+  // own, at its root, resolve what they import).
+  cpSync(path.join(REPO_ROOT, 'packages/kit-tools'), path.join(root, 'packages/kit-tools'), {
+    recursive: true,
+    filter: src => !src.includes(`${path.sep}node_modules`),
+  })
   for (const rel of [
     'package.json',
     'docs/plugin-api.md',
