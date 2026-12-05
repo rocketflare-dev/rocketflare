@@ -1471,7 +1471,10 @@ these disagree, these are right.
     Gate on a renamed copy; the same with every example removed; the same with every package
     ejected; Gate with the CI plugins).
   - Neither is merged without the owner.
-- **`main` is the 0.52 line**, at 0.52.3. Both branches hold it.
+- **Superseded: for where the branches are now, read `hybrid-kit-1-0-finish.md`.** The two
+  bullets above describe the morning of 2026-12-05. Since then the 1.0 work merged into `main`
+  (finish plan, Stage 2), and the 0.x line is the `0.52` maintenance branch, cut from tag
+  0.52.4, which takes security fixes only. `main` is no longer the 0.52 line.
 - **What the tree is now:** thirteen sealed packages under `packages/` (the twelve `kit-*` and
   `plugin-example-feature`) with `packages/shared` (the app's contracts), and a scaffold the
   app owns under `apps/`. `docs/CONCEPTS.md` §13 is the description to read; each package has
