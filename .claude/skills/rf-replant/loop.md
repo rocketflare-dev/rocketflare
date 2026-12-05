@@ -167,7 +167,7 @@ Take the first rung the evidence supports; write that evidence in your summary a
    domain imports only its own folder, `@/plugins/api` and other domains' `public.ts`, and
    `pnpm test config apps/web/tests/config/units.test.ts` fails otherwise. The rewriter names
    that place itself (a contract in `packages/shared/src/<domain>/`), and an own file it moves out
-   of a folder 1.0 emptied lands in the domain when one domain alone imports it. A seam or move
+   of a folder 1.0 emptied (or kept fewer than one in ten of its kit files, `EMPTIED_SHARE`) lands in the domain when one domain alone imports it. A seam or move
    close touches other files than the item's: `done` takes it.
 4. **copy-out**: the edit changes behaviour of one **public** module, and the app reaches that
    behaviour only through its own imports of it (`api/index.ts`, its pages). Before applying, read

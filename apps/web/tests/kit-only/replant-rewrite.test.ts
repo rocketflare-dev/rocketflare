@@ -25,6 +25,7 @@ import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { parseSync } from 'oxc-parser'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
+import { directCounts, foldersOf, placeOwn } from '../../../../scripts/replant/maps.mjs'
 import {
   checkWorktree,
   planRewrite,
@@ -402,6 +403,30 @@ describe('an own file the rewrite moves', () => {
     expect(read('apps/web/src/ivy/api/services/receipts.ts')).toBe(
       "import { App, Shell } from '../../../ui/App'\n\nexport const receipts = () => [App, Shell]\n"
     )
+  })
+})
+
+describe('where an own file lands', () => {
+  it('moves out of a kit folder 1.0 emptied, or kept fewer than one file in ten of', () => {
+    const pin = Array.from({ length: 20 }, (_, i) => `apps/web/src/api/services/k${i}.ts`)
+    const options = (target: string[]) => ({
+      slug: 'ivy',
+      pinDirs: foldersOf(pin),
+      targetDirs: foldersOf(target),
+      pinCounts: directCounts(pin),
+      targetCounts: directCounts(target),
+    })
+    const own = 'apps/web/src/api/services/ledger.ts'
+    // One kept of twenty (5%): emptied.
+    expect(placeOwn(own, options(['apps/web/src/api/services/k0.ts']))).toBe(
+      'apps/web/src/ivy/api/services/ledger.ts'
+    )
+    // Two kept (10%): still a kit folder; and without the counts only an empty one moves.
+    const two = ['apps/web/src/api/services/k0.ts', 'apps/web/src/api/services/k1.ts']
+    expect(placeOwn(own, options(two))).toBe(own)
+    expect(
+      placeOwn(own, { ...options(['apps/web/src/api/services/k0.ts']), pinCounts: null })
+    ).toBe(own)
   })
 })
 

@@ -52,6 +52,7 @@ import {
   CODE_FILE,
   copyDomains,
   createTreeResolver,
+  directCounts,
   domainOf,
   extractTree,
   foldersOf,
@@ -263,15 +264,25 @@ export async function planRewrite(options) {
       if (onlyPlugins.has(pluginOf(p, plugins)?.id) && CODE_FILE.test(p)) forcedOwn.add(p)
   }
   const isKitFile = p => kitPin.has(p) && !isKitOnly(p) && !forcedOwn.has(p)
-  const pinDirs = foldersOf([...kitPin.keys()].filter(p => !isKitOnly(p)))
+  const pinKit = [...kitPin.keys()].filter(p => !isKitOnly(p))
+  const pinDirs = foldersOf(pinKit)
   const targetDirs = foldersOf(kitTarget.keys())
+  const pinCounts = directCounts(pinKit)
+  const targetCounts = directCounts(kitTarget.keys())
   const domains = copyDomains(copyTree.keys(), { pinDirs, slug: app.slug })
   /** Own file → the one domain all its own importers are in (filled once resolving is set up). */
   let homeOf = new Map()
   const placeOf = p =>
     isKitFile(p) || forcedOwn.has(p)
       ? p
-      : placeOwn(p, { slug: app.slug, pinDirs, targetDirs, domain: homeOf.get(p) ?? null })
+      : placeOwn(p, {
+          slug: app.slug,
+          pinDirs,
+          targetDirs,
+          pinCounts,
+          targetCounts,
+          domain: homeOf.get(p) ?? null,
+        })
   const own = []
   const skipped = { plugin: 0, migrations: 0 }
   for (const p of [...copyTree.keys()].sort()) {
