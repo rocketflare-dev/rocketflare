@@ -73,6 +73,23 @@ const isOwnGuidance = p =>
   !p.startsWith('docs/upgrades/')
 
 /** The plan: every source file's verdict, the writes, the items. Reads only. */
+/**
+ * The item text for the copy's own text in a kit skill. 1.0 replaces a kit skill whole and has no
+ * slot for an app to extend one, so the parked text no longer reaches an agent running that
+ * skill: a safety rule the app added (the pilot's "production only, never staging" in the
+ * provisioning skill) stops protecting it silently. The text says so, and names where an agent
+ * still reads it.
+ */
+export function skillEditReason(skillPath, target) {
+  const skill = /^\.claude\/skills\/([^/]+)\//.exec(skillPath)?.[1] ?? skillPath
+  return (
+    `the copy's own text in the kit skill ${skill}, kept in ${target}: NOT LOADED any more, so an agent running ${skill} no longer reads it. ` +
+    "1.0 replaces kit skills whole and has no slot to extend one. Read it now: a rule an agent must follow (a warning, a limit, a 'never') goes where every session reads it, " +
+    `the app's own CLAUDE.md (a section naming ${skill}) or a rule in .claude/rules/app/ (with \`paths:\` when it is about some files); ` +
+    `a whole procedure becomes a skill of the app's own (.claude/skills/<name>/, not rf-*). Then delete ${target}, or drop the text if 1.0 made it obsolete`
+  )
+}
+
 export async function planGuidance({ wt, state, report, plant, kit, inventoryDir }) {
   const trees = worktreeTrees(wt, plant)
   const { plantTree, headTree } = trees
@@ -211,7 +228,7 @@ export async function planGuidance({ wt, state, report, plant, kit, inventoryDir
             }
           : kind === 'guidance-skill-edit'
             ? {
-                reason: `the copy's own text in a kit skill, kept in ${home.target} (not loaded): make it a skill of the app's own, or drop it`,
+                reason: skillEditReason(f.path, home.target),
               }
             : kind === 'guidance-review'
               ? {

@@ -116,6 +116,13 @@ then the same ladder from rung 1.
 - Never remove an assertion, skip a test, or widen what it accepts. If the app's intent cannot
   hold in 1.0, ask the owner.
 
+**`guidance-skill-edit`**: text the copy added to a kit skill (`rf-*`), parked in
+`docs/app/kit-edits/`. It is no longer loaded: 1.0 replaces kit skills whole and has no slot to
+extend one, so an agent running that skill does not see it. Read it first: a rule an agent must
+follow (a warning, a limit, a "never") goes where every session reads it, the app's own
+`CLAUDE.md` (a section naming the skill) or a rule in `.claude/rules/app/`; a whole procedure
+becomes a skill of the app's own (not `rf-*`). Then delete the parked file.
+
 **`guidance-*`**: the copy's own text in CLAUDE.md, rules, docs or skills. The guidance step put
 it in its 1.0 home; settle what it could not (a section 1.0 rewrote, a file over its size).
 `node .claude/skills/rf-agent-docs/check.mjs --quiet` must pass. The guidance step ran before the

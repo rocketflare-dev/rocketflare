@@ -357,6 +357,14 @@ describe('replant guidance', () => {
       `${CARRIED('.claude/skills/rf-demo/SKILL.md')}\n\n<!-- under the kit's "Demo" -->\n\nAcme Desk runs it against the staging tenant first.\n`
     )
     expect(read('.claude/skills/rf-demo/SKILL.md')).toBe(SKILL_KIT)
+    // The parked text is not loaded any more: the item says so, and where an agent still reads it.
+    const state = JSON.parse(
+      readFileSync(path.join(wt, '.upgrade/replant-1.0.0/state.json'), 'utf8')
+    ) as { items: { id: string; reason?: string }[] }
+    const reason = state.items.find(i => i.id === ITEMS.skill)?.reason ?? ''
+    expect(reason).toContain('NOT LOADED any more, so an agent running rf-demo no longer reads it')
+    expect(reason).toContain('.claude/rules/app/')
+    expect(reason).toContain("the app's own CLAUDE.md")
     expect(read('.claude/rules/billing.md')).toBe(OWN_RULE)
     expect(read('.claude/skills/billing-runbook/SKILL.md')).toBe(OWN_SKILL)
   })
