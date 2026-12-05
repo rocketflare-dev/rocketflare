@@ -95,6 +95,10 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   (`requiresApproval[When]`) are never offered there (`offeredOn` in
   `packages/kit-ai/src/tool-loop/internal/surfaces.ts`). Do not work around this. A write that
   needs a person's yes stays off MCP.
+- **`cards(result, input)`** shows part of a result as a card under the chat answer. Keep it a
+  pure mapper: no query, no write. Name each card `<your unit id>.<name>`, never `kit.` or another
+  unit's (chat drops it and logs why). Put only what the card shows in `value`: it is kept on the
+  message. Register the component in `UiPlugin.chatCards`. Chat only.
 - **`surfaces`** keeps a tool off a surface (absent = all three). Use `['mcp', 'agents']` for a
   tool that chat should not pay prompt tokens for.
 - **The `mcp` block** only changes what a client is shown. `title` is a human name for the list.

@@ -22,6 +22,7 @@ export type {
   AccessPickerProps,
   ApiRequestOptions,
   Breadcrumb,
+  ChatCardProps,
   DocumentCardProps,
   DocumentLinkProps,
   ModalProps,

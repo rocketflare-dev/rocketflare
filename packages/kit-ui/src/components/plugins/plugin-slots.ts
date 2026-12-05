@@ -154,3 +154,20 @@ export interface SectionsUnit {
   readonly shared: { readonly id: string }
   readonly sections?: readonly UnitSection[]
 }
+
+/** What a unit's chat card is handed: its name and the value its tool made (`Tool.cards`). */
+export interface ChatCardProps {
+  /** `<unit id>.<name>`: the card's name, the AG-UI CUSTOM event's. */
+  readonly name: string
+  /** The unit's own shape, unparsed: the card narrows it with its own schema. */
+  readonly value: unknown
+}
+
+/**
+ * A unit's chat cards (`UiPlugin.chatCards`), by card name: `<unit id>.<name>` → a lazy component.
+ * The kit chat renders a card a unit's tool made (`Tool.cards`) with the component its OWN unit
+ * registered under that name, inside its own `Suspense` and error boundary; a name no unit
+ * registers, or one another unit registered, renders nothing. A card that acts (confirm a
+ * proposal) calls its unit's own route.
+ */
+export type ChatCards = Readonly<Record<string, LazyExoticComponent<ComponentType<ChatCardProps>>>>

@@ -1743,8 +1743,18 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
   `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
-  `kit.document` events produced by a pure mapper, so nothing about a card is stored. The admin
-  inspector (`/stats`) is derived per request.
+  `kit.document` events produced by a pure mapper, so nothing about a card is stored. **A unit's
+  cards**: a unit's tool may declare `cards(result, input)` (`Tool.cards`), a pure mapper of the
+  call's result to `{ name: '<unit id>.<name>', value }[]`. The kit chat (`chat-turn.ts`, through
+  `aguiToolEvents`' optional third argument) sends each as `CUSTOM <name>` after the call's
+  `TOOL_CALL_RESULT` and the kit's own cards, and keeps them on the call's record
+  (`toolCalls[].cards`), so a reloaded thread shows them. A name outside the tool's unit (another
+  unit's, `kit.`, malformed), a value that is not JSON, a failed call, a mapper that throws and a
+  tool of no unit make no card, and each drop is a log line. The browser renders a card with the
+  component its OWN unit registers (`UiPlugin.chatCards['<id>.<name>']`, lazy), inside its own
+  `Suspense` and error boundary; a name nobody registers renders nothing. A card that acts calls
+  its unit's own route: the kit adds none. Chat only: an agent run's timeline, MCP and a plugin's
+  `streamChat` do not emit them (not built). The admin inspector (`/stats`) is derived per request.
 - **A plugin's chat turn**: `streamChat` (`plugins/api/chat.ts`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same
   pieces as chat: `resolveChat` (its `promptKey` may carry an `agent_models` assignment),
@@ -3981,6 +3991,11 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   "Shortcuts" panel in Home's side column; the core quick links are no longer on Home (the nav
   carries them) but stay data in `pages/home-links.ts` as destinations, so the plugin UI kit never
   imports the Home page (`plugin-ui-kit-graph.test.ts`).
+- **Chat cards (`UiPlugin.chatCards`)**: `{ '<id>.<name>': lazy(() => import(...)) }`, the
+  component for each card the unit's tools make (`Tool.cards`, §11 chat), handed `ChatCardProps`
+  (`name`, `value`: unparsed, the card narrows it with the unit's own schema). Looked up only in the
+  registry of the unit the name starts with, so one unit cannot render under another's name;
+  `createKitUi` stops the app at start on a registered name outside `<id>.` or in `kit.`.
 - **Page sections (`UiPlugin.sections`)**: `{ id, slot, Component, guard?, order? }[]` — a section
   one unit puts in a named slot of a page, its own or another unit's (a field copy's sales summary
   on an HR record). The host page writes `<UnitSections slot="<its id>.<name>" recordType

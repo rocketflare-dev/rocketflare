@@ -20,6 +20,8 @@
  */
 
 export type {
+  ChatCardProps,
+  ChatCards,
   QuickLink,
   UnitSection,
   UnitSectionProps,

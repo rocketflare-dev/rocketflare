@@ -290,6 +290,59 @@ describe('Chat page', () => {
     expect(screen.queryByRole('link', { name: 'Harbour View Dental' })).not.toBeInTheDocument()
   })
 
+  it('renders a unit tool’s card with its unit’s component, streaming and after a reload', async () => {
+    // `CUSTOM example-sales.lead` is the card example-sales' leads tool makes (`Tool.cards`); the
+    // domain registers its component in `chatCards`. A name no unit registers renders nothing.
+    const LEAD = {
+      id: '77777777-7777-4777-8777-777777777777',
+      name: 'Ada',
+      company: 'Acme',
+      status: 'new',
+    }
+    mount({
+      [`/api/chat/conversations/${CONV}`]: { ...conversation, messages: [] },
+      [`POST /api/chat/conversations/${CONV}/messages`]: () =>
+        sseResponse([
+          ...run({ text: ['One lead.'], unterminated: true }),
+          { type: AguiEventType.CUSTOM, name: 'example-sales.lead', value: LEAD },
+          { type: AguiEventType.CUSTOM, name: 'example-sales.nobody', value: { text: 'Ghost' } },
+        ]),
+    })
+    await typeAndSend('Who is Ada?')
+    expect(await screen.findByRole('link', { name: 'Ada' })).toHaveAttribute(
+      'href',
+      `/example-sales?lead=${LEAD.id}`
+    )
+    expect(screen.queryByText(/Ghost/)).not.toBeInTheDocument()
+
+    vi.unstubAllGlobals()
+    cleanup()
+    mount({
+      [`/api/chat/conversations/${CONV}`]: {
+        ...conversation,
+        messages: [
+          {
+            id: ASSISTANT_ID,
+            conversationId: CONV,
+            role: 'assistant',
+            content: 'One lead.',
+            toolCalls: [
+              {
+                id: 'c1',
+                name: 'example_sales_leads',
+                input: {},
+                result: '{}',
+                cards: [{ name: 'example-sales.lead', value: LEAD }],
+              },
+            ],
+            createdAt: now,
+          },
+        ],
+      },
+    })
+    expect(await screen.findByRole('link', { name: 'Ada' })).toBeInTheDocument()
+  })
+
   it('renders a kit notice as a quiet line, not an error', async () => {
     mount({
       [`/api/chat/conversations/${CONV}`]: { ...conversation, messages: [] },

@@ -46,7 +46,10 @@ export {
  * `<UnitSections slot="<its id>.<name>" recordType recordId />`; a section receives
  * `UnitSectionProps` (the slot and the record's type and id, never the record).
  */
-export type { UnitSectionProps } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
+export type {
+  ChatCardProps,
+  UnitSectionProps,
+} from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 export { UnitSections } from '@rocketflare/kit-ui/components/plugins/UnitSections'
 export type {
   AccessPickerProps,

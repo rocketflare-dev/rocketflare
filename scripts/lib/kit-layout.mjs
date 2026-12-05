@@ -916,6 +916,8 @@ export const LAYOUT = Object.freeze({
     added: {
       'components/plugins/UnitSections.tsx':
         'the named slot on a unit’s page that other units fill with lazy sections, beside the other plugin slots',
+      'components/chat/UnitChatCards.tsx':
+        'the cards units’ tools put in a chat turn, each rendered by its own unit’s registered component, beside the chat bubble',
     },
   },
 

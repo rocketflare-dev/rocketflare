@@ -59,11 +59,14 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   (`@/plugins/api/ui`), and each section gets the slot and the record's type and id only. Same
   isolation as `homeCards`. Fill your own slots or a slot of a unit in `dependsOn`, as literals:
   the boundary check fails anything else, and a plugin never fills a domain's (CONCEPTS §16).
+- **`chatCards`** (`{ '<id>.<name>': lazy(...) }`) render the cards your tools make in chat
+  (`Tool.cards`, `.claude/rules/kit/tools.md`). Each gets `{ name, value }`; parse `value` with your
+  own schema and render nothing when it does not parse. A card that acts calls your own route.
 - **`useNavigationEntries()`** (`@/plugins/api/ui`, so from a lazy page or palette) lists every
   destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
   `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.
 - **`extensions`** on `UiPlugin` is the browser's cross-plugin registry (plain data — it ships in the
-  main bundle; a component goes in `sections`, lazily); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
+  main bundle; a component goes in `sections` or `chatCards`, lazily); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
   name a contributor that does not parse) from `@/plugins/api/ui` where the component renders, and
   narrows it. The plain functions `uiExtensions(key)` / `uiExtensionSources(key)` are the app's,
   deprecated: a plugin package cannot import them.

@@ -15,6 +15,7 @@
  * the query families once, when it is called (`./api/query-key-merge`): the kit's, the app's own
  * and every unit's, refusing a root two of them declare.
  */
+import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
@@ -33,6 +34,7 @@ import {
   NEUTRAL_DEV_ACCOUNT_DOMAIN,
 } from './components/identity/dev-accounts'
 import type {
+  ChatCards,
   PluginHeaderItem,
   PluginHomeCard,
   PluginSettingsTab,
@@ -73,6 +75,8 @@ export interface KitUiUnit {
   readonly userMenu?: readonly UserMenuLink[]
   /** Sections it puts in a page's named slot, its own or a unit's it depends on (`UnitSections`). */
   readonly sections?: readonly UnitSection[]
+  /** Its chat cards by name, every name `<id>.` (`UnitChatCards`). */
+  readonly chatCards?: ChatCards
 }
 
 /** One core `/settings?tab=` tab, as data: what the settings page and the navigation list show. */
@@ -323,6 +327,10 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
       if (sectionIds.has(section.id))
         throw new NavSourceError(`the unit '${unit.id}': section '${section.id}' is declared twice`)
       sectionIds.add(section.id)
+    }
+    for (const name of Object.keys(unit.chatCards ?? {})) {
+      const why = unitChatCardProblem(unit.id, name)
+      if (why) throw new NavSourceError(`the unit '${unit.id}': chat card ${why}`)
     }
   }
 }

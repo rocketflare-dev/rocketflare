@@ -49,6 +49,7 @@ import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
 import type { Tenant } from '@rocketflare/kit-core/schema'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
 import type {
+  ChatCards,
   PluginHeaderItem,
   PluginHomeCard,
   PluginSettingsTab,
@@ -78,6 +79,8 @@ export type {
 // item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
 // so rendering them names no plugin type.
 export type {
+  ChatCardProps,
+  ChatCards,
   PluginHeaderItem,
   PluginHeaderPlacement,
   PluginHomeCard,
@@ -448,6 +451,14 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * `dependsOn` (the boundary check fails any other; a plugin never fills a domain's slot).
    */
   sections?: readonly UnitSection[]
+  /**
+   * The cards this unit's tools put in a chat turn (`Tool.cards`), by name: `'<id>.<name>'` →
+   * `lazy(() => import(...))`, each handed `ChatCardProps` (its name and the tool's value, which
+   * it narrows with its own schema). The kit chat renders a card only with its own unit's entry,
+   * inside its own `Suspense` and error boundary; a name outside `<id>.` (or `kit.`) stops the app
+   * at start. A card that acts calls the unit's own route.
+   */
+  chatCards?: ChatCards
   /**
    * Families merged into the app's `kitUi.queryKeys` (`createKitUi`); every root must start with
    * `<id>:`, and a root another source declares stops the app at start. Its own hooks read these.
