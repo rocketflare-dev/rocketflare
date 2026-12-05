@@ -30,6 +30,24 @@ function movePorts(text, map) {
 }
 
 /**
+ * Per test file, whether moving the test ports is all the app changed in it (the pin's text, its
+ * ports moved to the app's, is the app's text): `{ [path]: boolean }`, empty when the app kept the
+ * kit's ports. Reads only the pin and the app, so it answers the same before and after the carry.
+ */
+export function onlyTestPorts({ old, pin }) {
+  if (!old[COMPOSE_TEST] || !pin[COMPOSE_TEST]) return {}
+  const ours = testPorts(old[COMPOSE_TEST])
+  const atPin = testPorts(pin[COMPOSE_TEST])
+  const pinMap = {}
+  for (const k of ['postgres', 'proxy']) if (ours[k] !== atPin[k]) pinMap[atPin[k]] = ours[k]
+  if (!Object.keys(pinMap).length) return {}
+  const out = {}
+  for (const file of [COMPOSE_TEST, ENV_TEST])
+    out[file] = pin[file] != null && old[file] != null && movePorts(pin[file], pinMap) === old[file]
+  return out
+}
+
+/**
  * The app's test ports onto 1.0's two files, pure: `{ map, writes, onlyPorts }`. `map` is 1.0's
  * port → the app's (empty when the app kept the kit's); `writes` the two texts changed;
  * `onlyPorts[path]` true when moving the ports is all the app changed in that file (the pin's
@@ -39,22 +57,17 @@ export function carryTestPorts({ old, pin, now }) {
   if (!old[COMPOSE_TEST] || !now[COMPOSE_TEST]) return { map: {}, writes: [], onlyPorts: {} }
   const ours = testPorts(old[COMPOSE_TEST])
   const theirs = testPorts(now[COMPOSE_TEST])
-  const atPin = pin[COMPOSE_TEST] ? testPorts(pin[COMPOSE_TEST]) : theirs
   const map = {}
-  const pinMap = {}
-  for (const k of ['postgres', 'proxy']) {
-    if (ours[k] !== theirs[k]) map[theirs[k]] = ours[k]
-    if (ours[k] !== atPin[k]) pinMap[atPin[k]] = ours[k]
-  }
+  for (const k of ['postgres', 'proxy']) if (ours[k] !== theirs[k]) map[theirs[k]] = ours[k]
   if (!Object.keys(map).length) return { map, writes: [], onlyPorts: {} }
   const writes = []
+  const only = onlyTestPorts({ old, pin })
   const onlyPorts = {}
   for (const file of [COMPOSE_TEST, ENV_TEST]) {
     if (now[file] == null) continue
     const text = movePorts(now[file], map)
     if (text !== now[file]) writes.push({ path: file, text, format: false })
-    onlyPorts[file] =
-      pin[file] != null && old[file] != null && movePorts(pin[file], pinMap) === old[file]
+    onlyPorts[file] = only[file] ?? false
   }
   return { map, writes, onlyPorts }
 }

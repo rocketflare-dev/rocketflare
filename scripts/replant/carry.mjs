@@ -76,7 +76,14 @@ import {
   TRAILER,
   WORKBENCH,
 } from './common.mjs'
-import { lsTree, readBlobs, renameMap } from './git-read.mjs'
+import {
+  compareVersions,
+  lsTree,
+  readBlobs,
+  readSpecs,
+  releaseTags,
+  renameMap,
+} from './git-read.mjs'
 import { kitLayoutHome, takeInventory } from './inventory.mjs'
 import { FORMATTED_FILE_RE, loadPinRename, pinTranslator } from './normalise.mjs'
 import { openRelease } from './release.mjs'
@@ -192,6 +199,29 @@ async function buildContext(state, wt, overlay) {
     }
     return pinCache.get(p)
   }
+  /**
+   * A kit file's text at every release up to the pin, in the app's names: what an app's file may
+   * still hold because a 0.x upgrader never carried a later change of the kit's into it.
+   */
+  const historyCache = new Map()
+  const pinVersion = pinManifest.kit?.version ?? inventory.kit.pin.version ?? null
+  const pinHistory = p => {
+    if (historyCache.has(p)) return historyCache.get(p)
+    const tags = pinVersion
+      ? releaseTags(kitDir).filter(t => compareVersions(t, pinVersion) <= 0)
+      : []
+    const blobs = readSpecs(
+      kitDir,
+      tags.map(t => `${t}:${p}`)
+    )
+    const texts = [...blobs.values()]
+      .filter(b => b && !lib.rename.isBinary(b))
+      .map(b => translate(p, b.toString('utf8')))
+    const pinned = pinText(p)
+    const out = [...new Set(pinned === null ? texts : [...texts, pinned])]
+    historyCache.set(p, out)
+    return out
+  }
   const tracked = new Set(gitOut(wt, ['ls-files', '-z']).split('\0').filter(Boolean))
   const nowBytes = p => {
     if (overlay.has(p)) {
@@ -232,6 +262,7 @@ async function buildContext(state, wt, overlay) {
     oldMode: p => oldTree.get(p)?.mode ?? null,
     oldPaths: () => [...oldTree.keys()],
     pin: pinText,
+    pinHistory,
     pinPaths: () => [...pinTree.keys()],
     isKitOnly,
     now: p => text(nowBytes(p)),
