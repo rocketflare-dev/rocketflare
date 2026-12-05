@@ -55,6 +55,7 @@ import {
   pluginRegistrySource,
   pluginTrees,
   pluginTsconfig,
+  remapDevBlock,
   repointBarrelLine,
   sortFiles,
   subpathOfPackageFile,
@@ -691,6 +692,11 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
           },
         }
 
+  // 2c. The `dev` block names files by their place in the tree: each follows its file.
+  const devBlock = remapDevBlock(assembled.dev, { id, byFrom, pkgDir, file: anchor })
+  left.push(...devBlock.left)
+  const withDev = devBlock.dev === undefined ? assembled : { ...assembled, dev: devBlock.dev }
+
   // 3. Dependencies, the manifest and the package's own files.
   const rootPkg = readJsonAt(root, 'package.json') ?? {}
   const typescriptRange =
@@ -699,11 +705,20 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
     null
   kit.engine.delete(packageName)
   kit.tests.delete(packageName)
+  const declared = new Map()
+  for (const [hostPkg, libs] of Object.entries(manifest.dependencies ?? {})) {
+    if (!libs || typeof libs !== 'object') continue
+    for (const lib of Object.keys(libs)) {
+      if (!declared.has(lib)) declared.set(lib, new Set())
+      declared.get(lib).add(hostPkg)
+    }
+  }
   const deps = deriveDependencies({
     uses,
     kitPackages: kit,
     ranges: hostRanges(root, manifest),
     typescriptRange,
+    declared,
   })
   const sharedExport = subpaths.has('contracts') ? barrelExportName('shared', id) : null
   // The plugin packages it depends on (a provider's `connectors`): registered before its own unit.
@@ -740,7 +755,7 @@ export function planConvert(root, id, { scope = DEFAULT_SCOPE, version = null } 
   )
   // No per-member hashes: a package plugin declares the kit it runs on, and its typecheck is the
   // check (`hashes` and `hashesFrom` are dropped, as `plugin export --no-hashes` drops them).
-  const { anchor: _a, ...manifestNoAnchor } = assembled
+  const { anchor: _a, ...manifestNoAnchor } = withDev
   const newManifest = packageManifest(
     { ...manifestNoAnchor, ...(newVersion ? { version: newVersion } : {}) },
     { packageName, uses: usesRecord, hashes: null, hashesFrom: null, scaffoldDeps: deps.scaffold }
@@ -1157,6 +1172,11 @@ export function renderConvertPlan(plan, { apply = false } = {}) {
   block('devDependencies', plan.packageJson.devDependencies)
   for (const [hostPkg, libs] of Object.entries(plan.deps.scaffold))
     block(`scaffold (${hostPkg})`, libs)
+  if (plan.deps.declaredOnly?.length > 0) {
+    out.push(
+      `  declared, imported by no file (a peer of a library the plugin imports?): ${plan.deps.declaredOnly.join(', ')} — kept as the package's and the scaffold's`
+    )
+  }
   for (const a of plan.deps.ambiguous) {
     out.push(
       `  ambiguous: ${a.library} — ${a.reason}${a.ranges.length ? ` (${a.ranges.map(r => `${r.range} in ${r.from}`).join(', ')})` : ''}`

@@ -855,6 +855,45 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
     expect(plan.deps.devDependencies).toMatchObject({ react: '^19.0.0', '@types/react': '^19.0.0' })
   })
 
+  it('moves the dev block’s paths with their files, and leaves one naming the scaffold', () => {
+    const root = fixture()
+    const m = JSON.parse(readFileSync(path.join(root, `${D}/plugin.json`), 'utf8'))
+    m.dev = {
+      proxy: ['/delta-proto'],
+      aliases: { 'chart-lib': 'ui/lib/stub.tsx', 'page-lib': 'ui/pages/DeltaPage.tsx' },
+      processes: [{ name: 'site', build: ['vite', 'build', '-c', '<pluginDir>/protocol.ts'] }],
+    }
+    write(`${D}/plugin.json`, JSON.stringify(m))
+    write(`${D}/ui/lib/stub.tsx`, 'export const Stub = () => null\n')
+    const plan = planConvert(root, 'delta')
+    const dev = JSON.parse(text(plan, `${DP}/plugin.json`)).dev
+    expect(dev.proxy).toEqual(['/delta-proto'])
+    expect(dev.aliases['chart-lib']).toBe('src/ui/lib/stub.tsx')
+    expect(dev.processes[0].build).toEqual(['vite', 'build', '-c', '<pluginDir>/src/protocol.ts'])
+    // A scaffold page stays in the app: the alias keeps its text and is the author's.
+    expect(dev.aliases['page-lib']).toBe('ui/pages/DeltaPage.tsx')
+    expect(plan.left.filter(l => l.kind === 'dev-path').map(l => l.specifier)).toEqual([
+      'ui/pages/DeltaPage.tsx',
+    ])
+  })
+
+  it('keeps a library the manifest declares and no file imports, as the package’s and the app’s', () => {
+    const root = fixture()
+    write(
+      'apps/web/package.json',
+      JSON.stringify({ dependencies: { react: '^19.0.0', 'chart-peer': '^3.0.0' } })
+    )
+    const m = JSON.parse(readFileSync(path.join(root, `${D}/plugin.json`), 'utf8'))
+    m.dependencies = { 'apps/web': { 'chart-peer': '^3.0.0' } }
+    write(`${D}/plugin.json`, JSON.stringify(m))
+    const plan = planConvert(root, 'delta')
+    expect(plan.deps.declaredOnly).toEqual(['chart-peer'])
+    expect(plan.deps.dependencies).toMatchObject({ 'chart-peer': '^3.0.0' })
+    expect(JSON.parse(text(plan, `${DP}/plugin.json`)).dependencies).toMatchObject({
+      'apps/web': { 'chart-peer': '^3.0.0' },
+    })
+  })
+
   it('moves an unscopedAllowlist key with its file into the package', () => {
     const plan = planConvert(
       fixture("\n  unscopedAllowlist: { 'src/plugins/delta/protocol.ts': 'why' },"),

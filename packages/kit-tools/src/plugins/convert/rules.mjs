@@ -244,6 +244,8 @@ export const LEFT_KINDS = Object.freeze({
   parse: 'the file does not parse, so nothing in it was rewritten: fix it and convert again',
   assembly:
     'convert could not write (or finish) this half of the assembly, for the reason on the item: write `server.ts` / `ui.ts` by hand (`withRoutes` / `withPages`, the reference plugin’s are the model) and declare `scaffold.assembly`',
+  'dev-path':
+    'the manifest’s `dev` block names a file convert did not move into the package (it is scaffold, which stays in the app, or no file it placed): point it at a file inside the package, relative to the package’s directory',
   'host-crossing':
     'an app file outside the plugin imports one of its modules the package does not export: export it through `./public` (`src/public.ts`) or `./testing` (`src/testing.ts`, never outside `src/`), or move the importing code into the plugin',
 })
@@ -296,9 +298,17 @@ export function isPlatformModule(specifier, builtins = []) {
  * `{ '<host package>': { library: range } }` for the manifest's `dependencies` (the scaffold
  * compiles in the app, so its libraries are the app's). `ambiguous` lists
  * `{ library, reason, ranges }` for a library with no range in any host manifest or with two that
- * differ (the plugin manifest's own wins, then the web app's).
+ * differ (the plugin manifest's own wins, then the web app's). `declared` is
+ * `Map<library, Set<host package>>`, the tree manifest's `dependencies`: one no file imports is
+ * kept as the package's and its hosts' (`declaredOnly` names them).
  */
-export function deriveDependencies({ uses, kitPackages, ranges, typescriptRange = null }) {
+export function deriveDependencies({
+  uses,
+  kitPackages,
+  ranges,
+  typescriptRange = null,
+  declared = new Map(),
+}) {
   const ambiguous = []
   const pick = lib => {
     const found = ranges.get(lib) ?? []
@@ -358,7 +368,23 @@ export function deriveDependencies({ uses, kitPackages, ranges, typescriptRange 
       scaffold[host] = { ...(scaffold[host] ?? {}), [lib]: range }
     }
   }
+  // A library the tree manifest declared that no file imports: a peer of one the plugin does
+  // import (drizzle-cube's charts are the analytics plugin's). The package keeps it, as the
+  // engine's, and so does every host that declared it, so both copies find their peers.
+  const declaredOnly = []
+  for (const [lib, hosts] of declared) {
+    if (uses.engine.has(lib) || uses.tests.has(lib) || uses.scaffold.has(lib)) continue
+    const range = pick(lib)
+    if (range === null) continue
+    declaredOnly.push(lib)
+    if (HOST_SHARED_LIBRARIES.includes(lib)) {
+      set(peerDependencies, lib, range)
+      set(devDependencies, lib, range)
+    } else set(dependencies, lib, range)
+    for (const host of hosts) scaffold[host] = { ...(scaffold[host] ?? {}), [lib]: range }
+  }
   return {
+    declaredOnly: declaredOnly.sort(),
     dependencies: sortKeys(dependencies),
     peerDependencies: sortKeys(peerDependencies),
     devDependencies: sortKeys(devDependencies),
@@ -369,6 +395,64 @@ export function deriveDependencies({ uses, kitPackages, ranges, typescriptRange 
     ),
     ambiguous: dedupe(ambiguous),
   }
+}
+
+/** The token a `dev.processes` argument names the plugin's directory with (`plugin-dev.mjs`). */
+const PLUGIN_DIR_TOKEN = '<pluginDir>'
+
+/**
+ * The manifest's `dev` block with every path into the plugin moved with its file. A tree
+ * plugin's paths are relative to `apps/web/src/plugins/<id>/`, a package's to its own directory
+ * (`readPluginDevs`): a `dev.aliases` target and a `<pluginDir>/…` process argument follow the
+ * engine file they name. One that names a scaffold file, or no file convert placed, keeps its
+ * text and is left for the author (`dev-path`). Returns `{ dev, left }`; an absent block stays
+ * absent.
+ */
+export function remapDevBlock(dev, { id, byFrom, pkgDir, file }) {
+  const left = []
+  if (!dev || typeof dev !== 'object' || Array.isArray(dev)) return { dev, left }
+  const tree = `apps/web/src/plugins/${id}`
+  const move = (rel, where) => {
+    const from = path.posix.normalize(`${tree}/${rel}`)
+    const p = byFrom.get(from)
+    if (p?.to?.startsWith(`${pkgDir}/`) && !p.role.startsWith('scaffold')) {
+      return p.to.slice(pkgDir.length + 1)
+    }
+    left.push({
+      file,
+      to: `${pkgDir}/plugin.json`,
+      kind: 'dev-path',
+      line: 1,
+      specifier: rel,
+      detail: `${where}: ${p ? `${from} is scaffold, which stays in the app` : `${from} is no file convert placed`}`,
+    })
+    return rel
+  }
+  const out = { ...dev }
+  if (dev.aliases && typeof dev.aliases === 'object' && !Array.isArray(dev.aliases)) {
+    out.aliases = Object.fromEntries(
+      Object.entries(dev.aliases).map(([name, rel]) => [
+        name,
+        typeof rel === 'string' ? move(rel, `dev.aliases ${name}`) : rel,
+      ])
+    )
+  }
+  if (Array.isArray(dev.processes)) {
+    out.processes = dev.processes.map(proc => {
+      if (!proc || typeof proc !== 'object') return proc
+      const next = { ...proc }
+      for (const mode of ['dev', 'build']) {
+        if (!Array.isArray(proc[mode])) continue
+        next[mode] = proc[mode].map(arg =>
+          typeof arg === 'string' && arg.startsWith(`${PLUGIN_DIR_TOKEN}/`)
+            ? `${PLUGIN_DIR_TOKEN}/${move(arg.slice(PLUGIN_DIR_TOKEN.length + 1), `dev.processes ${proc.name} ${mode}`)}`
+            : arg
+        )
+      }
+      return next
+    })
+  }
+  return { dev: out, left }
 }
 
 /** The host package a scaffold path compiles in (`apps/web`, `apps/cli`, `packages/shared`). */
