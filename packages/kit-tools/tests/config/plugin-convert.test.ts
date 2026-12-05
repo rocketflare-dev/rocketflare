@@ -541,7 +541,7 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
   const text = (plan: ReturnType<typeof planConvert>, rel: string) => String(plan.writes.get(rel))
 
   /** A tree plugin whose engine reaches its routes through `api/mount.ts` and its tab through `ui/routes.ts`. */
-  function fixture(engineExtra = '') {
+  function fixture(engineExtra = '', uiExtra = '') {
     root = mkdtempSync(path.join(tmpdir(), 'plugin-convert-assembly-'))
     write(
       '.rocketflare.json',
@@ -621,7 +621,7 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
         '  routes: [],',
         '  settingsTabs: deltaSettingsTabs,',
         '} satisfies Record<string, unknown>',
-        '',
+        uiExtra,
       ].join('\n')
     )
     write(
@@ -719,6 +719,32 @@ describe('the assembly convert writes for a plugin of the mounts shape', () => {
           detail: expect.stringContaining(
             '`other` names the mount, and is not a slot `withRoutes` fills'
           ),
+        }),
+      ])
+    )
+  })
+
+  it('moves a mount name the engine passes on into the assembly, which exports it', () => {
+    const plan = planConvert(fixture('', '\nexport { deltaSettingsTabs }\n'), 'delta')
+    expect(plan.assembly.halves.map(h => h.kind)).toEqual(['server', 'ui'])
+    expect(text(plan, `${DP}/src/ui/index.ts`)).not.toContain('deltaSettingsTabs')
+    // The mount is folded in, so the assembly already exports the name.
+    expect(text(plan, `${D}/ui.ts`)).toContain('export const deltaSettingsTabs = ')
+  })
+
+  it('leaves the half when another file reads the name the engine passes on', () => {
+    const root = fixture('', '\nexport { deltaSettingsTabs }\n')
+    write(
+      `${D}/ui/pages/DeltaPage.tsx`,
+      "import { deltaSettingsTabs } from '../index'\n\nexport default function DeltaPage() {\n  return deltaSettingsTabs\n}\n"
+    )
+    const plan = planConvert(root, 'delta')
+    expect(plan.assembly.halves.map(h => h.kind)).toEqual(['server'])
+    expect(plan.left).toEqual(
+      expect.arrayContaining([
+        expect.objectContaining({
+          kind: 'assembly',
+          detail: expect.stringContaining(`${D}/ui/pages/DeltaPage.tsx imports what`),
         }),
       ])
     )

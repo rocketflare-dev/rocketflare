@@ -294,6 +294,32 @@ function planHalf(kind, ctx) {
       `\`${unit}\` names nothing its mount exports in a slot \`${half.helper}\` fills`
     )
 
+  // The engine passing a mount name on (`export { GUARD }`): the assembly exports it instead, so
+  // the statement goes — unless another file of the plugin imports that name from the engine.
+  const reexported = []
+  for (const s of program.body) {
+    if (s.type !== 'ExportNamedDeclaration' || s.source || s.declaration) continue
+    const names = s.specifiers.map(e => e.local.name ?? e.local.value)
+    if (!names.some(n => fromMount.has(n))) continue
+    if (!names.every(n => fromMount.has(n)))
+      throw new Unsafe(`${engine.from} re-exports its mount's names with its own in one statement`)
+    for (const e of s.specifiers) {
+      const local = e.local.name ?? e.local.value
+      const exported = e.exported.name ?? e.exported.value
+      if (exported !== fromMount.get(local).imported)
+        throw new Unsafe(`${engine.from} re-exports \`${local}\` under another name`)
+      reexported.push(local)
+    }
+    removals.push({ ...declarationSpan(text, s), text: '' })
+  }
+  if (reexported.length > 0) {
+    const readers = engineReaders(reexported, engine, ctx, `${ctx.packageName}/${half.subpath}`)
+    if (readers.length > 0)
+      throw new Unsafe(
+        `${readers.join(', ')} import${readers.length === 1 ? 's' : ''} what ${engine.from} re-exports from its mount`
+      )
+  }
+
   // Every other use of a mount name stays in the engine: the half cannot turn around.
   const all = references(program).filter(
     r => !mountDecls.some(d => r.start >= d.start && r.end <= d.end)
@@ -451,6 +477,8 @@ function planHalf(kind, ctx) {
   if (!mountRemoved) {
     lines.push(importLine(relativeSpecifier(file, mount, './x'), [...fromMount.values()]))
   }
+  // What the engine passed on, the assembly exports (a folded-in mount already does).
+  if (reexported.length > 0 && !mountInlined) lines.push(`export { ${reexported.join(', ')} }`)
   const head = [
     `import { ${half.helper} } from '${half.from}'`,
     `import { ${engineName} } from '${packageName}/${half.subpath}'`,
@@ -538,6 +566,36 @@ function engineSourceForScaffold(spec, engine, { placed, packageName, subpaths }
     subpaths
   )
   return sub ? `${packageName}/${sub}` : null
+}
+
+/** The plugin's files that import one of `names` from the engine's file (or its package subpath). */
+function engineReaders(names, engine, { placed, texts, probeFrom }, subpathSpec) {
+  const out = []
+  for (const p of placed) {
+    if (p === engine || !CODE.test(p.from)) continue
+    const text = texts.get(p.from)
+    if (typeof text !== 'string' || !names.some(n => text.includes(n))) continue
+    let program
+    try {
+      program = parse(p.from, text).program
+    } catch {
+      continue
+    }
+    const reads = program.body.some(
+      s =>
+        (s.type === 'ImportDeclaration' || (s.type === 'ExportNamedDeclaration' && s.source)) &&
+        (s.source.value === subpathSpec || probeFrom(p.from, s.source.value) === engine.from) &&
+        s.specifiers.some(x =>
+          names.includes(
+            s.type === 'ImportDeclaration'
+              ? (x.imported?.name ?? x.imported?.value)
+              : (x.local.name ?? x.local.value)
+          )
+        )
+    )
+    if (reads) out.push(p.from)
+  }
+  return out
 }
 
 /** The plugin's files (other than the engine's mount imports) that import `mount`. */
