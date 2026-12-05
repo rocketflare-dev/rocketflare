@@ -982,8 +982,9 @@ function pluginSummary(plugins, files) {
  * takes in from this inventory, one item each. Every edited kit file (code and config) is an item,
  * an edit item or a carry's leftover in its place, however small or seam-tagged (`quick` counts
  * those, which settle fastest); every changed kit test; every guidance file with text resembling
- * the kit's (a review item: the app's own text is carried without one); every edited file of a
- * plugin with an upstream. The rewriter's import items are counted when it runs (`status`).
+ * the kit's (a review item: the app's own text is carried without one); every edited file of a kit
+ * example plugin. An edited file of a plugin with its own repository is counted apart
+ * (\`pluginsDeferred\`): the plugins step keeps it in the tree as a deferred item. The rewriter's import items are counted when it runs (`status`).
  */
 export function summarise(files, tracked) {
   const count = pred => files.filter(pred).length
@@ -1003,9 +1004,13 @@ export function summarise(files, tracked) {
     f => (f.guidance?.appBlocks ?? 0) + (f.guidance?.editedBlocks ?? 0) > 0
   )
   const agentGuidance = guidance.filter(f => (f.guidance?.editedBlocks ?? 0) > 0)
-  const agentPlugins = files.filter(
+  // An edit to a kit example plugin is an item; an edit to a plugin from its own repository is
+  // kept in the tree and deferred to the plugin's next upgrade (\`plugins\`), so not loop work.
+  const editedPlugins = files.filter(
     f => f.class === 'plugin' && f.plugin.status === 'edited' && f.plugin.origin !== 'app'
   )
+  const agentPlugins = editedPlugins.filter(f => f.plugin.origin === 'kit')
+  const deferredPlugins = editedPlugins.filter(f => f.plugin.origin !== 'kit')
   const agentItems = edited.length + tests.length + agentGuidance.length + agentPlugins.length
   return {
     tracked,
@@ -1075,6 +1080,7 @@ export function summarise(files, tracked) {
       tests: tests.length,
       guidance: agentGuidance.length,
       plugins: agentPlugins.length,
+      pluginsDeferred: deferredPlugins.length,
     },
     mechanicalShare: inCopy.length === 0 ? 1 : round(1 - agentItems / inCopy.length),
   }
@@ -1144,7 +1150,7 @@ export function renderReport(report) {
     `| Mechanical carries | ${kv(s.carry)} |`,
     `| Plugin files | ${kv(s.plugin)} |`,
     `| Kit files the copy deleted | ${kv(s.deleted)} |`,
-    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; plugin edits ${s.agentItems.plugins}). The rewriter's import items come on top, counted when it runs |`,
+    `| Agent items (estimate) | ${s.agentItems.all}: what \`next\` takes in from this inventory (edited files ${s.agentItems.edited}, ${s.agentItems.quick} of them seam-tagged or small on the kit side; changed tests ${s.agentItems.tests}; guidance to review ${s.agentItems.guidance}; kit example plugin edits ${s.agentItems.plugins}). Not counted: ${s.agentItems.pluginsDeferred} edit(s) to plugins with their own repository, kept in the tree and deferred to each plugin's next upgrade. The rewriter's import items come on top, counted when it runs |`,
     `| Mechanical share of the tree | ${pct(s.mechanicalShare)} |`,
     ''
   )

@@ -186,7 +186,10 @@ export interface Summary {
     quick: number
     tests: number
     guidance: number
+    /** Edits to kit example plugins: items. */
     plugins: number
+    /** Edits to plugins with their own repository: kept, deferred to the plugin's upgrade. */
+    pluginsDeferred: number
   }
   mechanicalShare: number
 }
