@@ -232,7 +232,9 @@ export interface RequestCtx extends PluginContext, PluginAuth {
    * `ai_budget_exceeded`), no run engine (503); an exclusive agent's run held by another member is
    * 409 `agent_run_active`. On top, this unit may start only its own agents, the core ones and
    * those of a unit it `dependsOn` (403 `agent_outside_unit`). The input is the unit's, not typed
-   * by the person, so its URLs grant the run's tools nothing. Enqueues; never runs the agent.
+   * by the person, so its URLs grant the run's tools nothing. A `concurrencyKey` is for a
+   * non-exclusive agent only (one active run per key): an exclusive agent's slot is the whole
+   * organisation's, so a key for one is 400 `agent_exclusive`. Enqueues; never runs the agent.
    */
   startAgentRun(
     input: Omit<StartAgentRunInput, 'tenantId' | 'triggeredBy'>
@@ -437,6 +439,15 @@ export function requestCtx(c: AppContext): RequestCtx {
         )
       }
       assertUnitReachesAgent(units, unitId, agents.unitOf(input.agentKey))
+      // A key would narrow an exclusive agent's one-per-organisation slot to one per key: a route
+      // the person drives could then run it many times at once.
+      if (input.concurrencyKey !== undefined && agents.get(input.agentKey)?.meta.exclusive) {
+        throw new BadRequestError(
+          `${String(input.agentKey)} is exclusive — one run at a time per organisation — so it takes no concurrencyKey`,
+          ERROR_CODES.agentExclusive,
+          { agentKey: input.agentKey }
+        )
+      }
       let subject: RunSubject | null = null
       if (input.subject) {
         const parsed = runSubjectSchema.safeParse(input.subject)

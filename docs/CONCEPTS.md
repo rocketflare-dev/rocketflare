@@ -4062,7 +4062,10 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   when another member holds it) are the route's. On top, the unit answering (its stamped
   `unitId`) may start only its own agents, the core ones and those of a unit in its `dependsOn`
   (403 `agent_outside_unit`). The input is the unit's code's, not the person's typing, so the run
-  is stored with `input_from_requester = false` and its URLs grant the tools nothing.
+  is stored with `input_from_requester = false` and its URLs grant the tools nothing. A
+  `concurrencyKey` is for a non-exclusive agent: for an exclusive one it would split the
+  organisation's one slot into one per key, so it is 400 `agent_exclusive` (a background starter
+  may still narrow the slot, as `enqueueRun` callers always could).
   `makeRequestCtx` starts a real run as its person and records it in `startedRuns`.
 - **Plugin events (D42)**: "something happened in a plugin" as a declared, durable, tenant-scoped
   fact — the way an inbound email is something that happened outside. **Declare** in the shared

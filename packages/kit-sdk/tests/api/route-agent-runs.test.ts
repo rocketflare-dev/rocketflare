@@ -11,6 +11,7 @@
  *   - the tenant's active-run cap: 429 `agent_runs_limit`, both;
  *   - the tenant's daily agent spend: 429 `ai_budget_exceeded`, both;
  *   - a unit with no `dependsOn` edge to the agent's unit: 403 `agent_outside_unit`;
+ *   - a `concurrencyKey` for an exclusive agent: 400 `agent_exclusive`;
  * and a started run is the person's (`requested_by_user_id`), with input the person did not type.
  */
 
@@ -211,6 +212,38 @@ describe('RequestCtx.startAgentRun', () => {
     const kit = await refusal(await viaKit(p, good, env))
     expect(kit).toEqual({ status: 429, code: 'ai_budget_exceeded' })
     expect(await refusal(await viaUnit(p, good, env))).toEqual(kit)
+  })
+
+  it('refuses a concurrencyKey for an exclusive agent, whose one slot it would split', async () => {
+    const p = await person()
+    expect(AGENTS[FIXTURE_AGENT].meta.exclusive).toBe(true)
+    const keyed = (n: number) => ({ ...good, concurrencyKey: `record:${n}` })
+    expect(await refusal(await viaUnit(p, keyed(1)))).toEqual({
+      status: 400,
+      code: 'agent_exclusive',
+    })
+    expect(await db.select().from(agentRuns).where(eq(agentRuns.tenantId, p.tenantId))).toEqual([])
+    // Without a key, the one slot: a second start answers the first run.
+    const first = await json<{ runId: string }>(await viaUnit(p, good))
+    expect(await json(await viaUnit(p, good))).toMatchObject({
+      runId: first.runId,
+      deduplicated: true,
+    })
+  })
+
+  it('a non-exclusive agent takes a concurrencyKey: one active run per key', async () => {
+    installNonExclusive()
+    const p = await person()
+    const keyed = { ...good, concurrencyKey: 'record:1' }
+    const first = await json<{ runId: string }>(await viaUnit(p, keyed))
+    expect(await json(await viaUnit(p, keyed))).toMatchObject({
+      runId: first.runId,
+      deduplicated: true,
+    })
+    expect(
+      (await json<{ runId: string }>(await viaUnit(p, { ...good, concurrencyKey: 'record:2' })))
+        .runId
+    ).not.toBe(first.runId)
   })
 
   it('answers 400 for an agent no unit declares', async () => {
