@@ -107,6 +107,22 @@ const lines = (n: number, edit: Record<number, string> = {}) =>
 const skill = (body: string) =>
   `---\nname: orders\ndescription: Use the orders skill.\n---\n\n# Orders\n\n${body}\n`
 
+/**
+ * The cron orders 1.1.0 declares: one neither of this checkout's tomls holds, since the host copies
+ * them and a plugin installed here may already declare any given expression (connectors' is
+ * "17 * * * *"), and then the writer has nothing to report missing.
+ */
+const CRON = (() => {
+  const tomls = ['apps/web/wrangler.toml', 'apps/web/wrangler.staging.toml']
+    .map(file => readFileSync(path.join(KIT_ROOT, file), 'utf8'))
+    .join('\n')
+  const minute = Array.from({ length: 60 }, (_, m) => (m + 17) % 60).find(
+    m => !tomls.includes(`"${m} * * * *"`)
+  )
+  if (minute === undefined) throw new Error('every hourly cron is in the tomls already')
+  return `${minute} * * * *`
+})()
+
 /** The `orders` plugin: 1.0.0, then 1.1.0 changing, adding and dropping files. */
 function makePlugin(name: string) {
   const dir = path.join(root, name, 'plugin')
@@ -156,7 +172,7 @@ function makePlugin(name: string) {
       [`${P}/api/old.ts`]: '',
       'skills/orders/SKILL.md': skill('Step one, from the release.\n\nStep two.\n\nStep three.'),
     },
-    { crons: ['17 * * * *'] }
+    { crons: [CRON] }
   )
   return dir
 }
@@ -287,7 +303,7 @@ describe('plugin upgrade over a copy that edited the plugin', () => {
     expect(recorded(host, '.rocketflare.local.json')).toBe('1.1.0')
     expect(done.out).toContain('.rocketflare.local.json and .rocketflare.json')
     // (g) the writer could not run here: the message names exactly what is missing.
-    expect(done.out).toContain('cron "17 * * * *" ([triggers] crons)')
+    expect(done.out).toContain(`cron "${CRON}" ([triggers] crons)`)
     expect(done.out).toContain('(`pnpm provision declarations`: ')
     expect(done.out).toContain('That command writes them into both tomls')
   })

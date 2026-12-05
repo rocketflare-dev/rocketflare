@@ -219,6 +219,49 @@ describe('plugin add (a package)', () => {
     commit(t, 'add orders')
   })
 
+  it("adds the libraries its scaffold imports to the app's package, leaving one held in range", () => {
+    // `plugin.json` `dependencies`: the scaffold compiles in the app, so resolves from its packages.
+    const withDeps = pluginRepo()
+    made.push(withDeps.root)
+    const manifest = JSON.parse(V100['plugin.json'] as string)
+    manifest.dependencies = { 'apps/web': { hono: '^4.0.0', 'left-pad': '^1.3.0' } }
+    withDeps.publish('1.0.0', {
+      ...V100,
+      'plugin.json': `${JSON.stringify(manifest, null, 2)}\n`,
+    })
+    const t = app()
+    const plan = unchanged(t, () =>
+      planPackageAdd({
+        root: t.root,
+        release: fetch(t, '1.0.0', withDeps),
+        names,
+        format: identityFormatter,
+        source: { repo: withDeps.root, subdir: SUBDIR, version: '1.0.0', commit: null },
+        today: TODAY,
+      })
+    )
+    expect(plan.status).toBe('plan')
+    expect(plan.dependencies.map((d: any) => `${d.path} ${d.dependency}`)).toEqual([
+      'apps/web/package.json "@rocketflare/plugin-orders": "workspace:*"',
+      'apps/web/package.json "left-pad": "^1.3.0"',
+      'packages/shared/package.json "@rocketflare/plugin-orders": "workspace:*"',
+    ])
+    expect(apply(t, plan).exitCode).toBe(0)
+    expect(JSON.parse(read(t, 'apps/web/package.json')).dependencies).toEqual({
+      '@rocketflare/plugin-orders': 'workspace:*',
+      hono: '^4.13.0',
+      'left-pad': '^1.3.0',
+    })
+    // Removing the plugin leaves them: the app's code may import them by then.
+    commit(t, 'add orders')
+    const removed = planRemove(t, true)
+    expect(apply(t, removed).exitCode).toBe(0)
+    expect(JSON.parse(read(t, 'apps/web/package.json')).dependencies).toEqual({
+      hono: '^4.13.0',
+      'left-pad': '^1.3.0',
+    })
+  })
+
   it('refuses, writing nothing: a tampered release, an escaping path, a case twin, a foreign file, the API, installed twice', () => {
     // A file that does not hash as release.json lists.
     const bad = pluginRepo()

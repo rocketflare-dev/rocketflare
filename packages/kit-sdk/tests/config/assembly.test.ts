@@ -158,6 +158,12 @@ describe('withPages', () => {
     expect(unit.settingsTabs?.({ can: () => true }).map(t => t.id)).toEqual(['engine', 'scaffold'])
   })
 
+  it('hands back an empty route list when neither half has pages', () => {
+    // `UiPlugin.routes` is required: the shell flat-maps it over every unit.
+    const unit = withPages(ui, { settingsTabs: () => [] })
+    expect(unit.routes).toEqual([])
+  })
+
   it('refuses a page path declared twice', () => {
     expect(() =>
       withPages(
