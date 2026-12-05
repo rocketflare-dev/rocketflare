@@ -1,0 +1,599 @@
+#!/usr/bin/env node
+/**
+ * `pnpm ci:local [job…] [--list] [--jobs <n>] [--keep] [--base <ref>] [--clean]` — run every job
+ * a kit pull request runs in CI (ci.yml's gate and kit.yml's jobs), here, before the push.
+ * Kit-only: the renamed, examples-removed and ejected copies and the CI plugins are the kit
+ * repository's concerns, so the rename deletes this file (`kitOnly`).
+ *
+ * The steps are read from the workflow files (`scripts/lib/ci-local.mjs` plans them and holds the
+ * one table of what runs differently here). Each job runs in its own scratch worktree of the
+ * working tree AS IT IS — HEAD plus every uncommitted change and untracked file that is not
+ * ignored, committed to a throwaway snapshot so the kit's `git ls-files` scanners see it — with
+ * its own `pnpm install --frozen-lockfile` and its own test database on the shared test server.
+ *
+ *   job…        ids from `--list` (default: every runnable job)
+ *   --list      the jobs, their steps and what each step runs locally; runs nothing
+ *   --jobs <n>  jobs at once (default 3)
+ *   --keep      keep the worktrees, their containers and databases (`--clean` removes them)
+ *   --base <r>  the porting-note check's base (default: the merge base with origin/main)
+ *   --clean     remove what earlier `--keep` runs left, and exit
+ *
+ * Never touches a container, database or port it did not create: other checkouts' test servers on
+ * :5433/:4433 are reused as `pnpm test` reuses them, and only containers whose compose working
+ * directory is one of this run's worktrees are removed.
+ *
+ * Exit 0 every job passed · 1 a job failed · 2 usage, or a workflow step it cannot map.
+ */
+import { spawn, spawnSync } from 'node:child_process'
+import {
+  closeSync,
+  copyFileSync,
+  existsSync,
+  mkdirSync,
+  openSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from 'node:fs'
+import { tmpdir } from 'node:os'
+import path from 'node:path'
+import { fileURLToPath } from 'node:url'
+import { COMPOSE_FILE, testPorts } from '../packages/kit-tools/src/gate/internal/test-plan.mjs'
+import {
+  COMMENT_PREFIX,
+  checkoutComment,
+  checkoutHash,
+  checkoutPath,
+} from '../packages/kit-tools/src/gate/test-db.mjs'
+import {
+  failingLines,
+  formatDuration,
+  jobCondition,
+  materializeStep,
+  planWorkflows,
+  selectJobs,
+} from './lib/ci-local.mjs'
+
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const WORKFLOWS_DIR = path.join(ROOT, '.github/workflows')
+/**
+ * Beside the checkout, never inside it (the checkout's own lint and tests would scan it), and on
+ * no hidden path: under one (`~/.cache/…`) Biome reports suppressions as unused that it does not
+ * in the checkout, so the lint failed there and nowhere else. Under the home folder, where Colima
+ * and remote Docker contexts can see it.
+ */
+const SCRATCH_BASE = path.join(path.dirname(ROOT), 'rf-ci-local')
+const USAGE = 'usage: pnpm ci:local [job…] [--list] [--jobs <n>] [--keep] [--base <ref>] [--clean]'
+
+function die(message, code = 2) {
+  console.error(`✖ ci:local: ${message}`)
+  process.exit(code)
+}
+
+function parseArgs(argv) {
+  const opts = { jobs: [], list: false, parallel: 3, keep: false, base: null, clean: false }
+  for (let i = 0; i < argv.length; i++) {
+    const a = argv[i]
+    if (a === '--list') opts.list = true
+    else if (a === '--keep') opts.keep = true
+    else if (a === '--clean') opts.clean = true
+    else if (a === '--jobs') opts.parallel = Number(argv[++i])
+    else if (a.startsWith('--jobs=')) opts.parallel = Number(a.slice(7))
+    else if (a === '--base') opts.base = argv[++i]
+    else if (a.startsWith('--base=')) opts.base = a.slice(7)
+    else if (a === '--help' || a === '-h') {
+      console.log(USAGE)
+      process.exit(0)
+    } else if (a.startsWith('-')) die(`unknown option ${a}\n${USAGE}`)
+    else opts.jobs.push(a)
+  }
+  if (!Number.isInteger(opts.parallel) || opts.parallel < 1) die(`--jobs needs a number ≥ 1`)
+  if (opts.base === undefined) die('--base needs a ref')
+  return opts
+}
+
+/** stdout of a command, trimmed, or null when it fails. */
+function capture(cmd, args, options = {}) {
+  const r = spawnSync(cmd, args, { cwd: ROOT, encoding: 'utf8', ...options })
+  return r.status === 0 ? r.stdout.trim() : null
+}
+
+function git(args, options = {}) {
+  const r = spawnSync('git', args, { cwd: ROOT, encoding: 'utf8', ...options })
+  if (r.status !== 0) die(`git ${args.join(' ')} failed:\n${r.stderr}`)
+  return r.stdout.trim()
+}
+
+// ---------------------------------------------------------------------------------------------
+// The plan
+
+function readPlan() {
+  const files = readdirSync(WORKFLOWS_DIR).filter(f => /\.ya?ml$/.test(f))
+  const plan = planWorkflows(
+    files.map(file => ({ file, text: readFileSync(path.join(WORKFLOWS_DIR, file), 'utf8') }))
+  )
+  if (plan.problems.length) {
+    die(
+      `the workflows hold steps the local runner cannot map — add each to the tables in ` +
+        `scripts/lib/ci-local.mjs:\n${plan.problems.map(p => `  - ${p}`).join('\n')}`
+    )
+  }
+  return plan
+}
+
+function printList(plan) {
+  // What each rewrite would do, shown against a stand-in context.
+  const ctx = {
+    base: '<base>',
+    ciPluginCount: 1,
+    tempDir: '<tmp>',
+    outputFile: '<tmp>/github-output',
+    testPort: PORTS.postgres,
+    databaseName: db => `${db}_<hash>`,
+  }
+  for (const job of plan.runnable) {
+    console.log(`${job.id}  ${job.name}  (${job.file}, CI timeout ${job.timeoutMinutes} min)`)
+    if (job.if) console.log(`    if: ${job.if}`)
+    for (const step of job.steps) {
+      const tag = { setup: 'setup', skip: 'skip ', run: 'run  ' }[step.kind]
+      const applied = step.kind === 'run' ? materializeStep(step, ctx).applied : []
+      const notes = [step.why, ...applied.map(id => `ci:local rewrites: ${id}`)].filter(Boolean)
+      console.log(`    ${tag}  ${step.label}${notes.length ? ` — ${notes.join('; ')}` : ''}`)
+    }
+  }
+  for (const job of plan.skipped) {
+    console.log(`${job.id}  ${job.name}  (${job.file}) — not run locally: ${job.reason}`)
+  }
+}
+
+// ---------------------------------------------------------------------------------------------
+// The tree the jobs run: HEAD plus the working tree, as one throwaway commit
+
+function snapshot(runDir) {
+  const head = git(['rev-parse', 'HEAD'])
+  const index = path.join(runDir, 'snapshot.index')
+  const env = { ...process.env, GIT_INDEX_FILE: index }
+  // A copy of the real index, so `add -A` re-hashes only what changed; the real one is untouched.
+  copyFileSync(path.resolve(ROOT, git(['rev-parse', '--git-path', 'index'])), index)
+  git(['add', '-A'], { env })
+  const tree = git(['write-tree'], { env })
+  rmSync(index, { force: true })
+  if (tree === git(['rev-parse', 'HEAD^{tree}'])) return { sha: head, dirty: false }
+  const sha = git(
+    ['commit-tree', tree, '-p', head, '-m', 'ci:local snapshot of the working tree'],
+    {
+      env: {
+        ...process.env,
+        GIT_AUTHOR_NAME: 'ci-local',
+        GIT_AUTHOR_EMAIL: 'ci-local@example.com',
+        GIT_COMMITTER_NAME: 'ci-local',
+        GIT_COMMITTER_EMAIL: 'ci-local@example.com',
+      },
+    }
+  )
+  return { sha, dirty: true }
+}
+
+function defaultBase() {
+  for (const ref of ['origin/main', 'main']) {
+    const base = capture('git', ['merge-base', 'HEAD', ref])
+    if (base) return base
+  }
+  return 'HEAD~1'
+}
+
+// ---------------------------------------------------------------------------------------------
+// The shared test servers and the databases on them
+
+const COMPOSE_TEXT = readFileSync(path.join(ROOT, COMPOSE_FILE), 'utf8')
+const PORTS = testPorts(COMPOSE_TEXT)
+/** The kit's shared test containers: never removed by this script, whoever's worktree recreated them. */
+const SHARED_NAMES = new Set([...COMPOSE_TEXT.matchAll(/container_name:\s*(\S+)/g)].map(m => m[1]))
+const PG_USER = 'test'
+
+function holderOf(port) {
+  const out = capture('docker', ['ps', '--filter', `publish=${port}`, '--format', '{{.Names}}'])
+  return out ? out.split('\n')[0] : null
+}
+
+/** Start the shared test servers when nothing holds their ports. Returns the Postgres container and whether we started it. */
+function ensureTestServers() {
+  if (capture('docker', ['info', '--format', '{{.ID}}']) === null) die('Docker is not running')
+  let pg = holderOf(PORTS.postgres)
+  let proxy = holderOf(PORTS.proxy)
+  let started = false
+  if (!pg && !proxy) {
+    console.log(
+      `· starting the test servers (${COMPOSE_FILE}) on :${PORTS.postgres} / :${PORTS.proxy}`
+    )
+    const r = spawnSync(
+      'docker',
+      ['compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'up', '-d', '--wait'],
+      { cwd: ROOT, stdio: 'inherit' }
+    )
+    if (r.status !== 0) die('the test servers did not start')
+    started = true
+    pg = holderOf(PORTS.postgres)
+    proxy = holderOf(PORTS.proxy)
+  }
+  if (!pg || !proxy) {
+    die(
+      `:${PORTS.postgres} is held by ${pg ?? 'nothing'} and :${PORTS.proxy} by ${proxy ?? 'nothing'}: ` +
+        'a pair of test servers is half up (`pnpm dev:db:status`)'
+    )
+  }
+  if (psql(pg, 'select 1') === null) die(`cannot reach Postgres in ${pg} as ${PG_USER}`)
+  console.log(`· test servers: ${pg} + ${proxy}${started ? ' (started by this run)' : ''}`)
+  return { pg, started }
+}
+
+function psql(container, sql) {
+  return capture('docker', [
+    'exec',
+    container,
+    'psql',
+    '-U',
+    PG_USER,
+    '-d',
+    'postgres',
+    '-tAc',
+    sql,
+  ])
+}
+
+const quoteLiteral = s => `'${String(s).replaceAll("'", "''")}'`
+
+/** Create `name` for the worktree at `realPath`, labelled as `pnpm test` labels its own. */
+function ensureDatabase(container, name, realPath) {
+  if (psql(container, `SELECT 1 FROM pg_database WHERE datname = ${quoteLiteral(name)}`) === '1')
+    return
+  psql(container, `CREATE DATABASE "${name}"`)
+  psql(container, `COMMENT ON DATABASE "${name}" IS ${quoteLiteral(checkoutComment(realPath))}`)
+}
+
+/** Drop every per-checkout database whose checkout is `prefix` or lies under it. */
+function dropDatabasesUnder(container, prefix) {
+  const comment = `${COMMENT_PREFIX}${prefix}`
+  const like = `${comment}${path.sep}`.replace(/[\\%_]/g, c => `\\${c}`)
+  const names = psql(
+    container,
+    `SELECT datname FROM pg_database WHERE shobj_description(oid, 'pg_database') = ${quoteLiteral(comment)} ` +
+      `OR shobj_description(oid, 'pg_database') LIKE ${quoteLiteral(`${like}%`)}`
+  )
+  const dropped = []
+  for (const name of (names ?? '').split('\n').filter(Boolean)) {
+    if (psql(container, `DROP DATABASE IF EXISTS "${name}" WITH (FORCE)`) !== null)
+      dropped.push(name)
+  }
+  return dropped
+}
+
+/** Remove the containers a compose project under `prefix` started (never the shared ones). */
+function removeContainersUnder(prefix) {
+  const out = capture('docker', [
+    'ps',
+    '-a',
+    '--format',
+    '{{.Names}}\t{{.Label "com.docker.compose.project.working_dir"}}\t{{.Label "com.docker.compose.project"}}',
+  ])
+  const removed = []
+  const projects = new Set()
+  for (const line of (out ?? '').split('\n').filter(Boolean)) {
+    const [name, dir, project] = line.split('\t')
+    if (!dir || !(dir === prefix || dir.startsWith(`${prefix}${path.sep}`))) continue
+    if (SHARED_NAMES.has(name)) continue
+    if (capture('docker', ['rm', '-f', '-v', name]) !== null) removed.push(name)
+    if (project) projects.add(project)
+  }
+  for (const project of projects) {
+    // Gone only when nothing else uses it; an error here means another container still does.
+    capture('docker', ['network', 'rm', `${project}_default`])
+  }
+  return removed
+}
+
+// ---------------------------------------------------------------------------------------------
+// One job
+
+/** Variables of this shell a CI runner does not have: pnpm's own, and the user's database and test settings. */
+const LEAKS =
+  /^(npm_|PNPM_|INIT_CWD$|NODE_ENV$|VITEST|DATABASE_|APP_DATABASE_URL$|TEST_|NEON_|GITHUB_|RUNNER_)/
+
+/** The environment a step starts from: this shell's, minus `LEAKS`, with CI=true as on a runner. */
+function cleanEnv() {
+  const env = {}
+  for (const [k, v] of Object.entries(process.env)) {
+    if (LEAKS.test(k)) continue
+    env[k] = v
+  }
+  // pnpm puts this checkout's node_modules/.bin first on PATH; a worktree resolves its own.
+  env.PATH = (process.env.PATH ?? '')
+    .split(path.delimiter)
+    .filter(p => !(p === ROOT || p.startsWith(`${ROOT}${path.sep}`)))
+    .join(path.delimiter)
+  env.CI = 'true'
+  return env
+}
+
+const children = new Set()
+
+/**
+ * As Actions runs a step: no `shell:` is `bash -e {0}`, `shell: bash` is
+ * `bash --noprofile --norc -eo pipefail {0}`.
+ */
+function bashArgs(shell) {
+  return shell === 'bash' ? ['--noprofile', '--norc', '-eo', 'pipefail'] : ['-e']
+}
+
+function runScript(script, { shell, cwd, env, logFd, timeoutMs }) {
+  return new Promise(resolve => {
+    const child = spawn('bash', [...bashArgs(shell), '-c', script], {
+      cwd,
+      env,
+      stdio: ['ignore', logFd, logFd],
+      detached: true,
+    })
+    children.add(child)
+    let timedOut = false
+    const timer = setTimeout(() => {
+      timedOut = true
+      try {
+        process.kill(-child.pid, 'SIGKILL')
+      } catch {}
+    }, timeoutMs)
+    child.on('close', code => {
+      clearTimeout(timer)
+      children.delete(child)
+      resolve({ code: code ?? 1, timedOut })
+    })
+  })
+}
+
+async function runJob(job, run) {
+  const started = Date.now()
+  const dir = path.join(run.scratch, job.id)
+  const tempDir = path.join(run.logs, job.id)
+  mkdirSync(tempDir, { recursive: true })
+  const logFile = path.join(run.logs, `${job.id}.log`)
+  const logFd = openSync(logFile, 'a')
+  const log = text => writeFileSync(logFd, `${text}\n`)
+  const say = text => console.log(`[${job.id}] ${text}`)
+  const result = { job, log: logFile, status: 'passed', failedStep: null, lines: [], dir }
+  try {
+    say('worktree')
+    const add = spawnSync('git', ['worktree', 'add', '--detach', dir, run.sha], {
+      cwd: ROOT,
+      encoding: 'utf8',
+    })
+    log(add.stdout + add.stderr)
+    if (add.status !== 0) throw new Error(`git worktree add failed: ${add.stderr.trim()}`)
+    result.realPath = checkoutPath(dir)
+    const ctx = {
+      base: run.base,
+      ciPluginCount: run.ciPluginCount,
+      tempDir,
+      outputFile: path.join(tempDir, 'github-output'),
+      testPort: PORTS.postgres,
+      databaseName: db => `${db}_${checkoutHash(result.realPath)}`,
+      databases: new Set(),
+    }
+    writeFileSync(ctx.outputFile, '')
+    if (!jobCondition(job, ctx)) {
+      result.status = 'skipped'
+      result.lines = [`if: ${job.if} is false here`]
+      return result
+    }
+    // CI's limit is for a runner of its own; here jobs share the machine, so three times it.
+    const timeoutMs = job.timeoutMinutes * 3 * 60_000
+    for (const step of job.steps) {
+      if (step.kind === 'setup') {
+        log(`· setup: ${step.label} — ${step.why}`)
+        continue
+      }
+      if (step.kind === 'skip') {
+        log(`· skipped: ${step.label} — ${step.why}`)
+        continue
+      }
+      if (step.requires && capture('sh', ['-c', `command -v ${step.requires}`]) === null) {
+        log(`· skipped: ${step.label} — \`${step.requires}\` is not on PATH`)
+        result.notes = [...(result.notes ?? []), `${step.label}: skipped, no ${step.requires}`]
+        continue
+      }
+      const { script, env, applied } = materializeStep(step, ctx)
+      for (const name of ctx.databases) ensureDatabase(run.pg, name, result.realPath)
+      say(`▶ ${step.label}`)
+      log(`\n▶ ${step.label}${applied.length ? `   (ci:local: ${applied.join(', ')})` : ''}`)
+      const offset = statSync(logFile).size
+      const t = Date.now()
+      const { code, timedOut } = await runScript(script, {
+        shell: step.shell,
+        cwd: dir,
+        env: { ...run.env, ...env },
+        logFd,
+        timeoutMs: Math.max(60_000, timeoutMs - (Date.now() - started)),
+      })
+      log(`· ${step.label}: exit ${code} in ${formatDuration(Date.now() - t)}`)
+      if (code !== 0 || timedOut) {
+        result.status = timedOut ? 'timed out' : 'failed'
+        result.failedStep = step.label
+        const text = readFileSync(logFile, 'utf8').slice(offset)
+        result.lines = failingLines(text)
+        break
+      }
+    }
+  } catch (err) {
+    result.status = 'failed'
+    result.lines = [String(err.message ?? err)]
+  } finally {
+    result.ms = Date.now() - started
+    closeSync(logFd)
+    say(`${result.status} in ${formatDuration(result.ms)}`)
+    if (!run.keep && !run.interrupted) cleanupJob(result, run)
+  }
+  return result
+}
+
+function cleanupJob(result, run) {
+  for (const prefix of new Set([result.dir, result.realPath].filter(Boolean))) {
+    removeContainersUnder(prefix)
+  }
+  if (result.realPath) dropDatabasesUnder(run.pg, result.realPath)
+  spawnSync('git', ['worktree', 'remove', '--force', result.dir], { cwd: ROOT })
+  rmSync(result.dir, { recursive: true, force: true })
+}
+
+async function pool(items, size, worker) {
+  const results = new Array(items.length)
+  let next = 0
+  await Promise.all(
+    Array.from({ length: Math.min(size, items.length) }, async () => {
+      while (next < items.length) {
+        const i = next++
+        results[i] = await worker(items[i])
+      }
+    })
+  )
+  return results
+}
+
+// ---------------------------------------------------------------------------------------------
+
+function cleanAll() {
+  const { pg } = ensureTestServers()
+  const base = checkoutPath(SCRATCH_BASE)
+  const containers = removeContainersUnder(base)
+  const databases = dropDatabasesUnder(pg, base)
+  if (existsSync(SCRATCH_BASE)) {
+    for (const run of readdirSync(SCRATCH_BASE)) {
+      for (const job of readdirSync(path.join(SCRATCH_BASE, run))) {
+        spawnSync('git', ['worktree', 'remove', '--force', path.join(SCRATCH_BASE, run, job)], {
+          cwd: ROOT,
+        })
+      }
+    }
+    rmSync(SCRATCH_BASE, { recursive: true, force: true })
+  }
+  spawnSync('git', ['worktree', 'prune'], { cwd: ROOT })
+  console.log(
+    `✔ ci:local --clean: removed ${containers.length} container(s), ${databases.length} database(s) and ${SCRATCH_BASE}`
+  )
+}
+
+function printSummary(results, totalMs) {
+  const rows = results.map(r => [
+    r.job.id,
+    r.status,
+    formatDuration(r.ms),
+    r.status === 'passed' || r.status === 'skipped' ? '' : (r.failedStep ?? ''),
+    r.log,
+  ])
+  const head = ['job', 'result', 'time', 'failed step', 'log']
+  const widths = head.map((h, i) => Math.max(h.length, ...rows.map(r => String(r[i]).length)))
+  const line = cells =>
+    cells
+      .map((c, i) => String(c).padEnd(widths[i]))
+      .join('  ')
+      .trimEnd()
+  console.log(`\n${line(head)}\n${line(widths.map(w => '-'.repeat(w)))}`)
+  for (const r of rows) console.log(line(r))
+  for (const r of results) {
+    if (r.status !== 'passed' && r.lines.length) {
+      console.log(`\n${r.job.id} (${r.status}${r.failedStep ? `: ${r.failedStep}` : ''}):`)
+      for (const l of r.lines) console.log(`  ${l}`)
+    }
+    for (const note of r.notes ?? []) console.log(`\n${r.job.id}: ${note}`)
+    const over = r.ms > r.job.timeoutMinutes * 60_000
+    if (over) {
+      console.log(`\n${r.job.id}: took longer than CI's ${r.job.timeoutMinutes}-minute timeout`)
+    }
+  }
+  console.log(`\ntotal ${formatDuration(totalMs)}`)
+}
+
+async function main() {
+  const opts = parseArgs(process.argv.slice(2))
+  if (Number(process.versions.node.split('.')[0]) < 26) {
+    die(`Node ${process.versions.node} is on PATH; the kit needs Node 26 (.nvmrc).`)
+  }
+  if (SCRATCH_BASE.split(path.sep).some(part => part.startsWith('.'))) {
+    die(`${SCRATCH_BASE} is on a hidden path, where the lint does not behave as in a checkout`)
+  }
+  if (opts.clean) return cleanAll()
+  const plan = readPlan()
+  if (opts.list) return printList(plan)
+  const chosen = selectJobs(plan.runnable, opts.jobs)
+  if ('error' in chosen) die(`${chosen.error}; \`pnpm ci:local --list\` names them`)
+
+  const runId = `${new Date().toISOString().replace(/[-:]/g, '').replace(/\..*$/, '')}-${process.pid}`
+  const scratch = path.join(SCRATCH_BASE, runId)
+  const logs = path.join(tmpdir(), `rf-ci-local-${runId}`)
+  mkdirSync(scratch, { recursive: true })
+  mkdirSync(logs, { recursive: true })
+
+  const { sha, dirty } = snapshot(logs)
+  const base = opts.base ?? defaultBase()
+  const tsv = capture('node', ['scripts/default-plugins.mjs', '--ci', '--tsv'])
+  if (tsv === null) die('`node scripts/default-plugins.mjs --ci --tsv` failed')
+  const ciPluginCount = tsv.split('\n').filter(Boolean).length
+  const { pg, started } = ensureTestServers()
+  const run = {
+    sha,
+    base,
+    ciPluginCount,
+    scratch,
+    logs,
+    pg,
+    keep: opts.keep,
+    interrupted: false,
+    env: cleanEnv(),
+  }
+  console.log(
+    `· tree: ${dirty ? `HEAD + the working tree (snapshot ${sha.slice(0, 9)})` : `HEAD ${sha.slice(0, 9)}`}` +
+      ` · base ${base.slice(0, 9)} · ${chosen.jobs.length} job(s), ${opts.parallel} at once · logs ${logs}`
+  )
+  for (const s of plan.skipped) console.log(`· not run: ${s.id} — ${s.reason}`)
+
+  const interrupt = () => {
+    run.interrupted = true
+    for (const c of children) {
+      try {
+        process.kill(-c.pid, 'SIGKILL')
+      } catch {}
+    }
+    console.error(
+      `\n✖ ci:local interrupted: worktrees left in ${scratch}; \`pnpm ci:local --clean\` removes them`
+    )
+    process.exit(130)
+  }
+  process.on('SIGINT', interrupt)
+  process.on('SIGTERM', interrupt)
+
+  const t0 = Date.now()
+  const results = await pool(chosen.jobs, opts.parallel, job => runJob(job, run))
+  printSummary(results, Date.now() - t0)
+
+  if (!opts.keep) {
+    rmSync(scratch, { recursive: true, force: true })
+    spawnSync('git', ['worktree', 'prune'], { cwd: ROOT })
+    if (started) {
+      spawnSync('docker', ['compose', '-f', COMPOSE_FILE, '--profile', 'neon', 'down', '-v'], {
+        cwd: ROOT,
+        stdio: 'ignore',
+      })
+    }
+  } else {
+    console.log(
+      `\n· kept: ${scratch} (\`pnpm ci:local --clean\` removes it, its containers and databases)`
+    )
+  }
+  const failed = results.filter(r => r.status === 'failed' || r.status === 'timed out')
+  if (failed.length) {
+    console.log(`\n✖ ci:local: ${failed.length} of ${results.length} job(s) failed`)
+    process.exit(1)
+  }
+  console.log(`\n✔ ci:local: ${results.length} job(s) passed`)
+}
+
+await main()
