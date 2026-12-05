@@ -121,6 +121,34 @@ tried; the app's gate is green on 1.0; it runs locally with every plugin working
 3. **[owner]** Makes the calls. **[maintainer]** Builds the 1.0 seams as PRs on `main`, each
    with a conformance test and `pnpm kit:ledger`.
 
+**As built (2026-12-05, branch `kit/1.0-pilot-fixes`, one PR).** All nine copies were
+inventoried (read-only; the per-copy report stays outside the repository). The owner picked
+four seams for 1.0; each landed with tests, ledger rows and a fragment:
+
+- the email-domain fence, `ALLOWED_EMAIL_DOMAINS` (every sign-in path, invitations, plugin
+  identity, API keys and MCP at use);
+- `RequestCtx.startAgentRun` (the kit run route's gates, the `dependsOn` edge, a per-person
+  idempotency key, no key on an exclusive agent; upload targets now run as their unit);
+- the sign-in frame slot, `KitBrand.AuthFrame` and `authHeaderTagline`;
+- the eval harness hooks.
+
+An attacking review of the first two found no high or medium bypass; its six low findings
+and one test gap are fixed. Also landed: the app's own telemetry seam (`Platform.telemetry`,
+`openDatabase({ instrument })`), which removes the pilot's two patches; package tests that
+pass in a patched copy (the pilot's K13); eight kit bugs found in the field (the provisioner
+wrote the account id as a Hyperdrive id on a failed create); every pilot replant finding and
+seven inventory defects.
+
+Also picked by the owner for 1.0 and following on a second branch:
+`ModelCallOptions` (`privacy: 'strict'`, `requireConfigured`, `temperature`) and a one-shot,
+budgeted and traced `ctx.ai.structured` for units. For 1.1: image content blocks, worker
+secrets declared by an app or a domain, extending a kit skill from the app, and the B4 9.3
+1.1 list.
+
+A session open across a replant or the 0.x → 1.0 merge keeps the hook paths it loaded
+(`scripts/kit-guard.mjs`), so its Stop hook fails until the session restarts or `/hooks`
+reloads it. The replant's `finish` and the upgrade report should say so.
+
 ## Stage 7: the freeze sheet, then 1.0.0 [owner]
 
 1. **[maintainer]** Write a freeze sheet as an appendix here: one real example, linked, of each
