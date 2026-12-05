@@ -25,12 +25,13 @@ import {
   ENV_TEST,
 } from '../../../../scripts/replant/carry-dev-vars.mjs'
 import { carryHooks } from '../../../../scripts/replant/carry-hooks.mjs'
-import { mergeKeyed, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
+import { mergeKeyed, themePrefixOf, threeWay } from '../../../../scripts/replant/carry-lib.mjs'
 import { rewriteMigrations } from '../../../../scripts/replant/carry-migrations-folder.mjs'
 import { CLI_PACKAGE, CLI_TS, carryNames } from '../../../../scripts/replant/carry-names.mjs'
 import { carryProvenance, tierWrites } from '../../../../scripts/replant/carry-provenance.mjs'
 import {
   carryTheme,
+  carryThemeToggle,
   INDEX_CSS,
   THEME_CSS,
   TOKENS,
@@ -373,6 +374,47 @@ describe('theme', () => {
     expect(r.files[TOKENS]).toContain('rocketflare-light')
     expect(r.files[THEME_CSS]).toContain('--rail: red')
     expect(r.files[INDEX_CSS]).toContain('.mine')
+  })
+
+  it("reads the app's renamed theme names from its ThemeToggle, and carries a toggle that only renamed them", () => {
+    const toggle = (n: string, extra = '') =>
+      `export const THEMES = ['${n}-light', '${n}-dark'] as const\nconst isLight = theme === '${n}-light'\n${extra}`
+    expect(themePrefixOf(toggle('acme'))).toBe('acme')
+    expect(themePrefixOf('export const x = 1\n')).toBeNull()
+    // The copy renamed `acme-desk-*` to `acme-*`: its tokens are still carried under the fixed names.
+    const tokens = (n: string, c: string) =>
+      `@plugin "daisyui/theme" {\n  name: "${n}-light";\n  --color-primary: ${c};\n}\n`
+    const r = carryTheme({
+      old: { [TOKENS]: tokens('acme', 'blue'), [INDEX_CSS]: '' },
+      pin: { [TOKENS]: tokens('acme-desk', 'orange'), [INDEX_CSS]: '' },
+      now: {
+        [TOKENS]: tokens('rocketflare', 'orange'),
+        [THEME_CSS]: '',
+        [INDEX_CSS]: '@import "./theme.css";\n',
+      },
+      slug: 'acme-desk',
+      prefix: 'acme',
+    })
+    expect(r.leftovers).toEqual([])
+    expect(r.files[TOKENS]).toContain('--color-primary: blue')
+    expect(r.files[TOKENS]).not.toContain('acme-light')
+    // Only the names changed: nothing left; another change: an item.
+    expect(
+      carryThemeToggle({
+        old: toggle('acme'),
+        pin: toggle('acme-desk'),
+        slug: 'acme-desk',
+        prefix: 'acme',
+      })
+    ).toBeNull()
+    expect(
+      carryThemeToggle({
+        old: toggle('acme', 'export const sticky = true\n'),
+        pin: toggle('acme-desk'),
+        slug: 'acme-desk',
+        prefix: 'acme',
+      })?.paths
+    ).toEqual(['apps/web/src/ui/components/ThemeToggle.tsx'])
   })
 })
 

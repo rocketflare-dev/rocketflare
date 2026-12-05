@@ -16,7 +16,7 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import path from 'node:path'
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
-import { itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
+import { carryOf, itemId, resolveHome } from '../../../../scripts/replant/classify.mjs'
 import {
   type Inventory,
   type InventoryFile,
@@ -457,6 +457,19 @@ describe('the 1.0 home', () => {
       source: 'git',
       score: 90,
       split: ['a.ts', 'b.ts'],
+    })
+  })
+})
+
+describe('the carries', () => {
+  it('takes the brand mark and the theme toggle by the seams that convert them, not as edited files', () => {
+    expect(carryOf('apps/web/src/ui/components/shared/LogoMark.tsx')).toEqual({
+      seam: 'brand',
+      always: false,
+    })
+    expect(carryOf('apps/web/src/ui/components/ThemeToggle.tsx')).toEqual({
+      seam: 'theme',
+      always: false,
     })
   })
 })
