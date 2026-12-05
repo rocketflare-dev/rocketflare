@@ -16,6 +16,16 @@ exports:
     change: compatible
   - row: kit-contracts/./registry/agents#AgentMeta
     change: compatible
+  - row: kit-sdk/./ai#AgentDecide
+    change: compatible
+  - row: kit-sdk/./ai#AiNotConfiguredError
+    change: compatible
+  - row: kit-sdk/./ai#PickOptions
+    change: compatible
+  - row: kit-sdk/./ai#SiftOptions
+    change: compatible
+  - row: kit-sdk/./observability#SpanParams
+    change: compatible
 ---
 
 ## What changed

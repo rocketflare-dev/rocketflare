@@ -21,7 +21,9 @@ The page lays out; the inspector is kit-ui's `components/chat/ChatStatsPanel.tsx
   leaves the turn in `error` status until the next send.
 - Tool calls render as ONE row each (`ToolStep { id, label, done }`): `TOOL_CALL_START` opens it
   with a spinner and `TOOL_CALL_RESULT` completes it in place with a tick, matched by
-  `toolCallId` — never a second "Done" line, never an index key. `toolLabel(name)` owns the wording.
+  `toolCallId` — never a second "Done" line, never an index key. `toolLabel(name)` owns the
+  wording for the kit's tools; a tool's own `Tool.label` arrives as `CUSTOM kit.tool.label` and
+  replaces it for that row.
 - **Entity cards**: `CUSTOM kit.entity` (one per entity, first wins) collects into
   `turn.entities` while streaming; a persisted message derives the same cards with
   `entityCardsFromToolCalls(message.toolCalls)`. `ChatBubble` renders them (`EntityFactsCard`)

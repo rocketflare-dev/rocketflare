@@ -205,6 +205,7 @@ chain run → agent → domain → tenant, tenant admins may only lower agent/do
 `RERANK_MIN_SCORE` (drop reranked hits below it; unset = off) · `RERANK_CANDIDATES` (chunks reranked, 20) ·
 `CHAT_KNOWLEDGE_TOOLS` (`true|false` — chat may call the knowledge tools) ·
 `CHAT_HISTORY_MAX_CHARS` (history a turn replays; older turns are summarised by `chat.compact`) ·
+`AI_IMAGE_MAX_BYTES` / `AI_IMAGE_MAX_TOTAL_BYTES` (decoded bytes one image / all of a call's may hold, 5 MB / 20 MB) ·
 `FEATURES_ENABLED` (comma-separated feature keys this deployment ships at all; fail-closed,
 consulted only for a flag marked `environmentGated`; the rollout state itself lives in Postgres) ·
 `OIDC_ISSUER`/`OIDC_CLIENT_ID`/`OIDC_LABEL`/`OIDC_SCOPES`/`AUTH_OIDC_ONLY`/`OIDC_TRUST_EMAIL`

@@ -442,6 +442,8 @@ export const LAYOUT = Object.freeze({
         "the app's own telemetry beside the kit's, public: `kit.platform` adds a span sink and a log transmit as `platform.telemetry`",
       'identity/email-domains.ts':
         'the `ALLOWED_EMAIL_DOMAINS` fence, a leaf so invitations and admission both import it without a cycle; published through `identity/admission`',
+      'email/internal/layout.ts':
+        "the kit's email shell and button, out of `email/outbound.ts`, kit-internal: kit-sdk's `email` publishes them so a unit's own emails match the kit's",
     },
     crossed: {
       'files/files.ts': 'kit-ai',
@@ -616,6 +618,8 @@ export const LAYOUT = Object.freeze({
       'knowledge/relations.ts': "the knowledge unit's relation part",
       'models/schema.ts': "the AI base unit's schema slice, beside the inference context's tables",
       'models/relations.ts': "the AI base unit's relation part",
+      'models/internal/images.ts':
+        'image content blocks: the checks every chat client makes before a call that carries one, and what a trace keeps of one',
     },
   },
 
@@ -913,6 +917,12 @@ export const LAYOUT = Object.freeze({
     single: {
       'components/mcp': "the MCP feature's one component, named for kit-mcp",
     },
+    added: {
+      'components/plugins/UnitSections.tsx':
+        'the named slot on a unit’s page that other units fill with lazy sections, beside the other plugin slots',
+      'components/chat/UnitChatCards.tsx':
+        'the cards units’ tools put in a chat turn, each rendered by its own unit’s registered component, beside the chat bubble',
+    },
   },
 
   'kit-sdk': {
@@ -1176,6 +1186,9 @@ export const LAYOUT = Object.freeze({
       'upgrade/upgrade-run.d.mts': 'with its module',
       'upgrade/upgrade-report.mjs': '`kit:upgrade`’s report, `report.md` and its JSON twin',
       'upgrade/upgrade-report.d.mts': 'with its module',
+      'provision/app-secrets.mjs':
+        'the Worker secrets the app and its domains declare in `.rocketflare.json` `secrets`: read, validated and checked by `provision secrets`, preflight, the bootstrap and `plugin add`; private to kit-tools',
+      'provision/app-secrets.d.mts': 'with its module',
       'upgrade/runs-code.mjs':
         'the scaffold files that run code without the app importing them (hooks, workflows, scripts, containers), by rule, for `kit:upgrade`’s report',
       'upgrade/runs-code.d.mts': 'with its module',

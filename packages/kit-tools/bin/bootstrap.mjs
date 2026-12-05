@@ -35,6 +35,11 @@ import { existsSync, readFileSync, writeFileSync } from 'node:fs'
 import os from 'node:os'
 import path from 'node:path'
 import { createInterface } from 'node:readline'
+import {
+  devVarsSecretNotes,
+  readAppSecrets,
+  withDeclaredSecretLines,
+} from '../src/provision/app-secrets.mjs'
 import { pluginSurfaces, readManifest } from '../src/repository/internal/manifest.mjs'
 import {
   aiBindingWarnings,
@@ -219,6 +224,16 @@ const pnpm = (args, opts) => run('pnpm', args, opts)
 
 /** `plan.docker` false (`--db-url`, or preflight against an off-box DATABASE_URL): no Docker. */
 async function stepToolchain(plan) {
+  // First, before anything installs or writes: `.rocketflare.json` (and the sidecar) of a format
+  // newer than these tools read is refused, never read and rewritten (step 6 records plugins).
+  try {
+    readManifest(REPO_ROOT)
+  } catch (error) {
+    throw new StepError(error instanceof Error ? error.message : String(error), {
+      hint: 'this checkout was written by a later kit release: run its tools, or restore the file',
+      exitCode: EXIT.prerequisite,
+    })
+  }
   const nvmrc = parseNvmrc(readFileSync(path.join(REPO_ROOT, '.nvmrc'), 'utf8'))
   if (!versionAtLeast(process.version, nvmrc)) {
     throw new StepError(`node ${process.version} < ${nvmrc}`, {
@@ -306,6 +321,16 @@ async function stepInstall({ skipped = false } = {}) {
  */
 function stepSecrets({ write, dbUrl = null, driver = null }) {
   const example = readFileSync(DEV_VARS_EXAMPLE, 'utf8')
+  // Malformed declarations stop here, before anything is written (AppSecretsError names each).
+  let appSecrets
+  try {
+    appSecrets = readAppSecrets(REPO_ROOT)
+  } catch (error) {
+    throw new StepError(error.message, {
+      hint: 'each entry of .rocketflare.json secrets is { "name": "UPPER_CASE", "description": "…", "required"?: true, "unit"?: "<domain>" }',
+      exitCode: EXIT.prerequisite,
+    })
+  }
   const existing = existsSync(DEV_VARS) ? readFileSync(DEV_VARS, 'utf8') : null
   const notes = []
   let text = existing
@@ -331,6 +356,15 @@ function stepSecrets({ write, dbUrl = null, driver = null }) {
     }
     // An external database is reached directly, never through the local proxy.
     if (dbUrl && current.NEON_LOCAL_PROXY) text = upsertDevVar(text, 'NEON_LOCAL_PROXY', '')
+    // The app's declared secrets (`.rocketflare.json` `secrets`): a blank line each, to fill in.
+    const declared = withDeclaredSecretLines(text, appSecrets, {
+      assigned: Object.keys(readDevVars(text)),
+    })
+    text = declared.text
+    if (declared.added.length > 0)
+      notes.push(
+        `added ${declared.added.join(', ')} blank (.rocketflare.json secrets): fill them in`
+      )
     if (existing === null || text !== existing) writeFileSync(DEV_VARS, text)
     if (existing === null) notes.push('created apps/web/.dev.vars from .dev.vars.example')
     if (result.filled.length > 0) notes.push(`generated ${result.filled.join(', ')}`)
@@ -351,8 +385,15 @@ function stepSecrets({ write, dbUrl = null, driver = null }) {
       exitCode: EXIT.prerequisite,
     })
   }
+  // Names and descriptions only, never a value; a warning, because local dev may not reach the
+  // code that reads one (`provision secrets` is where a required one refuses).
+  const declared = devVarsSecretNotes(appSecrets, values)
+  notes.push(...declared.notes)
+  const app = appSecrets.length
+    ? `; ${appSecrets.length - declared.unset.length}/${appSecrets.length} declared app secret(s) set`
+    : ''
   return {
-    verify: `${REQUIRED_SECRETS.join(', ')} set (≥ ${SECRET_MIN_LENGTH} chars) in apps/web/.dev.vars`,
+    verify: `${REQUIRED_SECRETS.join(', ')} set (≥ ${SECRET_MIN_LENGTH} chars) in apps/web/.dev.vars${app}`,
     notes,
   }
 }

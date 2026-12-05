@@ -47,6 +47,7 @@ import { evaluateSsoPolicyForAll } from '@rocketflare/kit-core/identity/sign-in/
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { fullAccessScope } from '@rocketflare/kit-core/permissions/internal/access'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import type { Platform } from '@rocketflare/kit-core/platform/types'
 import {
   aiSpans,
@@ -256,6 +257,32 @@ export const describeDatabase = conformance(
       expect(pgErrorCode(inTx)).toBe('23505')
       expect(isUniqueViolation(inTx)).toBe(true)
       expect(isUniqueViolation(new Error('not a database error'))).toBe(false)
+    })
+
+    it('isUniqueViolation(err, constraint) matches the constraint the error names, in and out of a transaction', async () => {
+      const { db } = open()
+      const violate = sql`DO $$ BEGIN RAISE unique_violation USING MESSAGE = 'driver probe', CONSTRAINT = 'probe_slug_unique'; END $$`
+      const failure = (run: () => Promise<unknown>) =>
+        run().then(
+          () => null,
+          (error: unknown) => error
+        )
+      for (const error of [
+        await failure(() => db.execute(violate)),
+        await failure(() => db.transaction(async tx => tx.execute(violate))),
+      ]) {
+        expect(isUniqueViolation(error, 'probe_slug_unique')).toBe(true)
+        expect(isUniqueViolation(error, 'probe_other_unique')).toBe(false)
+        expect(isUniqueViolation(error)).toBe(true)
+      }
+      // Another SQLSTATE naming the same constraint is not a unique violation.
+      const other = await failure(() =>
+        db.execute(
+          sql`DO $$ BEGIN RAISE foreign_key_violation USING MESSAGE = 'driver probe', CONSTRAINT = 'probe_slug_unique'; END $$`
+        )
+      )
+      expect(pgErrorCode(other)).toBe('23503')
+      expect(isUniqueViolation(other, 'probe_slug_unique')).toBe(false)
     })
 
     it('affected() counts an insert / delete without .returning()', async () => {
@@ -636,6 +663,7 @@ export const describeIdentitySeam = conformance(
           logger,
           env: workerEnv,
           platform: database.platform(workerEnv),
+          actor: systemActor(PLUGIN),
         },
         PLUGIN
       ).findUser({
@@ -674,6 +702,7 @@ export const describeIdentitySeam = conformance(
           logger,
           env: workerEnv,
           platform: database.platform(workerEnv),
+          actor: systemActor(PLUGIN),
         },
         PLUGIN
       )
@@ -738,6 +767,7 @@ export const describeIdentitySeam = conformance(
           logger,
           env: workerEnv,
           platform: database.platform(workerEnv),
+          actor: systemActor(PLUGIN),
         },
         PLUGIN
       )

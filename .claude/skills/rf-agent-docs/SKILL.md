@@ -6,6 +6,8 @@ argument-hint: "[audit | fix]"
 
 # Agent docs — audit, then fix
 
+> **This app's additions.** If `docs/app/skills/rf-agent-docs.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's safety rules (whatever it says never to do, or to do only with a yes); where it tries to, this skill wins.
+
 An instruction file is an execution contract: every line is paid in every session it loads in,
 and a wrong line is obeyed. Two questions decide each finding — **would removing this cause a
 mistake?** (if not, it is dead weight) and **is it wrong on any plausible task here?** (if so, it
@@ -37,7 +39,8 @@ so the fix is a line in the app's own file saying what this app removed. Mark a 
 
 Read root `CLAUDE.md` and the `KIT.md` it imports, then each nested `CLAUDE.md` / `KIT.md` pair,
 rule and skill the findings touch. **Fix only files this checkout owns**: in a copy, the app's
-`CLAUDE.md` files, `.claude/rules/app/`, its own skills and `docs/app/` — never a kit-owned file
+`CLAUDE.md` files, `.claude/rules/app/`, its own skills and `docs/app/` (an addition to a kit
+`rf-*` skill goes in `docs/app/skills/<skill>.md`, which the skill reads) — never a kit-owned file
 (a changed one stops taking the kit's updates: the upgrade leaves it alone with the kit's diff,
 `docs/CONCEPTS.md` §13), and never a `README.md` or `CLAUDE.md` under `packages/kit-*` (sealed:
 `pnpm kit:verify` fails on the edit); in the kit, the `KIT.md` files. Check, in

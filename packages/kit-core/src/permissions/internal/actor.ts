@@ -14,7 +14,8 @@
  * - **public**: a request nobody has proved — a plugin's public mount, a public site. No `userId`
  *   either.
  *
- * Pure: types, two constructors and the record's columns. No database, no logger.
+ * Pure: types, two constructors, the two adapters' fallbacks and the record's columns. No
+ * database, no logger.
  */
 import type { Role } from '@rocketflare/kit-contracts/registry/permissions'
 
@@ -74,6 +75,40 @@ export function personActor(via: ActorVia, facts: Omit<PersonActor, 'kind' | 'vi
     role: facts.role,
     groupIds: Object.freeze([...facts.groupIds]),
   })
+}
+
+/**
+ * The person an auth context acts as. Every kit build site stamps `actor` on it (the cookie
+ * session, an API key, an MCP token), so this is that stamp. A context assembled by hand without
+ * one (a test's) gets the facts the session middleware would have stamped: its user, tenant, role
+ * and groups, by `session`. What an adapter hands on, so a context built from a request always
+ * carries an actor.
+ */
+export function actorOfAuth(auth: {
+  readonly actor?: PersonActor
+  readonly user: { readonly id: string }
+  readonly tenantId: string | null
+  readonly tenantUser: { readonly role: Role } | null
+  readonly groups: readonly { readonly id: string }[]
+}): PersonActor {
+  return (
+    auth.actor ??
+    personActor('session', {
+      userId: auth.user.id,
+      tenantId: auth.tenantId,
+      role: auth.tenantUser?.role ?? null,
+      groupIds: auth.groups.map(g => g.id),
+    })
+  )
+}
+
+/**
+ * The actor a context carries, or the public actor when it carries none: what an adapter hands on
+ * for a context assembled by hand (a test's) that names nobody, so the least authority stands in.
+ * Every context the kit builds carries its own.
+ */
+export function actorOrPublic(actor: Actor | undefined): Actor {
+  return actor ?? PUBLIC_ACTOR
 }
 
 /** What the audit record and the activity log keep of an actor (all null for none). */

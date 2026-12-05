@@ -6,6 +6,7 @@
  */
 import type { TraceHandle, Tracer } from '@rocketflare/kit-core/observability/internal/tracer'
 import type { ChatClient, ChatParams, ChatResult } from '../types'
+import { redactImages } from './images'
 
 export interface TraceClientMeta {
   provider: string
@@ -16,8 +17,13 @@ export interface TraceClientMeta {
   name?: string
 }
 
+/** What a span keeps of a call's request: an image as its type and size, never its bytes or URL. */
 function generationInput(params: ChatParams) {
-  return { system: params.system, messages: params.messages, tools: params.tools?.map(t => t.name) }
+  return {
+    system: params.system,
+    messages: redactImages(params.messages),
+    tools: params.tools?.map(t => t.name),
+  }
 }
 
 /**

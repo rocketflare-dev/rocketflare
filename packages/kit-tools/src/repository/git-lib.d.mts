@@ -45,6 +45,8 @@ export interface Mirror {
   latestTagFor(id: string | null, options?: { manifest?: string | null }): string | null
   /** A typed bare `X.Y.Z` as `<id>-vX.Y.Z` when that tag exists; any other ref unchanged. */
   releaseRef<T extends string | null | undefined>(id: string | null, ref: T): T
+  /** Set by `ensureMirror` when its fetch failed and the cached mirror was used: git's lines. */
+  fetchFailure?: { lines: string[]; clobberedTags: string[] }
 }
 /** A release tag in either form: `X.Y.Z` (lockstep, id null) or `<id>-vX.Y.Z`; else null. */
 export function parseReleaseTag(tag: string): { id: string | null; version: string } | null
@@ -65,6 +67,10 @@ export function ensureMirror(
     warn?: (line: string) => void
   }
 ): Mirror
+/** The lines git wrote to stderr for a failed `quiet` command, blank ones dropped. */
+export function gitStderr(err: unknown): string[]
+/** The tags a fetch refused to move (`would clobber existing tag`). */
+export function clobberedTags(lines: readonly string[]): string[]
 
 /** Where a plugin repository's mirror lives, relative to the repository root. */
 export const PLUGIN_MIRROR_ROOT: string

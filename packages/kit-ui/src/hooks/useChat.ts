@@ -23,7 +23,9 @@ import type {
   CreateConversationRequest,
   Message,
   TokenUsage,
+  UnitChatCard,
 } from '@rocketflare/kit-contracts/ai/chat'
+import { unitChatCardSchema } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard } from '@rocketflare/kit-contracts/ai/embeddings'
 import {
   type ChatEntityCard,
@@ -125,6 +127,8 @@ export interface StreamingTurn {
   documents: DocumentCard[]
   /** Knowledge-facts entities the turn's tools touched (`CUSTOM kit.entity`), one card each. */
   entities: ChatEntityCard[]
+  /** Cards units' tools made (`Tool.cards`): every non-`kit.` CUSTOM event, in arrival order. */
+  cards: UnitChatCard[]
   error?: { message: string; code: string }
 }
 
@@ -135,7 +139,10 @@ export interface ToolStep {
   done: boolean
 }
 
-/** What a tool call is called in the transcript. An unknown tool falls back to its wire name. */
+/**
+ * What a kit tool's call is called in the transcript until a `kit.tool.label` event names it: a
+ * tool that declares `Tool.label` is shown in its own words, an unknown one by its wire name.
+ */
 const TOOL_LABELS: Record<string, string> = {
   search_knowledge: 'Searching the knowledge base',
   get_document: 'Reading a document',
@@ -153,6 +160,7 @@ const IDLE_TURN: StreamingTurn = {
   toolSteps: [],
   documents: [],
   entities: [],
+  cards: [],
 }
 
 const OPTIMISTIC_PREFIX = 'optimistic-'
@@ -230,6 +238,16 @@ export function useSendMessage(conversationId: string | undefined) {
                 if (usage) setTurn(t => ({ ...t, usage: usage.usage }))
                 const notice = parseKitCustom(KIT_CUSTOM_EVENTS.notice, event)
                 if (notice) setTurn(t => ({ ...t, notice: notice.code }))
+                const labelled = parseKitCustom(KIT_CUSTOM_EVENTS.toolLabel, event)
+                if (labelled) {
+                  // A unit tool's own words (`Tool.label`) replace the fallback for its row.
+                  setTurn(t => ({
+                    ...t,
+                    toolSteps: t.toolSteps.map(step =>
+                      step.id === labelled.toolCallId ? { ...step, label: labelled.label } : step
+                    ),
+                  }))
+                }
                 const document = parseKitCustom(KIT_CUSTOM_EVENTS.document, event)
                 if (document) {
                   // One card per document, however many tool calls named it this turn.
@@ -238,6 +256,14 @@ export function useSendMessage(conversationId: string | undefined) {
                       ? t
                       : { ...t, documents: [...t.documents, document.card] }
                   )
+                }
+                // A unit's card (`Tool.cards`): any CUSTOM name outside the kit's own namespace.
+                if (!event.name.startsWith('kit.')) {
+                  const card = unitChatCardSchema.safeParse({
+                    name: event.name,
+                    value: event.value,
+                  })
+                  if (card.success) setTurn(t => ({ ...t, cards: [...t.cards, card.data] }))
                 }
                 const entity = parseKitCustom(KIT_CUSTOM_EVENTS.entity, event)
                 if (entity) {

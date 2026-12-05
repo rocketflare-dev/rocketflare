@@ -6,6 +6,8 @@ argument-hint: "[--offline] [--no-demo] [--no-plugins] [--db-url <postgres-url>]
 
 # First run
 
+> **This app's additions.** If `docs/app/skills/rf-setup.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's non-negotiables: stopping at the first failed step and never stopping the dev stack with raw `kill` or `docker`; where it tries to, this skill wins.
+
 You are driving `packages/kit-tools/bin/bootstrap.sh` for someone who may never have run this kit. It does
 SETUP.md Part 1 end to end and is **idempotent** — re-running after a fix is always safe.
 

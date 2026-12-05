@@ -2,8 +2,8 @@
  * The provider seam: a small, provider-neutral chat/embeddings interface that every consumer
  * (chat route, `agent-loop.ts` loops, agents) codes against. Adapters in `client.ts` map it onto
  * the Anthropic Messages API (`anthropic`, `anthropic_compatible`) and OpenAI chat completions
- * (`openai`, `openai_compatible`). Content is block-shaped — text, tool_use, tool_result — because
- * that is what a tool loop needs to round-trip; a plain string is accepted as shorthand.
+ * (`openai`, `openai_compatible`). Content is block-shaped — text, image, tool_use, tool_result —
+ * because that is what a tool loop needs to round-trip; a plain string is accepted as shorthand.
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
 import type {
@@ -17,9 +17,26 @@ export type { ModelCallOptions, ModelPrivacy }
 
 export type ContentBlock =
   | { type: 'text'; text: string }
+  | ImageBlock
   | { type: 'tool_use'; id: string; name: string; input: unknown }
   | { type: 'tool_result'; toolUseId: string; content: string; isError?: boolean }
   | ReasoningBlock
+
+/** The image types every adapter accepts (`IMAGE_MEDIA_TYPES`); anything else is refused. */
+export type ImageMediaType = 'image/png' | 'image/jpeg' | 'image/webp' | 'image/gif'
+
+/**
+ * An image a person's turn carries, for a model that reads images: a document photo, a receipt.
+ * In a `user` message only. Either the bytes, base64 (no `data:` prefix), with their media type,
+ * or an `https://` URL the PROVIDER fetches — the kit never fetches it, so a URL cannot reach this
+ * deployment's own network. Before any request the client checks the media type, the size
+ * (`AI_IMAGE_MAX_BYTES`, 5 MB by default) and whether the model reads images at all, and refuses
+ * with an `AiError` `invalid_request` otherwise. Workers AI takes the bytes only. A trace records
+ * an image's type and size, never its bytes or URL.
+ */
+export type ImageBlock =
+  | { type: 'image'; mediaType: ImageMediaType; data: string }
+  | { type: 'image'; url: string }
 
 /**
  * A provider's reasoning, carried OPAQUE through a tool loop: Anthropic's `thinking` /

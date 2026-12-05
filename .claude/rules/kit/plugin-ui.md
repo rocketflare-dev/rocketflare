@@ -39,7 +39,9 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   an item's paths. A group may carry a `section` heading, an `action` (`to` or a window `event`)
   and `rows` from data; an item a `badgeKey` with `badgeTone`, its count a `navBadges` source
   (key and query-key root `<id>:…`, refused at `createKitUi` otherwise). `userMenu` adds account
-  menu links (after Notifications, before Settings). All data: no request code in the entry. `settingsTabs(ctx)` append after the kit's; a tab
+  menu links (after Notifications, before Settings). `notificationLinks` maps the unit's own
+  notification types (`<id>.…`, refused otherwise) to an in-app path for the bell and
+  `/notifications`. All data: no request code in the entry. `settingsTabs(ctx)` append after the kit's; a tab
   (`PluginSettingsTab`) may carry a `guard` — the same `NavGuard`, checked by the host — so
   `{ feature: '<id>' }` hides it in an organisation without the feature, which `can` cannot
   (a plugin's grants hold in every organisation).
@@ -54,11 +56,19 @@ kit's own UI conventions (`.claude/rules/kit/ui.md`) apply to a plugin's pages a
   A card with nothing to ask renders `null`. The core quick links are data in
   `pages/home-links.ts`: the plugin UI kit must never import the Home PAGE
   (`tests/config/plugin-ui-kit-graph.test.ts`), or `apps/evals` compiles Home's whole graph.
+- **`sections`** (`{ id, slot: '<host id>.<name>', Component: lazy(...), guard?, order? }`) put a
+  section in a page's named slot; the host renders `<UnitSections slot recordType recordId />`
+  (`@/plugins/api/ui`), and each section gets the slot and the record's type and id only. Same
+  isolation as `homeCards`. Fill your own slots or a slot of a unit in `dependsOn`, as literals:
+  the boundary check fails anything else, and a plugin never fills a domain's (CONCEPTS §16).
+- **`chatCards`** (`{ '<id>.<name>': lazy(...) }`) render the cards your tools make in chat
+  (`Tool.cards`, `.claude/rules/kit/tools.md`). Each gets `{ name, value }`; parse `value` with your
+  own schema and render nothing when it does not parse. A card that acts calls your own route.
 - **`useNavigationEntries()`** (`@/plugins/api/ui`, so from a lazy page or palette) lists every
   destination the reader may open: composed nav, settings tabs (`pages/settings/tabs.ts` + plugins'
   `settingsTabs`) and Home links, each through `useNavGuard`, first entry per path wins.
 - **`extensions`** on `UiPlugin` is the browser's cross-plugin registry (plain data — it ships in the
-  main bundle); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
+  main bundle; a component goes in `sections` or `chatCards`, lazily); the key's owner reads `useUiExtensions(key)` (and `useUiExtensionSources(key)` to
   name a contributor that does not parse) from `@/plugins/api/ui` where the component renders, and
   narrows it. The plain functions `uiExtensions(key)` / `uiExtensionSources(key)` are the app's,
   deprecated: a plugin package cannot import them.

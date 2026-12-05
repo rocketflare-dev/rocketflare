@@ -117,6 +117,7 @@ import {
   nextPluginMigrationTag,
   ownedClaudeHooks,
   PLUGIN_CATALOGUES,
+  PLUGIN_JSON_OUTPUT_FORMAT,
   PLUGIN_MANIFEST_FILE,
   parseClaudeHookCommand,
   parsePluginRequirement,
@@ -131,6 +132,7 @@ import {
   pluginManifestProblems,
   pluginPlatformProblems,
   pluginRoots,
+  pluginSecretProblems,
   pluginSkillDirs,
   pruneCrons,
   pruneWorkerFirst,
@@ -211,6 +213,7 @@ import {
 } from '../src/plugins/package/plugin-package.mjs'
 import { shapeExceptionsOf, shapeProblems } from '../src/plugins/plugin-shape.mjs'
 import { scaffoldHashes, sortProblems, withScaffoldHashes } from '../src/plugins/plugin-sort.mjs'
+import { readAllowedSecretNames } from '../src/provision/app-secrets.mjs'
 import {
   collectChanges,
   dirtyTree,
@@ -230,6 +233,7 @@ import {
   hostKitVersion,
   pluginSurfaces,
   readManifest,
+  SIDECAR_FORMAT,
 } from '../src/repository/internal/manifest.mjs'
 import { containedPath, writePathProblem } from '../src/repository/repo-paths.mjs'
 import {
@@ -643,7 +647,14 @@ const stop = (code, ...lines) => {
 
 /** Everything about THIS checkout a command needs, read once. */
 function loadHost() {
-  const { manifest, isKit, sidecar, manifestPath, sidecarPath } = readManifest(REPO_ROOT)
+  let read
+  try {
+    read = readManifest(REPO_ROOT)
+  } catch (error) {
+    // A newer `format` (or a file that is not JSON): refused before anything reads or rewrites it.
+    stop(1, `error: ${error instanceof Error ? error.message : String(error)}`)
+  }
+  const { manifest, isKit, sidecar, manifestPath, sidecarPath } = read
   if (!manifest) {
     stop(
       1,
@@ -942,7 +953,7 @@ function writeManifestFile(file, data, { format }) {
 /** Add or replace a plugin surface, in the manifest or the sidecar. Returns the file written. */
 function recordSurface(host, surface, { local }) {
   if (local) {
-    const sidecar = host.sidecar ?? { surfaces: [] }
+    const sidecar = { format: SIDECAR_FORMAT, ...(host.sidecar ?? { surfaces: [] }) }
     sidecar.surfaces = [...(sidecar.surfaces ?? []).filter(s => s.id !== surface.id), surface]
     writeManifestFile(host.sidecarPath, sidecar, { format: false })
     return host.sidecarPath
@@ -956,7 +967,11 @@ function recordSurface(host, surface, { local }) {
 function dropSurface(host, id) {
   const written = []
   if (host.sidecarIds.includes(id)) {
-    const sidecar = { ...host.sidecar, surfaces: host.sidecar.surfaces.filter(s => s.id !== id) }
+    const sidecar = {
+      format: SIDECAR_FORMAT,
+      ...host.sidecar,
+      surfaces: host.sidecar.surfaces.filter(s => s.id !== id),
+    }
     writeManifestFile(host.sidecarPath, sidecar, { format: false })
     written.push(host.sidecarPath)
   }
@@ -1342,6 +1357,13 @@ function cmdAdd(args, host) {
     if (p.field === 'coreEdits' || p.field === 'dev' || p.field.startsWith('dev.')) {
       problems.push(`${p.field}: ${p.problem} — ${p.fix}`)
     }
+  }
+  // A secret named after a kit key, a provisioning token or a well-known credential is refused
+  // before anything is copied: provisioning reads a secret's value by its name.
+  for (const p of pluginSecretProblems(m, {
+    allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+  })) {
+    problems.push(`${p.field}: ${p.problem} — ${p.fix}`)
   }
   // The app's own domains share every namespace with plugins: an id or a table a domain already
   // holds is refused here, before anything is copied (docs/CONCEPTS.md §17).
@@ -1874,7 +1896,9 @@ function cmdUpgrade(args, host) {
   // Checked as `plugin check` checks the installed one, before a byte of the release is written.
   const targetProblems = targetManifest
     ? [
-        ...pluginManifestProblems(targetManifest).map(p => `${p.field}: ${p.problem}`),
+        ...pluginManifestProblems(targetManifest, {
+          allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+        }).map(p => `${p.field}: ${p.problem}`),
         ...imagesBindingProblems(targetManifest, others),
       ]
     : []
@@ -2346,6 +2370,7 @@ function cmdUpgrade(args, host) {
       })
     : null
   const planDoc = {
+    format: PLUGIN_JSON_OUTPUT_FORMAT,
     id,
     from: m.commitOf(from),
     rehearsal,
@@ -3204,6 +3229,7 @@ function cmdRemove(args, host) {
     out(
       JSON.stringify(
         {
+          format: PLUGIN_JSON_OUTPUT_FORMAT,
           plugin: {
             id,
             version: surface.source?.version ?? null,
@@ -3400,10 +3426,19 @@ function readCatalogue(source, { fetch = true } = {}) {
   // Each plugin at its newest release (#181): the newest lockstep `X.Y.Z` tag for every plugin
   // in it, and a plugin's own `<id>-vX.Y.Z` tag where that is at least as new.
   const tags = m.run(['tag', '--list']).trim().split('\n').filter(Boolean)
+  // Every file the catalogue may read at `ref`, in one `cat-file --batch` (a `git show` each cost
+  // a process apiece: most of a bare-id `add`'s second); a file not at `ref` is null without
+  // asking git, and any other is read alone.
   const readAt = ref => {
     const files = m.listFiles(ref)
-    m.prefetch(ref, catalogueReads(files))
+    const wanted = catalogueReads(files)
+    m.prefetch(ref, wanted)
+    const texts = m.showMany(wanted.map(rel => `${ref}:${rel}`))
+    const present = new Set(files)
     const read = rel => {
+      const spec = `${ref}:${rel}`
+      if (texts.has(spec)) return texts.get(spec)
+      if (!present.has(rel)) return null
       const r = m.tryShow(ref, rel)
       return r.ok ? r.out : null
     }
@@ -3943,7 +3978,9 @@ function cmdCheck(args, host) {
     }
 
     // Every field, naming the field and its legal values.
-    for (const p of pluginManifestProblems(anchor)) {
+    for (const p of pluginManifestProblems(anchor, {
+      allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+    })) {
       add('fail', `${id}:manifest:${p.field || 'root'}`, {
         file: s.anchor,
         line: p.field ? jsonKeyLine(anchorSource, p.field) : null,
@@ -4529,6 +4566,7 @@ function cmdCheck(args, host) {
     out(
       JSON.stringify(
         {
+          format: PLUGIN_JSON_OUTPUT_FORMAT,
           ok: failures.length === 0,
           plugins: host.plugins.map(s => ({
             id: s.id,
@@ -4795,6 +4833,7 @@ function finishPackagePlan(args, host, plan, { work, source }) {
     out(
       JSON.stringify(
         {
+          format: PLUGIN_JSON_OUTPUT_FORMAT,
           ...rest,
           writes: writes.map(w => ({ path: w.path, kind: w.kind, section: w.section })),
           diffs: diffs.map(d => d.path),
@@ -4972,6 +5011,10 @@ function cmdAddPackage(args, host, source) {
     presentSurfaces: host.presentSurfaces,
     installedPlugins: host.plugins.map(p => ({ id: p.id, version: p.source?.version ?? null })),
   })
+  for (const p of pluginSecretProblems(pj, {
+    allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+  }))
+    requirements.push(`${p.field}: ${p.problem} — ${p.fix}`)
   if (requirements.length > 0) {
     warn(
       `error: ${id} cannot be installed here:`,
@@ -5248,6 +5291,11 @@ function checkPackagePlugin(s, anchor, add, host) {
   }
   for (const problem of unsupportedManifestProblems(anchor)) {
     add('fail', `${id}:manifest`, { file: s.anchor, problem, fix: 'that is a bug in the plugin' })
+  }
+  for (const p of pluginSecretProblems(anchor, {
+    allowedSecretNames: readAllowedSecretNames(REPO_ROOT),
+  })) {
+    add('fail', `${id}:manifest:vars`, { file: s.anchor, problem: p.problem, fix: p.fix })
   }
   let packageJson = {}
   try {

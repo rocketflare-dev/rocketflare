@@ -10,8 +10,16 @@ export const REPO_ROOT: string
 
 /** The git-ignored local record: plugin surfaces installed into this checkout only. */
 export interface Sidecar {
+  /** `SIDECAR_FORMAT`; absent reads as 1. */
+  format?: number
   surfaces?: Surface[]
 }
+
+export const SIDECAR_FORMAT: 1
+/** Why the sidecar cannot be read by these tools (a newer or malformed `format`), or null. */
+export function sidecarProblem(sidecar: unknown): string | null
+/** Thrown by `readManifest` for a manifest or sidecar of a format these tools do not read. */
+export class ManifestFormatError extends Error {}
 
 export function mergeSidecar(manifest: Manifest | null, sidecar: Sidecar | null): Manifest | null
 export function pluginSurfaces(manifest: Manifest | null): Surface[]
@@ -26,6 +34,7 @@ export interface ManifestRead {
   manifestPath: string
   sidecarPath: string
 }
+/** Throws `ManifestFormatError` when either file's `format` is newer than these tools read. */
 export function readManifest(rootDir?: string): ManifestRead
 
 /**

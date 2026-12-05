@@ -160,9 +160,12 @@ export type {
 } from '@rocketflare/kit-sdk/email'
 export {
   EMAIL_CATCH_ALL,
+  emailButton,
   emailCtx,
   emailLocalPart,
+  emailShell,
   emailSubaddress,
+  escapeHtml,
 } from '@rocketflare/kit-sdk/email'
 export type {
   AgentEventBinding,
@@ -220,8 +223,15 @@ export type {
   PublicSitesDeclaration,
   RequestCtx,
   RequestVisibility,
+  UnitRateLimitOptions,
 } from '@rocketflare/kit-sdk/http'
-export { createRouter, pageWindow, requestCtx, validate } from '@rocketflare/kit-sdk/http'
+export {
+  createRouter,
+  pageWindow,
+  rateLimit,
+  requestCtx,
+  validate,
+} from '@rocketflare/kit-sdk/http'
 export type {
   IdpAppRole,
   PluginDeprovisionResult,
@@ -243,6 +253,7 @@ export type {
   JobInput,
   JobOf,
   JobType,
+  PerTenantTaskOptions,
   ScheduledTask,
   StartAgentRun,
   StartAgentRunInput,
@@ -285,6 +296,8 @@ export type {
   AnyUiPlugin,
   DomainDefinition,
   DomainServerSlots,
+  NotificationLinkFn,
+  NotificationLinks,
   PluginHeaderItem,
   PluginHeaderPlacement,
   PluginHomeCard,
@@ -672,12 +685,15 @@ export function createStepRealtimeFor(env: PluginBindings): StepRealtime {
  * FACTORY instead, `createMyWorkflow(host)`, which its worker barrel line calls with the app's
  * `kit` (as `src/worker.ts` builds `AgentRunWorkflow` with `createAgentRunWorkflow(kit)`), and
  * builds the context from the host it is handed with `workflowCtxOn` (`@rocketflare/kit-sdk/workflow`).
+ * `unit` names the plugin whose Workflow this is: its steps run as that unit's system actor
+ * (kit-core's when it is left out).
  */
 export function workflowCtx(
   step: WorkflowStep,
   env: PluginBindings,
   config: AppConfig,
-  logger: Logger
+  logger: Logger,
+  unit?: string
 ): WorkflowCtx {
   const host = appEnvHost()
   return workflowCtxOn(cloudflareStep(step), {
@@ -688,5 +704,6 @@ export function workflowCtx(
     units: appUnits(),
     contracts,
     openDatabase: () => host.database(env, config),
+    ...(unit !== undefined && { unit }),
   })
 }

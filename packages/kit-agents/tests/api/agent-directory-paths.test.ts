@@ -18,6 +18,8 @@
 
 import { KIT_RUN_SETTLED_EVENT } from '@rocketflare/kit-contracts/plugins/api'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { createAgentRunWorkflow } from '@rocketflare/kit-platform-cloudflare/agent-run'
 import {
   createExecutionContext,
@@ -133,6 +135,7 @@ describe('a plugin agent is resolved from the app’s agents on every path', () 
       platform: testPlatform(env),
       units: testHost.units,
       contracts: testHost.contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
       logger: silentLogger(),
       event: {
         id: crypto.randomUUID(),

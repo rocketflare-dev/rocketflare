@@ -9,16 +9,20 @@
  *
  * The `config` project: no database, and the only I/O is reading the repo's own two files.
  */
-import { readFileSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import os from 'node:os'
 import path from 'node:path'
 import { describe, expect, it } from 'vitest'
 import {
   hostKitVersion,
   MANIFEST_FILE,
+  ManifestFormatError,
   mergeSidecar,
   pluginSurfaces,
   readManifest,
   SIDECAR_FILE,
+  SIDECAR_FORMAT,
+  sidecarProblem,
 } from '../../src/repository/internal/manifest.mjs'
 import { KIT } from '../../src/setup/internal/rename-lib.mjs'
 import type { Manifest, Surface } from '../../src/upgrade/internal/upgrade-lib.d.mts'
@@ -93,6 +97,38 @@ describe('readManifest', () => {
     // The sidecar is git-ignored, so a developer's checkout may legitimately have one; what must
     // hold either way is that `isKit` reads the COMMITTED file, never the merged view.
     expect(sidecar === null || typeof sidecar === 'object').toBe(true)
+  })
+
+  it('refuses a manifest or a sidecar of a newer format, before any caller reads or rewrites it', () => {
+    // `plugin`, the bootstrap and every other reader go through here: a file a later release's
+    // tools wrote is refused by name, never read in the old meaning and written back.
+    const dir = mkdtempSync(path.join(os.tmpdir(), 'rf-manifest-format-'))
+    try {
+      const write = (file: string, data: unknown) =>
+        writeFileSync(path.join(dir, file), `${JSON.stringify(data)}\n`)
+      write(MANIFEST_FILE, { ...base, format: 1 })
+      expect(readManifest(dir).manifest?.kit.name).toBe(KIT.slug)
+      write(MANIFEST_FILE, { ...base, format: 2 })
+      expect(() => readManifest(dir)).toThrow(ManifestFormatError)
+      expect(() => readManifest(dir)).toThrow(/format 2, newer than this kit-tools reads \(1\)/)
+      write(MANIFEST_FILE, base)
+      write(SIDECAR_FILE, { format: SIDECAR_FORMAT, surfaces: [] })
+      expect(readManifest(dir).sidecar).toEqual({ format: 1, surfaces: [] })
+      write(SIDECAR_FILE, { format: SIDECAR_FORMAT + 1, surfaces: [] })
+      expect(() => readManifest(dir)).toThrow(
+        new RegExp(`${SIDECAR_FILE.replace('.', '\\.')} is format 2`)
+      )
+    } finally {
+      rmSync(dir, { recursive: true, force: true })
+    }
+  })
+
+  it('reads a sidecar with no format as format 1, and refuses a malformed one', () => {
+    expect(sidecarProblem({ surfaces: [] })).toBeNull()
+    expect(sidecarProblem(null)).toBeNull()
+    expect(sidecarProblem({ format: 1 })).toBeNull()
+    expect(sidecarProblem({ format: '1' })).toMatch(/must be a whole number from 1/)
+    expect(sidecarProblem({ format: 0 })).toMatch(/must be a whole number from 1/)
   })
 
   it('is honest about a directory that has no manifest at all', () => {

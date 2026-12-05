@@ -40,6 +40,7 @@ import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  RateLimitedError,
   ServiceUnavailableError,
   UnauthorizedError,
   ValidationError,
@@ -50,19 +51,22 @@ import {
   guardPermission,
 } from '@rocketflare/kit-core/http/middleware/internal/permissions'
 import { platformOf } from '@rocketflare/kit-core/http/middleware/platform'
+import { clientIp } from '@rocketflare/kit-core/http/middleware/rate-limit'
 import { pageWindow, paginated } from '@rocketflare/kit-core/http/pagination'
 import { uuidParam, withAuthAndDb } from '@rocketflare/kit-core/http/route-helpers'
 import { createRouter } from '@rocketflare/kit-core/http/router'
-import type { AppContext } from '@rocketflare/kit-core/http/types'
+import type { AppContext, AppEnv } from '@rocketflare/kit-core/http/types'
 import { validate } from '@rocketflare/kit-core/http/validate'
 import { apiKeyIdOf } from '@rocketflare/kit-core/identity/api-keys/internal/api-key-session'
 import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/producer'
 import type { SetResourceGroupsInput } from '@rocketflare/kit-core/permissions/internal/access'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
 import { accessScopeOf } from '@rocketflare/kit-core/permissions/internal/access-sql'
+import { actorOfAuth } from '@rocketflare/kit-core/permissions/internal/actor'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
+import type { MiddlewareHandler } from 'hono'
 import type { StartAgentRunInput, StartedAgentRun } from './agent-runs'
 import { type UnitAi, unitAi } from './ai'
 import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
@@ -334,6 +338,8 @@ export function requestCtx(c: AppContext): RequestCtx {
   const isUnitAdmin = seesAllRows(auth, unitId)
   const platform = platformOf(c)
   const { units, contracts } = hostOf(c)
+  // Stamped by every kit build site of the auth context; `actorOfAuth` covers a hand-built one.
+  const actor = actorOfAuth(auth)
 
   const ctx: RequestCtx = {
     db: route.db,
@@ -343,7 +349,7 @@ export function requestCtx(c: AppContext): RequestCtx {
     platform,
     units,
     contracts,
-    ...(auth.actor && { actor: auth.actor }),
+    actor,
 
     user: route.user,
     userId: route.user.id,
@@ -412,7 +418,7 @@ export function requestCtx(c: AppContext): RequestCtx {
         platform,
         units,
         tracer: route.tracer,
-        ...(auth.actor && { actor: auth.actor }),
+        actor,
         ...(unitId !== undefined && { unitId }),
       },
       route.tenantId
@@ -443,7 +449,10 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
     nudge: (entity, id) => nudgeEntity(route.realtime, route.tenantId, entity, id),
     storage: () => filesStorage(platform.storage),
-    emit: tenantEmitter({ db: route.db, logger: route.logger, platform, units }, route.tenantId),
+    emit: tenantEmitter(
+      { db: route.db, logger: route.logger, platform, units, actor },
+      route.tenantId
+    ),
     durableObject: (namespace, key) => durableObject(namespace, route.tenantId, key),
     startAgentRun: async input => {
       // Function-scope, as `./agent-runs`: the agent runtime is reached only when a run starts.
@@ -530,7 +539,7 @@ export function requestCtx(c: AppContext): RequestCtx {
       platform,
       units,
       contracts,
-      ...(auth.actor && { actor: auth.actor }),
+      actor,
       tenantId: route.tenantId,
       userId: route.user.id,
       role,
@@ -543,4 +552,88 @@ export function requestCtx(c: AppContext): RequestCtx {
     }),
   }
   return ctx
+}
+
+/** A unit route's own rate limit: `rateLimit({ name, limit, window, key? })`. */
+export interface UnitRateLimitOptions {
+  /**
+   * The limit's name inside the unit: the bucket is `<unitId>:<name>`, so no other unit shares it.
+   * Non-empty, no `:`; `rateLimit` throws at definition otherwise.
+   */
+  name: string
+  /** Requests allowed per window, per key: a positive integer. */
+  limit: number
+  /** The window, in seconds: a positive integer. */
+  window: number
+  /**
+   * Who is counted. Default: the signed-in person (`user:<id>`), else the client IP (`ip:<ip>`) on
+   * a public mount. Return a value of your own (an organisation id, a form token) to count by it;
+   * it is namespaced under the unit and the name all the same. A value over
+   * 200 bytes is counted by its SHA-256.
+   */
+  key?: (c: AppContext) => string
+}
+
+/** Longest `key()` result kept as written (UTF-8 bytes); a longer one is counted by its hash. */
+const UNIT_RATE_LIMIT_KEY_MAX_BYTES = 200
+
+/**
+ * Why `options` cannot define a limit, or null: `name` a non-empty string with no `:` (it is one
+ * segment of the bucket), `limit` and `window` positive integers.
+ */
+function unitRateLimitProblem(options: UnitRateLimitOptions): string | null {
+  const { name, limit, window } = options
+  if (typeof name !== 'string' || name === '' || name.includes(':'))
+    return `name must be a non-empty string without ':' (got ${JSON.stringify(name)})`
+  if (!Number.isSafeInteger(limit) || limit < 1)
+    return `limit must be a positive integer (got ${String(limit)})`
+  if (!Number.isSafeInteger(window) || window < 1)
+    return `window must be a positive integer number of seconds (got ${String(window)})`
+  return null
+}
+
+/**
+ * `who` as written while it fits the bucket name, else `sha256:<hex>` of it: a KV key is at most
+ * 512 bytes, and a route's own `key()` may return anything (a form token, a long id).
+ */
+async function boundedKey(who: string): Promise<string> {
+  const bytes = new TextEncoder().encode(who)
+  if (bytes.length <= UNIT_RATE_LIMIT_KEY_MAX_BYTES) return who
+  const digest = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))
+  return `sha256:${Array.from(digest, b => b.toString(16).padStart(2, '0')).join('')}`
+}
+
+/**
+ * Rate-limit one of a unit's routes: `router.post('/x', rateLimit({ name: 'x', limit: 5, window:
+ * 60 }), validate(…), handler)`. Over the limit it answers 429 `rate_limited` in the kit's error
+ * envelope with `Retry-After`. The bucket is `rl:unit:<unitId>:<name>:<key>`, under the unit whose
+ * mount answers, so it can collide neither with the kit's own limits (`rl:<name>:<ip>`) nor with
+ * another unit's. Like the kit's limits it runs over the platform's limiter (`RATE_LIMIT_KV` on
+ * Cloudflare: approximate, not for billing) and does nothing where there is none (local dev).
+ */
+export function rateLimit(options: UnitRateLimitOptions): MiddlewareHandler<AppEnv> {
+  const problem = unitRateLimitProblem(options)
+  if (problem) throw new TypeError(`rateLimit: ${problem}`)
+  return async (c, next) => {
+    const limiter = platformOf(c).rateLimiter
+    if (!limiter) return next()
+    const unitId = c.get('unitId') ?? CORE_UNIT_ID
+    const userId = c.get('auth')?.user.id
+    const who = await boundedKey(
+      options.key?.(c) ??
+        (userId ? `user:${userId}` : `ip:${clientIp({ get: name => c.req.header(name) })}`)
+    )
+    const decision = await limiter.check(`rl:unit:${unitId}:${options.name}:${who}`, {
+      max: options.limit,
+      windowSeconds: options.window,
+    })
+    if (!decision.allowed) {
+      c.header('Retry-After', String(decision.retryAfterSeconds))
+      throw new RateLimitedError(
+        'Too many requests, please try again later',
+        decision.retryAfterSeconds
+      )
+    }
+    await next()
+  }
 }

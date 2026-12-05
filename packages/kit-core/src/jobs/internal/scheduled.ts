@@ -15,9 +15,11 @@
 import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts'
 import type { RegisteredBindings } from '@rocketflare/kit-contracts/registry/registry'
 import { lt, sql } from 'drizzle-orm'
+import type { CoreConfig } from '../../config'
 import type { AppConfig } from '../../config/registry'
 import { affected, type Database, type KitDatabase } from '../../db/client'
 import { pluginEvents } from '../../events/internal/tables/plugin-events'
+import { featureOffTenants } from '../../features/internal/features'
 import { prunePendingUploads } from '../../files/uploads'
 import { pruneMagicLinkTokens } from '../../identity/sign-in/magic-link'
 import { userSessions } from '../../identity/tables/user-sessions'
@@ -26,6 +28,7 @@ import { aiSpans } from '../../observability/tables/ai-spans'
 import { tenantsWithUnitOff } from '../../org/internal/domain-switch'
 import { pruneTenantCreationCounters } from '../../org/internal/tenant-creation'
 import { pruneInvitationSendCounters, pruneInvitations } from '../../org/invitations'
+import { tenants } from '../../org/tables/tenants'
 import type { Actor } from '../../permissions/internal/actor'
 import { systemActor } from '../../permissions/internal/system-actor'
 import type { CoreHost, Invocation } from '../../platform/host'
@@ -64,22 +67,31 @@ export interface TaskContext {
    * task is handed them and must honour them itself: whatever it does FOR an organisation (enqueue
    * its work, start a run, write its rows) it skips for one in this set, and only work that is
    * nobody's behaviour (a retention prune of expired rows) may still cover it. Work it enqueues
-   * there is refused anyway (a job of an off unit is dropped, an agent run refused). Absent for a
-   * kit unit's task, which nothing turns off.
+   * there is refused anyway (a job of an off unit is dropped, an agent run refused). It also holds
+   * the organisations where the task's `feature` is off. Absent for a kit unit's task with no
+   * `feature`, which nothing turns off.
    */
   tenantsOff?: ReadonlySet<string>
   /**
    * The system actor of the unit that registered the task: who a cron task acts as. The jobs it
-   * enqueues through `platform.jobs` carry the same stamp. Optional only so a hand-built context
-   * (a test's) still compiles; the dispatcher always sets it.
+   * enqueues through `platform.jobs` carry the same stamp. The dispatcher always sets it, as the
+   * inbound-email dispatcher does for an email's context.
    */
-  actor?: Actor
+  actor: Actor
 }
 
 /** What every cron task has: a name for the logs and the report, and the run. */
 interface ScheduledTaskBase {
   name: string
   run(ctx: TaskContext): Promise<void>
+  /**
+   * A feature flag the task belongs to. Where it resolves off for an organisation (no user, as for
+   * any background work) the organisation joins `tenantsOff`, so a per-tenant task skips it and an
+   * all-tenants one is told; where the deployment does not ship it at all (`environmentGated`, not
+   * in `FEATURES_ENABLED`, or not a registered key) the whole task is skipped. Logged once per
+   * tick, never per organisation. Absent: the task runs as before.
+   */
+  readonly feature?: string
 }
 
 /**
@@ -273,6 +285,23 @@ function unitIdOfTask(task: ScheduledTask, units: readonly CoreUnit[]): string {
   return unit?.id ?? KIT_UNIT_IDS.core
 }
 
+/** The task's feature across every organisation: shipped at all, and where it is off. */
+async function featureGate(
+  db: KitDatabase,
+  config: CoreConfig,
+  host: CoreHost,
+  feature: string
+): Promise<{ shipped: boolean; off: ReadonlySet<string> }> {
+  const rows = await db.select({ id: tenants.id }).from(tenants)
+  return featureOffTenants(
+    db,
+    config,
+    host,
+    feature,
+    rows.map(r => r.id)
+  )
+}
+
 /**
  * Runs every task the host's units register for `cron` in one invocation and returns a per-task
  * report. The invocation's handle is opened here and closed through `closeWhenSettled`, so a task's
@@ -302,7 +331,27 @@ export async function dispatchScheduled(
       const taskLogger = logger.child({ task: task.name })
       try {
         const unit = unitOfTask(task, host.units)
-        const tenantsOff = unit ? await tenantsWithUnitOff(handle.db, unit) : undefined
+        let tenantsOff: ReadonlySet<string> | undefined = unit
+          ? await tenantsWithUnitOff(handle.db, unit)
+          : undefined
+        if (task.feature) {
+          const gate = await featureGate(handle.db, config, host, task.feature)
+          if (!gate.shipped) {
+            taskLogger.info(
+              { feature: task.feature },
+              'scheduled task skipped: its feature is not shipped in this deployment'
+            )
+            reports.push({ cron, task: task.name, status: 'ok', durationMs: Date.now() - started })
+            continue
+          }
+          if (gate.off.size > 0) {
+            taskLogger.info(
+              { feature: task.feature, organisations: gate.off.size },
+              'scheduled task: its feature is off for some organisations, skipped there'
+            )
+            tenantsOff = new Set([...(tenantsOff ?? []), ...gate.off])
+          }
+        }
         // A per-tenant task skips the organisations in `tenantsOff` itself (`iterateTenants`), and
         // an all-tenants one is told them. Only a task that made neither choice — untyped, since
         // the type requires one — cannot be split by organisation, so it is refused while any

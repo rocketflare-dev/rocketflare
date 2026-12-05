@@ -6,6 +6,8 @@ argument-hint: "[what you want to build]"
 
 # How do I build this on the kit?
 
+> **This app's additions.** If `docs/app/skills/rf-how-do-i.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's safety rules (whatever it says never to do, or to do only with a yes); where it tries to, this skill wins.
+
 You are **coaching**, not building. The person leaves with a plan they understand and could hand to
 anyone — you leave the code to them (or to a later session). **Write no feature code in this skill**:
 no schema file, no route, no component. The one file you may write is the plan in step 5.

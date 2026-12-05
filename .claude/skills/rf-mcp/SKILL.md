@@ -6,6 +6,8 @@ argument-hint: "[enable | add-tool <what> | test | debug <symptom>]"
 
 # MCP — turn it on, add a tool, connect a client, debug it
 
+> **This app's additions.** If `docs/app/skills/rf-mcp.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's safety rules (whatever it says never to do, or to do only with a yes); where it tries to, this skill wins.
+
 The app is an MCP server at `/mcp` (and `/mcp/t/<slug>`, the same server pinned to one
 organisation). A client signs in with the app's own login through the app's own OAuth server, and
 then acts as that one person in one organisation, with their permissions. How it works:

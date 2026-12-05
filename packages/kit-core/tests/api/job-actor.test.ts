@@ -302,6 +302,15 @@ describe('the consumer reads the stamp', () => {
     expect(await refusals(tenant.id)).toEqual([])
   })
 
+  it('no stamp runs as the system actor of the unit that handles the type: a job always has one', async () => {
+    const { tenant } = await createTestTenantWithUser(db, 'owner')
+    const { seen, message } = await consume(compactJob(tenant.id), 'chat.compact')
+    const owner = kit.units.find(u => u.jobHandlers && 'chat.compact' in u.jobHandlers)
+    expect(owner?.id).toBeTruthy()
+    expect(message.ack).toHaveBeenCalledTimes(1)
+    expect(seen[0]?.ctx.actor).toEqual({ kind: 'system', unit: owner?.id })
+  })
+
   it('a system stamp runs as that unit’s system actor and reads no membership', async () => {
     const { tenant } = await createTestTenantWithUser(db, 'owner')
     const job = compactJob(tenant.id, { kind: 'system', unit: 'kit:ai' })

@@ -1,0 +1,6 @@
+diff --git a/packages/kit-alpha/src/alpha.ts b/packages/kit-alpha/src/alpha.ts
+--- a/packages/kit-alpha/src/alpha.ts
++++ b/packages/kit-alpha/src/alpha.ts
+@@ -1 +1 @@
+-export const alpha = 'a'
++export const alpha = 'A'

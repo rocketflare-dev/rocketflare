@@ -84,7 +84,8 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   logger, sso }`, `cookieJar(c)`, the headers, `() => resolveCookieAuth(c)`) and applies the
   `AuthRedirect` it answers. Nothing outside `apps/web/src/api/routes/` imports from a route file, tests included
 - Validate with `validate('json'|'query'|'param', schema)` (`packages/kit-core/src/http/validate.ts`) over a schema from the contracts (`@rocketflare/kit-contracts`, or the app's `packages/shared/src/`); never `zValidator` directly; a bad input is the
-  shared 400
+  shared 400 `validation_failed`, its `error` naming the failing fields (`Invalid json: name: …`)
+  and `details` the zod issues
 - `const { db, tenantId, user, cfg, logger, defer, realtime, tracer } = withAuthAndDb(c)`
   (`packages/kit-core/src/http/route-helpers.ts`) is the
   **only** way to read auth in a route (`withAuth(c)` is the tenant-free variant). Never
@@ -106,6 +107,10 @@ router is a `['/api/x', xRouter]` entry in the mount table — never auth inside
   `/admin/tenants` list) call `requireMultiTenant` (`packages/kit-core/src/org/tenancy.ts`, in the service when
   there is one) → 404 `tenancy_mode_single`; don't inline it
 - `uuidParam(c, 'id')` for a `:id` — a non-UUID is a 404, never a DB error
+- A unit's own rate limit is route middleware, `rateLimit({ name, limit, window, key? })`
+  (`@rocketflare/kit-sdk/http`, `@/plugins/api`): `window` in seconds, counted per person (per IP
+  on a public mount) unless `key(c)` says otherwise, in a bucket `rl:unit:<unitId>:<name>:…` no
+  kit limit or other unit shares → 429 `rate_limited` with `Retry-After`; a no-op without a limiter
 - The app's units and contracts: `unitsOf(c)` for a service reading the units alone,
   `contractsOf(c)` for one reading the contracts alone, and `hostOf(c)` (`packages/kit-core/src/http/middleware/host.ts`)
   for one reading both — it takes one `host: HostSlice<K>` (`packages/kit-core/src/platform/host.ts`), never the two
@@ -163,7 +168,10 @@ Response is returned, and there is no `defer` after it. **Never `streamSSE`.**
 | periodic | `[triggers] crons` → a unit's `scheduledTasks`, dispatched over `kit.units` (`packages/kit-core/src/jobs/internal/scheduled.ts`) |
 
 - Cron: each task try/caught, one DB client per run. A plugin declares the TASK, the kit's tomls
-  the EXPRESSION — a task under an expression no toml carries never runs
+  the EXPRESSION — a task under an expression no toml carries never runs. A task behind a feature
+  flag names it (`perTenantTask(name, fn, { feature })`, or `feature` on an `allTenants` task):
+  the kit skips the organisations where it is off, and the whole task where the deployment does
+  not ship it; never check the flag per organisation in the task
 - Missing `JOBS_QUEUE` → `JobsQueueNotConfiguredError`, never a silent inline fallback. The
   **magic-link email stays inline** — a person is waiting on it
 - A job is enqueued AS someone: after auth, `platformOf(c).jobs` stamps every envelope with the

@@ -95,6 +95,10 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   (`requiresApproval[When]`) are never offered there (`offeredOn` in
   `packages/kit-ai/src/tool-loop/internal/surfaces.ts`). Do not work around this. A write that
   needs a person's yes stays off MCP.
+- **`cards(result, input)`** shows part of a result as a card under the chat answer. Keep it a
+  pure mapper: no query, no write. Name each card `<your unit id>.<name>`, never `kit.` or another
+  unit's (chat drops it and logs why). Put only what the card shows in `value`: it is kept on the
+  message. Register the component in `UiPlugin.chatCards`. Chat only.
 - **`surfaces`** keeps a tool off a surface (absent = all three). Use `['mcp', 'agents']` for a
   tool that chat should not pay prompt tokens for.
 - **The `mcp` block** only changes what a client is shown. `title` is a human name for the list.
@@ -106,6 +110,10 @@ and runs it: `docs/CONCEPTS.md` §19. Connecting a client and testing by hand: `
   namespace first (`orders_find`). Never a core name (`CORE_TOOL_NAMES`: `search_knowledge`,
   `get_document`, `list_documents`, `lookup_facts`) or another plugin's. A clashing plugin tool is
   dropped at runtime and fails `pnpm plugin check`. App tools are not checked: check them by hand.
+- **`label` and `promptHint`** (both optional). `label` is what the chat shows a person for a
+  call (`'Looking up a customer'`); without it the tool's name. `promptHint` is one sentence on
+  when to use the tool, appended to the system prompt only on turns that offer it (chat and agent
+  runs): use it instead of rewriting the `chat` prompt. Short: every such turn pays for it.
 - **Descriptions and titles are shown to the client's model under the app's name.** Name no
   brand, and never "Rocketflare" (`plugin check` warns). No secrets, no internal ids or hosts. No
   instructions beyond when to call the tool and what it returns.

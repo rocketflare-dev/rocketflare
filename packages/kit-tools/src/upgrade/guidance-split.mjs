@@ -33,8 +33,10 @@ export const importsKit = text => text.split('\n').some(l => l.trim() === KIT_IM
 
 /**
  * Where the app's half of a kit-owned file lives: a `KIT.md`'s sibling `CLAUDE.md`, a kit rule's
- * namesake in `.claude/rules/app/`, a kit document's in `docs/app/`, and for an `rf-*` skill file a
- * copy under `docs/app/kit-edits/` for a person to turn into a skill of the app's own.
+ * namesake in `.claude/rules/app/`, a kit document's in `docs/app/`, a kit skill's `SKILL.md` in
+ * `docs/app/skills/<skill>.md` (the app's additions, which the kit skill tells the agent to read),
+ * and any other skill file a copy under `docs/app/kit-edits/` for a person to turn into a skill of
+ * the app's own.
  */
 export function appFileFor(kitPath) {
   const dir = kitPath.includes('/') ? kitPath.slice(0, kitPath.lastIndexOf('/')) : ''
@@ -44,9 +46,21 @@ export function appFileFor(kitPath) {
   // A rule at its pre-split path (`.claude/rules/<name>.md`) moves under `app/` the same way.
   if (/^\.claude\/rules\/[^/]+\.md$/.test(kitPath))
     return `.claude/rules/app/${kitPath.slice('.claude/rules/'.length)}`
+  const additions = skillAdditionsFor(kitPath)
+  if (additions) return additions
   if (kitPath.startsWith('.claude/skills/')) return `docs/app/kit-edits/${kitPath}`
   if (kitPath.startsWith('docs/')) return `docs/app/${kitPath.slice('docs/'.length)}`
   return `docs/app/${kitPath}`
+}
+
+/**
+ * The app's additions to a skill: `docs/app/skills/<skill>.md` for `.claude/skills/<skill>/SKILL.md`,
+ * else null. Every kit skill tells the agent to read that file before it starts, so the app's
+ * lines there are loaded with the skill and the skill itself stays the kit's to replace.
+ */
+export function skillAdditionsFor(skillPath) {
+  const skill = /^\.claude\/skills\/([^/]+)\/SKILL\.md$/.exec(skillPath)
+  return skill ? `docs/app/skills/${skill[1]}.md` : null
 }
 
 /** A rule's frontmatter (`---` … `---`, with its newline), or ''. */

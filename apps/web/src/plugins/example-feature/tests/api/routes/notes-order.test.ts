@@ -123,7 +123,7 @@ describe('a note that does not exist', () => {
       )
       expect(res.status).toBe(400)
       expect(await json(res)).toMatchObject({
-        error: 'Invalid json',
+        error: expect.stringMatching(/^Invalid json/),
         statusCode: 400,
         code: 'validation_failed',
       })

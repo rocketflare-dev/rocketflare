@@ -334,7 +334,12 @@ suites on vitest 4, §9 — never part of the gate).
   (`ScheduledTask` is `PerTenantScheduledTask | AllTenantsScheduledTask`), so a task with neither
   does not compile; only an untyped or cast task can lack it, and the scheduler still refuses such
   a task (`UnitTaskUndeclaredError`, the task's failure) wherever its unit is off for some
-  organisation, since one run cannot be split by organisation; and **its
+  organisation, since one run cannot be split by organisation. A task may also name a feature
+  flag (`ScheduledTask.feature`, `perTenantTask(name, fn, { feature })`): the organisations where
+  it resolves off (no user, as `tenantFeatures`) join `tenantsOff`, and a flag the deployment does
+  not ship (`environmentGated` and not in `FEATURES_ENABLED`, or no such key) skips the whole task;
+  one log line per tick says which (`featureOffTenants`, kit-core `features/internal/features.ts`);
+  and **its
   public mounts refuse once a
   tenant is proved** — the host stamps the unit on `/api/hooks/<id>` and on its public site, and
   `publicCtx(c).requireOn(tenantId)`, `memberCan` and every `provisionFor(…)` method that takes a
@@ -828,7 +833,8 @@ path); no per-PR previews.
   Normalised: a raw `db.execute()` is `unknown` (`Database` is drizzle's `PgDatabase` base) and is
   read with `rows()` / `affected()`, because postgres.js returns an array with `.count` and Neon
   `{ rows, rowCount }`; raw arrays parse to arrays under both (Neon's own parsers installed on
-  postgres.js, `ARRAY_PARSERS`); a SQLSTATE is read with `pgErrorCode()` / `isUniqueViolation()`.
+  postgres.js, `ARRAY_PARSERS`); a SQLSTATE is read with `pgErrorCode()` / `isUniqueViolation(err, constraint?)` (the constraint
+  is postgres.js's `constraint_name`, Neon's `constraint`).
   Raw timestamps are Postgres's text under both. Banned by `tests/config/driver-results.test.ts`
   (an AST scan over `src/`, installed plugins included): a cast, index or `.rows`/`.count` read on
   a raw result, a driver import, a SQLSTATE compared by hand, session state (a statement `SET`,
@@ -1037,7 +1043,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   Workflow (`systemActor`, kit-internal, `packages/kit-core/src/permissions/internal/system-actor.ts`); the public actor only on
   the public-route path. A kit-only scan pins all three. Every context carries one as `actor`: the
   request's auth context, `JobContext`, `TaskContext` (cron and email), the event delivery, the
-  agent run's `AgentContext`, and `PluginContext` (optional and deprecated there, required at 1.0).
+  agent run's `AgentContext`, a plugin Workflow's steps, and `PluginContext`. A job with no stamp
+  runs as the system actor of the unit that handles its type; an adapter handed a context built by
+  hand with no actor hands on the public actor. On `PluginContext`, `ToolCtx` and `AgentCtx` the
+  field is optional and deprecated, required with the plugin majors (published plugins build these
+  contexts by hand in their tests).
   A `userId` condition matches nothing for a system or public actor, standing in or not.
   **The envelope's stamp.** An envelope may carry `actor` (`{ kind: 'person', userId, via,
   tenantId }` or `{ kind: 'system', unit }`, `jobActorStampSchema`). A request's `platform.jobs`
@@ -1184,6 +1194,11 @@ inbound email handler is still typed against Cloudflare's `ForwardableEmailMessa
   `pnpm provision` does not onboard a Cloudflare sending domain (by hand; `email verify` only checks
   the binding), and `wrangler dev` simulates the binding, so under `cloudflare` the link is not
   logged locally.
+- **A unit's own email** uses the kit's layout: `emailShell(ctx.config, subject, bodyHtml)` (the
+  app's name above, "Sent by …" below), `emailButton(url, label)` and `escapeHtml` from
+  `@rocketflare/kit-sdk/email` (and `@/plugins/api`), the same functions the kit's templates use
+  (kit-core `email/internal/layout.ts`). The body is the unit's: it escapes what it puts in. It
+  is sent as an `email.send` job (`ctx.enqueue`), never inline.
 - **Storage (D23)**: the `StorageService` seam, `platform.storage` (the `FILES` R2 binding on
   Cloudflare; §5 "The platform seam"). Keys are
   `tenants/<tenantId>/<scope>/<uuid>-<name>`. The `files` table is the immutable index and the only
@@ -1464,7 +1479,9 @@ rows records a key, so a plugin deleting a confirmed object inside that window o
   pages carrying the generator's meta tag. The script is not kit-only, so it ships in every copy.
 - **Providers**: ErrorBoundary → QueryClient → Auth → Ability → WebSocket → Router. A global 401
   clears the cache and redirects to `/login?returnUrl=`.
-- **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page.
+- **Guards**: one `RequireGuard` primitive; nav items use the same guard as their page. A guard
+  list is AND, `{ any: [...] }` is OR; `RequireGuard`'s `fallback` replaces the redirect for a
+  reader who fails it.
   `/login?as=` dev sign-in only works when the server reports `devLogin` and the email is a seeded
   account — one of `devAccounts(domain)` (`packages/kit-ui/src/components/identity/dev-accounts.ts`) over the app's
   `devAccountDomain` (`src/brand.ts`): the assembly builds the list for the quick-login buttons
@@ -1626,6 +1643,28 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   - **Gaps**: strict on a per-call basis inside a standard agent keeps that loop's journal until the
     nightly retention; a run settled by the sweeper (not its Workflow's `finish`) keeps a strict
     agent's journal until then too.
+- **Images** (`ImageBlock` in `ContentBlock`, `@rocketflare/kit-ai/models/types`): a `user` turn
+  may carry `{ type: 'image', mediaType, data }` (base64, PNG/JPEG/WebP/GIF) or `{ type: 'image',
+  url }` (`https://`) — a document photo, a receipt — in `runToolLoop`, `callStructuredTool` and
+  `ctx.ai.structured({ images })`. Anthropic gets an `image` block (base64 or URL source), Chat
+  Completions an `image_url` part, the Responses API an `input_image`, Workers AI an `image_url`
+  with a `data:` URI on the models whose schema takes one (`WORKERS_AI_VISION_MODELS`); a turn
+  without an image keeps its plain-text shape. Every client checks first
+  (`models/internal/images.ts`) and refuses with `AiImageRefusedError` (`AiError`
+  `invalid_request`, a `reason`) before the provider sees anything: a type off the list or bytes
+  that are not it, over `AI_IMAGE_MAX_BYTES` decoded (5 000 000), over `AI_IMAGE_MAX_TOTAL_BYTES`
+  across the call (20 000 000) or 20 per call, an image in an assistant turn, a URL that is not
+  https, carries credentials or names an internal address (a trailing dot ignored; IPv6 forms that
+  carry an IPv4 address, NAT64, 6to4 and site-local included; names are not resolved), a URL
+  on Workers AI, a model whose rules say it reads no image (`ModelTraits.images`: GPT-3.5, the
+  original GPT-4, o1/o3-mini, every Workers AI model off the list). **A URL is passed to the
+  provider, never fetched by the kit**, so it cannot reach the deployment's own network; a
+  self-hosted OpenAI-compatible server fetches from its own, so such a deployment sends bytes. A trace
+  holds an image's type and decoded size (`source: 'url'` for a URL), never its bytes or URL; strict
+  holds nothing. A tool-loop checkpoint keeps the images of its transcript
+  (the organisation's own data, in its database). **Gaps**: the kit chat (`/api/chat`, AG-UI)
+  takes no image; a tool result is text only; a stored file is passed as bytes the caller read
+  under its own access (`openFile`), not by id.
 - **Kit** (`packages/kit-ai/src/tool-loop/agent-loop.ts`): `runStreamingChat`, `runToolLoop`, `callStructuredTool`, prompt
   caching helpers. Prompts are code (`PROMPT_REGISTRY`) with per-tenant override rows.
 - **AG-UI is the wire protocol (D28)**: `@ag-ui/core` is pinned exactly and imported only by
@@ -1743,8 +1782,26 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   after a clean apply, since the kit's copy names the kit's examples). **Long threads are compacted**: a
   character-budget window (`CHAT_HISTORY_MAX_CHARS`), with the dropped prefix folded into
   `conversations.summary` by the `chat.compact` job (compare-and-set). Document cards come from
-  `kit.document` events produced by a pure mapper, so nothing about a card is stored. The admin
-  inspector (`/stats`) is derived per request.
+  `kit.document` events produced by a pure mapper, so nothing about a card is stored. **A unit's
+  cards**: a unit's tool may declare `cards(result, input)` (`Tool.cards`), a pure mapper of the
+  call's result to `{ name: '<unit id>.<name>', value }[]`. The kit chat (`chat-turn.ts`, through
+  `aguiToolEvents`' optional third argument) sends each as `CUSTOM <name>` after the call's
+  `TOOL_CALL_RESULT` and the kit's own cards, and keeps them on the call's record
+  (`toolCalls[].cards`), so a reloaded thread shows them. A name outside the tool's unit (another
+  unit's, `kit.`, malformed), a value that is not JSON, a failed call, a mapper that throws and a
+  tool of no unit make no card, and each drop is a log line. The browser renders a card with the
+  component its OWN unit registers (`UiPlugin.chatCards['<id>.<name>']`, lazy), inside its own
+  `Suspense` and error boundary; a name nobody registers renders nothing. A card that acts calls
+  its unit's own route: the kit adds none. Chat only: an agent run's timeline, MCP and a plugin's
+  `streamChat` do not emit them (not built). The admin inspector (`/stats`) is derived per request.
+- **A tool's words for people and for the model**: `Tool.label` is what the chat UI shows for a
+  call (`kit.tool.label`, emitted after its `TOOL_CALL_START` by `aguiToolEvents`; kit-ui's
+  `useChat` swaps it into the row), with kit-ui's own map for the kit's tools and the wire name
+  as the fallbacks. `Tool.promptHint` is one sentence appended to the system prompt's stable part
+  (`withToolHints`, `packages/kit-ai/src/tool-loop/agent-loop.ts`) on every request whose tool set
+  offers that tool: chat (`runStreamingChat`, which withholds a gated tool and so its hint),
+  `streamChat` and agent loops (`runToolLoop`). A set with no hint sends the prompt unchanged.
+  Known gap: a reloaded thread's past calls are not relabelled (the tool steps are the live turn's).
 - **A plugin's chat turn**: `streamChat` (`plugins/api/chat.ts`, §16) streams a conversation the
   PLUGIN owns — no `conversations` row, no compaction, only the plugin's tools — over the same
   pieces as chat: `resolveChat` (its `promptKey` may carry an `agent_models` assignment),
@@ -1752,8 +1809,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   `chat-turn.ts`), `withAgentTrace`, and `recordUsage` under the plugin's `feature`. Its CUSTOM
   events are `<plugin id>.…`, checked at emit time. Tests script the platform model with
   `scriptPlatformChat` (the `AI` binding stub) rather than mocking the resolver.
-- **A unit's one-shot structured call**: `ctx.ai.structured({ promptKey, vars?, input, schema,
-  feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
+- **A unit's one-shot structured call**: `ctx.ai.structured({ promptKey, vars?, input, images?,
+  schema, feature, model?, maxTokens?, ...ModelCallOptions })` (`@rocketflare/kit-sdk/ai`, `UnitAi`) on a
   route's `RequestCtx`, an event handler's `EventCtx` and a job's `JobCtx` (which names its
   `tenantId` per call, a job carrying none). One `callStructuredTool` call (one forced
   `submit_answer` tool; a reply failing `schema` is asked again once, then `StructuredOutputError`)
@@ -1763,7 +1820,8 @@ Server: the `kit-ai` and `kit-agents` packages (read their `README.md`), `packag
   the unit is on for the organisation (404 `domain_unavailable`), the organisation is active (403
   `tenant_suspended`), a person actor belongs to it (403), the unit's daily cap and the
   organisation's `AGENT_TENANT_DAILY_COST_USD` are unspent (429 `ai_budget_exceeded`), then
-  `resolveChat` under the call's options (503 `ai_not_configured`) and the prompt (the
+  `resolveChat` under the call's options (503 `ai_not_configured`), the `images` against the
+  resolved model (400 `validation_failed`, `details[0].code` the refusal's reason) and the prompt (the
   organisation's override, `appName` / `tenantName` / `vars` filled in). Each model request is one
   `ai_usage` row as it returns: `domain` the unit, `user_id` the actor's person (null for a system
   actor), `unit_call = true`, which is what counts it toward the tenant's agent cap beside run
@@ -3135,7 +3193,7 @@ and in CI. What it reads differs:
   in an app without knowledge fails its knowledge tests). That is accepted in 1.0, and only an owned
   package's tests can do it. For an ejected package the tests are the app's own: adapt or delete
   them. For a patched package, give it back (`pnpm kit:own <package> release`) if the change can
-  live elsewhere, or keep the failing tests until a `requires` skip arrives (planned for 1.1).
+  live elsewhere, or keep the failing tests (no `requires` skip is planned).
 - **Tests that pin the kit's own makeup** (its default nav, its exact units) are kit-only
   (`apps/web/tests/kit-only/`) and never reach an app. An app that wants its own nav pinned writes
   its own scaffold test.
@@ -3250,7 +3308,8 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   in; below 0.51.0, first the newest 0.x release), exits 1 and writes nothing. The kit keeps that
   file for this purpose; an app made from 1.0 does not have it.
 - The SessionStart update check tells a 0.x app that 1.0 is a replant, not an upgrade, and offers
-  only the newest 0.x release. Fixes for 0.x apps ship on a 0.x maintenance line.
+  only the newest 0.x release. 0.x apps are served by the `0.52` maintenance line (cut from tag
+  0.52.4), which takes security fixes only until every copy is replanted.
 - The replant's database step ships in 1.0.0's kit-tools: `.rocketflare.json` `replanted`
   (`{ from, at, legacyRole }`, written once by the replant, kept by `kit:upgrade`) makes the role
   phase rename the app's 0.x role to `rocketflare_app` when the old role alone exists, and refuse
@@ -3268,7 +3327,9 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
 - **`.rocketflare.json`** holds what a person writes or reads: its `format` (1), the kit it came
   from (`{ name, repo, version, commit }`; `repo` may be a mirror that carries the kit's release
   tags), the app's names (`app`; null means "this is the kit", asked only through
-  `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, the surfaces
+  `readManifest()`), `history`, `ownership`, `overrides`, `guard`, `defaultPlugins`, `secrets`
+  (the Worker secrets the app and its domains read, by name: `docs/DEPLOY.md`),
+  `allowedSecretNames` (well-known credential names a declared secret may use), the surfaces
   (each with an anchor file whose presence says the app has it), and the path lists `kitOnly`,
   `neverPort`, `manual`, `core` and `guidance`. `kit:upgrade` updates only `kit`, `history` and the
   keys the release owns.
@@ -3287,6 +3348,14 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   of the list). The app's: every `CLAUDE.md`, which opens with `@KIT.md` so Claude Code loads the
   kit's text first (an import counts against the 40,000-character cap as a file of its own),
   `.claude/rules/app/`, its own skills, and `docs/app/`. A plugin's guidance is the plugin's.
+  **An app extends a kit skill** in `docs/app/skills/<skill>.md` (`docs/app/skills/rf-provision.md`:
+  "production only, never staging"): every `rf-*` skill opens by telling the agent to read that
+  file, if it exists, before it starts. The app's file adds steps and may narrow the skill, but
+  never relaxes the skill's non-negotiables, which the line names per skill (`/rf-provision` is
+  user-invoked only and never prints a secret; `/rf-security` agrees mode and budget first;
+  `/rf-plugin` and `/rf-upgrade` show the plan before `--apply`); there the skill wins. The kit's skill
+  stays the kit's bytes, so the upgrade keeps replacing it; `/rf-agent-docs`'s check fails such a
+  file that names no skill and warns on one its skill does not read.
   `.claude/settings.json` stays the app's: each kit hook entry calls a kit-tools bin. In a fresh
   app every `CLAUDE.md` is a stub: the import and an ownership comment (the root adds `## This
   app`, which `/rf-adapt` fills). The 0.x line moved an app's text out of kit guidance files
@@ -3374,7 +3443,7 @@ of the kit at 1.0.0, never in an app. What an app sees of it:
   bytes from `.upgrade/<version>/tree/`. Not tried at all: Windows paths (a CRLF checkout is
   refused by `kit:verify` rather than handled), two upgrades at once on one checkout, a network
   failure part way through a fetch, `kit:own` on a package patched across two upgrades.
-- **Ownership**: an eject is a whole package (a folder or file eject is planned for 1.1); a patch
+- **Ownership**: an eject is a whole package (a folder or file eject is not planned); a patch
   holds text only (a binary change needs an eject); `kit:own` and `kit:verify` know `kit-*`
   packages only. `copy-out` does not detect a module with side effects at import (two copies run
   them twice), and an editor backup inside a package (`x.ts~`) is reported as an extra file.
@@ -3616,8 +3685,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   every context the kit builds: the request's person, a cron task's, an email's or an event
   delivery's unit, a job's stamp, a run's actor, the public on a public mount, and on a tool's
   `ToolCtx` the chatting person, the MCP client's person or the run's actor. A plugin passes it to
-  what records (`recordActivityAs`); it is optional on the published types until 1.0 so a
-  hand-built test context compiles. `recordActivity` is the deprecated form and records none.
+  what records (`recordActivityAs`); it is optional on the published types until the plugin
+  majors so a hand-built test context compiles. `recordActivity` is the deprecated form and records none.
 - **The plugin matrix** (`.github/workflows/plugin-matrix.yml`, logic in kit-only
   `scripts/plugin-matrix.mjs`): the LATEST release of every published plugin (each plugin's
   newest release tag of either form, below) against ONE kit ref — one `matrix <id>` job per plugin, its
@@ -3905,6 +3974,16 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   is neither refused nor unbounded. Both are the optional third tuple element,
   `[prefix, router, { rateLimit?, bodyLimitBytes? }]`; a path is throttled by the longest public
   prefix it falls under only.
+- **A unit route's own limit**: `rateLimit({ name, limit, window, key? })`
+  (`@rocketflare/kit-sdk/http`, re-exported by `@/plugins/api`) is middleware for one route of a
+  plugin or a domain, authed or public. `window` is in seconds. The bucket is
+  `rl:unit:<unitId>:<name>:<key>`, the unit being the one whose mount answers (core when none), so
+  it never shares a count with a kit limit (`rl:<name>:<ip>`) or another unit's. The key defaults
+  to the person (`user:<id>`), else the client IP (`ip:<ip>`, as the kit's own limits key); a
+  route's `key(c)` replaces it (over 200 bytes, counted by its SHA-256). A `name` with `:`, or a
+  `limit`/`window` that is not a positive integer, throws where it is written. Over the limit: 429
+  `rate_limited`, the kit's envelope, with `Retry-After`. Same limiter and same caveats as the kit's (approximate, a no-op without
+  `RATE_LIMIT_KV`).
 - **Public sites**: `ServerPlugin.publicSites` serves whole hosts from a plugin's router, for
   anonymous readers. `hosts(config)` lists the hosts it answers (lowercase, no port); `null` means
   the plugin's config is bad and it is **dormant**, so every host other than `APP_URL`'s and
@@ -3975,6 +4054,28 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   "Shortcuts" panel in Home's side column; the core quick links are no longer on Home (the nav
   carries them) but stay data in `pages/home-links.ts` as destinations, so the plugin UI kit never
   imports the Home page (`plugin-ui-kit-graph.test.ts`).
+- **Chat cards (`UiPlugin.chatCards`)**: `{ '<id>.<name>': lazy(() => import(...)) }`, the
+  component for each card the unit's tools make (`Tool.cards`, §11 chat), handed `ChatCardProps`
+  (`name`, `value`: unparsed, the card narrows it with the unit's own schema). Looked up only in the
+  registry of the unit the name starts with, so one unit cannot render under another's name;
+  `createKitUi` stops the app at start on a registered name outside `<id>.` or in `kit.`.
+- **Page sections (`UiPlugin.sections`)**: `{ id, slot, Component, guard?, order? }[]` — a section
+  one unit puts in a named slot of a page, its own or another unit's (a field copy's sales summary
+  on an HR record). The host page writes `<UnitSections slot="<its id>.<name>" recordType
+  recordId />` (`@/plugins/api/ui`) where sections go and never learns who fills it; each section
+  gets `UnitSectionProps` (the slot and the record's type and id, never the record) and renders
+  behind its guard (ANDed with its unit's domain), its own `Suspense` and its own error boundary,
+  ordered like Home cards. An empty slot renders nothing, so a host page with no contributor is
+  unchanged. `Component` is `lazy(() => import(...))`, so the main bundle carries only the
+  declaration. The boundary check (`units.mjs` `sectionFindings`) reads `slot` and the host's
+  `<UnitSections slot>` as literals: a unit renders only its own slots; it fills its own or one of
+  a unit in its `dependsOn` (the section reads the host's record through the host's `public.ts`
+  or routes, the same edge an import needs); a plugin never fills a domain's slot; another plugin's
+  is a warning; whatever it cannot read as a literal (a const or spread `sections`, an aliased
+  `UnitSections`) fails. `createKitUi` holds the same edge at run time: it stops the app at start
+  on a malformed slot, a duplicate id, a domain's section on a slot of a unit its
+  `defineDomainUi({ dependsOn })` does not list (a subset of its server `dependsOn`), and a
+  plugin's on a domain's slot.
 - **Nav seams (data, on `UiPlugin` and `defineDomainUi`, and in the app's own `ui/nav.ts`)**: a
   `NavGroup` may carry a `section` heading (an `<h2>` over its run of groups, hidden in the
   collapsed rail; its run is the unlabelled groups after it; a heading whose group is filtered
@@ -3998,6 +4099,14 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   `{ to, label, icon, guard? }[]`, inside an organisation, after Profile and Notifications and
   before Settings and Admin; the app's links first, then each unit's, each behind its guard (a
   unit's also behind its domain gate). The kit's own links cannot be hidden through it.
+- **Notification links (`UiPlugin.notificationLinks`, `defineDomainUi`)**: `{ '<id>.<type>':
+  data => path | null }`, where a notification of the unit's OWN type goes when clicked, in the
+  bell and on `/notifications` (`useNotificationLink`, kit-ui `navigation/notificationLink.ts`).
+  The units' map is read first, then the kit's switch (`agent_run_awaiting_input`). A key outside
+  `<id>.` stops the app at `createKitUi` (`NavSourceError`), so a unit cannot relink the kit's
+  types or another unit's; an answer that is not a same-origin path (`isSameOriginPath`: `/…`, never
+  `//…`, a URL, or a control character or backslash anywhere, which a browser strips or folds into
+  `//host`) reads as no link. Known gap: the link is not gated by the unit's domain (the page it opens is).
 - **Framing a response (`ctx.embeddable(contentType)`)**: a plugin route that has proved its body
   is an `EMBEDDABLE_MIME_TYPES` type (PDF) or an `EMBEDDABLE_IMAGE_MIME_TYPES` raster image (PNG,
   JPEG, GIF, WebP — never SVG; an attachment preview) — from its own row, never the request — lets a
@@ -4938,13 +5047,14 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
   notes, and a removal or a breaking change ships only for a name deprecated in an earlier release,
   at least one minor after it (a major lifts the wait, not the declaration). A deprecated name
   carries `@deprecated Use X.` (or `No replacement:` and why). Each release's notes end with a
-  table of the public exports it changed. Before 1.0.0 the kit narrowed its public names (contracts
-  1429 → 1102, core 689 → 648, AI 342 → 228, agents 199 → 139, UI 650 → 566, CLI 136 → 111; the
-  rest in the guide).
+  table of the public exports it changed. Before 1.0.0 the kit narrowed its public names (the
+  counts before and after in the guide); the ledger, `docs/ledger/<package>.json`, counts them now
+  (a row with `tier: public` is one).
 - **The actor** (§5): one `Actor`, a `person`, a unit's `system` actor or the `public`. The kit
   builds every one; code reads it as `auth.actor` or `ctx.actor` and passes it to the `…As` forms
   (`recordActivityAs`). A queued job carries its enqueuer's stamp and is refused if they have lost
-  access. `actor` is optional on the published context types until 1.0, then required.
+  access; one with no stamp runs as its unit's system actor. `actor` is optional on the published
+  context types until the plugin majors, then required.
 - **One host** (§20): a kit function reading the units and the contracts takes one
   `HostSlice<K>`; a route passes `hostOf(c)`.
 - **Conformance.** 39 contracts, each with a suite in `@testkit/conformance/*` declared by

@@ -48,8 +48,8 @@ Done when: 0.52.4 is tagged, and both integration branches are green with it mer
 ## Stage 2: the maintenance branch and the merges [owner]
 
 1. Cut `0.52` from tag `0.52.4` and push it. Record the 0.x maintenance policy (open question
-   7) in `docs/CONCEPTS.md` §13. The recommendation is security fixes only, until a date the
-   owner sets.
+   7) in `docs/CONCEPTS.md` §13. **Decided (owner, 2026-12-05):** 0.52 takes security fixes only
+   until every copy is replanted. Recorded in CONCEPTS §13.8 and `kit-maintainer.md`.
 2. Merge PR #310 into `main`. Re-target #323 to `main`, then merge it.
 3. **[maintainer]** Remove the `rf-phase-a` and `rf-phase-b` worktrees and their branches.
    From here on, kit fixes are ordinary PRs on `main`, and 0.x fixes go to `0.52`.
@@ -116,7 +116,7 @@ tried; the app's gate is green on 1.0; it runs locally with every plugin working
 
 1. Run `replant.mjs inventory` on A, D and C, with `--plugin-source`. This is read-only.
 2. Group their sealed edits by package (B4 Part 9.3). For each group, recommend one of: a 1.0
-   seam, a 1.1 minor, or a patch that stays. This always includes the two known gaps: the
+   seam, or a patch that stays. This always includes the two known gaps: the
    whole sign-in frame, and app columns on kit tables.
 3. **[owner]** Makes the calls. **[maintainer]** Builds the 1.0 seams as PRs on `main`, each
    with a conformance test and `pnpm kit:ledger`.
@@ -141,15 +141,32 @@ seven inventory defects.
 
 Also picked by the owner and landed the same day, after a review of the brief found them missing:
 `ModelCallOptions` (`privacy: 'strict'`, `requireConfigured`, `temperature`) and a one-shot,
-budgeted and traced `ctx.ai.structured` for units. For 1.1: a `validate()` message that names the failing fields (reverted from this branch: published plugins pin `Invalid json`; their next majors can follow), For 1.1: image content blocks, worker
-secrets declared by an app or a domain, extending a kit skill from the app, and the B4 9.3
-1.1 list.
+budgeted and traced `ctx.ai.structured` for units.
+
+**Decided (owner, 2026-12-05): there is no 1.1 list.** 1.0 is not released, so what the owner
+chose is 1.0 work, built on parallel branches and merged into `kit/1.0-final`: the `rateLimit` middleware, `Tool.label` and
+`promptHint`, `isUniqueViolation`, kit-sdk's email layout, unit `notificationLinks`,
+`RequireGuard.fallback` and `NavGuard` `any`, `feature` on scheduled tasks; worker secrets
+declared by an app or a domain, extending a kit skill from the app, lazy UI extension components,
+unit chat CUSTOM-event cards; image content blocks; a `validate()` message that names the failing
+fields; and the upgrader fixes (`--repo`, unknown flags passed on, the commit compare, report
+noise, patch-versus-minor). What cannot happen before the plugin majors goes **with the plugin
+majors (Stage 8)**: the 7 deprecated ledger rows, the 24 deprecated plugin-API adapters (and the
+82 stubs), and `actor` plus `AgentToolContext`'s `contracts`, `platform`, `units` becoming
+required. Everything else once proposed for 1.1 is dropped: the rest of B4 Part 9.3's later
+candidates, the B2 Part 8 list (partial eject, the `requires` skip, `kit:verify --online`,
+registry-key diffs, three-way scaffold help, the demotion signal, the kit-agents removal), plugin
+signing, and open question 8 (how unseen apps report what they patch).
 
 A session open across a replant or the 0.x → 1.0 merge keeps the hook paths it loaded
 (`scripts/kit-guard.mjs`), so its Stop hook fails until the session restarts or `/hooks`
 reloads it. The replant's `finish` and the upgrade report should say so.
 
 ## Stage 7: the freeze sheet, then 1.0.0 [owner]
+
+**Freeze sheet (draft for the owner), 2026-12-05:** `hybrid-kit-1-0-freeze.md`. It holds the
+formats with their examples and version fields, the freeze risks found, the decisions with
+recommendations, the release mechanics, what blocks the tag, and the owner's yes/no list.
 
 1. **[maintainer]** Write a freeze sheet as an appendix here: one real example, linked, of each
    format that freezes:
@@ -167,13 +184,20 @@ reloads it. The replant's `finish` and the upgrade report should say so.
    - the 7 deprecated rows go;
    - re-set the start-up ceiling (197 500) and the bundle ceilings;
    - the release carries the first API table as the baseline;
-   - open questions 3, 4, 6, 8 and 9: before the tag, or 1.1.
+   - open questions 3, 4, 6, 8 and 9.
+
+   **Decided (owner, 2026-12-05)**: every decision and freeze risk is recorded in the freeze
+   sheet's Part 5, with what was done. There is no network rehearsal before the tag (the owner's
+   call): the first real network upgrade is an app's first upgrade off 1.0.0.
 2. **[owner]** Reviews it and gives the go.
 3. Release:
    - `pnpm kit:release 1.0.0`, then `upgrade.mjs --verify-release .`;
    - the fragments in `docs/upgrades/unreleased/` become the 1.0.0 note, a guide to what
      changed;
-   - update `install.sh`, which clones `main` and names 0.x paths;
+   - update `install.sh`: until the tag the website's copy clones the `0.52` branch (so no app
+     is born from `main`'s 1.0 tree labelled 0.52.4); **at the tag it must switch to the newest
+     release tag** (`--branch <tag>`, found with `git ls-remote --tags`), and the 0.x
+     `scripts/` fallback goes;
    - a PR to the website;
    - **[owner]** tags the release.
 
@@ -198,7 +222,7 @@ reloads it. The replant's `finish` and the upgrade report should say so.
    - a pooler in front of the test Postgres;
    - an agent run's 65 queries;
    - `KIT.md` under 200 lines;
-   - the 1.1 list in the B2 design's Part 8.
+   - nothing else: the B2 design's Part 8 list is dropped (Stage 6, "Decided").
 
 ## Small decisions (none blocking; recommendations from §22)
 

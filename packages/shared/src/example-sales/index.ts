@@ -58,6 +58,11 @@ export const leadSchema = z.object({
 })
 export type Lead = z.infer<typeof leadSchema>
 
+/** The chat card the leads tool makes of one lead (`Tool.cards`), and what it carries. */
+export const EXAMPLE_SALES_LEAD_CARD = 'example-sales.lead'
+export const leadCardSchema = leadSchema.pick({ id: true, name: true, company: true, status: true })
+export type LeadCard = z.infer<typeof leadCardSchema>
+
 export const leadListResponseSchema = paginatedResponse(leadSchema)
 export type LeadListResponse = z.infer<typeof leadListResponseSchema>
 

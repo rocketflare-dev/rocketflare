@@ -27,6 +27,7 @@
     "./db/supplements": "./src/db/supplements.ts",
     "./email/internal/email-address": "./src/email/internal/email-address.ts",
     "./email/internal/inbound": "./src/email/internal/inbound.ts",
+    "./email/internal/layout": "./src/email/internal/layout.ts",
     "./events/internal/emit": "./src/events/internal/emit.ts",
     "./events/internal/subscribers": "./src/events/internal/subscribers.ts",
     "./events/internal/tables/plugin-events": "./src/events/internal/tables/plugin-events.ts",

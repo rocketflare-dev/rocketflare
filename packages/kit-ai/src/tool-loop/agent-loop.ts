@@ -7,7 +7,11 @@
  */
 
 import type Anthropic from '@anthropic-ai/sdk'
-import { type TokenUsage, tokenUsageSchema } from '@rocketflare/kit-contracts/ai/chat'
+import {
+  type TokenUsage,
+  tokenUsageSchema,
+  type UnitChatCard,
+} from '@rocketflare/kit-contracts/ai/chat'
 import { aiProviderSchema } from '@rocketflare/kit-contracts/ai/config'
 import type { AgentInterruptSpec, JsonSchema } from '@rocketflare/kit-contracts/ai/interrupts'
 import { ERROR_CODES } from '@rocketflare/kit-contracts/errors'
@@ -110,6 +114,17 @@ const canonicalJson = (value: unknown) => stableStringify(JSON.parse(JSON.string
 export interface Tool<Input = unknown> {
   name: string
   description: string
+  /**
+   * What the kit chat shows a person while this tool runs (`'Looking up a customer'`), in place of
+   * the wire name. Absent: the kit's own label for a kit tool, else the name. Never sent to the model.
+   */
+  label?: string
+  /**
+   * One sentence for the model about when to use this tool, appended to the system prompt on the
+   * turns this tool is offered (chat and agent runs) and on no other — so an app need not rewrite
+   * the `chat` prompt to explain its tools. Keep it short: it is paid for on every such turn.
+   */
+  promptHint?: string
   /** zod schema for the input — validated before `handler` runs and rendered to JSON Schema for the model. */
   schema: ZodType<Input>
   /**
@@ -212,6 +227,20 @@ export interface Tool<Input = unknown> {
    */
   surfaces?: readonly ToolSurface[]
   /**
+   * **Cards for the chat** (`UnitChatCard`): what of this call's result the person should see as
+   * a card under the answer — a proposal to confirm, a record it found. A pure mapper of the
+   * result (and the validated input), like the kit's own document cards: it queries nothing and
+   * writes nothing. Each card's `name` is `<unit id>.<name>`, the unit that contributed the tool
+   * (never `kit.`): chat drops, and logs, any other, or one whose value is not JSON. Chat sends
+   * each as the AG-UI event `CUSTOM { name, value }` and keeps it on the tool call's record; the
+   * kit chat renders it with the unit's `UiPlugin.chatCards[name]` and renders nothing for a name
+   * no unit registers. A card that acts calls its unit's own route. Chat only: an agent run's
+   * timeline, MCP and the AG-UI projection of a run do not read it.
+   *
+   * Method syntax for the same bivariance reason as `handler`.
+   */
+  cards?(result: string, input: Input): readonly UnitChatCard[]
+  /**
    * How the tool reads to an MCP client. Everything is optional and defaults from the tool
    * itself (`mcpToolProfile`): the scope and annotations from {@link Tool.sideEffects}. A tool
    * with no handler, or with an approval gate, is never offered on `mcp` whatever this says — an
@@ -272,6 +301,18 @@ export function toolInputSchema(schema: ZodType): JsonSchema {
     unrepresentable: 'any',
   }) as Record<string, unknown>
   return json
+}
+
+/**
+ * The system prompt with the {@link Tool.promptHint} of every tool offered appended to its stable
+ * part, one line each, in the tools' order. With no hint among them it is `system` itself, so a
+ * loop whose tools declare none sends, hashes and caches exactly what it did before.
+ */
+export function withToolHints(system: SystemPrompt, tools: readonly Tool[]): SystemPrompt {
+  const hints = tools.map(t => t.promptHint?.trim()).filter((h): h is string => Boolean(h))
+  if (hints.length === 0) return system
+  const add = (text: string) => `${text}\n\n${hints.join('\n')}`
+  return typeof system === 'string' ? add(system) : { ...system, stable: add(system.stable) }
 }
 
 export function toToolDefinition(tool: Tool): ToolDefinition {
@@ -547,6 +588,16 @@ export interface ToolLoopCheckpoint {
 
 const contentBlockSchema = z.discriminatedUnion('type', [
   z.object({ type: z.literal('text'), text: z.string() }),
+  // One object for both image forms (a discriminated union takes one entry per `type`); rebuilt
+  // into the bytes or the URL form by `toContentBlock`, and a checkpoint holding neither is refused.
+  z
+    .object({
+      type: z.literal('image'),
+      mediaType: z.enum(['image/png', 'image/jpeg', 'image/webp', 'image/gif']).optional(),
+      data: z.string().optional(),
+      url: z.string().optional(),
+    })
+    .refine(b => (b.url !== undefined) !== (b.mediaType !== undefined && b.data !== undefined)),
   z.object({
     type: z.literal('tool_use'),
     id: z.string(),
@@ -599,6 +650,11 @@ type ParsedMessage = z.infer<typeof checkpointSchema>['messages'][number]
 type ParsedBlock = z.infer<typeof contentBlockSchema>
 
 function toContentBlock(block: ParsedBlock): ContentBlock {
+  if (block.type === 'image') {
+    return block.url !== undefined
+      ? { type: 'image', url: block.url }
+      : { type: 'image', mediaType: block.mediaType ?? 'image/png', data: block.data ?? '' }
+  }
   return block.type === 'tool_use'
     ? { type: 'tool_use', id: block.id, name: block.name, input: block.input }
     : block.type === 'reasoning'
@@ -1078,13 +1134,15 @@ export async function runToolLoop(
             : journalSink(event)
       : undefined)
   const definitions = opts.tools.map(toToolDefinition)
+  // The tools' prompt hints, on every request this loop makes: its tool set does not change.
+  const system = withToolHints(opts.system, opts.tools)
   const toolNames = opts.tools.map(t => t.name)
   // Opened before anything else: a second loop under the same key in this attempt throws here,
   // before it could read — or overwrite — the first one's record.
   // Judged before anything is recorded or sent: a refused set never reaches the model.
   await admission.admit(opts.tools, opts.key ?? 'tool-loop')
   const record = opts.journal ? await opts.journal.open(opts.key ?? 'tool-loop') : null
-  const systemHash = record ? await toolLoopSystemHash(opts.system) : ''
+  const systemHash = record ? await toolLoopSystemHash(system) : ''
   // A resumed loop starts from the stored transcript, NOT the seed: replaying it would re-ask the
   // model everything the previous attempt already paid for.
   const messages: ChatMessage[] = [...(opts.resume?.messages ?? opts.messages)]
@@ -1164,7 +1222,7 @@ export async function runToolLoop(
     const input = await callStructuredTool(client, {
       model: opts.model,
       maxTokens: opts.maxTokens ?? 4096,
-      system: opts.system,
+      system,
       messages,
       tool: { name: terminal.name, description: terminal.description, schema: terminal.schema },
       // The loop just sent this transcript, so a caching provider reads the prefix back.
@@ -1606,7 +1664,7 @@ export async function runToolLoop(
     const result = await client.complete({
       model: opts.model,
       maxTokens: opts.maxTokens ?? 4096,
-      system: opts.system,
+      system,
       messages,
       tools: definitions,
       toolChoice: { type: 'auto' },
@@ -1754,7 +1812,13 @@ interface RunStreamingChatOptions extends ModelCallOptions {
   maxTokens?: number
   signal?: AbortSignal
   onDelta: (text: string) => void | Promise<void>
-  onToolStart?: (call: { toolUseId: string; name: string; input: unknown }) => void | Promise<void>
+  /** `label` is the tool's own {@link Tool.label}, when it declares one. */
+  onToolStart?: (call: {
+    toolUseId: string
+    name: string
+    input: unknown
+    label?: string
+  }) => void | Promise<void>
   onToolEnd?: (call: {
     toolUseId: string
     name: string
@@ -1793,6 +1857,9 @@ export async function runStreamingChat(
   const tools = (opts.tools ?? []).filter(t => !t.requiresApproval && !t.requiresApprovalWhen)
   const byName = new Map(tools.map(t => [t.name, t]))
   const definitions = tools.map(toToolDefinition)
+  // Hints for the tools offered only: a withheld (gated) tool's hint would describe a tool the
+  // model cannot call.
+  const system = withToolHints(opts.system, tools)
   const messages: ChatMessage[] = [...opts.messages]
   const toolCalls: StreamingToolCall[] = []
   let usage = ZERO_USAGE
@@ -1805,7 +1872,7 @@ export async function runStreamingChat(
     for await (const delta of client.stream({
       model: opts.model,
       maxTokens: opts.maxTokens ?? 4096,
-      system: opts.system,
+      system,
       messages,
       tools: definitions.length > 0 ? definitions : undefined,
       toolChoice: definitions.length > 0 ? { type: 'auto' } : undefined,
@@ -1846,8 +1913,13 @@ export async function runStreamingChat(
     // is what we want to see: a visible wrong answer rather than a stream that never terminates.
     // Chat HITL is Part 3 and arrives as `onInterrupt: 'return'` plus a conversation checkpoint.
     for (const block of toolUses) {
-      await opts.onToolStart?.({ toolUseId: block.id, name: block.name, input: block.input })
       const tool = byName.get(block.name)
+      await opts.onToolStart?.({
+        toolUseId: block.id,
+        name: block.name,
+        input: block.input,
+        ...(tool?.label && { label: tool.label }),
+      })
       const parsed = tool?.egressGuard ? tool.schema.safeParse(block.input) : null
       const verdict =
         tool && parsed?.success

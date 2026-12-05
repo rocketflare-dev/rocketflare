@@ -765,6 +765,7 @@ export const KIT_UI_ENTRIES = Object.freeze([
   'components/shell/PendingInvitationsBanner',
   'components/plugins/PluginHeaderSlot',
   'components/plugins/PluginHomeCards',
+  'components/plugins/UnitSections',
   'components/guards/ProtectedRoute',
   'components/guards/RequireGuard',
   'components/shell/ScrollToTop',
@@ -1478,6 +1479,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     // Dispatch: jobs, crons, events, email, realtime, storage, flags, the per-tenant task runner.
     'email/internal/inbound',
     'email/internal/email-address',
+    'email/internal/layout',
     'jobs/internal/consumer',
     'jobs/internal/scheduled',
     'events/internal/emit',
@@ -1541,6 +1543,7 @@ export const INTERNAL_ENTRIES = Object.freeze({
     'models/internal/client',
     'tool-loop/internal/egress-guard',
     'models/internal/errors',
+    'models/internal/images',
     'models/internal/rerank',
     'models/internal/resolve',
     'models/internal/tracing',

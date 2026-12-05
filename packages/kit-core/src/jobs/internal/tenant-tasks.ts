@@ -13,21 +13,24 @@ import { tenants } from '../../org/tables/tenants'
 import type { ScheduledTask, TaskContext } from './scheduled'
 
 export interface TenantTaskContext extends TaskContext {
-  /** The organisation this call is for; never one where the task's unit is off. */
+  /** The organisation this call is for; never one where the task's unit or feature is off. */
   tenantId: string
 }
 
 /**
- * A task the kit runs once per organisation where its unit is on, oldest organisation first. One
+ * A task the kit runs once per organisation where its unit is on (and its `feature`, when it names
+ * one), oldest organisation first. One
  * organisation failing is logged and the rest still run; the task then reports `failed`.
  */
 export function iterateTenants(
   name: string,
-  forEachTenant: (ctx: TenantTaskContext) => Promise<void>
+  forEachTenant: (ctx: TenantTaskContext) => Promise<void>,
+  options: { feature?: string } = {}
 ): ScheduledTask {
   return {
     name,
     perTenant: true,
+    ...(options.feature && { feature: options.feature }),
     async run(ctx) {
       const off = ctx.tenantsOff ?? new Set<string>()
       const rows = await ctx.db

@@ -716,7 +716,7 @@ produced.
 those majors **after kit 1.0** (its §4: "Phase B, one major per plugin, after kit 1.0"). The plan's
 §18 lists B3 (move the plugins) **before** B5 (release 1.0). That disagreement is open question
 O1. Under step 11's order, the stubs ship in 1.0.0 as deprecated paths and go in the first minor
-after the last plugin major (≥ 1.1, by the one-minor rule). The stubs are ledgered through
+after the last plugin major (with the plugin majors, Stage 8 of the finish plan). The stubs are ledgered through
 `plugin-entries.json`, so their removal is a declared `removed` row.
 
 ### 3.4 Generated files: regenerated, never edited

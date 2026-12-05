@@ -12,7 +12,7 @@ import {
   useMarkNotificationsRead,
   useNotifications,
 } from '@rocketflare/kit-ui/hooks/useNotifications'
-import { notificationLink } from '@rocketflare/kit-ui/navigation/notificationLink'
+import { useNotificationLink } from '@rocketflare/kit-ui/navigation/notificationLink'
 import { useState } from 'react'
 import { Link } from 'react-router'
 
@@ -24,6 +24,7 @@ export default function Notifications() {
     unreadOnly: unreadOnly || undefined,
   })
   const markRead = useMarkNotificationsRead()
+  const notificationLink = useNotificationLink()
   const items = data?.items ?? []
 
   return (
@@ -89,8 +90,8 @@ export default function Notifications() {
                   aria-hidden="true"
                 />
                 <div className="flex-1 min-w-0">
-                  {/* The same `notificationLink` the bell uses, so a row means the same thing in
-                      both places. */}
+                  {/* The same `useNotificationLink` the bell uses (the units' links, then the
+                      kit's), so a row means the same thing in both places. */}
                   <div className="text-sm font-medium">
                     {notificationLink(n) ? (
                       <Link

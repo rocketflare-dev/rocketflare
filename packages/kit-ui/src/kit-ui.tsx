@@ -15,6 +15,7 @@
  * the query families once, when it is called (`./api/query-key-merge`): the kit's, the app's own
  * and every unit's, refusing a root two of them declare.
  */
+import { unitChatCardProblem } from '@rocketflare/kit-contracts/ai/chat'
 import type { LoginPanelArt } from '@rocketflare/kit-contracts/branding'
 import type { KitContractsSlice } from '@rocketflare/kit-contracts/registry/contracts'
 import { unitEntityProblem } from '@rocketflare/kit-contracts/registry/realtime'
@@ -33,15 +34,19 @@ import {
   NEUTRAL_DEV_ACCOUNT_DOMAIN,
 } from './components/identity/dev-accounts'
 import type {
+  ChatCards,
   PluginHeaderItem,
   PluginHomeCard,
   PluginSettingsTab,
   QuickLink,
+  UnitSection,
   UserMenuLink,
 } from './components/plugins/plugin-slots'
+import { slotOwner, unitSlotProblem } from './components/plugins/plugin-slots'
 import type { NavGuard } from './hooks/useNavGuard'
 import type { NavBadgeSource } from './navigation/nav-config'
 import { composeNav, type NavConfig, type PluginNavGroup } from './navigation/nav-config'
+import type { NotificationLinks } from './navigation/notificationLink'
 
 /** The type parameters of `createKitUi`, so a caller names them from this module. */
 export type { AppQueryKeys, MergedQueryKeys }
@@ -49,6 +54,10 @@ export type { AppQueryKeys, MergedQueryKeys }
 /** What the kit's UI reads of a unit: the doors it offers and its extensions. */
 export interface KitUiUnit {
   readonly id: string
+  /** `plugin` or `domain`; a unit without one is held to a plugin's rules. */
+  readonly kind?: 'plugin' | 'domain'
+  /** A domain's UI edges: the units whose slots its `sections` may fill. */
+  readonly dependsOn?: readonly string[]
   readonly shared: { readonly id: string }
   readonly routes: readonly {
     readonly path: string
@@ -69,6 +78,12 @@ export interface KitUiUnit {
   readonly navBadges?: Readonly<Record<string, NavBadgeSource>>
   /** Links in the header's account menu. */
   readonly userMenu?: readonly UserMenuLink[]
+  /** Sections it puts in a page's named slot, its own or a unit's it depends on (`UnitSections`). */
+  readonly sections?: readonly UnitSection[]
+  /** Its chat cards by name, every name `<id>.` (`UnitChatCards`). */
+  readonly chatCards?: ChatCards
+  /** Deep links for its own notification types, every key `<id>.…` (`notificationLink`). */
+  readonly notificationLinks?: NotificationLinks
 }
 
 /** One core `/settings?tab=` tab, as data: what the settings page and the navigation list show. */
@@ -161,6 +176,8 @@ export interface KitUi<U extends readonly KitUiUnit[] = readonly KitUiUnit[], Q 
   readonly navBadges: Readonly<Record<string, NavBadgeSource>>
   /** The account menu's extra links, the app's then each unit's (gated by its domain). */
   readonly userMenu: readonly UserMenuLink[]
+  /** Every unit's `notificationLinks`, merged: what `useNotificationLink` reads before the kit's. */
+  readonly notificationLinks: NotificationLinks
 }
 
 /**
@@ -222,6 +239,9 @@ function gateUnit<U extends KitUiUnit>(unit: U): U {
     ...(unit.header && {
       header: unit.header.map(item => ({ ...item, guard: gate(item.guard) })),
     }),
+    ...(unit.sections && {
+      sections: unit.sections.map(section => ({ ...section, guard: gate(section.guard) })),
+    }),
     ...(settingsTabs && {
       settingsTabs: (ctx: { can: (action: string, subject: string) => boolean }) =>
         settingsTabs(ctx).map(tab => ({ ...tab, guard: gate(tab.guard) })),
@@ -254,6 +274,10 @@ export function createKitUi<
   const units = () => input.units.map(gate) as unknown as U
   const brand = input.brand ?? NEUTRAL_BRAND
   checkUnitNamespaces(input.units)
+  // Merged once: each key is in one unit's namespace, so no two units can share one.
+  const notificationLinks: NotificationLinks = Object.freeze(
+    Object.assign({}, ...input.units.map(unit => unit.notificationLinks ?? {}))
+  )
   mergeNavBadges(input.navBadges, input.units)
   const navBadges = () => mergeNavBadges(input.navBadges, units())
   return Object.freeze({
@@ -279,10 +303,14 @@ export function createKitUi<
     get userMenu() {
       return [...(input.userMenu ?? []), ...units().flatMap(u => u.userMenu ?? [])]
     },
+    notificationLinks,
   })
 }
 
-/** A unit's nav badge or nav rows outside its namespace, or a badge key two sources declare. */
+/**
+ * A unit's nav badge, nav rows or notification link outside its namespace, or a badge key two
+ * sources declare.
+ */
 export class NavSourceError extends Error {
   constructor(message: string) {
     super(message)
@@ -308,7 +336,54 @@ function checkUnitNamespaces(units: readonly KitUiUnit[]): void {
     for (const group of unit.nav ?? []) {
       if (group.rows) problem('nav rows query key root', group.rows.queryKey[0])
     }
+    const sectionIds = new Set<string>()
+    for (const section of unit.sections ?? []) {
+      const why = unitSlotProblem(section.slot)
+      if (why)
+        throw new NavSourceError(`the unit '${unit.id}': section '${section.id}' slot ${why}`)
+      const edge = sectionEdgeProblem(unit, slotOwner(section.slot), units)
+      if (edge)
+        throw new NavSourceError(
+          `the unit '${unit.id}': section '${section.id}' fills '${section.slot}', ${edge}`
+        )
+      if (sectionIds.has(section.id))
+        throw new NavSourceError(`the unit '${unit.id}': section '${section.id}' is declared twice`)
+      sectionIds.add(section.id)
+    }
+    for (const name of Object.keys(unit.chatCards ?? {})) {
+      const why = unitChatCardProblem(unit.id, name)
+      if (why) throw new NavSourceError(`the unit '${unit.id}': chat card ${why}`)
+    }
+    // A unit links its own notification types only, `<id>.…`: never the kit's or another unit's.
+    for (const type of Object.keys(unit.notificationLinks ?? {})) {
+      if (!type.startsWith(`${unit.id}.`) || type.length === unit.id.length + 1) {
+        throw new NavSourceError(
+          `the unit '${unit.id}': notification link '${type}' must start with '${unit.id}.'`
+        )
+      }
+    }
   }
+}
+
+/**
+ * Why `unit` may not fill a slot of `owner`, or null: a unit fills its own slots; a domain fills a
+ * slot of a unit its UI `dependsOn` lists; a plugin never fills a domain's (it cannot know this
+ * app's domains). A plugin filling a plugin's that is not installed is an empty slot, not an error.
+ * The boundary check reads the same rule from source; this holds it whatever the source looks like.
+ */
+function sectionEdgeProblem(
+  unit: KitUiUnit,
+  owner: string,
+  units: readonly KitUiUnit[]
+): string | null {
+  if (owner === unit.id) return null
+  if (unit.kind === 'domain')
+    return unit.dependsOn?.includes(owner)
+      ? null
+      : `a slot of '${owner}', which its defineDomainUi dependsOn does not list`
+  return units.find(u => u.id === owner)?.kind === 'domain'
+    ? `a slot of the domain '${owner}': a plugin never fills a domain's slot`
+    : null
 }
 
 /** The kit's own badge keys (`NavBadgeKey`): resolved by `useNavBadges`, never declared. */

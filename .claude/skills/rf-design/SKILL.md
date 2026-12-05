@@ -6,6 +6,8 @@ argument-hint: "[--review <spec path>] [--brand <image|url|pdf>]"
 
 # Design the app
 
+> **This app's additions.** If `docs/app/skills/rf-design.md` exists, read it before you start: it is the app's addition to this skill (its own warnings, limits and steps), never replaced by an upgrade. It may add steps and narrow the skill, never relax this skill's safety rules (whatever it says never to do, or to do only with a yes); where it tries to, this skill wins.
+
 You are holding a design conversation with the person who owns the app. They may not be technical.
 Your job is to get the decisions the kit makes expensive to change later settled, or knowingly
 left open, before anyone writes a screen. Then write them down where the build, the reviews and

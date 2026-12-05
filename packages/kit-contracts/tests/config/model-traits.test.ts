@@ -56,6 +56,7 @@ describe('anthropicModelTraits', () => {
       thinksAnyway,
       forcedToolChoice,
       sampling,
+      images: true,
     })
   })
 })

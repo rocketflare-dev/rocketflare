@@ -6,8 +6,6 @@ touches_surfaces: []
 requires_surfaces: []
 manual: false
 exports:
-  - row: kit-core/./identity/admission#emailDomainAllowed
-    change: compatible
   - row: kit-core/./identity/admission#AdmitResult
     change: compatible
   - row: kit-core/./identity/providers#OAuthProfile

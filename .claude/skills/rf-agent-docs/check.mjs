@@ -2,7 +2,8 @@
 /**
  * Mechanical checks over the files a coding agent loads: every CLAUDE.md / AGENTS.md and the
  * kit's `KIT.md` each one imports, every `.md` under `.claude/rules/` and `.claude/skills/*`
- * (SKILL.md and its supporting markdown).
+ * (SKILL.md and its supporting markdown), and the app's additions to a skill
+ * (`docs/app/skills/<skill>.md`): each names a skill that exists and reads it, and fits the cap.
  *
  * It proves EXISTENCE, not correctness: a path, script or skill a doc names is still there, a
  * rule's globs still match something, a file is small enough to load whole, a skill's frontmatter
@@ -213,6 +214,24 @@ function checkSkills() {
   return skillDirs
 }
 
+// ── 4b. an app's additions to a skill: `docs/app/skills/<skill>.md`, read by the skill itself ──
+const APP_SKILL_DIR = 'docs/app/skills/'
+function checkSkillExtensions() {
+  for (const f of files.filter((x) => x.startsWith(APP_SKILL_DIR) && x.endsWith('.md'))) {
+    const name = f.slice(APP_SKILL_DIR.length, -'.md'.length)
+    const skill = `.claude/skills/${name}/SKILL.md`
+    if (name.includes('/') || !fileSet.has(skill)) {
+      fail(f, 0, `extends \`${skill}\`, which does not exist — nothing reads it; rename it after the skill it adds to, or delete it`)
+      continue
+    }
+    if (!read(skill).includes(`${APP_SKILL_DIR}${name}.md`))
+      warn(f, 0, `${skill} does not name this file, so an agent running it never reads it — add a line to the skill pointing here (an app's own skill can hold the text itself)`)
+    const text = read(f)
+    if (text.length > LIMITS.onDemandChars)
+      fail(f, 0, `${text.length.toLocaleString()} chars — over the ${LIMITS.onDemandChars.toLocaleString()}-char cap, so the tail is not read; move detail into a file of the app's own skill`)
+  }
+}
+
 // ── 5. references: links, backtick paths, pnpm scripts, /skills ────────────────────────────────
 const pkgScripts = new Map()
 function scriptsOf(pkgDir) {
@@ -393,6 +412,7 @@ checkLoading()
 checkSize()
 checkRules()
 const skillDirs = checkSkills()
+checkSkillExtensions()
 checkReferences(skillDirs)
 
 const fails = findings.filter((x) => x.level === 'fail')

@@ -81,6 +81,7 @@ import { runUnitToggledHooks } from '../../src/org/internal/domain-settings'
 import { readPublicSiteSwitch } from '../../src/org/internal/public-site-switch'
 import { kitRoles, resolveOpenDomains } from '../../src/permissions/internal'
 import { authRequester, runRequester } from '../../src/permissions/internal/member-ability'
+import { systemActor } from '../../src/permissions/internal/system-actor'
 
 // Multi-tenant behaviour: the mode is pinned here, whatever TENANCY_MODE .env.test sets.
 vi.stubEnv('TENANCY_MODE', 'multi')
@@ -517,6 +518,7 @@ describe('the kill switch', () => {
       platform: testPlatform(env),
       units: testHost.units,
       contracts: testHost.contracts,
+      actor: systemActor(A),
     }
     await expect(
       provisionFor(plugin, A).setMembership({

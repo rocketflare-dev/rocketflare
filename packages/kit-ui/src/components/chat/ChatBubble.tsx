@@ -6,7 +6,7 @@
  * `usage` frame (or the persisted message) carries it. Memoised for the same reason `Markdown` is.
  */
 import { CheckCircleIcon } from '@heroicons/react/24/outline'
-import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
+import type { TokenUsage, UnitChatCard } from '@rocketflare/kit-contracts/ai/chat'
 import type { DocumentCard as DocumentCardData } from '@rocketflare/kit-contracts/ai/embeddings'
 import type { ChatEntityCard } from '@rocketflare/kit-contracts/ai/knowledge-facts'
 import { memo, type ReactNode } from 'react'
@@ -14,6 +14,7 @@ import type { ToolStep } from '../../hooks/useChat'
 import { EntityFactsCard } from '../knowledge/EntityFactsCard'
 import { Provenance, sourceFromCard } from '../shared'
 import { Markdown } from './Markdown'
+import { UnitChatCards } from './UnitChatCards'
 
 export interface ChatBubbleProps {
   speaker: 'user' | 'assistant'
@@ -40,6 +41,12 @@ export interface ChatBubbleProps {
    * The caller passes them only when the reader has the `knowledge-facts` feature.
    */
   entities?: readonly ChatEntityCard[]
+  /**
+   * Cards units' tools made of this turn's results (`Tool.cards`) — from their `CUSTOM` events
+   * while streaming, from `toolCalls[].cards` once persisted — each rendered by its own unit's
+   * `UiPlugin.chatCards` entry; one nobody registers renders nothing.
+   */
+  cards?: readonly UnitChatCard[]
   /** The stream ended on a `RUN_ERROR`. */
   error?: string
   /** Rendered in the footer after the usage line — the thumbs on a persisted answer. */
@@ -68,6 +75,7 @@ function ChatBubbleImpl({
   notice,
   documents,
   entities,
+  cards,
   error,
   actions,
 }: ChatBubbleProps) {
@@ -127,6 +135,7 @@ function ChatBubbleImpl({
             ))}
           </div>
         )}
+        {cards && cards.length > 0 && <UnitChatCards cards={cards} />}
         {documents && documents.length > 0 && (
           <Provenance sources={documents.map(sourceFromCard)} />
         )}

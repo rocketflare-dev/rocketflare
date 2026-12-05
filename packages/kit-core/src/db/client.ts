@@ -386,9 +386,35 @@ export function pgErrorCode(err: unknown): string | undefined {
   return undefined
 }
 
-/** A unique / primary-key violation (`23505`), under either driver. */
-export function isUniqueViolation(err: unknown): boolean {
-  return pgErrorCode(err) === '23505'
+/**
+ * The constraint a driver error names, wherever it hangs: postgres.js calls it `constraint_name`,
+ * Neon's `NeonDbError` and its pool's `pg` error `constraint`, and drizzle wraps either, so the
+ * `cause` chain is walked as {@link pgErrorCode} walks it.
+ */
+function pgConstraintName(err: unknown): string | undefined {
+  let current = err
+  for (let depth = 0; current && depth < 5; depth++) {
+    if (typeof current === 'object') {
+      const { constraint_name, constraint } = current as {
+        constraint_name?: unknown
+        constraint?: unknown
+      }
+      const name = constraint_name ?? constraint
+      if (typeof name === 'string' && name) return name
+    }
+    current = (current as { cause?: unknown }).cause
+  }
+  return undefined
+}
+
+/**
+ * A unique / primary-key violation (`23505`), under either driver. With `constraint`, only a
+ * violation of THAT constraint (`'tenants_slug_unique'`), so a route can answer a 409 for the one
+ * it expects and let any other surface as the bug it is.
+ */
+export function isUniqueViolation(err: unknown, constraint?: string): boolean {
+  if (pgErrorCode(err) !== '23505') return false
+  return constraint === undefined || pgConstraintName(err) === constraint
 }
 
 // ---- Node-side (scripts, tests) ------------------------------------------------------------

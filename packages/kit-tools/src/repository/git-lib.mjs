@@ -148,9 +148,39 @@ export function ensureMirror(
     if (!fetched.ok && (fresh || !existsSync(path.join(dir, 'HEAD')))) {
       throw Object.assign(new Error(`cannot reach ${repo}`), { exitCode: 3 })
     }
-    if (!fetched.ok) warn('note: fetch failed — using the cached mirror as it is')
+    if (!fetched.ok) {
+      // git's own words, never hidden: a rejected tag (`would clobber existing tag`) is a release
+      // tag that moved, which the caller refuses on; anything else is said as git said it.
+      const said = gitStderr(fetched.err)
+      warn(
+        `note: fetch failed — using the cached mirror as it is${said.length ? '. git said:' : ''}`
+      )
+      for (const line of said) warn(`  ${line}`)
+      return Object.assign(mirror(dir), {
+        fetchFailure: { lines: said, clobberedTags: clobberedTags(said) },
+      })
+    }
   }
   return mirror(dir)
+}
+
+/** The lines git wrote to stderr for a failed command (`quiet`'s `err`), blank ones dropped. */
+export function gitStderr(err) {
+  const text = err?.stderr ? String(err.stderr) : (err?.message ?? '')
+  return text
+    .split('\n')
+    .map(l => l.trimEnd())
+    .filter(l => l.trim() !== '')
+}
+
+/** The tags a fetch refused to move: git's `! [rejected] <tag> -> <tag> (would clobber existing tag)`. */
+export function clobberedTags(lines) {
+  const out = []
+  for (const line of lines) {
+    const m = line.match(/!\s*\[rejected\]\s+(\S+)\s+->\s+(\S+)\s+\(would clobber existing tag\)/)
+    if (m) out.push(m[2])
+  }
+  return out
 }
 
 /**

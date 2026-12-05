@@ -6,6 +6,8 @@ export const DEV_VARS: string
 export const COMPOSE_TEST: string
 export const ENV_TEST: string
 export function envKeys(text: string): string[]
+/** The `[vars]` keys of a toml text (none when it is absent or does not parse). */
+export function tomlVarKeys(text: string | null | undefined): string[]
 /** Per test file, whether the app changed only its test ports there; empty when it kept the kit's. */
 export function onlyTestPorts(texts: {
   old: Record<string, string | null>

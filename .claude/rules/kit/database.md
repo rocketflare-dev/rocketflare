@@ -322,7 +322,8 @@ These hold for every table: a kit package's, a domain's and a plugin's.
   The query builder returns `Date`s under both
 - **Driver errors through `pgErrorCode()` / `isUniqueViolation()`** (same modules as `rows()`):
   never `err.code === '23505'`, because drizzle wraps each driver's error differently. The guard
-  fails it
+  fails it. One constraint's violation: `isUniqueViolation(err, 'tenants_slug_unique')` (never
+  `err.constraint_name`, postgres.js's spelling; Neon says `constraint`)
 - **A `LIKE`/`ILIKE` pattern from input is escaped**: `containsPattern(q)` (`%q%`),
   `prefixPattern(q)` (`q%`) or `escapeLike(q)` for a pattern of your own, which escape `%`, `_`
   and `\`; never `%${q}%` by hand, where a typed `%` matches every row. App and plugin code

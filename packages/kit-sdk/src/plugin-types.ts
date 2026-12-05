@@ -49,14 +49,17 @@ import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/acc
 import type { Tenant } from '@rocketflare/kit-core/schema'
 import type { AgentForm } from '@rocketflare/kit-ui/components/agents/forms/types'
 import type {
+  ChatCards,
   PluginHeaderItem,
   PluginHomeCard,
   PluginSettingsTab,
   QuickLink,
+  UnitSection,
   UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 import type { NavGuard } from '@rocketflare/kit-ui/hooks/useNavGuard'
 import type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
+import type { NotificationLinks } from '@rocketflare/kit-ui/navigation/notificationLink'
 import type { Hono, MiddlewareHandler } from 'hono'
 import type { ComponentType, LazyExoticComponent } from 'react'
 import type { AgentToolContext } from './ai'
@@ -77,13 +80,21 @@ export type {
 // item, Home card and link and settings tab in `plugin-slots.ts`, the nav group in the nav model),
 // so rendering them names no plugin type.
 export type {
+  ChatCardProps,
+  ChatCards,
   PluginHeaderItem,
   PluginHeaderPlacement,
   PluginHomeCard,
   PluginSettingsTab,
+  UnitSection,
+  UnitSectionProps,
   UserMenuLink,
 } from '@rocketflare/kit-ui/components/plugins/plugin-slots'
 export type { NavBadgeSource, PluginNavGroup } from '@rocketflare/kit-ui/navigation/nav-config'
+export type {
+  NotificationLinkFn,
+  NotificationLinks,
+} from '@rocketflare/kit-ui/navigation/notificationLink'
 
 /** One entry of the mount table in `api/index.ts`: prefix, router, optional gate. */
 export type PluginMount = readonly [string, Hono<AppEnv>, MiddlewareHandler?]
@@ -438,6 +449,22 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    */
   header?: readonly PluginHeaderItem[]
   /**
+   * Sections for a page's named slot (`UnitSection`): the host page renders
+   * `<UnitSections slot="<its id>.<name>" recordType recordId />`, and every unit's sections for
+   * that slot appear there, ordered, each behind its guard, `Suspense` and error boundary, handed
+   * the slot and the record's type and id only. Its own slots, or a slot of a unit in its
+   * `dependsOn` (the boundary check fails any other; a plugin never fills a domain's slot).
+   */
+  sections?: readonly UnitSection[]
+  /**
+   * The cards this unit's tools put in a chat turn (`Tool.cards`), by name: `'<id>.<name>'` →
+   * `lazy(() => import(...))`, each handed `ChatCardProps` (its name and the tool's value, which
+   * it narrows with its own schema). The kit chat renders a card only with its own unit's entry,
+   * inside its own `Suspense` and error boundary; a name outside `<id>.` (or `kit.`) stops the app
+   * at start. A card that acts calls the unit's own route.
+   */
+  chatCards?: ChatCards
+  /**
    * Families merged into the app's `kitUi.queryKeys` (`createKitUi`); every root must start with
    * `<id>:`, and a root another source declares stops the app at start. Its own hooks read these.
    */
@@ -454,6 +481,13 @@ export interface UiPlugin<S extends SharedPlugin = SharedPlugin> {
    * Notifications, behind each link's guard and the unit's domain.
    */
   userMenu?: readonly UserMenuLink[]
+  /**
+   * Where a notification of one of its OWN types goes when clicked, in the bell and on
+   * `/notifications`: `{ '<id>.invoice_due': data => \`/<id>/invoices/${data.invoiceId}\` }`.
+   * Every key starts with `<id>.` (anything else stops the app at start); an answer that is not a
+   * path in the app (`/…`) reads as no link. The kit's own types keep the kit's links.
+   */
+  notificationLinks?: NotificationLinks
   /**
    * `AGENT_FORMS` entries for the agents this plugin registers. Optional per agent: `formFor`
    * falls back to a form generated from the agent's own JSON Schema, then to a JSON textarea.
@@ -555,11 +589,19 @@ export interface DomainUiDefinition<S extends SharedPlugin = SharedPlugin>
   extends Omit<UiPlugin<S>, 'shared'> {
   id: S['id']
   shared: S
+  /**
+   * The units whose page slots this domain's `sections` fill: a subset of its server half's
+   * `dependsOn` (`defineDomain`), which the app's config test holds. `createKitUi` stops the app
+   * on a section in a slot of a unit not listed here.
+   */
+  dependsOn?: readonly string[]
 }
 
 export interface UiDomain<S extends SharedPlugin = SharedPlugin> extends UiPlugin<S> {
   readonly id: string
   readonly kind: 'domain'
+  /** Always set by `defineDomainUi` (`[]` when none); optional so a hand-built one still types. */
+  readonly dependsOn?: readonly string[]
 }
 
 /**
@@ -577,7 +619,12 @@ export type ServerUnit = AnyServerPlugin & {
 }
 
 /** The UI twin of `ServerUnit` (`apps/web/src/units/ui.ts`; gated by `createKitUi`). */
-export type UiUnit = AnyUiPlugin & { readonly id: string; readonly kind: 'plugin' | 'domain' }
+export type UiUnit = AnyUiPlugin & {
+  readonly id: string
+  readonly kind: 'plugin' | 'domain'
+  /** A domain's UI edges (`defineDomainUi({ dependsOn })`); a plugin has none. */
+  readonly dependsOn?: readonly string[]
+}
 
 export type AnyServerDomain = ServerDomain<SharedPlugin>
 export type AnyUiDomain = UiDomain<SharedPlugin>

@@ -93,6 +93,7 @@ import {
 import { isUnitOff, requireUnitOn } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { getSingleTenant } from '@rocketflare/kit-core/org/internal/tenant-creation'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
+import { PUBLIC_ACTOR } from '@rocketflare/kit-core/permissions/internal/actor'
 import { roleContractsOf } from '@rocketflare/kit-core/permissions/roles'
 import { collectingRealtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import {
@@ -577,6 +578,8 @@ export function identityFor(c: AppContext, pluginId: string, sso?: SsoCheck): Pl
       platform: platformOf(c),
       units: host.units,
       contracts: host.contracts,
+      // A sign-in: nobody has proved who is calling yet, so the public actor, as on a public mount.
+      actor: PUBLIC_ACTOR,
     },
     pluginId
   )

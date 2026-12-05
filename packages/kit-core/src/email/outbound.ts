@@ -5,11 +5,12 @@
  * zero-creds rule: when that sender is not configured (`hasEmail`) nothing is sent, the message
  * (and, except when `APP_ENV` is `production`, its link) is logged at `info` so every flow still
  * works locally, and the result says `delivered: false`. Templates share one plain, brandable
- * shell driven by `APP_NAME`.
+ * shell driven by `APP_NAME` (`./internal/layout.ts`, which units reach through kit-sdk).
  */
 import { type CoreConfig, hasEmail } from '../config'
 import type { Logger } from '../observability/logger'
 import type { Mailer } from '../platform/types'
+import { emailButton, emailPalette, emailShell, escapeHtml } from './internal/layout'
 
 export interface EmailMessage {
   to: string
@@ -126,41 +127,8 @@ async function sendViaMailer(
 
 // ---- Templates ---------------------------------------------------------------------------
 
-function escapeHtml(value: string): string {
-  return value
-    .replace(/&/g, '&amp;')
-    .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;')
-    .replace(/"/g, '&quot;')
-}
-
-const palette = {
-  canvas: '#f4f4f5',
-  panel: '#ffffff',
-  border: '#d4d4d8',
-  text: '#18181b',
-  muted: '#52525b',
-  primary: '#1f2937',
-}
-
-/** Plain table-based shell; inline styles because email clients ignore stylesheets. */
-export function emailShell(cfg: CoreConfig, title: string, bodyHtml: string): string {
-  const app = escapeHtml(cfg.APP_NAME)
-  return `<!DOCTYPE html>
-<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${escapeHtml(title)}</title></head>
-<body style="margin:0;padding:0;background:${palette.canvas};font-family:-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:${palette.text};">
-<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background:${palette.canvas};"><tr><td style="padding:32px 16px;">
-<table role="presentation" width="600" align="center" cellspacing="0" cellpadding="0" style="max-width:600px;margin:0 auto;background:${palette.panel};border:1px solid ${palette.border};border-radius:8px;">
-<tr><td style="padding:20px 24px;border-bottom:1px solid ${palette.border};font-size:20px;font-weight:600;color:${palette.primary};">${app}</td></tr>
-<tr><td style="padding:32px 24px;font-size:16px;line-height:1.5;">${bodyHtml}</td></tr>
-<tr><td style="padding:16px 24px;border-top:1px solid ${palette.border};font-size:12px;color:${palette.muted};">Sent by ${app}</td></tr>
-</table></td></tr></table></body></html>`
-}
-
-function button(url: string, label: string): string {
-  return `<p style="margin:24px 0;"><a href="${escapeHtml(url)}" style="display:inline-block;padding:12px 24px;background:${palette.primary};color:#ffffff;text-decoration:none;border-radius:6px;font-weight:600;">${escapeHtml(label)}</a></p>
-<p style="font-size:13px;color:${palette.muted};word-break:break-all;">Or paste this link into your browser:<br>${escapeHtml(url)}</p>`
-}
+const palette = emailPalette
+const button = emailButton
 
 export function magicLinkEmail(cfg: CoreConfig, to: string, verifyUrl: string): EmailMessage {
   const subject = `Sign in to ${cfg.APP_NAME}`
