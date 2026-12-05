@@ -19,7 +19,8 @@ cliAuthRouter.get('/cli', async c => {
       hostname: c.req.query('hostname'),
       state: c.req.query('state'),
     },
-    () => resolveCookieAuth(c)
+    () => resolveCookieAuth(c),
+    c.get('config')
   )
   return c.redirect(next.location, next.status)
 })

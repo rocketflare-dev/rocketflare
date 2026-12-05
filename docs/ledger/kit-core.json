@@ -506,7 +506,7 @@
     "kit-core/./identity/sessions/session-actions#authMethods": { "kind": "function", "tier": "public", "hash": "6a9ce55b69d8", "refs": ["AuthMethods","CoreConfig","KitDatabase","Logger","LoginMethodSource"] },
     "kit-core/./identity/sessions/session-actions#selectSessionTenant": { "kind": "function", "tier": "public", "hash": "c5dc08c1e6df", "refs": ["AuthContext","KitDatabase"] },
     "kit-core/./identity/sessions/session-actions#signOut": { "kind": "function", "tier": "public", "hash": "8defca9acac1", "refs": ["CookieJar","CoreConfig","KitDatabase","Logger","Realtime"] },
-    "kit-core/./identity/sign-in/cli-login#cliLoginStart": { "kind": "function", "tier": "public", "hash": "b645e6e79429", "refs": ["AuthRedirect","CurrentAuth"] },
+    "kit-core/./identity/sign-in/cli-login#cliLoginStart": { "kind": "function", "tier": "public", "hash": "4685f5c3f897", "refs": ["AuthRedirect","CoreConfig","CurrentAuth"] },
     "kit-core/./identity/sign-in/cli-login#confirmCliLogin": { "kind": "function", "tier": "public", "hash": "1ee2271b7ea6", "refs": ["CliConfirmResponse","CoreConfig","CurrentAuth","Defer","KitDatabase"] },
     "kit-core/./identity/sign-in/cli-login#validateCliRedirectUri": { "kind": "function", "tier": "public", "hash": "282fbae38c42", "refs": [] },
     "kit-core/./identity/sign-in/dev-login#devSignIn": { "kind": "function", "tier": "public", "hash": "7c0d0891e51f", "refs": ["CookieJar","CoreConfig","CoreUnit","EstablishedSession","KitContracts","KitDatabase","Logger","LoginRequestMeta","SsoCheck"] },

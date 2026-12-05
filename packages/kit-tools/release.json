@@ -556,7 +556,7 @@
     "kit-core": {
       "name": "@rocketflare/kit-core",
       "version": "0.52.3",
-      "digest": "26c8c28b3993b75853c6e8d8afe78ea48665e35cd449c5bd2bbf2b2c4eac16af",
+      "digest": "0c1817f8dc4cc9c2de980df955737467efeec0a63ab9a8c0f1e7dadcd0182a7f",
       "dependencies": {
         "@casl/ability": "7.1.1",
         "@hono/zod-validator": "0.9.1",
@@ -672,7 +672,7 @@
         "src/identity/sessions/cookies.ts": "3e110ab4ae4ae29336250af9bdca576752bc957129bbc1a586ea68115417860a",
         "src/identity/sessions/internal/sessions.ts": "0e023750b5fe42394ab0f261a69c9cba38526d5bdecea929d3fd30fff7b86eca",
         "src/identity/sessions/session-actions.ts": "c5a30c92648fb682dd61233e6a30869f30cfbd57d96569817680db8621bdbb8d",
-        "src/identity/sign-in/cli-login.ts": "f2d89352a40c9113d5343c5a21cf92092f5774b3185ed92faec914db4d5c635b",
+        "src/identity/sign-in/cli-login.ts": "ab250f4f01c4a4fc62f25cd8a64b7d3d718a754590f3b7da29eae2ddaec6f8a1",
         "src/identity/sign-in/dev-login.ts": "d0bcc39875e460f9c8c9676a3e1b04a3baea321da75da29a2811a466eaba052b",
         "src/identity/sign-in/internal/login-redirects.ts": "adcec544d4aff5bf5770117e1e720ecf36e253162a0a877e8529583a9d0cc4ad",
         "src/identity/sign-in/internal/plugin-login-methods.ts": "733c9693d918e2e57da8f81884ad21df2ee753ff24b6d3a6263c10751d7866de",
@@ -778,7 +778,7 @@
         "tests/api/admin-console-rules.test.ts": "8e569bdfca56ffd340c447dde9a4025c7f1360027d744b2f7f11934f91700f57",
         "tests/api/admin-member-count.test.ts": "5bfdaf8e94a5b88f6e0ace04abd7020ab6ce2f95413bf94876c0fa1ba7448085",
         "tests/api/admin.test.ts": "7b03e3af6f6632003da7130a101b05347092d72254197ac3c210fec4a2017769",
-        "tests/api/auth-cli.test.ts": "b4897b37491e4cecc1b29d65bdf68acb4cd86c8cc602e86294e128c34200bb25",
+        "tests/api/auth-cli.test.ts": "0c47dfbc578a9d364c68da31c54107e4e0e406ba913fa3a1ddcdfc900cedd7cb",
         "tests/api/auth-dev-login.test.ts": "0d0c0779701f1cfbd14d63a2b3ff209efebe940ebd82ad89528171fb5795be44",
         "tests/api/auth-magic-link.test.ts": "4804d85361b8d785c81712fa58890199a86bd382ea811b593762999e4b3177a4",
         "tests/api/auth-oauth.test.ts": "d1457995b147dcd48eeb3ae384676ec1ae0343a32f7fc693f347c7e70c81005d",
