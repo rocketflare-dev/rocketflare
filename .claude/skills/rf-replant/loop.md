@@ -29,8 +29,8 @@ Before `done`, run the acceptance `next` printed, narrowest first:
   provisional migration inside another item: `done` would commit it.
 - **`done` runs the kit tests your change brings into the app's gate**, before it commits:
   every test of a package on its first patch or eject (or a change to its patch), the roles
-  suites, the roles table and the patched packages' role pins for a role cell (`src/kit.ts`,
-  `APP_ROLES`), the route conformance suite and those pins for a scaffold route, the theme floors
+  suites, the roles table and the patched packages' role pins for a role cell (a line about
+  roles in `src/kit.ts`, `APP_ROLES`), the route conformance suite and those pins for a scaffold route, the theme floors
   for a stylesheet. The api suites need the test database up (`pnpm test:db:up`). When one fails,
   carry its intent where it belongs:
   - a package's own test pins the kit's behaviour and may pin something the app changed elsewhere
