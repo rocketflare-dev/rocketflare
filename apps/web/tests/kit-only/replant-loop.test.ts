@@ -24,7 +24,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import { main as finish } from '../../../../scripts/replant/finish.mjs'
 import { ownedIds, selectItemTests } from '../../../../scripts/replant/item-tests.mjs'
 import { main as next } from '../../../../scripts/replant/next.mjs'
-import { main as done } from '../../../../scripts/replant/next-done.mjs'
+import { alsoProblem, closeProblem, main as done } from '../../../../scripts/replant/next-done.mjs'
 import { currentHome, orderedOpen, pendingPhases } from '../../../../scripts/replant/next-lib.mjs'
 import {
   EXCLUDE_LINE,
@@ -670,6 +670,38 @@ describe('replant done', () => {
     rmSync(path.join(w.wt, 'lint-fails.ts'))
     const ok = await run(done, [w.wt, 'guidance-1', '--note', 'own text kept in CLAUDE.md'])
     expect(ok.code, ok.out).toBe(0)
+  })
+
+  it('takes --also for items one change settles: one import line, a shared file, a file the change touches', () => {
+    const mk = (id: string, kind: string, paths: string[], source = {}) =>
+      ({ id, kind, paths, state: 'todo', source }) as Item
+    const edit = mk('edited-tracing', 'edit-sealed', ['apps/web/src/api/observability/tracing.ts'])
+    const sameLine = [
+      mk('private-a', 'import-private', ['apps/cli/tests/a.test.ts']),
+      mk('internal-b', 'import-internal', ['apps/cli/tests/a.test.ts']),
+    ]
+    expect(alsoProblem(sameLine[0], sameLine[1])).toBeNull()
+    const importer = mk('internal-c', 'import-internal', ['apps/web/src/acme/houston.ts'])
+    expect(alsoProblem(edit, importer, { changed: ['apps/web/src/acme/houston.ts'] })).toBeNull()
+    expect(alsoProblem(edit, importer, { changed: ['apps/web/src/kit.ts'] })).toContain(
+      'not settled by this change'
+    )
+    expect(alsoProblem(edit, { ...importer, state: 'done' } as Item)).toContain('not open')
+  })
+
+  it('accepts an import closed by a new file its specifier now resolves to, not one elsewhere', () => {
+    const item = {
+      id: 'private-1',
+      kind: 'import-private',
+      paths: ['apps/cli/tests/keys.test.ts'],
+      state: 'todo',
+      source: { file: 'apps/cli/tests/keys.test.ts', specifier: './helpers' },
+    } as Item
+    const facts = { nothing: false, ownership: {}, patchFiles: new Set<string>() }
+    expect(closeProblem(item, { ...facts, changed: ['apps/cli/tests/helpers.ts'] })).toBeNull()
+    expect(closeProblem(item, { ...facts, changed: ['apps/cli/src/other.ts'] })).toContain(
+      'its change is elsewhere'
+    )
   })
 
   it('records an owner question as an empty commit, and next moves on', async () => {

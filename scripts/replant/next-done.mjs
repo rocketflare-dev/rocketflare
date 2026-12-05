@@ -59,7 +59,8 @@ changed, and the kit tests the change brings into the gate. Never pushes.
   --note "<…>"      what was done, in one line (the commit and the report keep it)
   --rung <rung>     for an edit to sealed code: ${RUNGS.join(', ')} (eject: --owner); scaffold
                     for a scaffold edit
-  --also <id>       an item settled by the same change (a linked test or import, as next listed)
+  --also <id>       an item settled by the same change: linked (as next listed), sharing a file
+                    with this one (one import line), or one whose files the change touches
   --nothing         nothing was needed (with --note saying why); nothing may be uncommitted
   --tests-failing "<…>"  close it although the kit tests it brings into the gate fail: why
                     (the open item whose change they wait on); the commit and the report say so
@@ -133,6 +134,44 @@ function ownPaths(item) {
   return new Set([...(item.paths ?? []), s.home?.path, s.moveTo, s.file, s.target].filter(Boolean))
 }
 
+/**
+ * The files an import item's specifier resolves to from its importer: the change that makes the
+ * import resolve may be a new file there (a helper the test kit no longer exports, written beside
+ * the test) rather than an edit of the importer. Relative and `@/` specifiers only.
+ */
+export function importTargets(item) {
+  const s = item.source ?? {}
+  if (!item.kind?.startsWith('import-') || !s.file || !s.specifier) return []
+  const spec = s.specifier.replace(/\?.*$/, '')
+  const base = spec.startsWith('.')
+    ? path.posix.normalize(path.posix.join(path.posix.dirname(s.file), spec))
+    : spec.startsWith('@/')
+      ? `apps/web/src/${spec.slice(2)}`
+      : null
+  if (!base || base.startsWith('..')) return []
+  const stem = base.replace(/\.(?:[cm]?js|jsx)$/, '')
+  const exts = ['.ts', '.tsx', '.mts', '.cts', '.js', '.jsx', '.mjs', '.cjs', '.d.ts']
+  return [base, ...exts.map(e => `${stem}${e}`), ...exts.map(e => `${stem}/index${e}`)]
+}
+
+/**
+ * Why `--also <other>` may not close with `item`, or null. It may when the same change settles it:
+ * it is linked (a test or an import of the edit, as `next` listed), it shares a file with `item`
+ * (two items on one import line, an edit and the leftover about the same file), or the change
+ * touches one of its own files (an import that a sealed edit's change re-points).
+ */
+export function alsoProblem(item, other, { linked = [], changed = [] } = {}) {
+  if (!other) return 'is not an item'
+  if (other.state !== 'todo' && other.state !== 'doing') return `is not open (${other.state})`
+  if (other.id === item.id) return 'is the item itself'
+  if (linked.includes(other.id)) return null
+  const mine = ownPaths(item)
+  const theirs = ownPaths(other)
+  if ([...theirs].some(p => mine.has(p))) return null
+  if (changed.some(p => theirs.has(p))) return null
+  return `is not settled by this change: not linked to ${item.id}, no file in common, and the change touches none of its files`
+}
+
 /** Why the close is refused, or null. */
 export function closeProblem(item, { changed, nothing, rung, ownership, patchFiles }) {
   if (nothing && changed.length) {
@@ -172,7 +211,7 @@ export function closeProblem(item, { changed, nothing, rung, ownership, patchFil
     ['scaffold', 'test', 'guidance', 'import'].includes(groupOf(item)) &&
     item.paths?.length
   if (mustTouch) {
-    const own = ownPaths(item)
+    const own = new Set([...ownPaths(item), ...importTargets(item)])
     if (!changed.some(p => own.has(p))) {
       return `none of this item's paths changed (${[...own].join(', ')}): its change is elsewhere, so it is another item's`
     }
@@ -245,17 +284,20 @@ export async function main(argv, io = consoleIo()) {
     io.warn(`replant done: ${id} is already done in ${item.commit?.slice(0, 12)}`)
     return EXIT.refused
   }
+  let changed = changedPaths(wt)
   const linked = linkedItems(state, item).map(i => i.id)
   for (const a of also) {
-    const other = state.items.find(i => i.id === a)
-    if (!other || other.state === 'done' || !linked.includes(a)) {
+    const problem = alsoProblem(item, state.items.find(i => i.id === a) ?? null, {
+      linked,
+      changed,
+    })
+    if (problem) {
       io.warn(
-        `replant done: --also ${a} is not an open item linked to ${id}${linked.length ? ` (linked: ${linked.join(', ')})` : ''}`
+        `replant done: --also ${a} ${problem}${linked.length ? ` (linked: ${linked.join(', ')})` : ''}. An item another one settled closes on its own: \`done <wt> ${a} --nothing --note "settled by ${id}"\` after this one.`
       )
       return EXIT.refused
     }
   }
-  let changed = changedPaths(wt)
   // A file git ignores (the untracked `.dev.vars`) is never committed: placing it is the change.
   const ignoredPlaced = (item.paths ?? []).filter(
     p => existsSync(path.join(wt, p)) && git(wt, ['check-ignore', '-q', '--', p]).ok

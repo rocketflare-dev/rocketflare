@@ -66,7 +66,7 @@ const PIN_TREE: Tree = {
   [`${S}/mailbox.ts`]: 'export function sendMail() {}\n',
   [`${S}/split.ts`]: 'export const alpha = 1\nexport const beta = 2\n',
   [`${S}/roles.ts`]: "export function isAdminLevel(role: string) {\n  return role === 'admin'\n}\n",
-  [`${S}/jobs.ts`]: 'export function enqueueJob() {}\n',
+  [`${S}/jobs.ts`]: 'export function enqueueJob() {}\nexport function drainJobs() {}\n',
   [`${S}/queue.ts`]: 'export const queue = {}\n',
   [`${S}/prompts.ts`]: 'export const PROMPTS = {}\n',
   [`${S}/format.ts`]: 'export const a = 1\nexport const b = 2\n',
@@ -117,7 +117,8 @@ const TARGET_TREE: Tree = {
   'packages/kit-core/src/roles.ts':
     "export function seesAllRows(role: string) {\n  return role === 'admin'\n}\n/** @deprecated use seesAllRows */\nexport const isAdminLevel = seesAllRows\n",
   'packages/kit-core/src/format.ts': 'export const a = 1\nexport const b = 2\n',
-  'packages/kit-core/src/jobs/internal/producer.ts': 'export function enqueueJob() {}\n',
+  'packages/kit-core/src/jobs/internal/producer.ts':
+    'export function enqueueJob() {}\nexport function drainJobs() {}\n',
   'packages/kit-core/src/jobs/queue.ts': 'export const queue = {}\n',
   'packages/kit-core/src/tracing.ts': "export const TENANT_ATTRIBUTE = 'rocketflare.tenant_id'\n",
   'packages/kit-ai/package.json': pkg('kit-ai', {
@@ -257,6 +258,9 @@ function copyTree(pin: string): Tree {
   // relative specifiers are re-pointed from its new place, a name 1.0 lacks included.
   tree[`${S}/receipts.ts`] =
     "import { App, Shell } from '../../ui/App'\n\nexport const receipts = () => [App, Shell]\n"
+  // One import line naming two kit-internal names: one item, not one per name.
+  tree[`${S}/queue-admin.ts`] =
+    "import { drainJobs, enqueueJob } from '@/api/services/jobs'\n\nexport const admin = [drainJobs, enqueueJob]\n"
   tree['apps/web/src/ledger/index.ts'] = "export { ledgerRoutes } from './server/routes'\n"
   tree['apps/web/src/ledger/server/routes.ts'] = LEDGER_ROUTES
   tree['.ivy.json'] = `${JSON.stringify({
@@ -447,6 +451,19 @@ describe('the items', () => {
         moveTo: 'apps/web/src/ivy/api/services/prompts.ts',
         detail:
           "`IVY_PROMPT` is the copy's own, added to apps/web/src/api/services/prompts.ts: move it to apps/web/src/ivy/api/services/prompts.ts",
+      },
+      {
+        kind: 'internal',
+        file: 'apps/web/src/ivy/api/services/queue-admin.ts',
+        line: 1,
+        specifier: '@/api/services/jobs',
+        names: ['drainJobs', 'enqueueJob'],
+        detail:
+          '`drainJobs` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer); `enqueueJob` is kit-internal in 1.0 (@rocketflare/kit-core/jobs/internal/producer)',
+        candidates: [
+          '@rocketflare/kit-core/jobs/internal/producer#drainJobs',
+          '@rocketflare/kit-core/jobs/internal/producer#enqueueJob',
+        ],
       },
       {
         kind: 'gone',

@@ -571,6 +571,19 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       else groups.get(target).named.push(part)
     }
     const renameUses = []
+    // One item per import line and kind: the names it could not settle, together (the pilot had
+    // seven items, and seven commits, for one `import { … } from './helpers'`).
+    const lineItems = new Map()
+    const lineItem = (kind, name, detail, extra = {}) => {
+      if (!lineItems.has(kind)) lineItems.set(kind, { names: [], details: [], extra: {} })
+      const g = lineItems.get(kind)
+      g.names.push(name)
+      g.details.push(detail)
+      for (const [k, v] of Object.entries(extra)) {
+        if (k === 'candidates') g.extra.candidates = [...(g.extra.candidates ?? []), ...v]
+        else g.extra[k] ??= v
+      }
+    }
     for (const s of decl.specifiers) {
       if (s.type === 'ImportDefaultSpecifier') defaultOf = s
       const name =
@@ -596,10 +609,8 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
         const added = ctx.copyExports(kitPath)
         if (added?.has(name)) {
           const home = ctx.suggestHome(kitPath, oldFile ?? file)
-          item(
+          lineItem(
             'app-added-to-kit-module',
-            decl.start,
-            spec,
             name,
             `\`${name}\` is the copy's own, added to ${kitPath}: move it to ${home}`,
             {
@@ -608,7 +619,7 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
             }
           )
         } else {
-          item('gone', decl.start, spec, name, `${kitPath} did not export \`${name}\` at the pin`)
+          lineItem('gone', name, `${kitPath} did not export \`${name}\` at the pin`)
         }
         keep()
         continue
@@ -616,15 +627,13 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
       if (a.to === 'entry' || a.to === 'renamed' || a.to === 'external') {
         const target = a.to === 'external' ? a.spec : specFor(a, keepAs)
         if (!target) {
-          item('private', decl.start, spec, name, `${a.file} cannot be imported from here`)
+          lineItem('private', name, `${a.file} cannot be imported from here`)
           keep()
           continue
         }
         if (a.deprecated) {
-          item(
+          lineItem(
             'deprecated',
-            decl.start,
-            spec,
             name,
             `\`${name}\` is deprecated in ${target}: its replacement is \`${a.deprecated.use}\``,
             {
@@ -641,16 +650,9 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
           if (isImport && local === name) {
             const r2 = renameBinding(program, name, a.name, s.local)
             if (r2.unsafe) {
-              item(
-                'unsafe-rename',
-                decl.start,
-                spec,
-                name,
-                `\`${name}\` is \`${a.name}\` in 1.0; ${r2.unsafe}`,
-                {
-                  candidates: [`${target}#${a.name}`],
-                }
-              )
+              lineItem('unsafe-rename', name, `\`${name}\` is \`${a.name}\` in 1.0; ${r2.unsafe}`, {
+                candidates: [`${target}#${a.name}`],
+              })
               add(
                 target,
                 namedSpecifierText({ ...s, local: { name } }, a.name, isImport, wholeIsType)
@@ -683,12 +685,19 @@ export function rewriteSource({ file, oldFile, text: original, ctx }) {
                 ? `\`${name}\` is gone in 1.0: ${a.replacement}`
                 : `\`${name}\` is not exported anywhere in 1.0`
       const kind = a.to === 'ambiguous' ? 'ambiguous-split' : a.to
-      item(kind, decl.start, spec, name, detail, {
+      lineItem(kind, name, detail, {
         ...(a.candidates?.length ? { candidates: a.candidates } : {}),
         ...(a.to === 'internal' ? { candidates: [`${a.spec}#${name}`] } : {}),
         ...(a.to === 'private' ? { candidates: [`${a.file}#${name}`] } : {}),
       })
       keep()
+    }
+    for (const [kind, g] of lineItems) {
+      const candidates = g.extra.candidates ? [...new Set(g.extra.candidates)] : null
+      item(kind, decl.start, spec, g.names, g.details.join('; '), {
+        ...g.extra,
+        ...(candidates ? { candidates } : {}),
+      })
     }
     // The names kept as they were (each an item) stay on the kit module the copy named, reached
     // from this file's place; with a group bound for the same specifier, in the same statement.

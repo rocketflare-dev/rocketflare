@@ -3,6 +3,14 @@ import type { Io } from './common.mjs'
 import type { Item } from './state.mjs'
 
 export const USAGE: string
+/** The files an import item's specifier resolves to from its importer (relative and `@/` only). */
+export function importTargets(item: Item): string[]
+/** Why `--also <other>` may not close with `item`, or null. */
+export function alsoProblem(
+  item: Item,
+  other: Item | null,
+  facts?: { linked?: readonly string[]; changed?: readonly string[] }
+): string | null
 /** Why closing `item` is refused, or null. */
 export function closeProblem(
   item: Item,
