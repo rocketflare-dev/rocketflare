@@ -64,7 +64,7 @@ package README's "Testing it" names its own. In an app, a package's tests are no
 so add `TEST_KIT_PACKAGES=<id>` to the same command (below).
 
 **Which packages' tests run.** In the kit repository, every package's. In an app, none unless
-asked, whatever the app edited or records in `ownership`: a package's tests ran when the kit
+asked, whatever the app edited: a package's tests ran when the kit
 released it, and its host tests may test a unit the app removed. The app's gate runs its own
 tests and the conformance suites. One answer, `@rocketflare/kit-tools/gate/test-tiers`
 (`testTiers`), decides for everything that collects tests: `testDirs` (so the web projects and
@@ -122,9 +122,9 @@ A test of anything the APP ships (its config, its composition: plugins well-form
 seam, wrangler parity; its code's pure halves) stays in `config`; the copy's gate is where it earns its keep. Such a test never judges the checkout's own state (tomls, version, provisioning): a
 copy's differ by design. Build a fixture
 (`packages/kit-tools/tests/config/fixtures/`: the toml snapshots feed the patcher's tests), and put the claim about
-THIS checkout in `kit-only`. A package's test (`packages/<id>/tests/`) runs in every app that
-patches or ejects the package, so it reads the checkout's own facts (its test ports from its
-compose file, its `replanted` record, its own folders, its sealed files as its patches leave them)
+THIS checkout in `kit-only`. A package's test (`packages/<id>/tests/`) runs in any app that
+asks for it (`TEST_KIT_PACKAGES`), so it reads the checkout's own facts (its test ports from its
+compose file, its `replanted` record, its own folders, its package files as the app edited them)
 and never asserts what only the kit repository holds; such a claim is a `kit-only` test. A test reading a kit file names it by key, `<package>/<subpath>`
 (`kitFile`, `readKitFile`, `kitFiles` in `packages/kit-tools/src/repository/kit-files.mjs`), never a computed path.
 

@@ -21,8 +21,8 @@ Units and the app can now give the side nav live counts, section headings, a gro
 
 ## How to apply
 
-- Take the kit packages (`packages/kit-ui`, `packages/kit-sdk`): sealed, replaced whole.
-- An app that edited `SideNav.tsx`, `UserMenu.tsx` or `useNavBadges` to add a count, a heading, rows or a menu link: give the package edit back (`pnpm kit:own kit-ui release`) and declare the same as data — `navBadges` + `badgeKey` on the unit, `section` / `action` / `rows` on the group, `userMenu` on the unit or `createKitUi({ userMenu })` in `apps/web/src/ui/kit.ts`.
+- Take the kit packages (`packages/kit-ui`, `packages/kit-sdk`).
+- An app that edited `SideNav.tsx`, `UserMenu.tsx` or `useNavBadges` to add a count, a heading, rows or a menu link: put the package files back to the release's and declare the same as data — `navBadges` + `badgeKey` on the unit, `section` / `action` / `rows` on the group, `userMenu` on the unit or `createKitUi({ userMenu })` in `apps/web/src/ui/kit.ts`.
 - Take `apps/web/src/example-hr/ui/index.ts`, `apps/web/src/example-sales/ui/index.ts`, `apps/web/src/example-sales/ui/pages/LeadsPage.tsx` and the example tests only if the copy keeps the examples.
 
 ## Conflicts to expect

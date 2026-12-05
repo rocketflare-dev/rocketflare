@@ -12,7 +12,7 @@ pnpm --filter @rocketflare/cli typecheck · test · build   # vitest node env, n
 
 ## Layout
 
-The framework and every kit command are the sealed package `@rocketflare/kit-cli`
+The framework and every kit command are the kit package `@rocketflare/kit-cli`
 (`packages/kit-cli/README.md`: the context, config file, API client, login handoff, route calls,
 errors, output, and one `run<Command>` per command). What is here is the app's:
 

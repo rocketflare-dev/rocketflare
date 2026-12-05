@@ -400,7 +400,7 @@ unit and the supplement, and none of them is applied. `runMigrations({ schema: f
 
 - **Supplement or migration?** The app's own objects (its domains', any one-off backfill or data
   fix) are a custom migration in the app's journal: `pnpm db:generate --custom`, edited before it
-  is applied. A kit package (and, later, a sealed plugin engine) ships no migration, so an object it
+  is applied. A kit package (and a plugin engine) ships no migration, so an object it
   needs that `db:generate` cannot write is a supplement: an extension, a function, a trigger, a
   view, a grant, a cross-package constraint.
 - **Idempotent, in both senses:** running it again on a database that has its object changes

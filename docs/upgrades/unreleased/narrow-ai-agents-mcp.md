@@ -24,11 +24,11 @@ Kit-ai, kit-agents and kit-mcp stop exporting 186 names their public modules exp
   - an old form with no actor → its `…As` form beside it (`setAutonomyLimitAs`, `removeBudgetOverrideAs`, `exportEvalCaseAs`, `recordFeedbackAs`, `listFeedbackAs`, `getTraceAs`, `listTracesAs`…), passing the route's `auth`;
   - a built-in tool or its constant from `services/ai/tools` → the tool's own module (`services/ai/tools/get-document.ts`, `search-knowledge.ts`, `list-documents.ts`, `egress-required.ts`, `surfaces.ts`); app code that only needs the tools calls `toolsFor(surface, ctx)` or `buildAgentTools(ctx)`;
   - `MarkdownDocumentInput` / `MarkdownConversion` → `packages/kit-core/src/platform/types.ts`;
-  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a recorded patch (`pnpm kit:own <package> patch`; `localEdits` on 0.x).
+  - any other name, the first answer that fits: a re-export → import it from the module that declares it; a type alias of a zod schema or a route contract → `z.infer<typeof schema>`, or the contract's `RouteResponse<typeof route>` / `RouteBody<typeof route>`; any other type → type the value where it is used (never `Parameters<typeof fn>`, which moves when the function does); a module's own helper → copy it into the copy's own code, or keep `export` on it in the kit file as a direct edit to that file (`localEdits` on 0.x).
 
 ## Conflicts to expect
 
-- A copy that edited one of these files (recorded in its 0.x `localEdits`; a 1.0 app records such an edit as a patch, `pnpm kit:own <package> patch`) → conflicts on `export` keywords and import lines → keep the copy's edit and take the dropped `export` unless the copy's own code imports that name; then keep it exported and say so in the entry.
+- A copy that edited one of these files (recorded in its 0.x `localEdits`; in a 1.0 app, an edit made directly to the package file) → conflicts on `export` keywords and import lines → keep the copy's edit and take the dropped `export` unless the copy's own code imports that name; then keep it exported and say so in the entry.
 - A copy whose code imported a removed name → no patch conflict, a typecheck error → the replacements above.
 
 ## Verify

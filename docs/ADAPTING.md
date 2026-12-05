@@ -31,9 +31,10 @@ only invites merge conflicts with a kit that will keep evolving independently.
 **Detached is not frozen.** `.rocketflare.json` at the root records which kit version and commit this
 copy came from, and `/rf-adapt` writes your names into it; the rename also writes
 `.rocketflare.lock.json`, the hashes of what the app was born with. Later, `/rf-upgrade` (or `pnpm
-kit:upgrade`) replaces the sealed packages with the next release's, replaces each scaffold file you
-have not changed, and leaves every file you changed or deleted alone, with the kit's diff in its
-report. It never merges, and never adds back an example you removed, so delete freely in §2 below
+kit:upgrade`) merges the next release into the kit packages (a file you edited is merged three
+ways; one that conflicts keeps your version and is listed for you to settle), replaces each
+scaffold file you have not changed, and leaves every scaffold file you changed or deleted alone,
+with the kit's diff in its report. It never merges scaffold, and never adds back an example you removed, so delete freely in §2 below
 (`docs/CONCEPTS.md` §13). A hook, workflow or script you have not changed is replaced like any
 other file and then runs on its own trigger, so the plan lists those first: read them before
 `--apply`. A release is checked whole, but releases are not signed yet: the plan names the commit
@@ -41,12 +42,12 @@ whose code runs.
 
 Keep `.rocketflare.json` and `.rocketflare.lock.json`. Deleting either costs you the upgrade path.
 
-**Examples, scaffold and sealed packages.** Three words for what the kit gives you. **Examples**
+**Examples, scaffold and kit packages.** Three words for what the kit gives you. **Examples**
 are demo content you delete or replace: the example domains, the example agents and CLI commands,
 the reference plugin `example-feature`, and a plugin's sample data. `pnpm examples remove` takes
 them out (§2). The **scaffold** is the routes, pages and assembly files (`src/kit.ts`,
-`api/index.ts`, `App.tsx`): yours to keep and edit. The **sealed packages** (`packages/kit-*`) are
-the kit's code: you use them, and change them only through `pnpm kit:own` (§3).
+`api/index.ts`, `App.tsx`): yours to keep and edit. The **kit packages** (`packages/kit-*`) are
+the kit's code: you use them, and edit them only when no seam carries the change (§3).
 `docs/CONCEPTS.md` §13 defines all three.
 
 ## 1. Rename (exact find/replace targets)
@@ -59,7 +60,7 @@ Pick an app slug (`myapp`, lowercase, digits, hyphens; starts with a letter), a 
 without `--dry-run`, performs the mechanical rows below in one pass and reports the careful ones —
 `.claude/skills/rf-adapt/checklist.md` walks those six, lettered (a)–(f) as in the **Script** column.
 The script walks every text file git knows about (tracked and untracked, `.gitignore` honoured;
-the sealed packages (`packages/kit-*`, which keep the kit's names), `pnpm-lock.yaml`, `LICENSE`,
+the kit packages (`packages/kit-*`, which keep the kit's names), `pnpm-lock.yaml`, `LICENSE`,
 `CONTRIBUTING.md`, `CODE_OF_CONDUCT.md`, `SECURITY.md`, the two svgs, the tool itself, its test and
 the adapt skill are skipped; the `rocketflare-dev` org and every
 `rocketflare-dev/<repo>` — the kit's origin, its plugins, the neon-proxy image, the reusable plugin
@@ -83,7 +84,7 @@ or nothing resolves.
 | Token | Where | Replace with | Script |
 |---|---|---|---|
 | `@rocketflare/web`, `@rocketflare/cli` | the `name` field of `apps/web/package.json`, `apps/cli/package.json`; the root `package.json` scripts (`--filter @rocketflare/web`, `--filter @rocketflare/cli`); `.github/workflows/deploy.yml` (`--filter @rocketflare/web`); `CLAUDE.md`, `docs/*.md`, `.claude/rules/kit/*.md` | `@myapp/web`, `@myapp/cli` — then `pnpm install` (relinks the workspace) | automatic (`scope`) |
-| `@rocketflare/kit-*`, `@rocketflare/shared` | the twelve sealed packages, and the contracts package every one of them imports | keep: a sealed package is the same bytes in every app (`pnpm kit:verify`), so it and the package it imports keep the kit's scope | never renamed (`SEALED_PACKAGE_PATH`, `KIT.fixedPatterns`) |
+| `@rocketflare/kit-*`, `@rocketflare/shared` | the twelve kit packages, and the contracts package every one of them imports | keep: a kit package keeps the kit's names in every app, so an upgrade can merge it, and so does the package it imports | never renamed (`SEALED_PACKAGE_PATH`, `KIT.fixedPatterns`) |
 | `rocketflare` (root package name) | root `package.json` `name` | `myapp` | automatic (`bare`) |
 | `rocketflare_` (API key prefix, separator included — keys are `rocketflare_<43 chars>`) | nowhere as a literal: the server derives it from `APP_SLUG` (`apiKeyPrefix(cfg)`, `<snake>_`, in `packages/kit-core/src/crypto/internal/hash.ts`; the stored handle is that prefix and 8 more); the CLI's `apiKeyPrefix` in the `NAMES` literal of `apps/cli/src/cli.ts` (its masked form is that prefix and 4 more); the `rocketflare_…` literal in `apps/web/tests/ui/api-keys.test.tsx` (the kit packages' tests read the prefix from config) | `myapp_` — existing keys keep working (they are verified by hash) | automatic — `src/brand.ts` `slug` is written, the CLI literal translated (`snake`) and checked, reported as (a) |
 | `rocketflare` (CLI bin) | `apps/cli/package.json` `bin` key; `bin` in the `NAMES` literal of `apps/cli/src/cli.ts` (the command name, the hints, the User-Agent); the `pnpm cli` examples in `SETUP.md`, `README.md`, `docs/CONCEPTS.md` | `myapp` — users type `myapp login` | automatic (`bare`), checked as (a) |
@@ -108,7 +109,7 @@ or nothing resolves.
 
 Then, from the root: `pnpm install && pnpm gate`. The
 parity test will tell you if the two tomls drifted during the rename, and the gate's first step,
-`pnpm kit:verify`, if a sealed package was touched. Keep `packages/shared` **private**
+`pnpm kit:verify`, lists any kit package file the rename touched. Keep `packages/shared` **private**
 (`"private": true`, no `publishConfig`).
 
 ## 2. Delete once you have real ones
@@ -236,37 +237,26 @@ domains share"). An app-owned plugin you built before domains existed can stay a
 The layer walk is the same whichever it is; what changes is where the line goes. The contract comes
 first and lives in the shared package, so the API, the UI and the CLI parse one schema.
 
-**The kit's code is sealed.** It lives in the `packages/kit-*` packages (each explains itself in
+**The kit's code is in packages.** It lives in the `packages/kit-*` packages (each explains itself in
 its `README.md`): your app imports their public subpaths (`@rocketflare/kit-core/org/members`,
-never a path with `/internal/`), never edits them, and an upgrade replaces them whole. Where the
+never a path with `/internal/`), and an upgrade merges the next release into them. Where the
 Core column below names a package file, that is the kit's own list, shown so you know where the
 kit's entries live: your app adds its entry through the unit slot on the right (a domain) or
 through the app's scaffold files the column names (`apps/web/src/kit.ts`, `api/index.ts`,
 `App.tsx`, `cli.ts`…).
 
-**When the kit's behaviour must change**, take the first of four levels that works
-(`docs/CONCEPTS.md` §13):
-
-1. **Use** the public API: a slot, a public subpath, a config var, a theme token. Nothing to keep.
-2. **Copy one file out**: `pnpm kit:own <package>/<file> copy-out` copies one public module into
-   your app and points your importers at it (one that imports it through a package barrel is
-   named in the plan, to repoint by hand). The package stays sealed.
-3. **Patch** the package: `pnpm kit:own <package> patch --reason "…"` opens it, you edit, then
-   `pnpm kit:own <package> patch --save` keeps the diff in `patches/<package>.patch`. An upgrade
-   applies it again, following the release's own edits; if the release changed the lines it
-   touches, the upgrade refuses and names three ways out. `--kind fix` marks a kit bug, worth
-   reporting upstream.
-4. **Eject** the package: `pnpm kit:own <package> eject --reason "…"`. It is yours from then on and
-   upgrades leave it alone.
-
-Each command prints its plan and writes nothing; add `--apply` to carry it out.
-`pnpm kit:own <piece> release` gives a piece back; `--discard` drops the edits it holds.
+**When the kit's behaviour must change** (`docs/CONCEPTS.md` §13.3): use the public API first (a
+slot, a public subpath, a config var, a theme token) or change the scaffold that calls it. When
+neither carries the change, edit the package file directly. Nothing to record: `pnpm kit:verify`
+lists it, the package's own tests run with `TEST_KIT_PACKAGES=<id> pnpm test`, and every
+`pnpm kit:upgrade` merges the release's changes into it (a conflict keeps your file and is listed
+for you to settle). A kit bug is worth reporting upstream.
 
 | Layer | Core location | The unit slot (a domain or a plugin) |
 |---|---|---|
 | contract | `packages/shared/src/<feature>.ts` | `packages/shared/src/plugins/<id>/index.ts` |
 | job types | `CORE_JOB_VARIANTS` (`packages/kit-contracts/src/registry/jobs.ts`, composed in `packages/shared/src/jobs.ts`) | `SharedPlugin.jobs` |
-| CASL subject | `CORE_SUBJECTS` (`packages/kit-contracts/src/registry/permissions.ts`) + a cell per role in `kitRoles` (`packages/kit-core/src/permissions/roles.ts`): sealed, so an app's subject is a domain's | `SharedPlugin.subjects` + `ServerPlugin.grants` (keyed by role) |
+| CASL subject | `CORE_SUBJECTS` (`packages/kit-contracts/src/registry/permissions.ts`) + a cell per role in `kitRoles` (`packages/kit-core/src/permissions/roles.ts`): the kit's, so an app's subject is a domain's | `SharedPlugin.subjects` + `ServerPlugin.grants` (keyed by role) |
 | what a role may do; a new role | the app's own: cells and properties in `apps/web/src/kit.ts` (`kit.roles`), roles in `APP_ROLES` (`packages/shared/src/units.ts`) — `docs/ROLES.md` | a domain's `grants` may name an added role; a plugin's reach it through `unitGrantsAs` |
 | feature flag | `CORE_FEATURES` / `CORE_FEATURE_FLAGS` (`packages/kit-contracts/src/registry/features.ts`, composed in `packages/shared/src/features.ts`) | `SharedPlugin.features` |
 | `[vars]` | each package's slice (`packages/kit-core/src/config.ts`, `packages/kit-{ai,agents,mcp}/src/config.ts`), composed in `apps/web/src/config.ts`; the app's own in its `appConfig` there | `SharedPlugin.config` (a zod raw shape) |
@@ -300,7 +290,7 @@ Written into the app's scaffold rather than a domain (only where no domain fits)
    `pnpm db:generate`; read the SQL; `pnpm db:migrate`.
 3. **Route** — `apps/web/src/api/routes/<feature>.ts` via `createRouter()`, `validate()` with the
    shared schema, `withAuthAndDb`, `guardPermission` with a CASL subject the app declares (a domain's `subjects` and `grants`;
-   `kitRoles` in `packages/kit-core/src/permissions/roles.ts` is sealed, see
+   `kitRoles` in `packages/kit-core/src/permissions/roles.ts` is the kit's, see
    `packages/kit-core/README.md`); mount in `api/index.ts` behind `authMiddleware`. Test in
    `apps/web/tests/api/<feature>.test.ts` with the tenant-isolation assertion.
 4. **Hook** — `use<Feature>.ts` beside the page: `queryOptions` + mutations keyed from
@@ -444,8 +434,8 @@ fact-table registry too — freshness flags `stale` at 2× that interval, so a s
 old interval reports stale between runs. Local trigger:
 `curl "http://localhost:3001/cdn-cgi/local/scheduled?cron=<expression, + for spaces>"`.
 
-**Adding a chat/embeddings provider** (D17) is a kit change: the files are in the sealed
-`kit-ai` package, so in an app it is a recorded patch (`pnpm kit:own kit-ai patch --reason "…"`, worth raising upstream). Append the value to `AI_PROVIDERS` in
+**Adding a chat/embeddings provider** (D17) is a kit change: the files are in the
+`kit-ai` package, so in an app it is an edit to that package's files, which every upgrade merges (worth raising upstream). Append the value to `AI_PROVIDERS` in
 `packages/shared/src/ai/config.ts` (LAST — the DB column is a text enum, so no migration; mirror it in
 `AI_PROVIDER_VALUES` in `packages/kit-ai/src/models/tables/ai-configs.ts`) and a `DEFAULT_MODELS` entry → a
 `PROVIDERS` row in `packages/kit-ai/src/models/providers.ts` (`scopes` = the adapters you ship,
@@ -471,7 +461,7 @@ expectations. Do it before the first production migration if you can.
 
 **Adding a job type** (D7). An app's job type is a domain's: `jobs` in its shared half and
 `jobHandlers` on `defineDomain`, which is checked to cover exactly the variants it declared. The
-kit's own follow the same shape, in the sealed packages: payload schema + ONE variant in
+kit's own follow the same shape, in the kit packages: payload schema + ONE variant in
 `CORE_JOB_VARIANTS` (`packages/kit-contracts/src/registry/jobs.ts`, composed with the units' in
 `packages/shared/src/jobs.ts` — both unions, `JobType` and `JOB_TYPES` are derived from that list)
 → a handler in the package area that owns the job, named after its type
@@ -486,7 +476,7 @@ schema — in-flight messages of the old type must still parse. In a plugin it i
 (namespace the `type` with the plugin's id) and `ServerPlugin.jobHandlers`, which is checked to
 cover exactly the variants that plugin declared.
 
-**Adding a file scope** (D23) is a kit change (in an app, a recorded patch on `kit-core`, `pnpm kit:own kit-core patch --reason "…"`, plus the `packages/shared` edit): add it to `FILE_SCOPES` in `packages/shared/src/files.ts` AND the
+**Adding a file scope** (D23) is a kit change (in an app, an edit to `kit-core`'s file, plus the `packages/shared` edit): add it to `FILE_SCOPES` in `packages/shared/src/files.ts` AND the
 mirrored `FILE_SCOPES` in `packages/kit-core/src/files/internal/tables/files.ts` (a `text` enum — no migration for a new
 value, but `pnpm db:generate` should produce nothing), then give it a rule in `checkContentType`
 in `apps/web/src/api/routes/files.ts` if it needs a MIME allowlist like `avatars`. Per-scope size

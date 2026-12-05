@@ -29,7 +29,7 @@ Kit-agents' and kit-mcp's functions take their packages' views of the database a
 
 ## Conflicts to expect
 
-- A kit-agents or kit-mcp file the copy edited (recorded in its 0.x `localEdits`; a 1.0 app records such an edit as a patch, `pnpm kit:own <package> patch`) → conflicts on its signature and import lines → keep the copy's edit and take the kit's parameter types; where the copy's own code in that file passes the handle to a function of its own typed `Database`, wrap it in `asAppDatabase(...)`, never a cast.
+- A kit-agents or kit-mcp file the copy edited (recorded in its 0.x `localEdits`; in a 1.0 app, an edit made directly to the package file) → conflicts on its signature and import lines → keep the copy's edit and take the kit's parameter types; where the copy's own code in that file passes the handle to a function of its own typed `Database`, wrap it in `asAppDatabase(...)`, never a cast.
 - A copy's agent or tool reading `ctx.db` → nothing: the context it receives is still the app's `Database`.
 - A copy that edited `runSpend`'s query in `services/ai/usage.ts` → conflicts there → move the edit to `runTreeIds` / `agentRunIds` in `services/agents/run-spend.ts`.
 

@@ -27,7 +27,7 @@ The test kit's fixtures, the seed's helpers, the eval kit, the Cloudflare platfo
 
 ## Conflicts to expect
 
-- A copy that edited one of these files (recorded in its 0.x `localEdits`; a 1.0 app records such an edit as a patch, `pnpm kit:own <package> patch`) → conflicts on its signature and import lines → keep the copy's edit and take the kit's parameter types; where the copy's code there hands the handle to a function of its own typed `Database`, keep that function on `Database` or wrap the call in `asAppDatabase(...)`, never a cast.
+- A copy that edited one of these files (recorded in its 0.x `localEdits`; in a 1.0 app, an edit made directly to the package file) → conflicts on its signature and import lines → keep the copy's edit and take the kit's parameter types; where the copy's code there hands the handle to a function of its own typed `Database`, keep that function on `Database` or wrap the call in `asAppDatabase(...)`, never a cast.
 - A copy whose own test helper wraps a kit fixture and declares `db: Database` → nothing: the app's database still fits.
 
 ## Verify

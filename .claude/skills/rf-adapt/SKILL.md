@@ -63,15 +63,15 @@ node packages/kit-tools/bin/rename.mjs $ARGUMENTS
 
 Use a 10-minute timeout: the script runs `pnpm install` (relinks `@<slug>/*`, rewrites the
 lockfile), `node packages/kit-tools/bin/plugin-api-doc.mjs` and `pnpm lint:fix` (the new name re-wraps some
-lines) at the end, then writes `.rocketflare.lock.json` (the sealed packages as shipped, every
+lines) at the end, then writes `.rocketflare.lock.json` (the kit packages as shipped, every
 other file as born). Expect `wrote N files.`, the install and biome output, then the verify line.
 If `pnpm install` fails (offline), re-run with `--skip-install` and tell the user to run
 `pnpm install && node packages/kit-tools/bin/plugin-api-doc.mjs && pnpm lint:fix && node
 packages/kit-tools/bin/rename.mjs --lock` later.
 
-The rename never touches `packages/kit-*`. Those are the sealed packages: every app holds the
+The rename never touches `packages/kit-*`. Those are the kit packages: every app starts with the
 release's bytes under the kit's names (`@rocketflare/kit-*`, `@rocketflare/shared`), and
-`pnpm kit:verify` checks them. It is green right after the rename.
+`pnpm kit:verify` lists any file the app later edits. It lists none right after the rename.
 
 ## 4. Walk the checklist
 
@@ -94,14 +94,15 @@ pnpm gate
 `pnpm gate` runs `kit:verify`, lint, typecheck, test and build, and starts the test database itself
 (Docker must be running). Expect every step green, including
 `tests/config/wrangler-parity.test.ts` (staging suffixes) and `tests/ui/contrast.test.ts` (if the
-colour changed). The kit's names stay in the sealed packages and in imports of them
+colour changed). The kit's names stay in the kit packages and in imports of them
 (`@rocketflare/kit-*`, `@rocketflare/shared`); any other `@rocketflare/` left in `apps/` is a
 name the pass could not see:
 `grep -rn "@rocketflare/" apps --include=*.ts --include=*.tsx | grep -v "@rocketflare/kit-\|@rocketflare/shared"`
 should be empty.
 
-Never edit a file under `packages/kit-*` to finish the rename. To change kit behaviour, use one of
-the four levels in `docs/CONCEPTS.md` §13 (the public API, `pnpm kit:own` copy-out, patch, eject).
+Never edit a file under `packages/kit-*` to finish the rename. To change kit behaviour later,
+`docs/CONCEPTS.md` §13.3: the public API or the scaffold first, an edit to the package file when
+neither carries it.
 
 Then `git diff --stat` and commit: `git commit -am "Rename to <slug>"`.
 

@@ -499,7 +499,7 @@ All steps run at the repository root; the root scripts fan out with `pnpm -r` / 
                                         │               → CI plugin list (no database)
                                         ├─ renamed    → rename to `my-app`, commit → pnpm gate
                                         ├─ examples-removed → the same, every example removed
-                                        ├─ exit       → the same, every package ejected
+                                        ├─ exit       → the same, a kit-core file edited
                                         └─ plugins    → plugin add each `defaultPlugins` +
                                                           `.github/ci-plugins.json` entry at its ref
                                                         → db:generate → db:migrate:ci

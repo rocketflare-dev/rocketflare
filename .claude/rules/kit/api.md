@@ -143,7 +143,7 @@ schema })`) and the CLI (the one fetch site is `packages/kit-cli/src/api.ts`): s
 command. Never a response type in a route file. `packages/shared` is **private** and never imports
 `apps/web` or `apps/cli`.
 
-**A route a sealed client calls has a route contract** (`packages/kit-contracts/src/routes/<area>.ts`, `defineRoute`), and its conformance suite (`packages/kit-testkit/src/conformance/routes/<area>.ts`) holds
+**A route a kit client calls has a route contract** (`packages/kit-contracts/src/routes/<area>.ts`, `defineRoute`), and its conformance suite (`packages/kit-testkit/src/conformance/routes/<area>.ts`) holds
 the route to it: the answer parses, each declared error has its status and code, a signed-in route
 refuses no credentials. The route keeps its own path string; adopting the contract is two lines:
 `validate('query', listMembersRoute.query)` and `c.json(body satisfies RouteResponse<typeof

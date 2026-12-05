@@ -14,7 +14,7 @@ manual: false
 - A package file that differs from the release is `edited`, `removed` or `added`; a file `.rocketflare.lock.json` `held` names is `held`, listed apart with its `base` and `reason`.
 - Exit codes: 0 clean or differences reported, 1 differences under `--strict`, 2 cannot verify.
 - Dependency drift is a line in the report, never a difference.
-- The report names no `kit:own` command: it says `pnpm kit:upgrade` merges each edited file, and names `TEST_KIT_PACKAGES=<ids> pnpm test` for the edited packages' own tests.
+- The report names no command to take a package: it says `pnpm kit:upgrade` merges each edited file, and names `TEST_KIT_PACKAGES=<ids> pnpm test` for the edited packages' own tests.
 - `--json` report format 2: difference kinds `changed`, `missing`, `extra` are now `edited`, `removed`, `added`, plus `held`; the report gains `held` and `strict`.
 - `pnpm gate` runs `pnpm kit:verify --strict` in the kit repository (`.rocketflare.json` `app: null`) and `pnpm kit:verify` in an app.
 

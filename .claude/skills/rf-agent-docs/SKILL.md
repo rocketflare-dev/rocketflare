@@ -42,8 +42,8 @@ rule and skill the findings touch. **Fix only files this checkout owns**: in a c
 `CLAUDE.md` files, `.claude/rules/app/`, its own skills and `docs/app/` (an addition to a kit
 `rf-*` skill goes in `docs/app/skills/<skill>.md`, which the skill reads) — never a kit-owned file
 (a changed one stops taking the kit's updates: the upgrade leaves it alone with the kit's diff,
-`docs/CONCEPTS.md` §13), and never a `README.md` or `CLAUDE.md` under `packages/kit-*` (sealed:
-`pnpm kit:verify` fails on the edit); in the kit, the `KIT.md` files. Check, in
+`docs/CONCEPTS.md` §13), and never a `README.md` or `CLAUDE.md` under `packages/kit-*` (the kit's
+package docs, replaced on upgrade); in the kit, the `KIT.md` files. Check, in
 this order — the first three break agents, the rest cost them:
 
 1. **It loads where it is needed.** Nested `CLAUDE.md` loads only when the agent touches that

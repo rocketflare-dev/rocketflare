@@ -8,7 +8,7 @@ instructions, and the upgrader reads their frontmatter.
 They exist because a copy of the kit is detached and renamed, so it can never merge from upstream.
 In the 0.x line `pnpm kit:upgrade` replays a translated, filtered kit diff into a copy, and these
 notes tell it, and the agent driving it, what a release did and what it must not do. From 1.0 the
-upgrader replaces sealed packages and untouched scaffold files whole, and the notes carry what a
+upgrader merges package files and replaces untouched scaffold files whole, and the notes carry what a
 person must still do (below).
 
 ## What the 1.x upgrader reads
@@ -24,12 +24,10 @@ never from the app's own `docs/upgrades/`:
   code spans holding a `/`, `{a,b}` expanded) is a file this upgrade replaced or added whole, or a
   package it replaced, is listed apart as done; the rest are numbered for the person. So name the
   files a step is about by their full path, and write the steps a person or agent takes that the
-  upgrader does not: it already replaces the packages, re-applies patches, adds and replaces
+  upgrader does not: it already merges the packages, adds and replaces
   untouched scaffold files, regenerates the generated files and writes the migration.
-- A note that names a patch file (`patches/<package>.patch`), or a file that patch changes, is
-  pointed at when that patch no longer applies: the refusal names the note and offers
-  `pnpm kit:own <package> release --discard --apply` first. A release that makes a known patch
-  unnecessary says so by path.
+- A note that names a package file an app may have edited says what changed in it, so the agent
+  settling a held file knows what the release meant.
 - **`## Conflicts to expect`** goes into the report as it is.
 - **`migrations`** is listed under "Database": the upgrader runs `drizzle-kit generate --name
   kit-<version>` and connects to no database, so a step says what the generated SQL should hold

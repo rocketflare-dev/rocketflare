@@ -27,7 +27,7 @@ Kit-ai's functions take kit-ai's own views of the database, one per context, and
 
 ## Conflicts to expect
 
-- A kit-ai service file the copy edited (recorded in its 0.x `localEdits`; a 1.0 app records such an edit as a patch, `pnpm kit:own <package> patch`) → conflicts on its signature and import lines → keep the copy's edit and take the kit's parameter types; where the copy's own code in that file passes the handle to a function of its own typed `Database`, wrap it in `asAppDatabase(...)`, never a cast.
+- A kit-ai service file the copy edited (recorded in its 0.x `localEdits`; in a 1.0 app, an edit made directly to the package file) → conflicts on its signature and import lines → keep the copy's edit and take the kit's parameter types; where the copy's own code in that file passes the handle to a function of its own typed `Database`, wrap it in `asAppDatabase(...)`, never a cast.
 - A copy whose own kit-ai edit reads a table of a higher context through `db.query` (a knowledge table from an inference file) → a type error after the merge → take the higher context's view only if the file sits in that context; otherwise read through a function of the higher context, which is the dependency the contexts exist to keep visible.
 - A copy that implemented one of kit-ai's scope interfaces by hand → nothing: the narrower field type accepts its `Database`.
 

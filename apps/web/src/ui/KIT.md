@@ -7,9 +7,9 @@ streaming, guards, bundle rules, tests) are `.claude/rules/kit/ui.md`, loaded wi
 ## Read before editing
 
 - The kit's UI blocks this app's pages compose (the shell components, guards, hooks, the API and
-  stream clients, navigation, display helpers, the stylesheet) are the sealed package
+  stream clients, navigation, display helpers, the stylesheet) are the kit package
   `@rocketflare/kit-ui`: `packages/kit-ui/README.md` says what each folder holds and where a new
-  block goes. An app does not edit it; it composes it.
+  block goes. An app composes it, and edits it only when no seam fits (`docs/CONCEPTS.md` §13.3).
 - The run page, timeline, action panel, agent forms/outputs, `useAgents` / `useRunStream` /
   `useNavBadges` → `pages/agents/CLAUDE.md`
 - Knowledge list, document viewer, search, `Provenance` / `DocumentCard` / `DocumentLink`, `useDocuments` →

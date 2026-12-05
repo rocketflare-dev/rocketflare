@@ -24,14 +24,14 @@ re-check (it caches a day).
 
 ```
 git status --short
-node -e "const m=require('./.rocketflare.json');console.log(m.kit.version, m.kit.commit, Object.keys(m.ownership??{}).join(' ')||'(owns nothing)')"
+node -e "const m=require('./.rocketflare.json');console.log(m.kit.version, m.kit.commit)"
 pnpm kit:verify
 pnpm plugin list
 ```
 
-Expect a clean tree, the kit version, what the app owns, the `kit:verify` report (clean, or the
-package files the app edited and any held from the last upgrade), and the installed plugins. Tell
-the person all four before planning.
+Expect a clean tree, the kit version and commit, the `kit:verify` report (clean, or the package
+files the app edited and any held from the last upgrade), and the installed plugins. Tell the
+person all three before planning.
 
 - **Below 1.0.0** (`kit.version` 0.x): stop. A 0.x app does not upgrade to 1.0: it **replants**
   (a new 1.0 app, the old app's own code carried in). The app's own `pnpm kit:upgrade --to 1.0.0`
@@ -41,6 +41,9 @@ the person all four before planning.
   release, which the app may still take.
 - **No `.rocketflare.lock.json`**: the app was not born from a 1.x release, and `kit:upgrade`
   refuses. Same answer as 0.x.
+- **A `patches` folder** (an app from before the ownership records were removed): its patched
+  files are already edits on disk, which the upgrade merges. Delete the folder in a commit of its
+  own; the upgrade drops the old `ownership` and `overrides` keys from `.rocketflare.json` itself.
 - **A dirty tree**: ask them to commit or stash first. The undo of an upgrade is git, so
   `kit:upgrade` refuses a dirty tree, even to plan.
 - **`kit:verify` lists edited or held files**: nothing to fix first. The upgrade merges each
@@ -74,7 +77,7 @@ it. Tell the person the commit, and that the plan they are about to read was mad
 
 **A refusal** prints `kit:upgrade: refused: <reason>`, the ways out, and `Nothing was written.`
 Exit 1. These are every refusal the code can print, in the order it checks, each with its way out.
-Never work around one by editing a record, the lock, `release.json` or a `.patch` file by hand.
+Never work around one by editing a record, the lock or `release.json` by hand.
 
 *Before the fetch* (the app's own upgrader, `upgrade-run.mjs`):
 
@@ -90,8 +93,6 @@ Never work around one by editing a record, the lock, `release.json` or a `.patch
 | `<root> is not a git checkout` | upgrade inside the app's git checkout: git is the undo |
 | `the git tree is not clean` | commit or stash (`git stash -u`), run again |
 | `.upgrade/ is not ignored by git` | add `.upgrade/` to `.gitignore`, commit, run again |
-| `` `ownership` or `overrides` is malformed `` | fix the record it names (`docs/CONCEPTS.md` §13.3); never guess |
-| `kit-tools is ejected` | the app owns its upgrader. `pnpm kit:own kit-tools release --apply` gives it back if it is still the release's; otherwise upgrade by hand from the porting notes |
 | `` `kit.repo` is not set `` | set it to the kit's repository, or pass `--repo <path|url>` for this run |
 | `cannot read the kit's repository …: cannot clone` / `cannot reach` | the network or credentials (`git ls-remote <kit.repo>` shows which); a cached mirror is used when a fetch fails |
 | `… .upgrade/kit.git points at <url>, not <kit.repo> — delete it and re-run` | `kit.repo` changed: `rm -rf .upgrade/kit.git`, run again |
@@ -106,8 +107,7 @@ Never work around one by editing a record, the lock, `release.json` or a `.patch
 | `release X.Y.Z does not match its own release.json` (a file missing, changed or extra, a digest, another version's manifest, two paths that differ only by case) | stop: the download is not what the release says it is |
 | `release X.Y.Z as fetched is not the release this app's lock records` | compare `git log` of `packages/kit-tools/release.json` and the lock; if the tag moved upstream, ask the kit's maintainers |
 
-*At the hand-over* (a patched kit-tools whose patch does not apply to the release's is not a
-refusal: it is said, and the release's upgrader runs as released):
+*At the hand-over* (the release's own upgrader takes the run):
 
 | Refusal | What to do |
 | --- | --- |
@@ -121,7 +121,6 @@ refusal: it is said, and the release's upgrader runs as released):
 | --- | --- |
 | `app`: the record or the lock again (as above), or `` `app` cannot be read `` | as above; `app` holds the names the rename used |
 | `release`: `a release manifest cannot be read` | stop: tell the person |
-| `ownership`: malformed | as above |
 | `plugin-clash`: `release X.Y.Z ships packages/plugin-<id>, the folder of the installed plugin <id>` | the release took over a plugin's folder name: stop, tell the person and the kit; `pnpm plugin remove <id>` first only if the person chooses to drop the plugin |
 | `case-rename`: `release X.Y.Z renames files by case only` | stay on this release and tell the kit: git on macOS or Windows records such a rename as no change |
 | `path`: `<path> passes through the symlink <dir>`, `needs <dir> to be a folder, and the app has a file there`, `is a folder in the app`, or a path rule (`..`, `.git`, absolute) | the app has a link, a file or a folder where the release writes: move or remove it in a commit of its own, then run again |
@@ -137,8 +136,7 @@ write is not a refusal: the run stops, the report's "Where it got to" says how f
 undo is git (step 3).
 
 **Not refusals** (each is an item in `report.json` `items`, and the upgrade goes ahead): a kit
-package file the app edited (merged; a conflict is held), a patch that no longer applies (its
-package's files merged instead), an installed plugin that does not fit the release (`kind:
+package file the app edited (merged; a conflict is held), an installed plugin that does not fit the release (`kind:
 'plugin'`, the members named, the ways: `pnpm plugin upgrade <id>`, fix it, or `pnpm plugin remove
 <id>`; ask the person which), a package the release removes while the app changed some of its
 files (those are kept).
@@ -168,13 +166,11 @@ kept, then scaffold diffs, then the rest. The sections that matter most:
   workflow at the next push): open each with the person in `.upgrade/<version>/tree/` and say what
   it will run. One *left alone* keeps the app's; its diff is the kit's change.
 
-- **Kit packages** and **Patched packages**. A file the app had not changed is the release's;
-  one it changed was merged with the release's change (listed as merged). A saved patch is not
-  re-applied: the app's files already hold it, so they are merged like any other edit, and the
-  patch file is left as it was (it no longer describes the package).
+- **Kit packages**. A file the app had not changed is the release's; one it changed was merged
+  with the release's change (listed as merged).
 - **Scaffold files replaced / added / removed**: files the app never changed. Nothing to do.
-- **Scaffold files the app changed (left alone)**, **the app's own since birth**, **the app
-  deleted**, **Ejected packages** and **Copied-out files whose original changed**: each names a
+- **Scaffold files the app changed (left alone)**, **the app's own since birth** and **the app
+  deleted**: each names a
   diff under `.upgrade/<version>/diffs/`. These are the person's decisions (step 4).
 - **New files skipped**: they belong to an example or a feature the app removed, or to an example
   new in the release. Examples reach a fresh app only: never add one by hand unless asked.
@@ -219,9 +215,6 @@ before touching any of them.
   cleanly. Never delete a record by hand to make it go away: a change declined silently is lost.
 - **A scaffold file the app changed**: the kit's change between the two releases, in the app's
   names. Carry over what applies, by hand. Never copy the kit's whole file over the app's.
-- **A copied-out file whose original changed**: the same, into the app's copy.
-- **An ejected package**: the kit's diff of the package. Port what the app wants; the package is
-  the app's.
 - **A file the app deleted**: usually nothing; say what the kit changed in case it matters.
 - **A kit guidance file the app changed** (a `KIT.md`, a kit rule or skill, a kit document): left
   alone like any changed scaffold file. Better: move the app's own text into the app's file beside
@@ -289,8 +282,8 @@ End the turn with `AskUserQuestion`: **run it** (`pnpm dev`), **upgrade the plug
 
 - **Never carry a diff over without the person.** A changed scaffold file is theirs; the diff is a
   suggestion.
-- **Never edit a sealed package, `release.json`, the lock or a `.patch` file by hand.** Use
-  `pnpm kit:own`; the guard refuses the rest.
+- **Never edit `release.json` or the lock by hand**, but a held file's `reason`. A kit package
+  file the app needs changed is edited directly; the next upgrade merges it.
 - **Never edit `kit` or `history` in `.rocketflare.json`.** The upgrade writes them.
 - **Never copy a kit migration.** `drizzle-kit generate` wrote the app's.
 - **Never write a resource id into a wrangler toml.**

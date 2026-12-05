@@ -28,10 +28,11 @@ contract → schema → route → page (→ command) loop, not a platform projec
 ## Getting started
 
 Take a copy, cut it loose from this repository's history, and make it your own. The kit's code
-comes as sealed packages (`packages/kit-*`): the same bytes in every app, used through their public
-API. Everything else is scaffold: routes, pages and wiring you rename, delete and rewrite freely.
-Cut loose is not cut off: `/rf-upgrade` replaces the sealed packages with a later release's, and
-each scaffold file you have not changed, never merges, and never brings back what you deleted.
+comes as packages (`packages/kit-*`), used through their public API and edited in place when that
+is not enough. Everything else is scaffold: routes, pages and wiring you rename, delete and rewrite freely.
+Cut loose is not cut off: `/rf-upgrade` merges a later release into the packages (your edits
+kept, a conflict held for you to settle), replaces each scaffold file you have not changed, never
+merges scaffold, and never brings back what you deleted.
 
 **Starting a new app? Paste this into Claude Code** in the folder where you keep your projects:
 
@@ -90,8 +91,8 @@ Then `pnpm gate` — `kit:verify`, lint, typecheck, test and build, the same com
 throwaway Postgres on :5433 and the Neon proxy itself, runs the suite, then proves the driver seam
 under the Neon driver. Before
 building your app, rename it: `/rf-adapt` or [`docs/ADAPTING.md`](docs/ADAPTING.md). Later,
-`/rf-upgrade` (or `pnpm kit:upgrade`) plans the next release, then applies it: the sealed packages
-replaced, untouched scaffold files replaced, every file you changed left alone with the kit's diff,
+`/rf-upgrade` (or `pnpm kit:upgrade`) plans the next release, then applies it: the kit packages
+merged, untouched scaffold files replaced, every file you changed left alone with the kit's diff,
 and first in the plan the hooks, workflows and scripts it would replace, which run on their own
 (`docs/CONCEPTS.md` §13). Releases are checked whole but not signed yet: the plan names the
 commit whose code runs. [`CHANGELOG.md`](CHANGELOG.md) is what you would be catching up on.
@@ -167,7 +168,7 @@ is the page for browsing them.
 
 ### Developer experience
 - **Contracts first** — `packages/kit-contracts` (the kit's) and `packages/shared` (the app's) hold the zod schemas the API validates with and the UI and CLI parse with; consumed as TypeScript source, no build step.
-- **Sealed packages, a scaffold you own** — `pnpm kit:verify` (the gate's first step) checks the packages are the release's bytes; when one must change, `pnpm kit:own` copies one file out, records a patch, or ejects the package, each with a reason (`docs/CONCEPTS.md` §13).
+- **Kit packages, a scaffold you own** — `pnpm kit:verify` (the gate's first step) lists the package files you edited and any an upgrade held; edit a package directly when no seam fits, and `pnpm kit:upgrade` merges the next release into it (`docs/CONCEPTS.md` §13).
 - **Two environments, one shape** — `wrangler.toml` and `wrangler.staging.toml` kept identical in everything code can observe by a parity test; account-scoped names suffixed `-staging`.
 - **Release dance** — tag = root version → staging deploys; publish the GitHub Release → production ships the same tag. Migrations run in CI against the environment's Neon branch before deploy. Or set `DEPLOYER_URL` and an external deployer ships it instead, so CI holds no Cloudflare token and no production database credential ([`docs/DEPLOYER.md`](docs/DEPLOYER.md)).
 - **Tests that mean something** — API tests drive the real Hono app against a real Postgres; queue consumers, Workflow steps, the Durable Object and cron tasks are plain functions tested directly; UI tests in jsdom; a config project checks tomls, permissions and dashboard templates with no database.
@@ -184,7 +185,7 @@ rocketflare/          workspace root: package.json (scripts delegate via pnpm -r
 ├── apps/web/         @rocketflare/web — the app's scaffold: Worker (Hono API) + React UI; wrangler*.toml, migrations/, scripts/, tests/
 ├── apps/cli/         @rocketflare/cli — `rocketflare` CLI: login, logout, whoami, status, members/keys/activity list, traces list|show, feedback list, evals promote, config
 ├── apps/evals/       @rocketflare/evals — developer-run eval suites (vitest-evals): `pnpm eval`, never part of the gate
-├── packages/kit-*/   the twelve sealed kit packages (core, ai, agents, mcp, ui, cli, tools, testkit…), each with a README
+├── packages/kit-*/   the twelve kit packages (core, ai, agents, mcp, ui, cli, tools, testkit…), each with a README
 └── packages/shared/  @rocketflare/shared — the app's PRIVATE zod contracts; consumed as TypeScript source
                       through the workspace link (no build step)
 ```

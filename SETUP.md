@@ -348,7 +348,7 @@ the kit, in an app none unless asked. `pnpm test` prints one line saying which;
 pnpm gate
 ```
 Verify: exits 0. This is the pre-commit gate for the whole workspace — `kit:verify` (the
-sealed packages are the release's bytes, `docs/CONCEPTS.md` §13), lint, typecheck, test, build, stopping at the first failure (`--keep-going` runs them all, `pnpm gate --list` shows them)
+package files the app edited, listed, `docs/CONCEPTS.md` §13), lint, typecheck, test, build, stopping at the first failure (`--keep-going` runs them all, `pnpm gate --list` shows them)
 — and the one job a copy's CI runs. `typecheck` regenerates
 `apps/web/worker-configuration.d.ts` (commit it if it changed) and `build` produces
 `apps/web/dist/{ui,api}` and `apps/cli/dist/cli.js`. The Worker bundle is large — drizzle-cube's

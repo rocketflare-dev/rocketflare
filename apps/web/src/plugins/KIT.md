@@ -1,6 +1,6 @@
 # The plugin seam
 
-A plugin is a **git repository copied into an app** (as files, or as a sealed workspace package),
+A plugin is a **git repository copied into an app** (as files, or as a workspace package),
 never from a registry; this is the contract for writing one. Design: `docs/CONCEPTS.md` §16 · importable symbols: `docs/plugin-surface.json`, by
 job in the `/rf-plugin` reference ("What you want to do") · example: `example-feature/` ·
 **`/rf-plugin`** for anything procedural (add, upgrade, remove, `check`).
@@ -26,7 +26,7 @@ host ever names a plugin.
 
 ## Engine, scaffold and the assembly
 
-A plugin is an **engine** (what every app shares; sealed once the plugin is a package) and a
+A plugin is an **engine** (what every app shares; a package once the plugin is one) and a
 **scaffold** (routes, pages, page routes, nav, Home links, settings tabs, CLI commands and their
 tests: copied into the app, then the app's). **The engine imports no scaffold file.** Composition
 runs the other way, through two scaffold files the manifest names in `scaffold.assembly`:
@@ -59,8 +59,8 @@ the kit form named). `plugin.json` moves to the package root, without `paths`, `
 **A plugin package** (`packages/plugin-<id>/`: `plugin.json` beside `package.json`): `plugin add`
 checks the release against its own `release.json`, installs the package byte for byte and its
 `scaffold/` in the app's names, and wires each barrel to the assembly file or the package subpath
-(`@rocketflare/plugin-<id>/server`). `kit:verify` holds it to its lock row: change it only through
-`kit:own plugin-<id> patch|eject`. Upgrade replaces it and treats the scaffold as `kit:upgrade` does.
+(`@rocketflare/plugin-<id>/server`). Edit it directly when no seam fits (`kit:verify` lists the
+edits); upgrade merges package files and treats the scaffold as `kit:upgrade` does.
 
 ## Plugin or app domain?
 
@@ -94,11 +94,11 @@ kit-sdk forms (the deprecated `@/plugins/api` wrappers still fill in the app's).
   so `const ctx = requestCtx(c)` leaves the row possibly undefined. **Every context carries
   `ctx.platform`** (the neutral `Platform`): its queue, store, hub, models and run engine are what
   `enqueue`, `storage()`, `nudge` and the helpers use, never `env` — `ctx.env` is for the plugin's
-  own bindings. The plugin SDK is the sealed package `@rocketflare/kit-sdk`
+  own bindings. The plugin SDK is the kit package `@rocketflare/kit-sdk`
   (`packages/kit-sdk/README.md`), which imports nothing from `@rocketflare/kit-platform-cloudflare`;
   `api/index.ts`, `api/peers.ts` and `api/ui.ts` here are the app's, over it.
 - **Members the APP writes are deprecated: call their kit-sdk forms**, imported from the package
-  (`@rocketflare/kit-sdk/<subpath>`, a declared entry). A plugin becomes a sealed package that can
+  (`@rocketflare/kit-sdk/<subpath>`, a declared entry). A plugin becomes a package that can
   import no app file, so each form takes what it needs from the context instead of the app:
   `toolCtx`, `agentCtx` (`/ai`), `publicCtx`, `memberCan` (`/public`), `identityFor`,
   `provisionFor` (`/identity`), `ingestDocument`, `ingestDocumentFile`, `deleteIngestedDocument`,

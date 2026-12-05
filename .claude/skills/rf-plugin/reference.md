@@ -86,7 +86,7 @@ signature, read the entry file (`docs/plugin-api.md` lists them).
 | Build a fake request context | `makeRequestCtx` | `@testkit/unit` |
 | Assert only your own entries in a shared registry | `expectOwnContributions` | `@testkit/unit` |
 
-**Members the app writes have kit-sdk forms; call those.** A plugin is moving to a sealed package
+**Members the app writes have kit-sdk forms; call those.** A plugin is moving to a package
 that imports no app file, so the members of `@/plugins/api` (and `peers`, `ui`) the APP defines
 are deprecated in favour of forms in `@rocketflare/kit-sdk/<subpath>` that take the context:
 `toolCtx`, `agentCtx`, `chatModelAvailable`, `listAgents(ctx)`, `listBindableAgents(ctx, event)`
