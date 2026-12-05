@@ -209,11 +209,12 @@ export interface ToolCtx {
   config: PluginConfig
   env: PluginBindings
   /**
-   * The capabilities a tool runs on, the run's own: its hosted models (`ai`) and its storage. What
-   * the kit's functions that take a context read (`searchKnowledge(ctx, …)` from a tool). Never one
-   * rebuilt from `env`.
+   * The capabilities a tool runs on, the run's own: its hosted models (`ai`), its storage, and the
+   * document converter (`converter`: PDF, Office and HTML → markdown; `null` when the deployment
+   * has none). What the kit's functions that take a context read (`searchKnowledge(ctx, …)` from a
+   * tool). Never one rebuilt from `env`.
    */
-  platform: Pick<PluginPlatform, 'ai' | 'storage'>
+  platform: Pick<PluginPlatform, 'ai' | 'storage' | 'converter'>
   scope: AccessScope
   /** The run's tenant — `scope.tenantId`, surfaced because every query needs it. */
   tenantId: string
@@ -308,7 +309,7 @@ export function toolCtx(raw: AgentToolContext): ToolCtx {
     db: ctx.db,
     config: ctx.cfg,
     env: ctx.env as PluginBindings,
-    platform: ctx.platform,
+    platform: withConverter(ctx.platform),
     scope: ctx.scope,
     tenantId: ctx.scope.tenantId,
     can: ctx.can ?? (() => false),
@@ -325,6 +326,15 @@ export function toolCtx(raw: AgentToolContext): ToolCtx {
     // hand-built one that names nobody (`actorOrPublic`).
     actor: actorOrPublic(ctx.actor),
   }
+}
+
+/** The run's platform as a tool reads it: a hand-built one with no converter answers `null`. */
+function withConverter(
+  platform: CoreAgentToolContext['platform']
+): Pick<PluginPlatform, 'ai' | 'storage' | 'converter'> {
+  if (platform.converter !== undefined)
+    return platform as Pick<PluginPlatform, 'ai' | 'storage' | 'converter'>
+  return { ai: platform.ai, storage: platform.storage, converter: null }
 }
 
 /**

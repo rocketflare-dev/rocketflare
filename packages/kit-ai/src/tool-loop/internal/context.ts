@@ -25,9 +25,12 @@ export interface AgentToolContext {
   env: object
   /**
    * What the kit's tools run on: the hosted models (knowledge search's embedder and reranker), and
-   * the store a plugin's tool context answers `storage()` with (`toolCtx`).
+   * the store a plugin's tool context answers `storage()` with (`toolCtx`), and the document
+   * converter a plugin's tool turns a fetched file into text with (`toolCtx(ctx).platform.converter`).
+   * The converter is optional here so a hand-built context needs none; every context the kit
+   * builds hands its whole platform, which carries it.
    */
-  platform: Pick<Platform, 'ai' | 'storage'>
+  platform: Pick<Platform, 'ai' | 'storage'> & { readonly converter?: Platform['converter'] }
   /**
    * What this run may READ — the tenant AND the requesting person's groups. Built at EXECUTE
    * time from `agent_runs.requestedByUserId`, not snapshotted at enqueue, so a run started before

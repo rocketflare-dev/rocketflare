@@ -513,7 +513,14 @@ export function verifyTree(root, options = {}) {
     packages,
     plugins: packages
       .filter(p => p.kind === 'plugin')
-      .map(p => ({ id: p.plugin.id, package: p.id, version: p.plugin.version, state: p.state })),
+      // A plugin folder outside the release (one a conversion wrote in the kit repository) has no
+      // record of its own: its id from the folder, no version.
+      .map(p => ({
+        id: p.plugin?.id ?? pluginIdOf(p.id),
+        package: p.id,
+        version: p.plugin?.version ?? null,
+        state: p.state,
+      })),
     dependencies,
     manifest: manifestCheck,
     ms: Math.round(performance.now() - started),

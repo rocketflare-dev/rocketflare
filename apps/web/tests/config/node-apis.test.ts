@@ -28,10 +28,13 @@ import ts from 'typescript6'
 import { describe, expect, it } from 'vitest'
 
 /**
- * Node built-ins the Workers runtime provides under `nodejs_compat`, and that kit code uses.
- * Anything else of `node:*` is refused until it is shown to run in a Worker and added here.
+ * Node built-ins the Workers runtime provides under `nodejs_compat`, and that kit or plugin code
+ * uses. Anything else of `node:*` is refused until it is shown to run in a Worker and added here.
+ * `node:buffer` and `node:crypto`: the `sso` plugin's SAML verifier (`Buffer`, `createHash`,
+ * `createVerify`, `X509Certificate`), run in workerd by its own spike; workerd's `node:crypto` is
+ * partial, so a new use is still proved in a Worker, not only in a test.
  */
-const WORKER_NODE_MODULES = new Set(['node:async_hooks'])
+const WORKER_NODE_MODULES = new Set(['node:async_hooks', 'node:buffer', 'node:crypto'])
 
 /** Node-only packages: a driver or socket library the Worker cannot load. */
 const NODE_ONLY_PACKAGES = new Set(['pg', 'ws'])
