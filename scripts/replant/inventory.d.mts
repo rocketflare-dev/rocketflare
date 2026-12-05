@@ -266,3 +266,6 @@ export function main(
   argv: readonly string[],
   io?: { out?: (line: string) => void; err?: (line: string) => void }
 ): Promise<number>
+
+/** A kit example plugin's 0.x host file in its 1.0 package, among the target's files, or null. */
+export function pluginPackageHome(path: string, files: readonly string[]): string | null

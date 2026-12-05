@@ -50,7 +50,7 @@ const posix = path.posix
 const KIT_ROOT = path.resolve(import.meta.dirname, '../..')
 
 /** Bumped when the maps' shape or rules change: a cached map of another format is rebuilt. */
-export const MAPS_FORMAT = 2
+export const MAPS_FORMAT = 3
 
 /** A module file: what an import can name and the export reader can parse. */
 export const CODE_FILE = /\.(?:[cm]?[jt]sx?)$/

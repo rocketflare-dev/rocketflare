@@ -21,12 +21,14 @@ import {
   type Inventory,
   type InventoryFile,
   kitLayoutHome,
+  pluginPackageHome,
   replantGate,
   reportDir,
   resolvePin,
   type TestHomeRow,
   takeInventory,
 } from '../../../../scripts/replant/inventory.mjs'
+import { HAS_OLD_RELEASE } from './fixtures/replant-carry'
 import {
   checkoutState,
   commitTree,
@@ -470,6 +472,44 @@ describe("the kit's own layout", () => {
       'packages/kit-agents/tests/config/version-bump.test.ts',
     ])
     expect(layout('apps/web/src/app.ts')).toBeNull()
+  })
+
+  it.skipIf(!HAS_OLD_RELEASE)(
+    'follows a pin path already in packages/ at the layout base, and a kit example plugin into its package',
+    async () => {
+      const { layout } = await kitLayoutHome(undefined, { pin: '0.51.4' })
+      // The layout base already holds these in packages/: placed there, not "gone".
+      expect(layout('apps/web/src/ui/hooks/useNavBadges.ts')).toBe(
+        'packages/kit-ui/src/hooks/useNavBadges.ts'
+      )
+      expect(layout('apps/web/src/api/services/member-ability.ts')).toBe(
+        'packages/kit-core/src/permissions/internal/member-ability.ts'
+      )
+      expect(layout('apps/web/src/plugins/example-feature/plugin.json')).toBe(
+        'packages/plugin-example-feature/plugin.json'
+      )
+      expect(layout('apps/web/src/plugins/example-feature/api/notes.ts')).toBe(
+        'packages/plugin-example-feature/src/services/notes.ts'
+      )
+    }
+  )
+
+  it("finds a kit example plugin's file in its package only when one file answers", () => {
+    const files = [
+      'packages/plugin-x/plugin.json',
+      'packages/plugin-x/src/services/notes.ts',
+      'packages/plugin-x/src/a/index.ts',
+      'packages/plugin-x/src/b/index.ts',
+      'packages/plugin-x/scaffold/apps/web/src/plugins/x/notes.ts',
+    ]
+    expect(pluginPackageHome('apps/web/src/plugins/x/plugin.json', files)).toBe(
+      'packages/plugin-x/plugin.json'
+    )
+    expect(pluginPackageHome('apps/web/src/plugins/x/api/notes.ts', files)).toBe(
+      'packages/plugin-x/src/services/notes.ts'
+    )
+    expect(pluginPackageHome('apps/web/src/plugins/x/api/index.ts', files)).toBeNull()
+    expect(pluginPackageHome('apps/web/src/plugins/y/api/notes.ts', files)).toBeNull()
   })
 })
 

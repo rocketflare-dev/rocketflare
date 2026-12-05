@@ -246,6 +246,13 @@ export function layoutBase(kitDir, target = 'HEAD') {
  * were cut) would otherwise be placed by whatever folder rule holds its OLD path, and the layout
  * would disagree with git about a path it was never written for. Given `pin`, a pin path is first
  * followed through git's renames from the pin to that tree, then placed.
+ *
+ * That tree can already hold some of the packages (the first commit making `kit-core`'s manifest
+ * came after the move of `kit-ui`'s hooks and `kit-core`'s permissions): a pin path git followed
+ * into `packages/` there is placed already, and is followed on through git's renames from that
+ * tree to the target. A kit example plugin's file (`apps/web/src/plugins/<id>/…`) that git lost is
+ * looked for in its 1.0 package, `packages/plugin-<id>/`: the same path, under `src/`, or the one
+ * file of its name in the package's `src/` (`pluginPackageHome`).
  */
 export async function kitLayoutHome(kitDir = KIT_ROOT, { pin = null, target = 'HEAD' } = {}) {
   const at = rel => pathToFileURL(path.join(kitDir, rel)).href
@@ -259,6 +266,14 @@ export async function kitLayoutHome(kitDir = KIT_ROOT, { pin = null, target = 'H
   const base = pin ? layoutBase(kitDir, target) : null
   const before =
     base && commitOf(kitDir, pin) !== base ? renameMap(kitDir, pin, base).renamed : null
+  let after = null
+  let targetFiles = null
+  const filesOfTarget = () => {
+    if (targetFiles) return targetFiles
+    const r = tryGit(kitDir, ['ls-tree', '-r', '--name-only', target])
+    targetFiles = r.ok ? r.out.split('\n').filter(Boolean) : []
+    return targetFiles
+  }
   const place = p => {
     const rows = (tests.get(p) ?? []).filter(t => t.home !== 'kit-only')
     if (rows.length > 0) return rows.length === 1 ? rows[0].to : rows.map(t => t.to)
@@ -277,9 +292,30 @@ export async function kitLayoutHome(kitDir = KIT_ROOT, { pin = null, target = 'H
     base,
     layout(p) {
       const then = before?.get(p)?.to
-      return place(then ?? p)
+      if (then?.startsWith('packages/')) {
+        after ??= renameMap(kitDir, base, target)
+        return after.renamed.get(then)?.to ?? then
+      }
+      return place(then ?? p) ?? (pin ? pluginPackageHome(p, filesOfTarget()) : null)
     },
   }
+}
+
+/**
+ * A kit example plugin's 0.x host file (`apps/web/src/plugins/<id>/<rest>`) in its 1.0 package
+ * (`packages/plugin-<id>/`), among `files` (the target's): `<rest>` there, or under `src/`, or the
+ * one file of `<rest>`'s name under `src/`. Null when none, or the name is not unique.
+ */
+export function pluginPackageHome(p, files) {
+  const m = /^apps\/web\/src\/plugins\/([^/]+)\/(.+)$/.exec(p)
+  if (!m) return null
+  const pkg = `packages/plugin-${m[1]}/`
+  const inPackage = files.filter(f => f.startsWith(pkg) && !f.startsWith(`${pkg}scaffold/`))
+  if (!inPackage.length) return null
+  for (const c of [`${pkg}${m[2]}`, `${pkg}src/${m[2]}`]) if (inPackage.includes(c)) return c
+  const name = path.posix.basename(m[2])
+  const same = inPackage.filter(f => f.startsWith(`${pkg}src/`) && path.posix.basename(f) === name)
+  return same.length === 1 ? same[0] : null
 }
 
 /**
