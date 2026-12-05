@@ -48,6 +48,8 @@ import { SESSION_COOKIE_NAME } from '../../src/identity/sessions/cookies'
 import { requestMagicLink } from '../../src/identity/sign-in/magic-link-sign-in'
 import { createLogger } from '../../src/observability/logger'
 import { getSingleTenant } from '../../src/org/internal/tenant-creation'
+import { systemActor } from '../../src/permissions/internal/system-actor'
+import { KIT_UNIT_IDS } from '../../src/units/units'
 
 vi.mock('@/units/sso', async () => {
   const { evaluateSsoPolicyForAll } = await import('../../src/identity/sign-in/sso-policy')
@@ -96,6 +98,7 @@ const ctxFor = (env: TestEnv) => ({
   platform: testPlatform(env),
   units: testHost.units,
   contracts: testHost.contracts,
+  actor: systemActor(KIT_UNIT_IDS.core),
 })
 const provision = (pluginId = 'scim', env: TestEnv = singleEnv) =>
   provisionFor(ctxFor(env), pluginId)

@@ -57,7 +57,7 @@ export function emailCtx(ctx: EmailContext): EmailCtx {
     platform: ctx.platform,
     units: ctx.units,
     contracts: ctx.contracts,
-    ...(ctx.actor && { actor: ctx.actor }),
+    actor: ctx.actor,
     waitUntil: ctx.waitUntil,
     ...backgroundMethods(ctx),
   }

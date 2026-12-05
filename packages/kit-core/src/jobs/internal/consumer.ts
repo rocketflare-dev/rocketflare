@@ -85,11 +85,12 @@ export interface JobContext {
   /**
    * Who this job acts for, from its envelope's stamp (`jobs/internal/job-actor.ts`): the system
    * actor of the unit that enqueued it, or the person who did — re-derived NOW in the job's tenant.
-   * Absent when the envelope carries no stamp (enqueued before stamps existed, or by a producer
-   * outside the kit's contexts), which is dispatched exactly as before. Whatever it is, the jobs
-   * this handler enqueues through `platform.jobs` carry its unit's system stamp.
+   * An envelope with no stamp (enqueued before stamps existed, or by a producer outside the kit's
+   * contexts) runs as the system actor of the unit that handles its type (kit-core's for a type no
+   * unit claims). Always set by the consumer. Whatever it is, the jobs this handler enqueues
+   * through `platform.jobs` carry its unit's system stamp.
    */
-  actor?: Actor
+  actor: Actor
 }
 
 export type JobHandler<T extends JobType> = (
@@ -206,12 +207,12 @@ async function tenantMayRun(db: DatabaseHandle['db'], job: JobEnvelope): Promise
 
 /** Who a job runs as, or why it does not run (`jobs/internal/job-actor.ts`). */
 export type JobActorResolution =
-  | { readonly run: true; readonly actor?: Actor }
+  | { readonly run: true; readonly actor: Actor }
   | { readonly run: false; readonly userId: string; readonly via: ActorVia }
 
 /**
- * The actor of one job from its stamp. None: none (as before). A system stamp: that unit's system
- * actor. A person stamp on an `UNGATED_JOB_TYPES` job: its unit's system actor standing in for
+ * The actor of one job from its stamp. None: the system actor of `unit`, the unit that handles the
+ * job (a job always runs as somebody). A system stamp: that unit's system actor. A person stamp on an `UNGATED_JOB_TYPES` job: its unit's system actor standing in for
  * them. Any other person stamp: the person as they are NOW in the JOB's tenant (never the
  * stamp's), through the same membership read an agent run's requester gets; when they have lost
  * access, `policy` refuses the job or runs it as its unit's.
@@ -224,7 +225,7 @@ export async function resolveJobActor(
   policy: LostAccessPolicy = LOST_ACCESS_POLICY
 ): Promise<JobActorResolution> {
   const stamp = job.actor
-  if (!stamp) return { run: true }
+  if (!stamp) return { run: true, actor: systemActor(unit) }
   if (stamp.kind === 'system') return { run: true, actor: systemActor(stamp.unit) }
   if (UNGATED_JOB_TYPES.has(job.type)) {
     return { run: true, actor: systemActor(unit, { onBehalfOf: stamp.userId }) }
@@ -404,6 +405,8 @@ async function processMessage(
         platform: platformActingAs(deps.platform, systemActor(unit)),
         units: deps.units,
         contracts: deps.contracts,
+        // The unit's own until the stamp is resolved below; a job never runs with no actor.
+        actor: systemActor(unit),
       }
       return {
         ctx,
@@ -432,13 +435,11 @@ async function processMessage(
             )
             return 'jobs: refused, its enqueuer lost access, acknowledged without running'
           }
-          if (resolved.actor) {
-            ctx.actor = resolved.actor
-            logger.debug(
-              { ...actorColumns(resolved.actor), userId: actorUserId(resolved.actor) },
-              'jobs: acting as'
-            )
-          }
+          ctx.actor = resolved.actor
+          logger.debug(
+            { ...actorColumns(resolved.actor), userId: actorUserId(resolved.actor) },
+            'jobs: acting as'
+          )
           return null
         },
         async finish() {

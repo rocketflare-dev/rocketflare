@@ -26,6 +26,8 @@ import { emitEvent } from '@rocketflare/kit-core/events/internal/emit'
 import { processJobsBatch } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { runPruneEvents } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   stubs,
@@ -436,6 +438,7 @@ describe('bindable agents', () => {
       platform: testPlatform(env),
       units: kit.units,
       contracts: kit.contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
       logger: silentLogger(),
       event: {
         id: row.id,
@@ -503,6 +506,7 @@ describe('tenant isolation', () => {
       platform: testPlatform(env),
       units: kit.units,
       contracts: kit.contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
       logger: silentLogger(),
       event: {
         id: crypto.randomUUID(),

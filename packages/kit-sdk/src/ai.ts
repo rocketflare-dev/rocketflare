@@ -72,7 +72,11 @@ import {
 import { requireUnitOn } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import { type Actor, actorUserId } from '@rocketflare/kit-core/permissions/internal/actor'
+import {
+  type Actor,
+  actorOrPublic,
+  actorUserId,
+} from '@rocketflare/kit-core/permissions/internal/actor'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
@@ -148,22 +152,24 @@ export type AgentToolContext = Omit<CoreAgentToolContext, 'platform' | 'units' |
   /**
    * What the kit's tools run on. Always present on a context the kit built.
    *
-   * @deprecated No replacement: optional only so a hand-built context without it still compiles; pass it (the
-   * testkit's `makeToolCtx` does). It becomes required at 1.0.
+   * @deprecated No replacement: optional only so a hand-built context without it still compiles;
+   * pass it (the testkit's `makeToolCtx` does). It becomes required with the plugin majors.
    */
   platform?: CoreAgentToolContext['platform']
   /**
    * The app's units. Always present on a context the kit built.
    *
    * @deprecated No replacement: optional only so a hand-built context without it still compiles;
-   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required with the plugin
+   * majors.
    */
   units?: CoreAgentToolContext['units']
   /**
    * The app's contracts. Always present on a context the kit built.
    *
    * @deprecated No replacement: optional only so a hand-built context without it still compiles;
-   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required at 1.0.
+   * `toolCtx` from `@/plugins/api` then supplies the app's. It becomes required with the plugin
+   * majors.
    */
   contracts?: CoreAgentToolContext['contracts']
 }
@@ -247,8 +253,8 @@ export interface ToolCtx {
    * one.
    *
    * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
-   * still compiles; every context the kit builds for tools that run carries it. It becomes
-   * required at 1.0.
+   * still compiles; every context the kit builds carries it (the public actor stands in for a
+   * hand-built one that names nobody). It becomes required with the plugin majors.
    */
   actor?: Actor
 }
@@ -301,7 +307,9 @@ export function toolCtx(raw: AgentToolContext): ToolCtx {
       : once(() => tenantFeatures(ctx.db, ctx.cfg, ctx, ctx.scope.tenantId)),
     requester: ctx.requester ?? null,
     ...unitRoleFor(ctx),
-    ...(ctx.actor !== undefined && { actor: ctx.actor }),
+    // Set on every context the kit builds for tools that run; the public actor stands in for a
+    // hand-built one that names nobody (`actorOrPublic`).
+    actor: actorOrPublic(ctx.actor),
   }
 }
 
@@ -371,7 +379,8 @@ export interface AgentCtx<Input = unknown> {
    * system actor. Read it; never build one.
    *
    * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
-   * still compiles; the runtime always sets it. It becomes required at 1.0.
+   * still compiles; every context the kit builds carries it (the public actor stands in for a
+   * hand-built one that names nobody). It becomes required with the plugin majors.
    */
   actor?: Actor
   /**
@@ -531,6 +540,8 @@ export function agentCtx<Input>(
     // No units, no agents to judge by: no admission, which `runToolLoop` refuses.
     return (ctx as Partial<AgentContext<Input>>).units ? admitOutsideRuntime(ctx) : ctx.admission
   }
+  // The runtime always sets it; the public actor stands in for a hand-built context's none.
+  const actor = actorOrPublic(ctx.actor)
   return {
     db: ctx.db,
     config: ctx.cfg,
@@ -539,14 +550,14 @@ export function agentCtx<Input>(
     tenantId: ctx.tenantId,
     runId: ctx.runId,
     userId: ctx.userId,
-    ...(ctx.actor && { actor: ctx.actor }),
+    actor,
     subject: ctx.subject ?? null,
     input: ctx.input,
     nudge: (entity, id) => ctx.nudge(entity, id),
     tools: ctx.tools,
     storage: () => filesStorage(ctx.platform.storage),
     emit: tenantEmitter(
-      { db: ctx.db, logger: ctx.logger, platform: ctx.platform, units: ctx.units },
+      { db: ctx.db, logger: ctx.logger, platform: ctx.platform, units: ctx.units, actor },
       ctx.tenantId
     ),
     prompt: vars => ctx.prompt(vars),

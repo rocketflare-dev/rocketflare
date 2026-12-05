@@ -1,9 +1,10 @@
 /**
  * Who may build an actor. A system actor carries a unit's authority with no person behind it, so
  * only the dispatchers that run a unit's work build one — the job consumer, the cron and inbound
- * email dispatchers, the event delivery and the agent-run Workflow — and nothing else, kit, domain
- * or plugin, may forge one. A person is built only where an ability is built from a real
- * credential, and the public actor only on the public-route path. The entry lists keep
+ * email dispatchers, the event delivery, the agent-run Workflow and a plugin Workflow's steps — and
+ * nothing else, kit, domain or plugin, may forge one. A person is built only where an ability is
+ * built from a real credential, and the public actor only on the public-route path and a plugin's
+ * sign-in. The entry lists keep
  * `permissions/system-actor` kit-internal (no shell, domain or plugin may import it); this scan
  * pins the narrower rule inside the kit, over parsed code, so a comment or a string never counts.
  */
@@ -28,6 +29,8 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/email/internal/inbound',
     'kit-core/events/event-deliver',
     'kit-agents/runs/run-actor',
+    // A plugin's Workflow steps, run as the Workflow's unit when no actor is handed in.
+    'kit-sdk/workflow',
   ],
   personActor: [
     'kit-core/permissions/internal/actor',
@@ -39,6 +42,8 @@ const ALLOWED_KEYS: Record<string, readonly string[]> = {
     'kit-core/permissions/internal/actor',
     'kit-core/permissions/internal/index',
     'kit-sdk/public',
+    // A plugin's sign-in: the identity seam's provisioning context, before anybody is proved.
+    'kit-sdk/identity',
   ],
 }
 

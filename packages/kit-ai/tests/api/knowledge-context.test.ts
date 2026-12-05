@@ -16,6 +16,8 @@ import {
 import { setTenantOverride } from '@rocketflare/kit-core/features/internal/features'
 import type { JobContext } from '@rocketflare/kit-core/jobs/internal/consumer'
 import { buildJobEnvelope } from '@rocketflare/kit-core/jobs/internal/producer'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   stubs,
@@ -350,6 +352,7 @@ describe('the job', () => {
         platform: testPlatform(env),
         units: kit.units,
         contracts: kit.contracts,
+        actor: systemActor(KIT_UNIT_IDS.core),
       } as JobContext
     )
     expect((await chunksOf(w.tenantId, doc.id)).every(c => c.context)).toBe(true)

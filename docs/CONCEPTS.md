@@ -1037,7 +1037,11 @@ work goes to `AGENT_RUN_WORKFLOW`, and cron only dispatches.
   Workflow (`systemActor`, kit-internal, `packages/kit-core/src/permissions/internal/system-actor.ts`); the public actor only on
   the public-route path. A kit-only scan pins all three. Every context carries one as `actor`: the
   request's auth context, `JobContext`, `TaskContext` (cron and email), the event delivery, the
-  agent run's `AgentContext`, and `PluginContext` (optional and deprecated there, required at 1.0).
+  agent run's `AgentContext`, a plugin Workflow's steps, and `PluginContext`. A job with no stamp
+  runs as the system actor of the unit that handles its type; an adapter handed a context built by
+  hand with no actor hands on the public actor. On `PluginContext`, `ToolCtx` and `AgentCtx` the
+  field is optional and deprecated, required with the plugin majors (published plugins build these
+  contexts by hand in their tests).
   A `userId` condition matches nothing for a system or public actor, standing in or not.
   **The envelope's stamp.** An envelope may carry `actor` (`{ kind: 'person', userId, via,
   tenantId }` or `{ kind: 'system', unit }`, `jobActorStampSchema`). A request's `platform.jobs`
@@ -3616,8 +3620,8 @@ opens with "What you want to do", the name to import for each job), `docs/plugin
   every context the kit builds: the request's person, a cron task's, an email's or an event
   delivery's unit, a job's stamp, a run's actor, the public on a public mount, and on a tool's
   `ToolCtx` the chatting person, the MCP client's person or the run's actor. A plugin passes it to
-  what records (`recordActivityAs`); it is optional on the published types until 1.0 so a
-  hand-built test context compiles. `recordActivity` is the deprecated form and records none.
+  what records (`recordActivityAs`); it is optional on the published types until the plugin
+  majors so a hand-built test context compiles. `recordActivity` is the deprecated form and records none.
 - **The plugin matrix** (`.github/workflows/plugin-matrix.yml`, logic in kit-only
   `scripts/plugin-matrix.mjs`): the LATEST release of every published plugin (each plugin's
   newest release tag of either form, below) against ONE kit ref — one `matrix <id>` job per plugin, its
@@ -4944,7 +4948,8 @@ conformance suite per contract proves the kit's parts keep their rules.** The gu
 - **The actor** (§5): one `Actor`, a `person`, a unit's `system` actor or the `public`. The kit
   builds every one; code reads it as `auth.actor` or `ctx.actor` and passes it to the `…As` forms
   (`recordActivityAs`). A queued job carries its enqueuer's stamp and is refused if they have lost
-  access. `actor` is optional on the published context types until 1.0, then required.
+  access; one with no stamp runs as its unit's system actor. `actor` is optional on the published
+  context types until the plugin majors, then required.
 - **One host** (§20): a kit function reading the units and the contracts takes one
   `HostSlice<K>`; a route passes `hostOf(c)`.
 - **Conformance.** 39 contracts, each with a suite in `@testkit/conformance/*` declared by

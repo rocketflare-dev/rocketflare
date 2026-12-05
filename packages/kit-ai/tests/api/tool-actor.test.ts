@@ -10,7 +10,9 @@ import { claimStep, executeRun } from '@rocketflare/kit-agents/runtime/internal/
 import { conversationSchema } from '@rocketflare/kit-contracts/ai/chat'
 import { CORE_UNIT_ID } from '@rocketflare/kit-contracts/org/domain-grants'
 import type { Logger } from '@rocketflare/kit-core/observability/logger'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { kitRoles } from '@rocketflare/kit-core/permissions/roles'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   type TestEnv,
@@ -179,6 +181,7 @@ describe('the actor tools are built with', () => {
     const start = agentRunStarter({
       units: testHost.units,
       contracts: testHost.contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
       db,
       config: loadConfig(env),
       env,

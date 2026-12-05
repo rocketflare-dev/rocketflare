@@ -53,7 +53,9 @@ describe('toolCtx', () => {
     expect(toolCtx({ db, cfg, env, platform: testPlatform(env), scope, actor }).actor).toBe(actor)
   })
 
-  it('a context assembled with no actor gives tools none: no `actor` key at all, as before', () => {
-    expect('actor' in toolCtx({ db, cfg, env, platform: testPlatform(env), scope })).toBe(false)
+  it('a context assembled with no actor gives tools the public actor: a tool always has one', () => {
+    expect(toolCtx({ db, cfg, env, platform: testPlatform(env), scope }).actor).toEqual({
+      kind: 'public',
+    })
   })
 })

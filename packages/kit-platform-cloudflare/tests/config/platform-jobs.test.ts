@@ -23,6 +23,7 @@ import {
   SEND_BATCH_LIMIT,
 } from '@rocketflare/kit-core/jobs/validated-jobs'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import {
   EMPTY_PLATFORM,
   type JobSendRequest,
@@ -30,6 +31,7 @@ import {
   type Platform,
   type ValidatedJobs,
 } from '@rocketflare/kit-core/platform/types'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { jobCtx } from '@rocketflare/kit-sdk/jobs'
 import { RecordingJobsQueue, testPlatform } from '@rocketflare/kit-testkit/fixtures/platform'
 import { kitFile } from '@rocketflare/kit-tools/repository/kit-files'
@@ -129,6 +131,7 @@ describe('the jobs capability carries the app’s contracts', () => {
         platform: testPlatform(env),
         units: kit.units,
         contracts,
+        actor: systemActor(KIT_UNIT_IDS.core),
       }).platform.jobs
     },
   }
@@ -147,6 +150,7 @@ describe('the jobs capability carries the app’s contracts', () => {
       platform: testPlatform(env),
       units: kit.units,
       contracts,
+      actor: systemActor(KIT_UNIT_IDS.core),
     })
     await expect(
       ctx.enqueue({ type: 'nobody.declares-this', payload: {} } as never)

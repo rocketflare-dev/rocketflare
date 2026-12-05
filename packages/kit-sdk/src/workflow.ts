@@ -37,7 +37,9 @@ import type { KitContracts } from '@rocketflare/kit-contracts/registry/contracts
 import type { AppConfig } from '@rocketflare/kit-core/config/registry'
 import type { DatabaseHandle } from '@rocketflare/kit-core/db/client'
 import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import type { Duration, Step, StepOptions } from '@rocketflare/kit-core/platform/types'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import { type StepRealtime, stepRealtime } from './realtime-step'
 import type { Logger, PluginBindings, PluginContext, PluginPlatform, PluginUnits } from './types'
 
@@ -95,10 +97,15 @@ interface WorkflowInvocation {
   /** A fresh handle; each step opens its own and closes it when the step ends. */
   openDatabase(): DatabaseHandle
   /**
-   * Who the run acts as, handed to every step (`ctx.actor`). Absent: the steps carry none — a
-   * plugin's own Workflow class does not say which unit started it.
+   * Who the run acts as, handed to every step (`ctx.actor`). Absent: the system actor of `unit`.
    */
   actor?: Actor
+  /**
+   * The unit whose Workflow this is (a plugin's id, a domain's): whose system actor the steps run
+   * as when no `actor` is handed in, as a queued job with no stamp runs as its unit's. Absent too:
+   * kit-core's. A step always carries an actor.
+   */
+  unit?: string
 }
 
 /** Thrown when a run reuses a step name — see rule 1. */
@@ -122,6 +129,9 @@ export class DuplicateStepNameError extends Error {
  */
 export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): WorkflowCtx {
   const { env, config, logger, platform, units, contracts } = invocation
+  // This module dispatches a plugin's Workflow steps, so it is one of the places a system actor
+  // is built (`permissions/internal/system-actor`).
+  const actor = invocation.actor ?? systemActor(invocation.unit ?? KIT_UNIT_IDS.core)
   const seen = new Set<string>()
 
   function run<T>(
@@ -144,7 +154,7 @@ export function workflowCtxOn(step: Step, invocation: WorkflowInvocation): Workf
           platform,
           units,
           contracts,
-          ...(invocation.actor && { actor: invocation.actor }),
+          actor,
           name,
           realtime,
         })

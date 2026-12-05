@@ -90,12 +90,13 @@ export interface PluginContext {
   contracts: KitContracts
   /**
    * Who this invocation acts for (`Actor`): the signed-in person on a request, the unit's system
-   * actor in a cron task, an inbound email or an event delivery, the job's actor in a job (absent
-   * for an envelope that carries no stamp), the public on a public mount. Read it; never build one.
+   * actor in a cron task, an inbound email, an event delivery or a Workflow step, the job's actor
+   * in a job (its unit's system actor for an envelope that carries no stamp), the public on a
+   * public mount and a plugin's sign-in. Read it; never build one.
    *
    * @deprecated No replacement: optional only so a context a plugin assembles by hand (a test's)
-   * still compiles; every context the kit builds carries it where it knows it. It becomes required
-   * at 1.0.
+   * still compiles; every context the kit builds carries it. It becomes required with the plugin
+   * majors.
    */
   actor?: Actor
 }

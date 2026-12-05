@@ -122,7 +122,8 @@ kit-sdk forms (the deprecated `@/plugins/api` wrappers still fill in the app's).
 - **Who acts is `ctx.actor`** (`Actor`, exported here): on every context the kit builds, a tool's
   `ToolCtx` included (the chatting person, the MCP client's person, a run's requester or its unit).
   Read it and pass it on (`recordActivityAs(db, input, ctx.actor ?? null)`); never build one. It is
-  optional on the published types only so a hand-built test context compiles; required at 1.0.
+  optional on the published types only so a hand-built test context compiles; required with the
+  plugin majors.
   `recordActivity` is deprecated (no actor recorded) and `plugin check` warns where it is used.
 - **Module-evaluation order is the one trap the type system cannot see.** The app's unit
   lists (`src/units/server.ts`, `src/units/ui.ts`), `src/kit.ts`, `api/index.ts` and

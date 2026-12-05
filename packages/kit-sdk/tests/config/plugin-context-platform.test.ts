@@ -15,9 +15,11 @@ import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Database } from '@rocketflare/kit-core/db/client'
 import { createLogger } from '@rocketflare/kit-core/observability/logger'
+import { systemActor } from '@rocketflare/kit-core/permissions/internal/system-actor'
 import { EMPTY_PLATFORM, type Platform } from '@rocketflare/kit-core/platform/types'
 import { RecordingRealtimeHub } from '@rocketflare/kit-core/testing/internal/realtime-hub'
 import { MemoryStorage } from '@rocketflare/kit-core/testing/internal/storage'
+import { KIT_UNIT_IDS } from '@rocketflare/kit-core/units/units'
 import {
   createTestEnv,
   stubs,
@@ -50,6 +52,7 @@ function parts() {
     platform,
     units: [],
     contracts,
+    actor: systemActor(KIT_UNIT_IDS.core),
   }
   return { env, jobs, realtime, storage, platform, base }
 }

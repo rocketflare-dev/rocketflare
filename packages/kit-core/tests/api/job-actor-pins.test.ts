@@ -7,8 +7,9 @@
  *
  * "As today" for an unstamped envelope means: the job reaches its handler once, with its payload,
  * whoever enqueued it and whether or not that person is still a member — membership is never read —
- * and the handler's context carries exactly the members it always did (no `actor`). One test per
- * kit job type.
+ * and the handler's context carries the members it always did, plus `actor`: since 1.0 a job with
+ * no stamp runs as the system actor of the unit that handles its type, so every job has one. One
+ * test per kit job type.
  */
 
 import { exportAudit, recordAudit } from '@rocketflare/kit-agents/governance/audit'
@@ -63,8 +64,9 @@ function batchOf(messages: ReturnType<typeof fakeMessage>[]) {
   return { queue: 'rocketflare-jobs', messages, ackAll: vi.fn(), retryAll: vi.fn() } as never
 }
 
-/** The members a job handler's context has always carried. */
+/** The members a job handler's context has always carried, and `actor`, which every job now has. */
 const JOB_CONTEXT_KEYS = [
+  'actor',
   'config',
   'contracts',
   'db',
@@ -118,14 +120,18 @@ describe('an unstamped envelope is dispatched as it always was', () => {
         .where(and(eq(tenantUsers.tenantId, tenant.id), eq(tenantUsers.userId, member.id)))
       expect(user.id).toBeTruthy()
 
-      const seen: { job: unknown; keys: string[] }[] = []
+      const seen: { job: unknown; keys: string[]; actor: unknown }[] = []
       // A later unit's handler wins a collision (`jobDispatchOf`); a kit-kind spy keeps ownership.
       const spy: CoreUnit = {
         id: 'pin-spy',
         kind: 'kit',
         jobHandlers: {
           [type]: async (job: unknown, ctx: object) => {
-            seen.push({ job, keys: Object.keys(ctx).sort() })
+            seen.push({
+              job,
+              keys: Object.keys(ctx).sort(),
+              actor: (ctx as { actor?: unknown }).actor,
+            })
           },
         },
       } as never
@@ -146,6 +152,9 @@ describe('an unstamped envelope is dispatched as it always was', () => {
       expect(seen[0]?.job).toMatchObject({ type, payload })
       expect(seen[0]?.job).toMatchObject({ type, payload: { tenantId: tenant.id } })
       expect(seen[0]?.keys).toEqual(JOB_CONTEXT_KEYS)
+      // The unit that owns the type, on nobody's behalf: the stamp named nobody.
+      expect(seen[0]?.actor).toMatchObject({ kind: 'system' })
+      expect(seen[0]?.actor).not.toHaveProperty('onBehalfOf')
     })
   }
 })
