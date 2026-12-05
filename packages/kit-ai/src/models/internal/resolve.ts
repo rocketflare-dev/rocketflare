@@ -44,7 +44,7 @@ import { createLlmDecisionClient } from '../../decisions/internal/llm'
 import type { DecisionClient } from '../../decisions/types'
 import { createTypesafeClient } from '../../decisions/typesafe'
 import { type AgentModelRow, type AiConfigRow, agentModels, aiConfigs } from '../../schema'
-import type { ChatClient, EmbeddingsClient, SystemPrompt } from '../types'
+import type { ChatClient, ChatParams, EmbeddingsClient, ModelPrivacy, SystemPrompt } from '../types'
 import { createChatClient, createEmbeddingsClient, type FetchLike } from './client'
 import type { AiInferenceDatabase } from './database'
 import { AiNotConfiguredError } from './errors'
@@ -95,6 +95,18 @@ export const DECISIONS_FALLBACK_PROMPT_KEY = 'agent-decide'
 export interface ResolveOptions {
   /** Per-agent config/model lookup keyed on the prompt registry (`agent_models`). Chat only. */
   promptKey?: PromptKey
+  /**
+   * Chat and the decisions chain: only a model the organisation configured (an `agent_models`
+   * assignment's config or the default `ai_configs` row; for decisions, also its own `decisions`
+   * row) — never `ANTHROPIC_API_KEY`, `TYPESAFE_API_KEY` or Workers AI. None → 503
+   * `ai_not_configured`, `reason: 'require_configured'`.
+   */
+  requireConfigured?: boolean
+  /**
+   * Chat: `strict` refuses a chain that lands on Workers AI (503 `ai_not_configured`, `reason:
+   * 'strict_privacy'`) rather than falling past it — the caller sees why before any call is made.
+   */
+  privacy?: ModelPrivacy
   /** Injected for tests. */
   fetch?: FetchLike
 }
@@ -367,7 +379,8 @@ async function resolveDecisionsFromConfig(
       configId: row.id,
     }
   }
-  if (cfg.TYPESAFE_API_KEY) {
+  // The platform key is the deployment's, never the organisation's own choice.
+  if (cfg.TYPESAFE_API_KEY && !options.requireConfigured) {
     return {
       client: createTypesafeClient({ apiKey: cfg.TYPESAFE_API_KEY, fetch: options.fetch }),
       provider: 'typesafe',
@@ -379,6 +392,8 @@ async function resolveDecisionsFromConfig(
   const chat = await resolveChatFromConfig(db, cfg, platform, tenantId, {
     promptKey: options.fallbackPromptKey ?? DECISIONS_FALLBACK_PROMPT_KEY,
     fetch: options.fetch,
+    requireConfigured: options.requireConfigured,
+    privacy: options.privacy,
   })
   return {
     client: createLlmDecisionClient({
@@ -442,8 +457,11 @@ async function resolveChatFromConfig(
   } = await planChat(db, tenantId, options.promptKey)
   const source = assignment ? 'agent' : 'tenant'
   if (row) {
+    if (options.privacy === 'strict' && row.provider === 'workers_ai') {
+      throw new AiNotConfiguredError('chat', 'strict_privacy')
+    }
     return {
-      client: await chatClientFromRow(row, cfg, platform, options.fetch),
+      client: guardModelCalls(await chatClientFromRow(row, cfg, platform, options.fetch), true),
       provider: row.provider,
       model: override ?? row.model,
       source,
@@ -453,9 +471,15 @@ async function resolveChatFromConfig(
     }
   }
   const fallback = platformChat(cfg, platform)
+  if (fallback && options.requireConfigured) {
+    throw new AiNotConfiguredError('chat', 'require_configured')
+  }
   if (fallback) {
+    if (options.privacy === 'strict' && fallback.provider === 'workers_ai') {
+      throw new AiNotConfiguredError('chat', 'strict_privacy')
+    }
     return {
-      client: fallback.build(options.fetch),
+      client: guardModelCalls(fallback.build(options.fetch), false),
       provider: fallback.provider,
       model: override ?? fallback.model,
       source: assignment ? 'agent' : 'platform',
@@ -464,6 +488,31 @@ async function resolveChatFromConfig(
     }
   }
   throw new AiNotConfiguredError('chat')
+}
+
+/**
+ * The client `resolveChat` hands out: each call's `requireConfigured` is checked against where the
+ * client came from (`configured`: an organisation's row, not the platform tier), so a loop or a
+ * structured call that asks for it on an already-resolved client is refused the same way the
+ * resolver refuses — 503 `ai_not_configured`, `reason: 'require_configured'`, before any request.
+ */
+function guardModelCalls(client: ChatClient, configured: boolean): ChatClient {
+  if (configured) return client
+  const check = (params: ChatParams) => {
+    if (params.requireConfigured) throw new AiNotConfiguredError('chat', 'require_configured')
+  }
+  return {
+    provider: client.provider,
+    ...(client.countTokens && { countTokens: client.countTokens.bind(client) }),
+    complete: async params => {
+      check(params)
+      return client.complete(params)
+    },
+    async *stream(params) {
+      check(params)
+      yield* client.stream(params)
+    },
+  }
 }
 
 export async function resolveEmbeddings(

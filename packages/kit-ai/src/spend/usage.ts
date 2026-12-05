@@ -28,7 +28,7 @@ import {
 import { BadRequestError } from '@rocketflare/kit-core/http/errors'
 import type { AuthContext } from '@rocketflare/kit-core/http/types'
 import { assertCan } from '@rocketflare/kit-core/permissions/internal/assert-can'
-import { and, eq, gte, inArray, isNotNull, lt, type SQL, sql } from 'drizzle-orm'
+import { and, eq, gte, inArray, isNotNull, lt, or, type SQL, sql } from 'drizzle-orm'
 import type { AiConfig } from '../config'
 import { aiUsage } from '../schema'
 import type { AiSpendDatabase } from './internal/database'
@@ -46,6 +46,11 @@ export interface UsageInput {
   agentRunId?: string | null
   /** The unit the spend belongs to (an agent run's `domain`, a unit's `streamChat`); `core` when absent. */
   domain?: string
+  /**
+   * A unit's one-shot model call (`ctx.ai.structured`): counted against the tenant's agent spend
+   * cap as a run's call is. Set by the kit, never by a caller of `recordUsage`.
+   */
+  unitCall?: boolean
 }
 
 /** Returns the cost it froze onto the row (null when the model has no price). */
@@ -57,6 +62,7 @@ export async function recordUsage(db: AiSpendDatabase, input: UsageInput): Promi
     userId: input.userId ?? null,
     agentRunId: input.agentRunId ?? null,
     domain: input.domain ?? 'core',
+    unitCall: input.unitCall ?? false,
     feature: input.feature,
     provider: input.provider,
     model: input.model,
@@ -120,9 +126,10 @@ export async function runSpend(
 }
 
 /**
- * What a tenant's agent runs have spent since the start of the UTC day `now` falls in, in
- * microcents (`AGENT_TENANT_DAILY_COST_USD`). Agent rows only — chat has its own surface — and
- * priced rows only, so an unpriced model never trips the cap.
+ * What a tenant's agent runs and units' one-shot calls (`ctx.ai.structured`, `unit_call`) have
+ * spent since the start of the UTC day `now` falls in, in microcents
+ * (`AGENT_TENANT_DAILY_COST_USD`). Those rows only — chat and a unit's `streamChat` have their own
+ * surfaces — and priced rows only, so an unpriced model never trips the cap.
  */
 export async function tenantAgentSpendToday(
   db: AiSpendDatabase,
@@ -136,7 +143,7 @@ export async function tenantAgentSpendToday(
       and(
         eq(aiUsage.tenantId, tenantId),
         gte(aiUsage.at, utcDayStart(now)),
-        isNotNull(aiUsage.agentRunId)
+        or(isNotNull(aiUsage.agentRunId), eq(aiUsage.unitCall, true))
       )
     )
   return Number(row?.cost ?? 0)

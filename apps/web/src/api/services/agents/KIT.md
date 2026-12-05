@@ -38,3 +38,8 @@ this folder.
   to the meter, and a `meta.version` bump when a top-level key moves
   (`packages/kit-agents/src/runtime/README.md`).
 - **Routes enqueue, never run:** never call an agent's `run()` from a route.
+- **Model options are declared, never implied:** an agent whose data must not be kept by the
+  provider or the traces declares `meta.modelCall: { privacy: 'strict' }` (and `requireConfigured:
+  true` to refuse the platform's own model); a single loop, structured call or decision passes the
+  same fields itself. Strict refuses Workers AI and deletes the run's journal at settle, so the run
+  cannot be replayed from it (`docs/CONCEPTS.md` §9, "Per-call model options").

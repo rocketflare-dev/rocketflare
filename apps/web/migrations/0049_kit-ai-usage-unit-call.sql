@@ -1,0 +1,1 @@
+ALTER TABLE "ai_usage" ADD COLUMN "unit_call" boolean DEFAULT false NOT NULL;

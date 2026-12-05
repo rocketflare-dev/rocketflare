@@ -36,6 +36,34 @@ const AI_SCOPES = ['chat', 'embeddings', 'decisions', 'rerank'] as const
 const aiScopeSchema = z.enum(AI_SCOPES)
 export type AiScope = z.infer<typeof aiScopeSchema>
 
+/**
+ * How private one model call is. `standard` (the default) is the call as the kit always made it.
+ * `strict` asks the provider not to keep, train on or reroute the request where the provider
+ * takes a request flag for it (per provider in `docs/CONCEPTS.md` §9, "Per-call model options"),
+ * refuses Workers AI (a shared platform model, `ai_not_configured`, `details.reason`
+ * `strict_privacy`), and keeps the call's prompt and completion out of every trace sink even when
+ * `OBSERVABILITY_CAPTURE_CONTENT` is on. Explicit only: nothing else turns it on.
+ */
+export type ModelPrivacy = 'standard' | 'strict'
+
+/**
+ * Per-call model options, accepted by the tool loop, a structured call, `ctx.decide`, an agent's
+ * `meta.modelCall` and a unit's `ctx.ai.structured`. Every field is optional, and a call that sets
+ * none is the call as it always was.
+ *
+ * - `privacy`: see {@link ModelPrivacy}.
+ * - `requireConfigured`: only a model the organisation configured answers (an `agent_models`
+ *   assignment or its default `ai_configs` row); never the platform key or Workers AI. Nothing
+ *   configured is the zero-key 503 `ai_not_configured` (`details.reason` `require_configured`).
+ * - `temperature`: passed to the provider where the model takes one; dropped where the model's
+ *   request rules refuse it (the Claude API, a reasoning OpenAI model), never an error.
+ */
+export interface ModelCallOptions {
+  privacy?: ModelPrivacy
+  requireConfigured?: boolean
+  temperature?: number
+}
+
 /** Provider floor for `thinking.budget_tokens`; below it the vendor answers 400. */
 export const THINKING_MIN_BUDGET = 1024
 export const THINKING_MAX_BUDGET = 32_000

@@ -64,6 +64,7 @@ import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { Realtime } from '@rocketflare/kit-core/realtime/internal/realtime'
 import type { CoreUnit } from '@rocketflare/kit-core/units/units'
 import type { StartAgentRunInput, StartedAgentRun } from './agent-runs'
+import { type UnitAi, unitAi } from './ai'
 import { isGlobalAdmin, isOwnerLevel, type PluginAuth, seesAllRows } from './auth'
 import { tenantEmitter } from './emit'
 import { type DurableObjectNamespaceLike, durableObject, nudgeEntity } from './events'
@@ -241,6 +242,12 @@ export interface RequestCtx extends PluginContext, PluginAuth {
   startAgentRun(
     input: Omit<StartAgentRunInput, 'tenantId' | 'triggeredBy'>
   ): Promise<StartedAgentRun>
+  /**
+   * One structured model call in this organisation, on this unit's own prompt, as the signed-in
+   * person: budgeted to the unit and the organisation, ledgered, traced under the request
+   * (`UnitAi.structured`). A public mount has no `ai`.
+   */
+  readonly ai: UnitAi
 
   // ---- failing -----------------------------------------------------------------------------
 
@@ -398,6 +405,18 @@ export function requestCtx(c: AppContext): RequestCtx {
     },
 
     realtime: route.realtime,
+    ai: unitAi(
+      {
+        db: route.db,
+        config: route.cfg,
+        platform,
+        units,
+        tracer: route.tracer,
+        ...(auth.actor && { actor: auth.actor }),
+        ...(unitId !== undefined && { unitId }),
+      },
+      route.tenantId
+    ),
 
     guard: (action, subject) => {
       guardPermission(c, action, subject)

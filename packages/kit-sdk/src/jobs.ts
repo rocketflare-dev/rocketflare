@@ -24,6 +24,7 @@ import { enqueueJob, enqueueJobs } from '@rocketflare/kit-core/jobs/internal/pro
 import type { ScheduledTask, TaskContext } from '@rocketflare/kit-core/jobs/internal/scheduled'
 import { iterateTenants } from '@rocketflare/kit-core/jobs/internal/tenant-tasks'
 import { agentRunStarter, type StartAgentRunInput, type StartedAgentRun } from './agent-runs'
+import { type JobAi, jobAi } from './ai'
 import { type Emit, eventEmitter } from './emit'
 import type { DurableObjectNamespaceLike } from './events'
 import { stepRealtime } from './realtime-step'
@@ -106,6 +107,11 @@ export interface JobCtx extends PluginContext, BackgroundMethods {
    * structurally identical `EmailCtx` / `PublicCtx` carry no `kind`, so passing one is a type error.
    */
   readonly kind: 'job'
+  /**
+   * One structured model call in the organisation it names, on this unit's own prompt, as the
+   * job's actor: budgeted, ledgered, traced under the job (`JobAi.structured`).
+   */
+  readonly ai: JobAi
 }
 
 /** One cron run. `waitUntil` exists here because a scheduled invocation genuinely has one. */
@@ -151,6 +157,14 @@ export function jobCtx(ctx: JobContext): JobCtx {
     contracts: ctx.contracts,
     ...(ctx.actor && { actor: ctx.actor }),
     ...backgroundMethods(ctx),
+    ai: jobAi({
+      db: ctx.db,
+      config: ctx.config,
+      platform: ctx.platform,
+      units: ctx.units,
+      ...(ctx.tracer && { tracer: ctx.tracer }),
+      ...(ctx.actor && { actor: ctx.actor }),
+    }),
   }
 }
 

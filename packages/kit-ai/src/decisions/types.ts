@@ -4,7 +4,7 @@
  * against a vendor, exactly as the tool loop codes against `ChatClient`.
  */
 import type { TokenUsage } from '@rocketflare/kit-contracts/ai/chat'
-import type { AiProvider } from '@rocketflare/kit-contracts/ai/config'
+import type { AiProvider, ModelCallOptions } from '@rocketflare/kit-contracts/ai/config'
 import type {
   DecisionAnswers,
   DecisionMethod,
@@ -22,8 +22,12 @@ export interface DecisionResult {
 export interface DecisionClient {
   readonly provider: AiProvider
   readonly method: DecisionMethod
+  /**
+   * `ModelCallOptions` reach the chat fallback's every request; TypeSafe takes no temperature and
+   * no privacy flag, so it ignores them (the resolver has already applied `requireConfigured`).
+   */
   ask(
     request: DecisionRequest,
-    opts: { model: string; signal?: AbortSignal }
+    opts: { model: string; signal?: AbortSignal } & ModelCallOptions
   ): Promise<DecisionResult>
 }

@@ -40,7 +40,12 @@ import {
   resolveDecisions,
 } from '@rocketflare/kit-ai/models/internal/resolve'
 import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
-import type { ChatClient } from '@rocketflare/kit-ai/models/types'
+import type {
+  ChatClient,
+  ChatParams,
+  ModelCallOptions,
+  ModelPrivacy,
+} from '@rocketflare/kit-ai/models/types'
 import {
   type RegistryPromptKey,
   resolvePrompt,
@@ -48,10 +53,12 @@ import {
 import {
   InterruptDeclinedError,
   InterruptRequested,
+  modelCallParams,
   StructuredOutputError,
   type ToolApproval,
   ToolLoopExhaustedError,
   ToolLoopNotAdmittedError,
+  tightenModelCall,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import { ToolEgressUnansweredError } from '@rocketflare/kit-ai/tool-loop/internal/egress-required'
 import {
@@ -138,7 +145,7 @@ import {
 } from '../../runs/internal/runs'
 import { nudgeSubject, subjectOf } from '../../runs/internal/subject'
 import { runActor } from '../../runs/run-actor'
-import { agentRunEvents } from '../../schema'
+import { agentRunEvents, agentRunTurns } from '../../schema'
 import { abortableChatClient, watchCancel } from '../cancel'
 import {
   ChildRunFailedError,
@@ -337,6 +344,28 @@ export function describeRunError(err: unknown): string {
 }
 
 /**
+ * `ctx.chat.client` under the agent's `meta.modelCall`: every request carries the agent's options,
+ * tightened by the call's own (`tightenModelCall`) — so the trace wrapper, the adapters and the
+ * resolver's guard below see one answer per call. Unwrapped when the agent declares none.
+ */
+export function withModelCall(
+  client: ChatClient,
+  modelCall: ModelCallOptions | undefined
+): ChatClient {
+  if (!modelCall) return client
+  const tighten = (params: ChatParams): ChatParams => ({
+    ...params,
+    ...modelCallParams(tightenModelCall(modelCall, params)),
+  })
+  return {
+    provider: client.provider,
+    ...(client.countTokens && { countTokens: client.countTokens.bind(client) }),
+    complete: params => client.complete(tighten(params)),
+    stream: params => client.stream(tighten(params)),
+  }
+}
+
+/**
  * `ctx.chat` for a run whose tenant has no chat provider. Reading the model or the provider, or
  * calling the client, throws the resolver's own `AiNotConfiguredError` — the run fails with the
  * sentence it always did — while an agent that never touches them runs. The per-call cap is
@@ -506,8 +535,14 @@ export async function executeRun(
     const input = agent.meta.inputSchema.parse(run.input)
     // An agent that calls no model needs no provider: with none, the run goes on and `ctx.chat`
     // answers the resolver's own 503 at its first use, so an agent that does call it fails as before.
+    // The agent's `meta.modelCall` picks the chain too: `requireConfigured` stops it at the
+    // organisation's own rows, `strict` refuses Workers AI — both the same lazy 503 as no model.
+    const modelCall = agent.meta.modelCall
+    const strict = modelCall?.privacy === 'strict'
     const resolved = await resolveChat(db, cfg, options.platform, tenantId, {
       promptKey: agent.meta.promptKey,
+      ...(modelCall?.requireConfigured && { requireConfigured: true }),
+      ...(strict && { privacy: 'strict' as const }),
     }).catch((err: unknown) => {
       if (err instanceof AiNotConfiguredError) return err
       throw err
@@ -570,6 +605,8 @@ export async function executeRun(
           }),
         },
         input,
+        // A strict run's every span — model calls, tools, decisions — is recorded without content.
+        ...(strict && { content: false as const }),
         // Every step of the run joins ONE trace derived from the run id; this span is the
         // step, a child of the root `finishStep` records once the run has settled.
         traceId: traceIdForRun(runId),
@@ -585,21 +622,24 @@ export async function executeRun(
           resolved instanceof AiNotConfiguredError
             ? unconfiguredChat(resolved, cfg.AGENT_MAX_OUTPUT_TOKENS)
             : {
-                client: abortableChatClient(
-                  recordingChatClient(
-                    meterChatClient(
-                      traceChatClient(
-                        resolved.client,
-                        trace,
-                        { provider: resolved.provider },
-                        tracer
+                client: withModelCall(
+                  abortableChatClient(
+                    recordingChatClient(
+                      meterChatClient(
+                        traceChatClient(
+                          resolved.client,
+                          trace,
+                          { provider: resolved.provider },
+                          tracer
+                        ),
+                        meter
                       ),
-                      meter
+                      emit,
+                      { invocation: `${options.round ?? 0}.${crypto.randomUUID().slice(0, 8)}` }
                     ),
-                    emit,
-                    { invocation: `${options.round ?? 0}.${crypto.randomUUID().slice(0, 8)}` }
+                    cancel.signal
                   ),
-                  cancel.signal
+                  modelCall
                 ),
                 model: resolved.model,
                 maxOutputTokens: resolved.maxOutputTokens,
@@ -743,8 +783,10 @@ export async function executeRun(
             userId: run.requestedByUserId,
             actor,
             agentKey: agent.meta.key,
-            resolve: async () =>
+            modelCall,
+            resolve: async engine =>
               resolveDecisions(db, cfg, options.platform, tenantId, {
+                ...engine,
                 fallbackSystem: await resolvePrompt(
                   db,
                   units,
@@ -1100,7 +1142,15 @@ export async function finishStep(
    * (`invoke_agent <key>`) — the expiry arm calls this too, and one root per run is the point.
    * `roles` is the app's role matrix (`roleMatrixOf(units)`): who hears the run's subject change.
    */
-  options: { cfg?: AgentsConfig; roles: RoleMatrix<string> }
+  options: {
+    cfg?: AgentsConfig
+    roles: RoleMatrix<string>
+    /**
+     * The agent's `meta.modelCall.privacy`, by key. A `strict` agent's settled run loses its tool
+     * loop journal (`agent_run_turns`) here, and its root span records no input or output.
+     */
+    privacyOf?: (agentKey: string) => ModelPrivacy | undefined
+  }
 ): Promise<ExecuteOutcome> {
   const { tenantId, runId } = params
   const { realtime, settle } = createStepRealtime(platform.realtime, logger)
@@ -1135,7 +1185,16 @@ export async function finishStep(
     if (row.parentRunId) await wakeParent(db, platform.runs, tenantId, row.parentRunId, realtime)
   }
   await settle()
-  if (options.cfg && row) await recordRunRoot(db, options.cfg, logger, row, platform.telemetry)
+  const strict = row ? options.privacyOf?.(row.agentKey) === 'strict' : false
+  // A strict run keeps its transcript only while it may still resume: a settled one never will.
+  if (row && strict && !isRunActive(row.status)) {
+    await db
+      .delete(agentRunTurns)
+      .where(and(eq(agentRunTurns.tenantId, tenantId), eq(agentRunTurns.runId, runId)))
+  }
+  if (options.cfg && row) {
+    await recordRunRoot(db, options.cfg, logger, row, platform.telemetry, { strict })
+  }
   return {
     runId,
     status: row?.status ?? outcome?.status ?? 'failed',
@@ -1167,7 +1226,9 @@ export async function recordRunRoot(
     createdAt: Date
     attempt: number
   },
-  telemetry?: Telemetry | null
+  telemetry?: Telemetry | null,
+  /** `strict`: the run's root records no input or output (a strict agent's). */
+  options: { strict?: boolean } = {}
 ): Promise<void> {
   try {
     const tracer = tracerFor(cfg, {
@@ -1185,6 +1246,7 @@ export async function recordRunRoot(
       tags: ['agent', run.agentKey],
       metadata: { status: run.status, attempts: run.attempt },
       input: run.input,
+      ...(options.strict && { content: false as const }),
       traceId: traceIdForRun(run.id),
       spanId: rootSpanIdForRun(run.id),
       startTime: run.startedAt ?? run.createdAt,

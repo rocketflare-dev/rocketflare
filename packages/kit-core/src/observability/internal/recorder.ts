@@ -111,13 +111,19 @@ interface OpenSpanInit {
   attributes?: SpanAttributes
   input?: unknown
   root: boolean
+  /** No content for this span — and, through `handle`, for every span opened below it. */
+  noContent?: boolean
 }
 
 export function createTracer(options: RecorderOptions): Tracer {
   const batch: RecordedSpan[] = []
 
-  const contentOf = (input: unknown, output: unknown): RecordedSpan['content'] => {
-    if (!options.captureContent) return null
+  const contentOf = (
+    input: unknown,
+    output: unknown,
+    noContent: boolean | undefined
+  ): RecordedSpan['content'] => {
+    if (!options.captureContent || noContent) return null
     if (input === undefined && output === undefined) return null
     return {
       ...(input !== undefined && { input }),
@@ -151,6 +157,7 @@ export function createTracer(options: RecorderOptions): Tracer {
           },
           input: params.input,
           root: false,
+          noContent: init.noContent || params.content === false,
         })
         if (params.endTime) {
           finishChild({
@@ -179,6 +186,7 @@ export function createTracer(options: RecorderOptions): Tracer {
           },
           input: g.input,
           root: false,
+          noContent: init.noContent || g.content === false,
         })
         finishChild({
           output: g.output,
@@ -196,6 +204,7 @@ export function createTracer(options: RecorderOptions): Tracer {
           attributes: toolAttributes({ name: t.name, toolCallId: t.toolCallId }),
           input: t.input,
           root: false,
+          noContent: init.noContent,
         })
         finishChild({
           output: t.output,
@@ -230,7 +239,7 @@ export function createTracer(options: RecorderOptions): Tracer {
           ...attributes,
           ...(failed ? errorAttributes(statusMessage, errorType(result.error)) : {}),
         }),
-        content: contentOf(init.input, result.output),
+        content: contentOf(init.input, result.output, init.noContent),
         root: init.root,
         tenantId: scope.tenantId,
         userId: scope.userId,
@@ -275,6 +284,7 @@ export function createTracer(options: RecorderOptions): Tracer {
       },
       input: params.input,
       root,
+      noContent: params.content === false,
     }).handle
   }
 

@@ -32,6 +32,8 @@ import {
 import type { AgentDecide } from '@rocketflare/kit-agents/runtime/internal/decisions'
 import type { AgentToolContext as CoreAgentToolContext } from '@rocketflare/kit-ai/knowledge/tools'
 import { AiNotConfiguredError } from '@rocketflare/kit-ai/models/internal/errors'
+import { traceChatClient } from '@rocketflare/kit-ai/models/internal/tracing'
+import type { ChatClient, ChatResult, ModelCallOptions } from '@rocketflare/kit-ai/models/types'
 import { recordUsage } from '@rocketflare/kit-ai/spend/usage'
 import type {
   CallStructuredToolOptions,
@@ -41,7 +43,9 @@ import type {
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   callStructuredTool,
+  modelCallParams,
   runToolLoop,
+  StructuredOutputError,
   ToolLoopAdmission,
   toolInputSchema,
 } from '@rocketflare/kit-ai/tool-loop/agent-loop'
@@ -58,12 +62,23 @@ import type { TenantEmit } from '@rocketflare/kit-core/events/internal/types'
 import type { EventName } from '@rocketflare/kit-core/events/registry'
 import { tenantFeatures } from '@rocketflare/kit-core/features/internal/features'
 import type { StorageService } from '@rocketflare/kit-core/files/internal/storage'
+import { ForbiddenError } from '@rocketflare/kit-core/http/errors'
+import { activeSpan, withActiveSpan } from '@rocketflare/kit-core/observability/internal/context'
+import {
+  noopTracer,
+  type TraceHandle,
+  type Tracer,
+} from '@rocketflare/kit-core/observability/internal/tracer'
+import { requireUnitOn } from '@rocketflare/kit-core/org/internal/domain-switch'
 import { roleMatrixIfAny } from '@rocketflare/kit-core/permissions/internal/abilities'
 import type { AccessScope } from '@rocketflare/kit-core/permissions/internal/access-sql'
-import type { Actor } from '@rocketflare/kit-core/permissions/internal/actor'
+import { type Actor, actorUserId } from '@rocketflare/kit-core/permissions/internal/actor'
 import { unitRoleOf } from '@rocketflare/kit-core/permissions/internal/domains'
 import type { ToolRequester } from '@rocketflare/kit-core/permissions/internal/member-ability'
 import { kitRoles, roleProperties } from '@rocketflare/kit-core/permissions/roles'
+import { tenants } from '@rocketflare/kit-core/schema'
+import { eq } from 'drizzle-orm'
+import type { ZodType, z } from 'zod'
 import type { AbilityCheck } from './auth'
 import { tenantEmitter } from './emit'
 import { filesStorage } from './storage'
@@ -96,7 +111,12 @@ export {
   candidatePoolSize,
   fuseByRank,
 } from '@rocketflare/kit-ai/knowledge/internal/fusion'
-export type { ChatMessage, StopReason } from '@rocketflare/kit-ai/models/types'
+export type {
+  ChatMessage,
+  ModelCallOptions,
+  ModelPrivacy,
+  StopReason,
+} from '@rocketflare/kit-ai/models/types'
 export type { UsageInput } from '@rocketflare/kit-ai/spend/usage'
 // The types a tool's, a loop's or an agent's own signatures name: a plugin writing one names
 // them too (the call a handler is told about, a loop's steps, asks and limits, the authoriser).
@@ -153,7 +173,8 @@ export type { BindableAgent }
 /** A tool whose input schema failed to convert is a tool the model cannot see — fail loudly. */
 /** Ledger one model call (`ai_usage`). `feature` is `<plugin id>:<what>` or `agent:<key>`. */
 /** 503 `ai_not_configured` — throw it BEFORE any row is written or any stream opens. */
-export { AiNotConfiguredError, recordUsage, toolInputSchema }
+/** A structured call whose answer failed the schema twice (`structured`, `ctx.ai.structured`). */
+export { AiNotConfiguredError, recordUsage, StructuredOutputError, toolInputSchema }
 
 /**
  * What `ServerPlugin.tools(ctx)` is handed, spelled as the plugin surface rather than as the
@@ -627,4 +648,241 @@ export async function listBindableAgents(
     import('@rocketflare/kit-agents/unit'),
   ])
   return bindableAgents(event, agentDirectoryOf(ctx.units))
+}
+
+// ---- ctx.ai: a unit's one-shot model call ---------------------------------------------------
+
+/** What `ctx.ai.structured` takes. */
+export interface StructuredCallOptions<S extends ZodType> extends ModelCallOptions {
+  /**
+   * A key THIS unit registered in its `prompts`: its text (the organisation's override, or the
+   * default) is the system prompt, rendered with `vars`, and an `agent_models` assignment for it
+   * picks the model. The unit that registered it is the unit the call is charged to.
+   */
+  promptKey: string
+  /** `{{variables}}` for the prompt, over the defaults `appName` and `tenantName`. */
+  vars?: Record<string, string | undefined>
+  /** What the model reads as the person's turn: the document to classify, the record to sum up. */
+  input: string
+  /** The answer's shape. The model answers through one forced tool; a reply that fails it is asked again once. */
+  schema: S
+  /** The `ai_usage` label: `<unit id>`, `<unit id>:<what>` or `<unit id>.<what>`. */
+  feature: string
+  /** A model id of the resolved provider, in place of the one the chain picked. */
+  model?: string
+  /** Output tokens for one call; default the resolved ceiling (`AGENT_MAX_OUTPUT_TOKENS`). */
+  maxTokens?: number
+}
+
+/**
+ * `ctx.ai` on a route, an event handler and (with a `tenantId`) a job: a unit's single model calls
+ * outside any agent run, on the same chain, budgets, ledger and tracer as everything else.
+ */
+export interface UnitAi {
+  /**
+   * One structured model call, parsed by `schema` (`z.infer<S>`), in THIS context's organisation.
+   * In order, before anything is spent: the prompt must be the unit's own (and, on a route, the
+   * answering unit's), the unit on for the organisation (404 `domain_unavailable`), the
+   * organisation active (403 `tenant_suspended`), the unit's daily cap and the organisation's
+   * `AGENT_TENANT_DAILY_COST_USD` unspent (429 `ai_budget_exceeded`), and a model the chain
+   * resolves under the call's `ModelCallOptions` (503 `ai_not_configured`). Each model request is
+   * one `ai_usage` row — the unit's `domain`, the actor's person (null for a system actor), and
+   * counted against the organisation's agent spend cap — and one `chat <model>` span under the
+   * active span (else a trace of its own), without content when `privacy: 'strict'`. A reply that
+   * fails the schema twice throws `StructuredOutputError`.
+   */
+  structured<S extends ZodType>(options: StructuredCallOptions<S>): Promise<z.infer<S>>
+}
+
+/** `ctx.ai` in a job: a job is bound to no organisation, so each call names one. */
+export interface JobAi {
+  /** As `UnitAi.structured`, in `tenantId` — which a job acting for a person must share with them. */
+  structured<S extends ZodType>(
+    options: StructuredCallOptions<S> & { tenantId: string }
+  ): Promise<z.infer<S>>
+}
+
+/** What a context's `ai` is built from: its own handle, config, models, units, tracer and actor. */
+export interface UnitAiDeps {
+  db: Database
+  config: PluginConfig
+  platform: Pick<PluginPlatform, 'ai'>
+  units: PluginContext['units']
+  /** The invocation's tracer (a request's, a job's); the no-op when it has none. */
+  tracer?: Tracer
+  actor?: Actor
+  /** A route's answering unit (`unitId`): its prompts only. Absent on a job or an event. */
+  unitId?: string
+}
+
+/** The forced tool a structured unit call answers through. */
+const STRUCTURED_TOOL = 'submit_answer'
+
+/** Why `feature` is not a usage label `unitId` may record under, or null. Pure. */
+function unitFeatureIssue(unitId: string, feature: string): string | null {
+  if (feature === unitId) return null
+  if (
+    (feature.startsWith(`${unitId}:`) || feature.startsWith(`${unitId}.`)) &&
+    feature.length > unitId.length + 1
+  ) {
+    return null
+  }
+  return `feature '${feature}' must be '${unitId}', '${unitId}:<what>' or '${unitId}.<what>'`
+}
+
+/**
+ * Every model request of one structured call as an `ai_usage` row the moment it returns — awaited,
+ * so a call whose answer fails validation still leaves a row for each request it paid for.
+ */
+function ledgered(client: ChatClient, record: (result: ChatResult) => Promise<void>): ChatClient {
+  return {
+    provider: client.provider,
+    ...(client.countTokens && { countTokens: client.countTokens.bind(client) }),
+    complete: async params => {
+      const result = await client.complete(params)
+      await record(result)
+      return result
+    },
+    stream: params => client.stream(params),
+  }
+}
+
+/** One structured call, in `tenantId`. The body of every context's `ai.structured`. */
+async function structuredUnitCall<S extends ZodType>(
+  deps: UnitAiDeps,
+  tenantId: string,
+  options: StructuredCallOptions<S>
+): Promise<z.infer<S>> {
+  const { db, config, units } = deps
+  // Function-scope, for the cycle `./chat` names: the registry and the budgets read the units.
+  const [{ promptOwner, resolvePrompt }, { assertDomainSpend }, { assertTenantDailyBudget }] =
+    await Promise.all([
+      import('@rocketflare/kit-ai/prompts/internal/registry'),
+      import('@rocketflare/kit-agents/budgets/budgets'),
+      import('@rocketflare/kit-agents/budgets/internal/meter'),
+    ])
+  const { resolveChat } = await import('@rocketflare/kit-ai/models/internal/resolve')
+
+  const unitId = promptOwner(units, options.promptKey)
+  if (!unitId) {
+    throw new Error(
+      `ai.structured: prompt '${options.promptKey}' is not registered by any installed unit's prompts`
+    )
+  }
+  if (deps.unitId !== undefined && deps.unitId !== unitId) {
+    throw new Error(
+      `ai.structured: prompt '${options.promptKey}' is the ${unitId} unit's, not the ${deps.unitId} unit's`
+    )
+  }
+  const featureIssue = unitFeatureIssue(unitId, options.feature)
+  if (featureIssue) throw new Error(`ai.structured: ${featureIssue}`)
+  // A person's work is done in their organisation only.
+  const actor = deps.actor
+  if (actor?.kind === 'person' && actor.tenantId !== null && actor.tenantId !== tenantId) {
+    throw new ForbiddenError('This call is outside the organisation it acts for')
+  }
+  if (actor?.kind === 'public') {
+    throw new ForbiddenError('A public request makes no model call')
+  }
+
+  await requireUnitOn({ db, tenantId }, unitId)
+  const tenant = await db.query.tenants.findFirst({
+    columns: { name: true, status: true },
+    where: eq(tenants.id, tenantId),
+  })
+  if (tenant?.status !== 'active') {
+    throw new ForbiddenError('Organisation is suspended', 'tenant_suspended')
+  }
+  await assertDomainSpend(db, units, tenantId, unitId)
+  await assertTenantDailyBudget(db, config, tenantId)
+
+  const modelCall = modelCallParams(options)
+  const strict = options.privacy === 'strict'
+  const resolved = await resolveChat(db, config, deps.platform, tenantId, {
+    promptKey: options.promptKey as PromptKey,
+    ...(options.requireConfigured && { requireConfigured: true }),
+    ...(strict && { privacy: 'strict' as const }),
+  })
+  const system = await resolvePrompt(db, units, tenantId, options.promptKey as never, {
+    appName: config.APP_NAME,
+    tenantName: tenant.name,
+    ...options.vars,
+  })
+  const userId = actorUserId(actor)
+
+  const tracer = deps.tracer ?? noopTracer
+  const attributes = {
+    'rocketflare.domain': unitId,
+    'rocketflare.feature': options.feature,
+    ...(actor && { 'rocketflare.actor.kind': actor.kind }),
+    ...(actor?.kind === 'system' && { 'rocketflare.actor.unit': actor.unit }),
+  }
+  const content = strict ? { content: false as const } : { input: options.input }
+  const parent = activeSpan()
+  const span: TraceHandle = parent
+    ? parent.span({ name: `structured ${options.feature}`, attributes, ...content })
+    : tracer.startTrace({
+        name: options.feature,
+        spanName: `structured ${options.feature}`,
+        kind: 'span',
+        tenantId,
+        ...(userId && { userId }),
+        tags: [unitId, 'structured'],
+        metadata: { promptKey: options.promptKey },
+        ...content,
+      })
+  if (!parent) span.setAttributes(attributes)
+
+  const client = ledgered(
+    traceChatClient(
+      resolved.client,
+      span,
+      { provider: resolved.provider, name: options.feature },
+      tracer
+    ),
+    result =>
+      recordUsage(db, {
+        tenantId,
+        userId,
+        feature: options.feature,
+        domain: unitId,
+        unitCall: true,
+        provider: resolved.provider,
+        model: result.model,
+        usage: result.usage,
+      }).then(() => undefined)
+  )
+  try {
+    const answer = await withActiveSpan(span, () =>
+      callStructuredTool(client, {
+        model: options.model ?? resolved.model,
+        system,
+        messages: [{ role: 'user', content: options.input }],
+        tool: {
+          name: STRUCTURED_TOOL,
+          description: 'Submit the answer in the required shape.',
+          schema: options.schema as ZodType<z.infer<S>>,
+        },
+        maxTokens: options.maxTokens ?? resolved.maxOutputTokens,
+        ...modelCall,
+      })
+    )
+    span.end({ output: answer })
+    return answer
+  } catch (error) {
+    span.end({ error })
+    throw error
+  }
+}
+
+/** `ctx.ai` for a context bound to one organisation (a route's, an event handler's). */
+export function unitAi(deps: UnitAiDeps, tenantId: string): UnitAi {
+  return { structured: options => structuredUnitCall(deps, tenantId, options) }
+}
+
+/** `ctx.ai` for a job: each call names its organisation. */
+export function jobAi(deps: UnitAiDeps): JobAi {
+  return {
+    structured: ({ tenantId, ...options }) => structuredUnitCall(deps, tenantId, options),
+  }
 }

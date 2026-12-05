@@ -20,6 +20,8 @@
  */
 
 import type { ResolvedDecisions } from '@rocketflare/kit-ai/models/internal/resolve'
+import type { ModelCallOptions } from '@rocketflare/kit-ai/models/types'
+import { tightenModelCall } from '@rocketflare/kit-ai/tool-loop/agent-loop'
 import {
   type AgentRunDecision,
   type DecisionAnswer,
@@ -59,7 +61,7 @@ export interface Decision {
   replayed: boolean
 }
 
-export interface SiftOptions<T> {
+export interface SiftOptions<T> extends ModelCallOptions {
   items: readonly T[]
   /** The yes/no asked of EVERY item — complete in itself; the item is `` `items[i]` `` in the state. */
   instructions: string | string[]
@@ -79,7 +81,7 @@ export interface SiftResult<T> {
   decision: Decision
 }
 
-export interface PickOptions<T> {
+export interface PickOptions<T> extends ModelCallOptions {
   items: readonly T[]
   instructions: string | string[]
   /** A stable id per item (an option id: `[A-Za-z0-9_.-]{1,64}`); defaults to the index. */
@@ -99,9 +101,14 @@ export interface PickResult<T> {
   decision: Decision
 }
 
-/** `ctx.decide` — callable, with the two shapes as properties. */
+/**
+ * `ctx.decide` — callable, with the two shapes as properties. `options` (and the same fields on
+ * `sift` / `pick`) are the call's `ModelCallOptions`, over the agent's `meta.modelCall`: they pick
+ * the engine (`requireConfigured`, `privacy` — a strict decision is traced without its state or
+ * answers) and reach the chat fallback's requests (`temperature`). A replayed answer asks nothing.
+ */
 export interface AgentDecide {
-  (key: string, request: DecisionRequest): Promise<Decision>
+  (key: string, request: DecisionRequest, options?: ModelCallOptions): Promise<Decision>
   sift<T>(key: string, options: SiftOptions<T>): Promise<SiftResult<T>>
   pick<T>(key: string, options: PickOptions<T>): Promise<PickResult<T>>
 }
@@ -114,8 +121,13 @@ export interface DecideDeps {
   /** Who the run acts as: what each `decision.made` row records. */
   actor?: Actor
   agentKey: string
-  /** Resolved on first use, not per attempt — an agent that never decides never resolves. */
-  resolve: () => Promise<ResolvedDecisions>
+  /**
+   * Resolved on first use, not per attempt — an agent that never decides never resolves; once per
+   * distinct `requireConfigured` / `privacy` pair, because they choose the engine.
+   */
+  resolve: (options: ModelCallOptions) => Promise<ResolvedDecisions>
+  /** The agent's `meta.modelCall`, under every call's own options. */
+  modelCall?: ModelCallOptions
   /**
    * The run's meter: checked before every FRESH ask (a replayed answer costs nothing). A TypeSafe
    * ask is written after it — one `ai_usage` row, `agent:<key>:decide`, carrying the run id; the
@@ -136,14 +148,24 @@ export class DecisionKeyConflictError extends Error {
 }
 
 export function createDecide(deps: DecideDeps): AgentDecide {
-  let resolved: Promise<ResolvedDecisions> | undefined
-  const engine = () => {
-    resolved ??= deps.resolve()
+  const engines = new Map<string, Promise<ResolvedDecisions>>()
+  const engine = (options: ModelCallOptions) => {
+    const key = `${options.privacy ?? 'standard'}|${options.requireConfigured === true}`
+    let resolved = engines.get(key)
+    if (!resolved) {
+      resolved = deps.resolve({
+        ...(options.privacy && { privacy: options.privacy }),
+        ...(options.requireConfigured && { requireConfigured: true }),
+      })
+      engines.set(key, resolved)
+    }
     return resolved
   }
 
   const auditRun = { agentKey: deps.agentKey, actorUserId: deps.userId, actor: deps.actor }
-  return decideWithShapes(async (key: string, request: DecisionRequest): Promise<Decision> => {
+  return decideWithShapes(async (key, request, callOptions): Promise<Decision> => {
+    const options = tightenModelCall(deps.modelCall, callOptions)
+    const strict = options.privacy === 'strict'
     const parsed = decisionRequestSchema.parse(request)
     const hash = await questionsHash(parsed.questions)
     const questions = Object.keys(parsed.questions).length
@@ -169,13 +191,14 @@ export function createDecide(deps: DecideDeps): AgentDecide {
       )
     }
 
-    const { client, model, provider, method } = await engine()
+    const { client, model, provider, method } = await engine(options)
     await deps.meter.check()
     return traceStep(
       {
         name: `decide ${key}`,
         kind: 'llm',
-        input: parsed,
+        // A strict decision's state and answers are content: never on the span or below it.
+        ...(strict ? { content: false as const } : { input: parsed }),
         attributes: decisionAttributes({
           key,
           method,
@@ -187,7 +210,7 @@ export function createDecide(deps: DecideDeps): AgentDecide {
       },
       async () => {
         const startedAt = Date.now()
-        const result = await client.ask(parsed, { model })
+        const result = await client.ask(parsed, { model, ...options })
         const latencyMs = Date.now() - startedAt
         const row = await insertDecision(deps.db, {
           tenantId: deps.tenantId,
@@ -232,13 +255,13 @@ export function createDecide(deps: DecideDeps): AgentDecide {
  * request, and so the same `questions_hash`, that the run asked.
  */
 export function decideWithShapes(
-  raw: (key: string, request: DecisionRequest) => Promise<Decision>
+  raw: (key: string, request: DecisionRequest, options?: ModelCallOptions) => Promise<Decision>
 ): AgentDecide {
   const decide = raw as AgentDecide
 
   decide.sift = async <T>(key: string, options: SiftOptions<T>): Promise<SiftResult<T>> => {
     const request = siftRequest(options)
-    const decision = await decide(key, request)
+    const decision = await decide(key, request, callOptionsOf(options))
     const threshold = options.threshold ?? 0.5
     const p = options.items.map((_item, i) => decision.answers[siftId(i)]?.noul ?? 0)
     return { kept: options.items.filter((_item, i) => (p[i] ?? 0) >= threshold), p, decision }
@@ -246,7 +269,7 @@ export function decideWithShapes(
 
   decide.pick = async <T>(key: string, options: PickOptions<T>): Promise<PickResult<T>> => {
     const { request, ids } = pickRequest(options)
-    const decision = await decide(key, request)
+    const decision = await decide(key, request, callOptionsOf(options))
     const answer = decision.answers.pick as DecisionAnswer
     const chosen = answer.choice ?? PICK_NONE
     const index = ids.indexOf(chosen)
@@ -259,6 +282,16 @@ export function decideWithShapes(
   }
 
   return decide
+}
+
+/** The `ModelCallOptions` fields of a `sift` / `pick` options object. */
+function callOptionsOf(options: ModelCallOptions): ModelCallOptions {
+  const { privacy, requireConfigured, temperature } = options
+  return {
+    ...(privacy !== undefined && { privacy }),
+    ...(requireConfigured !== undefined && { requireConfigured }),
+    ...(temperature !== undefined && { temperature }),
+  }
 }
 
 // ---- request builders (pure, exported for tests) ---------------------------------------------
