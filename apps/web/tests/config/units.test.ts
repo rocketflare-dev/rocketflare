@@ -142,16 +142,20 @@ describe('the app’s domains', () => {
   it('run their cron tasks per organisation, or say they span every one', () => {
     // A per-tenant task never runs where its unit is off; an `allTenants` one skips by hand. The
     // type requires the choice, so only an untyped or cast task can fail here — and the scheduler
-    // refuses such a task wherever its unit is off (`dispatchScheduled`).
+    // refuses such a task wherever its unit is off (`dispatchScheduled`). Every unit with cron
+    // tasks is held to it: an app domain, a published plugin, and a plugin the app wrote itself
+    // (an older one, written before the rule, is the usual case).
     const plain: string[] = []
     for (const unit of serverUnits) {
       for (const tasks of Object.values(unit.scheduledTasks ?? {})) {
         for (const task of tasks) {
           if (declaresTenancy(task)) continue
           plain.push(
-            `${unit.id}: cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true\n` +
+            `${unit.id} (${unit.kind}): cron task '${task.name}' is neither perTenantTask(...) nor allTenants: true\n` +
               "  fix: perTenantTask(name, fn) from '@/plugins/api', or mark a task that must span " +
-              'every organisation allTenants: true and skip ctx.tenantsOff in it'
+              'every organisation allTenants: true and skip ctx.tenantsOff in it. This holds for ' +
+              "every unit — a plugin this app wrote itself too (edit it in place); a published plugin's " +
+              'is fixed by its next release (`pnpm plugin upgrade <id>`)'
           )
         }
       }
